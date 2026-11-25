@@ -1,0 +1,417 @@
+{
+ "source": "DeepSeek-R1 v1, arXiv 2501.12948v1 (22 January 2025); every number checked on its page of paper_v1.txt",
+ "table2": {
+  "page": 7,
+  "title": "Table 2",
+  "bench": [
+   "AIME 2024 pass@1",
+   "AIME 2024 cons@64",
+   "MATH-500 pass@1",
+   "GPQA Diamond pass@1",
+   "LiveCodeBench pass@1",
+   "Codeforces rating"
+  ],
+  "rows": [
+   {
+    "model": "OpenAI-o1-mini",
+    "ds": false,
+    "v": [
+     63.6,
+     80.0,
+     90.0,
+     60.0,
+     53.8,
+     1820
+    ]
+   },
+   {
+    "model": "OpenAI-o1-0912",
+    "ds": false,
+    "v": [
+     74.4,
+     83.3,
+     94.8,
+     77.3,
+     63.4,
+     1843
+    ]
+   },
+   {
+    "model": "DeepSeek-R1-Zero",
+    "ds": true,
+    "v": [
+     71.0,
+     86.7,
+     95.9,
+     73.3,
+     50.0,
+     1444
+    ]
+   }
+  ]
+ },
+ "table4": {
+  "page": 13,
+  "title": "Table 4",
+  "models": [
+   "Sonnet 3.5 (Anthropic)",
+   "GPT-4o-0513",
+   "DeepSeek-V3",
+   "OpenAI-o1-mini",
+   "OpenAI-o1-1217",
+   "DeepSeek-R1"
+  ],
+  "ds": [
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "rows": [
+   {
+    "bench": "AIME 2024 pass@1",
+    "v": [
+     16.0,
+     9.3,
+     39.2,
+     63.6,
+     79.2,
+     79.8
+    ]
+   },
+   {
+    "bench": "MATH-500 pass@1",
+    "v": [
+     78.3,
+     74.6,
+     90.2,
+     90.0,
+     96.4,
+     97.3
+    ]
+   },
+   {
+    "bench": "CNMO 2024 pass@1",
+    "v": [
+     13.1,
+     10.8,
+     43.2,
+     67.6,
+     null,
+     78.8
+    ]
+   },
+   {
+    "bench": "Codeforces percentile",
+    "v": [
+     20.3,
+     23.6,
+     58.7,
+     93.4,
+     96.6,
+     96.3
+    ]
+   },
+   {
+    "bench": "LiveCodeBench pass@1 (CoT)",
+    "v": [
+     38.9,
+     32.9,
+     36.2,
+     53.8,
+     63.4,
+     65.9
+    ]
+   },
+   {
+    "bench": "GPQA Diamond pass@1",
+    "v": [
+     65.0,
+     49.9,
+     59.1,
+     60.0,
+     75.7,
+     71.5
+    ]
+   },
+   {
+    "bench": "MMLU pass@1",
+    "v": [
+     88.3,
+     87.2,
+     88.5,
+     85.2,
+     91.8,
+     90.8
+    ]
+   },
+   {
+    "bench": "SWE Verified resolved",
+    "v": [
+     50.8,
+     38.8,
+     42.0,
+     41.6,
+     48.9,
+     49.2
+    ]
+   }
+  ]
+ },
+ "table5": {
+  "page": 14,
+  "title": "Table 5",
+  "bench": [
+   "AIME 2024 pass@1",
+   "AIME 2024 cons@64",
+   "MATH-500 pass@1",
+   "GPQA Diamond pass@1",
+   "LiveCodeBench pass@1",
+   "Codeforces rating"
+  ],
+  "rows": [
+   {
+    "model": "GPT-4o-0513",
+    "ds": false,
+    "v": [
+     9.3,
+     13.4,
+     74.6,
+     49.9,
+     32.9,
+     759
+    ]
+   },
+   {
+    "model": "Sonnet 3.5 (Anthropic)",
+    "ds": false,
+    "v": [
+     16.0,
+     26.7,
+     78.3,
+     65.0,
+     38.9,
+     717
+    ]
+   },
+   {
+    "model": "OpenAI-o1-mini",
+    "ds": false,
+    "v": [
+     63.6,
+     80.0,
+     90.0,
+     60.0,
+     53.8,
+     1820
+    ]
+   },
+   {
+    "model": "QwQ-32B-Preview",
+    "ds": false,
+    "v": [
+     50.0,
+     60.0,
+     90.6,
+     54.5,
+     41.9,
+     1316
+    ]
+   },
+   {
+    "model": "R1-Distill-Qwen-1.5B",
+    "ds": true,
+    "v": [
+     28.9,
+     52.7,
+     83.9,
+     33.8,
+     16.9,
+     954
+    ]
+   },
+   {
+    "model": "R1-Distill-Qwen-7B",
+    "ds": true,
+    "v": [
+     55.5,
+     83.3,
+     92.8,
+     49.1,
+     37.6,
+     1189
+    ]
+   },
+   {
+    "model": "R1-Distill-Qwen-14B",
+    "ds": true,
+    "v": [
+     69.7,
+     80.0,
+     93.9,
+     59.1,
+     53.1,
+     1481
+    ]
+   },
+   {
+    "model": "R1-Distill-Qwen-32B",
+    "ds": true,
+    "v": [
+     72.6,
+     83.3,
+     94.3,
+     62.1,
+     57.2,
+     1691
+    ]
+   },
+   {
+    "model": "R1-Distill-Llama-8B",
+    "ds": true,
+    "v": [
+     50.4,
+     80.0,
+     89.1,
+     49.0,
+     39.6,
+     1205
+    ]
+   },
+   {
+    "model": "R1-Distill-Llama-70B",
+    "ds": true,
+    "v": [
+     70.0,
+     86.7,
+     94.5,
+     65.2,
+     57.5,
+     1633
+    ]
+   }
+  ]
+ },
+ "table6": {
+  "page": 15,
+  "title": "Table 6",
+  "bench": [
+   "AIME 2024 pass@1",
+   "AIME 2024 cons@64",
+   "MATH-500 pass@1",
+   "GPQA Diamond pass@1",
+   "LiveCodeBench pass@1"
+  ],
+  "rows": [
+   {
+    "model": "QwQ-32B-Preview",
+    "ds": false,
+    "v": [
+     50.0,
+     60.0,
+     90.6,
+     54.5,
+     41.9
+    ]
+   },
+   {
+    "model": "R1-Zero-Qwen-32B (RL)",
+    "ds": true,
+    "v": [
+     47.0,
+     60.0,
+     91.6,
+     55.0,
+     40.2
+    ]
+   },
+   {
+    "model": "R1-Distill-Qwen-32B (distilled)",
+    "ds": true,
+    "v": [
+     72.6,
+     83.3,
+     94.3,
+     62.1,
+     57.2
+    ]
+   }
+  ]
+ },
+ "facts": [
+  {
+   "page": 6,
+   "text": "jumping from an initial 15.6% to an impressive 71.0%"
+  },
+  {
+   "page": 7,
+   "text": "DeepSeek-R1-Zero’s performance escalates from 71.0% to 86.7%"
+  },
+  {
+   "page": 8,
+   "text": "ranges from generating hundreds to thousands of reasoning tokens"
+  },
+  {
+   "page": 9,
+   "text": "poor readability, and language mixing"
+  },
+  {
+   "page": 9,
+   "text": "we collect thousands of cold-start data to fine-tune the DeepSeek-V3-Base"
+  },
+  {
+   "page": 10,
+   "text": "calculated as the proportion of target language words in the CoT"
+  },
+  {
+   "page": 10,
+   "text": "about 600k reasoning related training samples"
+  },
+  {
+   "page": 11,
+   "text": "approximately 200k training samples that are unrelated to reasoning"
+  },
+  {
+   "page": 11,
+   "text": "We fine-tune DeepSeek-V3-Base for two epochs using the above curated dataset of about 800k samples"
+  },
+  {
+   "page": 11,
+   "text": "For helpfulness, we focus exclusively on the final summary"
+  },
+  {
+   "page": 11,
+   "text": "For harmlessness, we evaluate the entire response of the model"
+  },
+  {
+   "page": 11,
+   "text": "Qwen2.5-Math-1.5B, Qwen2.5-Math-7B, Qwen2.5-14B, Qwen2.5-32B, Llama-3.1-8B, and Llama-3.3-70B-Instruct"
+  },
+  {
+   "page": 11,
+   "text": "we apply only SFT and do not include an RL stage"
+  },
+  {
+   "page": 12,
+   "text": "we use a sampling temperature of 0.6 and a top-p value of 0.95"
+  },
+  {
+   "page": 12,
+   "text": "using 64 samples, denoted as cons@64"
+  },
+  {
+   "page": 12,
+   "text": "We set the maximum generation length to 32,768 tokens"
+  },
+  {
+   "page": 14,
+   "text": "training for over 10K steps, resulting in DeepSeek-R1-Zero-Qwen-32B"
+  },
+  {
+   "page": 5,
+   "text": "foregoes the critic model that is typically the same size as the policy model"
+  }
+ ]
+}

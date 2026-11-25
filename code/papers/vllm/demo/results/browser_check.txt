@@ -1,0 +1,34 @@
+page http://localhost:4190/papers/vllm/demo: the browser's TypeScript engine (src/demos/vllm/sim.ts) against the Python minivllm (results/reference.json)
+
+1. PagedAttention, Eq. 4 (float64 in both)
+  case 0: 1 head(s) of 2, block size 2, 3 tokens in blocks [4, 0]: max |browser - Python Eq. 4| 0.0e+0, |browser - PyTorch SDPA| 2.2e-16, |browser Eq. 4 - browser plain attention| 0.0e+0
+  case 1: 1 head(s) of 2, block size 1, 5 tokens in blocks [5, 4, 2, 6, 7]: max |browser - Python Eq. 4| 0.0e+0, |browser - PyTorch SDPA| 5.6e-17, |browser Eq. 4 - browser plain attention| 0.0e+0
+  case 2: 2 head(s) of 4, block size 2, 7 tokens in blocks [2, 4, 3, 0]: max |browser - Python Eq. 4| 5.6e-17, |browser - PyTorch SDPA| 3.1e-16, |browser Eq. 4 - browser plain attention| 1.1e-16
+  case 3: 2 head(s) of 4, block size 3, 8 tokens in blocks [4, 0, 3]: max |browser - Python Eq. 4| 2.2e-16, |browser - PyTorch SDPA| 2.2e-16, |browser Eq. 4 - browser plain attention| 2.2e-16
+  case 4: 2 head(s) of 4, block size 4, 9 tokens in blocks [4, 5, 1]: max |browser - Python Eq. 4| 5.6e-17, |browser - PyTorch SDPA| 7.6e-17, |browser Eq. 4 - browser plain attention| 1.1e-16
+  case 5: 2 head(s) of 4, block size 4, 12 tokens in blocks [5, 0, 1]: max |browser - Python Eq. 4| 2.2e-16, |browser - PyTorch SDPA| 7.3e-17, |browser Eq. 4 - browser plain attention| 8.3e-17
+  case 6: 2 head(s) of 4, block size 2, 6 tokens in blocks [2, 0, 5]: max |browser - Python Eq. 4| 8.3e-17, |browser - PyTorch SDPA| 1.1e-16, |browser Eq. 4 - browser plain attention| 1.1e-16
+  case 7: 2 head(s) of 4, block size 3, 10 tokens in blocks [5, 0, 3, 1]: max |browser - Python Eq. 4| 1.1e-16, |browser - PyTorch SDPA| 2.2e-16, |browser Eq. 4 - browser plain attention| 5.6e-17
+  worst difference 3.1e-16; all below 1e-12: yes
+  Background example (q = [1, 0], 3 tokens, blocks of 2): browser output (0.802224, 0.598888), denominator 5.056230; Part 3 saved (0.802224, 0.598888), 5.056230; max difference 0.0e+0: yes
+
+2. Block manager (block tables, reference counts, copy-on-write)
+  Figure 8 (4 samples, prompt 7, blocks of 4): block counts equal at all 23 steps: yes; tables, tokens and reference counts equal in the first 4 snapshots: yes; copies 3 (Python 3): yes
+  Figure 9 (beam search, 4 beams, 24 steps of saved parents): block counts equal at all 23 steps: yes; tables, tokens, reference counts and copies equal in all 23 snapshots: yes; copies 22 (Python 22): yes
+
+3. Scheduler and engine loop (first come, first served; preemption by recomputation and by swapping)
+  part6/recompute    : browser 138 steps, 7 preemptions, 0 blocks swapped out, at most 0 in CPU memory; Python 138, 7, 0, 0; every field of every step equal: yes; totals and finish steps equal: yes
+  part6/swap         : browser 141 steps, 6 preemptions, 17 blocks swapped out, at most 11 in CPU memory; Python 141, 6, 17, 11; every field of every step equal: yes; totals and finish steps equal: yes
+  arrivals/recompute : browser 41 steps, 5 preemptions, 0 blocks swapped out, at most 0 in CPU memory; Python 41, 5, 0, 0; every field of every step equal: yes; totals and finish steps equal: yes
+  arrivals/swap      : browser 42 steps, 4 preemptions, 12 blocks swapped out, at most 9 in CPU memory; Python 42, 4, 12, 9; every field of every step equal: yes; totals and finish steps equal: yes
+  samples/recompute  : browser 38 steps, 4 preemptions, 0 blocks swapped out, at most 0 in CPU memory; Python 38, 4, 0, 0; every field of every step equal: yes; totals and finish steps equal: yes
+  samples/swap       : browser 34 steps, 5 preemptions, 16 blocks swapped out, at most 8 in CPU memory; Python 34, 5, 16, 8; every field of every step equal: yes; totals and finish steps equal: yes
+  the three workloads the page offers are these same cases: yes
+
+4. The page
+  Eq. 4 view at its start numbers shows "output (0.802, 0.599)"; Part 3 saved (0.802, 0.599): yes
+  Scheduler view, Part 6 case, "Run to the end": 138 steps, 7 preemptions (Python and Part 6: 138, 7): yes
+  The same case with Play at speed Fast reaches the end without a freeze: 138 steps: yes
+  console errors: none
+
+All checks passed.

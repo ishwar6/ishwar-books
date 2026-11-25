@@ -1,0 +1,12 @@
+/* Links from the demo to the parts of the series that explain each step. */
+const S = '/papers/vllm/'
+export const BG = S + 'background-the-kv-cache-and-paging'
+export const P1 = S + 'part-1-the-big-idea'
+export const P2 = S + 'part-2-why-memory-is-the-bottleneck'
+export const P3 = S + 'part-3-pagedattention'
+export const P4 = S + 'part-4-sharing-scheduling-and-many-gpus'
+export const P5 = S + 'part-5-the-experiments'
+export const P6 = S + 'part-6-build-it-from-scratch'
+export const COLAB = '/writings/llm-inference-8-vllm-on-colab'
+export const CODE = 'https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm/minivllm'
+export const DEMO_CODE = 'https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm/demo'

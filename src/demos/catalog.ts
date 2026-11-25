@@ -29,4 +29,18 @@ export const demoGuides: Record<string, DemoGuide> = {
     mode: 'Saved search run + paper numbers',
     actions: ['Browse candidates and diffs', 'See the overfitting gap', 'Scores vs summaries vs traces'],
   },
+  'deepseek-r1': {
+    category: 'Reinforcement learning',
+    title: 'Watch a model learn to reason from a reward.',
+    summary: 'Score a group of answers with two simple rules, turn the scores into advantages, and follow GRPO through a real training run, step by step.',
+    mode: 'Live maths + saved runs',
+    actions: ['Score answers with the rules', 'Work one GRPO step', 'Replay a real training run'],
+  },
+  vllm: {
+    category: 'LLM serving',
+    title: 'See where the GPU memory goes, and how pages fix it.',
+    summary: 'Size a KV cache, watch contiguous memory go to waste, then serve the same requests with PagedAttention blocks, sharing and a scheduler.',
+    mode: 'Live simulator + paper numbers',
+    actions: ['Size the KV cache', 'Compare contiguous and paged memory', 'Run the scheduler'],
+  },
 }

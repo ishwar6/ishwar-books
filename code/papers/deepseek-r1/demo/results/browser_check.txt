@@ -1,0 +1,15 @@
+page http://localhost:4190/papers/deepseek-r1/demo (playwright, chromium)
+reward rules: 155 completions typed into the page; format, accuracy, total and the parsed value equal Python's on 155/155
+  (42 with accuracy 1, 116 with format 1, 2 where Python raises an error and the page shows "error")
+template: makePrompt equals minir1/template.py on 7/7 questions
+GRPO step: 222 settings set with the page's controls (6 groups x 2 learning rates x G 2, 4, 8 x 2 epsilons x 3 betas, and 6 with flipped rewards), page (float64) vs minir1/grpo.py (PyTorch float32):
+  max |advantage difference| 8.51e-8; loss: max relative difference 1.49e-2 (float32 rounding; the losses go up to 1.89e+10 at lr 3e-6, max |difference| 9.23e+3; where |loss| < 1 the max |difference| is 1.42e-7); mean KL: max relative 6.64e-6; clipped share: max |difference| 0.00e+0 (the same tokens are counted)
+  e.g. group of step 100, lr 1e-07, G 8, eps 0.1, beta 0.1, answers 1 and 4 flipped: Python loss -0.002470, the page shows −0.002470
+pass@k: 141 values, max |page - Python (math.comb form)| 2.22e-16; cons@k: both tie rules equal Python on 6/6 cases
+  sliders n = 16, c = 4, k = 4: the page shows 0.7280, Python 0.7280
+  votes "plurality right": pass@1 0.500, cons@8 page 1, Python 1
+  votes "plurality wrong": pass@1 0.250, cons@8 page 0, Python 0
+  votes "right but only 3 of 8": pass@1 0.375, cons@8 page 1, Python 1
+  votes "unfinished answers": pass@1 0.250, cons@8 page 1, Python 1
+no console errors
+all checks passed

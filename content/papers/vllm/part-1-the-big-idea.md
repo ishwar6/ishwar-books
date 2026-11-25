@@ -608,6 +608,9 @@ python vllm_part1.py   # downloads facebook/opt-125m (about 250 MB), the OPT-13B
 
 </details>
 
+> [!TIP] Try it
+> Size a KV cache, watch contiguous memory go to waste, then serve the same requests with blocks, sharing and a live scheduler: [the interactive demo](/papers/vllm/demo).
+
 ## The paper and the code
 
 [vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)

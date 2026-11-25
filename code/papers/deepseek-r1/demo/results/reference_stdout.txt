@@ -1,0 +1,3 @@
+rewards: 155 cases, 42 with accuracy 1, 116 with format 1, 2 raise an error
+GRPO: 222 settings over 6 groups; e.g. group step 100, lr 1e-07, G 8, eps 0.1, beta 0.1, answers 1 and 4 flipped: loss -0.002470
+pass@k: 141 values (math.comb form); cons@k: 6 cases

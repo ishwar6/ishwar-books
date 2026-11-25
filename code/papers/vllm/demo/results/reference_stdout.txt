@@ -1,0 +1,23 @@
+== 1. PagedAttention, Eq. 4 (minivllm) against scaled_dot_product_attention on a contiguous copy (float64)
+  case 0: 1 head(s) of 2, block size 2, 3 tokens in physical blocks [4, 0]: max |Eq. 4 - SDPA| 2.2e-16
+  case 1: 1 head(s) of 2, block size 1, 5 tokens in physical blocks [5, 4, 2, 6, 7]: max |Eq. 4 - SDPA| 5.6e-17
+  case 2: 2 head(s) of 4, block size 2, 7 tokens in physical blocks [2, 4, 3, 0]: max |Eq. 4 - SDPA| 3.1e-16
+  case 3: 2 head(s) of 4, block size 3, 8 tokens in physical blocks [4, 0, 3]: max |Eq. 4 - SDPA| 1.7e-16
+  case 4: 2 head(s) of 4, block size 4, 9 tokens in physical blocks [4, 5, 1]: max |Eq. 4 - SDPA| 5.6e-17
+  case 5: 2 head(s) of 4, block size 4, 12 tokens in physical blocks [5, 0, 1]: max |Eq. 4 - SDPA| 2.2e-16
+  case 6: 2 head(s) of 4, block size 2, 6 tokens in physical blocks [2, 0, 5]: max |Eq. 4 - SDPA| 1.1e-16
+  case 7: 2 head(s) of 4, block size 3, 10 tokens in physical blocks [5, 0, 3, 1]: max |Eq. 4 - SDPA| 2.2e-16
+  worst 3.1e-16
+
+== 2. Block manager replays (minivllm/block_manager.py) against the saved runs
+  Figure 8 (4 samples, prompt 7 tokens, blocks of 4, 24 tokens): (held, without sharing) equal to part4.json at all 23 steps: True; copy-on-write copies 3 (part4.json: 3)
+  Figure 9 (beam search, 4 beams, the saved parents): equal to part4.json at all 23 steps: True; copy-on-write copies 22 (part4.json: 22)
+
+== 3. Scheduler (minivllm/scheduler.py) with a stub engine
+  Part 6 case (prompts [9, 24, 7, 8, 16, 8], 64 tokens each, 12 blocks of 16): 138 steps, 7 preemptions; the same running, waiting and free blocks as part6.json at every step: True
+  part6     recompute:  138 steps,  7 preemptions,   0 blocks swapped out, at most 0 in CPU memory
+  part6     swap     :  141 steps,  6 preemptions,  17 blocks swapped out, at most 11 in CPU memory
+  arrivals  recompute:   41 steps,  5 preemptions,   0 blocks swapped out, at most 0 in CPU memory
+  arrivals  swap     :   42 steps,  4 preemptions,  12 blocks swapped out, at most 9 in CPU memory
+  samples   recompute:   38 steps,  4 preemptions,   0 blocks swapped out, at most 0 in CPU memory
+  samples   swap     :   34 steps,  5 preemptions,  16 blocks swapped out, at most 8 in CPU memory

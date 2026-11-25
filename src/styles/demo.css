@@ -130,3 +130,40 @@
   .demo-card { transition: none; }
   .demo-loading-dot { animation: none; }
 }
+
+/* ---------- shared teaching kit (src/components/DemoTip.tsx) ---------- */
+/* Data colours for demo charts and diagrams: six hues that read on dark, dim and light. Use them through classes
+   (.demo-swatch.cN, fill: var(--demo-cN)), never as hard-coded hex in a demo. */
+:root { --demo-c1: #6ea8ff; --demo-c2: #f2a65a; --demo-c3: #5fd4a0; --demo-c4: #e8738a; --demo-c5: #b99cff; --demo-c6: #e6cf5c;
+  --demo-good: #5fd4a0; --demo-bad: #ef7a7a; --demo-waste: #e8738a; --demo-free: rgba(255, 255, 255, 0.06); }
+:root[data-theme='light'] { --demo-c1: #2f6fd6; --demo-c2: #c46a12; --demo-c3: #138a5a; --demo-c4: #c43d5a; --demo-c5: #7656d6; --demo-c6: #9a7a00;
+  --demo-good: #138a5a; --demo-bad: #c43636; --demo-waste: #c43d5a; --demo-free: rgba(0, 0, 0, 0.05); }
+
+.demo-tip { position: relative; display: inline; }
+.demo-tip-term { cursor: help; border-bottom: 1.5px dotted var(--paper-ink, var(--accent)); color: inherit; outline: none; border-radius: 2px; }
+.demo-tip-term:hover, .demo-tip.is-open .demo-tip-term { background: var(--paper-soft, var(--accent-soft)); }
+.demo-tip-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.demo-tip-bubble { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 40; width: max-content; max-width: min(300px, 86vw);
+  transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(4px); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s; padding: 9px 12px; border-radius: 9px;
+  background: var(--surface-2); color: var(--text-strong); border: 1px solid var(--paper-line, var(--border));
+  box-shadow: var(--shadow); font: 400 14px/1.5 var(--font-sans); text-align: left; white-space: normal; letter-spacing: 0; text-transform: none; }
+.demo-tip-bubble.is-wide { max-width: min(420px, 90vw); }
+.demo-tip-bubble b { color: var(--paper-ink, var(--accent)); }
+.demo-tip-bubble::after { content: ''; position: absolute; left: calc(50% - var(--tip-shift, 0px)); top: 100%; margin-left: -6px;
+  border: 6px solid transparent; border-top-color: var(--paper-line, var(--border)); }
+.demo-tip.is-below .demo-tip-bubble { bottom: auto; top: calc(100% + 8px); }
+.demo-tip.is-below .demo-tip-bubble::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--paper-line, var(--border)); }
+.demo-tip:not(.is-open) .demo-tip-bubble { display: none; }
+.demo-tip.is-open .demo-tip-bubble { opacity: 1; visibility: visible; transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(0); }
+
+.demo-fig { margin: 18px 0; padding: 0; }
+.demo-fig-body { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow-x: auto; }
+.demo-caption { margin-top: 8px; font-size: 14.5px; line-height: 1.55; color: var(--muted); max-width: 900px; }
+.demo-caption b { color: var(--text-strong); margin-right: 4px; }
+
+.demo-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 8px 0; padding: 0; font-size: 14px; color: var(--text); }
+.demo-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.demo-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: 0 0 auto; }
+.demo-swatch.c1 { background: var(--demo-c1); } .demo-swatch.c2 { background: var(--demo-c2); } .demo-swatch.c3 { background: var(--demo-c3); }
+.demo-swatch.c4 { background: var(--demo-c4); } .demo-swatch.c5 { background: var(--demo-c5); } .demo-swatch.c6 { background: var(--demo-c6); }

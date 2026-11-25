@@ -1,0 +1,4 @@
+{
+  "title": "vLLM, the memory lab",
+  "description": "Size a KV cache, watch booked memory go to waste, then serve the same requests with PagedAttention blocks, sharing and a live scheduler."
+}

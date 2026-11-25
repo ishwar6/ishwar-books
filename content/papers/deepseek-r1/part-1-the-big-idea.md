@@ -593,6 +593,9 @@ python r1_part1.py     # downloads DeepSeek-R1-Distill-Qwen-1.5B and Qwen2.5-Mat
 
 </details>
 
+> [!TIP] Try it
+> Score a group of answers with the two reward rules, work one GRPO update by hand and replay our training run, step by step: [the interactive demo](/papers/deepseek-r1/demo).
+
 ## The paper and the code
 
 [DeepSeek-R1 on arXiv](https://arxiv.org/abs/2501.12948) · [official repository](https://github.com/deepseek-ai/DeepSeek-R1) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)

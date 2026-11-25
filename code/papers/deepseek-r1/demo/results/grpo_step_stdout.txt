@@ -1,0 +1,63 @@
+model Qwen/Qwen2.5-0.5B-Instruct, float32, CPU; one GRPO update per group, eps 0.2, beta 0.04, AdamW betas (0.9, 0.99)
+
+== step 1, gold 4: 8 answers, prompt 162 tokens, answers [61, 65, 96, 110, 42, 34, 126, 174] tokens
+rewards [1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]  advantages [0.7244, -1.2074, 0.7244, 0.7244, 0.7244, 0.7244, -1.2074, -1.2074]
+  lr 1e-07: loss at the update +0.00000003 (ratio 1 everywhere), gradient norm 13.328
+           after: ratios min 0.8150 max 1.2600, clipped share 0.0056, mean KL 0.000530, loss -0.00977879
+           change of log pi of each whole answer: [0.75, -0.71, 0.05, 0.53, 0.9, 0.78, -1.23, -1.11]
+  lr 3e-06: loss at the update +0.00000003 (ratio 1 everywhere), gradient norm 13.328
+           after: ratios min 0.0072 max 13.5584, clipped share 0.2472, mean KL 0.945414, loss +0.04414662
+           change of log pi of each whole answer: [-4.86, -28.88, -10.61, -2.28, 6.25, 2.02, -48.93, -41.98]
+  26 s so far
+
+== step 2, gold 10: 8 answers, prompt 246 tokens, answers [156, 265, 106, 157, 111, 140, 129, 74] tokens
+rewards [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0]  advantages [-0.5399, -0.5399, 1.6198, -0.5399, -0.5399, 1.6198, -0.5399, -0.5399]
+  lr 1e-07: loss at the update +0.00000001 (ratio 1 everywhere), gradient norm 18.173
+           after: ratios min 0.2213 max 1.2259, clipped share 0.0167, mean KL 0.010455, loss -0.00908867
+           change of log pi of each whole answer: [-4.11, -3.92, 1.62, -2.93, -2.12, 2.07, -3.23, -1.27]
+  lr 3e-06: loss at the update +0.00000001 (ratio 1 everywhere), gradient norm 18.173
+           after: ratios min 0.0000 max 62.8576, clipped share 0.2522, mean KL 1757703968.843585, loss +72123888.00000000
+           change of log pi of each whole answer: [-128.42, -100.37, 38.6, -129.15, -45.89, 38.83, -68.23, -37.79]
+  67 s so far
+
+== step 3, gold 18: 8 answers, prompt 151 tokens, answers [52, 143, 191, 28, 246, 128, 145, 34] tokens
+rewards [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0]  advantages [1.2074, -0.7244, 1.2074, -0.7244, 1.2074, -0.7244, -0.7244, -0.7244]
+  lr 1e-07: loss at the update -0.00000006 (ratio 1 everywhere), gradient norm 30.417
+           after: ratios min 0.2078 max 1.1371, clipped share 0.0196, mean KL 0.010121, loss -0.01154336
+           change of log pi of each whole answer: [0.66, -3.38, 0.66, -2.17, -0.68, -7.07, -1.89, -2.02]
+  lr 3e-06: loss at the update -0.00000006 (ratio 1 everywhere), gradient norm 30.417
+           after: ratios min 0.0000 max 17.2789, clipped share 0.2027, mean KL 20242569917.021717, loss +690876352.00000000
+           change of log pi of each whole answer: [10.89, -121.36, 11.89, -64.61, -26.26, -202.68, -49.78, -67.44]
+  96 s so far
+
+== step 25, gold 8000: 8 answers, prompt 136 tokens, answers [91, 168, 122, 164, 184, 130, 62, 173] tokens
+rewards [1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  advantages [-0.3535, 2.4742, -0.3535, -0.3535, -0.3535, -0.3535, -0.3535, -0.3535]
+  lr 1e-07: loss at the update -0.00000004 (ratio 1 everywhere), gradient norm 6.080
+           after: ratios min 0.5694 max 1.5586, clipped share 0.0027, mean KL 0.000552, loss -0.00389245
+           change of log pi of each whole answer: [-0.82, 1.84, -0.43, -0.31, -0.46, 0.07, -0.51, -0.48]
+  lr 3e-06: loss at the update -0.00000004 (ratio 1 everywhere), gradient norm 6.080
+           after: ratios min 0.0000 max 271.2336, clipped share 0.1572, mean KL 86.976991, loss +2.81821871
+           change of log pi of each whole answer: [-37.68, 28.66, -21.68, -26.6, -27.45, -10.52, -24.02, -31.78]
+  121 s so far
+
+== step 50, gold 17: 8 answers, prompt 149 tokens, answers [101, 51, 73, 103, 92, 92, 51, 72] tokens
+rewards [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  advantages [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  lr 1e-07: loss at the update +0.00000000 (ratio 1 everywhere), gradient norm 0.000
+           after: ratios min 1.0000 max 1.0000, clipped share 0.0000, mean KL 0.000000, loss +0.00000000
+           change of log pi of each whole answer: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  lr 3e-06: loss at the update +0.00000000 (ratio 1 everywhere), gradient norm 0.000
+           after: ratios min 1.0000 max 1.0000, clipped share 0.0000, mean KL 0.000000, loss +0.00000000
+           change of log pi of each whole answer: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  140 s so far
+
+== step 100, gold 154: 8 answers, prompt 135 tokens, answers [77, 127, 101, 88, 96, 95, 108, 98] tokens
+rewards [2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 1.0, 1.0]  advantages [1.2074, -0.7244, 1.2074, -0.7244, 1.2074, -0.7244, -0.7244, -0.7244]
+  lr 1e-07: loss at the update -0.00000001 (ratio 1 everywhere), gradient norm 11.179
+           after: ratios min 0.6566 max 1.2049, clipped share 0.0038, mean KL 0.000447, loss -0.00793245
+           change of log pi of each whole answer: [0.82, -0.67, 1.07, -1.0, 0.82, -0.39, -0.78, -1.27]
+  lr 3e-06: loss at the update -0.00000001 (ratio 1 everywhere), gradient norm 11.179
+           after: ratios min 0.0018 max 38.8520, clipped share 0.2443, mean KL 1.610844, loss +0.02502613
+           change of log pi of each whole answer: [14.22, -33.62, 21.22, -32.58, 12.74, -16.09, -30.9, -39.69]
+  162 s so far
+
+wrote public/demos/deepseek-r1/grpo.json (207 kB) in 162 s
