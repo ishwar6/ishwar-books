@@ -6,10 +6,14 @@ import './styles/base.css'
 import './styles/prose.css'
 import './styles/layout.css'
 import './styles/paper.css'
+import './styles/competitions.css'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Writings from './pages/Writings'
 import Post from './pages/Post'
+import Competitions from './pages/Competitions'
+import Competition from './pages/Competition'
+import CompetitionEntry from './pages/CompetitionEntry'
 import Books from './pages/Books'
 import Book from './pages/Book'
 import Chapter from './pages/Chapter'
@@ -34,6 +38,9 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Home />} />
           <Route path="writings" element={<Writings />} />
           <Route path="writings/:slug" element={<Post />} />
+          <Route path="competitions" element={<Competitions />} />
+          <Route path="competitions/:slug" element={<Competition />} />
+          <Route path="competitions/:slug/:entry" element={<CompetitionEntry />} />
           <Route path="books" element={<Books />} />
           <Route path="books/:book" element={<Book />} />
           <Route path="books/:book/:chapter" element={<Chapter />} />

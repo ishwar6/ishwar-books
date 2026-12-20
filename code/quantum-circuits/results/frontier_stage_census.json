@@ -1,0 +1,12 @@
+{
+  "note": "Static Toffoli-type gates (CCX + CCZ + CSWAP) in the forward half of the best public invsqrt circuit, counted by line range of its text form. The stage borders are my own reading of the file, not labels from its authors.",
+  "stages": [
+    {"stage": "normalise", "lines": [0, 900], "toffolis": 46},
+    {"stage": "square root", "lines": [900, 2354], "toffolis": 82},
+    {"stage": "first division", "lines": [2354, 3745], "toffolis": 100},
+    {"stage": "second division", "lines": [3745, 5500], "toffolis": 125},
+    {"stage": "series", "lines": [5500, 6520], "toffolis": 70},
+    {"stage": "third division", "lines": [6520, 9005], "toffolis": 182},
+    {"stage": "rotations and routing", "lines": [9005, 11600], "toffolis": 124}
+  ]
+}

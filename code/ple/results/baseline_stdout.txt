@@ -1,0 +1,11 @@
+$ uv run python eval/run.py ../my-harness --tasks seismic-diaphragm-shear,roof-deck-design,lv-cable-sizing
+task                     score  status
+seismic-diaphragm-shear  0.198  ok (636 s)
+roof-deck-design         0.100  ok (1188 s)
+lv-cable-sizing          0.042  ok (2625 s)
+my-harness (openai/gpt-5.4-mini): 0.113 over 3 task(s)
+
+$ uv run python eval/run.py ../my-harness --tasks wind-diaphragm-shear
+task                  score  status
+wind-diaphragm-shear  0.090  ok (1215 s)
+my-harness (openai/gpt-5.4-mini): 0.090 over 1 task(s)

@@ -35,6 +35,25 @@ export type Book = {
 }
 export type Rendered = { html: string; toc: TocItem[]; meta?: PageMeta }
 
+export type CompetitionEntry = PageMeta & { order: number }
+export type Competition = PageMeta & {
+  platform: string
+  host: string
+  type: string
+  url?: string
+  start?: string
+  deadline?: string
+  prize: string
+  status: 'active' | 'finished'
+  myStatus: string
+  bestScore: string
+  referenceScore: string
+  topics: string[]
+  accent: string
+  order: number
+  entries: CompetitionEntry[]
+}
+
 export type Chapter = { t: number; stamp: string; label: string }
 export type VideoMeta = PageMeta & { youtube: string; duration?: string; durationSeconds?: number; chapters: Chapter[] }
 
@@ -69,6 +88,7 @@ export const writings = manifest.writings as PageMeta[]
 export const papers = ((manifest as { papers?: unknown }).papers ?? []) as Paper[]
 export const videos = (manifest as { videos?: VideoMeta[] }).videos ?? []
 export const books = manifest.books as Book[]
+export const competitions = ((manifest as { competitions?: unknown }).competitions ?? []) as Competition[]
 
 const cache = new Map<string, Promise<Rendered>>()
 

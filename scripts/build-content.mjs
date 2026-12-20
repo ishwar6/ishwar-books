@@ -1,5 +1,5 @@
 // Turns content/**/*.md into:
-//   src/generated/manifest.json   metadata for every writing and book (imported by the app)
+//   src/generated/manifest.json   metadata for every collection (imported by the app)
 //   public/_content/**.json       pre-rendered HTML + table of contents per page (fetched on demand)
 //
 // Layout of content/:
@@ -8,6 +8,8 @@
 //   content/books/<book>/[<part>/]<chapter>.md    → /books/<book>/<chapter>
 //   content/papers/<paper>/index.md               → /papers/<paper>        (paper metadata + overview)
 //   content/papers/<paper>/<part>.md              → /papers/<paper>/<part> (one part of a paper breakdown)
+//   content/competitions/<slug>/index.md           → /competitions/<slug> (scoreboard + overview)
+//   content/competitions/<slug>/<entry>.md          → /competitions/<slug>/<entry> (build log)
 import fs from 'node:fs'
 import path from 'node:path'
 import matter from 'gray-matter'
@@ -148,6 +150,41 @@ for (const dir of paperDirs) {
   }
   // a page with `label:` and no `part:` (e.g. label: Background) is outside the numbering and comes first
   paper.parts.sort((a, b) => (a.data.part ?? (a.data.label ? 0 : 1e9)) - (b.data.part ?? (b.data.label ? 0 : 1e9)) || natural(a.slug, b.slug))
+}
+
+const competitions = []
+const competitionsRoot = path.join(CONTENT, 'competitions')
+const competitionDirs = fs.existsSync(competitionsRoot)
+  ? fs.readdirSync(competitionsRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && !/^[._]/.test(d.name))
+  : []
+for (const dir of competitionDirs) {
+  const root = path.join(competitionsRoot, dir.name)
+  const indexFile = path.join(root, 'index.md')
+  if (!fs.existsSync(indexFile)) continue
+  const index = matter(fs.readFileSync(indexFile, 'utf8'))
+  if (index.data.hidden || (index.data.draft && production)) continue
+  const slug = slugOf(dir.name)
+  const status = index.data.status ?? 'active'
+  if (!['active', 'finished'].includes(status)) throw new Error(`${indexFile}: status must be active or finished`)
+  if (competitions.some((c) => c.slug === slug)) throw new Error(`${indexFile}: duplicate competition slug ${slug}`)
+  const overview = { file: indexFile, collection: 'competition-index', slug, competition: slug, route: `competitions/${slug}`, data: index.data, body: index.content }
+  const competition = { slug, data: index.data, overview, entries: [] }
+  competitions.push(competition)
+  pages.push(overview)
+  const used = new Set()
+  for (const file of fs.readdirSync(root).filter((f) => f.endsWith('.md') && f !== 'index.md' && !/^[._]/.test(f)).sort(natural)) {
+    const entryFile = path.join(root, file)
+    const { data, content } = matter(fs.readFileSync(entryFile, 'utf8'))
+    if (data.hidden || (data.draft && production)) continue
+    const entrySlug = data.slug ?? slugOf(file)
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entrySlug) || used.has(entrySlug)) throw new Error(`${entryFile}: invalid or duplicate entry slug ${entrySlug}`)
+    used.add(entrySlug)
+    const entry = { file: entryFile, collection: 'competition-entry', slug: entrySlug, competition: slug, route: `competitions/${slug}/${entrySlug}`, data, body: content }
+    competition.entries.push(entry)
+    pages.push(entry)
+  }
+  // Explicit order first; otherwise chronological, then natural filename order.
+  competition.entries.sort((a, b) => (a.data.order ?? 1e9) - (b.data.order ?? 1e9) || (toDate(a.data.date) ?? '').localeCompare(toDate(b.data.date) ?? '') || natural(a.slug, b.slug))
 }
 
 const byFile = new Map(pages.map((p) => [path.resolve(p.file), p]))
@@ -444,6 +481,7 @@ const metaOf = (p) => {
     ...coverOf(p),
     ...(p.data.series ? { series: p.data.series, seriesPart: p.data.series_part ?? 1 } : {}),
     ...(p.collection === 'videos' ? videoMeta(p.data) : {}),
+    ...(p.collection.startsWith('competition-') ? { order: p.data.order ?? 1e9 } : {}),
     ...(p.part ? { part: p.part } : {}),
     ...(p.collection === 'paper-part' ? { partNumber: p.data.part, partLabel: partLabelOf(p), partOf: partOfOf(p), covers: p.data.covers ?? '', short: p.data.short ?? '' } : {}),
   }
@@ -465,6 +503,7 @@ for (const group of [...books, ...papers]) {
   const overview = pages.find((p) => p.slug === group.slug && ['book-index', 'paper-index'].includes(p.collection))
   if (overview) overview.meta.updated = latestDate(overview.meta.updated, (group.chapters ?? group.parts).map((p) => p.meta.updated))
 }
+for (const c of competitions) c.overview.meta.updated = latestDate(c.overview.meta.updated, c.entries.map((entry) => entry.meta.updated))
 for (const p of pages) {
   const { html, toc, sections } = await render(p)
   const dest = path.join(OUT_PUBLIC, `${p.route}.json`)
@@ -505,11 +544,13 @@ for (const p of pages) {
     return `<p>[Figure${label ? ': ' + label : ''}. See it at ${canonical}]</p>`
   })).join('')
   fs.writeFileSync(dest.replace(/\.json$/, '.md'), `# ${p.meta.title}\n\nAuthor: ${site.name}\nCanonical URL: ${canonical}\n${p.meta.updated ? `Updated: ${p.meta.updated}\n` : ''}Source: ${sourceUrl}\n\n${markdown}\n`)
+  const competition = p.competition && competitions.find((c) => c.slug === p.competition)
   for (const sec of sections) {
-    const text = sec.text.join(' ').replace(/\s+/g, ' ').trim()
+    const text = [competition && !sec.id ? p.meta.description : '', ...sec.text].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
     if (!text && !sec.heading) continue
-    const label = p.collection === 'paper-part' ? `${pageLabel(p)}: ${p.meta.title}` : p.meta.title
-    search.push({ id: search.length, r: p.route, a: sec.id, t: label, h: sec.heading, x: text, b: p.book ?? null })
+    const label = p.collection === 'paper-part' ? `${pageLabel(p)}: ${p.meta.title}` : p.collection === 'competition-entry' ? `${competition.overview.meta.title}: ${p.meta.title}` : p.meta.title
+    const context = competition ? [competition.data.platform, competition.data.host, ...(competition.data.topics ?? []), ...p.meta.tags].filter(Boolean).join(' ') : ''
+    search.push({ id: search.length, r: p.route, a: sec.id, t: label, h: sec.heading, x: context ? `${context} ${text}` : text, b: p.book ?? null })
   }
   rendered++
 }
@@ -551,8 +592,18 @@ const paperList = papers.map((x) => {
   }
 }).sort((a, b) => a.order - b.order || (b.date ?? '').localeCompare(a.date ?? ''))
 
+const competitionList = competitions.map((c) => ({
+  ...c.overview.meta,
+  platform: String(c.data.platform ?? ''), host: String(c.data.host ?? ''), type: String(c.data.type ?? 'Competition'),
+  url: c.data.url, start: toDate(c.data.start), deadline: toDate(c.data.deadline),
+  prize: String(c.data.prize ?? ''), status: c.data.status ?? 'active',
+  myStatus: String(c.data.my_status ?? ''), bestScore: String(c.data.best_score ?? ''), referenceScore: String(c.data.reference_score ?? ''),
+  topics: c.data.topics ?? [], accent: c.data.accent ?? '#7c9cff',
+  entries: c.entries.map((entry) => entry.meta),
+})).sort((a, b) => a.order - b.order || natural(a.slug, b.slug))
+
 fs.writeFileSync(path.join(OUT_PUBLIC, 'search.json'), JSON.stringify(search))
 const videos = pages.filter((p) => p.collection === 'videos').map((p) => p.meta)
   .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (a.seriesPart ?? 0) - (b.seriesPart ?? 0))
-fs.writeFileSync(OUT_MANIFEST, JSON.stringify({ writings, books: bookList, videos, papers: paperList }, null, 2))
-console.log(`content: rendered ${rendered} pages, ${search.length} search sections (${writings.length} writings, ${bookList.length} books, ${videos.length} videos, ${paperList.length} papers)`)
+fs.writeFileSync(OUT_MANIFEST, JSON.stringify({ writings, books: bookList, videos, papers: paperList, competitions: competitionList }, null, 2))
+console.log(`content: rendered ${rendered} pages, ${search.length} search sections (${writings.length} writings, ${bookList.length} books, ${videos.length} videos, ${paperList.length} papers, ${competitionList.length} competitions)`)

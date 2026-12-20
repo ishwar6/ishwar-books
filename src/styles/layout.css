@@ -14,10 +14,11 @@
   width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
   background: linear-gradient(135deg, #7c9cff, #c4a1ff); color: #111114; font-size: 13px; font-weight: 800;
 }
-.nav { display: flex; gap: 4px; margin-left: auto; align-items: center; }
+.nav { display: flex; gap: 2px; margin-left: auto; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
 .nav a {
-  padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 15px; font-weight: 500;
-  transition: color 0.15s, background 0.15s;
+  padding: 6px 10px; border-radius: 8px; color: var(--muted); font-size: 15px; font-weight: 500;
+  transition: color 0.15s, background 0.15s; flex-shrink: 0;
 }
 .nav a:hover { color: var(--text-strong); background: var(--surface); }
 .nav a.active { color: var(--text-strong); }

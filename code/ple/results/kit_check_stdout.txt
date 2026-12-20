@@ -1,0 +1,9 @@
+$ uv run python -m kit check ../my-harness --env-file local.env --model-base-url http://localhost:8090/v1
+[PASS] submission.yaml: my-harness: openai-compatible/gpt-oss:20b, egress llm.example.org:443
+[WARN] files: not committed (the server builds a commit): harness/agent.py and others
+[PASS] build: bundle 115 MiB, built in 32 s; image plebench-serve:80cb65023732705c
+[PASS] model: gpt-oss:20b (openai-compatible) answered in 3.2 s through the egress proxy
+[PASS] listen: websocket accepted 2 s after start
+[PASS] smoke: hello.txt written, done in 21 s with 1 request(s), 1288 in / 322 out tokens; final message 'done'
+[PASS] mcp: mcp.txt written, done in 35 s with 5 request(s), 2159 in / 502 out tokens; final message 'done'
+[WARN] artifacts: no artifacts/ yet: `uv run python eval/run.py ~/Desktop/ple/my-harness` writes it

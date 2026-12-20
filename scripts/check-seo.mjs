@@ -97,13 +97,34 @@ assert.ok(read('robots.txt').includes(`Sitemap: ${origin}${base}sitemap.xml`))
 assert.match(read('robots.txt'), /User-agent: OAI-SearchBot\nAllow: \//)
 for (const url of urls) assert.ok(read('llms.txt').includes(url), `Missing discovery index entry: ${url}`)
 
-// Exercise actual client head replacement with a DOM: article → video → 404 → article.
+// Every competition and log entry must be discoverable, even when another collection grows.
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'src/generated/manifest.json'), 'utf8'))
+const competitions = manifest.competitions ?? []
+const searchRoutes = new Set(JSON.parse(read('_content/search.json')).map((section) => section.r))
+const feedUrls = new Set([...rss.querySelectorAll('item > link')].map((node) => node.textContent))
+assert.ok(urls.includes(`${origin}${base}competitions/`), 'Missing competitions collection')
+for (const competition of competitions) {
+  for (const page of [competition, ...competition.entries]) {
+    const canonical = `${origin}${base}${page.route}/`
+    assert.ok(urls.includes(canonical), `Competition page missing from sitemap: ${page.route}`)
+    assert.ok(feedUrls.has(canonical), `Competition page missing from RSS: ${page.route}`)
+    assert.ok(searchRoutes.has(page.route), `Competition page missing from search: ${page.route}`)
+    const { document } = parseHTML(read(`${page.route}/index.html`))
+    assert.ok(document.querySelector('link[type="text/markdown"]'), `Competition page missing Markdown: ${page.route}`)
+    if (page !== competition) {
+      const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph']
+      assert.equal(graph.find((node) => node['@type'] === 'BlogPosting')?.isPartOf?.url, `${origin}${base}${competition.route}/`, 'Build log must identify its competition')
+    }
+  }
+}
+
+// Exercise actual client head replacement with a DOM across collections and missing routes.
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, logLevel: 'error' })
 try {
   const { applyHead } = await server.ssrLoadModule('/src/lib/seo-head.ts')
   const sample = urls.find((url) => url.includes('/writings/'))
   const { document } = parseHTML(fs.readFileSync(path.join(localFile(sample), 'index.html'), 'utf8'))
-  for (const destination of [urls.find((url) => url.includes('/videos/')), urls[0], sample].filter(Boolean)) {
+  for (const destination of [urls.find((url) => url.includes('/videos/')), `${origin}${base}competitions/`, ...competitions.flatMap((c) => [c, ...c.entries]).map((p) => `${origin}${base}${p.route}/`), urls[0], sample].filter(Boolean)) {
     const nodes = JSON.parse(read(`_meta/${routeOf(destination) || 'home'}.json`))
     applyHead(nodes, document.head)
     applyHead(nodes, document.head) // StrictMode/repeated application must not duplicate tags.

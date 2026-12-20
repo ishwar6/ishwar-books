@@ -1,0 +1,16 @@
+norm start   gate      0 live   22  toffoli since last     0
+norm end     gate    188 live   26  toffoli since last    84
+root start   gate    188 live   26  toffoli since last     0
+root end     gate   1530 live   27  toffoli since last   119
+div start    gate   1532 live   27  toffoli since last     0
+div end      gate   2342 live   32  toffoli since last    72
+div start    gate   2712 live   35  toffoli since last    58
+div end      gate   2853 live   35  toffoli since last    13
+div start    gate   2853 live   35  toffoli since last     0
+div end      gate   3982 live   37  toffoli since last   103
+div start    gate   4035 live   36  toffoli since last     7
+div end      gate   6371 live   38  toffoli since last   190
+div start    gate   7242 live   51  toffoli since last   146
+div end      gate  10090 live   54  toffoli since last   233
+rotations    gate  10187 live   54  toffoli since last    97
+compute toffoli 1122 total 2272 peak 64

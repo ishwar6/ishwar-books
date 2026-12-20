@@ -1,0 +1,8 @@
+$ python3 grader_summary.py runs/wind-gpt54mini/.../verifier
+scenarios graded        7
+share of checks passed   0.226
+every hard check passed  False
+cost efficiency (O)      0.952
+cost credit paid         0.0
+register precision       0.912
+item score  0.4p + 0.6*G*O'  = 0.09

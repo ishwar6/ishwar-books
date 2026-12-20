@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { site } from '../data/site'
-import { books, papers, videos, writings } from '../lib/content'
+import { books, competitions, papers, videos, writings } from '../lib/content'
 import { useFontSize, useTheme } from '../lib/hooks'
 import Search from './Search'
 import { Dim, GitHub, Mail, Moon, Sun, X, YouTube } from './icons'
@@ -39,7 +39,7 @@ function FontSizeControl() {
 export default function Layout() {
   const [theme, toggle] = useTheme()
   const { pathname } = useLocation()
-  const reading = /^\/(writings|books|videos|papers)\/[^/]+/.test(pathname)
+  const reading = /^\/(writings|books|videos|papers|competitions)\/[^/]+/.test(pathname)
   return (
     <>
       <ScrollToTop />
@@ -51,6 +51,7 @@ export default function Layout() {
           </Link>
           <nav className="nav">
             <NavLink to="/writings">Writings</NavLink>
+            <NavLink to="/competitions">Competitions</NavLink>
             <NavLink to="/books">Books</NavLink>
             <NavLink to="/papers">Papers</NavLink>
             <NavLink to="/demos">Demos</NavLink>
@@ -89,6 +90,7 @@ export default function Layout() {
             <div>
               <h4>Read</h4>
               <Link to="/writings">Writings ({writings.length})</Link>
+              <Link to="/competitions">Competitions ({competitions.length})</Link>
               <Link to="/books">Books ({books.length})</Link>
               <Link to="/papers">Research papers ({papers.length})</Link>
               <Link to="/demos">Interactive demos</Link>

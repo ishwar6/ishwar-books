@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { site } from '../data/site'
 import { useLocation } from 'react-router-dom'
-import { books, papers, videos, writings } from './content'
+import { books, competitions, papers, videos, writings } from './content'
 import { applyHead, loadHead, type HeadNode } from './seo-head'
 
-const routes = new Set(['', 'writings', 'books', 'papers', 'videos', 'demos', 'map', 'about',
+const routes = new Set(['', 'writings', 'competitions', 'books', 'papers', 'videos', 'demos', 'map', 'about',
   ...writings.map((p) => p.route), ...videos.map((p) => p.route),
   ...books.flatMap((b) => [`books/${b.slug}`, ...b.chapters.map((c) => c.route)]),
+  ...competitions.flatMap((c) => [c.route, ...c.entries.map((entry) => entry.route)]),
   ...papers.flatMap((p) => [p.route, ...p.parts.map((x) => x.route), ...(p.demo ? [`${p.route}/demo`] : []), ...(p.reader ? [`${p.route}/read`] : [])]),
 ])
 

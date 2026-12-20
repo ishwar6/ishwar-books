@@ -1,0 +1,16 @@
+{
+  "note": "invsqrt task. Every row is the output of the organisers' verifier (verify_submission_invsqrt.py) at full shots: 200,540,928 verified shots per circuit, run locally on 19 and 20 December 2026.",
+  "rows": [
+    {"name": "Google reference", "qubits": 260, "toffolis": 7735, "rotations": 37, "cost": 2076774.23},
+    {"name": "Own generator v0", "qubits": 148, "toffolis": 6562, "rotations": 34, "cost": 1008852.04},
+    {"name": "Own generator v1", "qubits": 121, "toffolis": 3614, "rotations": 33, "cost": 466082.72},
+    {"name": "Own generator v2", "qubits": 110, "toffolis": 3512, "rotations": 33, "cost": 412492.25},
+    {"name": "Own generator v3", "qubits": 98, "toffolis": 2744, "rotations": 33, "cost": 292061.02},
+    {"name": "Own generator v4", "qubits": 72, "toffolis": 2402, "rotations": 33, "cost": 189845.73},
+    {"name": "Own generator v5", "qubits": 65, "toffolis": 2390, "rotations": 33, "cost": 170608.51},
+    {"name": "Own generator v6", "qubits": 64, "toffolis": 2272, "rotations": 33, "cost": 161558.43},
+    {"name": "Best public circuit", "qubits": 36, "toffolis_mean": 1431.81, "rotations": 33, "cost": 60076.03}
+  ],
+  "public_set_local": {"invsqrt": 60076.03, "dqi": 304972132671.95, "dfthcsos": 244110082.82, "kaggle_public_score": 33.64372},
+  "reference_costs": {"invsqrt": 2076774.23, "dqi": 24439463583672.93, "dfthcsos": 3355599588.32}
+}

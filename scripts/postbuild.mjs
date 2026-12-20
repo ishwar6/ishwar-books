@@ -58,7 +58,8 @@ const crumbs = (items) => ({
 // ---------------------------------------------------------------- page definitions
 const pages = []
 const papers = manifest.papers ?? []
-const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
+const competitions = manifest.competitions ?? []
+const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}competitions/">Competitions</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
 const list = (items) => `<ul>${items.map(([href, title, desc]) => `<li><a href="${href}">${esc(title)}</a>${desc ? `<p>${esc(desc)}</p>` : ''}</li>`).join('')}</ul>`
 
 pages.push({
@@ -234,6 +235,48 @@ for (const b of manifest.books) {
   })
 }
 
+// Competition dates stay absolute in static HTML. The client computes days left at render time.
+const competitionFacts = (c, compact = false) => {
+  const facts = compact
+    ? [['Platform', c.platform], ['Host', c.host], ['Status', c.status], ['My current best', c.bestScore], ['Reference score', c.referenceScore]]
+    : [['Platform', c.platform], ['Host', c.host], ['Type', c.type], ['Status', c.status], ['Started', c.start], ['Deadline', c.deadline], ['Prize', c.prize], [c.status === 'finished' ? 'Final result' : 'My status', c.myStatus], [c.status === 'finished' ? 'My final best' : 'My current best', c.bestScore], ['Reference score', c.referenceScore]]
+  return `<section aria-label="Competition scoreboard"><dl>${facts.filter(([, value]) => value !== undefined && value !== '').map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${!compact && c.url ? `<p><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">View competition</a></p>` : ''}</section>`
+}
+pages.push({
+  route: 'competitions', title: `Competitions · ${site.name}`,
+  description: 'Competitions I enter, the systems I build, and the results: follow each experiment from first run to final submission.',
+  image: ogImage('site'), type: 'website',
+  ld: [{ '@type': 'CollectionPage', name: 'Competitions', url: url('competitions'), hasPart: competitions.map((c) => ({ '@type': 'CollectionPage', name: c.title, url: url(c.route) })) }, crumbs([['Home', ''], ['Competitions', 'competitions']])],
+  body: `<h1>Competitions</h1><p>Real challenges, measured results. Follow what I am building, what fails, and what improves, from the first run to the final submission.</p>${competitions.map((c) => `<article><h2><a href="${BASE}${c.route}/">${esc(c.title)}</a></h2><p>${esc(c.description)}</p>${competitionFacts(c)}</article>`).join('')}`,
+})
+for (const c of competitions) {
+  const image = ogImage(`competition-${c.slug}`)
+  pages.push({
+    route: c.route, title: `${c.title} · ${site.name}`, description: c.description, image, type: 'website', tags: c.topics,
+    ld: [{
+      '@type': 'CollectionPage', name: c.title, description: c.description, url: url(c.route), author,
+      about: { '@type': 'Thing', name: c.title, url: c.url }, keywords: c.topics.join(', '),
+      hasPart: c.entries.map((entry, i) => ({ '@type': 'BlogPosting', headline: entry.title, position: i + 1, url: url(entry.route) })),
+    }, crumbs([['Home', ''], ['Competitions', 'competitions'], [c.title, c.route]])],
+    body: `<article><h1>${esc(c.title)}</h1><p>${esc(c.description)}</p>${competitionFacts(c)}${content(c.route)}
+      <h2 id="competition-build-log">Build log</h2>${c.entries.length ? `<ol>${c.entries.map((entry) => `<li>${entry.date ? `<time datetime="${entry.date}">${entry.date}</time> ` : ''}<a href="${BASE}${entry.route}/">${esc(entry.title)}</a><p>${esc(entry.description)}</p></li>`).join('')}</ol>` : '<p>The first build-log entry is on its way.</p>'}</article>`,
+  })
+  c.entries.forEach((entry, i) => {
+    const prev = c.entries[i - 1], next = c.entries[i + 1]
+    pages.push({
+      route: entry.route, title: `${entry.title} · ${c.title} · ${site.name}`, description: entry.description, image: ogImage(`competition-${c.slug}-${entry.slug}`), type: 'article', tags: entry.tags,
+      ld: [{
+        '@type': 'BlogPosting', headline: entry.title, description: entry.description, url: url(entry.route), mainEntityOfPage: url(entry.route),
+        image: ogImage(`competition-${c.slug}-${entry.slug}`), author, publisher: author, inLanguage: 'en', keywords: entry.tags.join(', '),
+        timeRequired: `PT${entry.minutes}M`, position: i + 1,
+        isPartOf: { '@type': 'CollectionPage', '@id': `${url(c.route)}#webpage`, name: c.title, url: url(c.route) },
+      }, crumbs([['Home', ''], ['Competitions', 'competitions'], [c.title, c.route], [entry.title, entry.route]])],
+      body: `<article><p><a href="${BASE}${c.route}/">${esc(c.title)}</a> · Build log, entry ${i + 1}</p>${competitionFacts(c, true)}<h1>${esc(entry.title)}</h1><p>${esc(entry.description)}</p>${entry.date ? `<time datetime="${entry.date}">${entry.date}</time>` : ''}${content(entry.route)}
+        <nav>${prev ? `<a href="${BASE}${prev.route}/">Previous entry: ${esc(prev.title)}</a>` : ''} ${next ? `<a href="${BASE}${next.route}/">Next entry: ${esc(next.title)}</a>` : ''}</nav><p><a href="${BASE}${c.route}/">All entries in this competition</a></p></article>`,
+    })
+  })
+}
+
 // ---------------------------------------------------------------- shared static and client metadata
 // Keep the complete, descriptive title: fixed character clipping was removing chapter subjects.
 const clip = (text = '', length = 160) => {
@@ -245,6 +288,7 @@ const clip = (text = '', length = 160) => {
 const sourceMeta = new Map([
   ...manifest.writings, ...videos, ...papers, ...papers.flatMap((p) => p.parts),
   ...manifest.books.map((b) => ({ ...b, route: `books/${b.slug}` })), ...manifest.books.flatMap((b) => b.chapters),
+  ...competitions, ...competitions.flatMap((c) => c.entries),
 ].map((p) => [p.route, p]))
 const credit = (meta, route) => `<aside class="article-credit" aria-label="Author and citation"><p>Written by <a href="${BASE}about/" rel="author">${esc(site.name)}</a>${meta.updated ? ` · Updated <time datetime="${meta.updated}">${meta.updated}</time>` : ''}</p><details><summary>Cite or read this page as Markdown</summary><p>${esc(site.name)}. ${esc(meta.title)}. <a href="${url(route)}">${url(route)}</a></p><p><a href="${BASE}_content/${route}.md">Read Markdown</a> · <a href="https://github.com/ishwar6/ishwar-books/blob/main/${meta.source}">View source and revision history</a></p></details></aside>`
 
@@ -257,7 +301,7 @@ for (const pg of pages) {
     if (pg.body.endsWith('</article>')) pg.body = pg.body.slice(0, -10) + credit(meta, pg.route) + '</article>'
   } else {
     const children = [...sourceMeta.values()].filter((x) => !pg.route || x.route.startsWith(pg.route + '/'))
-    const pageFile = { '': 'Home', writings: 'Writings', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
+    const pageFile = { '': 'Home', writings: 'Writings', competitions: 'Competitions', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
     const paper = papers.find((p) => pg.route.startsWith(p.route + '/'))
     pg.modified = iso(latestDate(children.map((x) => x.updated), pageFile && sourceDates.get(`src/pages/${pageFile}.tsx`), ['','about','projects'].includes(pg.route) && sourceDates.get('src/data/site.json'), pg.route === 'map' && sourceDates.get('src/data/graph.json'), pg.route === 'demos' && [sourceDates.get('src/demos/catalog.ts'), ...[...sourceDates].filter(([file]) => file.startsWith('src/demos/')).map(([, date]) => date)], paper?.updated, paper && [...sourceDates].filter(([file]) => file.startsWith(`src/demos/${paper.slug}/`)).map(([, date]) => date)))
   }
@@ -349,9 +393,9 @@ ${pages.map((pg) => `  <url><loc>${url(pg.route)}</loc>${pg.modified ? `<lastmod
 fs.writeFileSync(path.join(DIST, 'robots.txt'), `# Public content is available to search engines and AI search crawlers.\n# OAI-SearchBot serves ChatGPT search; training crawler policy remains unchanged.\nUser-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\n# AI assistants that fetch a page when a person asks about it, and AI search indexes.\nUser-agent: ChatGPT-User\nUser-agent: Claude-User\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nAllow: /\n\nSitemap: ${ORIGIN}${BASE}sitemap.xml\n`)
 fs.writeFileSync(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
-<title>${esc(site.name)}: writings, books, papers and videos</title><link>${ORIGIN}${BASE}</link><description>${esc(site.description)}</description><language>en</language>
+<title>${esc(site.name)}: writings, books, competitions, papers and videos</title><link>${ORIGIN}${BASE}</link><description>${esc(site.description)}</description><language>en</language>
 <atom:link href="${ORIGIN}${BASE}rss.xml" rel="self" type="application/rss+xml" />
-${[...manifest.writings, ...videos, ...manifest.books.flatMap((b) => b.chapters.map((c) => ({ ...c, title: `${c.title} · ${b.title}` }))), ...papers.flatMap((p) => p.parts.map((x) => ({ ...x, title: `${p.short}, ${x.partLabel}: ${x.title}` })))]
+${[...manifest.writings, ...videos, ...manifest.books.flatMap((b) => b.chapters.map((c) => ({ ...c, title: `${c.title} · ${b.title}` }))), ...papers.flatMap((p) => p.parts.map((x) => ({ ...x, title: `${p.short}, ${x.partLabel}: ${x.title}` }))), ...competitions, ...competitions.flatMap((c) => c.entries.map((entry) => ({ ...entry, title: `${entry.title} · ${c.title}` })))]
   .sort((a, b) => (b.updated ?? b.date ?? '').localeCompare(a.updated ?? a.date ?? '')).map((w) => `<item><title>${esc(w.title)}</title><link>${url(w.route)}</link><guid>${url(w.route)}</guid>${w.date || w.updated ? `<pubDate>${new Date((w.date || w.updated) + 'T00:00:00Z').toUTCString()}</pubDate>` : ''}<description>${esc(w.description)}</description></item>`).join('\n')}
 </channel></rss>
 `)
@@ -361,8 +405,9 @@ console.log(`postbuild: ${pages.length} pages with SEO metadata + prerendered co
 // Optional text discovery index. This supplements HTML/sitemaps; it is not a ranking directive.
 const mdLink = (p) => `- [${p.title.replace(/[\[\]\n]/g, ' ')}](${url(p.route)}): ${(p.description ?? '').replace(/\s+/g, ' ')}${p.markdown ? ` [Markdown](${p.markdown})` : ''}`
 const sections = [
-  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings'].includes(p.route))],
+  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings', 'competitions'].includes(p.route))],
   ['Writings', pages.filter((p) => p.route.startsWith('writings/'))],
+  ['Competitions and build logs', pages.filter((p) => p.route.startsWith('competitions/'))],
   ...manifest.books.map((b) => [b.title, pages.filter((p) => p.route === `books/${b.slug}` || p.route.startsWith(`books/${b.slug}/`))]),
   ['Research paper explanations and demos', pages.filter((p) => p.route.startsWith('papers/'))],
   ['Videos and transcripts', pages.filter((p) => p.route.startsWith('videos/'))],
