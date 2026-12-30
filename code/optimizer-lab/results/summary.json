@@ -1,0 +1,31 @@
+{
+  "note": "Typed from the experiment journal. Hardware for every number: Apple M5 Pro, 64 GB, torch 2.16.0 on MPS, float32. Data: TinyStories shard 0, vocabulary 8,192, context 256. Target: validation loss 2.09.",
+  "vs_adamw": [
+    {"size": "6.9M", "seconds": 0.499, "tokens": 0.487, "pairs": "3 of 3", "round": 4},
+    {"size": "17.4M", "seconds": 0.536, "tokens": 0.500, "pairs": "5 of 5", "round": 7},
+    {"size": "64.4M", "seconds": 0.542, "tokens": 0.480, "pairs": "3 of 3", "round": 6}
+  ],
+  "ladder": [
+    {"name": "Muon in place of AdamW", "gain": 32.4, "kind": "pairs", "where": "6.9M, 3 pairs"},
+    {"name": "Shorter schedule (30M to 18M tokens)", "gain": 12.7, "kind": "screen", "where": "6.9M, seed 0"},
+    {"name": "Embedding learning rate 0.003 to 0.02", "gain": 11.1, "kind": "screen", "where": "6.9M, seed 0"},
+    {"name": "Average of recent weights", "gain": 6.9, "kind": "pairs", "where": "6.9M, 3 seeds"},
+    {"name": "Data-aware step", "gain": 7.1, "kind": "pairs", "where": "17.4M, 5 pairs"},
+    {"name": "Row norm", "gain": 6.2, "kind": "pairs", "where": "6.9M, 3 pairs"},
+    {"name": "Average-direction shortcut", "gain": 3.8, "kind": "screen", "where": "17.4M, seed 0"},
+    {"name": "Output side added to the data-aware step", "gain": 0.8, "kind": "screen", "where": "17.4M, seed 0"},
+    {"name": "Polar Express on the tuned base", "gain": 0.3, "kind": "pairs", "where": "6.9M, 3 pairs"},
+    {"name": "Paired-neuron rule", "gain": 0.1, "kind": "screen", "where": "17.4M, seed 0"},
+    {"name": "Cautious weight decay", "gain": -0.3, "kind": "screen", "where": "6.9M, seed 0"},
+    {"name": "Separate LayerNorm rate", "gain": -0.3, "kind": "pairs", "where": "6.9M, 3 pairs"},
+    {"name": "Linear decay to zero", "gain": -2.8, "kind": "screen", "where": "6.9M, seed 0"},
+    {"name": "Fixed norm at the same rate", "gain": -4.6, "kind": "screen", "where": "6.9M, seed 0"},
+    {"name": "Frequency-weighted token table", "gain": -15.0, "kind": "screen", "where": "17.4M, seed 0"}
+  ],
+  "data_aware": [
+    {"size": "6.9M", "tokens": 2.3, "seconds": 0.0, "pairs": 3},
+    {"size": "17.4M", "tokens": 7.1, "seconds": 4.0, "pairs": 5},
+    {"size": "64.4M", "tokens": 6.8, "seconds": 2.2, "pairs": 3}
+  ],
+  "step_ms": {"forward_backward": 1223, "optimizer_base": 181, "extra_products": 23, "refresh": 21}
+}
