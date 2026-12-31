@@ -59,7 +59,7 @@ const crumbs = (items) => ({
 const pages = []
 const papers = manifest.papers ?? []
 const competitions = manifest.competitions ?? []
-const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}inference/">Inference</a> · <a href="${BASE}competitions/">Competitions</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
+const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}attention/">Attention</a> · <a href="${BASE}inference/">Inference</a> · <a href="${BASE}competitions/">Competitions</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
 const list = (items) => `<ul>${items.map(([href, title, desc]) => `<li><a href="${href}">${esc(title)}</a>${desc ? `<p>${esc(desc)}</p>` : ''}</li>`).join('')}</ul>`
 
 pages.push({
@@ -78,14 +78,16 @@ pages.push({
   ld: [{ '@type': 'CollectionPage', name: 'Writings', url: url('writings'), isPartOf: { '@id': website['@id'] } }, crumbs([['Home', ''], ['Writings', 'writings']])],
   body: `<h1>Writings</h1>${list(manifest.writings.map((w) => [`${BASE}${w.route}/`, w.title, w.description]))}`,
 })
-const inference = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/inference.json'), 'utf8'))
 const partOf = (slug) => manifest.writings.find((w) => w.slug === slug)
-pages.push({
-  route: 'inference', title: `${inference.title} · ${site.name}`,
-  description: 'LLM inference explained in order: prefill and decode, the KV cache, vLLM, speculative decoding, SGLang, production serving, many GPUs, and a server you run yourself.',
+const sections = [
+  ['inference', 'Inference', 'LLM inference explained in order: prefill and decode, the KV cache, vLLM, speculative decoding, SGLang, production serving, many GPUs, and a server you run yourself.'],
+  ['attention', 'Attention', 'Attention explained in order: self-attention and heads, MQA, GQA and MLA, sliding windows and sparse attention, linear attention and hybrid models, with 3D scenes and sketches.'],
+].map(([route, name, description]) => ({ ...JSON.parse(fs.readFileSync(path.join(ROOT, `src/data/${route}.json`), 'utf8')), route, name, description }))
+for (const section of sections) pages.push({
+  route: section.route, title: `${section.title} · ${site.name}`, description: section.description,
   image: ogImage('site'), type: 'website',
-  ld: [{ '@type': 'CollectionPage', name: inference.title, url: url('inference'), isPartOf: { '@id': website['@id'] }, hasPart: inference.stages.flatMap((s) => s.parts).map(({ slug }) => ({ '@type': 'BlogPosting', name: partOf(slug).title, url: url(partOf(slug).route) })) }, crumbs([['Home', ''], ['Inference', 'inference']])],
-  body: `<h1>${esc(inference.title)}</h1><p>${esc(inference.lead)}</p>${inference.stages.map((s) => `<h2>${esc(s.title)}</h2><p>${esc(s.text)}</p>${list(s.parts.map(({ slug, line }) => [`${BASE}${partOf(slug).route}/`, `Part ${partOf(slug).seriesPart}: ${partOf(slug).title}`, line]))}<h3>Go deeper</h3>${list(s.more.map((m) => [`${BASE}${m.to.slice(1)}/`, m.text]))}`).join('')}`,
+  ld: [{ '@type': 'CollectionPage', name: section.title, url: url(section.route), isPartOf: { '@id': website['@id'] }, hasPart: section.stages.flatMap((s) => s.parts).map(({ slug }) => ({ '@type': 'BlogPosting', name: partOf(slug).title, url: url(partOf(slug).route) })) }, crumbs([['Home', ''], [section.name, section.route]])],
+  body: `<h1>${esc(section.title)}</h1><p>${esc(section.lead)}</p>${section.stages.map((s) => `<h2>${esc(s.title)}</h2><p>${esc(s.text)}</p>${list([...s.parts.map(({ slug, line }) => [`${BASE}${partOf(slug).route}/`, `Part ${partOf(slug).seriesPart}: ${partOf(slug).title}`, line]), ...(s.pages ?? []).map((p) => [`${BASE}${p.to.slice(1)}/`, p.title, p.line])])}<h3>Go deeper</h3>${list(s.more.map((m) => [`${BASE}${m.to.slice(1)}/`, m.text]))}`).join('')}`,
 })
 pages.push({
   route: 'books', title: `Books · ${site.name}`,
@@ -112,6 +114,7 @@ pages.push({
 })
 
 for (const w of manifest.writings) {
+  const inSection = sections.find((s) => s.series === w.series)
   const series = w.series ? { isPartOf: { '@type': 'CreativeWorkSeries', name: w.series }, position: w.seriesPart } : {}
   pages.push({
     route: w.route, title: `${w.title} · ${site.name}`, description: w.description, image: ogImage(w.slug), type: 'article',
@@ -120,7 +123,7 @@ for (const w of manifest.writings) {
       '@type': 'BlogPosting', headline: w.title, description: w.description, url: url(w.route), mainEntityOfPage: url(w.route),
       image: ogImage(w.slug), datePublished: iso(w.date), dateModified: iso(w.updated ?? w.date), keywords: w.tags.join(', '),
       timeRequired: `PT${w.minutes}M`, inLanguage: 'en', author, publisher: author, ...series,
-    }, crumbs([['Home', ''], w.series === inference.series ? ['Inference', 'inference'] : ['Writings', 'writings'], [w.title, w.route]])],
+    }, crumbs([['Home', ''], inSection ? [inSection.name, inSection.route] : ['Writings', 'writings'], [w.title, w.route]])],
     body: `<article><h1>${esc(w.title)}</h1><p>${esc(w.description)}</p>${content(w.route)}</article>`,
   })
 }
@@ -310,7 +313,7 @@ for (const pg of pages) {
     if (pg.body.endsWith('</article>')) pg.body = pg.body.slice(0, -10) + credit(meta, pg.route) + '</article>'
   } else {
     const children = [...sourceMeta.values()].filter((x) => !pg.route || x.route.startsWith(pg.route + '/'))
-    const pageFile = { '': 'Home', writings: 'Writings', inference: 'Inference', competitions: 'Competitions', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
+    const pageFile = { '': 'Home', writings: 'Writings', inference: 'Inference', attention: 'Attention', competitions: 'Competitions', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
     const paper = papers.find((p) => pg.route.startsWith(p.route + '/'))
     pg.modified = iso(latestDate(children.map((x) => x.updated), pageFile && sourceDates.get(`src/pages/${pageFile}.tsx`), ['','about','projects'].includes(pg.route) && sourceDates.get('src/data/site.json'), pg.route === 'map' && sourceDates.get('src/data/graph.json'), pg.route === 'demos' && [sourceDates.get('src/demos/catalog.ts'), ...[...sourceDates].filter(([file]) => file.startsWith('src/demos/')).map(([, date]) => date)], paper?.updated, paper && [...sourceDates].filter(([file]) => file.startsWith(`src/demos/${paper.slug}/`)).map(([, date]) => date)))
   }
@@ -413,12 +416,12 @@ console.log(`postbuild: ${pages.length} pages with SEO metadata + prerendered co
 
 // Optional text discovery index. This supplements HTML/sitemaps; it is not a ranking directive.
 const mdLink = (p) => `- [${p.title.replace(/[\[\]\n]/g, ' ')}](${url(p.route)}): ${(p.description ?? '').replace(/\s+/g, ' ')}${p.markdown ? ` [Markdown](${p.markdown})` : ''}`
-const sections = [
-  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings', 'inference', 'competitions'].includes(p.route))],
+const listed = [
+  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings', 'attention', 'inference', 'competitions'].includes(p.route))],
   ['Writings', pages.filter((p) => p.route.startsWith('writings/'))],
   ['Competitions and build logs', pages.filter((p) => p.route.startsWith('competitions/'))],
   ...manifest.books.map((b) => [b.title, pages.filter((p) => p.route === `books/${b.slug}` || p.route.startsWith(`books/${b.slug}/`))]),
   ['Research paper explanations and demos', pages.filter((p) => p.route.startsWith('papers/'))],
   ['Videos and transcripts', pages.filter((p) => p.route.startsWith('videos/'))],
 ]
-fs.writeFileSync(path.join(DIST, 'llms.txt'), `# ${site.name}\n\n> ${site.description}\n\nOriginal explanations by ${site.name}. Research paper authors are credited separately on the relevant pages.\nCanonical HTML pages contain the full readable text and stable section anchors. Each article also has a Markdown alternative. Cite the canonical page or the relevant section, and preserve the scope of experiments and measurements.\n\n[Sitemap](${ORIGIN}${BASE}sitemap.xml) · [RSS](${ORIGIN}${BASE}rss.xml)\n\n${sections.map(([title, items]) => `## ${title}\n\n${items.map(mdLink).join('\n')}`).join('\n\n')}\n`)
+fs.writeFileSync(path.join(DIST, 'llms.txt'), `# ${site.name}\n\n> ${site.description}\n\nOriginal explanations by ${site.name}. Research paper authors are credited separately on the relevant pages.\nCanonical HTML pages contain the full readable text and stable section anchors. Each article also has a Markdown alternative. Cite the canonical page or the relevant section, and preserve the scope of experiments and measurements.\n\n[Sitemap](${ORIGIN}${BASE}sitemap.xml) · [RSS](${ORIGIN}${BASE}rss.xml)\n\n${listed.map(([title, items]) => `## ${title}\n\n${items.map(mdLink).join('\n')}`).join('\n\n')}\n`)

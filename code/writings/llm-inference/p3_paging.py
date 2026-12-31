@@ -9,6 +9,11 @@ What it shows (every number in Part 3 that is not from the paper or from Parts 1
   6. PagedAttention by hand: attention read block by block through a block table equals ordinary attention.
   7. Copy-on-write for two samples of one prompt, with reference counts.
   8. Prefix caching: chained block hashes for three prompts.
+  9. The allocation simulation again with other block sizes (vLLM's default went from 16 to 64 in v0.34).
+ 10. The first 32 answers of simulation 2 on 8 slots (the numbers of the 3D scene, src/three/infer/part3.ts).
+ 11. Two limits of simulation 1: a real batch of 415 against the budget, and long answers counted by the steps they stay.
+ 12. The small arithmetic of the page: percentages, floors, slices, shared blocks, and the pieces of one block.
+ 13. The small memory of the 3D scene, one token for each step (the same rules as src/three/infer/part3.ts).
 Pure Python + numpy + torch (CPU). Run: ~/.venvs/attn/bin/python p3_paging.py
 Output: results/p3_paging_stdout.txt
 """
@@ -184,3 +189,81 @@ for name, p in (('request 1', p1), ('request 2', p2), ('request 3', p3)):
         else: break
     cache.update(hs)
     log(f"{name}: {len(p)} tokens, full-block hashes {hs}, reused from cache {hit} blocks = {hit * B} tokens, prefill {len(p) - hit * B} tokens")
+
+# ---------------------------------------------------------------- 9. other block sizes, same requests as simulation 1
+log('\n== 9. Block size: the same 200,000 requests as in 1')
+for b in (1, 16, 64, 256):
+    held = np.ceil(now / b).astype(int) * b
+    log(f"block size {b:3d}: useful {now.sum() / held.sum():6.1%}, fits {BUDGET / (held.mean() * PER_TOKEN):4.0f} requests, mean empty slots {np.mean(held - now):5.1f} (B-1)/2 = {(b - 1) / 2}")
+log(f"mean tokens held by a request: {now.mean():.0f}")
+
+# ---------------------------------------------------------------- 10. the small batch of the 3D scene, and the bounds for simulation 2
+log('\n== 10. Batching: the tokens behind the steps')
+log(f"4,096 answers hold {lens.sum():,} tokens; / 64 slots = {math.ceil(lens.sum() / SLOTS):,} whole steps at least; mean answer {lens.mean():.0f} tokens")
+L32 = lens[:32]
+st = sum(L32[i:i + 8].max() for i in range(0, 32, 8))
+fr = [0] * 8
+for L in L32:
+    heapq.heappush(fr, heapq.heappop(fr) + L)
+log(f"first 32 answers on 8 slots: {list(map(int, L32))}")
+log(f"static {st:,} steps, useful {L32.sum() / (st * 8):.0%}; continuous {max(fr):,} steps, useful {L32.sum() / (max(fr) * 8):.0%}; ratio {st / max(fr):.1f}x")
+
+# ---------------------------------------------------------------- 11. what the average in simulation 1 hides
+log('\n== 11. Two limits of simulation 1')
+blocks = np.ceil(now / BLOCK).astype(int)
+pool = int(BUDGET // (PER_TOKEN * BLOCK))
+groups = blocks[:N // 415 * 415].reshape(-1, 415).sum(axis=1)
+log(f"real groups of 415 requests against {pool:,} blocks: {(groups > pool).sum()} of {len(groups)} groups need more")
+# A long answer stays for more steps, so a running server meets it more often. Average over every decode step instead of over requests.
+upto = lambda n: BLOCK * (n // BLOCK) * (n // BLOCK + 1) // 2 + (n % BLOCK) * (n // BLOCK + 1)     # sum of ceil(x / BLOCK) for x = 1..n
+slots = {
+    "reserve max length": MAX_LEN * output,
+    "reserve prompt + max_tokens": (prompt + MAX_TOKENS) * output,
+    "reserve exact final length": (prompt + output) * output,
+    "paged, 16-token blocks": BLOCK * (upto(prompt + output - 1) - upto(prompt - 1)),
+}
+k = 7                                                                                             # check the closed form on one request
+assert slots["paged, 16-token blocks"][k] == sum(math.ceil((prompt[k] + t) / BLOCK) * BLOCK for t in range(output[k]))
+for name, r in slots.items():
+    log(f"each step counted once: {name:28s} {r.sum() / output.sum():7,.0f} slots, fits {BUDGET / (r.sum() / output.sum() * PER_TOKEN):4.0f} requests")
+
+# ---------------------------------------------------------------- 12. the small arithmetic of the page
+log('\n== 12. Small arithmetic')
+mean_slots = paged.mean()
+log(f"pool: {pool:,} blocks = {pool * BLOCK:,} slots; / {mean_slots:.1f} slots for each request = {pool * BLOCK / mean_slots:.1f} requests")
+log(f"steps: {1 - max(free) / static:.0%} fewer; seat time used: static {lens.sum() / (SLOTS * static):.1%}, continuous {lens.sum() / (SLOTS * max(free)):.1%}")
+cache_bytes = 80e9 * 0.92 - 16.06e9 - 4e9
+k_blocks = int(cache_bytes // (PER_TOKEN * BLOCK))
+log(f"startup: {cache_bytes:,.0f} bytes / {PER_TOKEN * BLOCK:,} = {k_blocks:,} blocks; {k_blocks // 8192} full requests of 8,192 blocks, {k_blocks % 8192} blocks left")
+full, rest = divmod(8192, 2048 - 16)
+log(f"8,192-token prompt, budget 2,048 with 16 running answers: {full} slices of {2048 - 16:,} and one of {rest}")
+t1, t2 = [7, 3], [7, 1]
+log(f"tables {t1} and {t2}: {len(t1) + len(t2)} entries, {len(set(t1) | set(t2))} blocks")
+piece = 128 * 2 * 2                                                                               # head size x (key + value) x 2 bytes
+log(f"one block of Llama 3.1 8B: {piece} bytes for one token in one head of one layer x 8 heads x 16 tokens = {piece * 8 * 16 // 1024} KiB for one layer, x 32 layers = {piece * 8 * 16 * 32 // 2**20} MiB; with 4 heads on each of 2 GPUs {piece * 4 * 16 * 32 // 2**20} MiB on each")
+log(f"slices of 512 tokens: pause 12.8 + 27.4 = {12.8 + 27.4:.1f} ms, 8,192 / 512 = {8192 // 512} steps, {8192 // 512 * (12.8 + 27.4):.0f} ms; one step 12.8 + 450.5 = {12.8 + 450.5:.0f} ms (times from Part 1)")
+
+# ---------------------------------------------------------------- 13. the 3D scene: 64 blocks, 12 requests, a slab is 16 blocks
+log('\n== 13. The small memory of the 3D scene')
+REQ = [(40, 64), (24, 40), (56, 48), (18, 90), (30, 30), (64, 52), (22, 74), (44, 36), (28, 60), (50, 44), (36, 80), (20, 32)]
+for way in ('slabs', 'pages'):
+    held, size, waiting, step = {}, {}, list(range(len(REQ))), 0
+    used = lambda: sum(held.values())
+    def admit():
+        while waiting:
+            need = 16 if way == 'slabs' else math.ceil(REQ[waiting[0]][0] / 16)
+            if used() + need + (0 if way == 'slabs' else 10) > 64: break                          # pages: keep 10 blocks free for answers that grow
+            r = waiting.pop(0); held[r] = need; size[r] = REQ[r][0]
+    admit()
+    first = (len(held), used(), sum(size.values()) / (16 * used()))
+    peak = used()
+    while held:
+        step += 1
+        for r in list(held):
+            size[r] += 1
+            if way == 'pages': held[r] = max(held[r], math.ceil(size[r] / 16))
+        peak = max(peak, used()); assert used() <= 64
+        for r in list(held):
+            if size[r] == sum(REQ[r]): del held[r], size[r]
+        admit()
+    log(f"{way}: {first[0]} requests start at once in {first[1]} blocks ({first[2]:.0%} holds tokens); all done after {step} steps; most blocks in use {peak}")

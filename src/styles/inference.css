@@ -1,4 +1,4 @@
-/* The Inference section: one ordered list of articles, grouped in stages. */
+/* The Inference and Attention sections: one ordered list of articles, grouped in stages. */
 .inf-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 56px; align-items: center; padding-top: 56px; }
 .inf-head h1 { margin: 0 0 16px; font-size: clamp(38px, 5vw, 58px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; color: var(--text-strong); text-wrap: balance; }
 .inf-head p { margin: 0 0 26px; font-size: 19px; line-height: 1.6; color: var(--text); max-width: 32em; }
@@ -13,6 +13,8 @@
 .inf-parts a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; margin: 0 -16px; padding: 16px; border-radius: 14px; color: var(--text); transition: background 0.15s; }
 .inf-parts a:hover { background: var(--surface); }
 .inf-n { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--h2) 14%, transparent); color: var(--h2); font-size: 20px; font-weight: 800; }
+.inf-pages { margin-left: 62px; }
+.inf-pages a { grid-template-columns: minmax(0, 1fr); }
 .inf-text { display: grid; gap: 5px; }
 .inf-text strong { font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; color: var(--text-strong); text-wrap: pretty; }
 .inf-text span { font-size: 16.5px; line-height: 1.55; color: var(--muted); }
@@ -37,6 +39,7 @@
   .inf-n { width: 36px; height: 36px; border-radius: 10px; font-size: 17px; }
   .inf-text strong { font-size: 18px; }
   .inf-min { grid-column: 2; padding: 0; }
-  .inf-more { margin-left: 0; }
+  .inf-pages a { grid-template-columns: minmax(0, 1fr); }
+  .inf-more, .inf-pages { margin-left: 0; }
   .inf-more ul { display: grid; }
 }

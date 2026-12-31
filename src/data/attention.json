@@ -1,0 +1,106 @@
+{
+  "title": "Attention",
+  "series": "Attention, From the Ground Up",
+  "lead": "How each word in a model decides which other words matter, and how today's models make that cheap enough for a million tokens. Read it in order. Each part starts from the cost that the one before left open.",
+  "stages": [
+    {
+      "title": "The idea",
+      "text": "One word asks a question, every other word answers, and the answers are mixed. Everything else in this section changes one step of that.",
+      "parts": [
+        {
+          "slug": "attention-1-self-attention",
+          "line": "Questions, labels and contents: how a word finds the words it needs, and why one head is not enough."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/transformer/part-3-attention",
+          "text": "Attention in the original paper"
+        },
+        {
+          "to": "/papers/transformer/part-4-why-self-attention",
+          "text": "Why self-attention won"
+        },
+        {
+          "to": "/papers/transformer/demo",
+          "text": "Try the Transformer demo"
+        }
+      ]
+    },
+    {
+      "title": "Store less, look at less",
+      "text": "A long chat costs memory for every word and time for every look back. These two parts cut each cost.",
+      "parts": [
+        {
+          "slug": "attention-2-mqa-gqa-mla",
+          "line": "Heads that share their notes, or compress them, so that each word leaves less behind."
+        },
+        {
+          "slug": "attention-3-sliding-window-sparse",
+          "line": "Look only at the last words, or let the model choose which old words deserve a look."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/llm-inference-2-kv-cache",
+          "text": "The KV cache and its bill"
+        },
+        {
+          "to": "/writings/deepseek-2-the-v3-architecture",
+          "text": "MLA inside DeepSeek-V3"
+        },
+        {
+          "to": "/writings/deepseek-5-sparse-attention-and-v3-2",
+          "text": "Sparse attention in DeepSeek"
+        },
+        {
+          "to": "/writings/deepseek-6-v4-and-v4-1",
+          "text": "Attention for a million tokens"
+        }
+      ]
+    },
+    {
+      "title": "A memory that never grows",
+      "text": "The newest models replace the growing list with one page of notes, and keep a few full attention layers for exact recall.",
+      "parts": [
+        {
+          "slug": "attention-4-linear-hybrid",
+          "line": "Write, correct and forget on a page of fixed size, and why the best models mix both kinds of layer."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/inside-a-modern-language-model",
+          "text": "Every other piece of a modern model"
+        }
+      ]
+    },
+    {
+      "title": "The papers",
+      "text": "Where attention took over, and what researchers found when they opened the heads.",
+      "parts": [],
+      "pages": [
+        {
+          "to": "/papers/transformer",
+          "title": "Attention Is All You Need",
+          "line": "The 2017 paper, section by section, with hand-drawn sketches and code you can run."
+        },
+        {
+          "to": "/papers/transformer-circuits",
+          "title": "A Mathematical Framework for Transformer Circuits",
+          "line": "What a single attention head reads and writes, and how two heads together learn to copy."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/transformer/read",
+          "text": "Read the original beside the explanation"
+        },
+        {
+          "to": "/papers/transformer-circuits/part-6-induction-heads",
+          "text": "Induction heads"
+        }
+      ]
+    }
+  ]
+}

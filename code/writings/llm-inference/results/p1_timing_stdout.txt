@@ -1,0 +1,16 @@
+device mps, torch 2.14.1, transformers 5.18.0, load average before 4.4
+write 512 tokens after a 512-token prompt, three runs: 5,363, 5,298, 5,304 ms
+prefill    16 tokens: median    11.0 ms, fastest    10.5 ms,   1,452 tokens/s
+prefill   256 tokens: median    17.5 ms, fastest    17.4 ms,  14,602 tokens/s
+prefill   512 tokens: median    27.1 ms, fastest    26.7 ms,  18,909 tokens/s
+prefill  1024 tokens: median    49.6 ms, fastest    47.3 ms,  20,656 tokens/s
+prefill  2048 tokens: median    96.8 ms, fastest    95.0 ms,  21,146 tokens/s
+prefill  8192 tokens: median   509.4 ms, fastest   501.5 ms,  16,083 tokens/s
+decode batch   1: median  10.28 ms per step, fastest   9.63 ms,     97 tokens/s
+decode batch   2: median  10.77 ms per step, fastest  10.04 ms,    186 tokens/s
+decode batch   4: median  10.91 ms per step, fastest  10.26 ms,    367 tokens/s
+decode batch   8: median  11.49 ms per step, fastest  10.47 ms,    696 tokens/s
+decode batch  16: median  12.45 ms per step, fastest  11.53 ms,  1,286 tokens/s
+decode batch  32: median  15.51 ms per step, fastest  14.56 ms,  2,063 tokens/s
+decode batch  64: median  20.14 ms per step, fastest  19.38 ms,  3,179 tokens/s
+decode batch 128: median  28.92 ms per step, fastest  27.98 ms,  4,426 tokens/s

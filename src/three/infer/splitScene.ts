@@ -4,11 +4,11 @@ import { paint, pin, sway, tag, tint, type OptimControls, type OptimOptions } fr
 import { Cells } from './cells'
 import { CUTS, STACK, WIDTH, type Cut } from './numbers'
 
-export interface SplitStatus { cut: Cut; layer: number; talks: number; done: boolean }
+export interface SplitStatus { cut: Cut; layer: number; talks: number; /** all-reduces between slices, and hand-offs to the next stage */ inside: number; on: number; done: boolean }
 const W = 0.42, H = 0.2, PACE = 0.55
 const LINKS = STACK * (WIDTH - 1) + 3 * WIDTH
 
-interface Frame { layer: number; talk: boolean; hop: boolean; talks: number }
+interface Frame { layer: number; talk: boolean; hop: boolean; talks: number; on: number }
 
 /** Eight layers, four pieces wide. A token goes through them from top to bottom. */
 export function createSplitScene(host: HTMLElement, o: OptimOptions<SplitStatus>): OptimControls {
@@ -23,20 +23,20 @@ export function createSplitScene(host: HTMLElement, o: OptimOptions<SplitStatus>
   const groups = () => (cut === 'tp' ? 1 : cut === 'pp' ? 4 : 2)
   /** What happens, moment by moment: a layer works, its pieces exchange results, or a result moves to the next stage. */
   const plan = () => {
-    let talks = 0
-    const list: Frame[] = [{ layer: -1, talk: false, hop: false, talks }]
+    let talks = 0, on = 0
+    const list: Frame[] = [{ layer: -1, talk: false, hop: false, talks, on }]
     for (let l = 0; l < STACK; l++) {
-      if (across()) for (let k = 0; k < 2; k++) list.push({ layer: l, talk: false, hop: false, talks }, { layer: l, talk: true, hop: false, talks: ++talks })
-      else list.push({ layer: l, talk: false, hop: false, talks })
-      if (l < STACK - 1 && group(l + 1) !== group(l)) list.push({ layer: l, talk: false, hop: true, talks: ++talks })
+      if (across()) for (let k = 0; k < 2; k++) list.push({ layer: l, talk: false, hop: false, talks, on }, { layer: l, talk: true, hop: false, talks: ++talks, on })
+      else list.push({ layer: l, talk: false, hop: false, talks, on })
+      if (l < STACK - 1 && group(l + 1) !== group(l)) list.push({ layer: l, talk: false, hop: true, talks: ++talks, on: ++on })
     }
-    return [...list, { layer: STACK, talk: false, hop: false, talks }]
+    return [...list, { layer: STACK, talk: false, hop: false, talks, on }]
   }
   let frames = plan()
   const end = () => at >= frames.length - 1
-  const report = () => o.onStatus({ cut, layer: Math.min(STACK, frames[at].layer + 1), talks: frames[at].talks, done: end() })
+  const report = () => o.onStatus({ cut, layer: Math.min(STACK, frames[at].layer + 1), talks: frames[at].talks, inside: frames[at].talks - frames[at].on, on: frames[at].on, done: end() })
   const X = (w: number) => (w - (WIDTH - 1) / 2) * (W + (across() ? 0.14 : 0))
-  const Y = (l: number) => ((STACK - 1) / 2 - l) * H - (group(l) - (groups() - 1) / 2) * (cut === 'tp' ? 0 : cut === 'pp' ? 0.17 : 0.34)
+  const Y = (l: number) => ((STACK - 1) / 2 - l) * H - (group(l) - (groups() - 1) / 2) * (cut === 'tp' ? 0 : cut === 'pp' ? 0.17 : 0.52)
   function place() {
     const c = tint(stage), hues = [c.amber, c.blue, c.green, c.violet], col = new Color(), { layer, talk, hop } = frames[at]
     for (let l = 0; l < STACK; l++) for (let w = 0; w < WIDTH; w++) {
@@ -46,12 +46,12 @@ export function createSplitScene(host: HTMLElement, o: OptimOptions<SplitStatus>
     let k = 0
     // inside a layer: all pieces exchange their results, twice
     for (let l = 0; l < STACK; l++) for (let w = 0; w < WIDTH - 1; w++, k++) {
-      if (talk && l === layer) links.set(k, (X(w) + X(w + 1)) / 2, Y(l), 0, 0.2, 0.07, 0.3, c.text); else links.hide(k)
+      if (talk && l === layer) links.set(k, (X(w) + X(w + 1)) / 2, Y(l), 0, 0.2, 0.1, 0.4, c.green); else links.hide(k)
     }
     // between two stages: the result moves down once
     for (let g = 0; g < 3; g++) for (let w = 0; w < WIDTH; w++, k++) {
       const l = cut === 'pp' ? g * 2 + 1 : 3
-      if (hop && l === layer) links.set(k, X(w), (Y(l) + Y(l + 1)) / 2, 0, 0.12, Y(l) - Y(l + 1) - H * 0.7, 0.12, c.text); else links.hide(k)
+      if (hop && l === layer) links.set(k, X(w), (Y(l) + Y(l + 1)) / 2, 0, 0.14, Y(l) - Y(l + 1) - H * 0.7, 0.14, c.amber); else links.hide(k)
     }
     const text = cut === 'tp' ? ['GPU 1', 'GPU 2', 'GPU 3', 'GPU 4'] : cut === 'pp' ? ['GPU 1', 'GPU 2', 'GPU 3', 'GPU 4'] : ['Server 1: 4 GPUs', 'Server 2: 4 GPUs', '', '']
     names.forEach((el, i) => { el.textContent = text[i]; el.style.opacity = text[i] ? '1' : '0'; paint(el, cut === 'both' ? c.text : hues[i]) })

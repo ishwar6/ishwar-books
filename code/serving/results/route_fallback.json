@@ -1,0 +1,272 @@
+{
+  "zipf": {
+    "random": {
+      "hit_rate": 0.4721853676311925,
+      "ttft_p50": 217.7917342004439,
+      "ttft_p99": 690.2600238212453,
+      "e2e_p99": 16784.040292595415,
+      "imbalance": 1.0540740740740742,
+      "per_replica": [
+        1305,
+        1321,
+        1423,
+        1351
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "round_robin": {
+      "hit_rate": 0.478891569137972,
+      "ttft_p50": 187.72581294400152,
+      "ttft_p99": 415.3970018019668,
+      "e2e_p99": 15769.144262332642,
+      "imbalance": 1.0,
+      "per_replica": [
+        1350,
+        1350,
+        1350,
+        1350
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "least_outstanding": {
+      "hit_rate": 0.46410353504609925,
+      "ttft_p50": 212.21486837798147,
+      "ttft_p99": 541.9482637184608,
+      "e2e_p99": 15596.916699830872,
+      "imbalance": 1.0148148148148148,
+      "per_replica": [
+        1331,
+        1361,
+        1338,
+        1370
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "power_of_two": {
+      "hit_rate": 0.47356099870950624,
+      "ttft_p50": 214.363529557515,
+      "ttft_p99": 546.1127640743845,
+      "e2e_p99": 14990.482645249745,
+      "imbalance": 1.0103703703703704,
+      "per_replica": [
+        1364,
+        1348,
+        1330,
+        1358
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "prefix_hash": {
+      "hit_rate": 0.7225502238842938,
+      "ttft_p50": 139.00594369653845,
+      "ttft_p99": 638.8807924994372,
+      "e2e_p99": 24542.592016045022,
+      "imbalance": 1.728888888888889,
+      "per_replica": [
+        684,
+        2334,
+        816,
+        1566
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "cache_aware": {
+      "hit_rate": 0.727364932658392,
+      "ttft_p50": 70.6277273610358,
+      "ttft_p99": 443.6012966458726,
+      "e2e_p99": 10265.660899046017,
+      "imbalance": 1.2955555555555556,
+      "per_replica": [
+        1387,
+        1135,
+        1749,
+        1129
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 4681,
+        "weak match": 1319
+      },
+      "preemptions": 0
+    },
+    "cache_aware_abs8": {
+      "hit_rate": 0.6212693857434445,
+      "ttft_p50": 86.06420418253401,
+      "ttft_p99": 490.3226888996713,
+      "e2e_p99": 11727.622098206595,
+      "imbalance": 1.3725925925925926,
+      "per_replica": [
+        1853,
+        1325,
+        1122,
+        1100
+      ],
+      "decisions": {
+        "balance": 1374,
+        "match": 3500,
+        "weak match": 1126
+      },
+      "preemptions": 0
+    }
+  },
+  "hot": {
+    "random": {
+      "hit_rate": 0.7063420395838945,
+      "ttft_p50": 73.885018922585,
+      "ttft_p99": 421.87647298324197,
+      "e2e_p99": 11075.533815484854,
+      "imbalance": 1.0540740740740742,
+      "per_replica": [
+        1305,
+        1321,
+        1423,
+        1351
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "round_robin": {
+      "hit_rate": 0.7061698450349955,
+      "ttft_p50": 64.53617149853017,
+      "ttft_p99": 321.2683873014763,
+      "e2e_p99": 10987.870994659415,
+      "imbalance": 1.0,
+      "per_replica": [
+        1350,
+        1350,
+        1350,
+        1350
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "least_outstanding": {
+      "hit_rate": 0.7063420395838945,
+      "ttft_p50": 68.47491844421893,
+      "ttft_p99": 360.96716400362686,
+      "e2e_p99": 10554.215279082706,
+      "imbalance": 1.0140740740740741,
+      "per_replica": [
+        1353,
+        1352,
+        1369,
+        1326
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "power_of_two": {
+      "hit_rate": 0.7039313158993079,
+      "ttft_p50": 69.7150732881164,
+      "ttft_p99": 399.97929730562873,
+      "e2e_p99": 10595.97358841933,
+      "imbalance": 1.0237037037037038,
+      "per_replica": [
+        1382,
+        1351,
+        1327,
+        1340
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "prefix_hash": {
+      "hit_rate": 0.8222289709929538,
+      "ttft_p50": 24717.910183481676,
+      "ttft_p99": 65994.1466137982,
+      "e2e_p99": 106964.07164245404,
+      "imbalance": 2.8918518518518517,
+      "per_replica": [
+        306,
+        3904,
+        424,
+        766
+      ],
+      "decisions": {
+        "balance": 0,
+        "match": 0,
+        "weak match": 0
+      },
+      "preemptions": 0
+    },
+    "cache_aware": {
+      "hit_rate": 0.7738423027523214,
+      "ttft_p50": 126.69422491217483,
+      "ttft_p99": 337.1911377165333,
+      "e2e_p99": 18163.93441990343,
+      "imbalance": 2.091111111111111,
+      "per_replica": [
+        2823,
+        1083,
+        769,
+        725
+      ],
+      "decisions": {
+        "balance": 709,
+        "match": 4501,
+        "weak match": 790
+      },
+      "preemptions": 0
+    },
+    "cache_aware_abs8": {
+      "hit_rate": 0.7399199766192089,
+      "ttft_p50": 67.52963847051433,
+      "ttft_p99": 351.05157572000024,
+      "e2e_p99": 10072.842530042713,
+      "imbalance": 1.3696296296296295,
+      "per_replica": [
+        1849,
+        1265,
+        1155,
+        1131
+      ],
+      "decisions": {
+        "balance": 2588,
+        "match": 2863,
+        "weak match": 549
+      },
+      "preemptions": 0
+    }
+  }
+}

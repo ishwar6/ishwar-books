@@ -31,6 +31,7 @@ def B(label, key):
 def S(name, key):
     return next(s for s in R['starts'] if s['name'] == name)[key]
 def n0(v): return f'{v:,.0f}'
+def tex(v): return v.replace(',', '{,}')     # a comma without the gap that LaTeX adds
 def n1(v): return f'{v:,.1f}'
 def n2(v): return f'{v:,.2f}'
 def x(v): return f'{v:.1f} times' if v >= 1.95 else f'{v:.2f} times'
@@ -39,8 +40,21 @@ def kv_pred(): return R['kv_math']['kv_cache_memory_gib'] * 2**30 / R['kv_math']
 def pct(v): return f'{100 * v:.1f}%' if v < 0.995 or v > 1 else f'{100 * v:.2f}%'
 def ms(v): return f'{v:,.0f} ms' if v < 1000 else f'{v / 1000:,.2f} s'
 def s(v): return f'{v:,.0f} s' if v >= 10 else f'{v:.1f} s'
-def W_GB(): return R['starts'][0]['weights_gib_and_load_s'][0] * 2**30 / 1e9
+def treq(label):          # average seconds from arrival to the last of 128 tokens
+    return (B(label, 'mean_ttft_ms') + 127 * B(label, 'mean_tpot_ms')) / 1000
+def CKPT_GB():            # size of the weights on disk, from the startup log
+    return float(re.search(r'Checkpoint size: ([\d.]+) GiB', (Path(args.logs) / 'default.log').read_text(errors='replace')).group(1)) * 2**30 / 1e9
+def gauge_mean():         # time average of running + waiting, from the first to the last busy reading of the 120% run
+    b = [p for p in R['overload_timeline'] if p['running'] + p['waiting'] > 0]
+    return sum((p['running'] + p['waiting']) * (q['t'] - p['t']) for p, q in zip(b, b[1:])) / (b[-1]['t'] - b[0]['t'])
+def small_running():     # requests running on the small cache, at every log line with all 32 requests in the server
+    m = re.findall(r'Running: (\d+) reqs, Waiting: (\d+) reqs', (Path(args.logs) / 'small_kv.log').read_text(errors='replace'))
+    return [int(a) for a, b in m if int(a) + int(b) == 32]
+_m = re.search(r"Free memory on device \([\d.]+/([\d.]+) GiB\).*?utilization is \([\d.]+, ([\d.]+) GiB\)\. Actual usage is ([\d.]+) GiB for consumed memory"
+               r".*?([\d.]+) GiB for peak activation, and ([\d.]+) GiB for CUDAGraph", (Path(args.logs) / 'default.log').read_text(errors='replace'))
+MEM = dict(zip(('total', 'budget', 'consumed', 'peak', 'graphs'), map(float, _m.groups())))   # GiB, from the startup log
 CONC = [1, 2, 4, 8, 16, 32, 64, 128]
+LOAD = json.loads((ROOT / 'src/three/infer/serverLoad.json').read_text())   # written by code/inference/p8.mjs from the same run
 RATES = [0.25, 0.5, 0.75, 0.9, 1.0, 1.2]
 
 def loglines():
@@ -67,11 +81,28 @@ def conc_rows():
                      f"{ms(B(f'conc_{c}', 'median_ttft_ms'))} | {ms(B(f'conc_{c}', 'p99_ttft_ms'))} |" for c in CONC)
 
 def per_user_claim():
-    ok = [c for c in CONC if 1000 / B(f'conc_{c}', 'median_tpot_ms') >= 20 and B(f'conc_{c}', 'p99_ttft_ms') <= 1000]
+    ok = [c for c in CONC if B(f'conc_{c}', 'median_tpot_ms') <= 100 and B(f'conc_{c}', 'p99_ttft_ms') <= 1000]
     if not ok:
-        return 'Here, no row met both a 20 tokens per second stream and a 1 second TTFT p99.'
-    return (f'Here the targets are 20 tokens per second per user and a TTFT p99 under 1 second. The best row is then '
+        return 'Here, no row met both a 100 ms TPOT and a 1 second TTFT p99.'
+    return (f'Say the targets are a TTFT p99 under 1 second and a median TPOT under 100 ms. The best row is then '
             f'{max(ok)} requests in flight, at {n0(B(f"conc_{max(ok)}", "output_throughput"))} output tokens per second.')
+
+def conc_short():
+    return '\n'.join(f"| {c} | {n0(B(f'conc_{c}', 'output_throughput'))} | {1000 / B(f'conc_{c}', 'median_tpot_ms'):.0f} | {ms(B(f'conc_{c}', 'p99_ttft_ms'))} |" for c in CONC)
+
+def on_time(f):        # requests that met both limits, and requests sent
+    b = R['bench'][f'rate_{f}']
+    return round((b['request_goodput'] or 0) * b['duration']), b['num_prompts']
+def rate_short():
+    return '\n'.join(f"| {f:.0%} | {n2(float(R['bench'][f'rate_{f}']['request_rate']))} | {on_time(f)[0]}/{on_time(f)[1]} | {n2(R['bench'][f'rate_{f}']['request_goodput'] or 0)} |" for f in RATES)
+def early_queue():     # the longest spell with a queue while the batch still had room: seconds on the timeline chart, and the batch size
+    runs, cur = [], []
+    for p in R['overload_timeline']:
+        if p['waiting'] > 0 and p['running'] < 230: cur.append(p)
+        elif cur: runs.append(cur); cur = []
+    b = max(runs, key=len)
+    return b[0]['t'], b[-1]['t'], min(p['running'] for p in b), max(p['running'] for p in b), max(p['waiting'] for p in b)
+def inside_peak(): return max(R['overload_timeline'], key=lambda p: p['running'] + p['waiting'])
 
 def rate_rows():
     rows = []
@@ -112,7 +143,7 @@ def results_rows():
         ('Small KV cache vs normal', f"{n0(st['small_kv']['kv_cache_tokens'])} tokens: {n0(B('preempt_small_kv', 'preemptions'))} preemptions, TTFT p50 {ms(B('preempt_small_kv', 'median_ttft_ms'))} vs {ms(B('preempt_baseline', 'median_ttft_ms'))}"),
         ('Bad requests', f"too long: {F['too_long']['status']}; wrong key: {F['wrong_key']['status']}; max_tokens too big: {F['max_tokens_too_big']['status']}"),
         ('Server killed', f"{F['killed_mid_run']['completed']} completed, {F['killed_mid_run']['failed']} failed; /health then gave {F['killed_mid_run']['health_after']}"),
-        ('FP8 weights', f"skipped: needs compute capability 8.0 or newer, the T4 is {R['gpu']['compute_capability']}"),
+        ('FP8 weights', f"not measured: the notebook skips this step below compute capability 8.0, and the T4 is {R['gpu']['compute_capability']}"),
     ]
     return '\n'.join(f'| {a} | {b_} |' for a, b_ in rows)
 
@@ -164,33 +195,9 @@ def nice_max(v):
     e = 10 ** math.floor(math.log10(v))
     return next(m * e for m in (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if m * e >= v)
 def ticks(top, n=4): return [top * i / n for i in range(n + 1)]
-def logticks(lo, hi): return [v for k in range(-1, 7) for v in (10 ** k, 3 * 10 ** k) if lo <= v <= hi]
 def fmt_k(v): return f'{v / 1000:g}k' if v >= 1000 else f'{v:g}'
-def fmt_ms(v): return f'{v / 1000:g} s' if v >= 1000 else f'{v:g} ms'
 
 FIG = {}
-
-def fig_memory():
-    st = R['starts'][0]; total = R['gpu']['memory_gib']; budget = total * R['gpu_memory_utilization']
-    w_gib = st['weights_gib_and_load_s'][0]; kv = st['kv_cache_memory_gib']
-    graphs = st.get('cuda_graphs_s_and_gib', [0, 0])[1]
-    work = max(budget - w_gib - kv - graphs, 0)
-    segs = [('weights', w_gib, 'box-2'), ('working memory', work + graphs, 'box'), ('KV cache', kv, 'box-1'),
-            ('outside vLLM\'s share', total - budget, 'box-ghost')]
-    x0, W = 20, 720; sc = W / total; b = text(20, 26, f"{R['gpu']['name']}: {total} GiB of memory, {R['gpu_memory_utilization']:.0%} given to vLLM", 't-title', 'start')
-    x_ = x0
-    for lab, v, cls in segs:
-        w = v * sc; b += rect(x_, 50, w, 46, cls)
-        if w > 8 * len(lab) + 12:
-            b += text(x_ + w / 2, 70, lab, 't-note') + text(x_ + w / 2, 87, f'{v:.2f} GiB', 't-tick')
-        else:                                   # too narrow: label under the bar
-            b += line(x_ + w / 2, 97, x_ + w / 2, 104, 'axis') + text(x_ + w / 2, 117, f'{lab}: {v:.2f} GiB', 't-tick')
-        x_ += w
-    b += text(20, 146, f"KV cache: {n0(st['kv_cache_tokens'])} tokens of {n0(R['kv_math']['bytes_per_token'] / 1024)} KiB each, "
-              f"enough for {st['max_concurrency'][1]:.1f} requests of the full {R['max_model_len']:,} tokens at once.", 't-tick', 'start')
-    b += text(20, 166, 'Working memory: activations for the largest batch, measured by a profile run at startup, plus the CUDA graphs.', 't-tick', 'start')
-    return svg(180, b, f'GPU memory split: weights {w_gib:.2f} GiB, working memory {work + graphs:.2f} GiB, KV cache {kv:.2f} GiB, and {total - budget:.2f} GiB left outside vLLM.')
-FIG['memory'] = fig_memory()
 
 def fig_batching():
     thr = [B(f'conc_{c}', 'output_throughput') for c in CONC]; tp = [B(f'conc_{c}', 'median_tpot_ms') for c in CONC]
@@ -212,25 +219,30 @@ def fig_batching():
     return svg(560, b, f'Output throughput rises from {thr[0]:,.0f} to {thr[-1]:,.0f} tokens per second as requests in flight go from 1 to 128, while time per token per user rises from {tp[0]:.1f} to {tp[-1]:.1f} ms.')
 FIG['batching'] = fig_batching()
 
-def fig_knee():
-    p50 = [R['bench'][f'rate_{f}']['median_ttft_ms'] for f in RATES]; p99 = [R['bench'][f'rate_{f}']['p99_ttft_ms'] for f in RATES]
-    lo = 10 ** math.floor(math.log10(min(p50))); hi = 10 ** math.ceil(math.log10(max(p99)))
-    a = Axes(90, 40, 620, 210, (0.2, 1.25), (lo, hi), ylog=True)
-    b = a.frame(RATES, logticks(lo, hi), lambda v: f'{v:.0%}', fmt_ms, 'offered load, as a share of measured capacity', 'TTFT (log scale)')
-    b += line(a.X(1.0), 40, a.X(1.0), 250, 'drop') + text(a.X(1.0) + 6, 52, 'capacity', 't-tick', 'start')
-    b += poly([(a.X(f), a.Y(v)) for f, v in zip(RATES, p50)], 'l1') + poly([(a.X(f), a.Y(v)) for f, v in zip(RATES, p99)], 'l2')
-    b += ''.join(dot(a.X(f), a.Y(v), 's1', 4, f'{f:.0%} load: TTFT p50 {ms(v)}') for f, v in zip(RATES, p50))
-    b += ''.join(dot(a.X(f), a.Y(v), 's2', 4, f'{f:.0%} load: TTFT p99 {ms(v)}') for f, v in zip(RATES, p99))
-    b += legend([('TTFT p50', 'l1'), ('TTFT p99', 'l2')], 420, 20)
-    return svg(300, b, f'TTFT against offered load: p50 from {ms(p50[0])} at 25% to {ms(p50[-1])} at 120%; p99 from {ms(p99[0])} to {ms(p99[-1])}.')
-FIG['knee'] = fig_knee()
+def fig_limits():
+    B_ = [R['bench'][f'rate_{f}'] for f in RATES]
+    tp = [b['median_tpot_ms'] / 100 for b in B_]; tt = [b['median_ttft_ms'] / 1000 for b in B_]
+    a = Axes(70, 50, 650, 230, (0.2, 1.25), (0, 3))
+    b = rect(70, a.Y(3), 650, a.Y(1) - a.Y(3), 'box-ghost', 0)
+    b += a.frame(RATES, [0, 1, 2, 3], lambda v: f'{v:.0%}', lambda v: f'{v:g}', 'offered load, as a share of measured capacity', '')
+    b += text(20, 22, 'Median value, as a share of its limit', 't-title', 'start')
+    b += line(70, a.Y(1), 720, a.Y(1), 'drop') + text(82, a.Y(1) - 10, 'above this line: too slow', 't-note', 'start')
+    b += poly([(a.X(f), a.Y(v)) for f, v in zip(RATES, tp)], 'l2') + poly([(a.X(f), a.Y(v)) for f, v in zip(RATES, tt)], 'l1')
+    b += ''.join(dot(a.X(f), a.Y(v), 's2', 5, f'{f:.0%} load: {100 * v:.0f} ms per token, limit 100 ms') for f, v in zip(RATES, tp))
+    b += ''.join(dot(a.X(f), a.Y(v), 's1', 5, f'{f:.0%} load: first token after {ms(1000 * v)}, limit 1 s') for f, v in zip(RATES, tt))
+    b += text(a.X(1.0) - 14, a.Y(tp[4]) - 12, f'{100 * tp[4]:.0f} ms per token', 't-tick', 'end')
+    b += text(a.X(1.2) - 16, a.Y(tp[5]) - 4, f'{100 * tp[5]:.0f} ms per token', 't-tick', 'end')
+    b += text(a.X(1.2), a.Y(tt[5]) - 12, f'{tt[5]:.2f} s', 't-tick', 'middle')
+    b += legend([('time per token (limit 100 ms)', 'l2'), ('time to first token (limit 1 s)', 'l1')], 300, 22)
+    return svg(330, b, 'The median time per token passes its limit of 100 ms between 90% and 100% load. The median time to first token passes its limit of 1 second between 100% and 120% load.')
+FIG['limits'] = fig_limits()
 
 def fig_goodput():
     rows = [(f, float(R['bench'][f'rate_{f}']['request_rate']), R['bench'][f'rate_{f}']['request_throughput'],
              R['bench'][f'rate_{f}']['request_goodput'] or 0) for f in RATES]
     top = nice_max(max(r[1] for r in rows)); x0, W, rowh = 110, 560, 50; b = ''
     lx = 110
-    for lab, cls in [('arrived', 'box-3'), ('served', 'box-1'), ('met the SLO (goodput)', 'box-2')]:
+    for lab, cls in [('arrived', 'box-3'), ('served', 'box-1'), ('met the target (goodput)', 'box-2')]:
         b += rect(lx, 12, 18, 11, cls, 2) + text(lx + 24, 22, lab, 't-tick', 'start'); lx += 46 + 7 * len(lab)
     for i, (f, arr, srv, good) in enumerate(rows):
         y = 44 + i * rowh
@@ -258,23 +270,10 @@ def fig_timeline():
     b += poly([(kv.X(p['t']), kv.Y(p['kv_usage'])) for p in tl], 'l3')
     for v in (0, 0.5, 1):
         b += text(700, kv.Y(v) + 4, f'{v:.0%}', 't-tick', 'start')
-    b += text(745, 32, 'KV used', 't-tick', 'end')
+    b += text(745, 24, 'KV used', 't-tick', 'end')
     b += legend([('running', 'l1'), ('waiting', 'l2'), ('KV cache used (right scale)', 'l3')], 170, 20)
     return svg(290, b, f"During the overload, up to {max(p['running'] for p in tl):.0f} requests ran and up to {max(p['waiting'] for p in tl):.0f} waited; KV cache use peaked at {max(p['kv_usage'] for p in tl):.0%}.")
 FIG['timeline'] = fig_timeline()
-
-def fig_prefix():
-    rows = [('off', B('prefix_off', 'median_ttft_ms'), B('prefix_off', 'p99_ttft_ms')),
-            ('on', B('prefix_on', 'median_ttft_ms'), B('prefix_on', 'p99_ttft_ms'))]
-    top = nice_max(max(r[2] for r in rows)); x0, W = 150, 540; b = ''
-    for i, (lab, p50, p99) in enumerate(rows):
-        y = 40 + i * 80
-        b += text(x0 - 12, y + 30, f'cache {lab}', 't-note', 'end')
-        b += rect(x0, y, W * p50 / top, 22, 'box-1') + text(x0 + W * p50 / top + 8, y + 16, f'p50 {ms(p50)}', 't-tick', 'start')
-        b += rect(x0, y + 28, W * p99 / top, 22, 'box-2') + text(x0 + W * p99 / top + 8, y + 44, f'p99 {ms(p99)}', 't-tick', 'start')
-    b += text(20, 22, 'Time to first token, shared 2,048-token start + 128 own tokens', 't-title', 'start')
-    return svg(210, b, f'Prefix caching off: TTFT p50 {ms(rows[0][1])}, p99 {ms(rows[0][2])}. On: p50 {ms(rows[1][1])}, p99 {ms(rows[1][2])}.')
-FIG['prefix'] = fig_prefix()
 
 # ---------------------------------------------------------------- assemble
 src = (HERE / 'article.md').read_text()
@@ -290,6 +289,8 @@ sys.path.insert(0, str(ROOT / 'code/inference'))
 from series import add
 out = add(out, 8)
 out = re.sub(r'\n{3,}', '\n\n', out)
+unused = [k for k in FIG if f'{{{{FIG:{k}|' not in src]
+assert not unused, f'unused figures: {unused}'
 assert '{{' not in out.replace('{{{', ''), 'Unresolved placeholder: ' + re.search(r'.{30}\{\{.{40}', out)[0]
 assert chr(0x2014) not in out, 'Em dash found'
 for w in BANNED:

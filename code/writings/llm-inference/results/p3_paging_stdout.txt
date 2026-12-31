@@ -49,3 +49,35 @@ now: tables {'sample 1': [7, 3], 'sample 2': [7, 1]}, ref counts {7: 2, 1: 1, 3:
 request 1: 50 tokens, full-block hashes ['9266d336', 'e9d16e46', 'df7fc873'], reused from cache 0 blocks = 0 tokens, prefill 50 tokens
 request 2: 49 tokens, full-block hashes ['9266d336', 'e9d16e46', '3953b78c'], reused from cache 2 blocks = 32 tokens, prefill 17 tokens
 request 3: 50 tokens, full-block hashes ['5b33b966', '255d9ee6', '9925b8e7'], reused from cache 0 blocks = 0 tokens, prefill 50 tokens
+
+== 9. Block size: the same 200,000 requests as in 1
+block size   1: useful 100.0%, fits  418 requests, mean empty slots   0.0 (B-1)/2 = 0.0
+block size  16: useful  99.2%, fits  415 requests, mean empty slots   7.5 (B-1)/2 = 7.5
+block size  64: useful  96.8%, fits  404 requests, mean empty slots  31.5 (B-1)/2 = 31.5
+block size 256: useful  88.2%, fits  369 requests, mean empty slots 126.9 (B-1)/2 = 127.5
+mean tokens held by a request: 948
+
+== 10. Batching: the tokens behind the steps
+4,096 answers hold 1,550,295 tokens; / 64 slots = 24,224 whole steps at least; mean answer 378 tokens
+first 32 answers on 8 slots: [234, 255, 255, 958, 112, 280, 905, 137, 325, 61, 101, 291, 109, 350, 275, 15, 25, 969, 1789, 944, 342, 777, 180, 206, 765, 356, 279, 66, 633, 444, 99, 312]
+static 3,862 steps, useful 42%; continuous 2,153 steps, useful 75%; ratio 1.8x
+
+== 11. Two limits of simulation 1
+real groups of 415 requests against 24,766 blocks: 245 of 481 groups need more
+each step counted once: reserve max length             8,192 slots, fits   48 requests
+each step counted once: reserve prompt + max_tokens    2,807 slots, fits  141 requests
+each step counted once: reserve exact final length     1,489 slots, fits  266 requests
+each step counted once: paged, 16-token blocks         1,131 slots, fits  350 requests
+
+== 12. Small arithmetic
+pool: 24,766 blocks = 396,256 slots; / 955.8 slots for each request = 414.6 requests
+steps: 78% fewer; seat time used: static 21.1%, continuous 96.4%
+startup: 53,540,000,000 bytes / 2,097,152 = 25,529 blocks; 3 full requests of 8,192 blocks, 953 blocks left
+8,192-token prompt, budget 2,048 with 16 running answers: 4 slices of 2,032 and one of 64
+tables [7, 3] and [7, 1]: 4 entries, 3 blocks
+one block of Llama 3.1 8B: 512 bytes for one token in one head of one layer x 8 heads x 16 tokens = 64 KiB for one layer, x 32 layers = 2 MiB; with 4 heads on each of 2 GPUs 1 MiB on each
+slices of 512 tokens: pause 12.8 + 27.4 = 40.2 ms, 8,192 / 512 = 16 steps, 643 ms; one step 12.8 + 450.5 = 463 ms (times from Part 1)
+
+== 13. The small memory of the 3D scene
+slabs: 4 requests start at once in 64 blocks (13% holds tokens); all done after 186 steps; most blocks in use 64
+pages: 12 requests start at once in 33 blocks (82% holds tokens); all done after 90 steps; most blocks in use 55

@@ -15,6 +15,9 @@ Other jobs shared the GPU while the measurements ran. Timings are therefore the 
 - `capacity.py`: Llama 3.1 8B on one H100 from published specs: memory budget, Little's law, roofline prefill and decode costs, the engine driven by the roofline for BF16 and FP8, GPU count, and cost per million tokens (GPU prices are assumptions).
 - `quant.py`: **real quality measurements**. Qwen2.5-0.5B perplexity on the WikiText-2 test split (299,078 tokens), KL divergence and top-1 agreement against BF16, for INT8, FP8, INT4 (per channel, g128, g128 with a simplified AWQ scale search), INT3, W8A8 (FP8 and INT8, per token and per tensor) and an FP8 KV cache. Weights and activations are rounded and turned back into float32 ("fake quantization"), so this measures quality, not speed.
 - `route.py`: four replicas behind seven routing policies, including SGLang Model Gateway's cache-aware rule, on Zipf and hot-prefix traffic.
+- `route_fallback.py`: the same routing test, with weak prefix matches sent to the least busy worker, as SGLang's code does. The article uses these results; `route.py` sent them to replica 0.
+- `capacity_read.py`: the capacity plan again, with a decode step that reads the weights without the input table (15.0 of 16.1 GB). The article uses these numbers instead of those of `capacity.py`.
+- `scene.py`: the engine at 4, 8 and 10 requests per second, saved for the 3D scene.
 - `lora.py`: LoRA adapter memory for Llama 3.1 8B, and a **real** decode-step timing of 32 requests with 32 different rank-16 adapters (gathered batched products against a loop), checked against merged weights.
 - `coldstart.py`: **real** cold-start phases in fresh processes, SSD read speed on a fresh file with `F_NOCACHE`, and an extrapolation to larger models at stated bandwidths.
 - `autoscale.py`: autoscaling after a traffic jump with three cold-start times, scaling on in-flight load against scaling on GPU busy time.
@@ -33,6 +36,9 @@ python3 code/serving/walkthrough.py
 python3 code/serving/queueing.py
 python3 code/serving/capacity.py
 python3 code/serving/route.py
+python3 code/serving/route_fallback.py
+python3 code/serving/capacity_read.py
+python3 code/serving/scene.py
 python3 code/serving/autoscale.py
 python3 code/serving/failures.py
 ~/.venvs/attn/bin/python code/serving/quant.py        # needs torch, transformers, pyarrow and WikiText-2 from the HF hub

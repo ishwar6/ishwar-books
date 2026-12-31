@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { formatDate, seriesOf, writings } from '../lib/content'
 import { useTitle } from '../lib/hooks'
-import { isInference } from '../lib/inference'
+import { sectionOf } from '../lib/sections'
 import Article from '../components/Article'
 import { Chevron } from '../components/icons'
 import NotFound from './NotFound'
@@ -11,7 +11,7 @@ export default function Post() {
   const meta = writings.find((w) => w.slug === slug)
   useTitle(meta?.title, meta?.description)
   if (!meta) return <NotFound />
-  const parts = seriesOf(meta.series)
+  const parts = seriesOf(meta.series), section = sectionOf(meta.series)
   const idx = parts.findIndex((p) => p.slug === meta.slug)
   const next = idx >= 0 ? parts[idx + 1] : undefined
   const prev = idx > 0 ? parts[idx - 1] : undefined
@@ -26,7 +26,7 @@ export default function Post() {
           </li>
         ))}
       </ol>
-      {isInference(meta.series) && <p className="series-all"><Link to="/inference">The whole path, with what to read beside it</Link></p>}
+      {section && <p className="series-all"><Link to={section.path}>The whole path, with what to read beside it</Link></p>}
       </details>
     </nav>
   )
@@ -37,7 +37,7 @@ export default function Post() {
         <header className="article-head">
           <nav className="breadcrumbs">
             <Link to="/">Home</Link><span className="sep"><Chevron /></span>
-            {isInference(meta.series) ? <Link to="/inference">Inference</Link> : <Link to="/writings">Writings</Link>}
+            {section ? <Link to={section.path}>{section.name}</Link> : <Link to="/writings">Writings</Link>}
           </nav>
           <h1>{meta.title}</h1>
           {meta.description && <p className="lede">{meta.description}</p>}

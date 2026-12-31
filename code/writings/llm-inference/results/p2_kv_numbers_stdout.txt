@@ -24,12 +24,23 @@
   Qwen2.5-0.5B, 16 sequences x 8,192 tokens: 1.50 GiB of cache
 
 == 4. One decode step of Llama 3.1 8B on an H100 must read (3.35 TB/s)
-  weights 16.1 GB -> at least 4.8 ms
+  weights stored 16.1 GB, read in every step 15.0 GB -> at least 4.5 ms
   one 128K-token cache 17.2 GB (16 GiB) -> at least 5.1 ms more
   on an 80 GB H100, after the weights: room for 3 such conversations at full length (63.9 GB / 17.2 GB)
+  104 conversations of 4,096 tokens: 55.8 GB of cache -> 16.7 ms more, 21.1 ms for the step
+  a batch of n conversations: bytes of cache, least time for a step, most tokens per second (bandwidth alone)
+      1 x  4,096 tokens:  0.54 GB,  4.64 ms,  215 for each,   215 together
+     28 x  4,096 tokens: 15.03 GB,  8.97 ms,  112 for each, 3,122 together
+    104 x  4,096 tokens: 55.83 GB, 21.15 ms,   47 for each, 4,918 together
+     13 x 32,768 tokens: 55.83 GB, 21.15 ms,   47 for each,   615 together
+  room for notes with 10% kept back: 55,939,477,504 bytes = 426,784 tokens; 104 x 4,096 = 425,984, left 800; in blocks of 16 tokens: 50 blocks
 
 == 5. Toy GPU memory: a row of 24 slots, one slot = the K and V of one token (all layers)
   reserved: A books 8, prompt 3, wrote 2 -> holds 5, 3 reserved for tokens still to come
   internal: B books 8, uses 4, 4 never used
   external: AAAAAAAABBBBCCCCCCDDDDDD -> B, D finish -> AAAAAAAA....CCCCCC......; free 10 in gaps [4, 6]; E needs 7 in one piece: refused
   all three: PPPWWRRI___PPWRIIII_____ (24 slots): tokens 8, reserved 3, never used 5, free 8 in gaps of 3 and 5 (next request needs 6: refused); holding tokens 33%
+
+== 6. Work for an answer of N tokens after a prompt of P tokens, counted step by step
+  P = 8, N = 10: columns 125 without notes, 17 with; comparisons per head and layer 885 without, 153 with
+  P = 500, N = 500: columns 374,750 without notes, 999 with; comparisons per head and layer 145,833,250 without, 499,500 with

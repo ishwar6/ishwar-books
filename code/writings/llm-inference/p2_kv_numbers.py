@@ -106,14 +106,29 @@ say(f'  Qwen2.5-0.5B, 16 sequences x 8,192 tokens: {qwen16 / GiB:.2f} GiB of cac
 # ---------------------------------------------------------------- 4. bytes read per decode step on an H100
 say('\n== 4. One decode step of Llama 3.1 8B on an H100 must read (3.35 TB/s)')
 BW = 3.35e12
-weights = 8.03e9 * 2                      # 8.03 billion parameters x 2 bytes
+weights_exact = 8_030_261_248 * 2         # counted in p2_gpu_capacity.py
+weights = weights_exact
 cache = 2 * 32 * 8 * 128 * 2 * CTX
-say(f'  weights {weights / 1e9:.1f} GB -> at least {weights / BW * 1000:.1f} ms')
+read = weights - 128256 * 4096 * 2        # the input table (vocabulary x width) stays behind: a step needs one row per token
+say(f'  weights stored {weights / 1e9:.1f} GB, read in every step {read / 1e9:.1f} GB -> at least {read / BW * 1000:.1f} ms')
 say(f'  one 128K-token cache {cache / 1e9:.1f} GB ({cache / GiB:.0f} GiB) -> at least {cache / BW * 1000:.1f} ms more')
 fit = int((80e9 - weights) // cache)
 say(f'  on an 80 GB H100, after the weights: room for {fit} such conversations at full length '
     f'({(80e9 - weights) / 1e9:.1f} GB / {cache / 1e9:.1f} GB)')
-OUT['h100'] = dict(weights_ms=weights / BW * 1000, cache_ms=cache / BW * 1000)
+full = 104 * 4096 * 2 * 32 * 8 * 128 * 2
+say(f'  104 conversations of 4,096 tokens: {full / 1e9:.1f} GB of cache -> {full / BW * 1000:.1f} ms more, {(read + full) / BW * 1000:.1f} ms for the step')
+say('  a batch of n conversations: bytes of cache, least time for a step, most tokens per second (bandwidth alone)')
+OUT['batch'] = {}
+for n, length in ((1, 4096), (28, 4096), (104, 4096), (13, 32768)):
+    kv = n * length * 2 * 32 * 8 * 128 * 2
+    ms = (read + kv) / BW * 1000
+    OUT['batch'][f'{n}x{length}'] = dict(kv_gb=kv / 1e9, ms=ms, each=1000 / ms, together=n * 1000 / ms)
+    say(f'    {n:3d} x {length:6,} tokens: {kv / 1e9:5.2f} GB, {ms:5.2f} ms, {1000 / ms:4.0f} for each, {n * 1000 / ms:5,.0f} together')
+room = 80e9 * 0.9 - weights_exact
+slots = int(room // (2 * 32 * 8 * 128 * 2))
+say(f'  room for notes with 10% kept back: {room:,.0f} bytes = {slots:,} tokens; 104 x 4,096 = {104 * 4096:,}, left {slots - 104 * 4096}; '
+    f'in blocks of 16 tokens: {(slots - 104 * 4096) // 16} blocks')
+OUT['h100'] = dict(weights_ms=read / BW * 1000, cache_ms=cache / BW * 1000, full_ms=full / BW * 1000)
 
 # ---------------------------------------------------------------- 5. the toy memory for the three wastes
 say('\n== 5. Toy GPU memory: a row of 24 slots, one slot = the K and V of one token (all layers)')
@@ -142,6 +157,16 @@ free = cells.count('_')
 say(f'  all three: {cells} ({len(cells)} slots): tokens {tok}, reserved {res}, never used {internal}, '
     f'free {free} in gaps of 3 and 5 (next request needs 6: refused); holding tokens {tok / len(cells):.0%}')
 OUT['toy_all'] = dict(tokens=tok, reserved=res, internal=internal, free=free, share=tok / len(cells))
+
+# ---------------------------------------------------------------- 6. how many columns and comparisons the notes save
+say('\n== 6. Work for an answer of N tokens after a prompt of P tokens, counted step by step')
+for P, N in ((8, 10), (500, 500)):
+    steps = range(P, P + N)
+    none, kept = sum(steps), P + N - 1
+    assert none == N * P + N * (N - 1) // 2
+    pairs = [m * (m + 1) // 2 for m in steps]
+    say(f'  P = {P}, N = {N}: columns {none:,} without notes, {kept:,} with; comparisons per head and layer {sum(pairs):,} without, {pairs[-1]:,} with')
+    OUT[f'work_{P}_{N}'] = dict(none=none, kept=kept, pairs_none=sum(pairs), pairs_kept=pairs[-1])
 
 open(os.path.join(RES, 'p2_kv_numbers_stdout.txt'), 'w').write(buf.getvalue())
 json.dump(OUT, open(os.path.join(RES, 'p2_kv_numbers.json'), 'w'), indent=1)

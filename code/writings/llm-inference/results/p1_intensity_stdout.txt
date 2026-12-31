@@ -1,0 +1,28 @@
+Qwen2.5-0.5B, 512 tokens each: weights 0.99 GB, notes read per sequence 6.3 MB, 1.03 GFLOP per sequence
+  batch    1:    1.0 FLOP/byte with the notes, 1 without
+  batch    8:    8.0 FLOP/byte with the notes, 8 without
+  batch   64:   47.5 FLOP/byte with the notes, 64 without
+  batch  128:   73.7 FLOP/byte with the notes, 128 without
+  batch  295:  107.1 FLOP/byte with the notes, 295 without
+  endless batch: 164 FLOP/byte
+Llama 3.1 8B: input table 1.05 GB, read in every step 15.01 GB
+Llama 3.1 8B, 4,096 tokens each: weights 15.01 GB, notes read per sequence 536.9 MB, 17.16 GFLOP per sequence
+  batch    1:    1.1 FLOP/byte with the notes, 1 without
+  batch    8:    7.1 FLOP/byte with the notes, 8 without
+  batch   64:   22.2 FLOP/byte with the notes, 64 without
+  batch  104:   25.2 FLOP/byte with the notes, 104 without
+  endless batch: 32 FLOP/byte
+read 512: 367 GFLOP in 27.4 ms = 13.4 TFLOP/s; write 512: 506 GFLOP in 5,158 ms = 0.098 TFLOP/s
+  work x1.38, rate x136, together x188
+prefill 512: attention 11 GFLOP, layers 366 GFLOP, attention is 3% of both
+prefill 8192: attention 2,887 GFLOP, layers 5,864 GFLOP, attention is 33% of both
+answer of 512 tokens: 27.4 + 511 x 10.0 = 5,137 ms
+weight read of 0.988 GB: 3.77 ms at 262 GB/s measured, 3.22 ms at 307 GB/s (Apple, M5 Pro)
+one square matrix with d rows, n tokens, inputs and outputs counted too: n / (1 + 2n/d) FLOP/byte
+  n   1, d    3: 0.60
+  n   4, d    3: 1.09
+  n   1, d  896: 1.00
+  n 512, d  896: 238.93
+  n 512, d 4096: 409.60
+arithmetic of one decode step at the speed of our prefill: 0.988 GFLOP / 13.4 TFLOP/s = 0.07 ms
+Llama 3.1 8B on 80 GB: 119 conversations of 4,096 tokens, 59 of 8,192

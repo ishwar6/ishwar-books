@@ -293,8 +293,7 @@ def workload(seed=7, n=600):
 def run_cache(cache, reqs):
     total = hit = 0
     for prompt, ans in reqs:
-        m = cache.match(prompt)
-        m = min(m, len(prompt) - 1)                               # the last prompt token is always computed
+        m = cache.match(prompt[:-1])                              # the last prompt token is always computed: cap first, then round to blocks
         hit += m; total += len(prompt)
         cache.insert(prompt + ans)                                # generated tokens are cached too
     return hit / total, total - hit
@@ -340,7 +339,7 @@ def schedule(order_name, reqs, capacity, arrivals=None, seed=0):
             pick = max(waiting, key=lambda i: (cache._walk(tuple(reqs[i]))[0], -i))
         waiting.remove(pick)
         p = reqs[pick]
-        m = min(cache.match(p), len(p) - 1)
+        m = cache.match(p[:-1])
         start = t
         t += cost_ms(len(p) - m, m)
         events.append({'req': pick, 'book': p[INSTR] // 10_000 - 1, 'start': round(start, 2), 'end': round(t, 2), 'computed': len(p) - m})
@@ -381,7 +380,7 @@ def starvation():
         r = schedule(pol, reqs, cap, arrivals=arr)
         d = r['ttft'][60]
         a = [v for k, v in r['ttft'].items() if k != 60]
-        out[pol] = {'d_wait_ms': d, 'a_mean_ms': sum(a) / len(a), 'a_max_ms': max(a), 'total_ms': r['total_ms'],
+        out[pol] = {'computed_tokens': r['computed_tokens'], 'd_wait_ms': d, 'a_mean_ms': sum(a) / len(a), 'a_max_ms': max(a), 'total_ms': r['total_ms'],
                     'd_start_ms': next(e['start'] for e in r['timeline'] if e['req'] == 60)}
         say(f'  {pol:4s}: D waits {d:6.0f} ms   A mean {sum(a)/len(a):5.0f} ms, A worst {max(a):5.0f} ms')
     return out
@@ -417,6 +416,42 @@ def jump_forward():
             'tokens_text': [tok.decode([t]) for t in enc['input_ids']], 'kinds': kinds}
 
 
+# ---------------------------------------------------------------- 9. small checks for the worked examples and sketches
+def worked_examples():
+    say(''); say('WORKED EXAMPLES')
+    out, book = {}, [10, 11, 12, 13, 14, 15]
+    # three requests, one tree: positions and bytes on Qwen2.5-0.5B (12 KiB per token: 24 layers x 512 bytes)
+    reqs, r, per = [book + t for t in ([20, 21], [30, 31], [20, 40])], RadixLRU(10**9), 2 * 24 * 2 * 64 * 2
+    for q in reqs: r.insert(q)
+    copies = sum(map(len, reqs))
+    out['small_tree'] = {'copies': copies, 'tree': r.size, 'copies_KiB': copies * per / 1024, 'tree_KiB': r.size * per / 1024}
+    say(f'  three requests: {copies} positions copied = {copies*per/1024:.0f} KiB, {r.size} in one tree = {r.size*per/1024:.0f} KiB')
+    # five questions with room for 10 or 12 tokens
+    for cap in [10, 12]:
+        r, rows = RadixLRU(cap), []
+        for t in ([20, 21], [30, 31], [40, 41], [30, 31], [20, 21]):
+            hit = r.match(book + t); r.insert(book + t); rows.append([hit, 8 - hit])
+        out[f'five_questions_room_{cap}'] = rows
+        say(f'  room for {cap}: reused/computed ' + ' '.join(f'{a}/{b}' for a, b in rows))
+    # a prompt that is saved whole: the last token is computed, and blocks round down after that
+    for m, B in [(8, 4), (2048, 64)]:
+        c = BlockLRU(10**9, B); p = list(range(m)); c.insert(p); hit = c.match(p[:-1])
+        out[f'full_hit_{m}_{B}'] = hit
+        say(f'  whole prompt of {m:,} saved, blocks of {B}: reuse {hit:,}')
+    m = json.loads((HERE / 'results/measure_prefix.json').read_text())
+    x = next(q for q in m['prefix_sweep'] if q['P'] == 2048)
+    out['mean_of_10_ms'] = (x['cold_ms'] + 9 * x['warm_ms']) / 10
+    out['saved_per_request_ms'] = x['cold_ms'] - x['warm_ms']
+    say(f"  ten requests, first one cold: mean prefill {out['mean_of_10_ms']:.2f} ms; one hit saves {out['saved_per_request_ms']:.2f} ms")
+    P, S, N, k = 2048, 64, 357_898_112, 4 * 24 * 896
+    F = lambda n, c: 2 * N * n + k * (n * c + n * (n + 1) / 2)
+    out['flops_removed'] = [(F(P + S, 0) - F(S, P)) / 1e9, (2 * N * P + k * P * (P + 1) / 2) / 1e9]
+    say(f"  FLOPs removed by the prefix: {out['flops_removed'][0]:.2f} GFLOP by subtraction, {out['flops_removed'][1]:.2f} by the formula")
+    section = 1536
+    out['make_room_128'] = {'whole_leaf_lost': section, 'blocks_lost': 128, 'blocks_kept': section - 128}
+    return out
+
+
 def main():
     say('$ python code/sglang/simulate.py')
     say(f'cost model fitted to measured M5 Pro prefill: t(n, c) = {COEF[0]:.1f} + {COEF[1]:.4f} n + {COEF[2]*1e6:.2f}e-6 n (c + n/2) ms,'
@@ -433,6 +468,7 @@ def main():
     res['offline_scheduling'] = offline()
     res['starvation'] = starvation()
     res['jump_forward'] = jump_forward()
+    res['worked_examples'] = worked_examples()
     (HERE / 'results/simulate.json').write_text(json.dumps(res, indent=2) + '\n')
     (HERE / 'results/simulate_stdout.txt').write_text('\n'.join(OUT) + '\n')
 

@@ -103,38 +103,33 @@ svg('os_grow', 760, 270, 'Two steps: program A holds four pages, then it needs m
 
 # ------------------------------------------------------------------ 3. KV blocks and block tables
 start('kv_blocks')
-b = [T(20, 22, 'logical blocks: each request sees its cache in order (one box = one token slot)', 't-tick')]
+b = [T(20, 22, 'one box = one token slot', 't-tick')]
 A = [16, 16, 5]
 Bq = [16, 4]
 tabA, tabB = [7, 1, 3], [2, 6]
 CW = 8.5
-for k, f in enumerate(A):
-    x = 120 + k * 150
-    b += [block(x, 52, f, 'box-1', CW), T(x + 68, 46, f'logical {k}', 't-tick', 'middle')]
-for k, f in enumerate(Bq):
-    x = 120 + k * 150
-    b += [block(x, 118, f, 'box-2', CW), T(x + 68, 112, f'logical {k}', 't-tick', 'middle')]
-b += [T(20, 64, 'request A', 't-title'), T(20, 82, '37 tokens', 't-tick'),
-      T(20, 130, 'request B', 't-title'), T(20, 148, '20 tokens', 't-tick')]
-b += [R(570, 44, 170, 40, 'box'), T(655, 60, 'block table of A', 't-tick', 'middle'), T(655, 77, '[7, 1, 3]', 't-mono', 'middle'),
-      R(570, 110, 170, 40, 'box'), T(655, 126, 'block table of B', 't-tick', 'middle'), T(655, 143, '[2, 6]', 't-mono', 'middle')]
-b += [T(20, 196, 'physical blocks: where the keys and values really are in GPU memory', 't-tick')]
+AY, PY, BY = 52, 162, 268          # request A, GPU memory, request B: no arrow crosses a label
+for (rows, y, c, name, n, tab) in ((A, AY, 'box-1', 'A', 37, tabA), (Bq, BY, 'box-2', 'B', 20, tabB)):
+    b += [T(20, y + 12, f'request {name}', 't-title'), T(20, y + 30, f'{n} tokens', 't-tick'),
+          R(584, y - 8, 156, 40, 'box'), T(662, y + 8, f'block table of {name}', 't-tick', 'middle'), T(662, y + 25, str(tab), 't-mono', 'middle')]
+    for k, f in enumerate(rows):
+        x = 120 + k * 150
+        b += [block(x, y, f, c, CW), T(x + 68, y - 6 if name == 'A' else y + 38, f'logical {k}', 't-tick', 'middle')]
 phys = {7: ('A', 0, 16), 1: ('A', 1, 16), 3: ('A', 2, 5), 2: ('B', 0, 16), 6: ('B', 1, 4)}
 px = lambda k: 20 + k * 92
 for k in range(8):
     x = px(k)
     if k in phys:
         r, lb, f = phys[k]
-        b += [block(x, 214, f, 'box-1' if r == 'A' else 'box-2', 5.3, 26)]
-        b += [T(x + 42, 258, f'#{k}: {r}, logical {lb}', 't-tick', 'middle')]
+        b += [block(x, PY, f, 'box-1' if r == 'A' else 'box-2', 5.3, 26), T(x + 42, PY + 44, f'#{k}: {r}, logical {lb}', 't-tick', 'middle')]
     else:
-        b += [R(x, 214, 84, 26, 'box', 3), T(x + 42, 232, 'free', 't-muted', 'middle'), T(x + 42, 258, f'#{k}', 't-tick', 'middle')]
-for k, p in enumerate(tabA):
-    b += [L(120 + k * 150 + 68, 76, px(p) + 42, 210)]
-for k, p in enumerate(tabB):
-    b += [L(120 + k * 150 + 68, 142, px(p) + 42, 210)]
-b += [T(20, 290, 'A block holds the keys and values of 16 tokens, in every layer. For Llama 3.1 8B that is 16 × 128 KiB = 2 MiB.', 't-tick')]
-svg('kv_blocks', 760, 302, 'Two requests: their logical blocks map through each request\'s block table to physical blocks scattered in GPU memory.', b)
+        b += [R(x, PY, 84, 26, 'box', 3), T(x + 42, PY + 18, 'free', 't-muted', 'middle'), T(x + 42, PY + 44, f'#{k}', 't-tick', 'middle')]
+b += [T(20, PY - 8, 'GPU memory', 't-title')]
+for k, q in enumerate(tabA):
+    b += [L(120 + k * 150 + 68, AY + 25, px(q) + 42, PY - 5)]
+for k, q in enumerate(tabB):
+    b += [L(120 + k * 150 + 68, BY - 4, px(q) + 42, PY + 52)]
+svg('kv_blocks', 760, 316, 'Two requests: their logical blocks map through each request\'s block table to physical blocks scattered in GPU memory.', b)
 
 # ------------------------------------------------------------------ 4. one request grows, step by step
 start('grow_steps')
@@ -155,7 +150,7 @@ svg('grow_steps', 760, 414, 'Four steps of one request growing: 30 tokens in two
 
 # ------------------------------------------------------------------ 5. attention over blocks
 start('paged_attn')
-b = [R(20, 118, 120, 46, 'box-3'), T(80, 138, 'query of the', 't-note', 'middle'), T(80, 155, 'new token 38', 't-note', 'middle')]
+b = [R(20, 118, 120, 46, 'box-3'), T(80, 138, 'query of the', 't-note', 'middle'), T(80, 155, 'newest token, 37', 't-note', 'middle')]
 b += [R(190, 92, 160, 98, 'box'), T(270, 110, 'block table', 't-tick', 'middle')]
 rows = [('logical 0 → #7', 7, 'tokens 1 to 16'), ('logical 1 → #1', 1, 'tokens 17 to 32'), ('logical 2 → #3', 3, 'tokens 33 to 37')]
 for i, (r, p, lab) in enumerate(rows):
@@ -364,7 +359,7 @@ kept['chunked'] = kept['chunked'].replace('class="t-val" x="370.66324891522527" 
 assert 'style=' not in kept['chunked']
 F.update(kept)
 
-for old in ('waste_internal', 'chunked', 'engine_loop'):   # the article shows these as sketches (code/inference/p3.mjs)
+for old in ('waste_internal', 'chunked', 'engine_loop', 'os_pages', 'os_grow', 'sim_policies', 'cost_gather', 'cost_gain', 'static_cont'):   # sketches (code/inference/p3.mjs), tables or 3D scenes show these
     F.pop(old, None)
 json.dump(F, open(os.path.join(RES, 'p3_figs.json'), 'w'), indent=0)
 print(f'{len(F)} figures:', ', '.join(F))

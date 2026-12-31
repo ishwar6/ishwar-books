@@ -12,13 +12,14 @@ GPUS = {
     'B200 (HGX)': (180, 7.7, 2250, 'NVIDIA Blackwell datasheet, HGX B200 per GPU: 180 GB HBM3E, 7.7 TB/s, FP16/BF16 4.5 PFLOPS sparse -> 2,250 dense'),
     'MI300X': (192, 5.3, 1307.4, 'amd.com MI300X page and data sheet: 192 GB HBM3, 5.3 TB/s, BF16 1307.4 TFLOPS dense'),
 }
-WEIGHTS = 8.03e9 * 2          # Llama 3.1 8B in BF16: 8.03 billion weights x 2 bytes (Part 2)
-print(f"Llama 3.1 8B weights in BF16: {WEIGHTS / 1e9:.1f} GB")
+WEIGHTS = 8_030_261_248 * 2   # Llama 3.1 8B in BF16: 8.03 billion weights x 2 bytes (Part 2)
+READ = WEIGHTS - 128_256 * 4096 * 2   # a step looks up one row of the input table and reads everything else
+print(f"Llama 3.1 8B weights in BF16: {WEIGHTS / 1e9:.1f} GB, read in every decode step: {READ / 1e9:.1f} GB (all but the input table)")
 print(f"{'GPU':15s} {'HBM GB':>7s} {'TB/s':>6s} {'TFLOP/s':>8s} {'ridge':>6s} {'floor ms':>9s} {'max tok/s':>10s} {'weights % of HBM':>17s}")
 out = {}
 for name, (gb, bw, tf, src) in GPUS.items():
     ridge = tf / bw                                   # TFLOP/s divided by TB/s = FLOPs per byte
-    floor_ms = WEIGHTS / (bw * 1e12) * 1e3            # one full read of the weights
+    floor_ms = READ / (bw * 1e12) * 1e3               # one read of them
     out[name] = dict(gb=gb, bw=bw, tflops=tf, ridge=ridge, floor_ms=floor_ms, max_tps=1000 / floor_ms, src=src)
     print(f"{name:15s} {gb:7.0f} {bw:6.2f} {tf:8.0f} {ridge:6.0f} {floor_ms:9.2f} {1000 / floor_ms:10.0f} {WEIGHTS / (gb * 1e9):16.0%}")
 a, b = GPUS['A100 80GB SXM'], GPUS['B200 (HGX)']

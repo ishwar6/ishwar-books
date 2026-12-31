@@ -1,6 +1,6 @@
 ---
 title: "Serving LLMs in Production: Latency, Capacity, Cost, and What Breaks"
-description: "TTFT, goodput and honest benchmarks; queueing maths and capacity planning for an 8B model on an H100; cost per million tokens; quantization measured on a real model; routing, multi-LoRA, autoscaling and the failures to watch for."
+description: "What fast means, why latency explodes near full load, how many GPUs an 8B model needs, what a token costs, and the failures that keep going by themselves. With equations, simulations and measurements."
 date: 2026-10-11
 tags: [inference, serving, production, llm]
 series: "LLM Inference from the Ground Up"
@@ -9,399 +9,363 @@ motif: graph
 accent: "#e8846b"
 ---
 
-Parts 1 to 5 built an inference engine from the inside. [Part 1](llm-inference-1-prefill-and-decode.md) showed why decode is slow, and [Part 2](llm-inference-2-kv-cache.md) what the KV cache costs. [Part 3](llm-inference-3-vllm.md) showed how vLLM pages and batches that cache. [Part 4](llm-inference-4-speculative-decoding.md) wrote several tokens per step, and [Part 5](llm-inference-5-sglang-vs-vllm.md) reused a shared prompt.
+A server answers 13 requests per second without any trouble. Then it freezes for ten seconds. Its clients give up and send the same question again, while the server still works on the old copies. The freeze ends, the server runs at full speed again, and it never recovers. Over the whole run only **18.7% of its users got an answer** before they gave up. One small change, to cancel the abandoned copies, brings that to **100%**.
 
-Now suppose the engine works, and your team is about to put a model behind an API for the whole company. Different questions take over:
+I ran both cases in a simulator, and they show what this page is about. Parts 1 to 5 made the engine fast at its two jobs: reading the prompt (**prefill**) and writing the answer token by token (**decode**). It writes many answers in one **batch** and keeps its notes on each of them in GPU memory, the **KV cache**.
 
-```text
-"Is it fast?"                 Fast for whom? The first word, every word, or the whole answer?
-"How many GPUs do we need?"   For how much traffic, and how slow is too slow?
-"What does a token cost?"     Which token? Reading the prompt and writing the answer cost different amounts.
-"Can we make it cheaper?"     Smaller numbers inside the model, fewer copies of it, fewer idle GPUs.
-"What will go wrong?"         Usually not the model. Queues, retries, memory, and the one user who sends a novel.
-```
+Once real people use it, other things decide whether they are happy. They are the queue in front of it, the memory inside it, and what everybody does when it is slow.
 
-The rule of the earlier parts still holds: every number has a source, and you can rerun it.
+{{SK:s6_map|The path of this page. The first five stops are the main idea, in order. The other five stand alone: read the one you need.}}
 
-> [!NOTE] Three kinds of numbers in this article
-> **Measured:** real runs of Qwen2.5-0.5B on an Apple M5 Pro (64 GB) with PyTorch: step times, quantization quality, LoRA overhead and cold-start times. Every timing is the **fastest** of several runs, and the median is saved too. Other work was running at the same time, so these timings are slower than Part 1's. The fastest decode step at batch 1 was 14.1 ms here, against 10.0 ms in Part 1.
+> [!TIP] The whole idea in one minute
+> A batching server slows down in two stages. First the batch grows, and every stream gets slower. Then the batch is full, and a queue grows without end. So the useful limit of a server is the highest traffic at which almost every request is still on time. That number tells you how many GPUs you need and what a token costs. Most failures in production are ways to go past it by accident.
+
+> [!NOTE] Three kinds of numbers on this page
+> **Measured:** real runs of Qwen2.5-0.5B on an Apple M5 Pro (64 GB) with PyTorch. Each timing is the **fastest** of several runs. Other work ran at the same time, so they are slower than Part 1's. The fastest decode step at batch 1 took 14.1 ms, against 10.0 ms there.
 >
-> **Simulated:** a discrete-event model of a batching engine, in pure Python. It covers continuous batching, chunked prefill, KV memory, preemption and prefix caching. Its step costs come from one of two places. They are fitted to the M5 Pro measurements, or set by the published limits of an H100, the best case that real engines never reach.
+> **Simulated:** a model of a batching engine in pure Python. It takes the cost of each step from the M5 Pro measurements, or from the published limits of an H100, which real engines never reach.
 >
-> **Reported:** results published in papers and documentation, always named.
->
-> No NVIDIA GPU was available, so no vLLM or SGLang server was benchmarked. Engine flags, defaults and metric names were read in the source code of vLLM (commit `187a0eb`) and SGLang (commit `f9cee8d`). Both are from 11 October 2026.
+> **Reported:** from papers and documentation, always named. No NVIDIA GPU was available, so I did not benchmark a vLLM or SGLang server. Flags and metric names come from the source code of vLLM (`187a0eb`) and SGLang (`f9cee8d`), both from 11 October 2026.
 
-## 1. What "fast" means
+## What "fast" means
 
-A chat answer streams in. The user sees nothing for a moment, then the first word, then a steady flow of words, then the end. Each of those moments has its own number, and they measure different parts of the engine.
+The user sees nothing for a moment, then the first word, then a steady flow of words, then the end. Each of those moments has its own number, and they measure different parts of the engine.
 
-{{FIG:timeline|One streamed request from the user's side. TTFT covers waiting in the queue and prefill; after that, each gap between tokens is one decode step (or more, if something else got in the way).}}
+{{FIG:timeline|One streamed request from the user's side. TTFT covers waiting in the queue and prefill. After that, each gap between tokens is one decode step, or more if something else got in the way.}}
 
-Two of these numbers come from [Part 1](llm-inference-1-prefill-and-decode.md). **TTFT**, the time to first token, makes an assistant feel responsive or sluggish. In production it includes the wait in the server's queue as well as the prefill of the whole prompt. **TPOT**, the time per output token, is the average gap between tokens for one request:
+[Part 1](llm-inference-1-prefill-and-decode.md#the-pause-and-the-stream) gave two of them. **TTFT**, the time to first token, now also includes the wait in the server's queue. **TPOT**, the time per output token, is the average gap between the tokens of one request:
 
 $$
 \text{TPOT} = \frac{\text{E2E} - \text{TTFT}}{n_{\text{out}} - 1}, \qquad \text{E2E} = \text{TTFT} + (n_{\text{out}} - 1) \times \text{TPOT}
 $$
 
-where E2E is the end-to-end latency, from sending the request to the last token, and $$n_{\text{out}}$$ is the number of generated tokens. E2E is what a non-streaming user waits for.
+**E2E** is the end-to-end latency, from sending the request to the last token, and $$n_{\text{out}}$$ is the number of generated tokens. There is one gap fewer than there are tokens, so we subtract 1. (An answer of one token has no gap and no TPOT.) E2E is what a user waits for when the answer does not stream.
 
-**A worked example.** The first token of a request arrives after 0.42 s, and its 128th and last token after 6.8 s. Then $$\text{TPOT} = (6.8 - 0.42) / 127 = 50.2$$ ms. That is about 20 tokens per second, faster than anyone reads. This user would complain about the 0.42 s before anything else.
+**An example.** The first token arrives after 0.42 s, and the 128th and last after 6.8 s. Then TPOT is (6.8 − 0.42) ÷ 127 = 50.2 ms, about 20 tokens per second. That is faster than most people read. This user would complain about the 0.42 s first.
 
-TPOT is one number for the whole answer, so it hides a single long pause. The fourth number shows it.
+One average for the whole answer hides a single long pause. That is the job of the fourth number, **ITL** (inter-token latency): one gap between two streamed tokens. When the engine pauses your answer to read someone else's long prompt, one ITL becomes long and the text visibly stops.
 
-> [!DEFINITION] ITL (inter-token latency)
-> The gap between two consecutive streamed tokens, normally one decode step. When the engine pauses one request to prefill someone else's long prompt, one ITL becomes long, and the stream visibly stalls.
-
-[![Terminal output of walkthrough.py. It shows the TPOT example and M/M/1 waiting times at 50%, 90% and 99% utilisation. It also shows the 4-bit rounding of four weights and the size of a LoRA adapter in KV-cache tokens.](/img/serving/walkthrough-run.png)](/img/serving/walkthrough-run.png)
-
-The engines measure exactly these. vLLM's Prometheus endpoint exports them as histograms:
-
-[![vLLM documentation, metrics table. The histogram vllm:request_queue_time_seconds is the time spent in the WAITING phase. The next two are vllm:request_time_per_output_token_seconds and vllm:time_to_first_token_seconds.](/img/serving/doc-vllm-ttft.png)](/img/serving/doc-vllm-ttft.png)
-
-[![vLLM documentation, metrics table: vllm:e2e_request_latency_seconds, histogram of e2e request latency in seconds; vllm:inter_token_latency_seconds, histogram of inter-token latency in seconds](/img/serving/doc-vllm-latency.png)](/img/serving/doc-vllm-latency.png)
-
-SGLang exports the same four under the names `sglang:time_to_first_token_seconds`, `sglang:inter_token_latency_seconds`, `sglang:request_time_per_output_token_seconds` and `sglang:e2e_request_latency_seconds` (read in its `metrics_collector.py` and its production metrics page). Server-side numbers start when the request reaches the server. A user also waits for the network, TLS, your API gateway and any queue in front of the engine. Measure at the client too.
+Both engines export all four, and [the names are below](#the-dashboard-and-the-alerts). They start when the request reaches the server. A user also waits for the network, your API gateway and any queue in front of the engine, so measure at the client too.
 
 ### Percentiles, because averages lie
 
-A latency is a distribution, not a number. Here is the TTFT of 3,600 requests from the simulated engine of Section 3, running at a steady 6 requests per second:
+A latency is a distribution, not a number. Here is the TTFT of 3,600 requests from the simulated engine that you will meet below, at a steady 6 requests per second.
 
-{{FIG:averages|Simulated TTFT at 6 requests per second (M5 Pro-calibrated engine, Section 3). Most requests start quickly; a long tail does not.}}
+{{FIG:averages|Simulated TTFT at 6 requests per second. Most requests start quickly, and a long tail does not.}}
 
-> [!DEFINITION] Percentile (p50, p90, p99)
-> The pXX latency is the value that XX% of requests beat, so p50 is the median, the typical request. The p99 is what the unluckiest 1 in 100 waits for. A user who sends 100 requests a day meets it about once a day.
+A **percentile** describes such a shape. The p50 is the median, the typical request. The p99 is the value that 99% of requests beat, so 1 in 100 waits longer. A user who sends 100 requests a day meets it about once a day.
 
-The mean (115 ms) sits above the median (93 ms) because a few slow requests pull it up. It says nothing about the p99 (401 ms), which is more than four times the median. Two servers with the same mean can have very different tails.
+The mean is 115 ms, above the median of 93 ms, because a few slow requests pull it up. It says nothing about the p99, which is 401 ms.
 
 {{SK:s6_tail|In short: the same average can hide one very unhappy user, so report the p99 beside the median. On the simulated engine the mean TTFT was 115 ms and the p99 was 401 ms.}}
 
-Report p50 and p99 for each of TTFT, ITL and E2E, and p99.9 when traffic is large. Never average percentiles across servers or time windows: the p99 of two halves is not the mean of their p99s. Prometheus histograms keep the bucket counts for this reason. You add the counts first, and compute the percentile after.
+Report p50 and p99 for TTFT, ITL and E2E, and p99.9 when traffic is large. Say how many requests you counted. Of these 3,600, only 36 lie above the p99 and about 4 above the p99.9. Never average percentiles across servers or time windows: the p99 of two halves is not the mean of their p99s. Prometheus histograms keep bucket counts for this reason. You add the counts first and compute the percentile after.
 
-### SLOs and goodput
+### A promise, and the work that keeps it
 
-> [!DEFINITION] SLO (service-level objective)
-> A target on a latency percentile that you promise to meet, for example "TTFT under 1 s and TPOT under 50 ms for 99% of requests". **SLO attainment** is the fraction of requests that met every target.
+An **SLO** (service-level objective) is a promise about these numbers, for example "TTFT under 1 s and TPOT under 50 ms for 99% of requests". The **SLO attainment** is the fraction of requests that met every limit. Count each user's request once, and count timeouts and refusals as failures. Otherwise a server can improve its number by refusing the hard ones. Multiply it by the throughput and you get the number that matters, the **goodput**:
 
-> [!DEFINITION] Goodput
-> The rate of requests that finish inside the SLO. Throughput counts every finished request, late or not.
+$$
+\text{goodput} = \underbrace{\text{throughput}}_{\text{requests finished per second}} \times \underbrace{\text{SLO attainment}}_{\text{fraction on time}}
+$$
 
-A server can be very busy and still useless. If every request finishes, but late, its throughput is high and its users are unhappy. The DistServe paper gave a name to the number that matters.
+In the run above, the engine finished 5.67 requests per second, and 83.5% of them were inside the SLO. Its goodput was 5.67 × 0.835 = 4.7 requests per second. If every request finishes late, throughput is high, goodput is zero, and every user is unhappy.
 
-> [!PAPER] Zhong et al., DistServe · Section 1 · page 2
+> [!PAPER] Zhong et al. (2024), DistServe · §1 · page 2
 > [![DistServe: an effective LLM serving system should balance these needs and maximize per-GPU goodput, defined as the maximum request rate that can be served adhering to the SLO attainment goal (say, 90%) for each GPU provisioned; higher per-GPU goodput directly translates into lower cost per query](/img/serving/paper-distserve-goodput.png)](/img/serving/paper-distserve-goodput.png)
 >
-> **Context:** the introduction of DistServe (OSDI 2024), a system that serves prefill and decode on different GPUs.
+> **What it says:** per-GPU goodput is "the maximum request rate that can be served adhering to the SLO attainment goal (say, 90%) for each GPU provisioned".
 >
-> **What it says:** **goodput** is the highest request rate at which the SLO attainment goal is still met, divided by the number of GPUs.
+> **What it means:**
 >
-> **Why it matters:** throughput counts finished requests; goodput counts only the ones that were on time. Capacity planning (Section 4) and cost (Section 5) should use goodput.
+> The paper turns the idea into the capacity of a server. Raise the traffic until fewer than, say, 90% of requests are on time. The rate just before that is what one GPU is worth.
 >
-> [Read Section 1 of the paper](https://arxiv.org/pdf/2401.09670#page=2)
+> Its last claim is the reason for the rest of this page. A GPU costs the same per hour whatever it does, so more goodput per GPU means a lower cost for each request.
 
-> [!PAPER] Zhong et al., DistServe · Figure 1 · page 1
+> [!PAPER] Zhong et al. (2024), DistServe · Figure 1 · page 1
 > [![Figure 1 of DistServe: P90 TTFT and P90 TPOT against request rate for a 13B model on one A100 with 512-token inputs and 64-token outputs. Existing systems cross the TTFT limit near 3 requests per second and the TPOT limit at 1.6; a prefill-only GPU reaches 5.6 and a decode-only GPU 10 before crossing their limits](/img/serving/paper-distserve-fig1.png)](/img/serving/paper-distserve-fig1.png)
 >
-> **Context:** the paper's motivating measurement, with two SLOs (dashed lines) for a summarisation-like task.
+> **What it says:** a 13B model on one A100 stays inside its TPOT limit only up to 1.6 requests per second. A GPU that does only prefill reaches 5.6, and one that does only decode reaches 10.
 >
-> **What it says:** the colocated system is limited by the stricter of its two SLOs, TPOT, at 1.6 requests per second. Serving the phases on separate GPUs allows 5.6 (prefill) and 10 (decode), so two prefill GPUs and one decode GPU deliver 10 requests per second, 3.3 per GPU: 2.1 times more goodput per GPU.
+> **What it means:**
 >
-> **Why it matters:** the curve rises slowly and then turns sharply upward. Where it crosses the SLO, not where the GPU is fully busy, is the capacity. Section 3 shows why the curve has that shape. Splitting prefill and decode across machines is the subject of [Part 7](llm-inference-7-beyond-one-gpu.md).
+> Follow one curve from left to right. It rises slowly and then turns sharply upward. The capacity is where it crosses the dashed limit, not where the GPU is fully busy. The next section explains that shape.
 >
-> [Read Section 1 of the paper](https://arxiv.org/pdf/2401.09670#page=1)
+> The numbers also hint at a trick. Two prefill GPUs and one decode GPU together serve 10 requests per second, or 3.3 per GPU, which is 2.1 times more goodput. [Part 7](llm-inference-7-beyond-one-gpu.md) is about that split.
 
-## 2. Benchmarking honestly
+## Queueing maths: why latency explodes near full load
 
-Every number in Section 1 depends on the load the server was under. So the first question about any benchmark chart is: how was the load generated? Two designs give very different answers on the same server.
+Every serving system is a queue: requests arrive, wait, get served, and leave. Two short formulas explain most of what you will see on a latency chart.
 
-{{FIG:loops|A closed loop keeps a fixed number of users, each waiting for its reply before sending again. An open loop sends requests on a schedule, like real independent users.}}
+### Little's law: how many are inside
 
-> [!DEFINITION] Closed loop and open loop
-> In a **closed loop**, a fixed number of virtual users each send a request, wait for the reply, and then send the next one ("concurrency 64"). In an **open loop**, requests arrive on a schedule, for example 10 per second on average, whether or not earlier ones have finished. Real public traffic is close to open: a thousand people do not wait for each other.
-
-A closed loop has a built-in brake. When the server slows down, its users send less, so the server never sees the overload that would happen in production. A closed loop with $$N$$ users can never offer more than $$N / \text{E2E}$$ requests per second, whatever rate you hoped to test. It is the right model for a batch job with a fixed number of workers, and the wrong one for a public API.
-
-> [!DEFINITION] Poisson arrivals
-> The usual model of independent users: the gaps between arrivals are random and exponentially distributed, so arrivals are memoryless and sometimes clump together. It has one parameter, the average rate $$\lambda$$.
-
-`vllm bench serve` generates open-loop traffic this way. Its `--burstiness` option keeps the same average rate but makes the traffic clumpier:
-
-[![vLLM documentation for the burstiness option. It takes effect only when the request rate is not infinite, and the default value 1 follows a Poisson process. Other values give a gamma distribution. A value below 1 makes requests more bursty, and a higher value spreads them more evenly.](/img/serving/doc-vllm-burstiness.png)](/img/serving/doc-vllm-burstiness.png)
-
-Same mean, different tails. On the simulated engine (Section 3, with its SLO of TTFT ≤ 1 s and TPOT ≤ 50 ms), at the same 5 requests per second:
-
-| Arrivals at 5 requests/s | TTFT p50 | TTFT p99 | Requests inside the SLO |
-|---|---:|---:|---:|
-| Poisson (burstiness 1.0) | 86 ms | 374 ms | 91.2% |
-| burstiness 0.5 | 107 ms | 476 ms | 89.6% |
-| burstiness 0.25 | 140 ms | 579 ms | 85.6% |
-
-The average rates are identical. Only the clumping changed, and the TTFT p99 grew by more than half. If your real traffic arrives in bursts (a batch job at the top of each hour, a mobile app's morning peak), benchmark with bursts.
-
-### Coordinated omission
-
-There is a subtler trap in closed loops, named by Gil Tene in the documentation of his load generator wrk2.
-
-> [!DEFINITION] Coordinated omission
-> When a load generator waits for a slow reply before sending its next request, it stops sending exactly when the server is slow. The requests it *would have* sent during the slowdown, and the delays they would have suffered, never appear in the results. The tool and the server "coordinate" to hide the problem.
-
-To see it, I simulated one server under four measurement methods, with short answers and 5 requests per second. At the 2-minute mark I froze the engine for 6 seconds. In real life that is a GPU hiccup, a long garbage-collection pause or a host problem.
-
-1. **Open loop, no stall**: the baseline.
-2. **Closed loop, as recorded**: 10 users, each wanting one request every 2 s, timing each request from the moment it was actually sent.
-3. **Closed loop, from the intended send time**: the same run, but each latency measured from when the user *wanted* to send (wrk2's correction).
-4. **Open loop**: Poisson arrivals at 5 per second, with the stall.
-
-[![Terminal output of queueing.py section 6, end-to-end latency for the four methods. Without a stall the p99 is 1.81 s, and no request takes over 3 s. The closed loop as recorded has a p99 of 1.71 s and 10 requests over 3 s. Measured from the intended send, the p99 is 5.16 s, with 48 over 3 s. The open loop has a p99 of 3.29 s and 26 over 3 s.](/img/serving/queueing_d-run.png)](/img/serving/queueing_d-run.png)
-
-{{FIG:omission|Simulated: the same 6-second stall, seen by four measurement methods. Recorded naively, the closed loop's p99 (1.71 s) is no worse than a server with no stall at all (1.81 s).}}
-
-The closed loop as recorded says the p99 is 1.71 s, no worse than a server that never stalled (1.81 s). It saw only 10 slow requests, one per user, because each user stopped sending during the stall. Real users keep arriving: the open loop counted 26 requests over 3 seconds and a p99 of 3.29 s. Measured from the intended send times, the closed loop shows the damage too. Its p99 is even higher (5.16 s), because its users fell behind schedule and took time to catch up.
-
-### A checklist for a benchmark you can trust
-
-- **Open loop at fixed rates**, swept from low to past saturation (`vllm bench serve --request-rate`), plus a burstier run. Report the rate where the SLO breaks, not only the peak throughput.
-- **Realistic lengths.** Prompt and output lengths should follow your traffic, not one fixed pair. Long answers dominate cost (Section 5) and long prompts dominate stalls (Section 10). Make sure the server really generates the lengths you asked for, or your "1,000-token outputs" may stop at the first end-of-text token.
-- **Warm up** (`--num-warmups`) and **state the cache state.** The first requests pay for kernel compilation and an empty prefix cache (Part 5). Then decide whether your real traffic shares prefixes, and test that.
-- **Percentiles of TTFT, ITL and E2E** (`--percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99`), and **goodput** against your SLO (`--goodput ttft:1000 tpot:50`, values in ms).
-- **Everything that changes the result**: engine version and flags, GPU, model and quantization, request lengths, arrival process, client location.
-
-Misleading charts have a pattern as well:
-
-- throughput without latency ("50,000 tokens per second", at what p99?);
-- latency at one convenient load;
-- a closed-loop "concurrency" axis presented as user traffic;
-- averages instead of percentiles;
-- two engines compared with different output lengths or cache states.
-
-[![vLLM documentation for the goodput option. It takes service level objectives as KEY:VALUE pairs, separated by spaces, with values in milliseconds. The allowed metric names are ttft, tpot and e2el. For the definition of goodput it refers to the DistServe paper.](/img/serving/doc-vllm-goodput.png)](/img/serving/doc-vllm-goodput.png)
-
-## 3. Queueing maths: why latency explodes near full load
-
-Every serving system is a queue: requests arrive, wait, get served, and leave. Two pieces of queueing theory explain most of what you will see on a latency chart, and both fit on one line.
-
-### Little's law
+Think of a café. If 10 people come in per minute and each stays 8 minutes, there are 80 people inside. That is the whole law:
 
 $$
 L = \lambda W
 $$
 
-where:
+$$L$$ is the average number of requests in the system, waiting or being served. $$\lambda$$ (lambda) is the arrival rate in requests per second. $$W$$ is the average time a request spends inside, for us the mean E2E latency.
 
-- $$L$$ is the average number of requests in the system (waiting plus being served);
-- $$\lambda$$ is the average arrival rate (requests per second);
-- $$W$$ is the average time a request spends in the system (for us, the mean end-to-end latency).
+It holds for any stable system, whatever the arrival pattern, the order or the batching. It turns a traffic estimate into memory, because every request that is being served holds KV cache. At 10 requests per second and 8 seconds of service each, 80 conversations keep their notes in GPU memory at any moment. (A request that still waits in the queue holds none.)
 
-It holds for any stable system, whatever the arrival pattern, the scheduling order or the batching. It is how you turn a traffic estimate into memory, because requests in flight are what hold KV cache. **A worked example:** at 10 requests per second and 8 seconds per request, 80 requests are in flight at any moment. Each one holds its prompt and its answer so far in GPU memory.
+I checked it on the simulated engine at 2, 4 and 7 requests per second. $$\lambda W$$ gives 7.99, 20.97 and 66.89 requests. Counting them directly gives 7.98, 20.93 and 66.39. Look at the growth too: 3.5 times the traffic put 8.3 times as many requests inside, because each one also took longer.
 
-To check it, I ran the batching engine simulator (introduced below) at three rates and measured the time-averaged number of requests present directly:
+### The last 10% costs more than the first 90%
 
-[![Terminal output of queueing.py sections 4 and 5. Little's law is checked on the simulated engine at 2, 4 and 7 requests per second. Lambda times W gives 7.99, 20.97 and 66.89, against a measured L of 7.98, 20.93 and 66.39. The TTFT distribution at 6 requests per second follows.](/img/serving/queueing_c-run.png)](/img/serving/queueing_c-run.png)
-
-The two agree within 1% at every rate. Notice also how $$L$$ grows faster than the rate. With 3.5 times the traffic (2 to 7 per second), 8.3 times as many requests were in flight, because each one also took longer.
-
-### Utilisation, and the M/M/1 queue
-
-Take the simplest possible server: one request at a time, random arrivals (Poisson, rate $$\lambda$$), random service times (exponential, average $$1/\mu$$). This is the **M/M/1 queue**, and its average time in the system is
+Take the simplest server there is: one request at a time, in order of arrival. Assume that the average rate, $$\lambda$$ per second, stays the same, and that no arrival depends on another. The chance that a gap is longer than $$t$$ seconds is
 
 $$
-W = \frac{1}{\mu - \lambda} = \frac{1/\mu}{1 - \rho}, \qquad \rho = \frac{\lambda}{\mu}
+P(\text{gap} > t) = e^{-\lambda t}
 $$
 
-where $$\mu$$ is the service rate, the requests per second the server could finish if it were always busy, and $$1/\mu$$ the average service time. In this model the time in the system is exponentially distributed, so its p99 is $$\ln(100) \times W \approx 4.6\,W$$.
+These are **Poisson arrivals**. At $$\lambda = 5$$ per second the average gap is 0.2 s, but $$e^{-5} = 0.7\%$$ of the gaps are longer than a full second. In other moments several requests arrive almost together.
 
-> [!DEFINITION] Utilisation
-> The fraction of time a server is busy: $$\rho = \lambda / \mu$$, arrival rate over service rate. At $$\rho = 1$$ work arrives exactly as fast as it can be done, and the queue has no time to recover from any burst.
+The server can finish $$\mu$$ (mu) requests per second, so one takes $$1/\mu$$ on average. Let that time vary by the same exponential rule. Queueing theory calls this the **M/M/1 queue**: two random sources, one server.
 
-The term $$1/(1-\rho)$$ is the whole story. **A worked example** has a 100 ms service time ($$\mu = 10$$ per second). At 50% utilisation a request takes $$0.1 / 0.5 = 200$$ ms on average, twice its service time. At 90% it takes $$0.1 / 0.1 = 1$$ s, ten times. At 99% it takes 10 s, a hundred times, with a p99 of 46 s. The last 10% of utilisation costs more than the first 90%.
+The fraction of time it is busy is its **utilisation**, $$\rho = \lambda / \mu$$ (rho). For a load that the server can carry, $$\lambda < \mu$$, the average time in the system, waiting plus service, is
 
-[![Terminal output of queueing.py sections 1 and 2. For M/M/1, the simulated mean and p99 time in the system stand beside the formulas for utilisation 0.1 to 0.99. They match within a few percent up to 0.9. For M/D/1, the simulated average TTFT stands beside DistServe's equation 1. It uses the measured 43.5 ms prefill of a 512-token prompt.](/img/serving/queueing_a-run.png)](/img/serving/queueing_a-run.png)
+$$
+W = \frac{1}{\mu - \lambda} = \frac{1/\mu}{1 - \rho}
+$$
 
-{{FIG:mm1|M/M/1 queue: mean and p99 time in the system against utilisation (log scale). Lines are the formulas, dots a simulation of 2 million requests per point. Near 100% the curve goes vertical.}}
+Read the right side: the time of one job, divided by the share of time the server is free. As that share goes to zero, the time goes to infinity. The wait alone is the same without the job itself:
 
-The simulation of 2 million requests per point follows the formula closely up to 90%. At 95% and 99% it drifts away, which is the same lesson from another angle. So close to full load, the queue swings so widely that even millions of requests are a short sample.
+$$
+W_q = W - \frac{1}{\mu} = \frac{\rho}{\mu - \lambda}
+$$
 
-Why does waiting explode? Because arrivals are random. A server that is idle 10% of the time is idle in scattered moments, and it cannot save them up for later. Bursts of arrivals pile up instead, and with little spare capacity each burst takes longer to clear.
+**An example.** One job takes 100 ms, so $$\mu = 10$$ per second.
+
+| Utilisation $$\rho$$ | Average time $$W$$ | Compared with the job itself | Requests inside, $$L = \lambda W$$ |
+|---|---:|---:|---:|
+| 50% | 0.1 ÷ 0.5 = 200 ms | 2 times | 1 |
+| 90% | 0.1 ÷ 0.1 = 1 s | 10 times | 9 |
+| 99% | 0.1 ÷ 0.01 = 10 s | 100 times | 99 |
+
+At 90%, the wait is $$W_q$$ = 1 s − 0.1 s = 0.9 s, nine times the job.
+
+In this model the time in the system follows an exponential distribution, so its p99 is $$\ln(100) \times W \approx 4.6\,W$$. At 90% that is 4.6 s, and at 99% it is 46 s, for a job of 100 ms.
 
 {{SK:s6_road|In short: a queue is a motorway. Half full, a new car joins and nobody notices. Almost full, one more car stops everybody behind it. Averages of the M/M/1 formula for a 100 ms service time.}}
 
-### The same idea in a real paper: prefill as M/D/1
+Why does this happen, if the server is still free 10% of the time? Because arrivals are random. The free time comes in scattered moments, and the server cannot save them up. When several requests arrive together, a queue forms, and a server with little spare time needs long to clear it.
 
-DistServe uses exactly this reasoning for a server that only does prefill, where every prompt takes the same time $$D$$ (the "D" is for deterministic):
+{{FIG:mm1|M/M/1 queue: mean and p99 time in the system against utilisation (log scale). Lines are the formulas, dots a simulation of 2 million requests per point. Near 100% the curve goes vertical.}}
 
-> [!PAPER] Zhong et al., DistServe · Section 3.1 · page 5
+The dots follow the lines closely up to 90% and drift away at 95% and 99%. So close to full load, the queue swings so widely that even 2 million requests are a short sample.
+
+DistServe uses the same reasoning for a real GPU that does only prefill.
+
+> [!PAPER] Zhong et al. (2024), DistServe · §3.1 · page 5
 > [![DistServe: disaggregation enables the prefill phase to function analogously to an M/D/1 queue; with uniform prefill length each request's execution time D is constant; with Poisson arrival rate R and RD < 1, the average TTFT is D + R D squared over 2 (1 - RD), where the first term is the execution time and the second the queuing delay](/img/serving/paper-distserve-md1.png)](/img/serving/paper-distserve-md1.png)
 >
-> **Context:** DistServe uses queueing theory to decide how to parallelise a prefill-only GPU.
+> **What it says:** when every prompt takes the same time $$D$$, prefill works like an "M/D/1 queue", and
 >
-> **What it says:** $$\text{Avg\_TTFT} = D + \dfrac{R D^2}{2(1 - RD)}$$, where $$R$$ is the arrival rate and $$RD$$ the utilisation. The second term is the queueing delay, and it has the same $$1/(1 - \text{utilisation})$$ blow-up as M/M/1, half as large because service times do not vary.
+> $$
+> \text{Avg\_TTFT} = D + \frac{R D^2}{2(1 - RD)}
+> $$
 >
-> [Read Section 3 of the paper](https://arxiv.org/pdf/2401.09670#page=5)
+> **What it means:**
+>
+> $$R$$ is the arrival rate, so $$RD$$ is the utilisation. The first term is the prefill itself and the second is the wait. The arrivals are still Poisson. The "D" in the name stands for deterministic: every job takes the same time.
+>
+> The wait has the same $$1/(1 - \text{utilisation})$$ as before. It is half as large as in M/M/1, because the job times no longer vary. Randomness costs time, and this formula has removed one of its two sources.
 
-With the M5 Pro's measured time for a 512-token prefill, $$D = 43.5$$ ms, the simulation matches equation 1 within 2% from 20% to 95% utilisation. At 90% ($$R = 20.7$$ per second) the average TTFT is 240 ms, more than five times the 43.5 ms that the prefill itself takes.
+Try it with our numbers. A 512-token prefill takes $$D = 43.5$$ ms on the M5 Pro. At $$R = 20.7$$ requests per second, $$RD = 0.9$$. The wait is 20.7 × 0.0435² ÷ (2 × 0.1) = 0.196 s, and the average TTFT is about 0.24 s, more than five times the prefill. The simulation matches the formula within 2% from 20% to 95% utilisation.
 
-### A batching engine is a different kind of server
+### A batching engine fills its seats first
 
-An LLM engine does not serve one request at a time. With continuous batching ([Part 3](llm-inference-3-vllm.md)) it serves many together, and the batch grows with the load. To see what that does, I wrote a small discrete-event model of an engine, `engine.py`, about 250 lines. It follows the main loop of vLLM's scheduler:
+An LLM engine does not serve one request at a time. With [continuous batching](llm-inference-3-vllm.md#continuous-batching) it serves many together, and the batch grows with the traffic. To see what that changes, I wrote a small model of an engine, `engine.py`. It repeats the main loop of vLLM's scheduler:
 
-```python
-decoding = [r for r in self.running if r.done_prefill >= r.need]      # 1. every running request decodes one token
-while decoding and self.kv_used() + len(decoding) > self.kv_capacity:  # 2. out of KV memory: preempt the newest
-    victim = max(self.running, key=lambda r: r.arrival)
-    ...
-left = self.budget - len(decoding)                                     # 3. the rest of the token budget goes to
-for r in partial_prefills + waiting_requests:                          #    prefill, oldest first, in chunks
-    ...                                                                #    (chunked prefill), while memory allows
-dt = self.cost(new_tokens, prefill_pairs, kv_tokens_read)              # 4. the step's time from a cost model
-```
+1. Every request that has finished its prefill writes one token.
+2. If the KV cache cannot hold those tokens, the newest request is evicted and recomputed later.
+3. The rest of the step's token budget goes to prompts, in chunks, oldest first. The budget here is 2,048 tokens per step, and the batch holds at most 256 requests.
+4. The step takes as long as the cost model says, and the clock moves on.
 
-**Block by block:**
-
-1. Requests that have finished their prefill each produce one token per step.
-2. If the KV cache cannot hold one more token for each of them, the newest request is evicted. It is recomputed later (Section 10).
-3. The rest of the per-step token budget (2,048 here, vLLM's default on smaller GPUs) goes to prompt processing, in chunks, oldest request first. New requests join the batch while memory allows.
-4. The step takes as long as the cost model says, and then the clock moves on.
-
-The cost model is **fitted to real measurements**. `measure.py` timed Qwen2.5-0.5B on the M5 Pro for 18 decode steps and 11 prefills. The decode steps cover batch 1 to 128 and contexts of 256 to 4,096 tokens. The prefills cover 16 to 4,096 new tokens, some on top of a cached context. Each time is the fastest of 30 rounds, and every round timed each configuration once, so slow moments were spread evenly. The fitted formula is
+The cost model is a formula fitted to 29 measurements of Qwen2.5-0.5B on the M5 Pro, 18 decode steps and 11 prefills:
 
 $$
 t_{\text{step}} \approx a + b \cdot n_{\text{new}} + g \cdot n_{\text{pairs}} + k \cdot n_{\text{read}}
 $$
 
-where:
-
-- $$n_{\text{new}}$$ is the number of tokens computed in the step, at $$b = 48.0\ \mu$$s each;
-- $$n_{\text{pairs}}$$ is the number of prefill attention pairs, because each new prompt token attends to every earlier token, at $$g = 7.6$$ ns each;
-- $$n_{\text{read}}$$ is the number of cached tokens read, because decode reads every sequence's whole KV cache, at $$k = 360$$ ns each;
 - $$a = 18.2$$ ms is the fixed cost of a step.
+- $$n_{\text{new}}$$ is the number of tokens computed, at $$b = 48.0\ \mu$$s each.
+- $$n_{\text{pairs}}$$ counts the attention pairs of a prefill, because each prompt token looks at every earlier one. Each costs $$g = 7.62$$ ns. For $$m$$ new prompt tokens after $$c$$ cached ones, $$n_{\text{pairs}} = mc + m(m+1)/2$$.
+- $$n_{\text{read}}$$ is the number of cached tokens read, because decode reads the whole KV cache of every request. Each costs $$k = 360$$ ns.
 
-Across the 29 measurements the median error is 9% and the worst is 46%. The worst point is a decode step with batch 32 at 4,096 tokens. It measured slower (123 ms) than batch 64 at the same length (106 ms), so that measurement was clearly disturbed. The fit is good enough to show shapes and orders of magnitude on this machine, and no better.
+**An example.** Twenty requests decode together, each with 800 tokens of context. The step costs 18.2 ms fixed, 20 × 48 µs = 1.0 ms for the new tokens, and 16,000 × 360 ns = 5.8 ms for reading. That is 25 ms, and reading the notes already costs more than computing.
 
-[![Terminal output of measure.py. It lists decode step times for batch 1 to 128 at contexts of 256, 1,024 and 4,096 tokens. Prefill times for 16 to 4,096 tokens and the fitted cost model follow.](/img/serving/measure-run.png)](/img/serving/measure-run.png)
+Now a prefill of 512 tokens with nothing cached. It has 512 × 513 ÷ 2 = 131,328 pairs, so it costs 18.2 + 24.6 + 1.0 = 43.8 ms. The measurement was 43.5 ms.
 
-Then I offered it Poisson traffic at 1 to 24 requests per second, with 4,000 requests per rate. Prompts have a median of 512 tokens and answers a median of 128. Both are lognormal, so some are much longer. The SLO, chosen for this small model, is TTFT ≤ 1 s and TPOT ≤ 50 ms.
+The median error of the fit is 9% and the worst is 46%, so it shows shapes on this machine and no more.
 
-[![Terminal output of queueing.py section 3, one row for each rate from 1 to 24 requests per second. The columns give completed requests and output tokens per second, and percentiles of TTFT, TPOT, ITL and end-to-end latency. The last columns give the share inside the SLO, goodput, mean batch size and GPU busy time.](/img/serving/queueing_b-run.png)](/img/serving/queueing_b-run.png)
+Then I sent it traffic at 1 to 24 requests per second, 4,000 requests per rate. The first 400 only warm it up and are not counted. Prompts have a median of 512 tokens and answers a median of 128, some much longer. The SLO is TTFT ≤ 1 s and TPOT ≤ 50 ms.
 
-{{FIG:sweep|Simulated on the M5 Pro-calibrated engine: TTFT and TPOT percentiles against the request rate. TPOT climbs gradually as the batch grows; TTFT barely moves until about 8 requests per second and then leaves the chart.}}
+{{SCENE:load|Four minutes of the simulated server at three loads. At 4 requests per second a few seats are taken and the words flow. At 8 a short queue appears now and then and clears again, but almost every stream is too slow. At 10 the seats fill up after about two minutes, and a queue grows that does not clear.}}
 
 Two things happen, at two different loads.
 
-1. **TPOT rises steadily.** Its median goes from 20 ms at 1 request per second to 75 ms at 8. More traffic means a bigger batch: 3.6 sequences on average at 1 per second, 95 at 8. Each step must read every sequence's KV cache, so steps get slower. This is the latency-for-throughput trade from Part 1, now driven by traffic instead of chosen. The p99 crosses the 50 ms SLO first, between 4 and 6 requests per second.
-2. **TTFT explodes** past about 8 per second. The engine tops out at 8.4 completed requests per second, so beyond that requests arrive faster than they finish, and the queue grows without bound. The p50 TTFT is 150 ms at 8 per second, 10.8 s at 10 and 86 s at 16. That is the $$1/(1-\rho)$$ cliff again, now for a batching server.
+| Requests per second | In the batch (average) | TPOT p50 | TPOT p99 | TTFT p50 | Inside the SLO |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 3.6 | 20 ms | 24 ms | 57 ms | 100% |
+| 4 | 20 | 30 ms | 42 ms | 72 ms | 99.9% |
+| 6 | 42 | 43 ms | 62 ms | 93 ms | 83.5% |
+| 8 | 95 | 75 ms | 101 ms | 150 ms | 0.8% |
+| 10 | 187 | 157 ms | 176 ms | 10.8 s | 0% |
+| 16 | 201 | 158 ms | 174 ms | 86.4 s | 0% |
 
-{{FIG:goodput|Simulated throughput and goodput. Throughput keeps growing until the engine saturates at about 8.4 requests per second. Goodput, the requests finished inside the SLO, peaks near 6 and then falls to zero.}}
+1. **First the streams slow down.** More traffic means a bigger batch, and each step reads the notes of everyone in it. This is Part 1's trade between one user and all users, now set by the traffic instead of by you. The limit of 50 ms breaks between 4 and 6 requests per second. At 6 the typical answer still passes, with 43 ms, but too many slower ones fail.
+2. **Then the queue explodes.** The most that this engine finished in any run was 8.4 requests per second. Beyond that, requests arrive faster than they leave. The batch fills up, and the queue grows for as long as the traffic lasts.
 
-Past saturation the server is fully busy finishing requests that have already missed the SLO. Goodput drops to zero while throughput stays near its maximum. A dashboard that shows only throughput would say this server is doing its best work at 24 requests per second.
+The formula with $$1/(1-\rho)$$ was for one job at a time and a load below 1. The way up looks similar here. Beyond full load there is no average any more, only growth:
 
-Take 99% of requests inside the SLO as the goal. The shares are 99.9% at 4 requests per second, 83.5% at 6 and 0.8% at 8, so the capacity is about **4 requests per second**. Half of the throughput that the hardware can deliver is unusable under this SLO.
+$$
+L(t) \approx L(0) + (\lambda - \mu)\,t
+$$
 
-One more column deserves attention: **busy**. The simulated GPU was busy 97% of the time at 1 request per second and 100% from 2 per second on. A batching engine always has something to do, because it decodes whoever is in the batch. So "GPU utilisation" says almost nothing about how much more load it can take, which matters for autoscaling in Section 9.
+$$L(t)$$ is the number of requests inside after $$t$$ seconds. At 10 requests per second against 8.4, about 1.6 × 60 = 96 more people are inside after every minute, over a long run.
 
-## 4. Capacity planning on paper
+{{FIG:sweep|Simulated TTFT and TPOT percentiles against the request rate. TPOT climbs gradually as the batch grows. TTFT barely moves until about 8 requests per second and then leaves the chart.}}
 
-Section 3 found the capacity of one small model on the M5 Pro by simulation. Before you rent GPUs for a real service, you want that answer for a real model on a data-centre GPU, and no benchmark exists yet. The example is **Llama 3.1 8B on one NVIDIA H100 (80 GB)**, planned with published numbers and stated assumptions only. The same simulator, driven by the H100's limits instead of the M5 Pro's, then checks the paper answer.
+### The capacity is where the promise breaks
 
-Everything here comes from `capacity.py`. Its inputs are:
+{{FIG:goodput|Simulated throughput and goodput. Throughput keeps growing until the engine saturates at about 8.4 requests per second. Goodput peaks near 6 and then falls to zero.}}
 
-- the model's configuration: 32 layers, 8 KV heads of 128 numbers, 8.03 billion parameters;
-- the H100 datasheet: 989 TFLOP/s of dense BF16 arithmetic and 3.35 TB/s of memory bandwidth;
-- vLLM's default memory setting;
-- three **assumptions**, marked as such: the traffic, a memory reserve for activations, and later a GPU price.
+How many requests can we promise to serve? Compare two rows. At 4 requests per second, 99.9% of the answers are on time. At 6, only 83.5% are.
+
+The busier server still gives more people a good answer: 4.74 per second against 3.81. But now one user in six gets a slow one, and our promise allows one in a hundred. So the **capacity** is **4 requests per second**, half of what the engine can finish. (DistServe calls this number per-GPU goodput. On this page, goodput is the number of good answers per second, and capacity is the highest traffic that keeps the promise.)
+
+Past saturation the server is fully busy finishing requests that are already late. A dashboard that shows only throughput would say it does its best work at 10 or more requests per second.
+
+One more number deserves attention. The simulated GPU was busy **97% of the time at 1 request per second**, an eighth of its maximum. A batching engine always has something to do, because it decodes whoever is there. So "GPU utilisation" says almost nothing about how much more traffic it can take. The $$\rho$$ of the formula is not the number on your GPU dashboard.
+
+<details>
+<summary>Research notes: the output of the load sweep and the checks</summary>
+
+[![Terminal output of queueing.py sections 1 and 2. For M/M/1, the simulated mean and p99 time in the system stand beside the formulas for utilisation 0.1 to 0.99. They match within a few percent up to 0.9. For M/D/1, the simulated average TTFT stands beside DistServe's equation 1. It uses the measured 43.5 ms prefill of a 512-token prompt.](/img/serving/queueing_a-run.png)](/img/serving/queueing_a-run.png)
+
+[![Terminal output of queueing.py section 3, one row for each rate from 1 to 24 requests per second. The columns give completed requests and output tokens per second, and percentiles of TTFT, TPOT, ITL and end-to-end latency. The last columns give the share inside the SLO, goodput, mean batch size and GPU busy time.](/img/serving/queueing_b-run.png)](/img/serving/queueing_b-run.png)
+
+[![Terminal output of queueing.py sections 4 and 5. Little's law is checked on the simulated engine at 2, 4 and 7 requests per second. Lambda times W gives 7.99, 20.97 and 66.89, against a measured L of 7.98, 20.93 and 66.39. The TTFT distribution at 6 requests per second follows.](/img/serving/queueing_c-run.png)](/img/serving/queueing_c-run.png)
+
+[![Terminal output of measure.py. It lists decode step times for batch 1 to 128 at contexts of 256, 1,024 and 4,096 tokens. Prefill times for 16 to 4,096 tokens and the fitted cost model follow.](/img/serving/measure-run.png)](/img/serving/measure-run.png)
+
+Each measured time is the fastest of 30 rounds, and every round timed each configuration once, so slow moments were spread evenly. The worst point of the fit is a decode step with batch 32 at 4,096 tokens. It measured slower (123 ms) than batch 64 at the same length (106 ms), so something disturbed that measurement.
+
+</details>
+
+## Capacity planning on paper
+
+Now the question your manager asks: **how many GPUs?** The example is Llama 3.1 8B on NVIDIA H100s with 80 GB. Assume that you have not measured your own model, settings and traffic yet. Published numbers and five steps give a first answer.
+
+The inputs are the model's configuration, the H100 datasheet (989 TFLOP/s of BF16, 3.35 TB/s) and some **assumptions**. The traffic is one of them: 100 requests per second at the busiest hour. Prompts have 1,000 tokens and answers 250, on average.
+
+{{SK:s6_plan|In short: five questions lead from a traffic guess to a number of GPUs. Llama 3.1 8B in BF16 on H100s, with assumed traffic and a simulated best case for one GPU.}}
 
 ### Step 1: what fits in memory
 
-The GPU's memory holds the weights, some working memory for activations and the runtime, and the KV cache. The KV cache gets what the first two leave, and its size decides how many requests can be in flight ([Part 2](llm-inference-2-kv-cache.md)).
+The GPU holds the weights, some working memory, and the KV cache. The KV cache gets what the first two leave ([Part 2](llm-inference-2-kv-cache.md)):
 
 $$
 M_{\text{KV}} = u \cdot M_{\text{GPU}} - P \cdot b_w - M_{\text{reserve}}, \qquad N_{\text{tokens}} = \frac{M_{\text{KV}}}{k}
 $$
 
-where:
-
-- $$M_{\text{GPU}}$$ is the GPU's memory, 80 GB;
-- $$u$$ is the fraction the engine may use; vLLM's `--gpu-memory-utilization` defaults to 0.92 (read in `vllm/config/cache.py`);
-- $$P$$ is the number of parameters, 8.03 billion, and $$b_w$$ the bytes per weight (2 for BF16);
-- $$M_{\text{reserve}}$$ is memory for activations, CUDA graphs and the runtime. vLLM measures this when it starts. Here I **assume** 4 GB;
-- $$k$$ is the KV cache per token, $$2 \times 32 \text{ layers} \times 8 \text{ heads} \times 128 \times 2 \text{ bytes} = 131{,}072$$ bytes, the 128 KiB from [Part 2](llm-inference-2-kv-cache.md).
-
-With numbers:
+- $$M_{\text{GPU}}$$ is the memory of the GPU, 80 GB, and $$u$$ is the share the engine may use, here 0.92.
+- $$P$$ is the number of weights, 8.03 billion, and $$b_w$$ the bytes for each, 2 in BF16.
+- $$M_{\text{reserve}}$$ is for activations, CUDA graphs and the runtime. I **assume** 4 GB.
+- $$k$$ is the KV cache of one token, 131,072 bytes (128 KiB) from [Part 2](llm-inference-2-kv-cache.md#what-exactly-is-stored).
 
 $$
-M_{\text{KV}} = 0.92 \times 80 - 8.03 \times 2 - 4 = 73.6 - 16.06 - 4 = 53.5\ \text{GB}, \qquad N_{\text{tokens}} = \frac{53.5 \times 10^9}{131{,}072} \approx 408{,}000\ \text{tokens}
+M_{\text{KV}} = 73.6 - 16.06 - 4 = 53.5\ \text{GB}, \qquad N_{\text{tokens}} = \frac{53.5 \times 10^9}{131{,}072} \approx 408{,}000
 $$
 
-```python
-util = 0.92                                     # vLLM's default --gpu-memory-utilization
-reserve = 4e9                                   # ASSUMPTION: activations, CUDA graphs, CUDA context
-weights_bf16 = M['params'] * 2
-kv_space = H100['mem_bytes'] * util - weights_bf16 - reserve
-tokens_bf16 = kv_space / M['kv_bytes_per_token_bf16']
-```
+{{FIG:memory_budget|Where 80 GB goes for Llama 3.1 8B (arithmetic from published specs; the 4 GB reserve is an assumption). Storing weights and KV cache in FP8 more than doubles the tokens that fit.}}
 
-{{FIG:memory_budget|Where 80 GB goes for Llama 3.1 8B (arithmetic from published specs; the 4 GB reserve is an assumption). Storing weights and KV cache in FP8 (Section 6) more than doubles the tokens that fit.}}
+A request in progress holds 1,125 tokens on average: its 1,000-token prompt plus half of its answer. So about 360 requests fit at once.
 
-That is about 408,000 tokens. A request in flight holds 1,125 tokens on average: a 1,000-token prompt plus half of a 250-token answer. So there is room for about 360 requests at once. FP8 weights and an FP8 KV cache (Section 6) raise the room to about 939,000 tokens.
+> [!NOTE] Where 0.92 comes from
+> It was vLLM's default for `--gpu-memory-utilization` for a long time. Its current documentation says that on NVIDIA and AMD GPUs vLLM now measures the free memory after its warm-up. It then gives nearly all of it to the KV cache, and the default is 1.0. The value 0.92 remains where vLLM has to estimate. For a paper plan it is a careful choice.
 
-### Step 2: how much traffic, and how much is in flight
+### Step 2: how much is in flight
 
-Now the **assumed** traffic: at the busiest hour, 100 requests per second, with prompts of 1,000 tokens and answers of 250 tokens on average. Assume also about 0.5 s to the first token and 30 ms per token after it. A request then takes $$W = 0.5\ \text{s} + 250 \times 30\ \text{ms} = 8\ \text{s}$$. Little's law (Section 3) turns that into the number of requests in flight:
+Assume 0.5 s to the first token and 30 ms for each of the 249 tokens after it. A request then takes $$W = 0.5 + 249 \times 0.03 \approx 8$$ s, and Little's law gives
 
 $$
-L = \lambda W = 100 \times 8 = 800\ \text{requests in flight},
+L = \lambda W = 100 \times 8 = 800\ \text{requests}, \qquad 800 \times 1{,}125 \times 131{,}072\ \text{bytes} = 118\ \text{GB of KV cache}.
 $$
 
-and their KV cache needs
+One GPU has room for 53.5 GB. **Memory alone says at least 3 GPUs**: $$\lceil 118 / 53.5 \rceil = 3$$.
+
+This assumes that nobody waits in a queue, and it counts the whole prompt from the first moment, a little too much.
+
+It also treats every request as average. Real lengths vary, and long answers stay longer, so at any moment you find more of them. While they are written, the average answer in progress has
 
 $$
-800 \times 1{,}125 \times 128\ \text{KiB} = 118\ \text{GB}.
+E[\text{tokens written so far}] \approx \frac{E[N^2]}{2\,E[N]}
 $$
 
-One H100 has 53.5 GB of KV space. **Memory alone says at least three GPUs**: $$\lceil 118 / 53.5 \rceil = 3$$.
+$$N$$ is the length of an answer and $$E$$ means the average. Take answers of 100 and 400 tokens, equally common. The long one takes four times as long, so 80% of the answers you find are long ones. On average they are half done: 0.2 × 50 + 0.8 × 200 = 170 tokens. The simple rule, half of the mean of 250, gives only 125. The simulation in Step 4 includes this effect.
 
 ### Step 3: how much arithmetic, and how much reading
 
-Memory is one wall. Time is the other. [Part 1](llm-inference-1-prefill-and-decode.md) showed that prefill is limited by arithmetic and decode by reading memory. Its roofline gives a bound for each: the work divided by the chip's peak rate. Real kernels are always slower.
+[Part 1's roofline](llm-inference-1-prefill-and-decode.md#the-roofline-both-limits-in-one-picture) gives the least possible time for each phase: the work divided by the peak rate of the chip.
 
-**Prefill.** Every prompt token is multiplied by every weight once, two operations (multiply and add) per weight:
-
-$$
-t_{\text{prefill per token}} \ge \frac{2 P'}{F} = \frac{2 \times 7.50 \times 10^9}{989 \times 10^{12}} = 15.2\ \mu\text{s}
-$$
-
-where $$P'$$ is the number of weights multiplied per token and $$F$$ is the GPU's peak arithmetic rate. $$P'$$ is 7.50 billion, because the input embedding is a table lookup, not a multiplication. So 100,000 prompt tokens per second need $$100{,}000 \times 15.2\ \mu\text{s} = 1.52$$ GPU-seconds every second. **Prefill alone needs at least 1.52 GPUs at 100% of peak**, which no real kernel reaches.
-
-**Decode.** One decode step reads all the weights once, plus the whole KV cache of every sequence in the batch, and makes one token per sequence:
+**Prefill** is limited by arithmetic. Each prompt token needs one multiplication and one addition per weight in the layers, plus the attention to the tokens before it:
 
 $$
-t_{\text{step}}(B) \ge \frac{P \cdot b_w + B \cdot c \cdot k}{\text{BW}}, \qquad t_{\text{per token}} = \frac{t_{\text{step}}(B)}{B}
+t_{\text{prompt token}} \ge \frac{2 P_{\ell} + 2\, n_{\ell}\, d\, n}{F} = \frac{(13.96 + 0.26) \times 10^9}{989 \times 10^{12}} = 14.4\ \mu\text{s}
 $$
 
-where $$B$$ is the batch size (sequences decoding together) and $$c$$ their average context length in tokens. As before, $$k$$ is the KV bytes per token, and BW is the memory bandwidth, 3.35 TB/s. For $$B = 64$$ and $$c = 1{,}125$$:
+- $$P_{\ell}$$ is the number of weights in the layers, 6.98 billion. The input table (0.53 billion) is only looked up. The output layer (also 0.53 billion) is needed once, for the last token of the prompt.
+- $$n_{\ell} = 32$$ is the number of layers, $$d = 4{,}096$$ the width and $$n = 1{,}000$$ the length of the prompt. A token looks at $$n/2$$ earlier tokens on average. Each look costs $$4d$$ operations in every layer.
+- $$F$$ is the peak arithmetic rate, 989 TFLOP/s.
+
+The traffic brings 100,000 prompt tokens per second, so prefill needs 100,000 × 14.4 µs = 1.44 seconds of GPU time every second. **That is at least 1.44 GPUs** at a speed that no real kernel reaches.
+
+**Decode** is limited by reading. One step reads the weights once, plus the notes of every request in the batch, and makes one token for each. The input table stays behind, because a step [needs only one row of it](llm-inference-1-prefill-and-decode.md#why-the-weights-cannot-stay-on-the-chip) for each token. So we store 16.06 GB and read 15.0 GB:
 
 $$
-t_{\text{step}} = \frac{16.06 \times 10^9 + 64 \times 1{,}125 \times 131{,}072}{3.35 \times 10^{12}} = \frac{25.5 \times 10^9}{3.35 \times 10^{12}} = 7.61\ \text{ms}, \qquad \frac{7.61\ \text{ms}}{64} = 119\ \mu\text{s per token}
+t_{\text{step}}(B) \ge \frac{P' \cdot b_w + B \cdot c \cdot k}{\text{BW}}, \qquad t_{\text{token}} = \frac{t_{\text{step}}(B)}{B}
 $$
 
-[![Terminal output of capacity.py sections 1 to 3. The H100 memory budget comes first, then the assumed traffic. Little's law gives 800 requests in flight, which need 118 GB of KV cache. The prefill bound is 15.2 microseconds per token. Decode steps go from 4.84 ms at batch 1 to 27.33 ms at batch 512.](/img/serving/capacity_a-run.png)](/img/serving/capacity_a-run.png)
+$$P'$$ is the 7.50 billion weights that a step reads, $$B$$ the batch size, $$c$$ the average context in tokens, and BW the memory bandwidth. For $$B = 64$$ and $$c = 1{,}125$$:
 
-{{FIG:roofline|Roofline cost of one generated token for Llama 3.1 8B on an H100 (arithmetic). Batching spreads the weight read over more tokens, but every sequence still reads its own KV cache, so the cost flattens out far above the 15 microseconds of a prompt token.}}
+$$
+t_{\text{step}} = \frac{15.0 \times 10^9 + 64 \times 1{,}125 \times 131{,}072}{3.35 \times 10^{12}} = \frac{24.4 \times 10^9}{3.35 \times 10^{12}} = 7.30\ \text{ms}, \qquad \frac{7.30\ \text{ms}}{64} = 114\ \mu\text{s per token}
+$$
 
-Two lessons sit in this picture. First, batching is what makes decode affordable: from 4,838 µs per token alone to 119 µs at batch 64. Second, even a huge batch cannot make a generated token as cheap as a prompt token. Each sequence's own KV cache must still be read at every step. That ratio becomes a price in Section 5.
+{{FIG:roofline|Roofline cost of one generated token for Llama 3.1 8B on an H100 (arithmetic). A bigger batch shares the weight read, but every request still reads its own notes. So the cost flattens out far above the 14 microseconds of a prompt token. (Our memory holds about 360 such requests, so the last point is out of reach.)}}
 
-### Step 4: check it with the simulator
+Keep two times apart. Each of the 64 users waits 7.30 ms for the next token, instead of 4.52 ms alone. But the GPU made 64 tokens in that time, so it **spent** only 114 µs on each. Batching makes one user a little slower and every token much cheaper.
 
-Bounds tell you what is impossible. To find what is possible inside an SLO, you need the queueing behaviour from Section 3. So I drove the simulator with the H100 bound instead of the M5 Pro's measured costs. Every step takes $$\max(\text{FLOPs}/F,\ \text{bytes}/\text{BW})$$ for exactly the tokens it schedules, with the KV memory from Step 1.
+In GPU time, a generated token goes from 4,524 µs alone to 114 µs at batch 64. It can never make it as cheap as a prompt token, because each request's own notes must be read in every step.
 
-The engine uses vLLM's H100 defaults: 8,192 tokens per step and up to 1,024 sequences (read in `vllm/engine/arg_utils.py`). Requests have lognormal lengths around the assumed means, 1,106 prompt and 274 output tokens on average in the sample. The SLO is TTFT ≤ 500 ms and TPOT ≤ 50 ms. A rate counts as sustainable when **99%** of requests meet it.
+Part 1 shows the same limit as [work per byte](llm-inference-1-prefill-and-decode.md#up-the-slope-of-the-roofline). One request adds $$F_1$$ = 15.6 GFLOP of work and $$K$$ = 0.147 GB of notes to a step. However big the batch, a step gets at most $$F_1 / K$$ = 15.6 ÷ 0.147 ≈ 106 FLOPs for each byte. An H100 needs 295 to keep its cores busy, so decode always waits for memory here.
 
-[![Terminal output of capacity.py section 4, SLO attainment on one simulated H100 at the roofline. BF16 meets the SLO for 100% of requests up to 30 requests per second. At 35 the TTFT p99 jumps to about 8 seconds, with 196 preemptions and only 45.7% inside the SLO. FP8 holds 99.2% at 80 requests per second and collapses at 85.](/img/serving/capacity_b-run.png)](/img/serving/capacity_b-run.png)
+Turn the same formula around and it gives the largest batch that could keep a promise, if nothing else took time. With TPOT ≤ 50 ms, the step may read 0.05 × 3.35 × 10¹² = 167.5 GB:
 
-{{FIG:capacity_sim|Simulated on the H100 roofline: share of requests inside the SLO against offered load. The fall is a cliff, not a slope: at 35 requests per second the BF16 server can no longer keep up, its KV cache fills, it starts preempting, and the queue never drains.}}
+$$
+B_{\max} = \frac{\text{TPOT} \cdot \text{BW} - P' \cdot b_w}{c \cdot k} = \frac{167.5 - 15.0}{0.1475} \approx 1{,}034\ \text{requests}
+$$
 
-Look at the shape: 100% at 30 requests per second, 45.7% at 35. Between those two points the server stops keeping up. The KV cache fills with requests in progress, and the engine starts preempting, 196 times in this run (Section 10). Recomputation adds work, and the queue grows without limit.
+Step 1 found room for only about 360. On this GPU, with this model and these lengths, **memory fills long before the streams get too slow**. The small model above behaved the other way round. That is why you calculate both.
 
-In BF16 one H100 sustains **at most 30 requests per second** of this traffic. FP8 weights and KV (Section 6) halve the bytes per step and more than double the KV space. The same GPU then sustains **80**.
+### Step 4: how much fits inside the SLO
+
+Those are bounds. To find what is possible with random arrivals, I gave the simulator the H100's limits. Each step now takes the larger of its arithmetic time and its reading time. The settings are vLLM's defaults for an H100: 8,192 tokens per step and up to 1,024 requests. The SLO is TTFT ≤ 500 ms and TPOT ≤ 50 ms, for **99%** of requests.
+
+The lengths are random now, as in real traffic. They average 1,106 prompt tokens and 274 answer tokens, about 10% more than in the plan above, so the test is a little harder.
+
+{{FIG:capacity_sim|Simulated on the H100 roofline: share of requests inside the SLO against offered load. The fall is a cliff, not a slope. At 35 requests per second the BF16 server can no longer keep up, its KV cache fills, and the queue never drains.}}
+
+At 30 requests per second, all requests are on time. At 35, only 55.2% are. Between the two, the KV cache fills up and the engine starts to evict requests and compute them again, 145 times in this run. That adds work exactly when there is no time for it.
+
+I tested in steps of 5. So one H100 holds **30 requests per second** of this traffic in BF16, and its limit lies between 30 and 35.
+
+Now store the weights and the KV cache in 8 bits, and compute in 8 bits too (FP8). Each step reads half the bytes, more than twice as many tokens fit, and the cores do 1,979 TFLOP/s instead of 989. The same GPU then holds **80** and fails at 85. All three changes count: at 80 requests per second the prompts alone need more arithmetic than the BF16 cores can do.
+
+This says nothing about quality. The [tests below](#quantization-a-cost-lever-with-a-quality-price) use another, smaller model and change one thing at a time. So a plan with FP8 still needs a test of the whole combination.
 
 ### Step 5: the number of GPUs
 
@@ -409,360 +373,629 @@ $$
 N_{\text{GPU}} = \left\lceil \frac{\lambda_{\text{peak}}}{\rho_{\text{target}} \cdot \mu_{\text{SLO}}} \right\rceil + N_{\text{spare}}
 $$
 
-where:
+$$\lambda_{\text{peak}}$$ is the peak traffic. $$\mu_{\text{SLO}}$$ is what one GPU holds inside the SLO, from Step 4. $$\rho_{\text{target}}$$ is the share of that you plan to use. $$N_{\text{spare}}$$ is the number of extra GPUs, so that losing one does not break the promise.
 
-- $$\lambda_{\text{peak}}$$ is the peak traffic, 100 requests per second;
-- $$\mu_{\text{SLO}}$$ is the highest rate one GPU sustains inside the SLO, 30 from Step 4;
-- $$\rho_{\text{target}}$$ is the fraction of that rate you plan to use;
-- $$N_{\text{spare}}$$ is the number of extra GPUs you keep, so that losing one does not break the SLO.
-
-Why plan below 100%? $$\mu_{\text{SLO}}$$ came from a roofline, which real kernels never reach, from one traffic mix, and from Poisson arrivals. Section 2 showed that burstier traffic needs more room. A target of 70% is a common starting point, not a law. Your own benchmark decides.
+Why not plan for 100%? Because $$\mu_{\text{SLO}}$$ is a best case for one traffic mix, and real traffic comes in bursts. A target of 70% is a common starting point, not a law.
 
 $$
-N_{\text{GPU}} = \left\lceil \frac{100}{0.7 \times 30} \right\rceil + 1 = \lceil 4.76 \rceil + 1 = 6
+N_{\text{GPU}} = \left\lceil \frac{100}{0.7 \times 30} \right\rceil + 1 = \lceil 4.76 \rceil + 1 = 6, \qquad \text{in FP8:}\ \left\lceil \frac{100}{0.7 \times 80} \right\rceil + 1 = 3
 $$
 
-With FP8, $$\lceil 100 / (0.7 \times 80) \rceil + 1 = 3$$. One quantization decision halves the hardware. For BF16 the three walls give different minimums. Memory asks for 3 GPUs, prefill arithmetic for 2, and the queueing check for 4 at full use. The largest one decides.
-
-{{SK:s6_plan|In short: five questions lead from a traffic guess to a number of GPUs. Llama 3.1 8B in BF16 on H100s, with assumed traffic and a simulated best case for one GPU.}}
-
-[![Terminal output of capacity.py section 5: BF16 needs 4 GPUs at 100% of the per-GPU bound, 5 at 70%, plus 1 spare for 6; FP8 needs 2, 2 and 3](/img/serving/capacity_c-run.png)](/img/serving/capacity_c-run.png)
+Memory asked for 3 GPUs, prefill arithmetic for 2, and the queue for 4 at full use. The largest one decides, and then you add headroom. One decision about the number format halves the hardware.
 
 > [!WARNING] A paper plan is an upper bound on what one GPU can do
-> The roofline assumes perfect kernels, no scheduling overhead and no time lost between steps. Real engines reach a fraction of it, and that fraction depends on the engine version, the model and the kernels. Treat 30 and 80 requests per second as ceilings. Then run `vllm bench serve` (Section 2) on one real GPU with your real traffic. Put the measured value in place of $$\mu_{\text{SLO}}$$, and keep the rest of the formula.
+> The roofline assumes perfect kernels and no time lost between steps. Real engines reach a fraction of it. Treat 30 and 80 as optimistic. Then run `vllm bench serve` on one real GPU with your traffic, put the measured value in place of $$\mu_{\text{SLO}}$$, and keep the rest of the formula.
 
-> [!PAPER] Agrawal et al., Sarathi-Serve · Figure 10 · page 11
-> [![Figure 10 of Sarathi-Serve: bar charts of maximum capacity in queries per second for Mistral-7B and Yi-34B with Orca, vLLM and Sarathi-Serve under strict (SLO-S) and relaxed (SLO-R) latency SLOs, on two datasets. Sarathi-Serve reaches 2.78x, 2.15x, 4.00x and 2.44x the capacity on openchat_sharegpt4 and 1.82x to 1.97x on arxiv_summarization](/img/serving/paper-sarathi-capacity.png)](/img/serving/paper-sarathi-capacity.png)
+> [!PAPER] Agrawal et al. (2024), Sarathi-Serve · Figure 10 · page 11
+> [![Figure 10 of Sarathi-Serve: bar charts of maximum capacity in queries per second for Mistral-7B and Yi-34B with Orca, vLLM and Sarathi-Serve under strict (SLO-S) and relaxed (SLO-R) latency SLOs, on two datasets. Sarathi-Serve reaches 2.78x, 2.15x, 4.00x and 2.44x the capacity on openchat_sharegpt4 and 1.69x to 1.97x on arxiv_summarization](/img/serving/paper-sarathi-capacity.png)](/img/serving/paper-sarathi-capacity.png)
 >
-> **Context:** the evaluation of Sarathi-Serve, the paper behind chunked prefill with a token budget (Part 3). "Capacity" is the highest load that keeps the P99 time between tokens inside the SLO, exactly the $$\mu_{\text{SLO}}$$ of Step 5.
+> **What it says:** on one A100, Mistral-7B serves about 2 queries per second of chat traffic inside the strict SLO with Sarathi-Serve. With Orca, or with the vLLM of early 2024, it serves fewer than 1.
 >
-> **What it says:** on one A100, Mistral-7B serves about 2 queries per second of chat traffic inside the strict SLO with Sarathi-Serve, and under 1 with Orca or with the vLLM of early 2024. The same model on the same GPU: the scheduler alone changed capacity by more than 2.5 times.
+> **What it means:**
 >
-> **Why it matters:** capacity is a property of the whole stack (model, GPU, engine version, scheduler settings, traffic), not of the GPU. That is why the measured number, not a datasheet, goes into the formula. (Their workloads have long prompts and long answers, so the absolute numbers are not comparable with Step 4.)
+> "Capacity" here is the same idea as our $$\mu_{\text{SLO}}$$, with another promise. The p99 of the single gaps must stay inside the limit, and the median wait for the first step below 2 seconds. The model and the GPU are the same in each group of bars. Only the scheduler changed, and capacity changed by more than 2.5 times.
 >
-> [Read Section 5 of the paper](https://arxiv.org/pdf/2403.02310#page=11)
+> So capacity belongs to the whole stack: model, GPU, engine version, settings and traffic. No datasheet contains it. (Their prompts and answers are long, so do not compare the absolute numbers with Step 4.)
 
-## 5. Cost per million tokens
+<details>
+<summary>Research notes: the output of the capacity plan</summary>
 
-API price lists quote dollars per million tokens. They usually have three prices: input tokens, cached input tokens, and output tokens, with output the most expensive. Section 4 already contains everything needed to see where those prices come from.
+This is the output of `capacity_read.py`.
 
-A GPU costs money per hour whether it is busy or not. A token costs whatever share of GPU time it used:
+```text
+1. MEMORY on one H100 (80 GB), Llama 3.1 8B in BF16
+   usable: 80 GB x 0.92 = 73.6 GB
+   weights: 8.03 B params x 2 bytes = 16.06 GB
+   reserve for activations and runtime (assumption): 4.0 GB
+   KV cache space: 53.5 GB / 131,072 bytes per token = 408,478 tokens
+   with FP8 weights and FP8 KV: weights 8.03 GB, KV space 61.6 GB / 65,536 B = 939,484 tokens (2.3x)
+
+2. TRAFFIC (assumed): 100 requests/s at peak, 1000 prompt and 250 output tokens on average
+   prefill work: 100,000 tokens/s;  decode work: 25,000 tokens/s
+   Little's law with W = 0.5 s + 249 x 30 ms = 8.0 s: L = 100 x 8.0 = 800 requests in flight
+   their KV cache (prompt + half the answer each): 800 x 1125 x 128 KiB = 118.0 GB (220% of the KV space)
+
+3. ROOFLINE COSTS (H100: 989 TFLOP/s dense BF16, 3.35 TB/s)
+   prefill: 2 x 6.98 B + attention = 14.2 GFLOP per token -> 14.4 us per token at 100% of peak (69,546 tokens/s)
+   decode step, every sequence with 1,125 tokens of context:
+    batch  bytes read  step ms  us/token  tokens/s
+        1      15.2GB     4.52    4524.4       221
+        8      16.2GB     4.83     604.1     1,655
+       32      19.7GB     5.89     184.0     5,434
+       64      24.4GB     7.30     114.0     8,770
+      128      33.9GB    10.11      79.0    12,655
+      256      52.8GB    15.75      61.5    16,255
+      512      90.5GB    27.02      52.8    18,951
+   lower bound from memory: ceil(118.0 GB / 53.5 GB) = 3 GPUs
+   lower bound from prefill arithmetic alone: 100,000 tokens/s x 14.4 us = 1.44 GPU-seconds per second
+
+4. SIMULATED CAPACITY of one H100 at the roofline (engine.py; budget 8,192 tokens/step, up to 1,024 sequences)
+   workload: lognormal prompts (mean 1106) and outputs (mean 274); SLO: TTFT <= 500 ms and TPOT <= 50 ms
+    format  rate   tok/s  TTFT p99  TPOT p99  batch  preempt  SLO met
+      BF16    10    2721     109ms     7.8ms     16        0   100.0%
+      BF16    15    3998     126ms     9.7ms     29        0   100.0%
+      BF16    20    5216     146ms    12.6ms     46        0   100.0%
+      BF16    25    6354     171ms    17.3ms     70        0   100.0%
+      BF16    30    7559     185ms    24.7ms    108        0   100.0%
+      BF16    35    8452    3456ms    36.0ms    177      145    55.2%
+      BF16    40    8605   17439ms    37.1ms    209      299    27.1%
+   BF16: highest tested rate with >= 99% of requests inside the SLO: 30 requests/s
+       FP8    10    2755      46ms     3.1ms      7        0   100.0%
+       FP8    15    4120      48ms     3.5ms     11        0   100.0%
+       FP8    20    5443      55ms     3.9ms     16        0   100.0%
+       FP8    25    6734      57ms     4.3ms     22        0   100.0%
+       FP8    30    8041      62ms     4.8ms     29        0   100.0%
+       FP8    35    9599      62ms     5.5ms     39        0   100.0%
+       FP8    40   10714      65ms     6.4ms     47        0   100.0%
+       FP8    45   12009      69ms     7.2ms     59        0   100.0%
+       FP8    50   13340      82ms     8.5ms     75        0   100.0%
+       FP8    55   14655      87ms    10.1ms     97        0   100.0%
+       FP8    60   15868      95ms    12.0ms    123        0   100.0%
+       FP8    65   17054     103ms    14.5ms    157        0   100.0%
+       FP8    70   18261     111ms    18.2ms    203        0   100.0%
+       FP8    75   19327     128ms    21.9ms    260        0   100.0%
+       FP8    80   20524     145ms    27.7ms    357        0   100.0%
+       FP8    85   20949    2696ms    34.6ms    471      140    47.8%
+   FP8: highest tested rate with >= 99% of requests inside the SLO: 80 requests/s
+
+5. GPUs FOR 100 requests/s AT PEAK (this workload)
+   BF16: per-GPU bound 30 req/s, planned at 100% of it -> ceil(100 / 30.0) = 4 GPUs
+   BF16: per-GPU bound 30 req/s, planned at 70% of it -> ceil(100 / 21.0) = 5 GPUs, +1 spare for a failure = 6
+   FP8: per-GPU bound 80 req/s, planned at 100% of it -> ceil(100 / 80.0) = 2 GPUs
+   FP8: per-GPU bound 80 req/s, planned at 70% of it -> ceil(100 / 56.0) = 2 GPUs, +1 spare for a failure = 3
+```
+
+The simulated requests have lognormal lengths. The latencies and the output rates skip the first tenth of the requests. The rates also include the slow end of the run, so they lie a little below rate × length. The busy seconds in the cost section count the whole run. Per-step token budget and batch limit were read in `vllm/engine/arg_utils.py`.
+
+</details>
+
+## Cost per million tokens
+
+API price lists show three prices: input tokens, cached input tokens and output tokens, with output the most expensive. The capacity plan already contains the reason.
+
+A GPU costs money every hour, busy or not. A token costs the GPU time it used:
 
 $$
 \text{cost per million tokens} = \frac{p_{\text{GPU}}}{3600} \times t_{\text{token}} \times 10^6 \times \frac{1}{\eta}
 $$
 
-where:
+$$p_{\text{GPU}}$$ is the price of one GPU for one hour. It differs by provider and month, so $2 is an **assumption** here, and the cost scales with whatever you pay. $$t_{\text{token}}$$ is the GPU time of one token in seconds. $$\eta$$ (eta) is the share of the hours you pay for in which the GPU does useful work.
 
-- $$p_{\text{GPU}}$$ is the price of one GPU for one hour, in dollars. Prices vary by provider, contract and month, so here it is an **assumption**, shown at $2, $3 and $4 per hour. The cost scales linearly with whatever you pay;
-- $$t_{\text{token}}$$ is the GPU time one token takes, in seconds;
-- $$\eta$$ is the average utilisation: the fraction of the hours you pay for that the GPU spends doing useful work.
+### Reading is cheap, writing is not
 
-### Prompt tokens versus generated tokens
+Take the simulated H100 at its limit of 30 requests per second, and split its busy time into prefill and decode.
 
-Take the BF16 operating point from Section 4 (30 requests per second on one H100, at the roofline). The simulator records how much work each step did. Splitting the GPU's busy time into prefill and decode:
+{{FIG:cost_split|How the busy time divides between prompt and generated tokens at 30 requests per second (simulated, roofline). A generated token costs 5.2 times a prompt token, because each decode step reads the weights and all the notes again for one token per request.}}
 
-[![Terminal output of capacity.py section 6. The GPU is busy for 133 s, for 3,922,012 prompt tokens and 1,002,160 generated tokens. A prompt token takes 15.2 microseconds and a generated token 73.4, a ratio of 4.8. At 2 dollars per GPU-hour, a million prompt tokens cost 0.008 dollars and a million generated tokens 0.041. The table also has 3 and 4 dollars.](/img/serving/capacity_d-run.png)](/img/serving/capacity_d-run.png)
+A prompt token gets the 14.4 µs of Step 3. All the other busy time goes to the generated tokens, 75.4 µs for each, **5.2 times more**. Many steps do both kinds of work at once, so any split needs such a rule.
 
-{{FIG:cost_split|How one GPU-second divides between prompt and generated tokens at the BF16 operating point (simulated, roofline). A generated token costs 4.8 times a prompt token because each decode step re-reads the weights and the whole KV cache for one token per sequence.}}
-
-A prompt token costs 15.2 µs and a generated token 73.4 µs: **4.8 times more**. This is Part 1's measurement (reading 512 tokens took 27 ms, writing 512 took 5.2 s) showing up as a price. Prefill uses the GPU's arithmetic at full efficiency, while decode spends most of each step moving bytes.
-
-With $2 per GPU-hour, $$\eta = 1$$:
+In dollars, with a GPU that is always busy ($$\eta = 1$$):
 
 $$
-\frac{2}{3600} \times 73.4 \times 10^{-6} \times 10^6 = \$0.041\ \text{per million generated tokens}
+\frac{2}{3600} \times 75.4 \times 10^{-6} \times 10^6 = \$0.042\ \text{per million generated tokens}
 $$
 
-These are **floor prices**: 100% busy, perfect kernels. Two divisions bring them closer to reality. Divide by the engine's real efficiency against the roofline, which your benchmark tells you. Then divide by the average utilisation. Section 4 planned for 70% of capacity at the busiest hour, so the average across a day is lower still. At 30% average utilisation, every price above is 3.3 times higher.
+and $0.008 per million prompt tokens. These are **best-case prices**, at perfect speed and for this mix of traffic. Two divisions bring them closer to reality: by the real speed of your engine against the roofline, and by the average utilisation. At 30% average utilisation every price is 1 ÷ 0.3 = 3.3 times higher.
 
-### Cached input: why it is cheaper still
+**Cached input** is cheaper still, because its prefill is skipped. [Part 5](llm-inference-5-sglang-vs-vllm.md) measured 22.3 ms of prefill instead of 462.3 ms with an 8,192-token cached prefix. The notes still occupy memory while they wait for the next request. That is why the discount usually has conditions, such as a minimum length or a limited lifetime.
 
-A cached prompt token is one whose KV cache already exists, because an earlier request began with the same text ([Part 5](llm-inference-5-sglang-vs-vllm.md)). Its prefill arithmetic is skipped entirely. Part 5 measured this: with an 8,192-token cached prefix, prefill took 22.3 ms instead of 462.3 ms.
+### Think in requests
 
-What a cached token still costs is memory. Its KV cache occupies GPU memory while it waits to be reused, and new tokens still read it during attention. That is why providers can sell cached input well below fresh input. It is also why the discount usually comes with conditions, such as a minimum prefix length or a limited lifetime. The arithmetic you skip is free. The memory you hold is not.
+Users send requests, not tokens. Add the two kinds separately. A prompt of 1,000 tokens with an answer of 250 costs 1,000 × 14.4 + 250 × 75.4 ≈ 33,200 µs of GPU time.
 
-### Requests, not tokens
+Do not use the same 75.4 µs for a very long answer. Each new token makes the notes longer, and every later step reads them all. The notes of one request alone cost at least
 
-Users do not buy tokens. They make requests. Divide the hourly price by the requests the simulated GPU completed, and one request costs **$0.0000208 at $2 per hour**. That is about 2 cents per 1,000 requests at the floor.
+$$
+t_{\text{notes}} \ge \frac{k}{\text{BW}} \left[ (N-1)\,n + \frac{(N-1)(N-2)}{2} \right]
+$$
 
-Within a request, the two kinds of tokens add up separately. Take a prompt of 1,000 tokens:
+$$n$$ is the length of the prompt, $$N$$ the length of the answer, $$k$$ the bytes of one cached token, and BW the bandwidth. The first term reads the prompt's notes once per step. The second reads the answer's own notes, which grow from step to step.
 
-- with a 250-token answer, it uses $$1{,}000 \times 15.2 + 250 \times 73.4 \approx 33{,}500\ \mu\text{s}$$ of GPU time;
-- with a 4,000-token answer, it uses $$1{,}000 \times 15.2 + 4{,}000 \times 73.4 \approx 308{,}700\ \mu\text{s}$$, about 9 times more.
+For 250 tokens that is 11 ms. For 4,000 tokens it is 469 ms: **16 times more tokens, 43 times more reading**. With its prefill, the long request costs at least 484 ms, more than 14 times the short one.
 
-(The script uses the unrounded per-token costs.) A request with a 10,000-token document and a short answer is the opposite: mostly prefill. To estimate the bill for a feature, multiply its expected prompt and answer lengths by these two costs separately. One average cost hides a factor of five.
+A long document with a short answer is the opposite case, mostly prefill. One average price per token hides all of this. On the simulated GPU, 1,000 requests cost about 2 cents at $2 per hour, again at best.
+
+The bill for the whole plan is higher. Six GPUs cost $12 per hour. At a steady 100 requests per second they serve 360,000 requests in that hour, so 1,000 requests cost **3.3 cents**. At night the same six GPUs cost the same, for fewer requests.
 
 ### Four ways to pay less
 
-The formula has a price, a time per token and a utilisation, so every saving works on one of them. **Bigger batches** share each read of the weights: 4,838 µs per token alone, 119 µs at batch 64. **Fewer bits** make each read shorter, and Section 6 measures what that does to quality. **Reused prefixes** skip prefill arithmetic, if the router finds the replica that has them (Section 7). **Fewer idle hours** raise the utilisation, which is the job of autoscaling (Section 9).
+The formula has a price, a time per token and a utilisation, so every saving works on one of them.
 
-{{SK:s6_levers|In short: four levers lower the cost of a token, and none of them changes the price of the GPU. The prefill times are measured (Part 5); the rest is arithmetic and simulation for Llama 3.1 8B on H100s.}}
+{{SK:s6_levers|In short: four levers lower the cost of a token, and none of them changes the price of the GPU. The prefill times are measured (Part 5). The rest is arithmetic and simulation for Llama 3.1 8B on H100s.}}
 
-## 6. Quantization: a cost lever with a quality price
+**Bigger batches** share each read of the weights: 4,524 µs per token alone, 114 µs at batch 64. **Fewer bits** make each read shorter, at [a price in quality](#quantization-a-cost-lever-with-a-quality-price). **Reused prefixes** skip prefill, if [the router](#routing-across-replicas) finds the server that has them. **Fewer idle hours** are the job of [autoscaling](#autoscaling-and-cold-starts).
 
-Section 4 ended with one decision that halved the hardware: storing the weights and the KV cache in 8 bits instead of 16. This is what that does to the numbers inside the model, and to its quality.
+<details>
+<summary>Research notes: the output of the cost calculation</summary>
 
-> [!DEFINITION] Quantization
-> Storing numbers with fewer bits than they were trained in. A 16-bit weight becomes an 8-bit or 4-bit code plus a shared **scale** that turns codes back into real values. Fewer bits means less memory to hold and, more importantly for decode, fewer bytes to read at every step.
-
-Why it speeds up decode follows straight from [Part 1](llm-inference-1-prefill-and-decode.md): a decode step at a small batch is limited by reading the weights from memory. With half the bytes, the step can take about half as long.
-
-{{FIG:quant_bytes|Weights of Llama 3.1 8B in three formats, and the time to read them once at the H100's 3.35 TB/s (arithmetic). At batch 1 that read is most of a decode step.}}
-
-### Rounding with a scale
-
-The simplest method is **round-to-nearest (RTN)** with one scale per row of the weight matrix. For $$b$$-bit signed codes:
-
-$$
-s = \frac{\max_j |w_j|}{2^{b-1} - 1}, \qquad q_j = \operatorname{round}\!\left(\frac{w_j}{s}\right), \qquad \hat w_j = s \cdot q_j
-$$
-
-where:
-
-- $$w_j$$ are the original weights in one row (one output channel);
-- $$s$$ is the row's scale. The largest weight in the row maps to the largest code, $$2^{b-1}-1$$, which is 127 for 8 bits and 7 for 4 bits;
-- $$q_j$$ is the stored integer code;
-- $$\hat w_j$$ is the value the model computes with: always a multiple of $$s$$.
-
-**A worked example.** Take a row of four weights, $$w = (0.12,\ -0.03,\ 0.05,\ 0.90)$$, and quantize it to 4 bits. The largest magnitude is 0.90, so $$s = 0.90 / 7 = 0.1286$$. Dividing and rounding gives the codes $$q = (1,\ 0,\ 0,\ 7)$$, and the values the model will use are $$\hat w = (0.129,\ 0,\ 0,\ 0.900)$$. Two of the four weights became zero, because one large weight set the scale for the whole row.
-
-Now split the row into two groups of two, each with its own scale. The first group has $$s = 0.12/7 = 0.0171$$, codes $$(7,\ -2)$$ and values $$(0.120,\ -0.034)$$, so the small weights survive. That is the whole idea of **group quantization**: smaller groups, so one large value damages fewer neighbours. The common format "INT4 g128" keeps one scale (and a zero point) for every 128 weights.
-
-```python
-def q_int_sym(w, bits, dim=-1):
-    qmax = 2 ** (bits - 1) - 1
-    s = w.abs().amax(dim=dim, keepdim=True).clamp(min=1e-12) / qmax
-    return torch.round(w / s).clamp(-qmax - 1, qmax) * s
+```text
+6. COST PER MILLION TOKENS at the BF16 SLO operating point (GPU price is an ASSUMPTION; scale linearly)
+   GPU busy 132 s for 3,922,012 prompt tokens and 1,002,160 generated tokens
+   prompt tokens: 56 s -> 14.4 us each;  generated tokens: 76 s -> 75.4 us each (ratio 5.2x)
+   $2.00/GPU-hour: $0.008 per 1M prompt tokens, $0.042 per 1M generated tokens (at the roofline, full utilisation)
+   $3.00/GPU-hour: $0.012 per 1M prompt tokens, $0.063 per 1M generated tokens (at the roofline, full utilisation)
+   $4.00/GPU-hour: $0.016 per 1M prompt tokens, $0.084 per 1M generated tokens (at the roofline, full utilisation)
+   per request at $2/GPU-hour: $0.0000206 ($0.0206 per 1,000 requests)
+   GPU time of one request, 1,000 prompt + 250 generated tokens: 1,000 x 14.4 + 250 x 75.4 = 33,222 us
+   at 50% average utilisation (traffic is not always at peak): costs x 2.0
+   at 30% average utilisation (traffic is not always at peak): costs x 3.3
 ```
 
-{{FIG:quant_grid|Per-channel scales (one per row) against group scales (one per row per group of inputs). Group scales cost a little memory, about 0.25 bits per weight for groups of 128 with a 16-bit scale and zero point, and contain the damage of large weights.}}
+The sum for one request uses the unrounded costs per token.
 
-### Measured: what each format does to a real model
+</details>
 
-> [!DEFINITION] Perplexity
-> How surprised a language model is by real text: the exponential of the average negative log-probability it gave to each actual next token. A perplexity of 14.65 means the model was, on average, as unsure as if it chose uniformly among about 15 tokens. Lower is better, and small increases are already visible in generated text.
+## What breaks in production
 
-Perplexity is the standard quality check in quantization papers. I applied each scheme to Qwen2.5-0.5B and measured it on the whole WikiText-2 test set (299,078 tokens, 292 windows of 1,024 tokens). The BF16 model scores 14.65.
+Most incidents in LLM serving are not about the model. They are about queues, memory and clients, and they follow a few patterns. I reproduced each one in the simulator, so you can recognise it before you meet it.
 
-Two more checks compare each scheme with the BF16 model token by token, on the first 24 windows. The first is the KL divergence between their next-token distributions, where 0 means identical. The second is how often both pick the same most likely next token.
+### Retry storms: a short hiccup that never ends
 
-The schemes are **simulated** ("fake quantization"). The weights are rounded to the low-precision grid and turned straight back into floats. The model then computes with exactly the values a low-bit kernel would see. This measures quality exactly. It cannot measure speed: no INT4 or FP8 kernel runs on the M5 Pro. The embedding table, which this model shares with its output layer, stays in BF16 in every scheme, as in most deployed formats.
+This is the story from the top of the page. Clients give up after 10 seconds and send the request again, up to 3 times. The server handles 13 requests per second of short answers with ease. At 60 seconds it freezes for 10 seconds.
 
-[![Terminal output of quant.py, the perplexity of Qwen2.5-0.5B on WikiText-2 for each scheme. BF16 gives 14.651, INT8 per channel 14.682 and FP8 per channel 14.769. INT4 gives 33.180 per channel, 17.459 with groups of 128, and 16.758 with AWQ scales. INT3 g128 gives 56.083. With activations too, FP8 gives 14.870 and INT8 14.999 per token, but 79.797 per tensor. An FP8 KV cache gives 15.169 with one scale per layer and 15.134 with one per token and head.](/img/serving/quant-run.png)](/img/serving/quant-run.png)
+{{FIG:retry|Simulated: the share of users who got an answer on one of their attempts, by arrival time, after a 10-second freeze at 60 s. Immediate retries against a server that keeps working on abandoned requests never recover. With cancellation, nobody is lost.}}
 
-{{FIG:quant_ppl|Measured on Qwen2.5-0.5B: WikiText-2 perplexity under each scheme (lower is better; the dashed line is BF16). Bars are coloured by how far they are from BF16; three schemes are off the scale.}}
+| Clients | Server | Users who got an answer | Attempts for 3,900 requests |
+|---|---|---:|---:|
+| do not retry | finishes abandoned requests | 95.8% | 3,900 |
+| retry at once | finishes abandoned requests | **18.7%** | 13,413 |
+| retry at once | cancels abandoned requests | **100%** | 3,917 |
+| wait, then retry | cancels abandoned requests | 100% | 3,917 |
 
-Read the results in four groups.
+Each attempt has its own limit of 10 seconds. So with cancellation nobody is lost, but the 17 extra attempts belong to users who waited longer than that.
 
-1. **8-bit weights are almost free.** INT8 per channel adds 0.03 to perplexity and FP8 adds 0.12. The model still picks the same next token 97% and 95% of the time. Most of the disagreements are between near-equal choices (the KL divergence is 0.003 and 0.008). For memory and bandwidth you get half the bytes.
-2. **4-bit weights need care.** With one scale per row, INT4 more than doubles perplexity (33.2). With groups of 128 it is 17.5, and with AWQ's scales (below) 16.8. That is usable, but clearly not the same model (77% to 81% top-1 agreement). 3 bits is broken at this size (56.1).
-3. **Activations are harder than weights.** W8A8 also quantizes the inputs of every linear layer. With one scale per token it is fine: 14.87 for FP8, 15.00 for INT8. With one scale for the whole tensor it is a disaster (79.8), and outliers are the reason, as shown below.
-4. **An FP8 KV cache costs more than FP8 weights** on this model. It adds 0.52 with one scale per layer, and still 0.48 with a separate scale for every token and head.
+In the second row, each request that times out comes back as a new one, while the server still works on the old one. The extra load keeps the queue long, so more requests time out, so more retries arrive. In this run it generated 425,460 tokens for people who had already left.
 
-A small model is the hard case, and the papers show larger models losing much less. In AWQ's Table 4, INT4 g128 with plain rounding takes Llama-2-70B from 3.32 to 3.46, a 4% increase, against 19% for our 0.5B model. Measure your own model on your own task before you ship a 4-bit version. Perplexity is a first check, not the last.
+The arithmetic of the loop is short. Suppose each attempt times out with the same chance $$p$$, and each client tries again up to $$r$$ times. Then the server receives
 
-### AWQ: protect the weights that matter
+$$
+\lambda' = \lambda \left(1 + p + p^2 + \dots + p^r\right)
+$$
 
-> [!PAPER] Lin et al., AWQ · Figure 2 · page 3
+$$\lambda$$ is the traffic from real users, and each further term is the share that failed once more. When all is well, $$p = 0$$ and nothing changes. When everything times out, $$p = 1$$ and with $$r = 3$$ the server gets **4 times** its normal traffic: 52 requests per second instead of 13. In the simulation the average was 13,413 ÷ 3,900 = 3.4 attempts per request, over the healthy minute at the start as well. A server sized for 13 requests per second cannot climb out of that, even though the freeze is long over.
+
+Such a failure, which outlives its cause, is called a **metastable failure** (Bronson et al., 2021). The trigger is gone, and the overload feeds itself.
+
+{{SK:s6_retry|In short: a retry storm feeds itself. The freeze is over, but each retry makes the queue longer, and the long queue causes the next retry. Cancelling abandoned work cuts the loop.}}
+
+Three defences:
+
+1. **Cancel abandoned work.** When the client disconnects, abort the request and free its KV cache. Both engines do this: vLLM with `with_cancellation` around its API handlers, SGLang with `abort_request`. It helps only if every proxy on the way also closes its connection.
+2. **Wait before a retry, and limit retries.** Wait longer after each failure, and add a random part so that clients do not come back together. In this run cancellation alone was enough. Be careful once an answer has started: a second try can repeat text, or an action that the model took with a tool. Retry by itself only what is safe to repeat.
+3. **Refuse early.** A request that is rejected at once costs nothing. One that is accepted and then abandoned costs its whole prefill and part of its decode.
+
+### Preemption storms: when the KV cache is too small
+
+When the running requests need more KV cache than there is, vLLM evicts the newest one and computes it again later ([Part 3](llm-inference-3-vllm.md#when-memory-runs-out-anyway)). SGLang calls this retraction. A little is harmless. A lot of it is work done twice, and long pauses in the streams of the victims.
+
+I gave the simulated engine a small KV cache on purpose, 100,000 tokens, and longer answers (median 256 tokens).
+
+{{FIG:preempt|Simulated with a small KV cache: preemptions and the longest pause inside a streamed answer, against the request rate. Nothing up to 3 requests per second, then about a thousand preemptions.}}
+
+Up to 3 requests per second there was no preemption, and no stream paused for more than 185 ms. At 4 there were 962, with 1.1 million tokens computed a second time. One stream stopped for 5.9 seconds. Like the queue, this is a cliff.
+
+Watch the **rate** of `vllm:num_preemptions_total` or `sglang:num_retracted_requests_total`. Then give the cache more room: an FP8 KV cache, a lower `--max-num-seqs`, or more replicas. Keep `--max-model-len` no longer than you need.
+
+### Long prompts stop everybody else
+
+One user pastes a 16,000-token document while others are chatting. If the engine reads that prompt in one step, every other stream stops while it does. [Chunked prefill](llm-inference-3-vllm.md#chunked-prefill) cuts it into pieces that share each step with everyone's decode.
+
+In the simulation the other streams stopped for **1.9 seconds** without chunks. With a budget of 2,048 tokens per step, the longest pause was **338 ms**. The long prompt itself waited a little longer for its first token, 2.1 s against 1.9 s. That is the price of fairness.
+
+> [!PAPER] Agrawal et al. (2024), Sarathi-Serve · Figure 7 · page 6
+> [![Figure 7 of Sarathi-Serve: timelines of four schedulers as requests C and D enter while A and B are decoding. vLLM runs the prefills of C and D first, stalling the decodes of A and B; Orca mixes them into one long iteration, also stalling them; FasterTransformer finishes A and B's decodes before starting C and D, stalling the prefills; Sarathi-Serve splits the prefills into chunks that share iterations with decodes, with no stalls](/img/serving/paper-sarathi-stall.png)](/img/serving/paper-sarathi-stall.png)
+>
+> **What it says:** requests C and D arrive while A and B are writing. The vLLM of early 2024 and Orca stall A and B. FasterTransformer makes C and D wait. Sarathi-Serve cuts the prefills into chunks, and nobody stalls.
+>
+> **What it means:**
+>
+> The gap in the rows of A and B is our 1.9-second pause. The paper calls it a generation stall: someone else's prefill sits between two of your words.
+>
+> Chunked prefill is now on by default in vLLM. Its token budget, `--max-num-batched-tokens`, sets the trade. A smaller budget gives shorter pauses for the streams and a slower first word for long prompts.
+
+### Noisy neighbours
+
+Tenant A sends ordinary chats at 4 requests per second. Then tenant B sends 40 prompts of 6,000 tokens within 10 seconds. The order is first come, first served.
+
+For the next 30 seconds, A's median TTFT was **6.8 seconds** instead of 66 ms, and its p99 was 16.8 seconds instead of 320 ms. Nothing was wrong with A's requests. They stood in line behind B's.
+
+The defences are rate limits per tenant, and queues or priorities per tenant. vLLM has `--scheduling-policy priority`, and SGLang has `--enable-priority-scheduling`. Very large tenants can get their own replicas.
+
+### The dashboard and the alerts
+
+Every pattern above has a metric. The names come from the source code of each engine. SGLang exports them only with `--enable-metrics`. "Same name" means with `sglang:` in front.
+
+| Watch | Alert when | vLLM | SGLang |
+| --- | --- | --- | --- |
+| First-token latency | p99 above the SLO for several minutes | `vllm:time_to_first_token_seconds` | same name |
+| Speed of each answer | p99 above the TPOT SLO | `vllm:request_time_per_output_token_seconds` | same name |
+| Single long pauses | p99 above its own, higher limit | `vllm:inter_token_latency_seconds` | same name |
+| Whole request | p99 drifting up | `vllm:e2e_request_latency_seconds` | same name |
+| Queue | above zero and growing (scale out) | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` |
+| Batch | near `--max-num-seqs` (SGLang: `--max-running-requests`) | `vllm:num_requests_running` | `sglang:num_running_reqs` |
+| KV memory | above about 90% for long periods | `vllm:kv_cache_usage_perc` | `sglang:token_usage` |
+| Preemption | rate rising | `vllm:num_preemptions_total` | `sglang:num_retracted_requests_total` |
+| Prefix cache | hit rate dropping after a deploy | `vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total` | `sglang:cache_hit_rate` |
+| Time in queue | grows while running stays flat | `vllm:request_queue_time_seconds` | `sglang:queue_time_seconds` |
+
+Names that end in `_total` are counters: they only grow. Look at their growth in the last minutes, or an old good week hides a bad day. For the prefix cache:
+
+```promql
+sum(rate(vllm:prefix_cache_hits_total[5m])) / sum(rate(vllm:prefix_cache_queries_total[5m]))
+```
+
+ITL and TPOT need different limits. In our sweep at 4 requests per second, 99.9% of requests were inside the SLO and the TPOT p99 was 42 ms. But the p99 of the single gaps was 118 ms. An alert at 50 ms on ITL would ring all day.
+
+Two good p99 values also do not prove that 99% of requests met both limits. Count the requests that met both.
+
+Add the view from outside: errors and timeouts at the gateway, TTFT at the client, and retries per request. Alert on what users feel, and use the rest to explain it.
+
+<details>
+<summary>Research notes: the output of the failure runs</summary>
+
+[![Terminal output of failures.py sections 1 and 2. Section 1 is the retry storm after a 10-second freeze, with four client and server behaviours. Section 2 has a small KV cache and 2 to 6 requests per second. It lists preemptions, recomputed tokens, and the tails of TPOT, ITL and end-to-end latency.](/img/serving/failures_a-run.png)](/img/serving/failures_a-run.png)
+
+[![Terminal output of failures.py sections 3 and 4. With chunked prefill the longest pause in other streams is 338 ms, against 1,865 ms without. While tenant B bursts, tenant A's TTFT p50 rises from 66 to 6,798 ms. Its p99 rises from 320 to 16,842 ms.](/img/serving/failures_b-run.png)](/img/serving/failures_b-run.png)
+
+Metric names were read in `vllm/v1/metrics/loggers.py` and `python/sglang/srt/observability/metrics_collector.py`. The cancellation code is in vLLM's API handlers and in SGLang's `tokenizer_manager.py`, which checks `request.is_disconnected()`.
+
+</details>
+
+**That is the whole main idea.** A promise about latency sets the capacity, the capacity sets the number of GPUs and the price, and most failures push the server past it. The sections below go deeper into one tool each. You can read them in any order.
+
+## Benchmarking honestly
+
+Every latency depends on the traffic the server was under. So the first question about any benchmark chart is how that traffic was made. Two designs give very different answers on the same server.
+
+{{FIG:loops|A closed loop keeps a fixed number of users, each waiting for its reply before sending again. An open loop sends requests on a schedule, like real independent users.}}
+
+In a **closed loop**, a fixed number of virtual users each send a request, wait for the reply, and send the next one. In an **open loop**, requests arrive on a schedule, whether or not earlier ones have finished. Real public traffic is close to open: a thousand people do not wait for each other.
+
+A closed loop has a built-in brake. When the server slows down, its users send less:
+
+$$
+\text{highest possible rate} = \frac{N}{\text{E2E}}
+$$
+
+With $$N = 64$$ users and answers that take 8 s, that is 64 ÷ 8 = 8 requests per second. If the server gets twice as slow, the test sends only 4 per second. The overload that would happen in production never appears. A closed loop fits a batch job with a fixed number of workers, not a public API.
+
+### Bursts
+
+The usual model of independent users is the [Poisson arrivals](#the-last-10-costs-more-than-the-first-90) of the queueing formula, which already come in small clumps. `vllm bench serve` makes traffic this way when you give it a request rate. Its `--burstiness` option keeps the average and makes the clumps larger:
+
+| Simulated arrivals at 5 requests/s | TTFT p50 | TTFT p99 | Requests inside the SLO |
+|---|---:|---:|---:|
+| Poisson (burstiness 1.0) | 86 ms | 374 ms | 91.2% |
+| burstiness 0.5 | 107 ms | 476 ms | 89.6% |
+| burstiness 0.25 | 140 ms | 579 ms | 85.6% |
+
+Only the clumping changed, and the TTFT p99 grew by more than half. If your real traffic comes in bursts, test with bursts.
+
+### Coordinated omission: the test that hides the problem
+
+Gil Tene, the author of the load generator wrk2, named a trap in closed loops. When the tool waits for a slow reply, it stops sending exactly while the server is slow. The requests it would have sent, and the waits they would have had, never appear in the results. The tool and the server "coordinate" to hide the problem.
+
+To see it, I froze the simulated engine for 6 seconds, with short answers and 5 requests per second.
+
+{{FIG:omission|Simulated: the same 6-second stall, seen by four measurement methods. Recorded naively, the closed loop's p99 (1.71 s) is no worse than that of a server with no stall at all (1.81 s).}}
+
+The closed loop reports a p99 of 1.71 s, no worse than a server that never froze. It saw only 10 slow requests, one for each of its 10 users, because every user stopped sending and waited. In the open loop 26 requests took more than 3 seconds, and the p99 was 3.29 s. You can also repair the closed loop: measure from the moment each user **wanted** to send. Then its p99 is 5.16 s, because its users fell behind and needed time to catch up.
+
+### A benchmark you can trust
+
+- **Open loop at fixed rates**, from low to past saturation, plus one run with bursts. Report the rate where the SLO breaks.
+- **Realistic lengths** for prompts and answers. Check that the server really generates the lengths you asked for.
+- **Warm up**, and say what is in the cache. The first requests pay for compilation and an empty prefix cache.
+- **Percentiles of TTFT, ITL and E2E, and goodput.** In `vllm bench serve`: `--request-rate 5 --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 --goodput ttft:1000 tpot:50`. Without a rate it sends everything at once, and without the list it leaves out E2E.
+- **Everything that changes the result**: engine version and flags, GPU, model, number format, lengths, arrivals, and where the client runs.
+
+Be careful with charts that show throughput without latency, one convenient load, averages, or "concurrency" as if it were user traffic. The same goes for two engines compared with different output lengths.
+
+<details>
+<summary>Research notes: the four measurement methods, and the vLLM options</summary>
+
+The first run is an open loop with no stall. The other three have the stall: a closed loop as recorded, the same loop measured from the intended send time, and an open loop. In the closed loop, 10 users each want one request every 2 s.
+
+[![Terminal output of queueing.py section 6, end-to-end latency for the four methods. Without a stall the p99 is 1.81 s, and no request takes over 3 s. The closed loop as recorded has a p99 of 1.71 s and 10 requests over 3 s. Measured from the intended send, the p99 is 5.16 s, with 48 over 3 s. The open loop has a p99 of 3.29 s and 26 over 3 s.](/img/serving/queueing_d-run.png)](/img/serving/queueing_d-run.png)
+
+[![vLLM documentation for the burstiness option. It takes effect only when the request rate is not infinite, and the default value 1 follows a Poisson process. Other values give a gamma distribution. A value below 1 makes requests more bursty, and a higher value spreads them more evenly.](/img/serving/doc-vllm-burstiness.png)](/img/serving/doc-vllm-burstiness.png)
+
+[![vLLM documentation for the goodput option. It takes service level objectives as KEY:VALUE pairs, separated by spaces, with values in milliseconds. The allowed metric names are ttft, tpot and e2el. For the definition of goodput it refers to the DistServe paper.](/img/serving/doc-vllm-goodput.png)](/img/serving/doc-vllm-goodput.png)
+
+</details>
+
+## Quantization: a cost lever with a quality price
+
+One decision halved the hardware in the capacity plan: storing and computing in 8 bits instead of 16. **Quantization** stores each number as a short code, plus a shared **scale** that turns codes back into values.
+
+Decode at a small batch waits for the weights to arrive, so fewer bytes mean a shorter step. The weights of Llama 3.1 8B are 16.1 GB in BF16 and 8.0 GB in FP8. In INT4 with group scales they are about 4.3 GB. A step reads all but the input table: 15.0, 7.5 and 4.0 GB. On an H100 that takes 4.5, 2.2 and 1.2 ms. The question is what happens to the answers.
+
+### Rounding with a ruler
+
+Think of measuring with a ruler that has only a few marks. With 4 bits you get 7 marks on each side of zero, and the largest weight must fit on the ruler. So one large weight stretches the marks apart, and all small weights fall between them.
+
+The basic method is round-to-nearest, with one scale for each row of the weight matrix. For $$b$$-bit codes:
+
+$$
+s = \frac{\max_j |w_j|}{2^{b-1} - 1}, \qquad q_j = \operatorname{round}\!\left(\frac{w_j}{s}\right), \qquad \hat w_j = s \cdot q_j, \qquad |w_j - \hat w_j| \le \frac{s}{2}
+$$
+
+$$w_j$$ are the weights of one row. The scale $$s$$ is the distance between two marks. It is the largest weight divided by the largest code, 127 for 8 bits and 7 for 4 bits. $$q_j$$ is the stored code, and $$\hat w_j$$ is the value the model computes with. The last part says that no weight moves by more than half the distance between two marks.
+
+**An example.** Take the row $$w = (0.12,\ -0.03,\ 0.05,\ 0.90)$$ in 4 bits. The scale is 0.90 ÷ 7 = 0.1286. The codes are (1, 0, 0, 7), and the model now computes with (0.129, 0, 0, 0.900). Two of four weights became zero, because one large weight set the marks for all.
+
+Now give each pair its own scale. The first pair has $$s = 0.12 / 7 = 0.0171$$, codes (7, −2) and values (0.120, −0.034), so the −0.03 survives. The second pair still contains the 0.90, so its 0.05 still becomes zero. A large weight now harms only its own group. This is **group quantization**. The common format "INT4 g128" keeps one scale and one zero point for every 128 weights, about 0.25 bits more for each weight.
+
+{{SK:s6_ruler|In short: the largest weight sets the marks for everybody who shares its scale. A smaller group limits the damage. The four weights of the example in 4 bits, drawn without their signs.}}
+
+### What each format does to a real model
+
+**Perplexity** measures how surprised a model is by real text:
+
+$$
+\text{PPL} = \exp\!\left(-\frac{1}{N} \sum_{i=1}^{N} \ln p_i\right)
+$$
+
+$$N$$ is the number of predicted tokens, and $$p_i$$ is the probability the model gave to the token that really came next. If every $$p_i$$ is 1/15, the perplexity is exactly 15. Lower is better.
+
+I rounded Qwen2.5-0.5B in several formats and measured each on the WikiText-2 test set of 299,078 tokens. The rounded weights are turned back into floats before the model runs. So the quality is that of the low-bit model, and nothing here says anything about speed.
+
+{{FIG:quant_ppl|Measured on Qwen2.5-0.5B: WikiText-2 perplexity for each format (lower is better; the dashed line is BF16). Start with the 4-bit rows: groups of 128 bring INT4 from 33.18 down to 17.46, and AWQ to 16.76.}}
+
+1. **8-bit weights are almost free.** INT8 adds 0.03 to the 14.65 of BF16, and FP8 adds 0.12. The model still picks the same next token 97% and 95% of the time.
+2. **4-bit weights need care.** With one scale per row, INT4 more than doubles perplexity, to 33.2. With groups of 128 it is 17.5, and with the AWQ method below 16.8. That is usable, but it is not the same model. 3 bits is broken at this size (56.1).
+3. **Activations are harder than weights.** These are the numbers that flow between the layers. With one scale per token, 8 bits are fine: 14.87 for FP8 and 15.00 for INT8. With one scale for everything, INT8 gives 79.8.
+4. **An FP8 KV cache costs more than FP8 weights** on this model. It adds 0.52 with one scale per layer, and 0.48 with a scale for every token and head.
+
+A small model is the hard case. In AWQ's Table 4, INT4 g128 with plain rounding takes Llama-2-70B from 3.32 to 3.46, 4% more, against 19% for our 0.5B model. Measure your own model on your own task before you ship 4 bits.
+
+### AWQ: be gentle with the weights that matter
+
+> [!PAPER] Lin et al. (2024), AWQ · Figure 2 · page 3
 > [![Figure 2 of the AWQ paper: (a) round-to-nearest INT3 quantization of a weight matrix gives perplexity 43.2 on OPT-6.7B; (b) keeping the 1% of weight channels that see large activations in FP16 gives 13.0 but mixed precision is not hardware-efficient; (c) scaling those weight channels up before quantization, and the activations down by the same factor, also gives 13.0 with a plain INT3 format](/img/serving/paper-awq-fig2.png)](/img/serving/paper-awq-fig2.png)
 >
-> **Context:** the observation that motivates Activation-aware Weight Quantization (MLSys 2024 best paper).
+> **What it says:** plain rounding to 3 bits gives OPT-6.7B a perplexity of 43.2. Keeping the 1% of weight channels that see large activations in FP16 gives 13.0. Scaling those channels up before the rounding also gives 13.0, with every weight in INT3.
 >
-> **What it says:** not all weights matter equally. The input channels that carry large activations multiply their weights by large numbers, so errors there hurt most. Keeping only 1% of weights in FP16 recovers most of the quality, and scaling instead of keeping (panel c) gets the same effect while every weight stays in INT3.
+> **What it means:**
 >
-> **Why it matters:** the scale is mathematically free. $$W x = (W \cdot \operatorname{diag}(s)) (\operatorname{diag}(s)^{-1} x)$$ for any positive $$s$$; the division of $$x$$ is folded into the previous layer. Only the rounding changes, and it now treats important channels more gently.
+> A weight does harm only through what it is multiplied with. Some input channels carry large numbers, so a rounding error in their weights is multiplied by a large number. Those few channels decide the quality.
 >
-> [Read Section 3 of the paper](https://arxiv.org/pdf/2306.00978#page=3)
+> Keeping them in 16 bits works, but a mixed format is slow on hardware. Panel (c) is the clever step. Make those weights larger before the rounding, so that they use more marks of the ruler. Make their inputs smaller by the same factor.
 
-My `quant.py` implements a simplified version. It takes each group of layers that read the same input and tries $$s = \overline{|x|}^{\alpha}$$ for $$\alpha = 0, 0.05, \dots, 1$$. Here $$\overline{|x|}$$ is the average magnitude of each input channel on 4,096 tokens of WikiText-2 training text. The script quantizes $$W \operatorname{diag}(s)$$ and keeps the $$\alpha$$ whose outputs best match the original layer. That took INT4 g128 from 17.46 to 16.76, closing a quarter of the gap to BF16, with no extra bits.
+The trick changes nothing before the rounding, because the two factors cancel:
 
-> [!PAPER] Lin et al., AWQ · Table 4 · page 7
+$$
+W x = \left(W \operatorname{diag}(s)\right)\left(\operatorname{diag}(s)^{-1} x\right)
+$$
+
+$$W$$ is the weight matrix, $$x$$ the input, and $$\operatorname{diag}(s)$$ multiplies each input channel by its own positive factor. This $$s$$ is not the scale of the ruler. In numbers: a weight of 0.05 times an input of 40 is 2, and so is 0.20 times 10. On the 4-bit ruler above, 0.05 becomes 0 and the result is lost. But 0.20 becomes 0.257, and the result is 2.57.
+
+What remains is to choose the factors. Try several ways to stretch the ruler, run some sample text through each, and keep the one whose outputs are closest to the original:
+
+$$
+\min_{s}\ \left\lVert W X - Q\!\left(W \operatorname{diag}(s)\right) \operatorname{diag}(s)^{-1} X \right\rVert^2
+$$
+
+$$X$$ holds sample inputs and $$Q$$ is the rounding. AWQ does not search every factor. It takes $$s = \overline{|x|}^{\alpha}$$, the average size of each channel to a power $$\alpha$$. Then it tries a small set of values between 0 and 1 for $$\alpha$$. My shorter version took INT4 g128 from 17.46 to 16.76, a quarter of the way back to BF16, with no extra bits.
+
+<details>
+<summary>The paper's results on large models, and GPTQ</summary>
+
+> [!PAPER] Lin et al. (2024), AWQ · Table 4 · page 7
 > [![Table 4 of the AWQ paper: WikiText-2 perplexity of Llama-2 7B, 13B, 70B and LLaMA 7B to 65B. FP16 5.47, 4.88, 3.32 for Llama-2. INT4 g128: RTN 5.73, 4.98, 3.46; GPTQ 5.69, 4.98, 3.42; AWQ 5.60, 4.97, 3.41. INT3 g128: RTN 6.66, 5.52, 3.98; AWQ 6.24, 5.32, 3.74](/img/serving/paper-awq-table4.png)](/img/serving/paper-awq-table4.png)
 >
-> **Context:** the main perplexity results, comparing plain rounding (RTN), GPTQ and AWQ at 4 and 3 bits with groups of 128.
+> **What it says:** at 4 bits, plain rounding (RTN), GPTQ and AWQ all stay close to FP16 on models from 7B to 70B, and AWQ is slightly best. At 3 bits the gaps open up.
 >
-> **What it says:** at 4 bits all three methods stay close to FP16 on 7B to 70B models, and AWQ is slightly best. At 3 bits the gaps open up.
+> **What it means:**
 >
-> **Why it matters:** GPTQ (Frantar et al., 2022) is the other widely used 4-bit method. Instead of scaling, it quantizes the weights of a row one at a time and adjusts the not-yet-quantized weights to cancel the error so far, using second-order information from calibration data. Both methods produce ordinary INT4 g128 checkpoints that serving engines load directly.
->
-> [Read Section 5 of the paper](https://arxiv.org/pdf/2306.00978#page=7)
+> GPTQ (Frantar et al., 2022) is the other widely used method. It rounds the weights one column at a time and adjusts the ones that are left, so that they cancel the error made so far. Both methods write ordinary INT4 g128 files that serving engines load directly.
+
+</details>
 
 ### Why activations are hard: outliers
 
-Weights are fixed and fairly evenly spread. Activations change with every input, and in large language models a few channels carry values tens of times larger than the rest. Those outliers set the one scale for the whole tensor, and every other value is squeezed onto a handful of codes. That is our 79.8. One scale per token helps because each token's row gets its own range, which is why per-token INT8 and FP8 survived.
+Weights are fixed and fairly even. Activations change with every input, and in large models a few channels carry values tens of times larger than the rest. Those few set the scale for everybody, and all other values fall on a handful of marks. That is our 79.8.
 
-> [!PAPER] Xiao et al., SmoothQuant · Figure 4 · page 4
+> [!PAPER] Xiao et al. (2023), SmoothQuant · Figure 4 · page 4
 > [![Figure 4 of SmoothQuant: 3D plots of the absolute values of a linear layer's input activations and weights in OPT-13B. Original activations have a few channels with magnitudes above 70 and are hard to quantize; after SmoothQuant the activations are flat and easy, while the weights become slightly less flat but still easy](/img/serving/paper-smoothquant-fig4.png)](/img/serving/paper-smoothquant-fig4.png)
 >
-> **Context:** the observation behind SmoothQuant, which enabled INT8 weights *and* activations (W8A8) for large models.
+> **What it says:** in OPT-13B, a few channels of the activations have values above 70 and the rest are small. After SmoothQuant the activations are flat, and the weights are only a little less flat.
 >
-> **What it says:** activation outliers live in a few fixed channels, while each channel's values vary little across tokens. Moving part of each channel's range from the activation into the weight (the same free scaling as AWQ, in the other direction) makes both easy to quantize.
+> **What it means:**
 >
-> **Why it matters:** W8A8 lets prefill run on 8-bit tensor cores, which on an H100 do twice the operations per second of BF16. Weight-only formats speed up memory-bound decode; W8A8 and FP8 also speed up compute-bound prefill.
+> The spikes stand in the same channels, whatever the input. So part of their size can move from the activation into the weight, with the same free scaling as in AWQ. Then both sides are easy to round.
 >
-> [Read Section 3 of the paper](https://arxiv.org/pdf/2211.10438#page=4)
+> This matters for speed. With weights and activations in 8 bits, prefill can run on the 8-bit cores of an H100. They do twice as many operations per second as in BF16. Weight-only formats mostly help decode.
 
-> [!DEFINITION] FP8 (E4M3)
-> An 8-bit floating-point format with 1 sign bit, 4 exponent bits and 3 mantissa bits. It covers values up to 448 with relative steps of 1/8, so it handles a wide range better than INT8's evenly spaced grid. H100-class GPUs compute in FP8 natively. The Apple GPU has no FP8 type, so `quant.py` rounds to the E4M3 grid in software. A check on 200,000 random values matches PyTorch's own FP8 conversion exactly.
+### FP8, and the KV cache in FP8
 
-### The KV cache in FP8
+**FP8 (E4M3)** has 1 sign bit, 4 exponent bits and 3 mantissa bits. It reaches 448, and its marks stand closer together near zero, so it handles a wide range better than the even marks of INT8. H100-class GPUs compute in FP8 directly.
 
-The KV cache can be quantized too. The vLLM option `--kv-cache-dtype fp8` stores keys and values in 8 bits, which halves the bytes each decode step reads for attention. It also doubles the tokens that fit, from the 408,000 of Section 4 to about 816,000 with BF16 weights. On our model it cost more quality than FP8 weights did: +0.52 perplexity with one scale per layer.
+The option `--kv-cache-dtype fp8` stores the notes in 8 bits. Twice as many tokens fit, and each step reads half as many bytes of notes. The weights do not change. In the example with 64 requests, a step reads 19.7 GB instead of 24.4 GB, 19% less. The time saved can be smaller, because the notes must also be converted back.
 
-I expected a finer scale to fix it, so I also tried one scale per token and per head. That is the idea behind vLLM's newer `fp8_per_token_head` cache type, listed in `vllm/config/cache.py`. It helped only a little: +0.48. So the loss does not come mainly from outliers stretching the range. It comes mostly from FP8's 3-bit mantissa, which rounds every key and value of every token by up to 1/16 of its size. For a model this small that is a visible price, so check it on your own model and task.
+I expected the quality loss to come from outliers. But a separate scale for every token and head helped only a little: the loss went from 0.52 to 0.48. One possible reason is FP8 itself. Its three mantissa bits can move a number by up to 1/16 of its size, and more for very small ones. This test cannot prove it.
 
-Note also how vLLM sets the scales. According to its quantized KV cache documentation, plain `kv_cache_dtype="fp8"` uses scales of 1.0, with no calibration. The recommended route is to calibrate them on a dataset with the llm-compressor library. My runs used a measured scale for every forward pass, which is kinder than a fixed 1.0. They round the outputs of the key and value projections, before the rotary position encoding is applied. A rotation does not change sizes, so this is a close stand-in.
+In vLLM, plain `fp8` uses the scales in the checkpoint, and 1.0 if there are none. Its documentation recommends calibrating them on a dataset.
 
-### What these runs cannot show
+<details>
+<summary>Research notes: how the formats were measured</summary>
 
-None of these runs measured speed: the rounded weights were turned back into float32 before every multiplication. Real speed-ups need kernels that read the low-bit codes and multiply directly, and they depend on the GPU and the batch. Weight-only INT4 helps most at small batches, which are memory-bound, and less at large batches, where decode becomes compute-bound. FP8 W8A8 helps prefill too.
+[![Terminal output of quant.py, the perplexity of Qwen2.5-0.5B on WikiText-2 for each scheme. BF16 gives 14.651, INT8 per channel 14.682 and FP8 per channel 14.769. INT4 gives 33.180 per channel, 17.459 with groups of 128, and 16.758 with AWQ scales. INT3 g128 gives 56.083. With activations too, FP8 gives 14.870 and INT8 14.999 per token, but 79.797 per tensor. An FP8 KV cache gives 15.169 with one scale per layer and 15.134 with one per token and head.](/img/serving/quant-run.png)](/img/serving/quant-run.png)
 
-The capacity simulation in Section 4 is the honest stand-in for speed. On the H100 roofline, FP8 weights plus an FP8 KV cache raised the sustainable rate from 30 to 80 requests per second. The quality numbers above are what you trade for it.
+- The text was read in 292 windows of 1,024 tokens, which leaves out the last 70. The first token of each window is not predicted, so $$N$$ = 292 × 1,023 = 298,716. The embedding table, which this model shares with its output layer, stays in BF16.
+- The share of equal next tokens compares each format with BF16 on the first 24 windows. The output also has the KL divergence between the two predictions, 0 for identical ones: 0.003 for INT8 weights and 0.20 for INT4 g128.
+- The Apple GPU has no FP8 type, so the script rounds to the E4M3 values in software. On 200,000 random values it matches PyTorch's own conversion exactly.
+- The AWQ version tries $$\alpha$$ from 0 to 1 in steps of 0.05, on 4,096 tokens of training text. It does so for each group of layers that read the same input.
+- The KV runs use a measured scale, which is kinder than a fixed 1.0. They round the keys before the rotary position encoding, while vLLM stores and rounds them after it. So the numbers are close to what a server does, and not the same. vLLM's `fp8_per_token_head` type has a scale per token and head.
+- Weight-only INT4 helps speed most at small batches, which wait for memory. At large batches decode depends more on arithmetic.
 
-## 7. Routing across replicas
+</details>
 
-Section 4 ended with six GPUs. In the simplest deployment each runs its own complete copy of the model, a **replica**. Something in front of them, a **router** or load balancer, decides where each request goes. For ordinary web servers that decision is easy: send it to whoever is least busy. For LLM servers there is a second consideration, and it pulls the other way.
+## Routing across replicas
 
-{{FIG:router|A router in front of replicas. Each replica has its own queue, its own running batch, and its own prefix cache. The cache is the reason a "least busy" rule is not the whole answer.}}
+The capacity plan ended with six GPUs. Each one runs its own copy of the model, a **replica**, with its own queue and its own prefix cache ([Part 5](llm-inference-5-sglang-vs-vllm.md)). A **router** in front decides where each request goes.
 
-Each replica keeps a prefix cache ([Part 5](llm-inference-5-sglang-vs-vllm.md)). Suppose a request's system prompt, document or chat history is already cached on replica 2. There it is much cheaper: Part 5 measured a 20.7x faster prefill for an 8,192-token cached prefix. Send it to replica 3 because its queue is slightly shorter, and it pays full price. Now two replicas hold the same prefix. So the router must trade **load balance** against **cache affinity**.
+For an ordinary web server the rule is easy: send it to whoever is least busy. Here a second wish pulls the other way. If the system prompt of a request is already cached on replica 2, its prefill is much cheaper there. Part 5 measured 20.7 times faster for an 8,192-token prefix. Yet if everybody wants replica 2, its queue grows.
 
-### The policies
+{{SK:s6_route|In short: the warm server knows your prompt but may be busy, and the free one must read everything again. A good router goes to the warm server until its queue gets too long.}}
 
-| Policy | Rule | Knows about load | Knows about the cache |
+I simulated one such router, the Model Gateway of SGLang at commit `f9cee8d`. (SGLang now documents a newer one with other settings; see the notes below.) It first asks whether the replicas are out of balance:
+
+$$
+\text{imbalanced if}\quad (n_{\max} - n_{\min}) > 64 \quad\text{and}\quad n_{\max} > 1.5 \times n_{\min}
+$$
+
+$$n_{\max}$$ and $$n_{\min}$$ are the requests in progress on the busiest and the least busy replica. Then there are three cases:
+
+1. **Out of balance:** the least busy replica gets the request.
+2. **In balance, and more than 30% of the prompt matches:** the replica with the longest matching beginning gets it.
+3. **In balance, but no good match:** the least busy replica again.
+
+With 80 and 10 requests in progress, the difference is 70, and 80 is more than 15. So the router stops looking at the cache.
+
+The router does not ask the replicas what they have. It keeps its own rough copy of each prefix tree, built from the text it has sent there.
+
+### Seven rules, two kinds of traffic
+
+I put four simulated replicas behind a router. Every request starts with one of 200 shared prefixes of 2,048 tokens, and each replica can keep 16 of them. Traffic is 20 requests per second in total. In the first case a few prefixes are popular and most are rare: the $$k$$-th most popular one gets traffic in proportion to $$1/k^{1.1}$$. In the second, one prefix gets half of all traffic.
+
+| Policy | Rule | Looks at load | Looks at the cache |
 |---|---|:---:|:---:|
-| `random` | pick any replica | no | no |
+| `random` | any replica | no | no |
 | `round_robin` | take turns | no | no |
-| `least_outstanding` | fewest requests queued or running | yes | no |
-| `power_of_two` | sample two, take the less loaded | yes | no |
-| `prefix_hash` | hash the prefix, always the same replica (also: session stickiness) | no | yes |
-| `cache_aware` | SGLang's router rule, below | yes | yes |
+| `least_outstanding` | fewest requests in progress | yes | no |
+| `power_of_two` | pick two, take the less busy | yes | no |
+| `prefix_hash` | the same prefix always goes to the same replica | no | yes |
+| `cache_aware` | the three cases above, threshold 64 | yes | yes |
+| `cache_aware (abs 8)` | the same rule, threshold 8 | yes | yes |
 
-SGLang's router (now called the SGLang Model Gateway) implements the first four and a cache-aware rule, and makes cache-aware the default:
+{{FIG:routing|Simulated, four replicas: hit rate, first-token p99 and whole-answer p99 for each policy. In the lower half, compare the last two rows. A threshold of 8 hardly changes the first token, but it brings the whole answer from 18.2 s to 10.1 s.}}
 
-[![SGLang Model Gateway documentation, load balancing policies. The policy random selects uniformly, and round_robin cycles through workers in order. The policy power_of_two samples two workers and picks the lighter one. The default, cache_aware, combines cache locality with load balancing. The policy bucket divides workers into load buckets with dynamic boundaries.](/img/serving/doc-sglang-policies.png)](/img/serving/doc-sglang-policies.png)
+1. **Rules that ignore the cache still get hits**, about 47% in the first case. The most popular prefixes end up on every replica by themselves.
+2. **Only looking at the cache breaks when one prefix is popular.** `prefix_hash` then reaches 82%, the most of all. But one replica then gets 2.89 times its share, and TTFT p99 goes to 66 seconds. Keeping each session on one server has the same weakness when one session is much larger than the rest.
+3. **The mixed rule gets both.** In the first case, `cache_aware` finds as many hits as prefix hashing (73% against 72%). It also has the lowest E2E p99 of all seven, 10.3 s. In the second case it keeps 77% hits without the 66 seconds.
+4. **Its threshold matters when one prefix is very popular.** With the default of 64, one replica then carried 2.09 times its share, and the E2E p99 was 18.2 s. A threshold of 8 brought that down to 10.1 s, for 3 points fewer hits. With varied traffic the smaller threshold was slightly worse.
 
-The documentation lists the cache-aware rule's parameters but not the rule itself. The source code does, in a comment at the top of `sgl-model-gateway/src/policies/cache_aware.rs`:
+So route for the cache while the replicas are balanced, and for load when they are not. What "balanced" means depends on how many requests a replica normally runs and on how popular your top prefix is.
+
+<details>
+<summary>Research notes: the router's source, its defaults, and the full output</summary>
+
+The three cases were read in the code of `sgl-model-gateway/src/policies/cache_aware.rs`. The comment at the top of that file describes the third case differently:
 
 ```text
-The router dynamically switches between these strategies based on load conditions:
-- Uses load balancing when the system is imbalanced
-- Uses cache-aware routing when the system is balanced
-
-A system is considered imbalanced if both conditions are met:
-1. (max - min) > abs_threshold
-2. max > rel_threshold * min
-...
-a. For each request, find the worker with the highest prefix match
-b. If match rate > cache_threshold:
-   Route to the worker with highest match (likely has relevant data cached)
 c. If match rate <= cache_threshold:
    Route to the worker with smallest tree size (most available cache capacity)
 ```
 
-The router does not ask the replicas what they have cached. It keeps its own approximate radix tree per worker, built from the requests it has sent. The tree holds raw text rather than tokens, which avoids tokenizing. The defaults:
+[![SGLang Model Gateway documentation, load balancing policies. The policy random selects uniformly, and round_robin cycles through workers in order. The policy power_of_two samples two workers and picks the lighter one. The default, cache_aware, combines cache locality with load balancing. The policy bucket divides workers into load buckets with dynamic boundaries.](/img/serving/doc-sglang-policies.png)](/img/serving/doc-sglang-policies.png)
 
 [![SGLang Model Gateway documentation, cache-aware parameters. The cache threshold is 0.3, the minimum prefix match ratio for a cache hit. The absolute balance threshold is 64 and the relative one 1.5. The eviction interval is 120 seconds, and the cache tree holds at most 67108864 nodes.](/img/serving/doc-sglang-cacheaware.png)](/img/serving/doc-sglang-cacheaware.png)
 
-vLLM's Kubernetes deployment, the vLLM Production Stack, has a router too. Its `--routing-logic` choices are `roundrobin`, `session`, `kvaware`, `loadaware`, `prefixaware` and two disaggregated-prefill modes (read in its `parser.py`). llm-d's endpoint picker "scores and selects model server pods based on real-time metrics, KV-cache affinity, and configured policies" (llm-d architecture page). The vocabulary differs, but the trade is the same.
+The code does something else: "Low cache match: use worker with minimum load. Tie break randomly." The simulation follows the code. This is the output of `route_fallback.py`:
 
-### Simulated: seven policies, two kinds of traffic
+```text
+SCENARIO zipf: 4 replicas, 20 requests/s in total,
+prefixes of 2048 tokens, 200 prefixes with Zipf(1.1) popularity; each replica caches 16 prefixes
+            policy  hit rate  TTFT p50      p99  E2E p99  busiest/mean  preempt
+            random     47.2%     218ms    690ms   16.8s          1.05        0
+       round_robin     47.9%     188ms    415ms   15.8s          1.00        0
+ least_outstanding     46.4%     212ms    542ms   15.6s          1.01        0
+      power_of_two     47.4%     214ms    546ms   15.0s          1.01        0
+       prefix_hash     72.3%     139ms    639ms   24.5s          1.73        0
+       cache_aware     72.7%      71ms    444ms   10.3s          1.30        0
+  cache_aware_abs8     62.1%      86ms    490ms   11.7s          1.37        0
 
-`route.py` puts four copies of the M5 Pro-calibrated engine behind a router. Every request starts with one of 200 shared prefixes of 2,048 tokens. Think of 200 customers, each with a long system prompt and documents. A question of about 128 tokens follows, and the answer is about 64 tokens long. Each replica's prefix cache holds 16 prefixes with least-recently-used eviction, and a hit skips the prefix's prefill.
-
-Traffic is 20 requests per second in total, 5 per replica: busy, but within what four replicas can serve. There are two popularity patterns:
-
-- **Zipf**: a few prefixes are popular and there is a long tail (the $$k$$-th most popular prefix gets traffic proportional to $$1/k^{1.1}$$).
-- **Hot**: one prefix takes 50% of all traffic (one huge customer, or one system prompt shared by everyone), the rest Zipf.
-
-`cache_aware` implements the rule above with the gateway's defaults; `cache_aware (abs 8)` is the same rule with `--balance-abs-threshold 8`.
-
-[![Terminal output of route.py for two scenarios, Zipf traffic and one hot prefix. The rows are the policies random, round_robin, least_outstanding, power_of_two, prefix_hash, cache_aware, and cache_aware with a balance threshold of 8. The columns are hit rate, TTFT p50 and p99, end-to-end p99 and load imbalance.](/img/serving/route-run.png)](/img/serving/route-run.png)
-
-{{FIG:routing|Simulated, four M5 Pro-calibrated replicas: prefix-cache hit rate and TTFT p99 for each routing policy. The policy with the most hits (prefix hashing) has by far the worst tail when one prefix is hot.}}
-
-What the simulation shows:
-
-1. **Policies that ignore the cache still get some hits.** Random, round robin, least outstanding and power of two all land near a 47% hit rate with Zipf traffic. Each replica ends up caching the most popular prefixes by itself, and everything else misses. Their TTFT p99 is 415 to 690 ms.
-2. **Pure affinity gets the most hits, and the worst tail when traffic is uneven.** `prefix_hash` reaches 72% (Zipf) and 82% (hot), because each prefix lives on exactly one replica. But popularity is not balanced. With Zipf the busiest replica got 1.73 times its share of requests, and end-to-end p99 rose from 15.8 s (round robin) to 24.5 s. With one hot prefix, one overloaded replica got 2.89 times its share, and TTFT p99 went to 66 seconds. Session stickiness has the same weakness when one session or tenant is much bigger than the rest.
-3. **Cache-aware routing gets most of the hits without most of the cost, if its balance threshold fits your scale.** The default threshold is 64 outstanding requests. With it, `cache_aware` reached 69% hits and by far the best median TTFT (88 ms). But the busiest replica carried 1.60 times its share, and TTFT p99 was 1.8 s. On this small engine, 64 requests of imbalance is a lot.
-4. **A smaller threshold fixed the tail.** With 8, the same rule gave up some hits (57%) but kept TTFT p99 at 486 ms. Its end-to-end p99 was the lowest of all seven (14.2 s). With the hot prefix its tail was close to round robin's: a TTFT p99 of 345 ms against 321 ms. It got 74% hits instead of 71%, and again the lowest end-to-end p99 (10.1 s).
-
-The general rule: route for cache hits while the replicas are balanced, and fall back to the least-loaded replica as soon as they are not. What counts as "not balanced" depends on how many requests a replica normally runs. Tune the threshold to your batch sizes rather than trusting a default.
-
-## 8. Many fine-tunes, one base model: multi-LoRA serving
-
-Sooner or later, different teams want their own version of the model. One is tuned on support tickets, one on legal text, and one for each large customer. Serving each as a separate model multiplies everything in Section 4 by the number of versions. If the versions are LoRA fine-tunes of one base model, they can share almost all of it.
-
-> [!DEFINITION] LoRA (low-rank adaptation)
-> A fine-tuning method that leaves the base weights $$W$$ untouched and learns a small correction for each chosen layer: $$W' = W + BA$$. Here $$A$$ has shape $$r \times d_{\text{in}}$$ and $$B$$ has shape $$d_{\text{out}} \times r$$, for a small **rank** $$r$$ such as 8 or 16. The pair $$(A, B)$$ is the **adapter**.
-
-### The memory arithmetic
-
-One adapter adds $$r(d_{\text{in}} + d_{\text{out}})$$ parameters per adapted layer:
-
-$$
-P_{\text{adapter}} = r \times L \times \sum_{\text{layers } \ell} (d_{\text{in},\ell} + d_{\text{out},\ell})
-$$
-
-where $$r$$ is the rank, $$L$$ the number of transformer blocks, and the sum runs over the projections that carry an adapter in each block. Take Llama 3.1 8B with adapters on all seven projections. The q, k, v and o projections have 4,096 inputs and 4,096 or 1,024 outputs. Gate and up go from 4,096 to 14,336, and down goes back from 14,336 to 4,096. The sum per block is 81,920, so
-
-$$
-P_{\text{adapter}} = r \times 32 \times 81{,}920 = r \times 2{,}621{,}440.
-$$
-
-At rank 16 that is 41.9 million parameters, **80 MiB in BF16, 0.52% of the 16.1 GB model**. A hundred such adapters take 8.4 GB. A hundred full fine-tuned copies would take 1.61 TB, the whole memory of twenty H100s just to hold them.
-
-[![Terminal output of lora.py. A Llama 3.1 8B adapter takes 40, 80 or 320 MiB at rank 8, 16 or 64, against 1.61 TB for 100 full copies. Then come measured decode step times on Qwen2.5-0.5B for the base model, one shared adapter, 32 gathered adapters and 32 adapters in a loop. The last line is the correctness check.](/img/serving/lora-run.png)](/img/serving/lora-run.png)
-
-### The compute problem: a batch of different adapters
-
-Memory is the easy part. The hard part is the batch, because continuous batching mixes requests from many users in every step. Say request 1 wants adapter A, request 2 adapter B and request 3 adapter C. The base model's product $$xW$$ can still be done as one big matrix multiply for all of them. But each request's correction $$x A_i^\top B_i^\top$$ uses different matrices.
-
-> [!PAPER] Sheng et al., S-LoRA · Figure 1 · page 3
-> [![Figure 1 of S-LoRA: the input batch x is multiplied by the shared base weight W in one batched computation, while separate parts x1, x2, x3 are multiplied by their own adapters A1 B1, A2 B2, A3 B3 in a batched LoRA computation; the two results are added](/img/serving/paper-slora-batch.png)](/img/serving/paper-slora-batch.png)
->
-> **Context:** the core computation of S-LoRA ("Serving Thousands of Concurrent LoRA Adapters", MLSys 2024).
->
-> **What it says:** do not merge adapters into the weights. Keep one copy of $$W$$, run the base product for the whole batch, and run all the small adapter products in one batched kernel that handles different ranks and lengths.
->
-> **Why it matters:** merging $$W + BA$$ is free when every request uses the same adapter, but a batch with 32 different adapters would need 32 merged copies of every layer. Not merging keeps one copy and pays only for the small products.
->
-> [Read Section 4 of the paper](https://arxiv.org/pdf/2311.03285#page=4)
-
-> [!PAPER] Chen et al., Punica · Figure 3 · page 3
-> [![Figure 3 of Punica: Segmented Gather Matrix-Vector multiplication (SGMV). Segments of the input X, one per adapter, are multiplied by gathered adapter weights W[i] and added into the output Y: Y[s[i]:s[i+1]] += X[s[i]:s[i+1]] @ W[i]](/img/serving/paper-punica-sgmv.png)](/img/serving/paper-punica-sgmv.png)
->
-> **Context:** Punica's custom CUDA kernel for multi-tenant LoRA.
->
-> **What it says:** sort the batch so requests with the same adapter are contiguous, then one kernel launch gathers each segment's adapter and multiplies it in place. The paper reports 12x higher throughput than serving systems of the time when many LoRA models share a cluster, adding about 2 ms per token.
->
-> **Why it matters:** the problem is not arithmetic (rank 16 is tiny) but launching many small operations and reading many small matrices. One kernel that handles all of them is what makes many adapters nearly as cheap as one.
->
-> [Read Section 4 of the paper](https://arxiv.org/pdf/2310.18547#page=3)
-
-### Measured: four ways to run 32 adapters
-
-To see the problem, I ran the same decode step on Qwen2.5-0.5B (BF16, on the M5 Pro) in four ways. The batch has 32 requests, each with 512 tokens of context, and the rank-16 adapters sit on all 168 linear layers:
-
-```python
-def hook(mod, inp, out):                     # runs after every linear layer
-    x = inp[0]                               # (batch, tokens, d_in)
-    if mode == 'gather':                     # all requests at once: x A[idx] B[idx]
-        return out + torch.bmm(torch.bmm(x, A[idx]), B[idx])
-    if mode == 'same':                       # every request uses adapter 0
-        return out + (x @ A[0]) @ B[0]
-    y = out.clone()                          # 'loop': one product per distinct adapter
-    for a in idx.unique().tolist():
-        rows = (idx == a).nonzero().squeeze(1)
-        y[rows] += (x[rows] @ A[a]) @ B[a]
-    return y
+SCENARIO hot: 4 replicas, 20 requests/s in total,
+prefixes of 2048 tokens, one prefix takes 50% of traffic, the rest Zipf over 200; each replica caches 16 prefixes
+            policy  hit rate  TTFT p50      p99  E2E p99  busiest/mean  preempt
+            random     70.6%      74ms    422ms   11.1s          1.05        0
+       round_robin     70.6%      65ms    321ms   11.0s          1.00        0
+ least_outstanding     70.6%      68ms    361ms   10.6s          1.01        0
+      power_of_two     70.4%      70ms    400ms   10.6s          1.02        0
+       prefix_hash     82.2%   24718ms  65994ms  107.0s          2.89        0
+       cache_aware     77.4%     127ms    337ms   18.2s          2.09        0
+  cache_aware_abs8     74.0%      68ms    351ms   10.1s          1.37        0
 ```
 
-`A` stacks all 32 adapters' first matrices, and `idx` says which adapter each request uses. `A[idx]` gathers one matrix per request, so that a single batched product (`bmm`) does all 32 corrections. This is the gather idea of Punica and S-LoRA written in plain PyTorch, without their fused kernels.
+The match is measured in characters, not tokens. SGLang's documentation now describes a newer router, `sgl-router`. There the replicas report what they have cached, a match must have a minimum number of tokens, and the fallback is `power_of_two`. The trade is the same, and the numbers here are for the older rule.
 
-{{FIG:lora_measured|Measured on Qwen2.5-0.5B, batch 32 (fastest of 10 runs): one decode step with no adapter, one shared adapter, 32 different adapters gathered into batched products, and 32 adapters in a Python loop. The loop is off the chart.}}
+The vLLM Production Stack has a router with the choices `roundrobin`, `session`, `kvaware`, `loadaware` and `prefixaware`. Two more modes are for separate prefill (read in its `parser.py`). llm-d's endpoint picker "scores and selects model server pods based on real-time metrics, KV-cache affinity, and configured policies". The words differ and the trade is the same.
+
+</details>
+
+## Many fine-tunes, one base model: multi-LoRA serving
+
+Sooner or later each team wants its own version of the model: one for support tickets, one for legal text, one for each large customer. Separate copies multiply the hardware. If the versions are LoRA fine-tunes of one base, they can share almost all of it.
+
+**LoRA** leaves the base weights $$W$$ as they are and learns a small correction beside them:
+
+$$
+W' = W + BA, \qquad A \in \mathbb{R}^{r \times d_{\text{in}}}, \quad B \in \mathbb{R}^{d_{\text{out}} \times r}
+$$
+
+$$d_{\text{in}}$$ and $$d_{\text{out}}$$ are the input and output sizes of the layer. The **rank** $$r$$ is small, such as 8 or 16. The pair $$(A, B)$$ is the **adapter**. (Real adapters also multiply $$BA$$ by a fixed number $$\alpha / r$$. Here it is already inside $$B$$.) For a layer of 4,096 by 4,096, $$W$$ has 16.8 million numbers. At rank 16, $$A$$ and $$B$$ have 16 × (4,096 + 4,096) = 131,072 together, 128 times fewer.
+
+{{SK:s6_lora|In short: one base model, and a thin sheet for each team. With a hundred adapters it needs 24.4 GB, against 1.61 TB for a hundred full copies. Llama 3.1 8B in BF16, rank 16.}}
+
+### The memory
+
+Each adapted layer adds $$r(d_{\text{in}} + d_{\text{out}})$$ numbers, so the whole adapter has
+
+$$
+P_{\text{adapter}} = r \times L \times \sum_{\ell} (d_{\text{in},\ell} + d_{\text{out},\ell}) = r \times 32 \times 81{,}920 = r \times 2{,}621{,}440
+$$
+
+$$L$$ is the number of blocks, 32 for Llama 3.1 8B, and the sum runs over the seven projections of one block. At rank 16 that is 41.9 million numbers, **80 MiB, or 0.52% of the model**. In the terms of [the capacity plan](#capacity-planning-on-paper), one adapter takes the space of 640 tokens of KV cache.
+
+The 81,920 is the sum of inputs and outputs of one block:
+
+$$
+\underbrace{2\,(4096 + 4096)}_{q,\ o} + \underbrace{2\,(4096 + 1024)}_{k,\ v} + \underbrace{3\,(4096 + 14336)}_{\text{gate, up, down}} = 81{,}920
+$$
+
+### The batch
+
+Memory is the easy part. In one step, request 1 wants adapter A, request 2 adapter B and request 3 adapter C. The large product with $$W$$ can still run for all of them together. The small corrections use different matrices. For a row vector $$x_i$$, the output of request $$i$$ is
+
+$$
+y_i = x_i W^\top + \left(x_i A_{a(i)}^\top\right) B_{a(i)}^\top
+$$
+
+where $$a(i)$$ is the adapter that request $$i$$ asked for. The first term is one shared multiplication. The second is two thin ones: from 4,096 numbers down to 16, and back up to 4,096.
+
+> [!PAPER] Sheng et al. (2024), S-LoRA · Figure 1 · page 3
+> [![Figure 1 of S-LoRA: the input batch x is multiplied by the shared base weight W in one batched computation, while separate parts x1, x2, x3 are multiplied by their own adapters A1 B1, A2 B2, A3 B3 in a batched LoRA computation; the two results are added](/img/serving/paper-slora-batch.png)](/img/serving/paper-slora-batch.png)
+>
+> **What it says:** the whole batch goes through the shared weights $$W$$ once. Beside it, each part of the batch goes through its own small adapter, also in one batched computation. The two results are added.
+>
+> **What it means:**
+>
+> The obvious way is to add $$BA$$ into $$W$$ before serving. That is free when every request uses the same adapter. A batch with 32 adapters would need 32 merged copies of every layer.
+>
+> Keeping the two apart costs a little arithmetic in every step and saves all those copies. The remaining problem is to run many small products as one job.
+
+I measured that problem on Qwen2.5-0.5B: one decode step, 32 requests with 512 tokens of context, and rank-16 adapters on all 168 linear layers.
 
 | How the adapters run | Decode step (fastest of 10) | Against the base model |
 |---|---:|---:|
@@ -771,235 +1004,166 @@ def hook(mod, inp, out):                     # runs after every linear layer
 | 32 different adapters, gathered and batched | 52.7 ms | 2.59x |
 | 32 different adapters, a loop over adapters | 3,425.8 ms | 168x |
 
-The table holds three lessons:
+The loop does one small product after another, for every adapter in every layer, and turns a step into seconds. "Gathered" collects one matrix per request and does all corrections as one batched product. The script stores both matrices transposed, so $$x$$ can stand on the left:
 
-1. **The answer is right.** On the first layer, the gathered result matches merging each request's adapter into its own copy of the weights to within $$1.8 \times 10^{-5}$$ (float32 rounding).
-2. **The loop is unusable.** One small product per adapter per layer, with a synchronisation to find which rows use which adapter, turns a step into seconds. This is why multi-LoRA serving needed new kernels at all.
-3. **Even the gathered version is not free here.** On a 0.5B model the base layers are tiny, so two extra launches per layer (168 layers) cost more than the layers themselves. Fused kernels such as SGMV remove most of that launch cost. On an 8B model the base work is 16 times larger while the adapter work stays small, so the relative overhead shrinks. When all traffic uses a single adapter, merge it into the weights and pay nothing.
+```python
+return out + torch.bmm(torch.bmm(x, A[idx]), B[idx])     # A: (adapters, d_in, r), B: (adapters, r, d_out)
+```
 
-### In the engines
+It is still not free here, because the base layers of a 0.5B model are tiny. Two more launches per layer cost more than the layers themselves. Special kernels such as Punica's remove most of that. On an 8B model the base work is 16 times larger, and the adapter work grows much less, so the overhead shrinks. If all traffic uses one adapter, merge it and pay nothing.
 
-vLLM serves LoRA adapters with `--enable-lora`, and three settings decide the memory split (names and defaults from `vllm/config/lora.py`):
+In vLLM, `--enable-lora` turns this on. `--max-loras` sets how many adapters can share a batch (default 1). `--max-lora-rank` sets the largest rank (default 16), and `--max-cpu-loras` keeps more adapters in CPU memory. A request names its adapter in the `model` field. SGLang supports multi-LoRA batching too.
 
-- `--max-loras`: adapters that can be active in one batch, default 1;
-- `--max-lora-rank`: the largest rank, default 16;
-- `--max-cpu-loras`: adapters kept in CPU memory, ready to swap in.
+<details>
+<summary>Two more ideas from the papers: one kernel for all adapters, one memory pool for everything</summary>
 
-Requests name their adapter in the `model` field, and Prometheus reports active adapters through `vllm:lora_requests_info`. SGLang, whose authors also wrote S-LoRA, supports multi-LoRA batching too.
+> [!PAPER] Chen et al. (2024), Punica · Figure 3 · page 3
+> [![Figure 3 of Punica: Segmented Gather Matrix-Vector multiplication (SGMV). Segments of the input X, one per adapter, are multiplied by gathered adapter weights W[i] and added into the output Y: Y[s[i]:s[i+1]] += X[s[i]:s[i+1]] @ W[i]](/img/serving/paper-punica-sgmv.png)](/img/serving/paper-punica-sgmv.png)
+>
+> **What it says:** requests with the same adapter stand next to each other in the batch. One kernel launch then collects the adapter of each segment and multiplies it in place.
+>
+> **What it means:**
+>
+> The arithmetic of rank 16 is tiny. The cost is in launching many small jobs and reading many small matrices, and one kernel for all of them removes it. The paper reports 12 times higher throughput than the serving systems of its time when many LoRA models share a cluster. The price is about 2 ms more per token.
 
-> [!PAPER] Sheng et al., S-LoRA · Figure 3 · page 5
+> [!PAPER] Sheng et al. (2024), S-LoRA · Figure 3 · page 5
 > [![Figure 3 of S-LoRA: a unified memory pool of pages of size H, where KV caches, adapter weights and empty pages are interleaved in one non-contiguous pool to reduce fragmentation](/img/serving/paper-slora-pool.png)](/img/serving/paper-slora-pool.png)
 >
-> **Context:** S-LoRA's memory manager, "Unified Paging".
+> **What it says:** KV caches of different lengths and adapters of different ranks live in one pool of pages with a fixed size.
 >
-> **What it says:** adapters of different ranks and KV caches of different lengths are stored in the same pool of fixed-size pages, the PagedAttention idea from Part 3 extended to adapter weights.
+> **What it means:**
 >
-> **Why it matters:** with thousands of adapters on disk and in CPU memory, only the active ones should take GPU memory, and they should not fragment the KV space. Adapters and KV cache compete for the same bytes: a rank-16 adapter for Llama 3.1 8B (80 MiB) takes the space of 640 tokens of KV cache (80 MiB / 128 KiB).
->
-> [Read Section 5 of the paper](https://arxiv.org/pdf/2311.03285#page=5)
+> This is the idea of [Part 3](llm-inference-3-vllm.md) once more, now for adapters too. With thousands of adapters on disk, only the active ones should take GPU memory, and they compete with the KV cache for the same bytes.
 
-## 9. Autoscaling and cold starts
+[![Terminal output of lora.py. A Llama 3.1 8B adapter takes 40, 80 or 320 MiB at rank 8, 16 or 64, against 1.61 TB for 100 full copies. Then come measured decode step times on Qwen2.5-0.5B for the base model, one shared adapter, 32 gathered adapters and 32 adapters in a loop. The last line is the correctness check.](/img/serving/lora-run.png)](/img/serving/lora-run.png)
 
-Section 5 showed that idle GPUs make every token more expensive. The usual answer is autoscaling: run fewer replicas at night and more at the peak. For LLMs it has two catches: a new replica takes a long time to become useful, and the usual signal for scaling does not work.
+On the first layer, the gathered result matches a separate merged copy for each request within $$1.8 \times 10^{-5}$$, which is float32 rounding.
 
-> [!DEFINITION] Cold start and warm pool
-> A **cold start** is everything a new replica must do before it can serve its first request: start, load software, load weights, warm up. A **warm pool** is a set of replicas that have already done all that and wait without traffic. With one, adding capacity takes seconds instead of minutes.
+</details>
 
-### How long does a cold start take?
+## Autoscaling and cold starts
 
-A new replica must start a process, import its libraries, read the weights and copy them to the GPU. Then a first forward pass sets up the kernels. I timed each phase for Qwen2.5-0.5B on the M5 Pro, five times, each in a fresh Python process. A model file read a second time comes from memory, not disk. So I measured the SSD's read speed separately, on a freshly written 2 GiB file with the operating system's cache turned off (macOS `F_NOCACHE`).
+Idle GPUs make every token more expensive. So run fewer replicas at night and more at the peak. For LLMs that has two catches: a new replica needs a long time before it is useful, and the usual signal does not work.
 
-[![Terminal output of coldstart.py. First comes the SSD read speed on a fresh 2 GiB file. Five cold-start trials follow, with a time for each phase: import, read and build, copy to the GPU, first pass, second pass. The last table gives the time to move the weights of four models from the SSD and over a network.](/img/serving/coldstart-run.png)](/img/serving/coldstart-run.png)
+### How long a cold start takes
 
-{{FIG:coldstart|Measured: phases of a cold start on the M5 Pro for a 0.5B model (median of five fresh processes). For a small model, starting the software costs more than moving the weights.}}
+A **cold start** is everything a new replica must do before its first answer. It starts a process, imports libraries, reads the weights, copies them to the GPU and warms up.
 
-The whole start took **13.9 seconds** (median of five) for a model whose weights are under 1 GB. Importing PyTorch and Transformers took 5.8 s, reading the file and building the model 4.5 s, and copying it to the GPU 2.3 s. The first forward pass took 0.24 s, against 28 ms for the second. Other work was running at the time, which inflates the CPU-bound phases. Still, for a small model, importing the software is the largest single phase. The SSD itself delivered 4.4 GB/s, so reading the 0.99 GB file from a cold disk would take about 0.2 s of those 4.5.
+{{FIG:coldstart|Measured: phases of a cold start on the M5 Pro for a 0.5B model, five fresh processes. Each phase is its own median, so the phases add up to a little less than the 13.9 s of the median run. For a small model, starting the software is the largest part.}}
 
-For a big model the balance flips. Moving the weights alone, at the measured SSD speed or at typical network speeds (the network speeds are assumptions, labelled as such in the output):
+It took **13.9 seconds** for a model with less than 1 GB of weights, and the largest part was importing the software. For a large model the weights take over:
 
-| Model and format | Weights | From local SSD (4.4 GB/s, measured) | 10 Gbit/s network | 100 Gbit/s network |
+$$
+t_{\text{weights}} = \frac{\text{bytes of the weights}}{\text{read speed}}, \qquad \text{for 70B in BF16:}\ \frac{141\ \text{GB}}{1.25\ \text{GB/s}} = 113\ \text{s}
+$$
+
+| Model and format | Weights | Local SSD (4.4 GB/s, measured) | 10 Gbit/s network | 100 Gbit/s network |
 |---|---:|---:|---:|---:|
 | Qwen2.5-0.5B, BF16 | 0.99 GB | 0.2 s | 0.8 s | 0.1 s |
 | Llama 3.1 8B, BF16 | 16.1 GB | 3.6 s | 12.8 s | 1.3 s |
 | Llama 3.1 8B, FP8 | 8.0 GB | 1.8 s | 6.4 s | 0.6 s |
 | Llama 3.1 70B, BF16 | 141 GB | 31.7 s | 112.8 s | 11.3 s |
 
-On top of that come container start, engine initialisation, and memory profiling and kernel compilation in engines like vLLM. Minutes are common for large models pulled over a network. During all that time the replica costs money and serves nothing.
+The network speeds are assumptions, and 10 Gbit/s is 1.25 GB/s. Container start, memory profiling and compilation come on top. Until the end, the replica costs money and serves nobody.
 
-### What to scale on
+### What to watch
 
-The obvious signal, GPU utilisation, is the wrong one. Section 3 found the simulated GPU busy 97% of the time at 1 request per second, an eighth of its saturation rate. A batching engine is always decoding whoever is in the batch. Scale on signals that measure **demand against capacity** instead:
+GPU utilisation is the wrong signal. The simulated engine was busy 97% of the time at an eighth of its maximum load. Scale on signals that compare demand with capacity:
 
-- requests waiting (`vllm:num_requests_waiting`, `sglang:num_queue_reqs`), or requests in flight per replica (waiting plus `vllm:num_requests_running`);
-- KV cache usage (`vllm:kv_cache_usage_perc`, `sglang:token_usage`), which rises before the queue does;
-- the SLO itself: TTFT and TPOT percentiles over the last minutes.
+- requests waiting, or requests in progress per replica;
+- KV cache usage, which rises before the queue does;
+- the SLO itself: TTFT and TPOT percentiles of the last minutes.
 
-[![vLLM documentation, metrics table. The gauge vllm:kv_cache_usage_perc is the KV-cache usage, where 1 means 100 percent. Running stats on LoRA requests are in vllm:lora_requests_info. The gauges vllm:num_requests_running and vllm:num_requests_waiting count the requests in execution batches and the requests that wait.](/img/serving/doc-vllm-gauges.png)](/img/serving/doc-vllm-gauges.png)
+A common rule is **target tracking**: choose how many requests each replica should hold, and ask for as many replicas as that needs.
 
-### Simulated: a traffic jump, three cold-start times, two signals
+$$
+N_{\text{replicas}} = \min\!\left(N_{\max},\ \left\lceil \frac{\text{requests in progress}}{\text{target per replica}} \right\rceil\right)
+$$
 
-`autoscale.py` starts with 2 M5 Pro-calibrated replicas at 6 requests per second (3 each: comfortable, since Section 3's engine met the SLO at 4). At $$t = 120$$ s the traffic quadruples to 24 per second, which needs about 6 replicas. Every 10 seconds an autoscaler looks at the replicas that are serving and decides:
+"In progress" counts the running and the waiting requests, and $$N_{\max}$$ is the most you allow.
 
-- **scale on load**: target tracking on requests in flight, wanting $$\lceil \text{in flight} / 20 \rceil$$ replicas, at most 8, with cold starts of 180, 60 or 20 seconds. The target of 20 is about the batch at which Section 3's engine still met the SLO;
-- **scale on GPU busy**: add a replica whenever the serving replicas were busy more than 90% of the last interval, with a 20-second cold start.
+### A traffic jump, simulated
+
+Two replicas serve 6 requests per second. At 120 s the traffic jumps to 24, which needs about 6 replicas. Every 10 seconds the autoscaler applies the rule with a target of 20 requests per replica and a maximum of 8 replicas. A batch of 20 is about where the engine still met its SLO.
+
+{{FIG:autoscale|Simulated: TTFT p99 per 20-second window (top) and serving replicas (bottom) after the traffic quadruples at 120 s. With a 180-second cold start most new replicas arrive at 310 s. Until then users wait as if nothing had been done.}}
+
+**The cold start is the reaction time of your autoscaler.** After the jump, the p99 TTFT was 0.4 s with a 20-second cold start, 1.2 s with 60 seconds and 35.3 s with 180. You can estimate the damage before it happens. It is the [growth beyond full load](#a-batching-engine-fills-its-seats-first) from above, now with $$n$$ replicas:
+
+$$
+L(t) \approx L(0) + (\lambda - n \mu)\,t
+$$
+
+Here $$\lambda = 24$$, $$n = 2$$, one replica finishes about $$\mu = 8.4$$ per second, and $$t$$ is the time since the jump. At the jump, $$L(0) = 29$$ requests were in progress. After 170 seconds that gives 29 + (24 − 16.8) × 170 = 1,253 requests. The simulation had 1,151 at that moment: 506 in a batch and 645 still waiting for a seat.
+
+**GPU busy is not a load signal.** A second autoscaler added a replica whenever the GPUs were more than 90% busy. It went to 8 replicas on steady traffic, with no jump at all, and paid for 4,290 replica-seconds, with the cold starts. The first one paid for 1,690 there.
+
+**A backlog makes the rule overshoot.** Ten seconds after the jump, 196 requests were in progress, so the rule asked for ⌈196 ÷ 20⌉ = 10 replicas. The limit of 8 stopped it, but the new traffic needs only about 6. Real autoscalers therefore wait for a signal to be stable, and scale down slowly.
+
+In practice, keep the weights on a local disk or in host memory, and keep a few **warm** replicas ready. Plan the base capacity for the jump that you cannot react to in time.
+
+<details>
+<summary>Research notes: the output of the cold-start and autoscaling runs</summary>
+
+[![Terminal output of coldstart.py. First comes the SSD read speed on a fresh 2 GiB file. Five cold-start trials follow, with a time for each phase: import, read and build, copy to the GPU, first pass, second pass. The last table gives the time to move the weights of four models from the SSD and over a network.](/img/serving/coldstart-run.png)](/img/serving/coldstart-run.png)
+
+A model file read a second time comes from memory, not from disk. So the SSD speed was measured separately, on a fresh 2 GiB file with the cache of the operating system turned off. Other work ran at the time, which makes the import and build phases longer. The first forward pass took 0.24 s, and the second 28 ms.
 
 [![Terminal output of autoscale.py. For each policy it lists the replicas, when they became ready, TTFT p50 and p99 after the jump, and replica-seconds. The policies are no scaling, load-based scaling with 180, 60 and 20 second cold starts, and busy-based scaling. Under steady traffic, load-based scaling ends with 3 replicas and busy-based scaling with 8.](/img/serving/autoscale-run.png)](/img/serving/autoscale-run.png)
 
-{{FIG:autoscale|Simulated: TTFT p99 per 20-second window (top) and serving replicas (bottom) after the traffic quadruples at 120 s. With a 180-second cold start most of the extra replicas arrive at 310 s; until then users wait as if nothing had been done.}}
+[![vLLM documentation, metrics table. The gauge vllm:kv_cache_usage_perc is the KV-cache usage, where 1 means 100 percent. Running stats on LoRA requests are in vllm:lora_requests_info. The gauges vllm:num_requests_running and vllm:num_requests_waiting count the requests in execution batches and the requests that wait.](/img/serving/doc-vllm-gauges.png)](/img/serving/doc-vllm-gauges.png)
 
-What it shows:
+Scaling down is not simulated. A replica that leaves takes its prefix cache with it.
 
-1. **The cold start is the latency of your autoscaler.** All three load-based runs asked for their last five replicas at the same moment (130 s). With a 20-second cold start those replicas served from 150 s, and p99 TTFT over everything after the jump was 0.4 s. With 60 seconds it was 1.2 s. With 180 seconds they served only from 310 s, and the p99 was 35.3 s, against 149.7 s for never scaling. Until they arrived, users saw what the never-scaling deployment showed, a TTFT p99 climbing past 30 seconds.
-2. **GPU busy is not a load signal.** The busy-based policy had its first extra replica at 30 s, long before the jump, and all 8 by 180 s. With steady traffic of 6 requests per second and no jump at all, it did exactly the same, and used 4,170 replica-seconds. Load-based scaling used 1,670 there, with one extra replica from 130 s, at a similar p99 (0.3 s against 0.2 s). The busy signal only "worked" during the jump because it had already bought everything.
-3. **A backlog makes target tracking overshoot.** Ten seconds after the jump, 196 requests were in flight on the two replicas. The load signal asked for $$\lceil 196 / 20 \rceil = 10$$ replicas, capped at 8, where the new steady rate needs about 6. Real autoscalers add stabilisation windows and scale down slowly for this reason. Scaling down (not simulated here) needs the same care, because a replica that leaves takes its prefix cache with it.
+</details>
 
-The practical consequences:
+## Summary
 
-- keep cold starts short, with weights on local NVMe or in host memory, images pre-pulled, and a **warm pool**;
-- scale on queue and KV signals rather than utilisation;
-- plan the base capacity for the jump you cannot react to in time.
+| Question | Answer | Where the number comes from |
+|---|---|---|
+| What is "fast"? | TTFT, ITL, TPOT and E2E, each as p50 and p99, against a promise (the SLO) | Definitions; metric names from the source code |
+| Why does latency explode? | The time in the system grows as $$1/(1-\rho)$$: 10 times the job at 90% utilisation | M/M/1 formula, checked by simulation |
+| What limits a batching engine? | First the streams slow down, then the batch is full and the queue grows | Simulated: 4 requests/s with 99% on time, 8.4 at most |
+| How many H100s for an 8B model? | At 100 requests/s: 6 in BF16, 3 in FP8, planned at 70% of the limit and with one spare | Published specs and a roofline simulation, a best case |
+| Why is output more expensive? | A generated token cost 5.2 times a prompt token | Roofline simulation; the price per hour is an assumption |
+| What breaks? | Retries without cancelling, a small KV cache, long prompts, noisy neighbours | Simulated; each has a metric and an alert |
+| How do you test it? | Open loop, realistic lengths, percentiles and goodput | A closed loop hid a 6-second stall, simulated |
+| Is quantization free? | 8-bit weights nearly (+0.03 to +0.12 perplexity); 4 bits need groups and care | Measured on Qwen2.5-0.5B |
+| How should a router choose? | The warm replica while loads are balanced, the least busy one when not | Simulated with SGLang's rule |
+| Can one model serve many fine-tunes? | Yes, 80 MiB per rank-16 adapter for an 8B model | Arithmetic, and a measured batch of 32 adapters |
+| What should an autoscaler watch? | Queue, requests in progress and KV use, not GPU busy | Simulated; the cold start sets the reaction time |
 
-## 10. What breaks in production
+## Try it yourself
 
-Most incidents in LLM serving are not about the model. They are about queues, memory and clients, and they follow a few recognisable patterns. Each one below was reproduced in the simulator (`failures.py`, M5 Pro-calibrated engine), so you can see its signature before you meet it.
-
-[![Terminal output of failures.py sections 1 and 2. Section 1 is the retry storm after a 10-second freeze, with four client and server behaviours. Section 2 has a small KV cache and 2 to 6 requests per second. It lists preemptions, recomputed tokens, and the tails of TPOT, ITL and end-to-end latency.](/img/serving/failures_a-run.png)](/img/serving/failures_a-run.png)
-
-### Retry storms: a short hiccup that never ends
-
-Clients have timeouts, and when a request times out, many clients retry. Picture a healthy server that keeps up comfortably with 13 requests per second of short answers. Its clients time out after 10 seconds and retry up to 3 times. At $$t = 60$$ s the engine freezes for 10 seconds. Four combinations of client and server behaviour:
-
-{{FIG:retry|Simulated: the share of users answered within 10 seconds, by arrival time, after a 10-second freeze at 60 s. Immediate retries against a server that keeps working on abandoned requests never recover; with cancellation, nobody is lost.}}
-
-- **No retries, no cancellation**: requests that arrived just before and during the freeze time out (95.8% success overall). The server still finishes them, and generates 5,707 tokens for users who had already left. It recovers for new arrivals 10 seconds after the freeze ended.
-- **Immediate retries, no cancellation**: each timed-out request comes back as a new one, while the server keeps working on the old one. The extra load keeps the queue long, so more requests time out, so more retries arrive. The server never recovers: 13,413 attempts for 3,900 requests, **18.7% success** over the run, and 425,460 tokens generated for nobody. The freeze lasted 10 seconds. The outage lasted until the traffic stopped.
-- **Immediate retries, with cancellation**: the server drops a request as soon as its client gives up (the engine's `cancel_on_timeout`). Only 17 retries were needed, and **100%** of users got an answer within the timeout on some attempt.
-- **Backoff and jitter, with cancellation**: the same result here, 100%.
-
-> [!DEFINITION] Metastable failure
-> A failure that outlives its cause. A brief trigger, such as a stall or a spike, pushes the system into an overloaded state. That state then keeps itself going, for example through retries, after the trigger is gone.
-
-{{SK:s6_retry|In short: a retry storm feeds itself. The freeze is over, but each retry makes the queue longer, and the long queue causes the next retry. Cancelling abandoned work cuts the loop.}}
-
-The defences are standard, but they matter more for LLM servers, where each abandoned request may hold memory and generate hundreds of tokens:
-
-1. **Cancel abandoned work.** When the client disconnects or the deadline passes, abort the request in the engine and free its KV cache. Both engines abort a request whose HTTP client has disconnected. vLLM wraps its API handlers with `with_cancellation`. SGLang's `tokenizer_manager.py` checks `request.is_disconnected()` and calls `abort_request`. This helps only if the client's timeout really closes the connection, and every proxy on the way closes its upstream connection too.
-2. **Retry with exponential backoff and jitter, and a retry budget.** In this run cancellation alone was enough, because retries were few. When many clients time out at the same moment, spreading their retries out keeps them from arriving as a second wave.
-3. **Shed load early.** A request rejected at once with "try later" costs nothing. One that is accepted and then abandoned costs its whole prefill and part of its decode.
-
-### Preemption storms: when the KV cache is too small
-
-When running requests need more KV cache than exists, vLLM evicts the most recently admitted one and recomputes it later ([Part 3](llm-inference-3-vllm.md)); SGLang calls it retraction. A little preemption is harmless. A lot of it is work done twice, and long pauses in the victims' streams. I gave the simulated engine a deliberately small KV cache (100,000 tokens) and longer answers (median 256 tokens):
-
-{{FIG:preempt|Simulated with a small KV cache: preemptions and the longest pause inside a streamed answer, against the request rate. Nothing up to 3 requests per second, then about a thousand preemptions.}}
-
-Up to 3 requests per second there were no preemptions, and no stream ever paused for more than 185 ms. At 4 per second there were 962 preemptions and 1.1 million tokens computed a second time, and one stream stopped for 5.9 seconds. At 5 and 6 per second the pattern holds (1,118 and 1,152 preemptions). Like the queueing cliff in Section 3, this one is a switch, not a slope.
-
-What to do:
-
-- Watch `vllm:num_preemptions` (or `sglang:num_retracted_requests_total`), and alert on its rate, not its existence.
-- Give the KV cache more room: an FP8 KV cache (Section 6), a lower `--max-num-seqs`, fewer LoRA slots, or more replicas.
-- Keep `--max-model-len` no longer than you need, since one maximum-length request can take a large share of the cache.
-
-### Long prompts and head-of-line blocking
-
-One user pastes a 16,000-token document while others are chatting. Without chunked prefill, the engine processes that prompt in one step, and every other stream stops while it does. With chunked prefill ([Part 3](llm-inference-3-vllm.md); Sarathi-Serve below), the prompt is cut into pieces that share each step with everyone's decode.
-
-[![Terminal output of failures.py sections 3 and 4. With chunked prefill the longest pause in other streams is 338 ms, against 1,865 ms without. While tenant B bursts, tenant A's TTFT p50 rises from 66 to 6,798 ms. Its p99 rises from 320 to 16,842 ms.](/img/serving/failures_b-run.png)](/img/serving/failures_b-run.png)
-
-In the simulation, chats arrive at 4 requests per second, and a 16,000-token prompt arrives at $$t = 60$$ s. Without chunking the other streams stopped for **1.9 seconds**. With a 2,048-token budget the longest pause was **338 ms**. The long prompt itself waited a little longer for its first token (2.1 s against 1.9 s), which is the price of fairness.
-
-> [!PAPER] Agrawal et al., Sarathi-Serve · Figure 7 · page 6
-> [![Figure 7 of Sarathi-Serve: timelines of four schedulers as requests C and D enter while A and B are decoding. vLLM runs the prefills of C and D first, stalling the decodes of A and B; Orca mixes them into one long iteration, also stalling them; FasterTransformer finishes A and B's decodes before starting C and D, stalling the prefills; Sarathi-Serve splits the prefills into chunks that share iterations with decodes, with no stalls](/img/serving/paper-sarathi-stall.png)](/img/serving/paper-sarathi-stall.png)
->
-> **Context:** the problem Sarathi-Serve calls a **generation stall**: a decode step of a running request delayed by someone else's prefill.
->
-> **What it says:** schedulers that prioritise prefill (the vLLM of early 2024, Orca) stall running streams; schedulers that prioritise decode stall new requests. Chunked prefill with a token budget avoids both.
->
-> **Why it matters:** this is what our 1.9-second pause was. Today chunked prefill is on by default in vLLM's V1 engine, and the token budget (`--max-num-batched-tokens`) sets the trade: a smaller budget means shorter pauses for streams and slower first tokens for long prompts.
->
-> [Read Section 3 of the paper](https://arxiv.org/pdf/2403.02310#page=6)
-
-### Noisy neighbours
-
-Shared servers serve several tenants. In the simulation, tenant A sends ordinary chats at 4 requests per second. At $$t = 60$$ s tenant B sends 40 prompts of 6,000 tokens within 10 seconds. The order is the default, first come, first served.
-
-For the next 30 seconds, tenant A's TTFT had a p50 of **6.8 seconds** instead of 66 ms. Its p99 was **16.8 seconds** instead of 320 ms. Nothing was wrong with A's requests. They were simply queued behind B's.
-
-The defences:
-
-- per-tenant rate limits at the gateway;
-- per-tenant queues or priorities (vLLM has `--scheduling-policy priority`, SGLang has `--enable-priority-scheduling`);
-- separate replicas for very large tenants;
-- admission limits on prompt length.
-
-### The dashboard and the alerts
-
-Every pattern above has a metric. The names below were read in the source code of each engine (vLLM `vllm/v1/metrics/loggers.py`, SGLang `python/sglang/srt/observability/metrics_collector.py`).
-
-| Watch | vLLM | SGLang | Alert when |
-|---|---|---|---|
-| First-token latency | `vllm:time_to_first_token_seconds` | `sglang:time_to_first_token_seconds` | p99 above the SLO for several minutes |
-| Streaming smoothness | `vllm:inter_token_latency_seconds` | `sglang:inter_token_latency_seconds` | p99 above the TPOT SLO |
-| Whole request | `vllm:e2e_request_latency_seconds` | `sglang:e2e_request_latency_seconds` | p99 drifting up |
-| Queue | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | above zero and growing (scale out) |
-| Batch | `vllm:num_requests_running` | `sglang:num_running_reqs` | near `--max-num-seqs` |
-| KV memory | `vllm:kv_cache_usage_perc` | `sglang:token_usage` | above about 90% for long periods |
-| Preemption | `vllm:num_preemptions` | `sglang:num_retracted_requests_total` | rate rising |
-| Prefix cache | `vllm:prefix_cache_hits` / `vllm:prefix_cache_queries` | `sglang:cache_hit_rate` | hit rate dropping after a deploy |
-| Time in queue | `vllm:request_queue_time_seconds` | | grows while running stays flat |
-
-Add the outside view: request errors and timeouts at the gateway, client-side TTFT, retries per request, and GPU memory and temperature. Then alert on symptoms users feel (TTFT, errors, timeouts), and use the rest to explain them.
-
-## 11. Try it yourself
-
-All the code is in [`code/serving/`](https://github.com/ishwar6/ishwar-books/tree/main/code/serving) of this site's repository. The simulations need only Python's standard library; the measurements need PyTorch and a GPU (or patience on a CPU).
+All the code is in [`code/serving/`](https://github.com/ishwar6/ishwar-books/tree/main/code/serving) of this site's repository. The simulations need only Python's standard library. The measurements need PyTorch and a GPU.
 
 ```bash
-python3 code/serving/walkthrough.py        # the small worked examples
 python3 code/serving/queueing.py           # M/M/1, M/D/1, the engine under load, benchmarking traps
-python3 code/serving/capacity.py           # the H100 capacity plan and cost per token
-python3 code/serving/route.py              # seven routing policies
-python3 code/serving/autoscale.py          # cold starts and scaling signals
+python3 code/serving/capacity_read.py      # the H100 capacity plan and cost per token
 python3 code/serving/failures.py           # retry storms, preemption, long prompts, noisy neighbours
+python3 code/serving/route_fallback.py     # seven routing policies
+python3 code/serving/autoscale.py          # cold starts and scaling signals
+python3 code/serving/walkthrough.py        # the small worked examples
 python3 code/serving/measure.py            # needs torch: step costs for your own GPU (then rerun the above)
 python3 code/serving/quant.py              # needs torch: quantization quality on WikiText-2
 ```
 
-`measure.py` writes the cost model that the M5 Pro-calibrated simulations use. Run it on your own GPU, and the queueing, routing and failure experiments recalibrate to your hardware. To check the simulator against a real engine, start vLLM or SGLang with the model you serve. Then run `vllm bench serve` with `--request-rate` swept from low to past saturation, `--percentile-metrics ttft,tpot,itl,e2el`, and `--goodput` set to your SLO. The shape of Section 3's curves should appear. The numbers will be yours.
-
-## The whole part, on one page
-
-| Question | Answer | Where the number comes from |
-|---|---|---|
-| What is "fast"? | TTFT for responsiveness, ITL and TPOT for streaming, E2E for whole answers, each as p50 and p99 | Definitions; vLLM and SGLang metric names from source |
-| What should a benchmark report? | Latency percentiles at open-loop rates up to and past saturation, and goodput against the SLO | A closed loop hid a 6-second stall at p99 (1.71 s against 1.81 s with no stall), simulated |
-| Why does latency explode? | Waiting grows as $$1/(1-\rho)$$: 10x the service time at 90% utilisation | M/M/1 formula, checked by simulation; DistServe's M/D/1 matched within 2% |
-| What limits a batching engine? | TPOT rises with the batch; past saturation the queue grows without bound and goodput falls to zero | Simulated with costs fitted to measured steps: about 4 requests/s with 99% inside the SLO, saturation at 8.4 |
-| How many H100s for an 8B model? | Memory, compute and SLO each give a bound; at 100 requests/s: 6 GPUs in BF16, 3 in FP8 (with 70% headroom and a spare) | Published specs and a roofline simulation; upper bounds, to be replaced by a benchmark |
-| Why is output pricier than input? | A generated token cost 4.8x a prompt token at the operating point | Roofline simulation; prices per hour are assumptions |
-| Is quantization free? | 8-bit weights nearly (+0.03 to +0.12 perplexity); INT4 needs groups and AWQ-style scales (+2.1); activations need per-token scales | Measured on Qwen2.5-0.5B, WikiText-2 |
-| How should a router choose? | Prefer the warm replica while loads are balanced, the least loaded when not | Simulated with SGLang's rule: 57% to 74% hits with a tuned threshold, without the hashing tail |
-| Can one base model serve many fine-tunes? | Yes: 80 MiB per rank-16 adapter for an 8B model; batched kernels keep mixed batches fast | Arithmetic; measured gather-and-batch against a loop on the M5 Pro |
-| What should autoscaling watch? | Queue, in-flight requests and KV use, not GPU busy; cold starts set the reaction time | Measured load phases; simulated scaling |
-| What breaks? | Retries without cancellation, preemption storms, unchunked long prompts, noisy tenants | Simulated; each has a metric and an alert |
-
-## Next: beyond one GPU
-
-Everything here assumed that one model fits on one GPU and that each GPU does both prefill and decode. Neither holds for long. A 70B model in BF16 needs 141 GB for its weights, more than one H100 holds, so it must be split across GPUs.
-
-Section 1 already showed the other limit: when prefill and decode share a GPU, each one's SLO limits the other. DistServe, Splitwise and Mooncake run the two phases on separate machines and move the KV cache between them. [Part 7](llm-inference-7-beyond-one-gpu.md) covers both: how a model is split across GPUs, and how disaggregated prefill and decode work in practice.
+`measure.py` writes the cost model of the simulations, so run it first to see your own hardware. To compare with a real engine, start vLLM or SGLang and run `vllm bench serve` at rising request rates. You should see the same shapes with your own numbers.
 
 <details>
 <summary>Research notes: what the simulator leaves out</summary>
 
-- **Costs.** The M5 Pro cost model is a four-term linear fit (median error 9%, worst 46%). Mixed steps (prefill and decode together) are assumed to cost the sum of their parts; the measurements timed decode and prefill separately. The H100 model is a pure roofline with no overheads, so it overstates capacity.
-- **Memory.** One pool of KV tokens per engine, no block rounding, no fragmentation. The prefix cache in `route.py` is a separate pool of whole prefixes with LRU eviction. Real engines share one pool between running requests and cached prefixes (Part 5).
-- **Scheduling.** First-come, first-served with a token budget and newest-first preemption, as in vLLM's default. No priorities, no fairness between tenants, no speculative decoding, no CUDA-graph effects.
-- **Clients.** Requests carry exact lengths; real outputs end at the model's end-of-text token. Client timeouts in `failures.py` cancel the request in the engine instantly when cancellation is on.
-- **What would change the conclusions:** none of these simplifications creates the cliffs in Sections 3 and 10. They come from queueing ($$1/(1-\rho)$$) and from finite memory. The exact rates at which they happen are specific to the M5 Pro, this model and these traffic shapes.
+- **Costs.** The M5 Pro model is a four-term fit. A step with prefill and decode together is assumed to cost the sum of its parts, which were measured separately. The H100 model is a pure roofline, so it overstates capacity.
+- **Memory.** One pool of KV tokens per engine, without block rounding. The prefix cache in `route_fallback.py` is a separate pool. Real engines share one pool between running requests and cached prefixes.
+- **Scheduling.** First come, first served, with a token budget and newest-first preemption, as in vLLM's default. No priorities and no speculative decoding.
+- **Clients.** Requests have exact lengths, and cancelling is instant.
+- **What would change the conclusions:** none of this creates the cliffs. They come from queueing and from limited memory. The rates at which they happen belong to this machine, this model and this traffic.
 
 </details>
+
+## Next: beyond one GPU
+
+Everything here assumed that one model fits on one GPU, and that each GPU does both prefill and decode. A 70B model in BF16 needs 141 GB for its weights, more than one H100 holds. And DistServe's figure showed what each phase loses when they share a GPU. [Part 7](llm-inference-7-beyond-one-gpu.md) covers both: how to cut a model across GPUs, and when to split reading from writing.
 
 ## References
 
@@ -1007,25 +1171,22 @@ Section 1 already showed the other limit: when prefill and decode share a GPU, e
 
 1. Y. Zhong et al. [*DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*](https://arxiv.org/abs/2401.09670). OSDI 2024.
 2. A. Agrawal et al. [*Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve*](https://arxiv.org/abs/2403.02310). OSDI 2024.
-3. W. Kwon et al. [*Efficient Memory Management for Large Language Model Serving with PagedAttention*](https://arxiv.org/abs/2309.06180). SOSP 2023.
-4. E. Frantar et al. [*GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers*](https://arxiv.org/abs/2210.17323). ICLR 2023.
-5. J. Lin et al. [*AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration*](https://arxiv.org/abs/2306.00978). MLSys 2024.
-6. G. Xiao et al. [*SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models*](https://arxiv.org/abs/2211.10438). ICML 2023.
-7. P. Micikevicius et al. [*FP8 Formats for Deep Learning*](https://arxiv.org/abs/2209.05433). 2022.
-8. E. Hu et al. [*LoRA: Low-Rank Adaptation of Large Language Models*](https://arxiv.org/abs/2106.09685). ICLR 2022.
-9. Y. Sheng et al. [*S-LoRA: Serving Thousands of Concurrent LoRA Adapters*](https://arxiv.org/abs/2311.03285). MLSys 2024.
-10. L. Chen et al. [*Punica: Multi-Tenant LoRA Serving*](https://arxiv.org/abs/2310.18547). MLSys 2024.
-11. L. Zheng et al. [*SGLang: Efficient Execution of Structured Language Model Programs*](https://arxiv.org/abs/2312.07104). NeurIPS 2024.
-12. P. Patel et al. [*Splitwise: Efficient Generative LLM Inference Using Phase Splitting*](https://arxiv.org/abs/2311.18677). ISCA 2024.
-13. R. Qin et al. [*Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving*](https://arxiv.org/abs/2407.00079). FAST 2025.
-14. J. D. C. Little. *A Proof for the Queuing Formula: L = λW*. Operations Research 9(3), 1961.
+3. E. Frantar et al. [*GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers*](https://arxiv.org/abs/2210.17323). ICLR 2023.
+4. J. Lin et al. [*AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration*](https://arxiv.org/abs/2306.00978). MLSys 2024.
+5. G. Xiao et al. [*SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models*](https://arxiv.org/abs/2211.10438). ICML 2023.
+6. P. Micikevicius et al. [*FP8 Formats for Deep Learning*](https://arxiv.org/abs/2209.05433). 2022.
+7. E. Hu et al. [*LoRA: Low-Rank Adaptation of Large Language Models*](https://arxiv.org/abs/2106.09685). ICLR 2022.
+8. Y. Sheng et al. [*S-LoRA: Serving Thousands of Concurrent LoRA Adapters*](https://arxiv.org/abs/2311.03285). MLSys 2024.
+9. L. Chen et al. [*Punica: Multi-Tenant LoRA Serving*](https://arxiv.org/abs/2310.18547). MLSys 2024.
+10. J. D. C. Little. *A Proof for the Queuing Formula: L = λW*. Operations Research 9(3), 1961.
+11. N. Bronson et al. [*Metastable Failures in Distributed Systems*](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf). HotOS 2021.
 
 **Documentation and source**
 
-15. vLLM. [Metrics](https://docs.vllm.ai/en/latest/usage/metrics/), [Metrics design](https://docs.vllm.ai/en/latest/design/metrics/), [`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/), [LoRA adapters](https://docs.vllm.ai/en/latest/features/lora/), [Quantization](https://docs.vllm.ai/en/latest/features/quantization/), [Quantized KV cache](https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/), [Optimization and tuning](https://docs.vllm.ai/en/latest/configuration/optimization/).
-16. vLLM source at [`187a0eb`](https://github.com/vllm-project/vllm/tree/187a0eb98aa42341d703f83421d693fa7585581b): [metric definitions](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/v1/metrics/loggers.py), [cache config](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/config/cache.py), [LoRA config](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/config/lora.py), [engine defaults](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/engine/arg_utils.py), [benchmark options](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/benchmarks/serve.py).
-17. SGLang. [Production metrics](https://docs.sglang.io/docs/references/production_metrics), [SGLang Model Gateway](https://docs.sglang.io/docs/advanced_features/sgl_model_gateway). Source at [`f9cee8d`](https://github.com/sgl-project/sglang/tree/f9cee8d2b2d96a626db1968ba81e4d72bb31794a): [metrics collector](https://github.com/sgl-project/sglang/blob/f9cee8d2b2d96a626db1968ba81e4d72bb31794a/python/sglang/srt/observability/metrics_collector.py), [cache-aware policy](https://github.com/sgl-project/sglang/blob/f9cee8d2b2d96a626db1968ba81e4d72bb31794a/sgl-model-gateway/src/policies/cache_aware.rs).
-18. vLLM Production Stack, [repository](https://github.com/vllm-project/production-stack) (router options in `src/vllm_router/parsers/parser.py`). llm-d, [architecture](https://llm-d.ai/docs/architecture).
-19. G. Tene. [wrk2](https://github.com/giltene/wrk2), a constant-throughput load generator, and its notes on coordinated omission.
-20. NVIDIA. [H100 Tensor Core GPU](https://www.nvidia.com/en-us/data-center/h100/) (80 GB, 3.35 TB/s, 989 dense BF16 TFLOP/s). Meta. [Llama 3.1 8B model card](https://huggingface.co/meta-llama/Llama-3.1-8B) (configuration: 32 layers, hidden size 4,096, 8 KV heads).
-21. Dataset: S. Merity et al. [WikiText-2](https://huggingface.co/datasets/Salesforce/wikitext) (test split, raw).
+12. vLLM. [Metrics](https://docs.vllm.ai/en/latest/usage/metrics/), [Metrics design](https://docs.vllm.ai/en/latest/design/metrics/), [`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/), [LoRA adapters](https://docs.vllm.ai/en/latest/features/lora/), [Quantization](https://docs.vllm.ai/en/latest/features/quantization/), [Quantized KV cache](https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/), [Optimization and tuning](https://docs.vllm.ai/en/latest/configuration/optimization/).
+13. vLLM source at [`187a0eb`](https://github.com/vllm-project/vllm/tree/187a0eb98aa42341d703f83421d693fa7585581b): [metric definitions](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/v1/metrics/loggers.py), [cache config](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/config/cache.py), [LoRA config](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/config/lora.py), [engine defaults](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/engine/arg_utils.py), [benchmark options](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/benchmarks/serve.py).
+14. SGLang. [Production metrics](https://docs.sglang.io/docs/references/production_metrics), [SGLang Model Gateway](https://docs.sglang.io/docs/advanced_features/sgl_model_gateway), [sgl-router](https://docs.sglang.io/docs/advanced_features/dp_dpa_router_guide). Source at [`f9cee8d`](https://github.com/sgl-project/sglang/tree/f9cee8d2b2d96a626db1968ba81e4d72bb31794a): [metrics collector](https://github.com/sgl-project/sglang/blob/f9cee8d2b2d96a626db1968ba81e4d72bb31794a/python/sglang/srt/observability/metrics_collector.py), [cache-aware policy](https://github.com/sgl-project/sglang/blob/f9cee8d2b2d96a626db1968ba81e4d72bb31794a/sgl-model-gateway/src/policies/cache_aware.rs).
+15. vLLM Production Stack, [repository](https://github.com/vllm-project/production-stack) (router options in `src/vllm_router/parsers/parser.py`). llm-d, [architecture](https://llm-d.ai/docs/architecture).
+16. G. Tene. [wrk2](https://github.com/giltene/wrk2), a constant-throughput load generator, and its notes on coordinated omission.
+17. NVIDIA. [H100 Tensor Core GPU](https://www.nvidia.com/en-us/data-center/h100/) (80 GB, 3.35 TB/s, 989 dense BF16 TFLOP/s). Meta. [Llama 3.1 8B model card](https://huggingface.co/meta-llama/Llama-3.1-8B) (configuration: 32 layers, hidden size 4,096, 8 KV heads).
+18. Dataset: S. Merity et al. [WikiText-2](https://huggingface.co/datasets/Salesforce/wikitext) (test split, raw).

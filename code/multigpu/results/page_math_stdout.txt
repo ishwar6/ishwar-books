@@ -1,0 +1,21 @@
+opening: stops 160, read_ms 5.315, wait_ms 1.6, data_ms 0.01019, step_ms 6.925, talking_share 0.2325, sent_per_gpu_per_stop_KiB 28
+memory_70b: per_chat_GiB 2.5, per_chat_GB 2.684, chats32_GiB 80, chats32_GB 85.9, total_GB 227, three_gpus_GB 216, four_gpus_GB 288, one_byte_GB 70.55, one_byte_plus_chat_GB 73.24
+nvidia_smi: gpu_GB 85.52, tp2_chats_at_80 2, tp2_chats 9
+limit_8B: input_table_GB 1.051, read_GB 15.01, on_1_ms 4.481, on_2_ms 2.24
+limit_70B: input_table_GB 2.101, read_GB 139, on_2_ms 20.75, on_8_ms 5.187
+limit_too_long: 8B 0.07, 70B 0.01512, 405B 0.005205
+attention_over_cache_70b: share 0.07609
+pcie: tp8_stops_winning_at_chats 130
+tp16_64_chats: direct_two_copies_ms 35.8, two_level_two_copies_ms 28.61, two_level_one_copy_ms 26.08, two_level_one_copy_tok_s 2,454, pipeline_ms 36.39
+tp16_128_chats: direct_two_copies_ms 51.42, two_level_two_copies_ms 37.03, two_level_one_copy_ms 31.98, two_level_one_copy_tok_s 4,002, pipeline_ms 39.96
+fit_405b: weights_GB 811.7, usable_GB 1,152, free_GB 340.3, chat_GB 2.114, one_copy 160, two_copies 80
+pipeline: idle_12_passes 0.2, idle_one_chat 0.75, idle_16_passes 0.1579
+queues: before 2.667, after 1.667, useful_before 0.375, useful_after 0.6
+moe_bytes: eight_trips_MB 9.978, nine_trips_MB 11.23
+overlap: prefill_ms 314.4, can_hide_ms 310.5
+overlap_NVLink: trip_ms 5.965, left_ms 0.07457, end_of_reading_plus_trip_ms 320.4
+overlap_400G: trip_ms 53.69, left_ms 0.6711, end_of_reading_plus_trip_ms 368.1
+overlap_100G: trip_ms 214.7, left_ms 2.684, end_of_reading_plus_trip_ms 529.2
+link_limit: prompts_per_s 18.63
+dsv3_prefill: ms 48.91
+interference: step_ms 11.4, prompt_ms 67.83, gap_ms 79.23, chunk_steps_ms [18.74, 19.02, 19.3, 17.92]

@@ -1,10 +1,10 @@
 {
   "kind": "CPU simulations; times from a cost model fitted to real Qwen2.5-0.5B timings on an Apple M5 Pro; not engine benchmarks",
   "cost_model": {
-    "a_ms": 11.039517452906658,
-    "b_ms_per_token": 0.03907411718047614,
-    "c_ms_per_pair": 3.800873951402017e-06,
-    "max_rel_error": 0.30435104097841253
+    "a_ms": 11.039517452921766,
+    "b_ms_per_token": 0.039074117180471345,
+    "c_ms_per_pair": 3.800873951398364e-06,
+    "max_rel_error": 0.30435104097783605
   },
   "kv_bytes": {
     "Qwen2.5-0.5B": {
@@ -231,9 +231,9 @@
     "fcfs": {
       "computed_tokens": 51712,
       "hit_rate": 0.23484848484848486,
-      "total_ms": 2629.684921441411,
-      "mean_ttft_ms": 1365.8629785644127,
-      "max_ttft_ms": 2629.684921441411,
+      "total_ms": 2629.684921441405,
+      "mean_ttft_ms": 1365.862978564407,
+      "max_ttft_ms": 2629.684921441405,
       "timeline": [
         {
           "req": 0,
@@ -464,16 +464,16 @@
     "random": {
       "computed_tokens": 27136,
       "hit_rate": 0.5984848484848485,
-      "total_ms": 1549.8342614800713,
-      "mean_ttft_ms": 840.7012318254016,
-      "max_ttft_ms": 1549.8342614800713
+      "total_ms": 1549.8342614802948,
+      "mean_ttft_ms": 840.7012318255082,
+      "max_ttft_ms": 1549.8342614802948
     },
     "lpm": {
       "computed_tokens": 8704,
       "hit_rate": 0.8712121212121212,
-      "total_ms": 739.9462665090662,
-      "mean_ttft_ms": 420.99365109823987,
-      "max_ttft_ms": 739.9462665090662,
+      "total_ms": 739.9462665094633,
+      "mean_ttft_ms": 420.9936510984367,
+      "max_ttft_ms": 739.9462665094633,
       "timeline": [
         {
           "req": 0,
@@ -704,17 +704,19 @@
   },
   "starvation": {
     "fcfs": {
-      "d_wait_ms": 186.67040181360068,
-      "a_mean_ms": 298.86497239044195,
-      "a_max_ms": 422.3056995070642,
-      "total_ms": 1012.3056995070642,
+      "computed_tokens": 7488,
+      "d_wait_ms": 186.67040181362592,
+      "a_mean_ms": 298.8649723908611,
+      "a_max_ms": 422.30569950790584,
+      "total_ms": 1012.3056995079058,
       "d_start_ms": 130.13
     },
     "lpm": {
-      "d_wait_ms": 987.3056995070642,
-      "a_mean_ms": 221.404917827013,
-      "a_max_ms": 340.7687999666126,
-      "total_ms": 1012.3056995070642,
+      "computed_tokens": 7488,
+      "d_wait_ms": 987.3056995079057,
+      "a_mean_ms": 221.40491782743223,
+      "a_max_ms": 340.76879996745436,
+      "total_ms": 1012.3056995079057,
       "d_start_ms": 930.77
     }
   },
@@ -774,5 +776,70 @@
       "free",
       "forced"
     ]
+  },
+  "worked_examples": {
+    "small_tree": {
+      "copies": 24,
+      "tree": 11,
+      "copies_KiB": 288.0,
+      "tree_KiB": 132.0
+    },
+    "five_questions_room_10": [
+      [
+        0,
+        8
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        6,
+        2
+      ]
+    ],
+    "five_questions_room_12": [
+      [
+        0,
+        8
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ]
+    ],
+    "full_hit_8_4": 4,
+    "full_hit_2048_64": 1984,
+    "mean_of_10_ms": 21.875,
+    "saved_per_request_ms": 87.25,
+    "flops_removed": [
+      1646.427373568,
+      1646.427373568
+    ],
+    "make_room_128": {
+      "whole_leaf_lost": 1536,
+      "blocks_lost": 128,
+      "blocks_kept": 1408
+    }
   }
 }

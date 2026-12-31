@@ -1,0 +1,11 @@
+Qwen2.5-0.5B, bfloat16, mps, PyTorch 2.14.1, Transformers 5.18.0, fastest of 25 runs (median in brackets)
+batch  1,   128 tokens: no cache   13.0 ms (13.9), cache    9.6 ms (10.1), 1.4 times
+batch  1,   512 tokens: no cache   25.6 ms (26.6), cache    9.3 ms (10.0), 2.8 times
+batch  1,  1024 tokens: no cache   46.6 ms (46.9), cache    9.6 ms (10.4), 4.8 times
+batch  1,  2048 tokens: no cache   93.0 ms (96.5), cache    9.9 ms (10.7), 9.4 times
+batch  1,  4096 tokens: no cache  202.3 ms (227.7), cache   11.0 ms (11.6), 18.4 times
+batch  1,  8192 tokens: no cache  486.3 ms (517.7), cache   12.2 ms (13.0), 39.9 times
+batch 16,   128 tokens: cache   10.7 ms (11.4), 1499 tokens per second together
+batch 16,  1024 tokens: cache   16.6 ms (17.3), 962 tokens per second together
+batch 16,  4096 tokens: cache   31.3 ms (32.1), 511 tokens per second together
+batch 16,  8192 tokens: cache   50.6 ms (51.7), 316 tokens per second together

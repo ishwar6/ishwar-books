@@ -1,6 +1,6 @@
 """SVG figures for Part 2 of "LLM Inference from the Ground Up" (the KV cache).
 Every figure uses the site's CSS classes only (no colours), so it follows the dark and light themes.
-The numbers drawn here come from results/p2_kv_numbers.json, the published measurements of the series,
+The numbers drawn here come from results/p2_kv_numbers.json, p2_timing.json and p2_gpu_capacity.json,
 and the vLLM paper's run in code/papers/vllm/results/part2_stdout.txt.
 Run: python p2_figs.py  ->  results/p2_figs.json"""
 import json, os
@@ -61,23 +61,6 @@ def brace(x1, x2, y, text, cls='t-tick', up=False):
 
 F = {}
 
-# ------------------------------------------------------------------ recap: one step serves a batch, each with its notes
-b = [T(20, 26, 'one decode step, four conversations in the batch', 't-title')]
-b += [B(250, 44, 260, 46, 'box-2', 10), T(380, 66, 'model weights', 't-title', 'middle'),
-      T(380, 82, 'read from memory once per step', 't-tick', 'middle')]
-for i, n in enumerate('ABCD'):
-    x = 40 + i * 180
-    b += [L(380, 92, x + 70, 138), B(x, 140, 140, 36, 'box-1', 8), T(x + 70, 163, f'conversation {n}', 't-title', 'middle'),
-          B(x + 10, 186, 120, 26, 'box-3', 6), T(x + 70, 204, f'notes on {n}\'s past', 't-tick', 'middle')]
-b += [T(20, 244, 'GPU memory', 't-note')]
-xs = 120
-for w, cls, lab in ((250, 'box-2', 'weights'), (70, 'box-3', 'A'), (110, 'box-3', 'B'), (50, 'box-3', 'C'),
-                    (90, 'box-3', 'D'), (60, 'box-ghost', 'free')):
-    b += [B(xs, 228, w, 26, cls, 4), T(xs + w / 2, 246, lab, 't-tick', 'middle')]
-    xs += w + 3
-b += [T(20, 284, 'Every conversation in the batch keeps its own notes in GPU memory, next to the weights.', 't-tick')]
-F['recap'] = svg(760, 300, 'One decode step reads the weights once for four conversations; each conversation keeps its own notes in GPU memory.', b)
-
 # ------------------------------------------------------------------ the attention lookup with tiny numbers, 3 panels
 toy = R['toy']
 K = [[0, 1], [3, 0], [1, 1]]
@@ -98,23 +81,9 @@ for i, (n, k, s, sc, wt, v) in enumerate(zip(names, K, toy['scores'], toy['scale
     b += [B(520, y, 76, 30, 'box-3', 6), T(558, y + 20, f'v = [{v[0]}, {v[1]}]', 't-tick', 'middle'),
           T(606, y + 20, f'× {wt:.3f}', 't-tick')]
 b += [T(270, 278, 'softmax: the weights sum to 1', 't-tick'),
-      L(640, 270, 640, 262, arrow=False),
       B(520, 268, 220, 36, 'box-2', 8), T(630, 291, f'answer = [{toy["out"][0]:.2f}, {toy["out"][1]:.2f}]', 't-title', 'middle'),
       T(20, 326, 'The answer is mostly the value of "cat", because its key matched the query best.', 't-tick')]
 F['lookup'] = svg(760, 340, 'A tiny attention lookup: the query is compared with three keys, the scores become weights 0.088, 0.734 and 0.178, and the answer is the weighted mix of the values.', b)
-
-# ------------------------------------------------------------------ where q, k and v come from
-b = [T(20, 24, 'one token at one layer', 't-title')]
-b += [B(30, 110, 110, 40, 'box', 8), T(85, 135, 'vector of "cat"', 't-title', 'middle')]
-for i, (m, out, cls, note) in enumerate((('W_q', 'query q', 'box-2', 'used now, then thrown away'),
-                                         ('W_k', 'key k', 'box-1', 'kept: later tokens compare with it'),
-                                         ('W_v', 'value v', 'box-3', 'kept: later tokens mix it in'))):
-    y = 50 + i * 70
-    b += [L(142, 130, 218, y + 18), B(220, y, 90, 36, 'box-ghost', 8), T(265, y + 23, f'× {m}', 't-mono', 'middle'),
-          L(312, y + 18, 368, y + 18), B(370, y, 110, 36, cls, 8), T(425, y + 23, out, 't-title', 'middle'),
-          T(496, y + 23, note, 't-tick')]
-b += [T(20, 270, 'Three fixed weight matrices turn the same token vector into three different vectors.', 't-tick')]
-F['qkv'] = svg(760, 286, 'Each token vector is multiplied by three weight matrices to give its query, key and value. The query is used once; the key and value are kept.', b)
 
 # ------------------------------------------------------------------ what is stored for one token
 b = [T(20, 24, 'what the cache keeps for ONE token of Llama 3.1 8B', 't-title')]
@@ -139,52 +108,6 @@ b += [B(310, 156, 430, 70, 'box-2', 10),
 b += [T(20, 262, 'One token leaves 512 small vectors behind: a key and a value for every head of every layer.', 't-tick')]
 F['stored'] = svg(760, 278, 'For one token, Llama 3.1 8B stores a key and a value for each of 8 heads in each of 32 layers, each 128 numbers of 2 bytes: 128 KiB.', b)
 
-# ------------------------------------------------------------------ an 80 GB H100 with Llama 3.1 8B
-scale = 680 / 80
-b = [T(20, 24, 'one 80 GB H100 serving Llama 3.1 8B, conversations at the full 128K tokens', 't-title')]
-x = 40
-for gb, cls, lab in ((16.1, 'box-2', 'weights 16.1 GB'), (17.2, 'box-3', 'conv. 1: 17.2 GB'),
-                     (17.2, 'box-3', 'conv. 2: 17.2 GB'), (17.2, 'box-3', 'conv. 3: 17.2 GB'),
-                     (80 - 16.1 - 3 * 17.2, 'box-ghost', '12.3 GB')):
-    w = gb * scale
-    b += [B(x, 50, w - 2, 44, cls, 6), T(x + w / 2, 77, lab, 't-tick', 'middle')]
-    x += w
-b += [T(40, 116, '0 GB', 't-tick'), T(720, 116, '80 GB', 't-tick', 'end'),
-      T(40, 146, 'A fourth full conversation needs 17.2 GB and does not fit in the 12.3 GB left over.', 't-tick'),
-      T(40, 166, '(The model also needs some working memory, so the real room is a little smaller.)', 't-tick')]
-F['h100mem'] = svg(760, 180, 'An 80 GB H100 holds the 16.1 GB of Llama 3.1 8B weights and only three 128K-token conversations of 17.2 GB each.', b)
-
-# ------------------------------------------------------------------ 16-bit vs 8-bit numbers
-b = [T(20, 24, 'one key of 8 numbers, stored two ways', 't-title')]
-vals = ['0.81', '-1.2', '0.05', '2.3', '-0.4', '1.1', '0.66', '-2.0']
-b += [T(20, 66, 'bfloat16', 't-note')]
-for i, v in enumerate(vals):
-    b += [B(110 + i * 66, 46, 62, 30, 'box-1', 4), T(141 + i * 66, 66, v, 't-tick', 'middle')]
-b += [T(650, 66, '16 bytes', 't-val')]
-b += [T(20, 124, 'FP8', 't-note')]
-for i, v in enumerate(vals):
-    b += [B(110 + i * 36, 104, 32, 30, 'box-3', 4)]
-b += [T(410, 124, '8 bytes: half the memory, slightly rounder numbers', 't-tick')]
-b += [T(20, 168, 'Each number keeps fewer digits. The cache halves; quality usually changes very little, but measure it.', 't-tick')]
-F['fp8'] = svg(760, 184, 'The same key stored with 2 bytes per number takes 16 bytes; with 1 byte per number (FP8) it takes 8 bytes.', b)
-
-# ------------------------------------------------------------------ what one decode step reads (H100 floor)
-h = R['h100']
-b = [T(20, 24, 'the least time one decode step can take on an H100 (3.35 TB/s), Llama 3.1 8B', 't-title')]
-sc = 60
-rows = [('short chat (cache tiny)', [(h['weights_ms'], 'box-2', f'weights {h["weights_ms"]:.1f} ms')]),
-        ('one 128K-token chat', [(h['weights_ms'], 'box-2', f'weights {h["weights_ms"]:.1f} ms'),
-                                 (h['cache_ms'], 'box-3', f'its cache {h["cache_ms"]:.1f} ms')])]
-for i, (lab, parts) in enumerate(rows):
-    y = 52 + i * 56
-    b += [T(200, y + 24, lab, 't-note', 'end')]
-    x = 214
-    for ms, cls, t in parts:
-        b += [B(x, y, ms * sc - 2, 36, cls, 6), T(x + ms * sc / 2, y + 23, t, 't-tick', 'middle')]
-        x += ms * sc
-b += [T(20, 186, 'Reading a long cache costs as much time as reading the whole model again, on every step.', 't-tick')]
-F['stepread'] = svg(760, 200, 'On an H100 a decode step must read the 16 GB of weights (4.8 ms) and, for one 128K-token chat, also its 17.2 GB cache (5.1 ms more).', b)
-
 # ------------------------------------------------------------------ answer lengths for one question
 lens = [2, 3, 3, 4, 5, 6, 15, 19, 23, 27, 28, 29, 35, 48, 73, 88, 151, 200, 200, 200]
 b = [T(20, 24, '20 answers to "What is the capital of France?" (OPT-125M, random sampling, limit 200 tokens)', 't-title')]
@@ -196,11 +119,11 @@ b += [T(60 + 200 * 3.0 + 36, 40 + 18 * 15 + 10, 'hit the limit', 't-tick'),
 F['lengths'] = svg(760, 366, 'Twenty sampled answers to one question range from 2 to 200 tokens; three hit the 200-token limit.', b)
 
 # ------------------------------------------------------------------ contiguous: address arithmetic and no room to grow
-b = [T(20, 24, 'a contiguous cache: token i sits at start + i × (bytes per token)', 't-title')]
+b = [T(20, 24, 'a contiguous cache: token i sits at start + i × step', 't-title')]
 b += row(40, 44, 'PPPPPWW', labels=['0', '1', '2', '3', '4', '5', '6'])
-b += [T(40, 96, 'request A, start address 1000', 't-tick'),
-      T(40, 114, 'token 5 is at 1000 + 5 × 128 KiB: one multiply, one add, no lookup', 't-tick')]
-b += [T(20, 156, 'the catch: A cannot grow if someone sits right behind it', 't-title')]
+b += [T(40, 96, 'request A: the keys of one head, start address 1000', 't-tick'),
+      T(40, 114, 'token 5 is at 1000 + 5 × 128 bytes = 1640: one multiply, one add, no lookup', 't-tick')]
+b += [T(20, 156, 'the catch: A cannot grow in place if someone sits right behind it', 't-title')]
 b += row(40, 172, 'PPPPPWW', labels=['A'] * 7)
 b += row(40 + 7 * 29, 172, 'NNNNNN', labels=['B'] * 6)
 b += [B(40 + 13 * 29, 172, 26, 30, 'box-ghost', 3), L(40 + 7 * 29 - 4, 228, 40 + 7 * 29 - 4, 206, 'path bad', False),
@@ -210,40 +133,17 @@ F['contig'] = svg(760, 276, 'A contiguous cache finds token i by simple arithmet
 
 LEG = [('box-1', 'prompt'), ('box-3', 'written'), ('box-4', 'reserved'), ('waste', 'never used'), ('box-ghost', 'free')]
 
-# ------------------------------------------------------------------ (1) reserved slots, 3 steps
-b = [T(20, 24, 'request A books 8 slots; its prompt has 3 tokens; it will write 5', 't-title')]
-for i, (lab, cells, note) in enumerate((('after the prompt', 'PPPRRRRR', '3 hold tokens, 5 wait'),
-                                        ('after 2 new tokens', 'PPPWWRRR', '5 hold tokens, 3 wait'),
-                                        ('finished', 'PPPWWWWW', 'all 8 hold tokens'))):
-    y = 50 + i * 50
-    b += [T(170, y + 20, lab, 't-note', 'end')] + row(184, y, cells) + [T(184 + 8 * 29 + 12, y + 20, note, 't-tick')]
-b += legend(184, 220, LEG[:3])
-b += [T(20, 256, 'The reserved slots are empty for now. They will be used, but until then no other request can use them.', 't-tick')]
-F['reserved'] = svg(760, 270, 'Reserved slots: request A books 8 slots; after its prompt 5 of them wait for future tokens, after 2 new tokens 3 still wait.', b)
-
-# ------------------------------------------------------------------ (2) internal fragmentation
-b = [T(20, 24, 'request B books 8 slots; its prompt has 2 tokens; its answer stops after 2', 't-title')]
-for i, (lab, cells, note) in enumerate((('after the prompt', 'PPRRRRRR', 'nobody knows yet'),
-                                        ('answer done', 'PPWWIIII', '4 slots never used'))):
-    y = 50 + i * 50
-    b += [T(170, y + 20, lab, 't-note', 'end')] + row(184, y, cells) + [T(184 + 8 * 29 + 12, y + 20, note, 't-tick')]
-b += legend(184, 170, LEG[:4])
-b += [T(20, 206, 'The red slots sat empty for the whole life of B. That memory did nothing at all.', 't-tick')]
-F['internal'] = svg(760, 220, 'Internal fragmentation: request B books 8 slots but its answer ends early, so 4 slots inside its booking are never used.', b)
-
-# ------------------------------------------------------------------ (3) external fragmentation
-b = [T(20, 24, 'a GPU memory of 24 slots, booked by four requests of different sizes', 't-title')]
-labs1 = list('AAAAAAAABBBBCCCCCCDDDDDD')
-r1 = ''.join({'A': 'P', 'B': 'W', 'C': 'P', 'D': 'W'}[c] for c in labs1)
-b += [T(170, 70, 'all four running', 't-note', 'end')] + row(184, 50, r1, w=20, gap=2, labels=labs1)
-labs2 = [c if c in 'AC' else '' for c in labs1]
-r2 = ''.join({'A': 'P', 'C': 'P'}.get(c, '_') for c in labs1)
-b += [T(170, 130, 'B and D finish', 't-note', 'end')] + row(184, 110, r2, w=20, gap=2, labels=labs2)
-b += brace(184 + 8 * 22, 184 + 12 * 22 - 2, 146, 'gap of 4') + brace(184 + 18 * 22, 184 + 24 * 22 - 2, 146, 'gap of 6')
-b += [T(170, 210, 'E needs 7', 't-note', 'end')] + row(184, 190, 'XXXXXXX', w=20, gap=2, labels=['E'] * 7)
-b += [T(184 + 7 * 22 + 12, 210, 'refused: 10 slots are free, but no single gap holds 7', 't-tick')]
-b += [T(20, 250, 'Free memory exists, yet it is cut into pieces that are each too small for the next request.', 't-tick')]
-F['external'] = svg(760, 264, 'External fragmentation: after B and D finish, 10 slots are free in gaps of 4 and 6, so a request for 7 slots in one piece is refused.', b)
+# ------------------------------------------------------------------ reserved or never used? only the end shows it
+b = [T(20, 24, 'two requests book 8 slots each', 't-title')]
+for r, (name, note, end, rows) in enumerate((('A', 'its answer will have 5 tokens', 'all 8 were used', ('PPPRRRRR', 'PPPWWRRR', 'PPPWWWWW')),
+                                             ('B', 'its answer will have 2 tokens', '4 were never used', ('PPRRRRRR', 'PPWWRRRR', 'PPWWIIII')))):
+    y = 56 + r * 160
+    b += [T(130, y, f'request {name}', 't-note'), T(206, y, note, 't-tick')]
+    for i, (cells, lab) in enumerate(zip(rows, ('after the prompt', 'after 2 tokens', 'at the end'))):
+        b += row(130, y + 12 + i * 38, cells) + [T(118, y + 32 + i * 38, lab, 't-tick', 'end')]
+    b += [T(130 + 8 * 29 + 10, y + 32 + 2 * 38, end, 't-note')]
+b += legend(130, 384, [('box-1', 'prompt'), ('box-3', 'written'), ('box-4', 'empty, booked'), ('waste', 'never used')], step=118)
+F['booked'] = svg(620, 400, 'Two requests book 8 slots each. After 2 tokens both have empty slots. At the end A has filled all 8, and B has 4 slots that were never used.', b)
 
 # ------------------------------------------------------------------ all three at once
 t = R['toy_all']
@@ -259,39 +159,94 @@ b += [T(40, 206, f'holding tokens: {t["tokens"]} slots;  reserved for later toke
 F['all3'] = svg(760, 278, 'All three wastes in one 24-slot memory: 8 slots hold tokens, 3 are reserved, 5 are never used and 8 are free but in gaps too small for the next request.', b)
 
 # ------------------------------------------------------------------ how many conversations fit on real GPUs
+TIME = {(r['batch'], r['n']): r for r in json.load(open(os.path.join(HERE, 'results', 'p2_timing.json')))['rows']}
+
+
+def axis(x0, x1, y0, y1, top, step):
+    out = []
+    for v in range(0, top + 1, step):
+        y = y0 - (y0 - y1) * v / top
+        out += [f'<line class="grid" x1="{x0}" y1="{y:.1f}" x2="{x1}" y2="{y:.1f}"/>', T(x0 - 8, round(y + 4, 1), str(v), 't-tick', 'end')]
+    return out
+
+
+def mark(title, shape):
+    return f'<g class="mark"><title>{title}</title>{shape}</g>'
+
+
+# ------------------------------------------------------------------ one more token, with and without the cache
+sizes = (128, 512, 2048, 4096, 8192)
+top = 100 * -(-int(max(TIME[1, n]['none'][0] for n in sizes) + 30) // 100)
+b = axis(64, 740, 244, 40, top, 100)
+for i, n in enumerate(sizes):
+    cx = 64 + 676 * (i + 0.5) / len(sizes)
+    for k, (key, cls, name) in enumerate((('none', 's2', 'no cache'), ('kv', 's3', 'KV cache'))):
+        v = TIME[1, n][key][0]
+        h, x = 204 * v / top, cx - 26 + k * 28
+        b += [mark(f'{n:,} tokens, {name}: {v:.1f} ms', f'<rect class="{cls} bar-mark" x="{x:.1f}" y="{244 - h:.1f}" width="24" height="{h:.1f}" rx="2"/>'),
+              T(round(x + 12, 1), round(236 - h, 1), f'{v:.0f}' if v >= 100 else f'{v:.1f}', 't-val', 'middle')]
+    b += [T(round(cx, 1), 264, f'{n:,} tokens so far', 't-tick', 'middle')]
+b += ['<line class="axis" x1="64" y1="244" x2="740" y2="244"/>', B(64, 10, 12, 12, 's2', 3), T(82, 21, 'no cache', 't-note'), B(174, 10, 12, 12, 's3', 3),
+      T(192, 21, 'KV cache', 't-note'), T(402, 290, 'time to produce the next token, milliseconds', 't-tick', 'middle')]
+F['timing'] = svg(760, 300, 'Time for the next token with and without a KV cache.', b)
+
+# ------------------------------------------------------------------ 125 columns against 17, one row for every step
+W = R['work_8_10']
+b, seen = [], [0, 0]
+for g, (gx, name) in enumerate(((66, 'without notes'), (366, 'with notes'))):
+    b += [T(gx, 24, name, 't-title')]
+    for r in range(10):
+        n = 8 + r                                   # tokens in the text at this step
+        for t in range(n):
+            new = g == 0 or r == 0 or t == n - 1
+            seen[g] += new
+            b.append(B(gx + t * 14, 38 + r * 20, 12, 16, ('box-2' if g == 0 else 'box-3') if new else 'box-4', 2))
+        if g == 0:
+            b.append(T(56, 50 + r * 20, f'step {r + 1}', 't-tick', 'end'))
+    b.append(T(gx, 262, f'{seen[g]} columns computed', 't-note'))
+assert seen == [W['none'], W['kept']]
+b += legend(66, 292, [('box-2', 'computed again'), ('box-3', 'computed once'), ('box-4', 'only read')], step=140)
+F['count'] = svg(620, 304, 'Ten steps, one row each. Without notes, step 1 computes 8 columns and step 10 computes 17, together 125. With notes, step 1 computes 8 and every later step computes one, together 17.', b)
+
+# ------------------------------------------------------------------ one step for 1 and for 16 sequences
+lens16 = (128, 1024, 4096, 8192)
+top = 10 * -(-int(TIME[16, 8192]['kv'][0] + 3) // 10)
+b = axis(64, 610, 264, 30, top, 10)
+b += [T(64 + 546 * v / 8192, 284, f'{v:,}', 't-tick', 'middle') for v in (0, 2048, 4096, 6144, 8192)] + ['<line class="axis" x1="64" y1="264" x2="610" y2="264"/>']
+for batch, c in ((1, 1), (16, 2)):
+    pts = [(64 + 546 * n / 8192, 264 - 234 * TIME[batch, n]['kv'][0] / top, n) for n in lens16]
+    b += [f'<polyline class="l{c}" points="' + ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in pts) + '"/>']
+    b += [mark(f"batch {batch}, {n:,} tokens of context: {TIME[batch, n]['kv'][0]:.1f} ms per step", f'<circle class="s{c} ring" cx="{x:.1f}" cy="{y:.1f}" r="5"/>') for x, y, n in pts]
+    b += [T(622, round(pts[-1][1] + 4, 1), f"batch {batch}: {TIME[batch, 8192]['kv'][0]:.1f} ms", 't-note')]
+b += [T(337, 310, 'tokens in the context of each sequence', 't-tick', 'middle'), T(14, 18, 'ms per decode step', 't-tick')]
+F['decode'] = svg(760, 320, 'Decode step time as the context grows, for 1 and 16 sequences.', b)
+
+# ------------------------------------------------------------------ real GPUs, all bars on one scale
 CAP = json.load(open(os.path.join(HERE, 'results', 'p2_gpu_capacity.json')))
-b = [T(20, 24, 'Llama 3.1 8B (BF16 weights) on one GPU, conversations of 4,096 tokens', 't-title')]
-Lx, Wx, top = 130, 600, 180e9
-rows8 = [('H100 80GB', 80e9), ('H200 141GB', 141e9), ('B200 180GB', 180e9)]
-w8 = CAP['Llama 3.1 8B']['weights_gb'] * 1e9
-for i, (g, cap) in enumerate(rows8):
-    y = 44 + i * 64
-    r = CAP['Llama 3.1 8B'][g][0]
-    sc = lambda v: v / top * Wx
-    b += [T(Lx - 10, y + 20, g.replace('GB', ' GB'), 't-note', 'end')]
-    b += [B(Lx, y, sc(w8), 30, 'box-2', 3), B(Lx + sc(w8), y, sc(r['kv_gb'] * 1e9), 30, 'box-3', 3),
-          B(Lx + sc(w8 + r['kv_gb'] * 1e9), y, sc(cap * 0.1), 30, 'box-ghost', 3)]
-    b += [T(Lx + sc(w8) / 2, y + 20, 'weights', 't-tick', 'middle'),
-          T(Lx + sc(w8) + sc(r['kv_gb'] * 1e9) / 2, y + 20, f"KV cache {r['kv_gb']:.0f} GB", 't-note', 'middle'),
-          T(Lx, y + 48, f"{r['bf16_4096']} conversations with a BF16 cache, {r['fp8_4096']} with FP8", 't-tick')]
-y = 44 + 3 * 64 + 6
-b += [T(20, y, 'Llama 3.1 70B (141.1 GB of weights) needs several GPUs; bars show the total over all of them', 't-title')]
-rows70 = [('4 x H100 80GB', 'H100 80GB', 1, 4 * 80e9), ('2 x H200 141GB', 'H200 141GB', 0, 2 * 141e9), ('2 x B200 180GB', 'B200 180GB', 1, 2 * 180e9)]
-w70 = CAP['Llama 3.1 70B']['weights_gb'] * 1e9
-top70 = 2 * 180e9
-for i, (lab, g, k, cap) in enumerate(rows70):
-    yy = y + 18 + i * 64
-    r = CAP['Llama 3.1 70B'][g][k]
-    sc = lambda v: v / top70 * Wx
-    b += [T(Lx - 10, yy + 20, lab.replace('GB', ' GB'), 't-note', 'end')]
-    b += [B(Lx, yy, sc(w70), 30, 'box-2', 3), B(Lx + sc(w70), yy, sc(r['kv_gb'] * 1e9), 30, 'box-3', 3),
-          B(Lx + sc(w70 + r['kv_gb'] * 1e9), yy, sc(cap * 0.1), 30, 'box-ghost', 3)]
-    b += [T(Lx + sc(w70) / 2, yy + 20, 'weights', 't-tick', 'middle'),
-          T(Lx + sc(w70) + sc(r['kv_gb'] * 1e9) / 2, yy + 20, f"KV {r['kv_gb']:.0f} GB", 't-note', 'middle'),
-          T(Lx, yy + 48, f"{r['bf16_4096']} conversations with a BF16 cache, {r['fp8_4096']} with FP8", 't-tick')]
-yy = y + 18 + 3 * 64
-b += legend(20, yy + 8, [('box-2', 'weights'), ('box-3', 'KV cache'), ('box-ghost', '10% kept for working memory')], step=150)
-F['gpu_capacity'] = svg(760, yy + 24, 'How many 4,096-token conversations fit after the weights, on real GPUs, for Llama 3.1 8B and 70B, with a BF16 or an FP8 cache.', b)
+rows = [('8B', '1 x H100', 'Llama 3.1 8B', 'H100 80GB', 1, 80), ('8B', '1 x H200', 'Llama 3.1 8B', 'H200 141GB', 1, 141), ('8B', '1 x B200', 'Llama 3.1 8B', 'B200 180GB', 1, 180),
+        ('70B', '4 x H100', 'Llama 3.1 70B', 'H100 80GB', 4, 80), ('70B', '2 x H200', 'Llama 3.1 70B', 'H200 141GB', 2, 141),
+        ('70B', '1 x B200', 'Llama 3.1 70B', 'B200 180GB', 1, 180), ('70B', '2 x B200', 'Llama 3.1 70B', 'B200 180GB', 2, 180)]
+Lx, sc = 96, lambda gb: gb * 600 / 360
+b, y = [], 24
+for i, (group, lab, m, g, n, gb) in enumerate(rows):
+    if i in (0, 3):
+        y += 22 if i else 0
+        b += [T(20, y, 'Llama 3.1 8B on one GPU' if i == 0 else 'Llama 3.1 70B, on the same scale', 't-title')]
+        y += 16
+    r, w = next(q for q in CAP[m][g] if q['gpus'] == n), CAP[m]['weights_gb']
+    x1, x2 = Lx + sc(w), Lx + sc(w + r['kv_gb'])
+    b += [T(Lx - 10, y + 19, lab, 't-note', 'end'), B(Lx, y, round(sc(w), 1), 28, 'box-2', 3), B(round(x1, 1), y, round(sc(r['kv_gb']), 1), 28, 'box-3', 3),
+          B(round(x2, 1), y, round(sc(n * gb * 0.1), 1), 28, 'box-ghost', 3)]
+    if w > 100:
+        b += [T(Lx + sc(w) / 2, y + 19, f'weights {w:.0f} GB', 't-tick', 'middle')]
+    if r['kv_gb'] > 50:
+        b += [T(round((x1 + x2) / 2, 1), y + 19, f"{r['kv_gb']:.1f} GB", 't-note', 'middle')]
+    end = f"{r['bf16_4096']} conversations" + ('' if r['kv_gb'] > 50 else f", {r['kv_gb']:.1f} GB")
+    far = Lx + sc(n * gb) + 8
+    b += [T(round(far, 1), y + 19, end, 't-note')]
+    y += 38
+b += legend(20, y + 16, [('box-2', 'weights'), ('box-3', 'room for notes'), ('box-ghost', '10% kept for working memory')], step=150)
+F['gpu_capacity'] = svg(840, y + 30, 'Room for notes on real GPUs, all on one scale, and how many conversations of 4,096 tokens fit in it. 8B: 104, 206 and 271. 70B: 109 on four H100, 83 on two H200, 15 on one B200, 136 on two B200.', b)
 
 json.dump(F, open(os.path.join(HERE, 'results', 'p2_figs.json'), 'w'), indent=0)
 print('figures:', ', '.join(F))

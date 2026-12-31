@@ -1,6 +1,6 @@
 """Self-tests for the caches in simulate.py. Run: python -m unittest discover -s code/sglang -p 'test_*.py'"""
 import random, unittest
-from simulate import RadixLRU, BlockLRU
+from simulate import RadixLRU, BlockLRU, run_cache
 
 
 def lcp(a, b):
@@ -49,6 +49,20 @@ class Caches(unittest.TestCase):
         h = BlockLRU(6, 2); h.insert([1, 2, 3, 4, 5, 6])      # 3 blocks fit exactly
         h.insert([7, 8])                                      # one block over: evict the old request's last block
         self.assertEqual(h.match([1, 2, 3, 4, 5, 6]), 4)
+
+    def test_whole_prompt_hit_computes_the_last_token_then_rounds(self):
+        for cache, m, want in ((BlockLRU(10**9, 4), 8, 4), (BlockLRU(10**9, 64), 2048, 1984), (RadixLRU(10**9), 2048, 2047)):
+            p = list(range(m)); cache.insert(p)
+            rate, computed = run_cache(cache, [(p, [])])
+            self.assertEqual(computed, m - want)
+
+    def test_flat_story_of_the_article(self):
+        book = [10, 11, 12, 13, 14, 15]
+        for room, last in ((10, 6), (12, 8)):        # question 1 comes back after two others
+            r = RadixLRU(room)
+            for t in ([20, 21], [30, 31], [40, 41], [30, 31]):
+                r.match(book + t); r.insert(book + t)
+            self.assertEqual(r.match(book + [20, 21]), last)
 
 
 if __name__ == '__main__':

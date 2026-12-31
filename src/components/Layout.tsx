@@ -36,7 +36,7 @@ export function FontSizeControl({ size, setSize }: { size: FontSize; setSize: (f
 }
 
 const NAV = [
-  ['/writings', 'Writings'], ['/inference', 'Inference'], ['/papers', 'Papers'], ['/books', 'Books'], ['/demos', 'Demos'],
+  ['/writings', 'Writings'], ['/attention', 'Attention'], ['/inference', 'Inference'], ['/papers', 'Papers'], ['/books', 'Books'], ['/demos', 'Demos'],
   ['/videos', 'Videos'], ['/competitions', 'Competitions'], ['/map', 'Map'], ['/about', 'About'],
 ] as const
 
@@ -119,6 +119,7 @@ export default function Layout() {
             <div>
               <h4>Read</h4>
               <Link to="/writings">Writings ({writings.length})</Link>
+              <Link to="/attention">Attention</Link>
               <Link to="/inference">Inference engineering</Link>
               <Link to="/competitions">Competitions ({competitions.length})</Link>
               <Link to="/books">Books ({books.length})</Link>

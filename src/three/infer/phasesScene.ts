@@ -1,5 +1,5 @@
 import { Color, MeshStandardMaterial, Vector3 } from 'three'
-import { Stage } from '../stage'
+import { Stage, ease } from '../stage'
 import { paint, pin, sway, tag, tint, type OptimControls, type OptimOptions } from '../optim/kit'
 import { Cells } from './cells'
 import { MODEL_LAYERS, PROMPT, READ_MS, WRITE_MS } from './numbers'
@@ -12,13 +12,13 @@ const SLOW = 100, ROWS = 16, COLS = PROMPT / ROWS, START = -1.5, END = 0.72   //
 /** A sheet of 512 tokens passes all the layers in one step. Then single tokens make the same trip, one after another. */
 export function createPhasesScene(host: HTMLElement, o: OptimOptions<PhasesStatus>): OptimControls {
   let still = o.still, playing = !still, phase: Phase = 'read', written = 0, clock = 0, rest = 0, chosen = false
-  const stage = new Stage(host, { fov: 30, distance: 5.4, yaw: -0.62, pitch: 0.26, pitchRange: [-0.1, 1.2], fit: [1.95, 1] }), { root } = stage
-  const layers = new Cells(root, MODEL_LAYERS, 0.02), prompt = new Cells(root, PROMPT), sheet = new Cells(root, PROMPT), one = new Cells(root, 1), out = new Cells(root, WORDS + 1)
+  const stage = new Stage(host, { fov: 30, distance: 5.4, yaw: -0.62, pitch: 0.26, pitchRange: [-0.1, 1.2], fit: [1.95, 1.08] }), { root } = stage
+  const layers = new Cells(root, MODEL_LAYERS, 0.02), prompt = new Cells(root, PROMPT), sheet = new Cells(root, PROMPT), one = new Cells(root, 1), out = new Cells(root, WORDS + 1), notes = new Cells(root, MODEL_LAYERS, 0.2)
   const glass = layers.mesh.material as MeshStandardMaterial
   glass.transparent = true
   glass.opacity = 0.11
   glass.depthWrite = false
-  const names = [tag('512 prompt tokens', 'is-focus'), tag('24 layers', 'is-focus'), tag('Answer', 'is-focus')]
+  const names = [tag('512 prompt tokens', 'is-focus'), tag('24 layers', 'is-focus'), tag('Answer', 'is-focus'), tag('Saved notes', 'is-focus')]
   o.labels.replaceChildren(...names)
   let c = tint(stage)
   const plateX = (i: number) => -0.72 + i * 0.052
@@ -41,7 +41,7 @@ export function createPhasesScene(host: HTMLElement, o: OptimOptions<PhasesStatu
     }
     prompt.jump()
     sheet.jump()
-    names.forEach((el, i) => paint(el, [c.blue, c.text, c.green][i]))
+    names.forEach((el, i) => paint(el, [c.blue, c.text, c.green, c.violet][i]))
     answers()
     if (still) out.jump()
   }
@@ -68,25 +68,33 @@ export function createPhasesScene(host: HTMLElement, o: OptimOptions<PhasesStatu
     }
     const t = done() || still ? -1 : clock / step(), x = START + (END - START) * t
     sheet.mesh.visible = phase === 'read' && t >= 0
-    // at the end of the step the whole sheet becomes one word
+    // at the end of the step the whole sheet becomes one token
     const small = t > 0.9 ? 1 - (t - 0.9) / 0.1 : 1
     sheet.mesh.position.x = x
     sheet.mesh.scale.set(1, Math.max(0.05, small), Math.max(0.05, small))
+    // the last token goes over the layers, back to the start, and then through all of them
+    const back = Math.min(1, t / 0.22), go = Math.max(0, (t - 0.22) / 0.78), last = 0.86 + (written - 1) * 0.13
+    const oneX = back < 1 ? last + (START - last) * ease(back) : START + (END - START) * go
     one.mesh.visible = phase === 'write' && t >= 0
-    one.set(0, x + 0.28 * (1 - t), 0, 0, 0.1, 0.1, 0.1, c.amber)
+    one.set(0, oneX, back < 1 ? Math.sin(back * Math.PI) * 0.82 : 0, 0, 0.1, 0.1, 0.1, c.amber)
     one.jump()
-    const front = one.mesh.visible ? x + 0.28 * (1 - t) : x, light = phase === 'read' ? c.blue : c.amber
+    const front = phase === 'write' ? (back < 1 ? START : oneX) : x, light = phase === 'read' ? c.blue : c.amber
     for (let i = 0; i < MODEL_LAYERS; i++) {
       const near = t < 0 ? 0 : Math.max(0, 1 - Math.abs(plateX(i) - front) / 0.09)
       layers.set(i, plateX(i), 0, 0, 0.012, 1.12, 1.5, new Color().copy(c.muted).lerp(light, near))
+      // notes appear where the prompt has passed, and light up when a new token uses them
+      if (phase === 'read' && t >= 0 && front < plateX(i)) notes.hide(i)
+      else notes.set(i, plateX(i), -0.64, 0, 0.03, 0.09, 1.5, new Color().copy(c.violet).lerp(phase === 'write' ? c.amber : c.violet, near).lerp(c.bg, near > 0 ? 0 : 0.3))
     }
     const k = dt || 1 / 60
     busy = layers.move(k, 24) || busy
     busy = out.move(k, 14) || busy
+    busy = notes.move(k, 24) || busy
     root.rotation.set(stage.pitch, stage.yaw, 0)
     root.updateMatrixWorld()
     pin(names[0], stage, new Vector3(START, -0.52, 0), -8, 38)
     pin(names[1], stage, new Vector3(plateX(12), 0.62, 0), 0, -18)
+    pin(names[3], stage, new Vector3(plateX(12), -0.74, 0.75), 0, 16)
     pin(names[2], stage, new Vector3(1.36, 0.1, 0), 0, -20)
     return busy
   }

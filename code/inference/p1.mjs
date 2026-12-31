@@ -82,7 +82,7 @@ draw('s1_trade', 420, 'The batch size is a dial. At batch 1 each user gets 100 t
   s.text(300, 408, 'numbers in tokens per second', { size: 19.5, c: 'q' })
 })
 
-draw('s1_map', 560, 'Five stops: two phases, why writing is slow, the roofline, a batch as the fix, what stops the batch. Then two deeper stops: inside one step, and choosing a GPU.', (s) => {
+draw('s1_map', 560, 'Five stops: two phases, why writing is slow, a batch as the fix, the roofline, what stops the batch. Then two deeper stops: inside one step, and choosing a GPU.', (s) => {
   const row = (i, title, sub) => {
     const y = 14 + i * 84
     s.circle(28, y + 34, 38, 0, String(i + 1)).text(196, y + 28, title, { size: 22, bold: true, anchor: 'start' }).text(196, y + 55, sub, { size: 19.5, c: 'q', anchor: 'start' })
@@ -94,11 +94,11 @@ draw('s1_map', 560, 'Five stops: two phases, why writing is slow, the roofline, 
   for (let k = 0; k < 3; k++) s.box(120 + k * 20, y + 27, 13, 13, 2, [], { r: 3 })
   y = row(1, 'Why writing is slow', 'the weights must pass a narrow door')
   s.line(120, y + 6, 120, y + 25, 0, { thick: true }).line(120, y + 44, 120, y + 64, 0, { thick: true }).arrow(70, y + 34, 172, y + 34, 2, { thick: true })
-  y = row(2, 'The roofline', 'both limits in one picture')
-  s.line(68, y + 62, 126, y + 16, 1, { thick: true }).line(126, y + 16, 176, y + 16, 1, { thick: true })
-  y = row(3, 'The fix: a batch', 'one trip, many conversations')
+  y = row(2, 'The fix: a batch', 'one trip, many conversations')
   s.box(68, y + 12, 104, 38, 3, [], { r: 9 }); for (let k = 0; k < 4; k++) s.circle(83 + k * 24, y + 31, 16, 3)
   s.circle(92, y + 58, 14, 0).circle(150, y + 58, 14, 0)
+  y = row(3, 'The roofline', 'both limits in one picture')
+  s.line(68, y + 62, 126, y + 16, 1, { thick: true }).line(126, y + 16, 176, y + 16, 1, { thick: true })
   y = row(4, 'What stops the batch', 'slower steps, and full memory')
   s.box(68, y + 10, 104, 50, 0, [], { r: 7 }).box(72, y + 14, 34, 42, 2, [], { r: 4 }); for (let k = 0; k < 4; k++) s.box(110 + k * 15, y + 14, 11, 42, 4, [], { r: 3 })
   s.line(10, 442, 590, 442, 0, { dash: true })
@@ -118,31 +118,30 @@ draw('s1_roof', 440, 'A slope and a flat roof. Decode for one conversation is at
   s.arrow(212, 270, 296, 206, 3, { thick: true }).text(274, 258, 'more users', { size: 20, bold: true, anchor: 'start', c: 3 })
 })
 
-draw('s1_launch', 450, 'Without a graph the CPU gives 880 orders and the GPU waits between them. With a CUDA graph it gives one order and the kernels run back to back.', (s) => {
-  s.text(14, 30, 'one order for each kernel', { size: 22, bold: true, anchor: 'start' }).text(586, 30, '880 orders', { size: 21, bold: true, anchor: 'end', c: 2 })
+draw('s1_launch', 440, 'Without a graph the CPU gives one order for each kernel, and the GPU can wait between them. With a CUDA graph it gives one order for the whole recording, and the kernels follow each other closely.', (s) => {
+  s.text(14, 30, 'one order for each kernel', { size: 22, bold: true, anchor: 'start' })
   s.text(14, 78, 'CPU', { bold: true, anchor: 'start' }).text(14, 154, 'GPU', { bold: true, anchor: 'start' })
   for (let k = 0; k < 6; k++) {
     const x = 76 + k * 86
     s.box(x, 54, 38, 36, 2, [], { r: 6 }).arrow(x + 24, 94, x + 38, 126, 0).box(x + 32, 130, 36, 36, 1, [], { r: 6, hatch: true })
   }
-  s.text(322, 200, 'the GPU waits in the gaps', { size: 20, c: 'q' })
+  s.text(322, 200, 'small kernels: the GPU can end up waiting', { size: 20, c: 'q' })
   s.line(14, 226, 586, 226, 0, { dash: true })
-  s.text(14, 266, 'with a CUDA graph', { size: 22, bold: true, anchor: 'start' }).text(586, 266, '1 order', { size: 21, bold: true, anchor: 'end', c: 3 })
+  s.text(14, 266, 'one order for the recording', { size: 22, bold: true, anchor: 'start' })
   s.text(14, 314, 'CPU', { bold: true, anchor: 'start' }).text(14, 390, 'GPU', { bold: true, anchor: 'start' })
   s.box(76, 290, 38, 36, 2, [], { r: 6 }).arrow(100, 330, 114, 362, 0)
-  for (let k = 0; k < 6; k++) s.box(108 + k * 40, 366, 36, 36, 1, [], { r: 6, hatch: true })
-  s.arrow(352, 384, 392, 384, 3).text(400, 391, 'done earlier', { size: 20, bold: true, anchor: 'start', c: 3 })
-  s.text(228, 434, 'no gaps', { size: 20, c: 'q' })
+  for (let k = 0; k < 6; k++) s.box(108 + k * 43, 366, 36, 36, 1, [], { r: 6, hatch: true })
+  s.text(238, 430, 'the same kernels, close together', { size: 20, c: 'q' })
 })
 
-draw('s1_gpu', 410, 'Memory of 80 GB decides what fits. Bandwidth of 3.35 TB/s decides the speed for one user, at most 209 tokens per second. Compute of 989 TFLOP/s decides the largest useful batch, about 295.', (s) => {
+draw('s1_gpu', 410, 'Memory of 80 GB decides what fits. Bandwidth of 3.35 TB/s decides the speed for one user, at most 223 tokens per second. Compute of 989 TFLOP/s sets the ridge: 295 FLOPs for each byte keep the cores busy.', (s) => {
   const col = (x, c, a, b) => { s.box(x, 12, 186, 384, c).text(x + 93, 46, a, { size: 22, bold: true }).text(x + 93, 76, b, { size: 20, c: 'q' }) }
   col(8, 4, 'memory', '80 GB'); col(207, 2, 'bandwidth', '3.35 TB/s'); col(406, 1, 'compute', '989 TFLOP/s')
   s.box(40, 100, 122, 146, 0).box(46, 208, 110, 32, 2, [], { r: 5 })
   for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) s.box(47 + k * 28, 107 + r * 24, 22, 18, 4, [], { r: 4 })
   s.line(300, 100, 300, 152, 0, { thick: true }).line(300, 194, 300, 246, 0, { thick: true }).arrow(228, 173, 374, 173, 2, { thick: true })
   s.line(426, 244, 500, 132, 1, { thick: true }).line(500, 132, 574, 132, 1, { thick: true }).circle(500, 132, 20, 3)
-  ;[[101, 'what fits', 'weights 16.1 GB,', 'then the notes'], [300, 'speed for one', 'at most 209', 'tokens per second'], [499, 'useful batch', 'up to about', '295 at once']].forEach(([x, a, b, c]) => {
+  ;[[101, 'what fits', 'weights 16.1 GB,', 'then the notes'], [300, 'speed for one', 'at most 223', 'tokens per second'], [499, 'busy cores', 'need 295 FLOPs', 'for each byte']].forEach(([x, a, b, c]) => {
     s.text(x, 292, a, { size: 21, bold: true }).text(x, 332, b, { size: 19.5 }).text(x, 360, c, { size: 19.5 })
   })
 })

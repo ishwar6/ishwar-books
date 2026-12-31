@@ -5,7 +5,8 @@ const BASE = import.meta.env.BASE_URL
 // three.js: load it only on a page that has a scene, and only the scenes of that subject
 const OptimizerScenes = lazy(() => import('./OptimizerScenes'))
 const InferenceScenes = lazy(() => import('./InferenceScenes'))
-const INFERENCE = ['phases', 'batch', 'chip', 'cache', 'paging', 'split']
+const AttentionScenes = lazy(() => import('./AttentionScenes'))
+const OPTIMIZERS = ['race', 'adamw', 'muon', 'average', 'inputs']
 
 async function renderMermaid(root: HTMLElement) {
   const nodes = [...root.querySelectorAll<HTMLElement>('.mermaid')]
@@ -54,6 +55,7 @@ export default function Prose({ html }: { html: string }) {
     if (!root) return
     renderMermaid(root)
     fitMath(root)
+    document.fonts.ready.then(() => { if (root.isConnected) fitMath(root) })   // the maths fonts are wider than the first guess
     const onResize = () => fitMath(root)
     window.addEventListener('resize', onResize)
     const onTheme = () => renderMermaid(root)
@@ -108,7 +110,8 @@ export default function Prose({ html }: { html: string }) {
     }
   }, [html, navigate])
 
-  const Scenes = boxes.some((b) => INFERENCE.includes(b.dataset.scene ?? '')) ? InferenceScenes : OptimizerScenes
+  const kind = boxes[0]?.dataset.scene ?? ''   // one page has scenes of one subject
+  const Scenes = kind.startsWith('attn_') ? AttentionScenes : OPTIMIZERS.includes(kind) ? OptimizerScenes : InferenceScenes
   return (
     <>
       <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />

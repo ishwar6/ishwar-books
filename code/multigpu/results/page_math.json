@@ -1,0 +1,123 @@
+{
+  "opening": {
+    "stops": 160,
+    "read_ms": 5.315283219104478,
+    "wait_ms": 1.5999999999999999,
+    "data_ms": 0.010194488888888888,
+    "step_ms": 6.925477707993366,
+    "talking_share": 0.23250302098733303,
+    "sent_per_gpu_per_stop_KiB": 28.0
+  },
+  "memory_70b": {
+    "per_chat_GiB": 2.5,
+    "per_chat_GB": 2.68435456,
+    "chats32_GiB": 80.0,
+    "chats32_GB": 85.89934592,
+    "total_GB": 227.006758912,
+    "three_gpus_GB": 216,
+    "four_gpus_GB": 288,
+    "one_byte_GB": 70.553706496,
+    "one_byte_plus_chat_GB": 73.238061056
+  },
+  "nvidia_smi": {
+    "gpu_GB": 85.520809984,
+    "tp2_chats_at_80": 2,
+    "tp2_chats": 9
+  },
+  "limit_8B": {
+    "input_table_GB": 1.050673152,
+    "read_GB": 15.009849344,
+    "on_1_ms": 4.4805520429850745,
+    "on_2_ms": 2.2402760214925372
+  },
+  "limit_70B": {
+    "input_table_GB": 2.101346304,
+    "read_GB": 139.006066688,
+    "on_2_ms": 20.747174132537314,
+    "on_8_ms": 5.1867935331343284
+  },
+  "limit_too_long": {
+    "8B": 0.06999891390781965,
+    "70B": 0.015116939526937934,
+    "405B": 0.005204546560332979
+  },
+  "attention_over_cache_70b": {
+    "share": 0.0760939344881105
+  },
+  "pcie": {
+    "tp8_stops_winning_at_chats": 130
+  },
+  "tp16_64_chats": {
+    "direct_two_copies_ms": 35.801618416716416,
+    "two_level_two_copies_ms": 28.608387056716417,
+    "two_level_one_copy_ms": 26.08429247044776,
+    "two_level_one_copy_tok_s": 2453.583898145173,
+    "pipeline_ms": 36.39023691462687
+  },
+  "tp16_128_chats": {
+    "direct_two_copies_ms": 51.41945366925373,
+    "two_level_two_copies_ms": 37.03299094925373,
+    "two_level_one_copy_ms": 31.98480177671642,
+    "two_level_one_copy_tok_s": 4001.9006806282155,
+    "pipeline_ms": 39.962907500895525
+  },
+  "fit_405b": {
+    "weights_GB": 811.7067776,
+    "usable_GB": 1152.0,
+    "free_GB": 340.2932224,
+    "chat_GB": 2.113929216,
+    "one_copy": 160,
+    "two_copies": 80
+  },
+  "pipeline": {
+    "idle_12_passes": 0.2,
+    "idle_one_chat": 0.75,
+    "idle_16_passes": 0.15789473684210525
+  },
+  "queues": {
+    "before": 2.6666666666666665,
+    "after": 1.6666666666666667,
+    "useful_before": 0.375,
+    "useful_after": 0.6
+  },
+  "moe_bytes": {
+    "eight_trips_MB": 9.977856,
+    "nine_trips_MB": 11.225088
+  },
+  "overlap": {
+    "prefill_ms": 314.4370216007442,
+    "can_hide_ms": 310.5065588307349
+  },
+  "overlap_NVLink": {
+    "trip_ms": 5.965232355555555,
+    "left_ms": 0.07456540444444444,
+    "end_of_reading_plus_trip_ms": 320.4022539562997
+  },
+  "overlap_400G": {
+    "trip_ms": 53.687091200000005,
+    "left_ms": 0.67108864,
+    "end_of_reading_plus_trip_ms": 368.1241128007442
+  },
+  "overlap_100G": {
+    "trip_ms": 214.74836480000002,
+    "left_ms": 2.68435456,
+    "end_of_reading_plus_trip_ms": 529.1853864007442
+  },
+  "link_limit": {
+    "prompts_per_s": 18.62645149230957
+  },
+  "dsv3_prefill": {
+    "ms": 48.9056827120728
+  },
+  "interference": {
+    "step_ms": 11.400259275053306,
+    "prompt_ms": 67.83230738119313,
+    "gap_ms": 79.23256665624643,
+    "chunk_steps_ms": [
+      18.74,
+      19.02,
+      19.3,
+      17.92
+    ]
+  }
+}

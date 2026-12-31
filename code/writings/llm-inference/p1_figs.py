@@ -53,7 +53,7 @@ def gpu_parts():
     b = []
     # memory side
     b.append(box(30, 50, 210, 230, 'box', 14))
-    b.append(text(135, 80, 'memory (HBM)', 't-title', 'middle'))
+    b.append(text(135, 80, 'main memory', 't-title', 'middle'))
     b.append(text(135, 100, 'big, but far from the cores', 't-tick', 'middle'))
     for i in range(4):
         b.append(box(60, 116 + i * 34, 150, 26, 'box-2', 5))
@@ -122,20 +122,19 @@ def matmul():
 
 # ---------------------------------------------------------------- where the 10 ms of a decode step go
 def step_budget():
+    """One measured bar, and three calculated ones on the same scale (p1_intensity.py)."""
     b = []
-    L, R = 40, 720
-    sc = (R - L) / 10.0
-    b.append(text(L, 30, 'one decode step, batch 1: 10.0 ms (measured)', 't-title'))
-    b.append(mark('reading 0.99 GB of weights at 262 GB/s: at least 3.77 ms', box(L, 50, 3.77 * sc, 46, 'box-2', 6)))
-    b.append(text(L + 3.77 * sc / 2, 78, 'read the weights: 3.8 ms', 't-title', 'middle'))
-    b.append(mark('the rest of the step: about 6.2 ms', box(L + 3.77 * sc + 3, 50, (10 - 3.77) * sc - 3, 46, 'box', 6)))
-    b.append(text(L + 3.77 * sc + (10 - 3.77) * sc / 2, 78, 'everything else: about 6.2 ms', 't-title', 'middle'))
-    b.append(text(L, 122, 'the floor: 0.99 GB ÷ 262 GB/s', 't-tick'))
-    b.append(text(L + 3.77 * sc + 8, 122, 'starting hundreds of small GPU jobs one after another, and gaps between them', 't-tick'))
-    for t in range(0, 11, 2):
-        b.append(line(L + t * sc, 100, L + t * sc, 106, 'axis'))
-    b.append(text(L, 152, 'The arithmetic itself, 0.99 GFLOP, is a tiny part: at full speed an H100 would finish it in about 1 microsecond.', 't-tick'))
-    return svg(760, 166, 'A 10 ms decode step at batch 1: at least 3.8 ms reading weights, most of the rest fixed overhead, and almost no time doing arithmetic.', b)
+    L, sc = 8, 29.0
+    rows = [('one decode step, measured', 10.0, '10.0 ms', 'box'),
+            ('reading 0.99 GB of weights, at 262 GB/s', 3.77, '3.8 ms', 'box-2'),
+            ("the same read, at Apple's peak of 307 GB/s", 3.22, '3.2 ms', 'box-2'),
+            ('0.99 GFLOP of arithmetic, at 13.4 TFLOP/s', 0.07, '0.07 ms', 'box-1')]
+    for k, (name, ms, lab, cls) in enumerate(rows):
+        y = 22 + k * 62
+        b.append(text(L, y, name, 't-tick'))
+        b.append(mark(f'{name}: {lab}', box(L, y + 9, ms * sc, 28, cls, 4)))
+        b.append(text(L + ms * sc + 9, y + 28, lab, 't-title'))
+    return svg(370, 254, 'One decode step took 10.0 ms. Reading the weights once takes 3.8 ms at the measured bandwidth and 3.2 ms at the peak. The arithmetic alone would take 0.07 ms.', b)
 
 
 # ---------------------------------------------------------------- roofline helpers
@@ -161,9 +160,9 @@ def roofline_build():
         X, Y = roof_axes(b, L, T, Wd, Ht, (0, 3.5), (0, 3.2), [1, 10, 100, 1000], [1, 10, 100, 1000])
         xr = PEAK / BW
         if show_slope:
-            x2 = 3000 if not show_roof else xr
+            x2 = 10 ** 3.2 / BW if not show_roof else xr
             cls = 'l2' if not show_roof else 'l1'
-            b.append(f'<polyline class="{cls}" points="{X(1):.1f},{Y(BW):.1f} {X(min(x2, 3000)):.1f},{Y(min(BW * x2, 1500)):.1f}"/>')
+            b.append(f'<polyline class="{cls}" points="{X(1):.1f},{Y(BW):.1f} {X(x2):.1f},{Y(BW * x2):.1f}"/>')
         if show_roof:
             x1 = 1 if not show_slope else xr
             cls = 'l3' if not show_slope else 'l1'
@@ -316,7 +315,7 @@ def memory_fill():
 OUT['timeline'] = timeline()
 OUT['gpu_parts'] = gpu_parts()
 OUT['matmul'] = matmul()
-OUT['step_budget'] = step_budget()
+OUT['step_budget'] = step_budget().replace('<svg ', '<svg class="fits" ', 1)
 OUT['roofline_build'] = roofline_build()
 OUT['batch_step'] = batch_step()
 OUT['step_parts'] = step_parts()
@@ -324,8 +323,10 @@ OUT['roofline_batch'] = roofline(
     [('batch 1', 1, 's2', 14, 8), ('batch 4', 4, 's2', -62, -10), ('batch 16', 16, 's2', -70, -10),
      ('batch 64', 64, 's2', -70, -10), ('batch 128', 128, 's2', -78, -10), ('prefill, 512 tokens', 512, 's1', 10, 26)],
     'Decode climbs the memory slope of the H100 roofline as the batch grows: each sequence in the batch adds about one FLOP per byte.',
-    note='Weights only. Each sequence also reads its own notes (Part 2), which pulls real points lower.', h=356)
+    note='Weights only, the best case. Each sequence also reads its own notes, which pulls real points lower.', h=356)
 OUT['memory_fill'] = memory_fill()
+OUT['batch_bars'] = OUT['batch_bars'].replace('Decode throughput grows almost linearly with batch size because the weight read is shared.', 'Tokens per second rise fast at small batches, from 100 at batch 1 to 670 at batch 8, and then more slowly, to 4,367 at batch 128.')
+OUT['loop'] = OUT['loop'].replace('the text so far goes into the model, one new token comes out, it is appended, and the model runs again.', 'the model reads the prompt, one new token comes out, it goes back in, and the model runs again with its saved notes.').replace('append the new token, run the whole model again', 'the new token goes back in; the rest is in the notes').replace('everything so far', 'the prompt, read once')
 
 
 # ---------------------------------------------------------------- CUDA: from a Python line to the GPU
@@ -408,10 +409,10 @@ def gpu_bars():
             b.append(text(Lb - 8, y + 18, nm.replace(' 80GB SXM', '').replace(' (HGX)', ''), 't-note', 'end'))
             b.append(mark(f'{nm}: {fmt(v)}', f'<path class="{cls} bar-mark" d="{bar_path(Lb, y, v / vmax * Wb, 26, True)}"/>'))
             b.append(text(Lb + v / vmax * Wb + 6, y + 18, fmt(v), 't-val'))
-    panel(10, 'one user, Llama 3.1 8B, batch 1', 'max_tps', lambda v: f'{v:.0f} tok/s', 520, 's2', 'the most tokens/s: bandwidth ÷ 16.1 GB')
+    panel(10, 'one user, Llama 3.1 8B, batch 1', 'max_tps', lambda v: f'{v:.0f} tok/s', 560, 's2', 'the most tokens/s: bandwidth ÷ 15.0 GB')
     panel(390, 'ridge point', 'ridge', lambda v: f'{v:.0f}', 320, 's1', 'FLOPs per byte = TFLOP/s ÷ TB/s')
     b.append(text(10, 272, 'Vendor specs: dense BF16, no sparsity. Upper bounds from bandwidth alone; real steps are slower.', 't-tick'))
-    return svg(760, 286, 'Left: the most tokens per second one user can get from Llama 3.1 8B at batch 1 on each GPU. Right: each GPU\'s ridge point, the batch size where decode stops being limited by memory.', b)
+    return svg(760, 286, 'Left: the most tokens per second one user can get from Llama 3.1 8B at batch 1 on each GPU. Right: each GPU\'s ridge point, the work per byte it needs to keep its cores busy.', b)
 
 
 OUT['cuda_path'] = cuda_path()

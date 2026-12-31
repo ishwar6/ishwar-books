@@ -63,3 +63,12 @@ JUMP-FORWARD  Qwen2.5 tokenizer, one JSON answer
   {"employee": "Asha Rao", "leave_type": "annual", "days": 12}
   tokens 22: forced 15, free 7; forced runs 4
   forward passes: token by token 22, with jump-forward 11
+
+WORKED EXAMPLES
+  three requests: 24 positions copied = 288 KiB, 11 in one tree = 132 KiB
+  room for 10: reused/computed 0/8 6/2 6/2 8/0 6/2
+  room for 12: reused/computed 0/8 6/2 6/2 8/0 8/0
+  whole prompt of 8 saved, blocks of 4: reuse 4
+  whole prompt of 2,048 saved, blocks of 64: reuse 1,984
+  ten requests, first one cold: mean prefill 21.88 ms; one hit saves 87.25 ms
+  FLOPs removed by the prefix: 1646.43 GFLOP by subtraction, 1646.43 by the formula

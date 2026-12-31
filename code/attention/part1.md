@@ -1,6 +1,6 @@
 ---
 title: "Attention, Part 1: Self-Attention and Multi-Head Attention"
-description: "The one idea every modern AI language model is built on, explained from zero: why attention was invented, how a word decides which other words to look at, why the scores are divided by √d, how several heads work together, and what real attention heads inside Qwen2.5 actually learn. Every claim checked in code."
+description: "How does a model know what \"it\" refers to? Self-attention from zero: queries, keys and values worked by hand, softmax, the causal mask, why scores are divided by √d, many heads, and what real heads inside Qwen2.5 learn."
 date: 2026-10-04
 tags: [attention, transformers, llm]
 series: "Attention, From the Ground Up"
@@ -9,359 +9,321 @@ motif: graph
 accent: "#7c9cff"
 ---
 
-Every AI chatbot you have used (ChatGPT, Gemini, Llama, Qwen, Gemma, DeepSeek) is built around one idea called **attention**. It is the part of the model that lets each word look at the other words around it and decide which ones matter.
+> The cat sat on the mat because it was tired.
 
-This series explains attention from zero, and then every important variation of it that today's models use. No background is assumed. Whenever a technical word appears, there is a box like this one that explains it:
+Stop at "it". You have not read "was tired" yet. Which word would you look back at?
 
-> [!DEFINITION] Definition boxes
-> A yellow box like this explains one technical word in plain language. If you already know the word, skip the box.
+A language model looks back too. It gives every word it has read a **share of its attention**, and the shares add up to 1. Then it uses the shares to collect information from those words. Because the words of one text look at each other, this is called **self-attention**. Each separate calculation of this kind is an **attention head**, and a model has many of them.
 
-> [!TIP] The series in one minute
-> **Part 1 (this one):** how attention works, from scratch, and what it learns inside a real model.
->
-> **Part 2:** making attention use less memory: **MQA**, **GQA** and **MLA**.
->
-> **Part 3:** making each word look at fewer words: **sliding-window** and **sparse** attention.
->
-> **Part 4:** replacing attention in most layers with something cheaper: **linear attention**, **Gated DeltaNet** and **hybrid** models.
+I gave this sentence to a small model, Qwen2.5-0.5B, and looked inside all of its 336 heads. In one of them, "it" gives **83% of its attention to "cat"**. Nobody programmed this habit. The model learned it from text.
+
+Where does a number like 83% come from? On this page we work one out by hand, with small numbers.
+
+{{SK:a1_map|The path of this page. The first five stops are the whole idea, in order. The last three go deeper: one detail that makes training work, the bill, and the history.}}
+
+> [!TIP] The whole idea in one minute
+> Every word becomes a list of numbers. To update a word, the model lets it **ask a question**. The question is compared with a **label** on every word it may see, and the matches become shares that add up to 1. Then the word takes in what the others **contain**, by share. All words do this at the same time. Many small copies, called heads, run side by side, and each can learn to look for something else.
+
+This is Part 1 of four. [Part 2](attention-2-mqa-gqa-mla.md) makes each word store less. [Part 3](attention-3-sliding-window-sparse.md) makes each word look at fewer words. [Part 4](attention-4-linear-hybrid.md) replaces most attention layers with something cheaper.
 
 ## First: words become numbers
 
-A computer cannot read words. So before anything else, a language model turns text into **tokens**, and every token into a list of numbers.
+A model cuts text into **tokens**: whole words, parts of words, and punctuation marks. Our sentence is 11 tokens, with the full stop. Here every word is one token, and the full stop is one more, so I use both names.
 
-> [!DEFINITION] Token
-> A small piece of text: usually a word, sometimes part of a word or a punctuation mark. "The cat sat." is four tokens: `The`, `cat`, `sat`, `.`.
+Then each token becomes a **vector**, a list of numbers. The model learns these numbers in training. Words that are used in similar ways end up with similar lists.
 
-> [!DEFINITION] Vector
-> A list of numbers, like `[0.8, -1.2, 0.3, 2.1]`. A model represents every token as a vector. Real models use hundreds or thousands of numbers per token.
+{{FIG:p1_vectors|Every token becomes a vector (the numbers here are only an illustration). In a real model the list has hundreds or thousands of numbers.}}
 
-{{FIG:p1_vectors|Every token becomes a vector. The model learns these numbers during training so that words with similar meanings get similar numbers.}}
-
-From here on, "a token" and "the token's vector" mean the same thing: attention only ever works with the numbers.
+At the start, the list for "it" is the same in every sentence. It cannot say *which* thing "it" is. That is the job of attention: to move information from "cat" into "it".
 
 ## The problem attention solved
 
-Before 2014, translation models read a sentence **one word at a time** and squeezed everything into a single vector, a kind of running summary. Then they wrote the translation from that one summary.
+Older translation models read a whole sentence into one list of numbers, and then wrote the translation from that list alone. Five words or fifty, the list had the same size, so long sentences became blurry. Attention keeps a separate note for every word and looks at the notes when it needs them.
 
-> [!DEFINITION] RNN (recurrent neural network)
-> An older kind of model that reads text one token at a time and keeps a running summary (its "hidden state"). Each new token updates the summary.
+{{SK:a1_squeeze|In short: the old model wrote the translation from one small summary. With attention, the writer looks back at every word each time it writes one, and leans on the words that matter now.}}
 
-The problem: one fixed-size summary has to hold the whole sentence, whether it has five words or fifty. Long sentences get blurry.
+[Where the idea came from](#where-the-idea-came-from) tells that story, with the equations of 2014. The version that most models use now came in 2017, and it is the one we build next.
 
-{{FIG:p1_bottleneck|Left: the old way squeezes the whole sentence into one vector. Right: with attention, the model looks back at every input word and decides how much each one matters right now (the weights shown are illustrative).}}
+## One word asks, the others answer
 
-Here is how the paper that introduced attention describes that problem, in its very first section:
+Think of a library. You arrive with a question. Every book has a title on its back and pages inside. You compare your question with all the titles, and then you read mostly from the books that match best.
 
-> [!PAPER] Bahdanau, Cho, Bengio (2014) · Section 1, Introduction · page 1
-> [![The introduction of the Bahdanau paper, with the sentence about compressing a whole sentence into a fixed-length vector highlighted](/img/attention/papers/bahdanau-bottleneck.png)](/img/attention/papers/bahdanau-bottleneck.png)
->
-> **Context:** The authors first describe the standard translation model of 2014: an *encoder* RNN reads the source sentence, a *decoder* RNN writes the translation. Then they point at its weak spot.
->
-> **What it says:** All the information of the source sentence must be squeezed into one fixed-length vector. Long sentences do not fit, and translation quality "deteriorates rapidly" as sentences get longer.
->
-> **Why it matters:** This one paragraph is the reason attention exists. Every later idea in this series is still fighting the same enemy: how to give a model access to a lot of text without one fixed-size bottleneck.
->
-> [Read the paper on arXiv](https://arxiv.org/abs/1409.0473)
+Each word plays all three parts. From its vector, the model makes three new ones:
 
-In 2014, Bahdanau, Cho and Bengio had a simple idea: **let the model look back at every word**, every time it writes a word, and learn how much to pay attention to each one. To write "cat" it looks mostly at "chat"; to write "black", mostly at "noir". That weighting is **attention**.
+- a **query** (Q), the question: *what am I looking for?*
+- a **key** (K), the title: *what am I?*
+- a **value** (V), the pages: *what do I hand over if I am chosen?*
 
-### The first attention equations
+{{SK:a1_library|In short: the word "it" brings a query. Every word shows a key, and the query is compared with all of them. The values of the best matches are what "it" takes away.}}
 
-Their version works like this. The encoder leaves one vector $$h_j$$ for each source word $$j$$ (they call these **annotations**). When the decoder is about to write target word $$i$$, it does three things:
+Three learned grids of numbers do this. A grid of numbers is a *matrix*. To multiply a vector by a matrix, you mix its numbers in a fixed way, and you get a new vector:
 
 $$
-e_{ij} = a(s_{i-1}, h_j)
-\qquad\qquad
-\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k=1}^{T_x} \exp(e_{ik})}
-\qquad\qquad
-c_i = \sum_{j=1}^{T_x} \alpha_{ij}\, h_j
+q = x\,W_q \qquad k = x\,W_k \qquad v = x\,W_v
 $$
 
-where:
+Here $$x$$ is the vector of one word. $$W_q$$, $$W_k$$ and $$W_v$$ are the three matrices, the same for every word. Training adjusts them, so the model learns which questions are useful to ask.
 
-- $$s_{i-1}$$ is the decoder's current state (what it has written so far);
-- $$a$$ is a small learned network, the **alignment model**, that scores how well source word $$j$$ fits the next target word;
-- $$e_{ij}$$ is that score, and $$\alpha_{ij}$$ is the score turned into a weight by softmax (the same softmax you will meet below);
-- $$T_x$$ is the number of source words;
-- $$c_i$$ is the **context vector**: a weighted mix of all the source words, made fresh for every target word.
+A small example: take the vector [1, 2] and a matrix with the rows [2, 0] and [0, 1]. The result is 1 × [2, 0] + 2 × [0, 1] = [2, 2]. Each number of the vector says how much of its row to take.
 
-> [!DEFINITION] Encoder and decoder
-> An **encoder** reads the input (for example an English sentence) and turns it into vectors. A **decoder** writes the output (the French sentence) one word at a time. Translation models of 2014 had both. Today's chatbots are decoder-only: they read and write with the same stack of layers.
+Now follow "it" by hand. To keep the sums short, I use only four of the words, and I made up the vectors. Real ones are longer and learned, and their numbers have no names. Here the four numbers of a key mean: noun, alive, action, place. The two numbers of a value mean: living, flat.
 
-> [!PAPER] Bahdanau et al. (2014) · Section 3.1, Decoder · page 3, Equation (6)
-> [![Equation 6 of the Bahdanau paper, the softmax that turns alignment scores into attention weights, highlighted](/img/attention/papers/bahdanau-weights.png)](/img/attention/papers/bahdanau-weights.png)
->
-> **Context:** This is the heart of the paper: how the decoder decides how much weight $$\alpha_{ij}$$ to give each source word.
->
-> **What it says:** The weight is a softmax over alignment scores $$e_{ij}$$, and each score comes from a small network $$a$$ that compares the decoder state with one source word.
->
-> **Why it matters:** "Score every input, softmax the scores, take the weighted average" is still exactly what every attention layer does today. The 2017 transformer only changed *how* the score is computed (a dot product instead of a small network).
+| Word | Key | Value |
+|---|---|---|
+| cat | [1, 1, 0, 0] | [10, 0] |
+| sat | [0, 0, 1, 0] | [0, 0] |
+| mat | [1, 0, 0, 1] | [0, 10] |
+| it | [0, 0, 0, 0] | [0, 0] |
 
-The paper also drew the weights as pictures, and they show something nobody had programmed:
+The query of "it" is [2, 2, 0, 0]. It says: *I am looking for a noun, and for something alive.*
 
-> [!PAPER] Bahdanau et al. (2014) · Section 5.2.1, Alignment · page 6, Figure 3
-> [![Figure 3 of the Bahdanau paper: four attention matrices between English source words and French output words](/img/attention/papers/bahdanau-alignments.png)](/img/attention/papers/bahdanau-alignments.png)
->
-> **Context:** Each square is one translation. Columns are English words, rows are the French words the model wrote, and a white pixel means "a lot of attention".
->
-> **What it says:** The bright cells mostly follow the diagonal, because French and English often use the same word order. But look at panel (a): "European Economic Area" became "zone économique européenne", in **reverse** order, and the bright cells turn around to follow it.
->
-> **Why it matters:** The model learned word alignment, a classic hard problem in translation, purely from example translations. This was the first clear evidence that attention weights are not just a trick: they can be read, and they often mean something.
+### Score: multiply and add
 
-In 2017 the paper *Attention Is All You Need* went further. It threw the word-by-word reading away and made attention the **main** way words share information. That design is called the **transformer**, and every modern chatbot is one. When the words of one text attend to each other, it is called **self-attention**.
-
-## Two small tools: the dot product and softmax
-
-Attention is built from two simple tools. It is worth meeting them first.
-
-### Tool 1: the dot product measures "how similar"
-
-> [!DEFINITION] Dot product
-> Take two vectors of the same length, multiply them number by number, and add up the results. The answer is one number.
-
-As an equation, for two vectors $$a$$ and $$b$$ with $$d$$ numbers each:
+How well does a query match a key? Multiply them number by number and add up the results. This is the **dot product**:
 
 $$
-a \cdot b = a_1 b_1 + a_2 b_2 + \dots + a_d b_d
+q \cdot k = q_1 k_1 + q_2 k_2 + \dots + q_d k_d
 $$
 
-where $$a_1$$ is the first number of $$a$$, $$b_1$$ the first number of $$b$$, and so on.
+Here $$q_1$$ is the first number of the query, $$k_1$$ the first number of the key, and $$d$$ is how many numbers each has. For "it" and "cat": 2 × 1 + 2 × 1 + 0 × 0 + 0 × 0 = **4**. For "mat" only the first number matches, so the score is **2**. For "sat" and for "it" itself it is **0**.
 
-For example, $$[1, 2] \cdot [3, 4] = 1 \times 3 + 2 \times 4 = 11$$.
+### Shrink: divide by √d
 
-Why is this useful? Because it tells you **how much two vectors point the same way**:
-
-{{FIG:p1_dot|The dot product is big when two vectors point the same way, zero when they are at a right angle, and negative when they point in opposite directions.}}
-
-So "is this word relevant to that word?" can become "is the dot product of their vectors big?"
-
-### Tool 2: softmax turns scores into percentages
-
-Dot products can be any number: big, small, or negative. Attention needs **weights** instead: positive numbers that add up to 1, like percentages.
-
-> [!DEFINITION] Softmax
-> A function that turns any list of numbers into positive numbers that add up to 1. Bigger inputs get bigger shares. It keeps the order: the largest score always gets the largest weight.
+Count the numbers in one key and call that count $$d$$. Our keys have 4 numbers, so $$d = 4$$ and $$\sqrt{d} = 2$$. Divide every score by 2:
 
 $$
-\operatorname{softmax}(s_i) = \frac{e^{s_i}}{e^{s_1} + e^{s_2} + \dots + e^{s_n}}
+s_j = \frac{q \cdot k_j}{\sqrt{d}}
 $$
 
-where $$s_1, \dots, s_n$$ are the scores, and $$e \approx 2.718$$. Raising $$e$$ to a power makes every score positive; dividing by the total makes them add up to 1.
+| | cat | sat | mat | it |
+|---|---|---|---|---|
+| Score | 4 | 0 | 2 | 0 |
+| After ÷ 2 | 2 | 0 | 1 | 0 |
 
-{{FIG:p1_softmax|Softmax in action. Four scores, one of them negative, become four weights that are all positive and add up to 1.}}
+"Cat" still wins, but its lead is smaller. Why make the lead smaller? With hundreds of numbers in a key, even a chance match can give a huge score. [Why divide by √d?](#why-divide-by-d) measures this.
 
-## Self-attention, step by step
+### Share: softmax
 
-Now we can build attention. It answers one question for every token: *of the tokens I am allowed to see, which ones should I take information from, and how much?*
+Scores can be any size, and they can be negative. To mix values we need shares: positive numbers that add up to 1. **Softmax** makes them:
 
-Each token's vector is turned into **three new vectors**, each made by multiplying it by a different grid of numbers:
+$$
+a_j = \frac{e^{s_j}}{e^{s_1} + e^{s_2} + \dots + e^{s_n}}
+$$
 
-> [!DEFINITION] Matrix and learned weights
-> A **matrix** is a grid of numbers. Multiplying a vector by a matrix turns it into a new vector by mixing its numbers in a fixed way. The numbers inside the matrices are **learned weights**: the model adjusts them during training until it works well.
+Here $$s_j$$ is the score of word $$j$$ after the division, and $$n$$ is the number of words. $$e$$ is about 2.718, and $$a_j$$ is the share that word $$j$$ gets. A power of $$e$$ is always positive, and dividing by the total makes the shares add up to 1.
 
-- a **query** (Q): *what am I looking for?*
-- a **key** (K): *what do I contain?* (used for matching)
-- a **value** (V): *what will I hand over if I am chosen?*
+By hand: $$e^2 = 7.39$$, $$e^0 = 1$$, $$e^1 = 2.72$$, $$e^0 = 1$$. The total is 12.11. So "cat" gets 7.39 ÷ 12.11 = **0.61**, "mat" gets **0.22**, and the other two get **0.08** each. (Rounding makes the sum 0.99.) These shares are the **attention weights**.
 
-A library is a good picture. Your query is the question you bring. Every book has a key (its title and topic) and a value (its contents). You compare your question with every title, then read mostly from the books that match best.
+### Mix: add up the values
 
-{{FIG:p1_pipeline|The self-attention pipeline. Each token makes a query, a key and a value. Every query is compared with every key, the future is hidden, softmax turns the scores into weights, and the weights mix the values.}}
+The answer to "it" is the sum of all values, each multiplied by its share:
 
-The steps:
+$$
+z = \sum_{j=1}^{n} a_j\, v_j
+$$
 
-1. **Score.** Compare every query with every key using the dot product. A big score means "this key matches what I am looking for".
-2. **Scale.** Divide the scores by $$\sqrt{d}$$ (the square root of the vector length). The next section shows why.
-3. **Hide the future.** A model that writes left to right must not peek at words that come later, so those scores are blocked.
-4. **Softmax.** Turn each token's scores into weights that add up to 1.
-5. **Mix.** Each token's new vector is the weighted average of the values.
+Here $$v_j$$ is the value of word $$j$$, and $$z$$ is the result. The sign $$\sum$$ says: do this for every word $$j$$ and add everything up. For us:
 
-> [!DEFINITION] Causal mask
-> The rule that a token may only look at itself and the tokens **before** it, never after. "Causal" because the future cannot cause the past. It is applied by setting future scores to minus infinity, which softmax turns into a weight of exactly 0.
+$$
+\begin{aligned}
+z &= 0.61 \times [10, 0] + 0.08 \times [0, 0] \\
+&\quad + 0.22 \times [0, 10] + 0.08 \times [0, 0] \\
+&= [6.1,\ 2.2]
+\end{aligned}
+$$
 
-All five steps fit in one equation, the most important equation in this series:
+"It" had nothing of its own to give. Now it receives 6.1 of "living" and only 2.2 of "flat".
+
+{{SCENE:attn_ask|Replay the calculation. Watch "cat": it scores 4, falls to 2 after the division, and gets a share of 0.61. In the last step its value brings in 6.1 of "living".}}
+
+The answer does not replace the old vector. The layer **adds** it:
+
+$$
+x' = x + \text{answer}
+$$
+
+Here $$x$$ is the vector of the word before the layer, and $$x'$$ is the vector after it. A separate small example: if $$x$$ is [1, 2] and the answer is [6.1, 2.2], then $$x'$$ is [7.1, 4.2]. So a word keeps what it was and gains what it found. (A real layer first joins the answers of several heads and brings them back to the size of $$x$$. That comes [below](#many-heads-instead-of-one).)
+
+Do not read a share as a prediction. The 0.61 says how much "it" takes from "cat". It does not say how likely any next word is. The new vector goes through more layers, and only at the very end does the model give a probability to every possible next word.
+
+{{SK:a1_steps|In short: score, shrink, share, mix. Four small sums turn "which word do I need?" into one new vector.}}
+
+<details>
+<summary>Why multiplying and adding measures a match</summary>
+
+Draw the two vectors as arrows. Two things decide the result: how long the arrows are, and the angle between them.
+
+$$
+q \cdot k = \lVert q \rVert \, \lVert k \rVert \cos\theta
+$$
+
+Here $$\lVert q \rVert$$ is the length of the arrow $$q$$, and $$\theta$$ is the angle. For [1, 0] and [2, 2] the lengths are 1 and 2.83 and the angle is 45°, so the result is about 2.83 × 0.71 = 2.01. Without rounding it is exactly 2, the same as the sum 1 × 2 + 0 × 2.
+
+{{FIG:p1_dot|For arrows of the same length, the dot product is large when they point the same way, zero at a right angle, and negative when they point in opposite directions.}}
+
+</details>
+
+## All words at once
+
+Every word asks its own question, not only "it". So stack the queries of all words as the rows of one matrix $$Q$$, and do the same for the keys and the values. One matrix multiplication then gives every score. This is why attention is fast on a GPU.
+
+One rule is missing. A language model learns by guessing the **next** word at every place:
+
+| It may see | It must guess |
+|---|---|
+| The | cat |
+| The cat | sat |
+| The cat sat | on |
+
+If "cat" could look at "sat", the model would copy the answer and learn nothing. And when it writes, later words do not exist yet. So we hide the future. This rule is the **causal mask**.
+
+{{SK:a1_mask|In short: every word sees itself and the words before it. The six dashed cells are the future.}}
+
+How do you hide a word? Add $$-\infty$$ to its score before softmax. Take the second word of four, and let all its scores be 0:
+
+$$
+\begin{aligned}
+[0, 0, 0, 0] + [0, 0, -\infty, -\infty] &= [0, 0, -\infty, -\infty] \\
+\operatorname{softmax} &= [0.5, 0.5, 0, 0]
+\end{aligned}
+$$
+
+The two future words get exactly nothing, because $$e^{-\infty} = 0$$. A score of 0 would not hide them. It would still count as $$e^0 = 1$$, and all four words would get 0.25.
+
+Here is everything on one line, the most important equation of this series:
 
 $$
 \text{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}} + M\right) V
 $$
 
-where:
+Read it from the inside out.
 
-- $$Q$$, $$K$$, $$V$$ are the queries, keys and values of all the tokens, stacked as rows;
-- $$QK^\top$$ is every query's dot product with every key (the $$^\top$$, "transpose", just flips $$K$$ so the multiplication lines up);
-- $$d$$ is the length of each key vector;
-- $$M$$ is the causal mask: $$0$$ where looking is allowed, $$-\infty$$ where it is not.
+- $$QK^\top$$ is a grid with the dot product of every query with every key. The $$^\top$$ turns the rows of $$K$$ into columns, so that the multiplication lines up.
+- $$\sqrt{d}$$ is the shrink step, where $$d$$ is the count of numbers in a key.
+- $$M$$ is the mask: 0 where looking is allowed and $$-\infty$$ where it is not. Softmax turns $$-\infty$$ into a share of exactly 0.
+- softmax works on each row by itself, so every word has its own shares.
+- Multiplying by $$V$$ is the mix step, for all rows at once.
 
-This is the equation from *Attention Is All You Need* (Vaswani et al., 2017), the paper that introduced the transformer. Here it is in the original:
+Follow the sizes with our four words. Every query meets every key, so there are 4 × 4 = 16 scores. Softmax turns them into 16 shares. Then each row of shares mixes the values, which have two numbers each.
+
+| What we have | Rows | Numbers per row |
+|---|---|---|
+| Queries $$Q$$, and keys $$K$$ | 4 words | 4 |
+| Attention weights | 4 words | 4, one for each word |
+| Values $$V$$ | 4 words | 2 |
+| Answers | 4 words | 2 |
+
+In general, with $$n$$ words, $$d$$ numbers per key and $$d_v$$ per value:
+
+$$
+\underbrace{(n \times d)(d \times n)}_{QK^\top \text{ gives } n \times n}
+\;\rightarrow\;
+\underbrace{(n \times n)(n \times d_v)}_{\text{gives } n \times d_v}
+$$
 
 > [!PAPER] Vaswani et al. (2017), Attention Is All You Need · Section 3.2.1 · page 4, Equation (1)
 > [![Section 3.2.1 of Attention Is All You Need, with the definition of scaled dot-product attention and Equation 1 highlighted](/img/attention/papers/vaswani-scaled-dot.png)](/img/attention/papers/vaswani-scaled-dot.png)
 >
-> **Context:** Section 3.2 defines the attention used inside the transformer. The authors call it **scaled dot-product attention**.
->
 > **What it says:** Take the dot products of a query with all keys, divide each by $$\sqrt{d_k}$$, apply softmax, and use the result to weight the values. For many queries at once, stack them into matrices: $$\operatorname{softmax}(QK^T/\sqrt{d_k})V$$.
 >
-> **Why it matters:** This one line replaced Bahdanau's small scoring network with a single matrix multiplication. Matrix multiplications are exactly what GPUs are fastest at, which is a big reason transformers could be trained on so much more data. The paper writes $$d_k$$ where this article writes $$d$$, and leaves the mask out of the equation (Figure 2 shows it as an optional "Mask" step).
-
-> [!PAPER] Vaswani et al. (2017) · Section 3.2 · page 4, Figure 2
-> [![Figure 2 of Attention Is All You Need: block diagrams of scaled dot-product attention and multi-head attention](/img/attention/papers/vaswani-figure2.png)](/img/attention/papers/vaswani-figure2.png)
+> **What it means:**
 >
-> **Context:** The paper's own diagram of the two pieces this article builds: the attention calculation (left) and several of them in parallel (right).
+> This is our worked example, for every word at once. The paper writes $$d_k$$ where this page writes $$d$$. It leaves the mask out of the equation and shows it as an optional step in its Figure 2.
 >
-> **What it says:** Read the left diagram from the bottom up: multiply Q and K (MatMul), Scale by $$1/\sqrt{d_k}$$, Mask (optional), SoftMax, then multiply by V. Those are exactly steps 1 to 5 above.
->
-> **Why it matters:** This figure is probably the most reproduced diagram in modern AI. If you can read it, you can read the attention part of almost any model's code.
+> In the 2014 version a small network computed each score. Here one matrix multiplication computes all of them, and that is what GPUs do best.
 
-### A tiny example you can check
-
-Here is the same thing in a few lines of Python, using PyTorch:
+In code, each step is one line:
 
 ```python
 import math, torch
 
 def self_attention(x, Wq, Wk, Wv, causal=True):
     """x holds one vector per token. Returns the attention weights A and the new vectors Z."""
-    Q, K, V = x @ Wq, x @ Wk, x @ Wv                   # 1. make queries, keys and values
-    scores = Q @ K.T / math.sqrt(K.shape[-1])          # 2. score every pair, divided by sqrt(d)
-    if causal:                                         # 3. hide the future
+    Q, K, V = x @ Wq, x @ Wk, x @ Wv                   # queries, keys and values
+    scores = Q @ K.T / math.sqrt(K.shape[-1])          # score every pair, and shrink
+    if causal:                                         # hide the future
         T = x.shape[0]
-        future = torch.triu(torch.ones(T, T, dtype=torch.bool), diagonal=1)
+        future = torch.triu(torch.ones(T, T, dtype=torch.bool, device=x.device), diagonal=1)
         scores = scores.masked_fill(future, float("-inf"))
-    A = torch.softmax(scores, dim=-1)                  # 4. scores -> weights; each row adds up to 1
-    return A, A @ V                                    # 5. mix the values
+    A = torch.softmax(scores, dim=-1)                  # share: each row adds up to 1
+    return A, A @ V                                    # mix the values
 ```
 
-> [!DEFINITION] PyTorch
-> A free Python library for building neural networks. `@` means matrix multiplication, and `torch.softmax` is the softmax from above.
+I ran it on four tokens, `The cat sat down`, with random matrices. Nothing is learned here, so the shares mean nothing. The shape is what counts.
 
-I ran it on four tokens, `The cat sat down`, with random weights. Here are the attention weights it printed: each row is one token, showing how much it looks at each token in the columns.
+{{FIG:p1_toy|The attention weights that the code printed. Each row is one token and shows how much it looks at each token in the columns. Empty cells are the future.}}
 
-```text
-attention weights (rows = query token, columns = key token):
-     The  1.00  0.00  0.00  0.00
-     cat  0.25  0.75  0.00  0.00
-     sat  0.31  0.26  0.42  0.00
-    down  0.08  0.29  0.09  0.54
-   row sums: [1.0, 1.0, 1.0, 1.0]
-```
+- **`The` can look only at itself**, so its row is a single 1.00.
+- **Every row adds up to 1.** A word can choose *where* to look, but it always spends all of its attention.
+- **There is one cell for every pair of words.** 4 tokens make 16 cells. 1,000 tokens make 1,000,000, in every head of every layer. The rest of the series is about that number.
 
-{{FIG:p1_toy|The same weights as a picture. Each row is one token deciding where to look. The empty cells are the future, which is hidden. Every row adds up to 1.}}
+The grid describes the *calculation*. A program does not have to store it. [FlashAttention](https://arxiv.org/abs/2205.14135) works through the grid in small blocks and never keeps the whole of it in memory.
 
-Three things to notice:
+### What attention cannot see: the order
 
-- **`The` can only look at itself**, so its row is a single 1.00. The causal mask is working.
-- **Every row adds up to exactly 1.** A token can choose *where* to look, but its total attention is always 100%.
-- **There is one number for every pair of tokens.** 4 tokens make 16 numbers. 1,000 tokens make 1,000,000, in every head of every layer. Remember this: it is the cost that the whole rest of this series is about.
+Look at the equation again. Nothing in it says *where* a word stands. The mask hides later words, but an earlier word gets the same score from any place. Swap two earlier words, and the same terms are added in another order. Take "the cat sees the dog **and**" and "the dog sees the cat **and**". In the first layer, "and" gets exactly the same answer in both.
 
-## Why divide by √d?
+That is one layer. In a deep model the mask itself gives a hint, because each place sees a different number of words. Haviv et al. (2022) trained models without any position numbers, and those models still learned a lot about the order.
 
-Step 2 looks like a small detail. It is not: leave it out and the model cannot learn properly. Here is why, with measurements.
-
-A dot product adds up $$d$$ multiplications. If the numbers are random, adding more of them makes the total swing more widely: the typical size of a dot product grows like $$\sqrt{d}$$.
-
-> [!DEFINITION] Spread (standard deviation)
-> How far numbers typically are from their average. A spread of 4 means values usually land within a few units of the average; a spread of 32 means they swing much more wildly.
-
-Softmax is very sensitive to big numbers. If one score is much bigger than the others, softmax gives it almost all the weight, and the model effectively stops looking at anything else.
-
-I measured it: 10,000 random queries, each scored against 64 random keys, for four vector lengths.
-
-| Vector length d | Spread of the dot products | Top weight without ÷√d | Top weight with ÷√d |
-|---|---|---|---|
-| 16 | 4.0 | 0.576 | 0.107 |
-| 64 | 8.0 | 0.796 | 0.108 |
-| 256 | 16.0 | 0.896 | 0.107 |
-| 1,024 | 32.0 | 0.950 | 0.108 |
-
-{{FIG:p1_scaling|The biggest weight in a softmax over 64 keys. Without dividing by √d, it climbs towards 1 as the vectors get longer, so attention collapses onto a single token. Dividing by √d keeps it steady.}}
-
-The spread grows exactly as $$\sqrt{d}$$: 4, 8, 16, 32. Without the division, at $$d = 1{,}024$$ one random key already takes 95% of the attention before the model has learned anything. When softmax is that lopsided, its learning signals (gradients) become tiny and training stalls. Dividing by $$\sqrt{d}$$ cancels the growth: the top weight stays near 0.107 at every size.
-
-### Where the √d comes from (the math in four lines)
-
-> [!DEFINITION] Mean and variance
-> The **mean** is the average value. The **variance** is the average of the squared distance from the mean; it measures spread. The standard deviation (the "spread" in the table above) is the square root of the variance.
-
-Suppose every number in $$q$$ and $$k$$ is random, with mean 0 and variance 1, and all are independent. Look at one term of the dot product, $$q_i k_i$$:
+Most models do not rely on that hint. They put the position into the numbers. The first transformer added a position vector to each word:
 
 $$
-\mathbb{E}[q_i k_i] = \mathbb{E}[q_i]\,\mathbb{E}[k_i] = 0 \cdot 0 = 0,
-\qquad
-\operatorname{Var}(q_i k_i) = \mathbb{E}[q_i^2]\,\mathbb{E}[k_i^2] = 1 \cdot 1 = 1
+x_t = \text{word}_t + p_t
 $$
 
-The dot product adds $$d$$ such independent terms, and variances of independent terms simply add up:
+Here $$\text{word}_t$$ is the vector of the word at place $$t$$, and $$p_t$$ is a vector that depends only on the place. For example, [0.8, −1.2] with the position vector [0.1, 0.5] becomes [0.9, −0.7]. The same word at another place becomes another vector.
 
-$$
-\operatorname{Var}(q \cdot k) = \sum_{i=1}^{d} \operatorname{Var}(q_i k_i) = d
-\qquad\Longrightarrow\qquad
-\text{spread}(q \cdot k) = \sqrt{d}
-$$
-
-So dividing by $$\sqrt{d}$$ brings the spread back to exactly 1, whatever the vector length:
-
-$$
-\operatorname{Var}\!\left(\frac{q \cdot k}{\sqrt{d}}\right) = \frac{d}{d} = 1
-$$
-
-where $$\mathbb{E}$$ means "average value" (expected value) and $$\operatorname{Var}$$ means variance. That is exactly what my measurement showed: spreads of 4, 8, 16, 32 for $$d$$ = 16, 64, 256, 1,024, which are $$\sqrt{d}$$.
-
-The transformer paper gives the same reasoning, in one sentence and one footnote:
-
-> [!PAPER] Vaswani et al. (2017) · Section 3.2.1 · page 4
-> [![The paragraph of Attention Is All You Need explaining that large dot products push softmax into regions with extremely small gradients](/img/attention/papers/vaswani-why-sqrt.png)](/img/attention/papers/vaswani-why-sqrt.png)
-> [![Footnote 4 of Attention Is All You Need: the dot product of two random vectors has mean 0 and variance d_k](/img/attention/papers/vaswani-footnote.png)](/img/attention/papers/vaswani-footnote.png)
->
-> **Context:** Right after defining attention, the authors explain why they divide by $$\sqrt{d_k}$$, which earlier dot-product attention did not do.
->
-> **What it says:** For large $$d_k$$ the dot products "grow large in magnitude", pushing softmax into regions with "extremely small gradients". Footnote 4 gives the reason: for random $$q$$ and $$k$$, the dot product has mean 0 and variance $$d_k$$.
->
-> **Why it matters:** Note the word "suspect": the authors gave the argument, not a measurement. The experiment above measures it directly: without the division, one random key takes 95% of the attention at $$d = 1{,}024$$.
+Most models today rotate the queries and the keys instead, by an angle that grows with the position. That method is RoPE, and [Part 2](attention-2-mqa-gqa-mla.md#why-position-needs-its-own-key) needs it. The position layer of the first transformer has [its own section in the paper series](/papers/transformer/part-2-the-architecture/).
 
 ## Many heads instead of one
 
-One attention calculation learns one pattern. But a word often needs several kinds of information at once: the word just before it, the subject of the sentence, the matching bracket in some code. So models run several attention calculations side by side.
+One set of three matrices asks one kind of question. A word often needs several answers: who am I, which word stood just before me, what is the verb. One softmax gives one weighted average, and an average of several needs is a blur.
 
-> [!DEFINITION] Attention head
-> One complete attention calculation, with its own query, key and value matrices. A model with 8 heads runs 8 of them in parallel, and each one can learn to look for something different.
+So a model runs several attention calculations side by side. Each one is a **head**, with its own three matrices, and each can learn to look for something else.
 
-{{FIG:p1_heads|Multi-head attention. Each head has its own matrices and its own attention pattern. The results are joined together and mixed by one more matrix, called Wo.}}
-
-As equations:
+{{FIG:p1_heads|Multi-head attention. Each head has its own matrices and its own pattern. The results are placed side by side and mixed by one more matrix, called Wo.}}
 
 $$
 \text{head}_i = \text{Attention}(X W_q^{(i)},\; X W_k^{(i)},\; X W_v^{(i)})
 $$
 
 $$
-\text{MultiHead}(X) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\, W_o
+\text{MultiHead}(X) = \text{Concat}(\text{head}_1, ..., \text{head}_h) W_o
 $$
 
-where:
+$$X$$ holds the vectors of all words, one per row. $$W_q^{(i)}$$, $$W_k^{(i)}$$ and $$W_v^{(i)}$$ are the matrices of head $$i$$, and $$h$$ is the number of heads. **Concat** places the results side by side, so each word gets one long vector again. $$W_o$$ mixes the heads, so that what one head found can be used together with what another found.
 
-- $$X$$ holds the vectors of all the tokens;
-- $$W_q^{(i)}, W_k^{(i)}, W_v^{(i)}$$ are head $$i$$'s own query, key and value matrices;
-- $$h$$ is the number of heads;
-- **Concat** places the heads' results side by side into one long vector per token;
-- $$W_o$$ is the **output matrix** that mixes the heads back together.
+By hand, with two heads that each return one number, 2 and 3: side by side they make [2, 3]. With the rows [1, 1] and [1, −1] in $$W_o$$, the result is 2 × [1, 1] + 3 × [1, −1] = [5, −1]. Both new numbers now hold something from both heads.
 
-Each head works with shorter vectors, so $$h$$ heads cost about the same as one big head:
+$$W_o$$ also brings the result back to the width of $$X$$. So the "add the answer" step for a whole layer is:
 
 $$
-d_{\text{head}} = \frac{d_{\text{model}}}{h}
-\qquad\text{for example}\qquad
-\frac{512}{8} = 64
+X' = X + \text{MultiHead}(X)
 $$
 
-where $$d_{\text{model}}$$ is the length of each token's vector and $$h$$ the number of heads. The original transformer used exactly these numbers: 512 per token, 8 heads, 64 per head. Total work is $$h \times d_{\text{head}} = d_{\text{model}}$$, the same as one head of full size.
+A word with the vector [1, 2] and the answer [5, −1] leaves with [6, 1]. (Real layers also normalise the numbers before or after this step.)
+
+Do eight heads cost eight times as much? No, because each head works with shorter vectors:
+
+$$
+d_{\text{head}} = \frac{d_{\text{model}}}{h} = \frac{512}{8} = 64
+$$
+
+$$d_{\text{model}}$$ is the length of a word's vector. The first transformer used exactly these numbers. Eight heads of 64 multiply about as many numbers as one head of 512.
 
 > [!PAPER] Vaswani et al. (2017) · Section 3.2.2, Multi-Head Attention · page 5
 > [![Section 3.2.2 of Attention Is All You Need: the sentence on attending to different representation subspaces, and the MultiHead equations highlighted](/img/attention/papers/vaswani-multihead.png)](/img/attention/papers/vaswani-multihead.png)
 >
-> **Context:** After defining one attention calculation, the paper explains why it runs several in parallel.
->
 > **What it says:** "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. With a single attention head, averaging inhibits this." Then the two equations: the heads are computed separately, concatenated, and multiplied by $$W^O$$.
 >
-> **Why it matters:** "Averaging inhibits this" is the key idea. One softmax produces one weighted average, which blurs together everything a token might want. Several heads let it gather several different things at once, and the real heads below show exactly that kind of specialisation.
+> **What it means:**
+>
+> "Averaging inhibits this" is the key phrase. Suppose "it" needs both the cat and the word just before it. One head must split its shares between them, and out comes a mix of the two. Two heads can bring back each of them whole.
+>
+> A "representation subspace" is the shorter list of numbers that one head works with. Each head projects the word into its own short list and compares words only there.
+
+<details>
+<summary>Multi-head attention in code, and the check against PyTorch</summary>
 
 ```python
 class MultiHeadAttention(torch.nn.Module):
@@ -384,195 +346,374 @@ class MultiHeadAttention(torch.nn.Module):
         return self.Wo(heads.transpose(1, 2).reshape(B, T, self.h * self.d))   # join and mix
 ```
 
-### Proof that it is right
-
-Code you write yourself is only trustworthy if it agrees with a trusted version. PyTorch has two built-in attention functions, so I gave them exactly the same weights as the class above and compared the results:
+One big matrix for all heads, cut into pieces, is the same as one small matrix for each head. PyTorch has its own attention function and its own multi-head layer. I gave both the same weights, in 64-bit numbers and with the mask, and compared the results:
 
 ```text
 our MHA vs F.scaled_dot_product_attention: max |diff| = 1.7e-16
 our MHA vs torch.nn.MultiheadAttention:     max |diff| = 1.7e-16
 ```
 
-The largest difference is $$1.7 \times 10^{-16}$$, that is 0.00000000000000017. That is the smallest rounding error a computer can make with these numbers: the three versions compute exactly the same thing.
+The largest difference is $$1.7 \times 10^{-16}$$. That is the rounding error of 64-bit numbers.
+
+</details>
 
 ## What real attention heads learn
 
-Random weights show *how* attention works. To see *what* it does, we have to look inside a trained model. I used **Qwen2.5-0.5B**, a small open model with 24 layers and 14 heads in each layer: **336 heads** in total.
+Random matrices show *how* attention works. To see *what* it does, look inside a trained model. Qwen2.5-0.5B has 24 layers with 14 heads each, so **336 heads**. I gave it our sentence and read the weights of all of them. Then I searched for three patterns, and for each pattern I show the head where it is strongest. (Layers and heads are counted from 0.)
 
-> [!DEFINITION] Layer
-> A model stacks the same kind of block many times. Each block (a layer) contains attention plus some other processing, and passes its result to the next one. Qwen2.5-0.5B has 24 layers.
+One difference from the page above: in each layer of this model, 14 query heads share 2 sets of keys and values. [Part 2](attention-2-mqa-gqa-mla.md) explains why. Each head still has its own pattern of attention.
 
-I gave it this sentence and read out the attention weights of every head:
+{{SCENE:attn_heads|Three real heads read the same sentence. Each row is one word that looks back, and the height of a tower is the share it gives to an earlier word. Weights read from Qwen2.5-0.5B.}}
 
-> The cat sat on the mat because it was tired.
+**A head that rests on the first word.** In layer 11, head 7, every word gives almost all of its attention to "The". This is common. On this sentence, **68% of the heads** give more than half of their attention to the first token, as an average over the later words.
 
-Three kinds of head stood out:
+Shares must add up to 1, so a head must look *somewhere*, even when it finds nothing useful. Trained models learn to park the spare attention on the first token, which every word can see. Xiao et al. (2023) named it an **attention sink**.
 
-{{FIG:p1_real|Three real heads from Qwen2.5-0.5B. Left: almost every token looks at the first token (an attention sink). Middle: every token looks at the token just before it. Right: many tokens, including "it", look back at "cat". Hover over a cell to see its weight.}}
+**A head that looks one word back.** Layer 8, head 7 gives on average **84%** to the word just before. Heads like this help a model to copy and to notice patterns.
 
-**1. Attention sinks.** In **68% of all heads**, more than half of the attention goes to the very first token, whatever it is.
+**A head that points back to an earlier noun.** In layer 5, head 5, "it" gives **83%** to "cat". One sentence could be luck, so I tested the same head on six new ones.
 
-> [!DEFINITION] Attention sink
-> Softmax forces every token's weights to add up to 1, so a head must look *somewhere*, even when it has nothing useful to find. Trained models learn to park that spare attention on the first token, which every token can see. Xiao et al. (2023) named this an attention sink.
+| Sentence, with the tested word in bold | It looks most at |
+|---|---|
+| The dog chased the ball because **it** was bored. | **dog**, 0.90 |
+| The trophy did not fit in the suitcase because **it** was too big. | **trophy**, 0.62 |
+| My sister bought a new car and **she** loves driving it. | **sister**, 0.86 |
+| The engineers fixed the server after **it** crashed twice. | **server**, 0.40 |
+| The scientist published the paper because **she** was proud of it. | **scientist**, 0.78 |
+| The children ate the cake because **they** were hungry. | **children**, 0.72 |
 
-**2. A previous-token head.** Layer 8, head 7 puts on average **84%** of each token's attention on the token just before it: the clean diagonal in the middle picture. Heads like this help with copying and spotting patterns.
+Six out of six, but be careful with that result. A simple rule also gets six of six: "take the first noun that fits in number". ("The engineers" are many, so "it" must be the server.)
 
-**3. A pronoun head.** In layer 5, head 5, the word "it" puts **83%** of its attention on "cat", the thing "it" refers to. One sentence could be luck, so I tested the same head on six sentences it had never seen:
+The first sentence holds a warning too. In this same head, "sat" gives **97%** to "cat", even more than "it" does, and "sat" is a verb. So the head does more than link pronouns. High weights show where a head looks. They do not prove what it understood.
 
-| Sentence | Word | Where it looked most | Weight |
-|---|---|---|---|
-| The dog chased the ball because it was bored. | it | **dog** | 0.90 |
-| The trophy did not fit in the suitcase because it was too big. | it | **trophy** | 0.62 |
-| My sister bought a new car and she loves driving it. | she | **sister** | 0.86 |
-| The engineers fixed the server after it crashed twice. | it | **server** | 0.40 |
-| The scientist published the paper because she was proud of it. | she | **scientist** | 0.78 |
-| The children ate the cake because they were hungry. | they | **children** | 0.72 |
+The head also cannot use the end of the sentence. Read "The trophy did not fit in the suitcase because it was too **big**", and then again with "too **small**". The meaning of "it" changes. But at "it" the model has read the same words both times, so the shares at "it" are the same, and they stay the same.
 
-Six out of six. One honest note: in every one of these sentences, the right word is also the main noun near the start, so this head might be finding "the main noun" rather than truly understanding who "it" is. Either way, nobody programmed this. It appeared on its own during training.
+The model can use the extra word only later, at "big" or "small", when it builds the vectors of those words.
 
-### The same patterns, found by researchers
+{{SK:a1_heads|In short: the same sentence, read by three heads with three different questions. Weights from Qwen2.5-0.5B.}}
 
-These findings are not special to Qwen. Two well-known papers found the same kinds of heads in other models.
+<details>
+<summary>The three heads as flat maps, with every weight</summary>
+
+{{FIG:p1_real|Three real heads from Qwen2.5-0.5B: the attention sink, the previous-token head and the head that links "it" to "cat". A darker cell is a larger share.}}
+
+</details>
+
+Other researchers found the same kinds of heads in other models.
 
 > [!PAPER] Clark, Khandelwal, Levy, Manning (2019), What Does BERT Look At? · Figure 5 · page 5
 > [![The coreference row of Figure 5 of the Clark et al. paper: BERT head 5-4 links pronouns such as she and her to the noun they refer to](/img/attention/papers/clark-coref.png)](/img/attention/papers/clark-coref.png)
 >
-> **Context:** The authors examined every attention head in BERT, a 2018 transformer, and checked which heads line up with grammar relations. Figure 5 shows examples; this crop shows its last row.
+> **What it says:** Head 5-4 (layer 5, head 4) links "coreferent mentions" to their antecedents: "she" and "her" point back to "Kim", "negotiations" points back to "talks". It gets the right antecedent 65.1% of the time. In other heads of the same figure, objects point to their verb (86.8%) and words like "the" point to their noun (94.3%).
 >
-> **What it says:** Head 5-4 (layer 5, head 4) links "coreferent mentions" to their antecedents: "she" and "her" point back to "Kim", "negotiations" points back to "talks". It gets the right antecedent 65.1% of the time. Other heads in the same figure find verbs' objects (86.8%) and nouns' determiners (94.3%).
+> **What it means:**
 >
-> **Why it matters:** This is the same kind of "pronoun head" we found in Qwen2.5-0.5B (layer 5, head 5), in a different model trained in a different way. It suggests that heads like this are something transformers reliably discover, not an accident of one model.
+> Two mentions are *coreferent* when they name the same thing, and the *antecedent* is the earlier one. So this is a relative of our third head, found in BERT, a model from 2018 that was trained in another way.
+>
+> Finding such heads again and again suggests that transformers discover them because they are useful, and not by accident.
 
 > [!PAPER] Xiao et al. (2023), Efficient Streaming Language Models with Attention Sinks · Figure 2 · page 3
 > [![Figure 2 of the StreamingLLM paper: attention maps of Llama-2-7B where most layers put heavy attention on the first token](/img/attention/papers/xiao-sinks-figure.png)](/img/attention/papers/xiao-sinks-figure.png)
 >
-> **Context:** The authors averaged Llama-2-7B's attention over 256 short sentences and drew the maps for several layers (red = high, blue = low).
+> **What it says:** The maps show Llama-2-7B's attention logits, the scores before softmax, averaged over 256 short sentences (red is high, blue is low). Layers 0 and 1 attend mostly to nearby tokens, the red diagonal. From layer 2 on, almost every head puts a lot of attention on the **first** token: the red column on the left.
 >
-> **What it says:** Layers 0 and 1 attend mostly to nearby tokens (the red diagonal). From layer 2 on, almost every head puts a lot of attention on the **first** token: the red column on the left.
+> **What it means:**
 >
-> **Why it matters:** That red first column is the attention sink, the same pattern we measured in 68% of Qwen2.5-0.5B's heads. It looks like a harmless quirk, but Part 3 shows that cutting off that first token breaks a model completely, and Part 4 shows a fix (gated attention).
+> The red column is the attention sink, the same pattern as in 68% of the heads in our small model.
+>
+> It looks harmless. But [Part 3](attention-3-sliding-window-sparse.md) shows that a model breaks when you cut off that first token, and [Part 4](attention-4-linear-hybrid.md) shows a fix.
+
+**That is the whole idea.** A word asks, the matches become shares, the shares mix the values, and many heads do it side by side. The next sections go deeper: one detail that makes training work, the cost, and the history.
+
+## Why divide by √d?
+
+The shrink step looks like a small detail. Without it, long vectors make softmax one-sided, and that can make learning harder. In our example, softmax would see the scores 4, 0, 2, 0. The share of "cat" would go from 0.61 to 0.85, and "mat" would drop to 0.12. With longer vectors the effect becomes extreme.
+
+I measured it with 10,000 random queries. Each was scored against 64 random keys, for four vector lengths. The *spread* is the standard deviation: how far a score usually is from the average.
+
+| Vector length d | Spread of the scores | Top share without ÷√d | Top share with ÷√d |
+|---|---|---|---|
+| 16 | 4.0 | 0.576 | 0.107 |
+| 64 | 8.0 | 0.796 | 0.108 |
+| 256 | 16.0 | 0.896 | 0.107 |
+| 1,024 | 32.0 | 0.950 | 0.108 |
+
+{{FIG:p1_scaling|For each random query, take the largest of its 64 shares. Each point is the average of those winners over 10,000 queries. Without the division it climbs towards 1. With the division it stays level.}}
+
+At $$d = 1{,}024$$, one *random* key takes 95% of the attention on average, although nothing here means anything. With the division, the top share stays near 0.107 at every length.
+
+### Why a lopsided softmax slows the learning
+
+Imagine that you push one score up a little. How much does its own share move? That reaction is the *slope* of softmax. Training computes such slopes to decide how to change the model.
+
+$$
+\frac{\partial a_i}{\partial s_i} = a_i\,(1 - a_i)
+$$
+
+Here $$a_i$$ is the share of word $$i$$ and $$s_i$$ is its score. Now put numbers in:
+
+| Share $$a_i$$ | Slope | Push the score up by 0.01, and the share grows by about |
+|---|---|---|
+| 0.5 | 0.5 × 0.5 = **0.25** | 0.0025 |
+| 0.95 | 0.95 × 0.05 = **0.0475** | 0.0005 |
+| 0.999 | 0.999 × 0.001 = **0.001** | 0.00001 |
+
+The other shares move too, because the total must stay 1. One equation covers both cases:
+
+$$
+\frac{\partial a_i}{\partial s_j} = a_i\,(\delta_{ij} - a_j)
+$$
+
+It says how much share $$i$$ moves when score $$j$$ moves. The symbol $$\delta_{ij}$$ is 1 when $$i$$ and $$j$$ are the same word, and 0 otherwise. With shares 0.5 and 0.5, pushing the second score moves the first share by 0.5 × (0 − 0.5) = −0.25 per unit. What one word gains, the other loses.
+
+So when one word has nearly everything, no score has much effect. The queries and keys then get almost no training signal. (The values still learn, because they do not go through softmax.)
+
+### Where √d comes from
+
+A score is a sum of $$d$$ products. The more random terms you add, the further the sum can drift from zero. The **variance** measures this: it is the average squared distance from the mean, and the spread is its square root.
+
+Suppose all numbers in $$q$$ and $$k$$ are random and independent, with mean 0 and variance 1. One product then has
+
+$$
+\begin{aligned}
+\mathbb{E}[q_i k_i] &= \mathbb{E}[q_i]\,\mathbb{E}[k_i] = 0 \\
+\operatorname{Var}(q_i k_i) &= \mathbb{E}[q_i^2]\,\mathbb{E}[k_i^2] = 1 \cdot 1 = 1
+\end{aligned}
+$$
+
+Here $$\mathbb{E}$$ is the average and $$\operatorname{Var}$$ the variance. The averages split into two factors because $$q_i$$ and $$k_i$$ are independent. The variances of independent terms add up, so the whole score has
+
+$$
+\begin{aligned}
+\operatorname{Var}(q \cdot k) &= \sum_{i=1}^{d} \operatorname{Var}(q_i k_i) = d \\
+\text{spread}(q \cdot k) &= \sqrt{d}
+\end{aligned}
+$$
+
+For $$d$$ = 16, 64, 256 and 1,024 that gives 4, 8, 16 and 32, the spreads we measured above. Divide the score by $$\sqrt{d}$$, and the variance is divided by $$d$$:
+
+$$
+\operatorname{Var}\!\left(\frac{q \cdot k}{\sqrt{d}}\right) = \frac{d}{d} = 1
+$$
+
+The spread is 1 again, whatever the length.
+
+The paper gives both reasons in one sentence and one footnote.
+
+> [!PAPER] Vaswani et al. (2017) · Section 3.2.1 · page 4
+> [![The paragraph of Attention Is All You Need explaining that large dot products push softmax into regions with extremely small gradients](/img/attention/papers/vaswani-why-sqrt.png)](/img/attention/papers/vaswani-why-sqrt.png)
+> [![Footnote 4 of Attention Is All You Need: the dot product of two random vectors has mean 0 and variance d_k](/img/attention/papers/vaswani-footnote.png)](/img/attention/papers/vaswani-footnote.png)
+>
+> **What it says:** For large $$d_k$$ the dot products "grow large in magnitude", pushing softmax into regions with "extremely small gradients". Footnote 4 gives the reason: for random $$q$$ and $$k$$, the dot product has mean 0 and variance $$d_k$$.
+>
+> **What it means:**
+>
+> A *gradient* is the training signal, built from slopes like the one above. The footnote is our calculation of the variance.
+>
+> Note the word "suspect" in the paper. The authors gave an argument, not a measurement. The table above measures the first half of it: how lopsided softmax becomes.
 
 ## The cost that every other part tries to cut
 
-Attention has two costs, and both grow with the length of the text:
+Attention has two bills, and both grow with the length of the text.
 
-1. **Work.** Every token compares itself with every earlier token. Twice as much text means **four times** as many comparisons.
-2. **Memory.** When the model writes a reply one token at a time, it keeps every earlier token's keys and values in memory so it does not have to recompute them.
-
-> [!DEFINITION] KV cache
-> The stored keys (K) and values (V) of all the tokens so far, kept in memory while the model writes. Each new token adds its own keys and values to it. ([Part 2 of the LLM inference series](llm-inference-2-kv-cache.md) explains it in depth.)
-
-With plain multi-head attention, every head in every layer stores a key and a value for every token. The memory per token is:
+**Work.** There is one score for each pair of words, and each score takes one multiplication for each number in the vectors. For $$n$$ words and $$h$$ heads with $$d_{\text{head}}$$ numbers per key, the scores of one layer need
 
 $$
-\text{KV memory per token} = 2 \times \text{layers} \times \text{heads} \times d_{\text{head}} \times \text{bytes per number}
+\text{multiplications} = n^2 \times h \times d_{\text{head}} = n^2 \times d_{\text{model}}
 $$
 
-where the 2 counts one key and one value, and $$d_{\text{head}}$$ is the length of each head's vectors. For Llama 2 7B that is $$2 \times 32 \times 32 \times 128 \times 2 = 524{,}288$$ bytes, or **512 KiB per token**. At its full 4,096-token length, one conversation needs **2 GiB** just for this memory.
+Our four words with vectors of 4 need 4² × 4 = 64. With 1,000 words and 512 numbers per word it is 1,000² × 512 = 512 million, in every layer. With 2,000 words it is 2,048 million. (The mask hides about half of the pairs, but the growth stays the same.)
 
-The transformer paper itself lists this cost, comparing attention with the older layer types:
+The attention layer does more than score. Mixing the values takes $$n^2 \times h \times d_v$$ multiplications, where $$d_v$$ is the count of numbers in one value. In our worked example that is 4² × 1 × 2 = 32. In most models values are as long as keys, so mixing costs the same $$n^2 \times d_{\text{model}}$$ again. The four matrices $$W_q$$, $$W_k$$, $$W_v$$ and $$W_o$$ cost $$d_{\text{model}}^2$$ each for every word:
+
+$$
+\text{attention layer} \approx 2\, n^2\, d_{\text{model}} + 4\, n\, d_{\text{model}}^2
+$$
+
+With 1,000 words and 512 numbers, that is 1,024 million + 1,049 million. With 2,000 words it is 4,096 million + 2,097 million, about 3 times as much in total. The first part grows with the square, so it takes over as the text gets longer.
+
+{{SK:a1_cost|In short: attention fills a grid with a cell for every pair of words. Double the text and the grid has four times as many cells.}}
+
+**Memory.** A model reads your question in one go, all rows of the grid together. Then it writes the reply one word at a time, and each new word needs only one new row. With 1,000 words before it, that is about 1,000 scores per head.
+
+That row needs the keys and values of all earlier words. The model keeps them, so it does not have to compute them again. This store is the **KV cache**, and each word adds
+
+$$
+\text{bytes per word} = 2 \times L \times h \times d_{\text{head}} \times b
+$$
+
+The 2 counts one key and one value, $$L$$ is the number of layers, and $$b$$ is the bytes per number.
+
+A toy model first, with 1 layer, 2 heads of 4 numbers, and 2 bytes per number. It needs 2 × 1 × 2 × 4 × 2 = **32 bytes** per word.
+
+Now Llama 2 7B, with 32 layers, 32 heads of 128 numbers, and 2 bytes per number. It needs 2 × 32 × 32 × 128 × 2 = **524,288 bytes** per token.
+
+| Llama 2 7B has read | KV cache |
+|---|---|
+| 1 token | 512 KiB |
+| 1,024 tokens | 512 MiB |
+| 4,096 tokens, its limit | **2 GiB** |
+
+[LLM Inference, Part 2](llm-inference-2-kv-cache.md) follows those bytes on a real GPU.
+
+Here every head has its own keys and values. In many newer models, Qwen2.5 among them, heads share them. Then $$h$$ counts only the key/value heads. That is the subject of Part 2.
 
 > [!PAPER] Vaswani et al. (2017) · Section 4, Why Self-Attention · page 6, Table 1
 > [![Table 1 of Attention Is All You Need comparing self-attention, recurrent and convolutional layers, with the self-attention row highlighted](/img/attention/papers/vaswani-table1.png)](/img/attention/papers/vaswani-table1.png)
 >
-> **Context:** Section 4 argues why a network built only from attention is a good idea, by comparing three kinds of layer. $$n$$ is the text length and $$d$$ the vector length.
+> **What it says:** Self-attention costs $$O(n^2 \cdot d)$$ per layer, but needs only $$O(1)$$ sequential steps, and any two tokens are connected in $$O(1)$$ steps. A recurrent layer costs $$O(n \cdot d^2)$$ but needs $$n$$ steps one after another. In it, information between distant tokens must pass through $$O(n)$$ steps.
 >
-> **What it says:** Self-attention costs $$O(n^2 \cdot d)$$ per layer, but needs only $$O(1)$$ sequential steps, and any two tokens are connected in $$O(1)$$ steps. A recurrent layer costs $$O(n \cdot d^2)$$ but needs $$n$$ steps one after another, and information between distant tokens must pass through $$O(n)$$ steps.
+> **What it means:**
 >
-> **Why it matters:** This table is the whole trade-off of the transformer. **No sequential steps** means training runs in parallel on GPUs, which is why transformers won. **$$n^2$$** is the bill, paid later, when texts became 100,000 tokens long. Parts 2 to 4 are about that $$n^2$$.
+> $$O(\cdot)$$ says how a cost grows and leaves out fixed factors. $$O(n^2)$$ is our four-times rule, and $$O(1)$$ means that the length does not matter.
+>
+> The table is the whole trade. No steps one after another means that training runs in parallel, and that is why transformers won. The price is $$n^2$$. It was small for sentences, and it became large when texts grew to 100,000 tokens.
 
-> [!DEFINITION] Big-O notation
-> A shorthand for how a cost grows with size, ignoring constant factors. $$O(n^2)$$: double the text, four times the work. $$O(n)$$: double the text, double the work. $$O(1)$$: the cost does not depend on $$n$$ at all.
-
-Every idea in the rest of the series cuts one of these two costs:
+Each of the next parts cuts one of the two bills:
 
 | Part | Idea | What it cuts |
 |---|---|---|
-| 2 | MQA, GQA, MLA | **memory**: each token stores fewer or smaller keys and values |
-| 3 | sliding-window and sparse attention | **work and memory**: each token looks at fewer tokens |
-| 4 | linear attention, Gated DeltaNet, hybrids | **both**: most layers stop keeping a growing memory at all |
+| [2](attention-2-mqa-gqa-mla.md) | MQA, GQA, MLA | **memory**: each token stores fewer or smaller keys and values |
+| [3](attention-3-sliding-window-sparse.md) | sliding-window and sparse attention | **work**, and often memory: each token looks at fewer tokens |
+| [4](attention-4-linear-hybrid.md) | linear attention, Gated DeltaNet, hybrids | **both**: most layers stop keeping a memory that grows |
 
-## How attention changed everything
+## Where the idea came from
 
-It is hard to overstate what these two papers started. A short timeline of what happened next:
+The translation models of 2014 were pairs. An *encoder* read the sentence word by word and kept one running summary of fixed size. A *decoder* wrote the translation from the final summary. (Such a word-by-word reader is a *recurrent neural network*, or RNN.)
+
+The paper that brought attention to translation names the problem in its first section.
+
+> [!PAPER] Bahdanau, Cho, Bengio (2014) · Section 1, Introduction · page 1
+> [![The introduction of the Bahdanau paper, with the sentence about compressing a whole sentence into a fixed-length vector highlighted](/img/attention/papers/bahdanau-bottleneck.png)](/img/attention/papers/bahdanau-bottleneck.png)
+>
+> **What it says:** All the information of the source sentence must be squeezed into one fixed-length vector. Long sentences do not fit, and translation quality "deteriorates rapidly" as sentences get longer.
+>
+> **What it means:**
+>
+> A summary of fixed size is like one sheet of paper for a whole book. The authors propose not to summarise at all. Keep a note on every word, and let the writer look at the notes it needs.
+>
+> Every later idea in this series works on the same question. How can a model use a lot of text without one small bottleneck?
+
+So they kept one vector $$h_j$$ for each English word $$j$$. Now fix the next French word, number $$i$$. Give every English word a match score $$e_{ij}$$. Turn the scores into shares $$\alpha_{ij}$$. Add up the vectors by share, and call the result $$c_i$$:
+
+$$
+\begin{aligned}
+e_{ij} &= v_a^\top \tanh(W_a s_{i-1} + U_a h_j) \\[4pt]
+\alpha_{ij} &= \frac{\exp(e_{ij})}{\sum_{k=1}^{T_x} \exp(e_{ik})} \\[4pt]
+c_i &= \sum_{j=1}^{T_x} \alpha_{ij}\, h_j
+\end{aligned}
+$$
+
+These are score, share and mix. The first equation is a small network, the *alignment model*. In it, $$s_{i-1}$$ is the state of the decoder before it writes word $$i$$, and $$v_a$$, $$W_a$$ and $$U_a$$ are learned. The function tanh squeezes every number to between −1 and 1. The second is softmax over the $$T_x$$ English words, where $$\exp(x)$$ means $$e^x$$ and $$k$$ visits every English word. The third is the weighted sum, called the *context vector* $$c_i$$.
+
+Try it by hand with two source words and the vectors [1, 0] and [0, 1]. Let the decoder state be 0, let $$U_a$$ pick the first number of a vector, and let $$v_a$$ be 1. The scores are tanh(1) = 0.76 and tanh(0) = 0. The shares are 2.14 ÷ 3.14 = 0.68 and 0.32. So the context vector is 0.68 × [1, 0] + 0.32 × [0, 1] = [0.68, 0.32].
+
+Score, share and mix are still the core today. Two things changed. A dot product replaced the small network. And the question no longer has to come from a decoder that looks at another text: the words of one text can ask each other.
+
+The authors also drew the weights as pictures, and these showed something that nobody had programmed.
+
+> [!PAPER] Bahdanau et al. (2014) · Section 5.2.1, Alignment · page 6, Figure 3
+> [![Figure 3 of the Bahdanau paper: four attention matrices between English source words and French output words](/img/attention/papers/bahdanau-alignments.png)](/img/attention/papers/bahdanau-alignments.png)
+>
+> **What it says:** Each square is one translation, with English words as columns and French words as rows. The bright cells mostly follow the diagonal. But in panel (a), "European Economic Area" became "zone économique européenne", in reverse order, and the bright cells turn around to follow it.
+>
+> **What it means:**
+>
+> The model learned which word belongs to which from example translations alone. That was an old and hard problem in translation. It was also early evidence that attention weights can be read, and that they often mean something.
+
+In 2017, *Attention Is All You Need* removed the word-by-word reader and made attention the main way in which words share information. That design is the **transformer**. When the words of one text look at each other, that is self-attention. When a text looks at another text, as in translation, it is **cross-attention**.
 
 | Year | What happened | Role of attention |
 |---|---|---|
-| 2014 | Bahdanau et al.: attention for translation | a helper for an RNN translator |
-| 2017 | Vaswani et al.: the transformer | attention **replaces** the RNN entirely |
-| 2018 | BERT and GPT | transformers pre-trained on huge amounts of text |
-| 2020 | Vision Transformer (ViT) | images cut into patches and treated as tokens |
-| 2021 to 2022 | AlphaFold 2, Whisper | attention for protein structures and for speech |
-| 2022 onward | ChatGPT, Llama, Qwen, Gemma, DeepSeek | every large chatbot is a stack of attention layers |
+| 2014 | Bahdanau et al.: attention for translation | a helper for a word-by-word reader |
+| 2017 | Vaswani et al.: the transformer | replaces that reader completely |
+| 2018 | BERT and GPT | transformers trained first on large amounts of text |
+| 2020 | Vision Transformer | images cut into patches and treated as tokens |
+| 2021 to 2022 | AlphaFold 2, Whisper | protein structures and speech |
+| 2022 onward | today's chatbots, and open models such as Llama, Qwen, Gemma and DeepSeek | large language models built on attention layers |
+
+The same kinds of heads work inside these products. A translator aligns words across languages. A search model matches the meaning of a question and a document. A code assistant links a variable to the line that defined it.
+
+<details>
+<summary>Four more passages: the 2014 weights, the 2017 diagram, and the results that made it famous</summary>
+
+> [!PAPER] Bahdanau et al. (2014) · Section 3.1, Decoder · page 3, Equation (6)
+> [![Equation 6 of the Bahdanau paper, the softmax that turns alignment scores into attention weights, highlighted](/img/attention/papers/bahdanau-weights.png)](/img/attention/papers/bahdanau-weights.png)
+>
+> **What it says:** The weight $$\alpha_{ij}$$ is a softmax over alignment scores $$e_{ij}$$, and each score comes from a small network $$a$$ that compares the decoder state with one source word.
+>
+> **What it means:**
+>
+> "Score every input, softmax the scores, take the weighted average" is still what every softmax attention layer does. The transformer changed how the score is computed, and where the queries come from.
+
+> [!PAPER] Vaswani et al. (2017) · Section 3.2 · page 4, Figure 2
+> [![Figure 2 of Attention Is All You Need: block diagrams of scaled dot-product attention and multi-head attention](/img/attention/papers/vaswani-figure2.png)](/img/attention/papers/vaswani-figure2.png)
+>
+> **What it says:** Read the left diagram from the bottom up: multiply Q and K (MatMul), Scale by $$1/\sqrt{d_k}$$, Mask (optional), SoftMax, then multiply by V. The right diagram runs several of these in parallel.
+>
+> **What it means:**
+>
+> The left side is score, shrink, hide the future, share, mix. If you can read this figure, you can read the attention part of almost any model's code.
 
 > [!PAPER] Vaswani et al. (2017) · Abstract · page 1
 > [![The abstract of Attention Is All You Need, with the English-to-French result of 41.8 BLEU after 3.5 days of training on eight GPUs highlighted](/img/attention/papers/vaswani-abstract-result.png)](/img/attention/papers/vaswani-abstract-result.png)
 >
-> **Context:** The abstract's main claim: the new model is both better and cheaper to train than the best translation systems of the time.
->
 > **What it says:** A new single-model record of 41.8 BLEU on English-to-French "after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature".
 >
-> **Why it matters:** "Better" got attention noticed; "cheaper to train" made it take over. Because attention trains in parallel, researchers could afford much bigger models on much more text, and that scaling is what eventually produced today's chatbots.
-
-> [!DEFINITION] BLEU score
-> A standard score for machine translation, from 0 to 100. It counts how many short word sequences in the model's translation also appear in human reference translations. Higher is better; a gain of 1 to 2 points was considered a big step at the time.
-
-## Use cases: where you meet this today
-
-Everything in this part runs, almost unchanged, inside products you use:
-
-- **Translation.** The original use case. Attention lets the model align words across languages, as Figure 3 of Bahdanau et al. showed above.
-- **Chatbots and writing assistants.** ChatGPT, Gemini, Llama, Qwen and DeepSeek are stacks of the multi-head attention built in this part (plus the efficiency tricks of Parts 2 to 4). Each word they write is one round of exactly this attention over the conversation so far.
-- **Search and understanding.** Encoder transformers such as BERT read a query and documents and match their meaning, not just their words. The heads Clark et al. found (objects, determiners, coreference) are part of why this works.
-- **Code assistants.** The same attention links a variable to where it was defined, or a closing bracket to its opening one, exactly like the previous-token and pronoun heads above.
-- **Long conversations.** Attention sinks matter in practice: some systems that keep a chat going for a very long time keep the first few tokens in memory for exactly this reason (Part 3 tests it).
-
-The translation results that started it all:
+> **What it means:**
+>
+> BLEU scores a translation from 0 to 100 by counting the short word sequences that also appear in human translations. The better score got attention noticed. The cheaper training let people build much larger models on much more text.
 
 > [!PAPER] Vaswani et al. (2017) · Section 6.1, Machine Translation · page 8, Table 2
 > [![Table 2 of Attention Is All You Need: BLEU scores and training costs of earlier translation systems and the Transformer, with the Transformer (big) row highlighted](/img/attention/papers/vaswani-bleu.png)](/img/attention/papers/vaswani-bleu.png)
 >
-> **Context:** The main results table: earlier systems, including ensembles of several models, against the transformer on two standard translation tests (English to German, English to French).
->
 > **What it says:** The big transformer scores 28.4 (EN-DE) and 41.8 (EN-FR), beating every earlier system including ensembles. Its training cost (last two columns, in FLOPs) is about 3 to 50 times lower than those ensembles, and the smaller base model is cheaper still.
 >
-> **Why it matters:** This is the use case that made attention famous. Translation was the hardest benchmark of its day, and a model built *only* from the attention in this part won it.
+> **What it means:**
+>
+> An ensemble is a group of models that vote. One transformer beat groups of older models on both tests, English to German and English to French, and it was cheaper to train.
+>
+> The French score is not the same everywhere. The abstract and the table of the arXiv version say 41.8. Its text in Section 6.1, and the paper printed at the conference, say 41.0. Only 41.8 is above the best older ensemble (41.29).
+
+</details>
 
 ## Summary
 
-- Models turn text into **tokens** and tokens into **vectors** (lists of numbers).
-- Attention was invented so a model could **look back** at every word instead of squeezing a sentence into one summary.
-- **Self-attention:** each token makes a query, a key and a value. Queries are compared with keys (dot products), softmax turns the scores into weights, and the weights mix the values: $$\operatorname{softmax}(QK^\top/\sqrt{d} + M)\,V$$.
-- The **causal mask** stops tokens from seeing the future; every row of weights adds up to 1.
-- **Dividing by √d** keeps scores from growing with vector length. Without it, the top weight reached 0.95; with it, 0.107.
-- **Multi-head attention** runs several heads side by side. Our version matched PyTorch's to $$1.7 \times 10^{-16}$$.
-- Real heads specialise: in Qwen2.5-0.5B, **68%** are attention sinks, one follows the previous token (84%), and one links pronouns to nouns (6 out of 6 test sentences). BERT (Clark et al.) and Llama-2 (Xiao et al.) show the same patterns.
-- The √d comes from simple statistics: the dot product of two random vectors has variance $$d$$, so dividing by $$\sqrt{d}$$ brings it back to 1.
-- The transformer won because attention needs no sequential steps (fast, parallel training), at the price of $$O(n^2)$$ work.
-- Attention's work grows with the square of the text length, and its memory (the KV cache) with the length. Parts 2 to 4 are about cutting both.
+- A model turns every word into a vector. Attention moves information between those vectors.
+- Each word makes a **query**, a **key** and a **value**. Score with the dot product, shrink by √d, share with softmax, mix the values.
+- For all words at once: $$\operatorname{softmax}(QK^\top/\sqrt{d} + M)\,V$$. The **causal mask** $$M$$ hides the future, and every row of weights adds up to 1.
+- The equation has no word order in it. Most models put the position into the numbers.
+- **Several heads** run side by side. In Qwen2.5-0.5B, on our sentence, 68% of them rest on the first token. One follows the previous token (84%). One gives 83% of the attention of "it" to "cat".
+- Take two random vectors of $$d$$ independent numbers, with mean 0 and variance 1. Their dot product has variance $$d$$. **Dividing by √d** brings the spread back to 1. Without it, one random key took 95% of the attention at $$d = 1{,}024$$.
+- The work for a whole text grows with the square of its length. The stored keys and values grow with the length: 512 KiB per token for Llama 2 7B.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script that produced every number above is [`code/attention/part1_attention.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/attention/part1_attention.py), and the six-sentence test is [`part1_coref_check.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/attention/part1_coref_check.py). They need Python with `torch` and `transformers`, and download Qwen2.5-0.5B (about 1 GB) the first time.
+The script that produced the measured numbers is [`code/attention/part1_attention.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/attention/part1_attention.py). The six-sentence test is [`part1_coref_check.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/attention/part1_coref_check.py). They need Python with `torch` and `transformers`, and they download Qwen2.5-0.5B (about 1 GB) the first time.
 
 ```bash
-pip install torch transformers
+pip install torch "transformers>=4.56"
 python part1_attention.py      # writes results/part1.json
 python part1_coref_check.py    # the six pronoun sentences
 ```
 
-Reading a real model's attention weights takes one setting:
+To read a real model's attention weights, change one setting:
 
 ```python
+import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B")
-model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B", attn_implementation="eager")
+model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B", dtype=torch.float32, attn_implementation="eager")
 ids = tok("The cat sat on the mat because it was tired.", return_tensors="pt").input_ids
-attentions = model(ids, output_attentions=True).attentions   # one tensor per layer: (batch, heads, tokens, tokens)
+with torch.no_grad():
+    attentions = model(ids, output_attentions=True).attentions   # one tensor per layer: (batch, heads, tokens, tokens)
+print(attentions[5][0, 5, 7, 1].item())   # layer 5, head 5, "it" (token 7) looks at "cat" (token 1): about 0.834
 ```
 
 </details>
+
+**Next:** [Part 2](attention-2-mqa-gqa-mla.md) starts from those 512 KiB per token and shows how today's models store far less.
 
 ## References
 
@@ -581,3 +722,5 @@ attentions = model(ids, output_attentions=True).attentions   # one tensor per la
 3. G. Xiao et al. [*Efficient Streaming Language Models with Attention Sinks*](https://arxiv.org/abs/2309.17453). ICLR 2024.
 4. K. Clark, U. Khandelwal, O. Levy, C. Manning. [*What Does BERT Look At? An Analysis of BERT's Attention*](https://arxiv.org/abs/1906.04341). 2019.
 5. Qwen Team. [Qwen2.5-0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B).
+6. T. Dao et al. [*FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness*](https://arxiv.org/abs/2205.14135). NeurIPS 2022.
+7. A. Haviv et al. [*Transformer Language Models without Positional Encodings Still Learn Positional Information*](https://arxiv.org/abs/2203.16634). 2022.
