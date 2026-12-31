@@ -1,28 +1,40 @@
 {
  "ceiling": [
   {
-   "machine": "M3 Ultra, \"over 800GB/s\"",
+   "machine": "M3 Ultra, 819 GB/s",
    "model": "V3/R1 Q4_K_M, 37B active",
-   "gb_per_token": 22.3,
-   "ceiling": 35.9
+   "gb_per_token": 22.7,
+   "ceiling": 36.0
   },
   {
-   "machine": "M3 Ultra, \"over 800GB/s\"",
-   "model": "R1-Distill-Llama-70B Q4_K_M, 70.55B dense",
-   "gb_per_token": 42.5,
-   "ceiling": 18.8
+   "machine": "M3 Ultra, 819 GB/s",
+   "model": "R1-Distill-Llama-70B Q4_K_M, dense",
+   "gb_per_token": 41.9,
+   "ceiling": 19.5
+  },
+  {
+   "machine": "M5 Ultra, 1.2 TB/s",
+   "model": "V3/R1 Q4_K_M, 37B active",
+   "gb_per_token": 22.7,
+   "ceiling": 52.8
+  },
+  {
+   "machine": "M5 Ultra, 1.2 TB/s",
+   "model": "R1-Distill-Llama-70B Q4_K_M, dense",
+   "gb_per_token": 41.9,
+   "ceiling": 28.6
   },
   {
    "machine": "2 sockets x 8 ch DDR5-4800 (2 x 8 x 38.4 GB/s)",
    "model": "V3/R1 Q4_K_M, 37B active",
-   "gb_per_token": 22.3,
-   "ceiling": 27.6
+   "gb_per_token": 22.7,
+   "ceiling": 27.0
   },
   {
    "machine": "2 sockets x 8 ch DDR5-4800 (2 x 8 x 38.4 GB/s)",
-   "model": "R1-Distill-Llama-70B Q4_K_M, 70.55B dense",
-   "gb_per_token": 42.5,
-   "ceiling": 14.5
+   "model": "R1-Distill-Llama-70B Q4_K_M, dense",
+   "gb_per_token": 41.9,
+   "ceiling": 14.7
   }
  ],
  "isca": [

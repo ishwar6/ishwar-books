@@ -1,10 +1,10 @@
-/* Tab 1: the pipeline of §2 as a clickable diagram. Each box opens what goes in, what comes out, the paper's numbers
+/* Tab 2: the pipeline of §2 as a clickable diagram. Each box opens what goes in, what comes out, the paper's numbers
    and what this series ran for that stage. Paper numbers: public/demos/deepseek-r1/paper.json (tables) and the
    phrases export_paper.py checks on their page of paper_v1.txt. Our numbers: the saved results named in comments. */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip } from '../../components/DemoTip'
-import { useData, Busy, Err, HBars, Lead, ReadMore, Transport, fix, type Bar } from './ui'
+import { useData, Busy, Err, HBars, Lead, Plain, ReadMore, Transport, fix, type Bar } from './ui'
 import type { Paper } from './data'
 import { P2, P3, P4, P5, P6, P8 } from './links'
 
@@ -15,8 +15,8 @@ type Detail = { title: ReactNode; inn: ReactNode; out: ReactNode; paper: ReactNo
 const T = {
   base: <Tip tip={<>A model trained only to continue text from the internet. It was never taught to follow instructions or to answer in a fixed shape.</>}>base model</Tip>,
   rl: <Tip tip={<><b>Reinforcement learning.</b> The model writes answers, a reward scores them, and training makes high-scoring answers more likely. No one shows it a correct answer.</>}>reinforcement learning</Tip>,
-  grpo: <Tip tip={<><b>Group Relative Policy Optimization.</b> The RL method of the paper: score a group of answers to one question and compare each answer with its own group. Tab 3 works one step.</>}>GRPO</Tip>,
-  rules: <Tip tip={<>Two checks written in code: is the final answer right (accuracy reward), and is the thinking inside the right tags (format reward). Tab 2 runs them.</>}>rule-based rewards</Tip>,
+  grpo: <Tip tip={<><b>Group Relative Policy Optimization.</b> The RL method of the paper: score a group of answers to one question and compare each answer with its own group. Tab 4 works one step.</>}>GRPO</Tip>,
+  rules: <Tip tip={<>Two checks written in code: is the final answer right (accuracy reward), and is the thinking inside the right tags (format reward). Tab 3 runs them.</>}>rule-based rewards</Tip>,
   sft: <Tip tip={<><b>Supervised fine-tuning.</b> Training on example answers: the model learns to copy them, token by token.</>}>fine-tuning (SFT)</Tip>,
   cot: <Tip tip={<><b>Chain of thought.</b> The steps of reasoning the model writes before its final answer.</>}>chains of thought</Tip>,
   cold: <Tip tip={<><b>Cold start.</b> A short fine-tuning on a few thousand good, readable long answers before RL, so RL does not start from a model that writes badly.</>}>cold start</Tip>,
@@ -24,7 +24,7 @@ const T = {
   reject: <Tip tip={<><b>Rejection sampling.</b> Sample many answers to each question and keep only the good ones (here: the correct, readable ones). The kept answers become training data.</>}>rejection sampling</Tip>,
   rm: <Tip tip={<>A neural network trained on human preferences that gives a score to an answer. Used where no rule can check the answer, as in writing.</>}>reward models</Tip>,
   distill: <Tip tip={<><b>Distillation.</b> Train a small model on the answers of a big one. Here it is plain fine-tuning on R1's 800k samples, with no RL.</>}>distillation</Tip>,
-  pass1: <Tip tip={<><b>pass@1.</b> The share of right answers, averaged over several sampled answers per question (the paper samples at temperature 0.6). Tab 6 computes it.</>}>pass@1</Tip>,
+  pass1: <Tip tip={<><b>pass@1.</b> The share of right answers, averaged over several sampled answers per question (the paper samples at temperature 0.6). Tab 7 computes it.</>}>pass@1</Tip>,
   cons: <Tip tip={<><b>cons@64.</b> Sample 64 answers per question and take the most common final answer (a majority vote). The question counts as right if that answer is right.</>}>cons@64</Tip>,
   aime: <Tip tip={<>AIME 2024: 30 hard competition maths problems, each with a whole-number answer.</>}>AIME 2024</Tip>,
 }
@@ -64,11 +64,11 @@ function details(p: Paper): Record<string, Detail> {
       inn: <>The base model, questions with a known answer (maths, code), and the one-paragraph template of Table 1. No example answers.</>,
       out: <>DeepSeek-R1-Zero. It learned to think longer and to check its own steps.</>,
       paper: <>On {T.aime}, {T.pass1} went "from an initial 15.6% to an impressive 71.0%" (page 6). With a vote of 64 answers ({T.cons}) it reached 86.7% (page 7). The thinking "ranges from generating hundreds to thousands of reasoning tokens" (page 8).</>,
-      ours: <>Our own GRPO in Python, <Link to={P8}>Part 8</Link>, trained a 0.5B model on a laptop for 80 minutes. Tabs 2, 3 and 4 use that run.</> },
+      ours: <>Our own GRPO in Python, <Link to={P8}>Part 8</Link>, trained a 0.5B model on a laptop for 80 minutes. Tabs 3, 4 and 5 use that run.</> },
     zero: { title: 'DeepSeek-R1-Zero', inn: <>The base model after RL alone.</>,
       out: <>Strong reasoning, but "poor readability, and language mixing" (page 9): it mixes languages and writes no summary for people.</>,
       paper: <>Table 2 (page 7): AIME 2024 pass@1 {fix(t2('DeepSeek-R1-Zero', 0), 1)}, MATH-500 {fix(t2('DeepSeek-R1-Zero', 2), 1)}, GPQA Diamond {fix(t2('DeepSeek-R1-Zero', 3), 1)}, Codeforces rating {t2('DeepSeek-R1-Zero', 5)}. OpenAI-o1-0912 has AIME {fix(t2('OpenAI-o1-0912', 0), 1)}.</>,
-      ours: <><Link to={P4}>Part 4</Link> reads Table 2, Figures 2 and 3 and the "aha moment". Tab 5 shows long answers of a real reasoning model.</> },
+      ours: <><Link to={P4}>Part 4</Link> reads Table 2, Figures 2 and 3 and the "aha moment". Tab 6 shows long answers of a real reasoning model.</> },
     v3b: { title: 'DeepSeek-V3-Base, again', inn: <>The same pre-trained model as R1-Zero.</>,
       out: <>The start of the second pipeline. R1 does not start from R1-Zero.</>,
       paper: <>"We collect thousands of cold-start data to fine-tune the DeepSeek-V3-Base as the starting point for RL" (page 9).</>,
@@ -91,7 +91,7 @@ function details(p: Paper): Record<string, Detail> {
       ours: <><Link to={`${P5}#stage-4-rl-for-all-scenarios`}>Part 5</Link> explains what a preference reward model is.</> },
     r1: { title: 'DeepSeek-R1', inn: <>V3-Base after the four stages.</>, out: <>The released model, the same size as V3 (671B parameters, 37B active).</>,
       paper: <>Table 4 (page 13): AIME 2024 pass@1 {fix(t4('AIME 2024 pass@1', 'DeepSeek-R1'), 1)} against {fix(t4('AIME 2024 pass@1', 'OpenAI-o1-1217'), 1)} for OpenAI-o1-1217; MATH-500 {fix(t4('MATH-500 pass@1', 'DeepSeek-R1'), 1)}; Codeforces percentile {fix(t4('Codeforces percentile', 'DeepSeek-R1'), 1)}.</>,
-      ours: <>Tab 6 lets you switch between the paper's tables.</> },
+      ours: <>Tab 7 lets you switch between the paper's tables.</> },
     data: { title: 'The 800k samples', inn: <>The data of stage 3: R1's own answers (600k) and the other tasks (200k).</>,
       out: <>The training data for the small models. This is how R1's reasoning is copied.</>,
       paper: <>The small models are fine-tuned "using the 800k samples curated with DeepSeek-R1, as detailed in §2.3.3" (page 11).</>,
@@ -103,7 +103,7 @@ function details(p: Paper): Record<string, Detail> {
     small: { title: 'Six distilled models', inn: <>Qwen2.5-Math-1.5B, Qwen2.5-Math-7B, Qwen2.5-14B, Qwen2.5-32B, Llama-3.1-8B and Llama-3.3-70B-Instruct (page 11).</>,
       out: <>DeepSeek-R1-Distill models, released with open weights.</>,
       paper: <>Table 5 (page 14): AIME 2024 pass@1 from {fix(t5('R1-Distill-Qwen-1.5B', 0), 1)} (1.5B) to {fix(t5('R1-Distill-Qwen-32B', 0), 1)} (Qwen 32B). OpenAI-o1-mini has {fix(t5('OpenAI-o1-mini', 0), 1)}.</>,
-      ours: <>The 1.5B model runs on a laptop; Tab 5 shows its real answers.</> },
+      ours: <>The 1.5B model runs on a laptop; Tab 6 shows its real answers.</> },
   }
 }
 
@@ -131,6 +131,12 @@ export default function Pipeline() {
   const pick = (id: string) => { setPlaying(false); setSel(id) }
   return (
     <div className="r1-demo-pipeline">
+      <Plain tryIt={<>press Play and read only the "Comes out" line of each box. That line alone tells the story.</>}>
+        Read this page like a recipe card. DeepSeek did not make R1 in one go. First they tried practice alone (the top
+        row) and got a model that reasons well but writes messy text. So they started again and took turns between two
+        things: showing the model good example answers, and letting it practise for a score (the middle row). Last, the
+        big model wrote a large set of answers, and small models were trained to copy them (the bottom row).
+      </Plain>
       <Lead>
         R1 is not one training run but a chain of them. Click any box, or press Play to walk the chain, and see what goes
         in, what comes out, and the paper's numbers for that stage.

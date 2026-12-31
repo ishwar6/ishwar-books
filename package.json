@@ -4,6 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "social:dev": "node --env-file-if-exists=.env.social social-studio/server/index.mjs",
+    "social:build": "tsc -p social-studio/tsconfig.json && vite build --config social-studio/vite.config.ts",
+    "social:start": "node --env-file-if-exists=.env.social social-studio/server/index.mjs --production",
+    "social:test": "node --test social-studio/test/*.test.mjs",
     "content": "node scripts/build-content.mjs",
     "content:watch": "node --watch-path=content --watch-path=scripts scripts/build-content.mjs",
     "dev": "npm run content && vite",
@@ -23,7 +27,8 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "^7.18.4",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "twitter-text": "^3.1.0"
   },
   "devDependencies": {
     "@shikijs/rehype": "^4.4.3",

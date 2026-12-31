@@ -7,7 +7,9 @@ date: 2026-11-21
 tags: [deepseek, reasoning, reinforcement-learning, chain-of-thought, distillation, llm]
 ---
 
-In January 2025, a lab in Hangzhou released a model that solved competition maths as well as the best closed model of the time. It also published how, and the method was the surprise. Its first model, DeepSeek-R1-Zero, got no supervised fine-tuning on worked reasoning before reinforcement learning. Two rules scored it: was the final answer right, and was the reasoning written inside the right tags. From that alone it found long, careful reasoning by itself. The released model, DeepSeek-R1, then adds thousands of worked examples (the paper's "cold-start data") and more training stages on top.
+In January 2025, a lab in Hangzhou released a model that solved competition maths as well as the best closed model of the time. It also published how, and the method was the surprise. Nobody showed its first model, DeepSeek-R1-Zero, how to reason. The model tried questions, and two rules scored each try: was the final answer right, and was the reasoning written inside the right tags. From that alone it found long, careful reasoning by itself. The released model, DeepSeek-R1, then adds thousands of worked examples and more training stages on top.
+
+This series reads that paper. The [DeepSeek section](/deepseek) puts R1 among the lab's other models, before and after it.
 
 Each piece below shows the exact lines of the paper, then explains them.
 
@@ -28,6 +30,8 @@ Each piece below shows the exact lines of the paper, then explains them.
 
 > [!DEFINITION] Reinforcement learning (RL)
 > Learning from a score instead of from examples. The model tries something, and a reward rule gives a number: here, 1 for a right final answer and 0 for a wrong one. Training then makes the tries with high rewards more likely. Nobody shows the model a correct attempt. A chess program that learns only from wins and losses learns by RL.
+
+{{FIG:sk1_ways|In short: supervised fine-tuning shows the steps and the model copies them. Reinforcement learning marks only the result, and R1-Zero got only that.}}
 
 ## The abstract {§Abstract}
 
@@ -68,7 +72,7 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > **What it means:**
 >
-> **DeepSeek-R1** is the fix, and the model that people use. "Cold-start data" is a small set of good, readable worked solutions. The model first learns from them with SFT, and only then starts RL. Think of a new driver who gets a few lessons before practice on the open road. The lessons do not teach everything, but they set good habits early.
+> **DeepSeek-R1** is the fix, and the model that people used in 2025. "Cold-start data" is a small set of good, readable worked solutions. The model first learns from them with SFT, and only then starts RL. Think of a new driver who gets a few lessons before practice on the open road. The lessons do not teach everything, but they set good habits early.
 >
 > "Multi-stage" means that SFT and RL alternate: four stages in all. [Part 5](part-5-the-r1-pipeline.md) explains each one. The result matched **OpenAI-o1-1217**, the version of OpenAI's o1 reasoning model from 17 December 2024. At that time, o1 was the strongest reasoning model, and OpenAI had not said how it was trained.
 
@@ -150,6 +154,8 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 > o1 took this further. It writes a very long chain of thought, often thousands of tokens, before it answers. More tokens of thinking give better answers. This is **inference-time scaling**, or test-time scaling. You get a better answer from more compute when you ask the question, not only when you train the model. A chess player with more time on the clock plays better moves, with the same brain.
 >
 > The second sentence is the gap that this paper fills. OpenAI showed that long thinking works, but did not say how to train a model to think long and think well. "Open question" is a polite way to say: nobody outside OpenAI knew.
+
+{{FIG:sk1_time|In short: chain of thought came in 2022, and o1 showed in September 2024 that long thinking works but kept its method secret. R1 published a method in January 2025.}}
 
 > [!DEFINITION] Chain-of-thought (CoT)
 > The intermediate steps that a model writes before its final answer. Instead of "18", the model writes "16 - 3 - 4 = 9 eggs to sell, 9 × 2 = 18 dollars, so the answer is 18". A long CoT, as in o1 and R1, can include checks, mistakes, corrections and second attempts.
@@ -477,6 +483,8 @@ The last test uses a harder problem from MATH-500: "What is the least positive i
 
 Every finished sample of the distilled model is right: four of four. The other four were still thinking at 6,144 tokens, with up to 80 "Wait"s. So pass@1 is $$\frac{1}{8}(0+0+1+0+1+1+0+1) = 0.5$$, the formula of the definition box with $$k = 8$$. The vote counts only the samples that gave an answer, and all four say 2220. So the majority answer is right, although only half of the samples were.
 
+{{FIG:sk1_vote|In short: the distilled model answered one question eight times. Four samples said 2220 and four gave no answer, so pass@1 is 4/8 and the vote is still right.}}
+
 The base model is right in 7 of 8 samples, with 196 to 589 tokens each. One sample said 210, a multiple of 30 with a 1 in it. Its vote is 7 to 1 for 2220.
 
 {{FIG:p1_samples|The eight samples of each model on one MATH-500 problem, from our run. The distilled model's bars are long: four samples finish with the right answer and four reach the 6,144-token limit. The base model's bars are short, and seven of eight are right.}}
@@ -594,7 +602,7 @@ python r1_part1.py     # downloads DeepSeek-R1-Distill-Qwen-1.5B and Qwen2.5-Mat
 </details>
 
 > [!TIP] Try it
-> Score a group of answers with the two reward rules, work one GRPO update by hand and replay our training run, step by step: [the interactive demo](/papers/deepseek-r1/demo).
+> Score a group of answers with the two reward rules and work one GRPO update by hand. Then replay our training run, step by step: [the interactive demo](/papers/deepseek-r1/demo).
 
 ## The paper and the code
 

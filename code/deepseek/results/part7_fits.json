@@ -6,7 +6,7 @@
    "gb": 1342.3,
    "gib": 1250.1,
    "bits": 16.0,
-   "source": "unsloth/DeepSeek-R1-GGUF"
+   "source": "unsloth/DeepSeek-R1-0528-GGUF"
   },
   {
    "model": "V3 / R1 (671B)",
@@ -14,7 +14,7 @@
    "gb": 713.3,
    "gib": 664.3,
    "bits": 8.5,
-   "source": "unsloth/DeepSeek-R1-GGUF"
+   "source": "unsloth/DeepSeek-R1-0528-GGUF"
   },
   {
    "model": "V3 / R1 (671B)",
@@ -27,33 +27,33 @@
   {
    "model": "V3 / R1 (671B)",
    "fmt": "GGUF Q4_K_M",
-   "gb": 404.4,
-   "gib": 376.6,
-   "bits": 4.82,
-   "source": "unsloth/DeepSeek-R1-GGUF"
+   "gb": 404.9,
+   "gib": 377.1,
+   "bits": 4.83,
+   "source": "unsloth/DeepSeek-R1-0528-GGUF"
   },
   {
    "model": "V3 / R1 (671B)",
    "fmt": "UD-Q2_K_XL",
-   "gb": 226.6,
-   "gib": 211.0,
-   "bits": 2.7,
-   "source": "unsloth/DeepSeek-R1-GGUF"
+   "gb": 251.1,
+   "gib": 233.9,
+   "bits": 2.99,
+   "source": "unsloth/DeepSeek-R1-0528-GGUF"
   },
   {
    "model": "V3 / R1 (671B)",
    "fmt": "UD-IQ1_S",
-   "gb": 140.2,
-   "gib": 130.6,
-   "bits": 1.67,
-   "source": "unsloth/DeepSeek-R1-GGUF"
+   "gb": 185.5,
+   "gib": 172.8,
+   "bits": 2.21,
+   "source": "unsloth/DeepSeek-R1-0528-GGUF"
   },
   {
    "model": "V3.2 (671B)",
    "fmt": "official FP8",
    "gb": 689.5,
    "gib": 642.1,
-   "bits": 8.06,
+   "bits": 8.05,
    "source": "deepseek-ai/DeepSeek-V3.2"
   },
   {
@@ -85,7 +85,7 @@
    "fmt": "official FP4+FP8",
    "gb": 159.6,
    "gib": 148.6,
-   "bits": 4.5,
+   "bits": 4.39,
    "source": "deepseek-ai/DeepSeek-V4-Flash"
   },
   {
@@ -97,11 +97,19 @@
    "source": "unsloth/DeepSeek-V4-Flash-GGUF"
   },
   {
+   "model": "V4-Flash (284B)",
+   "fmt": "UD-IQ1_S",
+   "gb": 82.5,
+   "gib": 76.8,
+   "bits": 2.32,
+   "source": "unsloth/DeepSeek-V4-Flash-GGUF"
+  },
+  {
    "model": "V4-Pro (1.6T)",
    "fmt": "official FP4+FP8",
    "gb": 864.7,
    "gib": 805.3,
-   "bits": 4.32,
+   "bits": 4.33,
    "source": "deepseek-ai/DeepSeek-V4-Pro"
   },
   {
@@ -109,8 +117,8 @@
    "fmt": "official FP4+FP8",
    "gb": 510.3,
    "gib": 475.3,
-   "bits": 5.46,
-   "source": "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+   "bits": 5.35,
+   "source": "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   },
   {
    "model": "R1-Distill-Llama-70B",
@@ -230,6 +238,16 @@
     "1048576": 137.439
    }
   },
+  "Distill-Qwen3-8B": {
+   "bytes_per_token": 147456,
+   "context": 131072,
+   "how": "GQA BF16: 2 x 36 layers x 8 KV heads x 128 x 2 B",
+   "gb": {
+    "32768": 4.832,
+    "131072": 19.327,
+    "1048576": 154.619
+   }
+  },
   "Distill-Qwen-14B": {
    "bytes_per_token": 196608,
    "context": 131072,
@@ -302,9 +320,30 @@
  ],
  "fits": [
   {
+   "setup": "V3/R1 BF16 GGUF",
+   "weights": 1342.3,
+   "kv": 2.3,
+   "need": 1344.6,
+   "min_memory": 1494.0,
+   "fits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "smallest": "8x MI300X"
+  },
+  {
    "setup": "V3/R1 FP8 official",
    "weights": 688.6,
+   "kv": 2.3,
    "need": 690.9,
+   "min_memory": 767.7,
    "fits": [
     false,
     false,
@@ -315,28 +354,53 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H200"
   },
   {
    "setup": "V3/R1 Q4_K_M",
+   "weights": 404.9,
+   "kv": 2.3,
+   "need": 407.2,
+   "min_memory": 452.4,
+   "fits": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "smallest": "512GB Mac"
+  },
+  {
+   "setup": "R1 Jan 2025 Q4, no MLA",
    "weights": 404.4,
-   "need": 406.7,
+   "kv": 163.75,
+   "need": 568.1,
+   "min_memory": 631.3,
    "fits": [
     false,
     false,
     false,
     false,
-    true,
+    false,
     true,
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H100"
   },
   {
-   "setup": "R1 UD-Q2_K_XL",
-   "weights": 226.6,
-   "need": 228.9,
+   "setup": "V3/R1 UD-Q2_K_XL",
+   "weights": 251.1,
+   "kv": 2.3,
+   "need": 253.4,
+   "min_memory": 281.6,
    "fits": [
     false,
     false,
@@ -347,12 +411,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "512GB Mac"
   },
   {
-   "setup": "R1 UD-IQ1_S",
-   "weights": 140.2,
-   "need": 142.5,
+   "setup": "V3/R1 UD-IQ1_S",
+   "weights": 185.5,
+   "kv": 2.3,
+   "need": 187.8,
+   "min_memory": 208.7,
    "fits": [
     false,
     false,
@@ -363,12 +430,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "512GB Mac"
   },
   {
    "setup": "V3.2 FP8 official",
    "weights": 689.5,
+   "kv": 1.58,
    "need": 691.1,
+   "min_memory": 767.9,
    "fits": [
     false,
     false,
@@ -379,12 +449,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H200"
   },
   {
    "setup": "V2 BF16 official",
    "weights": 471.5,
+   "kv": 2.26,
    "need": 473.8,
+   "min_memory": 526.4,
    "fits": [
     false,
     false,
@@ -395,12 +468,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H100"
   },
   {
    "setup": "V2 4-bit (Ollama)",
    "weights": 133.0,
+   "kv": 2.26,
    "need": 135.3,
+   "min_memory": 150.3,
    "fits": [
     false,
     false,
@@ -411,12 +487,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "512GB Mac"
   },
   {
    "setup": "V2-Lite 4-bit (Ollama)",
    "weights": 8.9,
+   "kv": 1.02,
    "need": 9.9,
+   "min_memory": 11.0,
    "fits": [
     true,
     true,
@@ -427,12 +506,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "16GB lap"
   },
   {
    "setup": "V4-Pro-0813 official",
-   "weights": 892.7,
-   "need": 892.9,
+   "weights": 892.8,
+   "kv": 0.16,
+   "need": 893.0,
+   "min_memory": 992.2,
    "fits": [
     false,
     false,
@@ -443,12 +525,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H200"
   },
   {
-   "setup": "V4-Flash official",
-   "weights": 159.6,
-   "need": 159.7,
+   "setup": "V4-Flash-0731 official",
+   "weights": 166.9,
+   "kv": 0.12,
+   "need": 167.0,
+   "min_memory": 185.6,
    "fits": [
     false,
     false,
@@ -459,12 +544,34 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "512GB Mac"
+  },
+  {
+   "setup": "V4-Flash preview official",
+   "weights": 159.6,
+   "kv": 0.12,
+   "need": 159.7,
+   "min_memory": 177.5,
+   "fits": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "smallest": "512GB Mac"
   },
   {
    "setup": "V4-Flash UD-Q2_K_XL",
    "weights": 96.8,
+   "kv": 0.12,
    "need": 96.9,
+   "min_memory": 107.7,
    "fits": [
     false,
     false,
@@ -475,12 +582,34 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "128GB box"
   },
   {
-   "setup": "V4.1-Flash-1017 official",
+   "setup": "V4-Flash UD-IQ1_S",
+   "weights": 82.5,
+   "kv": 0.12,
+   "need": 82.6,
+   "min_memory": 91.8,
+   "fits": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "smallest": "128GB box"
+  },
+  {
+   "setup": "V4.1-Flash-1214 official",
    "weights": 510.3,
+   "kv": 0.03,
    "need": 510.3,
+   "min_memory": 567.0,
    "fits": [
     false,
     false,
@@ -491,12 +620,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "8x H100"
   },
   {
-   "setup": "V4.1 UD-IQ1_S, Engram on SSD",
+   "setup": "V4.1 UD-IQ1_S, no Engram",
    "weights": 122.4,
+   "kv": 0.03,
    "need": 122.4,
+   "min_memory": 136.0,
    "fits": [
     false,
     false,
@@ -507,12 +639,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "512GB Mac"
   },
   {
    "setup": "Distill-Llama-70B Q4_K_M",
    "weights": 42.5,
+   "kv": 10.74,
    "need": 53.2,
+   "min_memory": 59.2,
    "fits": [
     false,
     false,
@@ -523,12 +658,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "128GB box"
   },
   {
    "setup": "Distill-Qwen-32B Q4_K_M",
    "weights": 19.9,
+   "kv": 8.59,
    "need": 28.5,
+   "min_memory": 31.7,
    "fits": [
     false,
     false,
@@ -539,12 +677,34 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "32GB GPU"
+  },
+  {
+   "setup": "Distill-Qwen-14B BF16",
+   "weights": 29.5,
+   "kv": 6.44,
+   "need": 35.9,
+   "min_memory": 39.9,
+   "fits": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "smallest": "128GB box"
   },
   {
    "setup": "Distill-Qwen-14B Q4_K_M",
    "weights": 9.0,
+   "kv": 6.44,
    "need": 15.4,
+   "min_memory": 17.2,
    "fits": [
     false,
     true,
@@ -555,12 +715,15 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "24GB GPU"
   },
   {
-   "setup": "Distill-Qwen-7B Q4_K_M",
-   "weights": 4.7,
-   "need": 6.6,
+   "setup": "Distill-Qwen3-8B 4-bit",
+   "weights": 5.2,
+   "kv": 4.83,
+   "need": 10.0,
+   "min_memory": 11.1,
    "fits": [
     true,
     true,
@@ -571,7 +734,27 @@
     true,
     true,
     true
-   ]
+   ],
+   "smallest": "16GB lap"
+  },
+  {
+   "setup": "Distill-Qwen-7B Q4_K_M",
+   "weights": 4.7,
+   "kv": 1.88,
+   "need": 6.6,
+   "min_memory": 7.3,
+   "fits": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "smallest": "16GB lap"
   }
  ],
  "v3": {
@@ -579,6 +762,8 @@
   "routed": 653908770816,
   "rest": 17117648384,
   "total": 671026419200,
+  "embed": 926679040,
+  "mla_all_layers": 11413547008,
   "per_token_experts": 20434649088
  }
 }

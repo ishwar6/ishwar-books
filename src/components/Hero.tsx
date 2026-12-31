@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { site } from '../data/site'
-import { books, papers, writings } from '../lib/content'
+import { papers } from '../lib/content'
+import { partsOf, sections } from '../lib/sections'
 import type { OptimControls } from '../three/optim/kit'
 import type { RaceStatus } from '../three/optim/raceScene'
 import { GitHub, Mail, Pause, Play, Replay, Titled, X, YouTube } from './icons'
 import { prefersStill, useScene } from './useScene'
 
-const readable = books.filter((b) => b.chapters.length).length
 const RaceChart = lazy(() => import('./RaceChart'))
 
 /** One real pair of training runs. It plays once and rests on the result. */
@@ -29,9 +29,9 @@ function Race() {
   const name = done ? 'Play the race again' : playing ? 'Pause the animation' : 'Play the animation'
   return (
     <div className="race">
+      <p className="race-legend">Loss while training: lower is better</p>
       <div className="lab-stage race-stage" ref={host}>
         <div className="tg-labels" ref={labels} role="img" aria-label="Validation loss of two training runs. The combined method reaches the target loss of 2.09 after about half the tokens AdamW needs." />
-        <div className="legend">Loss while training: lower is better</div>
         {state === 'failed' && <Suspense><RaceChart /></Suspense>}
         {state === 'live' && <button className="scene-btn" onClick={press} aria-label={name} title={name}>{done ? <Replay /> : playing ? <Pause /> : <Play />}</button>}
       </div>
@@ -51,7 +51,7 @@ export default function Hero() {
         <h1>I build AI&nbsp;systems that run in&nbsp;production.</h1>
         <p className="hero-lead">I am {site.name}, a software engineer. I work on agents, retrieval pipelines and the data platforms underneath them.</p>
         <p className="hero-more">
-          I also explain how this field works, in <Link to="/papers">{papers.length} research papers</Link>, <Link to="/writings">{writings.length} articles</Link> and <Link to="/books">{readable} books</Link>, with code you can run.
+          I also explain how language models work: <Link to="/inference">inference in {partsOf(sections.inference).length} parts</Link>, <Link to="/attention">attention in {partsOf(sections.attention).length} parts</Link> and <Link to="/papers">{papers.length} research papers</Link>, with 3D scenes and code you can run.
         </p>
         <div className="hero-actions">
           <a className="btn primary" href={`mailto:${site.email}`}><Mail /> Email me</a>

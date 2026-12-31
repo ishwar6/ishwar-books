@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { books, formatDate, papers, videos, writings } from '../lib/content'
 import { useTitle } from '../lib/hooks'
@@ -7,20 +7,19 @@ import { demoGuides } from '../demos/catalog'
 import Hero from '../components/Hero'
 import IdeaLab from '../components/IdeaLab'
 import LearnPaths from '../components/LearnPaths'
+import Subjects from '../components/Subjects'
 import Work from '../components/Work'
 import '../styles/home.css'
 
 const BASE = import.meta.env.BASE_URL
-const SHOWN = ['racing-adamw-on-a-laptop', 'llm-inference-8-vllm-on-colab']   // already under "Selected work"
-// the newest piece of each series, so one long series does not fill the list
-const seen = new Set<string>()
-const latest = writings.filter((w) => !SHOWN.includes(w.slug) && (!w.series || (!seen.has(w.series) && seen.add(w.series)))).slice(0, 6)
+const SHOWN = 'racing-adamw-on-a-laptop'   // at the top of the page
+// the series are under "Learn from the ground up"
+const latest = writings.filter((w) => !w.series && w.slug !== SHOWN).slice(0, 3)
 const done = (b: (typeof books)[number]) => b.chapters.length / Math.max(1, b.plannedChapters)
-// books you can read today, the most finished first
-const readable = books.filter((b) => b.chapters.length).sort((a, b) => done(b) - done(a))
+const finished = [...books].sort((a, b) => done(b) - done(a)).slice(0, 2)
 
-function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
-  return <section className="section" id={id}><div className="section-head"><h2>{title}</h2></div>{children}</section>
+function Section({ title, id, more, children }: { title: string; id?: string; more?: ReactNode; children: ReactNode }) {
+  return <section className="section" id={id}><div className="section-head"><h2>{title}</h2>{more}</div>{children}</section>
 }
 function Shelf({ title, to, count, children }: { title: string; to: string; count: number; children: ReactNode }) {
   return <div className="shelf"><div className="shelf-head"><h3>{title}</h3><Link to={to} className="more-link">All {count} {title.toLowerCase()} →</Link></div><ul>{children}</ul></div>
@@ -35,10 +34,12 @@ export default function Home() {
     <div className="container home">
       <Hero />
 
+      <Section title="Learn from the ground up" id="subjects"><Subjects /></Section>
+
       <Section title="Selected work" id="work"><Work /></Section>
 
       {demos.length > 0 && (
-        <Section title="Papers you can play with">
+        <Section title="Papers you can play with" more={<Link to="/papers" className="more-link">All {papers.length} papers →</Link>}>
           <div className="tiles">
             {demos.map((p) => (
               <Link key={p.slug} to={`/${p.route}/demo`} className="tile">
@@ -60,18 +61,13 @@ export default function Home() {
           <Shelf title="Writings" to="/writings" count={writings.length}>
             {latest.map((w) => <Row key={w.route} to={w.route} title={w.title} note={formatDate(w.date)} />)}
           </Shelf>
-          <Shelf title="Papers" to="/papers" count={papers.length}>
-            {papers.slice(0, 6).map((p) => <Row key={p.route} to={p.route} title={p.title} note={p.year} />)}
-          </Shelf>
-          <Shelf title="Books" to="/books" count={books.length}>
-            {readable.map((b) => <Row key={b.slug} to={`books/${b.slug}`} title={b.title} note={b.status === 'complete' ? 'Complete' : b.chapters.length < b.plannedChapters ? `${b.chapters.length} of ${b.plannedChapters} chapters` : `${b.chapters.length} chapters`} />)}
-          </Shelf>
           <Shelf title="Videos" to="/videos" count={videos.length}>
             {videos.slice(0, 2).map((v) => (
               <li key={v.route}><Link to={`/${v.route}`} className="with-picture">{v.cover && <img src={v.cover} alt="" loading="lazy" width={320} height={180} />}<b>{v.title}</b><span>{v.duration}</span></Link></li>
             ))}
           </Shelf>
         </div>
+        <p className="books-line">Books: {finished.map((b) => <Fragment key={b.slug}><Link to={`/books/${b.slug}`}>{b.title}</Link>, </Fragment>)}<Link to="/books">and {books.length - finished.length} more</Link></p>
       </Section>
     </div>
   )

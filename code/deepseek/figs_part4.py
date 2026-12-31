@@ -166,7 +166,7 @@ for i in range(1, len(ends)):
     ends[i][0] = max(ends[i][0], ends[i - 1][0] + 18)
 for ly, lab, dc in ends:
     b += [f'<rect class="{dc}" x="{X(4) + 16}" y="{ly - 5:.1f}" width="10" height="10" rx="2"/>', text(X(4) + 32, ly + 4, lab, 't-note')]
-b.append(text(L, T + PH + 44, 'The cold start (Dev1) costs AIME points; reasoning RL (Dev2) wins them back.', 't-muted'))
+b.append(text(L, T + PH + 44, 'Dev1 is below R1-Zero on AIME; reasoning RL (Dev2) lifts the score again.', 't-muted'))
 F['stages'] = svg(W, 300, 'Scores of R1-Zero, Dev1, Dev2, Dev3 and R1 on AIME 2024, IF-Eval and AlpacaEval 2.0.', b)
 
 # 8. distillation vs RL on a 32B base ---------------------------------------------------------
@@ -188,7 +188,7 @@ F['distill'] = svg(W, 322, 'On Qwen2.5-32B, distillation from R1 beats large-sca
 
 # 9. cost --------------------------------------------------------------------------------------
 items = [('R1-Zero RL', 101, 's1'), ('SFT data creation', 5, 's3'), ('R1 (all its stages)', 41, 's1'),
-         ('R1 total', 147, 's2'), ('V3 base model, for scale', 2788, 's4')]
+         ('R1 total', 147, 's2'), ('V3, all training, for scale', 2788, 's4')]
 b = [text(20, 22, 'GPU hours (thousands of H800 hours), at the papers\' $2 per hour', 't-title')]
 mx = 2788
 for i, (n, v, cls) in enumerate(items):
@@ -198,7 +198,7 @@ for i, (n, v, cls) in enumerate(items):
     b.append(f'<path class="{cls}" d="{bar_path(190, y + 6, w, 24, horizontal=True)}"/>')
     b.append(text(190 + w + 8, y + 23, f'{v:,}K = ${v * 2:,}K' if v < 1000 else f'{v:,}K = $5.576M', 't-val'))
 b.append(text(20, 280, 'R1 rows: Nature version, Supplementary Table 7. V3 row: V3 report, Table 1. Neither counts research runs.', 't-muted'))
-F['cost'] = svg(W, 292, 'R1 cost 147K GPU hours, or $294K: 101K for R1-Zero, 5K for SFT data, 41K for R1. The V3 base model cost 2,788K GPU hours.', b)
+F['cost'] = svg(W, 292, 'R1 cost 147K GPU hours, or $294K: 101K for R1-Zero, 5K for SFT data, 41K for R1. All of the training of V3 cost 2,788K GPU hours.', b)
 
 # 10. keep routing -----------------------------------------------------------------------------
 b = [text(20, 22, 'Keep Routing: train the same experts that wrote the answer', 't-title')]

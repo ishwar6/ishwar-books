@@ -2,10 +2,13 @@
 
     ~/.venvs/attn/bin/python part9_toys.py
 
-1. Variable-length DSpark verification: the greedy in csrc/engine/mtp_varlen.hpp (MTPVarlen::schedule),
+1. Variable-length DSpark verification: the greedy in csrc/engine/mtp_varlen.hpp (MtpVarlen::schedule),
    re-written in Python. The performance curve below is invented for the example, not measured.
-2. EPLB: the two greedy steps of deepinfer/model_executor/eplb/policy.py (rebalance_experts_global and
-   _batch_greedy_indices), re-written for one layer with plain Python lists. The expert loads are invented.
+   At commit cdd32f0 the C++ code scores one candidate for each captured graph size; we print every
+   token count and then check that the best graph size is the same.
+2. EPLB: the two greedy steps that deepinfer/model_executor/eplb/policy.py (schedule_experts) calls,
+   eplb_replicate_ref and eplb_batch_greedy_ref in layers/tilelang_ops/eplb_schedule.py, re-written for
+   one layer with plain Python lists. The expert loads are invented.
 Nothing from DeepInfer is imported or run. Output: results/part9_toys.json and _stdout.txt.
 """
 from common import Log, save
@@ -64,6 +67,17 @@ fixed_tp = fixed_e / step_ms(R * 6)
 log(f'\n  chosen: {best[1]} tokens, draft tokens verified per request = {alloc}')
 log(f'  fixed-5 for everyone: {R * 6} tokens, {fixed_e:.2f} expected accepted, {fixed_tp:.3f} tokens/ms')
 log(f'  varlen: {best[0]:.3f} tokens/ms, {100 * (best[0] / fixed_tp - 1):+.1f}% on this invented curve')
+# the same choice the way the C++ code makes it: one candidate for each graph size
+ranked = [a for a, _ in queue]
+buckets = [(size, R + sum(ranked[:size - R]), ms) for size, ms in curve]
+log('\n  one candidate for each graph size (as in mtp_varlen.hpp):')
+for size, e, ms in buckets:
+    log(f'    graph {size:2d}: {e:5.2f} expected / {ms:4.1f} ms = {e / ms:.3f}')
+by_graph = max(buckets, key=lambda t: t[1] / t[2])[0]
+assert by_graph == best[1], (by_graph, best[1])
+drafts_checked = best[1] - R
+log(f'  best graph size: {by_graph} tokens = {R} real + {drafts_checked} of {R * 5} draft tokens; '
+    f'{best[2] - R:.2f} of those {drafts_checked} are expected to survive')
 
 # ---------------------------------------------------------------- 2. EPLB
 log('\n=== 2. Expert-parallel load balancing (toy, one layer) ===')
@@ -125,9 +139,11 @@ for i in order:
     gl[best_g] = [gl[best_g][s] + vec[s] for s in range(steps)]
 rl1 = rank_loads(gpu, count)
 log(f'  placement (logical expert ids per GPU): {gpu}')
-log(f'  per-step GPU loads {[[round(x) for x in r] for r in rl1]}, slowest/mean = {score(rl1):.2f}')
+log(f'  per-step GPU loads {[[round(x, 1) for x in r] for r in rl1]}, slowest/mean = {score(rl1):.2f}')
+log(f'  step 1 exactly: before {rl0[0]}, slowest/mean = {max(rl0[0]) / (sum(rl0[0]) / n_gpu):.2f}; '
+    f'after {rl1[0]}, slowest/mean = {max(rl1[0]) / (sum(rl1[0]) / n_gpu):.2f}')
 
 save('part9_toys', dict(varlen=dict(conf=conf, survive=survive, curve=curve, trace=trace, best_total=best[1],
-                                    best_tp=best[0], alloc=alloc, fixed_tp=fixed_tp),
+                                    best_tp=best[0], best_expected=best[2], alloc=alloc, fixed_tp=fixed_tp, fixed_expected=fixed_e),
                         eplb=dict(loads=loads, naive=naive, naive_ratio=score(rl0), count=count, placement=gpu,
                                   ratio=score(rl1), rank_loads_before=rl0, rank_loads_after=rl1)))

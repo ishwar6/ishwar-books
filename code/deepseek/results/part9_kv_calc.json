@@ -38,32 +38,34 @@
   }
  ],
  "naive_bytes_per_token": 21120,
- "state_bytes": 3139488,
- "state_to_disk": 1415040,
+ "state_bytes": 3478464,
+ "state_to_disk": 1520640,
  "swa_layers": 43,
  "swa_store": 20,
- "swa_tokens": 134,
- "comp_state": 96768,
+ "swa_tokens": 144,
+ "backtrack": 16,
+ "compress_ring": 17,
+ "comp_state": 208896,
  "per_seq": [
   {
    "context": 8192,
    "blocks_MiB": 6.9609375,
-   "state_MiB": 2.994049072265625
+   "state_MiB": 3.31732177734375
   },
   {
    "context": 32768,
    "blocks_MiB": 27.84375,
-   "state_MiB": 2.994049072265625
+   "state_MiB": 3.31732177734375
   },
   {
    "context": 131072,
    "blocks_MiB": 111.375,
-   "state_MiB": 2.994049072265625
+   "state_MiB": 3.31732177734375
   },
   {
    "context": 1048576,
    "blocks_MiB": 891.0,
-   "state_MiB": 2.994049072265625
+   "state_MiB": 3.31732177734375
   }
  ],
  "n_prefill": 20,

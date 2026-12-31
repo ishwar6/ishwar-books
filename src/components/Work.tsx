@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { books, competitions, papers } from '../lib/content'
+import { competitions, papers } from '../lib/content'
 import { Arrow, Titled } from './icons'
 
 /* ---- numbers, each copied from the page its card opens ---- */
@@ -9,6 +9,8 @@ const CIRCUIT = [1008852, 466083, 412492, 292061, 189846, 170609, 161558]
 const BEST_PUBLIC = 60076
 /** Users at once, and tokens a second from the server (writings/llm-inference-8-vllm-on-colab). */
 const SERVER = [[1, 61], [2, 111], [4, 195], [8, 307], [16, 441], [32, 534], [64, 625], [128, 668]]
+/** Tokens in the text, then milliseconds for the next token without and with a cache (code/writings/llm-inference/results/p2_timing_stdout.txt). */
+const CACHE = [[128, 13.0, 9.6], [512, 25.6, 9.3], [1024, 46.6, 9.6], [2048, 93.0, 9.9], [4096, 202.3, 11.0], [8192, 486.3, 12.2]]
 
 const size = (v: number) => ({ '--v': v }) as CSSProperties
 const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : `${Math.round(n / 1e3)}K`)
@@ -38,13 +40,14 @@ function Server() {
   )
 }
 
-const rag = books.find((b) => b.slug === 'rag-first-principles')
-function Chapters() {
-  const parts = new Map<string, number>()
-  rag!.chapters.forEach((c) => parts.set(c.part ?? '', (parts.get(c.part ?? '') ?? 0) + 1))
+function Cache() {
   return (
-    <div className="chart parts" role="img" aria-label="The parts of the book and how many pages each has.">
-      {[...parts].map(([name, n]) => <div key={name}><span>{name.replace(/^Part \d+ · /, '')} <em>{n}</em></span><i>{Array.from({ length: n }, (_, i) => <b key={i} />)}</i></div>)}
+    <div className="chart columns pairs" role="img" aria-label="Time to write one more token, by length of the text. Without a cache it grows from 13 ms at 128 tokens to 486 ms at 8,192. With a cache it stays between 9.3 and 12.2 ms.">
+      <div className="bars">
+        {CACHE.map(([n, none, kept]) => <div key={n}><span style={size(none / 486.3)}><b>{Math.round(none)}</b><i /></span><span style={size(kept / 486.3)} className="on"><b>{Math.round(kept)}</b><i /></span></div>)}
+      </div>
+      <div className="legend"><span>Milliseconds for one more token</span><span className="swatch">Without the cache</span><span className="swatch on">With the cache</span></div>
+      <div className="ticks">{CACHE.map(([n], i) => <span key={n}>{n.toLocaleString('en')}{i === 0 && ' tokens'}</span>)}</div>
     </div>
   )
 }
@@ -68,17 +71,15 @@ export default function Work() {
   return (
     <>
       <div className="work-grid">
-        {quantum && (
-          <Card to={`/${quantum.route}`} title="Quantum circuits for a Google contest" text="I wrote a program that builds one of the three circuits. Its cost fell from 1,008,852 to 161,558 in two days, and it is still 2.7 times the best public one.">
-            <Circuit />
-          </Card>
-        )}
-        <Card to="/writings/llm-inference-8-vllm-on-colab" title="An LLM server on a free GPU" text="With 8 users at once the server wrote 307 tokens a second, against 61 for one user. The typical user's stream slowed from 64 to 48.">
+        <Card to="/writings/llm-inference-8-vllm-on-colab" title="An LLM server on a free GPU" text="With 8 users at once the server wrote 307 tokens a second, five times as many as for one user. The typical user's own stream slowed by a quarter.">
           <Server />
         </Card>
-        {rag && (
-          <Card to={`/books/${rag.slug}`} title={rag.title} text={`A finished book with code: ${rag.chapters.filter((c) => c.title.startsWith('Chapter')).length} chapters on search, evaluation, agents and terabyte scale, plus setup and appendices.`}>
-            <Chapters />
+        <Card to="/writings/llm-inference-2-kv-cache" title="What the KV cache saves" text="At 8,192 tokens my test model needed 486 ms to write the next token. With its notes kept in memory it needed 12.2 ms.">
+          <Cache />
+        </Card>
+        {quantum && (
+          <Card to={`/${quantum.route}/part-1#a-circuit-of-my-own`} title="Quantum circuits for a Google contest" text="I wrote a program that builds one of the three circuits. Its cost fell from 1,008,852 to 161,558 in two days, and it is still 2.7 times the best public one.">
+            <Circuit />
           </Card>
         )}
         <Card to={`/${readable.find((p) => p.slug === 'transformer')?.route ?? 'papers'}/read`} title="A reader for research papers" text={`My explanation sits beside the paper, and the two move together, one passage at a time. ${readable.length} papers work this way.`}>

@@ -1,10 +1,10 @@
-/* Tab 4: our Part 8 training run replayed. Every number is a logged value of results/r1_part8_log_{instruct,base}.jsonl,
+/* Tab 5: our Part 8 training run replayed. Every number is a logged value of results/r1_part8_log_{instruct,base}.jsonl,
    a saved group of r1_part8_samples_*.json or the held-out evaluation r1_part8_eval_*.json, exported by export_run.py
    to public/demos/deepseek-r1/run.json. The 10-step means are computed here from the logged steps. */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip, Legend } from '../../components/DemoTip'
-import { useData, Busy, Err, Seg, Slider, Transport, LineChart, HBars, AnswerText, RewardChips, Lead, ReadMore, Step, fix, pct, type Series } from './ui'
+import { useData, Busy, Err, Seg, Slider, Transport, LineChart, HBars, AnswerText, RewardChips, Lead, Plain, ReadMore, Step, fix, pct, type Series } from './ui'
 import { column, type Runs, type RunData } from './data'
 import { P8 } from './links'
 
@@ -59,6 +59,12 @@ export default function Run() {
   const maxLen = Math.max(...cols.length)
   return (
     <div className="r1-demo-run">
+      <Plain tryIt={<>press Play, then switch Run to <b>Base</b>. That model learns to write in the right shape and gets worse at the maths: it found a shortcut to the score.</>}>
+        One round of practice changes the model very little, so training repeats it many times. This is our own small
+        run on a laptop, with {data.instruct.log.length} steps; each step is a round like the one in the first tab, with 4 questions.
+        Watch two lines. Purple: how often the answer has the required shape. Blue: how often the final number is right.
+        The shape is learned within a few steps. Right answers come slowly and with a lot of noise.
+      </Plain>
       <Lead>
         We ran this exact loop on a laptop: our own GRPO, the two rules, 4 questions and 8 answers per {T.step}. Press Play or
         drag the slider to move through the log of the real run, and read the answers the model wrote along the way.

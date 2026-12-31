@@ -43,7 +43,7 @@ A tiny example by hand. Say the model gives the three right tokens the probabili
 
 ### The loss in code
 
-Our **Method 1** writes the loss out: shift by one position, take a stable log-softmax by hand, and pick the probability of the right token. **Method 2** is PyTorch's `F.cross_entropy`, and the model's own `loss`. We run both on Qwen2.5-0.5B, a small base model.
+The model gives every position a list of raw scores, one for each token of its vocabulary. These scores are the **logits**, and a softmax turns them into probabilities. Our **Method 1** writes the loss out: shift by one position, take a stable log-softmax by hand, and pick the probability of the right token. **Method 2** is PyTorch's `F.cross_entropy`, and the model's own `loss`. We run both on Qwen2.5-0.5B, a small base model.
 
 ```python
 def next_token_loss(logits, ids):
@@ -88,7 +88,7 @@ def next_token_loss(logits, ids):
   perplexity exp(loss) = 5.91;  a uniform guess would give loss ln(V) = 11.93
 ```
 
-The three numbers agree, and each token differs by less than one millionth. Look at the column of probabilities. After "The", the word "capital" is a surprise, so it costs 9.3. But " Rome" gets 0.92, because by then the model has seen the pattern "the capital of X is Y" once. A loss of 1.78 means that the model is about as unsure as a choice among 6 tokens, not 151,936.
+The three numbers agree, and each token differs by less than one millionth. Look at the column of probabilities. After "The", the word "capital" is a surprise, so it costs 9.3. But " Rome" gets 0.92, because by then the model has seen the pattern "the capital of X is Y" once. The last line of the log turns the loss into a count. $$e^{1.7773} = 5.91$$ is the **perplexity**: the model is about as unsure as a fair choice among 6 tokens, not among 151,936.
 
 ### Supervised fine-tuning: from base model to chat model
 
@@ -101,7 +101,7 @@ To get a model that answers, people write example answers and train on them. Thi
 >
 > **What it means:**
 >
-> This is the recipe of almost every chat model from 2022 to 2024. Step 1 is SFT: people write good answers to prompts, and the model learns to copy them. Steps 2 and 3 are reinforcement learning from human feedback (RLHF), which we reach below.
+> This is the classic recipe. Many chat models from 2022 to 2024 used it or a close variant. Step 1 is SFT: people write good answers to prompts, and the model learns to copy them. Steps 2 and 3 are reinforcement learning from human feedback (RLHF), which we reach below.
 >
 > Note the word **policy**. It is what reinforcement learning calls "the thing that acts", here the language model. R1 uses the same word.
 
@@ -147,7 +147,7 @@ In early 2022, a Google team found that you can get much better answers with no 
 >
 > Look at the figure. On the left, the model jumps from the question to a number, 27, and is wrong. On the right, the example in the prompt shows its working. So the model writes its working too: 23 minus 20 is 3, plus 6 is 9.
 >
-> Why does writing help? A model spends the same fixed amount of computation on each token that it writes. A one-token answer gets one step of thought. A written chain gets one step per token. Each result that it writes, such as "3", stays in the text, where the next steps can read it. The text becomes the model's scratch paper.
+> Why does writing help? A model runs once through its layers for each token that it writes. A one-token answer gets one step of thought. A written chain gets one step per token. Each result that it writes, such as "3", stays in the text, where the next steps can read it. The text becomes the model's scratch paper.
 >
 > The word "naturally" matters for R1. The skill is already in a big base model; a prompt brings it out. R1 asks whether a reward can make it grow.
 
@@ -156,13 +156,13 @@ A second idea came two months later. If one chain of thought can go wrong, write
 > [!PAPER] Wang et al. (2022), Self-Consistency · Abstract · page 1
 > [![The self-consistency abstract: sample a diverse set of reasoning paths, select the most consistent answer, plus 17.9 percent on GSM8K](/img/papers/deepseek-r1/pb-sc-abstract.png)](/img/papers/deepseek-r1/pb-sc-abstract.png)
 >
-> **What it says:** Self-consistency "samples a diverse set of reasoning paths" and "selects the most consistent answer", which improves GSM8K by "+17.9%".
+> **What it says:** Self-consistency "samples a diverse set of reasoning paths" and "selects the most consistent answer", which improves GSM8K by "+17.9%" (points of accuracy).
 >
 > **What it means:**
 >
-> Ask five students to solve the same problem on their own. Wrong solutions are wrong in different ways, so they spread over many answers. Right solutions all land on the same number. So the most common answer is right more often than any one student.
+> Ask five students to solve the same problem on their own. Wrong solutions are often wrong in different ways, so they spread over many answers. Right solutions all land on the same number. So the most common answer is often right when a single student is not. The vote fails when many students share one mistake.
 >
-> This works only when answers can be compared, like numbers, and $$k$$ samples cost $$k$$ times the compute of one. The R1 paper reports such votes too: R1-Zero goes from 71.0% with one sample to 86.7% with a vote on AIME 2024 (§1, page 3).
+> This works only when answers can be compared, like numbers, and $$k$$ samples cost $$k$$ times the compute of one. The R1 paper reports such votes too. On AIME 2024, R1-Zero's single answers are right 71.0% of the time (pass@1). A vote over 64 answers is right 86.7% of the time (§1, page 3; Table 2).
 
 The vote is one line of maths. Given $$k$$ sampled answers $$a_1, \dots, a_k$$:
 
@@ -177,17 +177,23 @@ $$\mathbb{1}[a_i = a]$$ is 1 when sample $$i$$ gave the answer $$a$$, and 0 othe
 
 ### Thinking and voting on a small model
 
-We tried both ideas on Qwen2.5-0.5B-Instruct, a chat model of half a billion parameters, with the first 30 GSM8K test questions. Method 1 reads the answer with our own pattern and counts the votes by hand. Method 2 uses the math-verify library to check answers and `collections.Counter` to count votes.
+We tried both ideas on Qwen2.5-0.5B-Instruct, a chat model of half a billion parameters, with the first 30 GSM8K test questions.
+
+Two words in the log need a line each. **Greedy** decoding always writes the most likely next token, so it gives the same answer every time.
+
+**Sampling** draws the next token by chance from the model's probabilities, so each run can differ. The **temperature** sets how much chance: 0.7 stays close to the likely tokens, and higher values wander more. [Part 1](part-1-the-big-idea.md) gives its formula with a worked example.
+ Method 1 reads the answer with our own pattern and counts the votes by hand. It takes only an answer that the reply states at its end. Method 2 uses the math-verify library to check answers and `collections.Counter` to count votes.
 
 ```python
 def vote(answers):
-    """Method 1: majority vote by hand. Count each answer; the first one to reach the top count wins ties."""
-    counts, best = {}, None
+    """Method 1: majority vote by hand. Count each answer; on a tie, the answer seen first wins."""
+    counts = {}                                          # answer -> votes, in the order first seen
     for a in answers:
-        if a is None:
-            continue
-        counts[a] = counts.get(a, 0) + 1
-        if best is None or counts[a] > counts[best]:
+        if a is not None:
+            counts[a] = counts.get(a, 0) + 1
+    best = None
+    for a, c in counts.items():                          # strict > keeps the earlier answer on a tie
+        if best is None or c > counts[best]:
             best = a
     return best
 
@@ -202,43 +208,55 @@ def vote_lib(answers):
 == Chain of thought and majority vote: Qwen/Qwen2.5-0.5B-Instruct, first 30 GSM8K test questions, device mps
    direct: greedy, reply starts with 'The answer is ', max 16 new tokens; CoT: greedy, max 512; samples: 16 per question, temperature 0.7, max 512
 
-                              our regex   math-verify   mean new tokens
-  direct answer (greedy)        1/30         1/30            7.9
+                              our reader  math-verify   mean new tokens
+  direct answer (greedy)        0/30         0/30            7.9
   step by step (greedy)        12/30        11/30          314.0
-  one sample (mean of 16)         7.8/30       7.2/30        342.1
-  majority vote of  1 samples    7/30
-  majority vote of  2 samples    7/30
-  majority vote of  4 samples   10/30
-  majority vote of  8 samples   11/30
+  one sample (mean of 16)         7.4/30       7.2/30        342.1
+  majority vote of  1 samples    8/30
+  majority vote of  2 samples    8/30
+  majority vote of  4 samples   11/30
+  majority vote of  8 samples   10/30
   majority vote of 16 samples   14/30
-  at least one of 16 right       21/30
+  at least one of 16 right       20/30
   vote by hand vs Counter: 0 differences over 5 values of k x 30 questions
-  regex vs math-verify: same verdict on 524 of 540 replies
-  example, question 17: gold 230; greedy CoT said 115; 16 samples said ['2', '2', '320', '294', '230', '460', '230', '230', '450', '240', '170', '185', '230', '150', '230', '80']; vote 230
+  our reader vs math-verify: same verdict on 527 of 540 replies
+  example, question 17: gold 230; greedy CoT said 115; 16 samples said [None, None, '320', None, None, '460', '230', None, None, '240', None, None, '230', '150', '230', None]; vote 230
   generation time 540 s
 ```
 
 [![The terminal output of the chain-of-thought run](/img/papers/deepseek-r1/r1_partb_cot-run.png)](/img/papers/deepseek-r1/r1_partb_cot-run.png)
 
-{{FIG:pb_cot|Our run on 30 GSM8K questions with Qwen2.5-0.5B-Instruct. A direct answer is right once. One greedy chain of thought is right 12 times. A vote over 16 sampled chains is right 14 times.}}
+{{FIG:pb_cot|Our run on 30 GSM8K questions with Qwen2.5-0.5B-Instruct. A direct answer is never right. One greedy chain of thought is right 12 times. A vote over 16 sampled chains is right 14 times.}}
 
-Read the table from the top. When the reply must start with "The answer is", the model is right on 1 question of 30. When it writes its steps first, it is right on 12.
+Read the table from the top. When the reply must start with "The answer is", the model is right on 0 of 30. When the model writes its steps first, it is right on 12.
 
-One sampled chain (temperature 0.7) is right on 7.8 questions on average, fewer than the greedy chain. Sampling adds variety and also adds mistakes. But the vote turns that variety into accuracy: 10 with 4 samples, 11 with 8, and 14 with 16. Question 17 shows how. The greedy chain said 115; the 16 samples said many things, but 230, the right answer, came up 5 times and won.
+One sampled chain (temperature 0.7) is right on 7.4 questions on average, fewer than the greedy chain. Sampling adds variety and also adds mistakes. But the vote turns that variety into accuracy: 8 with one sample, 11 with 4, and 14 with 16. The path is not smooth: with 8 samples it is 10.
 
-Now look at the line "at least one of 16 right": 21 questions. The model *can* solve them, but not reliably. One way to read RL is as a method that moves the single answer toward the best sample.
+Question 17 shows how the vote works. The greedy chain said 115; only 7 of the 16 samples stated a clear answer. Three of them said 230, the right answer, and no other answer came twice.
 
-Take these numbers as a demonstration, not a benchmark. 30 questions is a small sample, so one question moves the score by 3.3 points. The model is tiny, we cut chains at 512 tokens, and our answer reader and math-verify disagree on 16 of 540 replies. Our hand-written vote and `Counter` agree on all 150 votes.
+Now look at the line "at least one of 16 right": 20 questions. The model *can* solve most of them, but not reliably. One way to read RL is as a method that moves the single answer toward the best sample.
+
+Take these numbers as a demonstration, not a benchmark. 30 questions is a small sample, so one question moves the score by 3.3 points. The model is tiny, we cut chains at 512 tokens, and our answer reader and math-verify disagree on 13 of 540 replies. Our hand-written vote and `Counter` agree on all 150 votes.
+
+The reader matters. Our first version was too kind: when it found no clear answer, it took the last number of the reply. It gave the direct method 1 right answer of 30. That reply said 24, and then started a sentence that was cut after a 7, the right answer. It also counted a chain that stopped in the middle of a fraction.
+
+So we made the reader strict and scored the same saved replies again. The order of the three methods did not change. It is a small lesson for the pages that follow: in RL, a careless answer checker pays for wrong answers.
 
 ## Reinforcement learning, in the words of a language model
 
 SFT needs an example of the right answer. **Reinforcement learning** (RL) needs only a score after the model acts. The model tries, a judge scores the try, and high-scoring tries become more likely. For maths, the judge can be a rule: is the final number right?
+
+{{FIG:skb_loop|In short: reinforcement learning is a loop of try, score and update. The model never sees a worked answer, only the score of its own try.}}
 
 Here are the parts in the words of a language model. The **policy** $$\pi_\theta$$ is the model itself, with weights $$\theta$$. A prompt $$x$$ is the situation. Each token that the model writes is one **action**. The full response $$y$$ is one episode, and the **reward** $$r(x, y)$$ comes once, at the end. The goal is to make the average reward high:
 
 $$
 J(\theta) = \mathbb{E}_{y \sim \pi_\theta(\cdot \mid x)}\big[\, r(x, y) \,\big]
 $$
+
+Read it from the right. $$r(x, y)$$ is the reward of one response. $$y \sim \pi_\theta(\cdot \mid x)$$ means that the response is sampled from the model for the prompt $$x$$. $$\mathbb{E}$$ is the average over all such samples, each weighted by its probability. So $$J(\theta)$$ is the reward that the model with weights $$\theta$$ gets on average.
+
+A tiny example. The reward is 1 for a right answer and 0 for a wrong one. If the model is right in 3 of 10 tries, our estimate of $$J$$ is 0.3. The true $$J$$ is the average over endless tries. Training should raise that number.
 
 We cannot take the gradient of a rule like "is the number right". But in 1992, Williams showed a way around it, the **REINFORCE** estimate. Sample a response, then push its log-probability up in proportion to its reward:
 
@@ -257,15 +275,23 @@ Read the left formula. $$\nabla_\theta \log \pi_\theta(y \mid x)$$ is the direct
 >
 > **What it means:**
 >
-> This is REINFORCE with the baseline built in. $$\hat{A}_t$$, the **advantage**, is reward minus baseline: how much better this action was than expected. A positive advantage makes the action more likely. A negative one makes it less likely.
+> This is REINFORCE with the baseline built in. The hat on $$\hat{\mathbb{E}}_t$$ means a mean over the tokens of a batch of samples, not an exact average. $$\hat{A}_t$$, the **advantage**, is reward minus baseline: how much better this action was than expected. A positive advantage makes the action more likely. A negative one makes it less likely.
 >
 > For a language model, the state $$s_t$$ is the prompt plus the tokens so far, and the action $$a_t$$ is the next token. GRPO in [Part 2](part-2-grpo.md) is, at its heart, a new way to compute $$\hat{A}_t$$.
 
 ### Why a baseline helps
 
-Our tiny "model" picks one of four answers with probabilities 0.3875, 0.235, 0.1425 and 0.235. Only answer 2 is right, with reward 1. For a softmax policy, $$\nabla \log \pi(a)$$ is "one-hot of $$a$$ minus $$\pi$$". So a sample of answer 2 gives the update $$[-0.3875, -0.235, 0.8575, -0.235]$$: up for answer 2, down for the rest. A wrong sample has reward 0 and changes nothing.
+Our tiny "model" picks one of four answers with probabilities 0.3875, 0.235, 0.1425 and 0.235. Only answer 2 is right, with reward 1. Its four parameters are the four logits. For such a softmax policy, $$\nabla \log \pi(a)$$ is "one-hot of $$a$$ minus $$\pi$$". Answers count from 0, so answer 2 is the third entry.
 
-Now add 5 to every reward. The true gradient does not change, because only differences matter. But a wrong answer now gets pushed *up* with weight 5, and only on average do the right answers win. A baseline near the mean reward takes the 5 away again. Here is the check, with 200,000 samples:
+So a sample of answer 2 gives the update $$[-0.3875, -0.235, 0.8575, -0.235]$$: up for answer 2, down for the rest. A wrong sample has reward 0 and changes nothing.
+
+Now add 5 to every reward. The true gradient does not change, because only differences matter. But a wrong answer now gets pushed *up* with weight 5, and only on average do the right answers win.
+
+A baseline near the mean reward takes the 5 away again. The mean reward is now $$5 + 0.1425 = 5.1425$$. With that as the baseline, a wrong answer has the weight $$5 - 5.1425 = -0.1425$$, about $$-0.14$$. A right answer has $$6 - 5.1425 = +0.8575$$, about $$+0.86$$. These are the same weights as in the game without the shift.
+
+{{FIG:skb_line|In short: with 5 added to every reward, each answer is pushed up unless a baseline is subtracted. A baseline at the mean reward, 5.14, leaves a small push down for a wrong answer and a push up for a right one.}}
+
+Here is the check, with 200,000 samples:
 
 ```python
 def grad_log_pi(theta, a):
@@ -295,7 +321,7 @@ def grad_log_pi(theta, a):
 
 Method 2, PyTorch's autograd, gives the same $$\nabla \log \pi$$ and the same exact gradient as our formulas. All four estimates have the right mean, up to sampling noise, because $$\nabla \log \pi$$ is zero on average. But the variance falls from 0.1221 to 0.0961 with 0/1 rewards, and from 19.5 to 0.0961 with shifted rewards.
 
-Variance decides whether training works. We trained the same tiny policy for 300 steps, one sample per step, with 200 random seeds:
+Variance decides whether training works. We trained the same tiny policy for 300 steps, one sample per step, with 200 random seeds. Here the baseline is not the exact $$J$$. It is a running mean of the rewards seen so far, which starts at 0, as a real trainer would have it:
 
 ```text
   rewards +0, no baseline     : step 50 mean 0.332, step 300 mean 0.960, worst seed 0.950, seeds below 0.5 at the end 0/200
@@ -321,7 +347,7 @@ For most prompts, no rule can say if an answer is good. Is this poem nice? Is th
 >
 > People are bad at giving an answer a score from 1 to 10, but they are good at saying which of two answers is better. So the data is pairs: a winner $$y_w$$ and a loser $$y_l$$. The model gives each a number. The difference goes through a sigmoid, $$\sigma(z) = 1/(1 + e^{-z})$$, which turns it into a probability that the winner wins. The loss is minus the log of that probability.
 >
-> This is the Bradley-Terry model of 1952, a classic way to rank players from their wins. A labeler who ranks $$K$$ answers gives $$\binom{K}{2}$$ pairs. The reward model is the SFT model with a last layer that outputs one number.
+> This is the Bradley-Terry model of 1952, a classic way to rank players from their wins. A labeler who ranks $$K$$ answers gives $$\binom{K}{2}$$ pairs, and the fraction in front takes the mean over the pairs of that one ranking. The reward model is the SFT model with a last layer that outputs one number.
 
 A tiny example. The reward model gives the winner 1.2 and the loser 0.4. The difference is 0.8, $$\sigma(0.8) = 0.690$$, and the loss is $$-\log 0.690 = 0.371$$. If the scores were the other way round, the loss would be 1.171, so training pushes them apart. Method 1 is the formula; Method 2 is PyTorch's `F.logsigmoid` and `F.binary_cross_entropy_with_logits`:
 
@@ -350,7 +376,7 @@ Now the policy writes answers, the reward model scores them, and RL raises the s
 >
 > Three ideas sit in four lines. First, one episode is one response, and the reward comes once, at the end. Second, the policy pays a small price at every token where it moves away from the SFT model. Think of a dog on a leash: it may explore, but not too far from its owner.
 >
-> Third, there is a value function, the **critic**. It is a separate network that predicts the final reward from a partial response: the baseline of the section above, learned. It starts from the reward model, so it has the same size.
+> Third, there is a value function, the **critic**. It is a separate network that reads a partial response and predicts the reward still to come, the KL penalties included. It is the baseline of the section above, learned. It starts from the reward model, so it has the same size.
 
 The reward that RL sees, from the paper's Equation 2 (we drop the term that mixes in pre-training data), is:
 
@@ -369,14 +395,14 @@ $$r_\theta(x, y)$$ is the reward model's score. The log ratio is large when the 
   total reward = 1.5 + (-0.0139 + -0.0000 + +0.0058) = 1.4919
 ```
 
-Token 1 doubled its probability compared with the reference, so it pays 0.0139. Token 2 did not move, so it pays nothing. Token 3 gets a small bonus, but on average the cost is never below zero: the mean log ratio is the KL divergence. The frozen SFT model that gives $$\pi^{SFT}$$ is called the **reference model**.
+Token 1 doubled its probability compared with the reference, so it pays 0.0139. Token 2 did not move, so it pays nothing. Token 3 gets a small bonus. But over the tokens that the policy itself samples, the cost is never below zero on average: the mean log ratio is the KL divergence. The frozen SFT model that gives $$\pi^{SFT}$$ is called the **reference model**.
 
 > [!DEFINITION] KL divergence
-> A measure of how different two probability distributions are. It is zero when they are equal and grows as they move apart. In RLHF and in R1, a KL term keeps the trained policy near a frozen reference model.
+> A measure of how different two probability distributions are. It is zero when they are equal and grows as they move apart. In RLHF and in R1, a KL term keeps the trained policy near a reference model. InstructGPT keeps that model frozen; R1 replaces it with a fresh copy of the policy from time to time ([Part 2](part-2-grpo.md)).
 
 ### PPO: small, safe steps
 
-The last piece is the update rule. Plain REINFORCE uses each batch of samples once, because a large step on old samples can wreck the policy. **Proximal Policy Optimization** (PPO, 2017) lets you reuse a batch for several steps, and it stops each step from going too far.
+The last piece is the update rule. Plain REINFORCE uses each batch of samples once, because a large step on old samples can wreck the policy. **Proximal Policy Optimization** (PPO, 2017) lets you reuse a batch for several steps. It also takes away the reward for a step that goes too far.
 
 > [!PAPER] Schulman et al. (2017), PPO · §3 · page 3
 > [![The clipped surrogate objective of PPO: the minimum of the ratio times the advantage and the clipped ratio times the advantage, with epsilon 0.2](/img/papers/deepseek-r1/pb-ppo-clip.png)](/img/papers/deepseek-r1/pb-ppo-clip.png)
@@ -387,7 +413,9 @@ The last piece is the update rule. Plain REINFORCE uses each batch of samples on
 >
 > Careful: here $$r_t(\theta)$$ is not a reward. It is a ratio, the new probability of the token divided by the probability when the sample was made. A ratio of 1.3 means that the update made this token 30% more likely.
 >
-> The clip takes away the reward for speeding; it is not a hard speed limit. For a good token (advantage above 0), the gain stops growing once the ratio passes 1.2, so this term no longer pushes the token further. For a bad token, it stops once the ratio falls below 0.8. The ratio can still go past these points, because every token shares the same weights and the updates for other tokens move it too. The minimum makes sure that the clip can only take gain away, never add it. GRPO keeps this exact clip, as Equation 1 of R1 shows.
+> The clip takes away the reward for speeding; it is not a hard speed limit. For a good token (advantage above 0), the gain stops growing once the ratio passes 1.2, so this term no longer pushes the token further. For a bad token, it stops once the ratio falls below 0.8. The ratio can still go past these points, because every token shares the same weights and the updates for other tokens move it too.
+>
+> The minimum makes sure that the clip can only take gain away, never add it. GRPO keeps this clip, as Equation 1 of R1 shows. [Part 2](part-2-grpo.md) covers two details: whether the ratio is of a token or of a whole answer, and the much wider $$\epsilon$$ that R1 used.
 
 Our Method 1 is the formula with Python's `min` and `max`. Method 2 is `torch.min` and `torch.clamp`, and autograd tells us which terms still push:
 
@@ -455,11 +483,11 @@ For maths, there is a choice about *what* to score. You can score only the final
 > [!PAPER] Lightman et al. (2023), Let's Verify Step by Step · Abstract · page 1
 > [![The abstract of Let's Verify Step by Step: outcome supervision gives feedback for a final result, process supervision for each step, and the process-supervised model solves 78 percent of a MATH subset](/img/papers/deepseek-r1/pb-prm-abstract.png)](/img/papers/deepseek-r1/pb-prm-abstract.png)
 >
-> **What it says:** "outcome supervision, which provides feedback for a final result, or process supervision, which provides feedback for each intermediate reasoning step". The process-supervised model "solves 78% of" a subset of the MATH test set.
+> **What it says:** "outcome supervision, which provides feedback for a final result, or process supervision, which provides feedback for each intermediate reasoning step". The process-supervised model "solves 78% of" a subset of the MATH test set. It does so as a judge: a generator samples many solutions to each problem, and the model picks one.
 >
 > **What it means:**
 >
-> A teacher who marks only the final answer is an **outcome reward model** (ORM). A teacher who marks every line is a **process reward model** (PRM). The PRM gives more signal: it can say *where* a solution went wrong. A lucky guess after wrong steps also gets no credit.
+> A teacher who marks only the final answer is an **outcome reward model** (ORM). A teacher who marks every line is a **process reward model** (PRM). The PRM gives more signal: it can say *where* a solution went wrong. A lucky guess after wrong steps can also lose its credit.
 >
 > But look at the cost. This paper used 800,000 step-level labels from people, the PRM800K dataset. The R1 authors tried PRMs and gave up on them for large-scale RL. [Part 7](part-7-results-failures-and-limits.md) reads their reasons in §4.2. A "step" is hard to define, step labels are hard to get, and a learned judge invites reward hacking.
 
@@ -480,7 +508,7 @@ For maths, there is a choice about *what* to score. You can score only the final
 
 Chain of thought and voting share one idea: you can buy better answers with more computation *at answer time*. This is called **test-time compute**. Our small run showed the cost. A chain of thought used about 314 tokens per answer, against 8 for a direct answer, and a vote of 16 costs 16 chains.
 
-In September 2024, OpenAI released o1, a model that writes a long hidden chain of thought before each answer. It was much stronger on competition maths and code. OpenAI's announcement showed accuracy rising with more thinking time, but it did not publish how it trained the model.
+In September 2024, OpenAI released o1-preview, the first o1 model. It is a model that writes a long hidden chain of thought before each answer. It was much stronger on competition maths and code. OpenAI's announcement showed accuracy rising with more thinking time, but it did not publish how it trained the model.
 
 > [!PAPER] · §1 · page 3
 > [![The R1 introduction on o1: o1 first introduced inference-time scaling by increasing the length of the chain of thought; none of the prior methods reached o1's general reasoning](/img/papers/deepseek-r1/pb-r1-o1.png)](/img/papers/deepseek-r1/pb-r1-o1.png)
@@ -491,11 +519,11 @@ In September 2024, OpenAI released o1, a model that writes a long hidden chain o
 >
 > This is the situation in late 2024. The field knew that long thinking works, because o1 showed it. Nobody outside OpenAI knew how to train it. The list of attempts is the list of this page: process reward models, RL, and search over many paths.
 >
-> "Inference-time scaling" is a new axis. Before o1, you made a model bigger or trained it longer. Now you could also let it think longer.
+> "Inference-time scaling" is a new axis. The usual ways to a better model are a bigger model and longer training. o1 made a third way plain: let the model think longer.
 
 ### DeepSeek's two pieces
 
-Two earlier DeepSeek papers supply the parts that R1 is built from: an RL algorithm and a base model.
+Two earlier DeepSeek papers supply the parts that R1 is built from: an RL algorithm and a base model. The [DeepSeek section](/deepseek) follows all of the lab's models in order, before and after R1.
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · Abstract · page 1
 > [![The DeepSeekMath abstract: Group Relative Policy Optimization, a variant of PPO that optimizes the memory usage of PPO](/img/papers/deepseek-r1/pb-dsm-abstract.png)](/img/papers/deepseek-r1/pb-dsm-abstract.png)
@@ -532,17 +560,21 @@ Put the pieces side by side. A base model already holds the pieces of reasoning,
 >
 > Here is the question in one line. Take a base model, with no SFT and no human-written chains of thought. Give it only RL with GRPO and a reward that a rule can check. Does it learn to think?
 >
-> If the answer is yes, then good reasoning does not have to be shown to a model. It can be rewarded into it. [Part 1](part-1-the-big-idea.md) starts with the paper's answer.
+> If the answer is yes, then good reasoning does not have to be shown to a model in a fine-tuning stage. It can be rewarded into it. The base model has still read a great deal of maths and code in pre-training, so RL may bring out skills that are already there. [Part 1](part-1-the-big-idea.md) starts with the paper's answer.
+
+{{FIG:skb_skip|In short: R1-Zero keeps the pre-trained model and drops three things of the classic recipe. It has no SFT, a rule in place of the reward model, and GRPO in place of PPO with a critic.}}
+
+The paper came out on arXiv on 22 January 2025. A longer text followed in Nature (volume 645, published online on 17 September 2025). It went to arXiv as version 2 on 4 January 2026. This series reads version 1 and quotes the longer text where it adds a fact.
 
 > [!TAKEAWAYS] Key takeaways
 > - **Pre-training is next-token cross-entropy.** On one sentence, Qwen2.5-0.5B had a loss of 1.7773, and our hand-written loss matched `F.cross_entropy` to 9.5e-07.
-> - **SFT is the same loss on the response only.** It can only copy the answers that people write.
-> - **Chain of thought gives the model scratch paper**, and a majority vote over samples fixes many single mistakes. On 30 GSM8K questions our 0.5B model went from 1 right (direct) to 12 (steps) to 14 (vote of 16).
+> - **SFT is the same loss on the response only.** It teaches the model to copy example answers, so someone must write them first.
+> - **Chain of thought gives the model scratch paper**, and a majority vote over samples fixes many single mistakes. On 30 GSM8K questions our 0.5B model went from 1 counted right (direct; read strictly, 0) to 12 (steps) to 14 (vote of 16).
 > - **REINFORCE pushes up the log-probability of a response in proportion to reward minus a baseline.** With all rewards shifted by 5, the baseline cut our variance from 19.5 to 0.0961.
 > - **RLHF learns a reward model from ranked pairs** with the loss $$-\log \sigma(r_w - r_l)$$. RL then adds a KL penalty to a frozen reference model ($$\beta = 0.02$$ in InstructGPT).
 > - **PPO clips the probability ratio to [0.8, 1.2].** Outside that range, a term that would gain more has a gradient of zero.
 > - **PPO's critic is a second big trained model.** In our 7B estimate it is 112 of 252 GB; GRPO removes it.
-> - **Process rewards give more signal but cost labels and invite reward hacking.** R1 uses rule-based rewards instead.
+> - **Process rewards give more signal but cost labels and invite reward hacking.** R1-Zero uses only rule-based rewards. R1 adds learned rewards in its last stage, for helpfulness and safety ([Part 5](part-5-the-r1-pipeline.md)).
 > - **o1 showed that thinking longer helps but not how to train it.** R1 asks whether pure RL on a base model is enough.
 
 All the code of this page is in three scripts. `r1_partb_loss.py` has the losses, and `r1_partb_cot.py` has the thinking and voting run. `r1_partb_rl.py` has REINFORCE, the reward model, the KL penalty, PPO and the memory estimate.

@@ -51,7 +51,7 @@ for (const { route } of published) if (!NOT_ON_THE_MAP.has(route)) assert.ok(rea
 
 // ---- a section holds every part of its series, in order, and every link works ----
 const pagesNow = new Set([...published, ...manifest.papers.flatMap((paper) => [...paper.parts, ...(paper.reader ? [{ route: `${paper.route}/read` }] : [])])].map((page) => `/${page.route}`))
-for (const name of ['inference', 'attention']) {
+for (const name of ['inference', 'attention', 'deepseek']) {
   const section = read(`src/data/${name}.json`)
   const placed = section.stages.flatMap((stage) => stage.parts.map((part) => part.slug))
   assert.deepEqual(placed, manifest.writings.filter((post) => post.series === section.series).sort((a, b) => a.seriesPart - b.seriesPart).map((post) => post.slug), `src/data/${name}.json must list every part of its series, in order`)

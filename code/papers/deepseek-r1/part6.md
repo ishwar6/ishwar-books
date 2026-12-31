@@ -75,7 +75,7 @@ The word comes from chemistry. You boil a liquid, keep the vapour and cool it ag
 >
 > **What it means:**
 >
-> A translation model makes a sentence one word at a time. Word-level distillation applies Hinton's idea at every word: the student matches the teacher's probabilities for each next word. Sequence-level distillation is simpler. The teacher writes whole translations, and the student is trained on them as if they were the correct answers.
+> A translation model makes a sentence one word at a time. Beam search is a way to write with it: keep the few best partial sentences at each word, and return the best full one. Word-level distillation applies Hinton's idea at every word: the student matches the teacher's probabilities for each next word. Sequence-level distillation is simpler. The teacher writes whole translations, and the student is trained on them as if they were the correct answers.
 >
 > This turns distillation into ordinary fine-tuning on a new dataset. The student never sees the teacher's probabilities, only its text. Kim and Rush found that this works well, and that the student even needs less search when it generates.
 
@@ -104,7 +104,11 @@ $$
 -(0.7 \ln 0.5 + 0.2 \ln 0.3 + 0.1 \ln 0.2) = 0.485 + 0.241 + 0.161 = 0.887
 $$
 
-Suppose the teacher sampled A. The sequence-level loss is $$-\ln 0.5 = 0.693$$. If it had sampled C, the loss would be $$-\ln 0.2 = 1.609$$. Now sample many times from the teacher: A comes 70% of the time, B 20% and C 10%. The average sequence-level loss is then exactly 0.887, the word-level loss. Sampled text is a noisy but honest copy of the teacher's distribution.
+We use the natural logarithm $$\ln$$, so the unit of every loss on this page is the **nat**. A loss of 0 nats means the student was sure of the token. A loss of 0.693 nats means it gave the token a chance of one half.
+
+Suppose the teacher sampled A. The sequence-level loss is $$-\ln 0.5 = 0.693$$. If it had sampled C, the loss would be $$-\ln 0.2 = 1.609$$. If it had sampled B, the loss would be $$-\ln 0.3 = 1.204$$. Now sample many times from the teacher: A comes 70% of the time, B 20% and C 10%. The average sequence-level loss is then $$0.7 \times 0.693 + 0.2 \times 1.204 + 0.1 \times 1.609 = 0.887$$, the word-level loss.
+
+So sampled text is a noisy but honest copy of the teacher's distribution.
 
 R1's data is not plain samples either. For each prompt the authors sample several answers and keep only the correct ones ([Part 5](part-5-the-r1-pipeline.md) runs this rejection sampling). Version 1 does not give the sampling temperature for this step; the 0.6 of §3 is for evaluation. So the student copies the teacher's good answers, not its full distribution. That is a choice, and it fits the goal: we want the student to reason well, not to copy R1's mistakes.
 
@@ -169,7 +173,7 @@ Why did DeepSeek choose the text and not the probabilities? Three reasons follow
 >
 > **What it means:**
 >
-> Version 1 of the paper gives none of these numbers; the later long version adds them. They are ordinary fine-tuning settings. The smaller the model, the larger its learning rate, which is the usual rule.
+> Version 1 of the paper gives none of these numbers; the later long version adds them. They are ordinary fine-tuning settings. A cosine decay lowers the learning rate along a smooth curve, fast in the middle and slow at both ends. Inside each family, the smaller model gets the larger learning rate. The four Qwen students go from $$1 \times 10^{-4}$$ down to $$6 \times 10^{-5}$$. The two Llama students use $$5 \times 10^{-5}$$ and $$2 \times 10^{-5}$$.
 >
 > A quick count shows the size of the job. With 800k samples and a batch of 64, one epoch is 800,000 / 64 = 12,500 steps. Two to three epochs make 25,000 to 37,500 steps. Each step is one forward and one backward pass, with no sampling.
 
@@ -285,6 +289,8 @@ first 12 response tokens and their loss under the student (nats):
 
 All four numbers are 0.927 nats per token. Our function and the libraries differ by $$1.25 \times 10^{-6}$$, which is rounding in 32-bit floats, well inside $$10^{-5}$$. TRL also built exactly our token ids and exactly our labels, with the 85 prompt tokens masked. So the whole of SFT distillation fits in the two short functions above: build the labels, then average the log-probabilities of the response.
 
+{{FIG:sk6_zoom|In short: one training example has 957 tokens, and the 85 prompt tokens give no loss. Each of the 872 response tokens gives one loss, such as 12.07 for "Okay". Their mean is 0.927.}}
+
 The per-token losses are worth a look. The base model gives the first word, "Okay", a loss of 12.07 nats: it almost never starts an answer like that. A few tokens later, " her" and " ducks" cost under 0.15 nats, because the question already said them. Distillation must teach the student the first kind of token, the voice and habits of R1. The second kind it already knows.
 
 [![Terminal output of r1_part6.py: the trace, the mask, the four losses and the base against distilled comparison](/img/papers/deepseek-r1/part6_loss-run.png)](/img/papers/deepseek-r1/part6_loss-run.png)
@@ -309,7 +315,7 @@ The per-token losses are worth a look. The base model gives the first word, "Oka
 >
 > **What it means:**
 >
-> The four comparison models have two kinds. GPT-4o and Sonnet 3.5 are strong general chat models. They answer without a long phase of reasoning first. o1-mini and QwQ-32B-Preview are reasoning models: they think at length before they answer. QwQ-32B-Preview was the best open reasoning model of late 2024, from the same team that makes Qwen.
+> The four comparison models have two kinds. GPT-4o and Sonnet 3.5 are strong general chat models. They answer without a long phase of reasoning first. o1-mini and QwQ-32B-Preview are reasoning models: they think at length before they answer. QwQ-32B-Preview is an open reasoning model from the team that makes Qwen, released in November 2024.
 >
 > So Table 5 asks two questions. Can a small distilled model beat big models that do not reason? And can it match models that were built to reason?
 
@@ -351,7 +357,9 @@ On the Codeforces rating, the 1.5B student is above both chat models: 954 agains
 
 **R1-Distill-Llama-70B.** AIME 70.0, cons@64 86.7, MATH-500 94.5, GPQA 65.2, LiveCodeBench 57.5. It has the best value in four columns. Yet it is more than twice the size of the Qwen 32B student, and only level with it. AIME is 70.0 against 72.6, and MATH-500 is 94.5 against 94.3.
 
-Two patterns run through the rows. First, size helps, but less and less: AIME goes 28.9, 55.5, 69.7, 72.6 from 1.5B to 32B. Second, the start matters. The maths models are strong on maths for their size. The Llama students are not better per parameter than the Qwen students.
+Two patterns run through the rows. First, size helps, but less and less: AIME goes 28.9, 55.5, 69.7, 72.6 from 1.5B to 32B. The three steps add 26.6, 14.2 and 2.9 points. Second, the start matters. The maths models are strong on maths for their size. The Llama students are not better per parameter than the Qwen students.
+
+{{FIG:sk6_line|In short: the four Qwen students on AIME 2024. Each bigger student scores higher, but each step up in size adds less: 26.6 points, then 14.2, then 2.9.}}
 
 > [!PAPER] · §5 · page 16
 > [![The distillation paragraph of the conclusion, with 800K training samples and on math benchmarks with 28.9% on AIME and 83.9% on MATH highlighted](/img/papers/deepseek-r1/p6-conclusion.png)](/img/papers/deepseek-r1/p6-conclusion.png)
@@ -388,7 +396,7 @@ Why the split? A small model has little room for facts. GPQA asks for deep knowl
 >
 > Distillation and RL are not rivals here. They stack: first copy a strong teacher, then let RL polish the student. The paper gives no numbers for this, so we cannot say how large the gain is.
 >
-> Many later open reasoning models followed exactly this order. They start from a distilled R1 model and add RL on top.
+> This is the order of R1's own pipeline in [Part 5](part-5-the-r1-pipeline.md): SFT on good answers first, then RL on top.
 
 ## Why the copy works: R1's text through two models
 
@@ -526,7 +534,11 @@ Sixteen problems with four samples each is a small test, so read these numbers a
 >
 > The first conclusion is practical. If a strong teacher exists, copy it: it is cheaper and it works better. SFT on 800k samples costs one pass of the data two or three times. RL costs sampling, scoring and updating, for over 10K steps, and still ends lower.
 >
-> The second conclusion is the limit of the first. In this paper, every student scores below its teacher, R1, and the students learn only from text that R1 wrote and that passed a filter. That is an observation about these experiments, not a law: in other work, students have sometimes beaten their teachers. Still, someone must build a strong teacher first, and the paper says that pushing further "may still require" a bigger base model and more RL. In this paper, distillation spreads what the frontier model can do, and RL on a large model is what moved the frontier.
+> The second conclusion is the limit of the first. The students learn only from text that R1 wrote and that passed a filter. On the two maths tests that both tables share, every student is below R1: the best AIME score is 72.6, against R1's 79.8. That is an observation about these experiments, not a law: in other work, students have sometimes beaten their teachers.
+>
+> Still, someone must build a strong teacher first. The paper says that pushing further "may still require" a bigger base model and more RL. In this paper, distillation spreads what the frontier model can do, and RL on a large model is what moved the frontier.
+
+{{FIG:sk6_balance|In short: the same Qwen2.5-32B model, taught two ways. Copying R1's answers gives 72.6 on AIME 2024. Over 10K steps of RL on the model alone give 47.0.}}
 
 ## A tiny distillation of our own
 
@@ -559,7 +571,7 @@ Third, the probe at the top of the log is the left half of the figure of the two
 
 > [!TAKEAWAYS] Key takeaways
 > - Distillation in R1 is plain SFT: six open models are fine-tuned on the 800k samples of R1's stage 3, with no RL stage, on purpose.
-> - It is sequence-level distillation (Kim and Rush, 2016): the student learns R1's text, not R1's probabilities as in Hinton et al. (2015). On average over samples, the two losses are the same.
+> - It is sequence-level distillation (Kim and Rush, 2016): the student learns R1's text, not R1's probabilities as in Hinton et al. (2015). On average over plain samples from the teacher, the two losses are the same.
 > - The loss is the next-token cross-entropy on the response tokens only; prompt tokens get the label -100. Our from-scratch loss matched transformers, PyTorch and TRL to $$1.25 \times 10^{-6}$$.
 > - The students are Qwen2.5-Math-1.5B and 7B, Qwen2.5-14B and 32B, Llama-3.1-8B and Llama-3.3-70B-Instruct. The later version adds 2 to 3 epochs, batch 64 and a learning rate of 1e-4 for the 1.5B.
 > - The 1.5B student beats GPT-4o and Sonnet 3.5 on maths only. AIME is 28.9 against 9.3 and 16.0; GPQA Diamond is 33.8 against 49.9 and 65.0.

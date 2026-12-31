@@ -49,6 +49,7 @@ FIGS['ladder'] = hbars('File sizes of the same 671B model in six formats, with t
 # 2. where V3's weights live, and what one token touches
 v3 = F['v3']
 routed, rest, used = v3['routed'] / 1e9, v3['rest'] / 1e9, v3['per_token_experts'] / 1e9
+read_rest = rest - v3['embed'] / 1e9      # only one row of the embedding table is read
 b = [text(20, 24, "DeepSeek-V3's 671B weights: stored versus used for one token", 't-title')]
 x0, x1 = 20, W - 20
 sc = (x1 - x0) / (routed + rest)
@@ -58,14 +59,14 @@ for row, (lab, y) in enumerate([('stored (all weights must be somewhere)', 60), 
         b.append(box(x0, y, routed * sc, 40, 'box-2', 4))
         b.append(box(x0 + routed * sc, y, max(rest * sc, 6), 40, 'box-on', 4))
         b.append(text(x0 + 12, y + 25, f'routed experts: {routed:.1f}B (97.4%)', 't-note'))
-        b.append(text(x1, y + 62, f'everything else: {rest:.1f}B (2.6%), always used', 't-tick', 'end'))
+        b.append(text(x1, y + 62, f'everything else: {rest:.1f}B (2.6%)', 't-tick', 'end'))
     else:
         b.append(box(x0, y, (routed + rest) * sc, 40, 'box-ghost', 4))
         b.append(box(x0, y, used * sc, 40, 'box-2', 4))
-        b.append(box(x0 + used * sc, y, rest * sc, 40, 'box-on', 4))
-        b.append(text(x0 + used * sc + rest * sc + 12, y + 25, f'{used:.1f}B of experts (8 of 256 per layer) + {rest:.1f}B always', 't-note'))
+        b.append(box(x0 + used * sc, y, read_rest * sc, 40, 'box-on', 4))
+        b.append(text(x0 + used * sc + read_rest * sc + 12, y + 25, f'{used:.1f}B of experts (8 of 256 per layer) + {read_rest:.1f}B always', 't-note'))
 b.append(text(x0, 228, 'Memory size follows the top bar. Decode speed follows the bottom bar.', 't-muted'))
-FIGS['v3weights'] = svg(W, 244, 'Bar chart: 97.4 percent of DeepSeek-V3 weights are routed experts; one token reads about 20 billion expert weights plus 17 billion other weights.', b)
+FIGS['v3weights'] = svg(W, 244, 'Bar chart: 97.4 percent of DeepSeek-V3 weights are routed experts; one token reads about 20 billion expert weights plus 16 billion other weights.', b)
 
 # 3. KV cache bytes per token, log scale
 kv = F['kv']
@@ -97,7 +98,7 @@ for i, r in enumerate(fits):
         if ok:
             b.append(text(lw + j * cw + cw / 2, y + rh / 2 + 4, 'fits', 't-tick', 'middle'))
 b.append(text(lw, h - 8, 'Number in brackets: GB needed. Filled cell: fits by memory alone (not a speed claim).', 't-muted'))
-FIGS['fitsgrid'] = svg(w, h, 'A grid of 17 DeepSeek setups against 9 machines showing which fit in memory.', b)
+FIGS['fitsgrid'] = svg(w, h, f'A grid of {len(fits)} DeepSeek setups against {len(ms)} machines showing which fit in memory.', b)
 
 # 5. tensor, data and expert parallelism
 b = [text(20, 24, 'Three ways to spread one model over 4 GPUs', 't-title')]
@@ -127,13 +128,13 @@ b.append(text(20, 312, 'TP: box L1 on GPU 0 is one quarter of layer 1. Real engi
 FIGS['parallel'] = svg(W, 324, 'Three panels: tensor parallel splits every matrix, data parallel copies the model, expert parallel splits the experts.', b)
 
 # 6. bandwidth ceiling versus measured on an M3 Ultra
-rows = [('ceiling, V3/R1 Q4_K_M (37B active)', 35.9, 's1', 'at most 35.9 tok/s'),
+rows = [('ceiling, V3/R1 Q4_K_M (37B active)', 36.0, 's1', 'at most 36.0 tok/s'),
         ('measured, R1 4-bit, short prompt', 17.5, 's2', 'about 17-18 tok/s'),
-        ('measured, V3-0324 Q4_K_M, 4.8K prompt', 10.89, 's2', '10.89 tok/s'),
-        ('measured, V3-0324 Q4_K_M, 12.7K prompt', 6.67, 's2', '6.67 tok/s'),
-        ('ceiling, dense 70B distill Q4_K_M', 18.8, 's3', 'at most 18.8 tok/s')]
-FIGS['ceiling'] = hbars('On an M3 Ultra, the bandwidth ceiling for V3 is 35.9 tokens per second; reports measure 17-18 for short prompts and less for long ones.', rows,
-                        'M3 Ultra (over 800 GB/s): ceiling versus reported speed', 'output tokens per second (one user)', 40, lab_w=300)
+        ('measured, V3-0324 Q4_K_M, 4.2K prompt', 10.89, 's2', '10.89 tok/s'),
+        ('measured, V3-0324 Q4_K_M, 12.4K prompt', 6.67, 's2', '6.67 tok/s'),
+        ('ceiling, dense 70B distill Q4_K_M', 19.5, 's3', 'at most 19.5 tok/s')]
+FIGS['ceiling'] = hbars('On an M3 Ultra, the bandwidth ceiling for V3 is 36.0 tokens per second; reports measure 17-18 for short prompts and less for long ones.', rows,
+                        'M3 Ultra (819 GB/s): ceiling versus reported speed', 'output tokens per second (one user)', 40, lab_w=300)
 
 # 7. experts on GPU, RAM and SSD
 b = [text(20, 24, 'Where the experts can live: three tiers, one token', 't-title')]
@@ -201,10 +202,10 @@ b.append(text(x + 8, 140, '$562,027', 't-val'))
 b.append(text(20, 222, '(562,027 - 87,072) / 87,072 = 5.45, the "545%". Real revenue is lower: web and app are free, V3 is cheaper, night discounts.', 't-muted'))
 FIGS['day6'] = svg(W, 236, 'Bar chart: a daily cost of 87,072 dollars against a theoretical revenue of 562,027 dollars split into cache-hit input, cache-miss input and output.', b)
 
-# 10. DeepEP low-latency kernels: latency barely grows with EP size
+# 10. DeepEP low-latency kernels: v1.2.1 README
 eps = [8, 16, 32, 64, 128, 256]
-FIGS['deepep'] = lines_chart(W, 300, 'DeepEP low-latency kernels: dispatch latency grows from 163 to 194 microseconds and combine from 318 to 360 as EP grows from 8 to 256.',
-                             eps, [('combine', [318, 329, 350, 353, 369, 360], 'l2', 's2'), ('dispatch', [163, 173, 182, 186, 192, 194], 'l1', 's1')],
+FIGS['deepep'] = lines_chart(W, 300, 'DeepEP low-latency kernels: dispatch latency grows from 77 to 194 microseconds and combine from 114 to 360 as EP grows from 8 to 256.',
+                             eps, [('combine', [114, 195, 273, 314, 369, 360], 'l2', 's2'), ('dispatch', [77, 118, 155, 173, 192, 194], 'l1', 's1')],
                              'expert-parallel group size (GPUs), log scale', 'microseconds per call (H800, 128 tokens)', 0, 400, [0, 100, 200, 300, 400],
                              xlog=True, right=150)
 
@@ -216,12 +217,13 @@ rows = [('V4-Flash Q2, M5 Max 128 GB, 2K ctx', 39.35, 's2', '39.35 (ds4)'),
         ('R1 4-bit, M3 Ultra 512 GB', 17.5, 's1', 'about 17-18 (review)'),
         ('V3 Q4_K_M, 2x Xeon + 4090D, 6 experts', 13.69, 's1', '13.69 (KTransformers)'),
         ('V3 Q4_K_M, 2x Xeon + 4090D, 8 experts', 12.21, 's1', '12.21 (KTransformers)'),
-        ('V3-0324 Q4_K_M, M3 Ultra, 4.8K prompt', 10.89, 's1', '10.89 (third party)'),
+        ('V3-0324 Q4_K_M, M3 Ultra, 4.2K prompt', 10.89, 's1', '10.89 (third party)'),
+        ('V4.1-Flash Q2, DGX Spark, experts on SSD', 9.3, 's2', '9.3 (ds4)'),
         ('V3 Q4_K_M, same Xeon box, llama.cpp', 4.51, 's3', '4.51 (KTransformers)'),
         ('R1 1.58-bit, one RTX 4090 + RAM', 2.5, 's3', '"2-3" (Unsloth staff)')]
 FIGS['homespeeds'] = hbars('Reported decode speeds of DeepSeek models on home and workstation hardware, from 2-3 to about 39 tokens per second.', rows,
                            'Reported decode speeds outside the data centre', 'output tokens per second, one user; source in brackets', 45, lab_w=300,
-                           note='Top four: V4-Flash (13B active). Rest: V3/R1 (37B active). Each from a different test.')
+                           note='Active: V4-Flash 13B, V4.1-Flash 16B, V3 and R1 37B. Tests differ.')
 
 json.dump(FIGS, open(os.path.join(RESULTS, 'figs_part7.json'), 'w'))
 print(f'{len(FIGS)} figures:', ', '.join(FIGS))

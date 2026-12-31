@@ -1,62 +1,62 @@
 {
- "commit": "a679bb86ce36e883a98a97733492b686e5b9a08e 2026-11-03T15:31:40+08:00",
- "files": 313,
- "total_lines": 53260,
+ "commit": "cdd32f0ce5827ccdb817745d961d27c5353ec61e 2026-12-16T12:16:08+08:00",
+ "files": 354,
+ "total_lines": 60618,
  "by_language": {
-  "shell": 346,
-  "Python": 47761,
-  "C++": 5153
+  "shell": 411,
+  "Python": 53714,
+  "C++": 6493
  },
  "by_component": {
   "deepinfer/.../tilelang_ops (TileLang kernels)": {
-   "Python": 20997
+   "Python": 24020
   },
   "deepinfer/model_executor/models (V4.1 model)": {
-   "Python": 6148
+   "Python": 6747
   },
   "deepinfer (other Python)": {
-   "Python": 5045
+   "Python": 5254
   },
   "csrc/engine (C++ scheduler, block manager, input prep)": {
-   "C++": 4598
+   "C++": 5150
   },
   "deepinfer/model_executor (other)": {
-   "Python": 3562
-  },
-  "examples": {
-   "Python": 2579,
-   "shell": 91
+   "Python": 4115
   },
   "tests": {
-   "Python": 2528
+   "Python": 3094
+  },
+  "examples": {
+   "Python": 2707,
+   "shell": 121
   },
   "deepinfer/worker (cache, CUDA graphs, runner)": {
-   "Python": 2381
+   "Python": 2549
   },
   "deepinfer/engine + entrypoints": {
-   "Python": 1831
+   "Python": 1873
   },
   "eval": {
-   "Python": 1397,
+   "Python": 1416,
    "shell": 66
   },
-  "deepinfer/model_executor/eplb": {
-   "Python": 681
-  },
   "csrc (other C++)": {
-   "C++": 555
+   "C++": 1343
+  },
+  "deepinfer/model_executor/eplb": {
+   "Python": 986
   },
   "deep_cluster": {
-   "Python": 537
-  },
-  "scripts": {
-   "shell": 169
+   "Python": 681
   },
   "setup.py": {
-   "Python": 75
+   "Python": 272
+  },
+  "scripts": {
+   "shell": 206
   },
   "build.sh": {
-   "shell": 20
+   "shell": 18
   }
  },
  "derived_from_vllm": [
@@ -81,8 +81,7 @@
   "deepinfer/worker/cache_engine.py",
   "deepinfer/worker/model_runner.py",
   "deepinfer/worker/worker.py",
-  "setup.py",
-  "tests/distributed/test_shm_broadcast.py"
+  "setup.py"
  ],
  "env": {
   "DEEPINFER_ACCELERATOR": "str default=\"nvidia\"",
@@ -97,24 +96,27 @@
   "DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL": "int default=False/0",
   "DEEPINFER_REARRANGE_AFTER_PREFILL_IN_NORMAL_ENGINE": "bool default=False/0",
   "DEEPINFER_MOE_LB_STAT_INTERVAL": "int default=128",
-  "DEEPINFER_FORCE_IMBALANCE_RATIO": "float default=False/0",
   "DEEPINFER_FORCE_LOAD_BALANCE": "bool default=False/0",
   "DEEPINFER_SHOW_EPLB_DETAIL": "bool default=False/0",
-  "DEEPINFER_PREFILL_MAX_SUM_SEQLEN_K": "int_or_none (computed)",
+  "DEEPINFER_PREFILL_MAX_SUM_SEQLEN_K": "int default=DEFAULT_PREFILL_MAX_SUM_SEQLEN_K",
   "DEEPINFER_INDEX_ATTN_MEMORY_LIMIT": "int default=10 * 2**30",
   "DEEPINFER_USE_NEXTN_DECODE": "int default=5",
   "DEEPINFER_ENABLE_MTP_VARLEN": "bool default=False/0",
-  "DEEPINFER_MAX_BACKTRACKING_TOKENS": "custom (computed)",
+  "DEEPINFER_MTP_DP_SYNC_ALGORITHM": "choice default=\"auto\", choices=(\"disable\", \"auto\", \"simple\", \"complex\"",
+  "DEEPINFER_MAX_BACKTRACKING_TOKENS": "int default=False/0",
   "DEEPINFER_ENGRAM_PAD_TOKEN": "int default=2",
   "DEEPINFER_ENGRAM_FORCE_GPU_STORAGE": "custom (computed)",
   "DEEPINFER_SAMPLER_FORCE_TOPK": "int default=False/0",
   "DEEPINFER_DECODE_TOKEN_BLACKLIST": "str (computed)",
   "DEEPINFER_ENFORCE_EAGER": "bool default=False/0",
+  "DEEPINFER_ENABLE_CUDAGRAPH_TIMER": "bool default=False/0",
   "DEEPINFER_CUDAGRAPH_BATCH_SIZE_INTERVAL": "int default=8",
+  "DEEPINFER_TARGET_SAMPLING_ENFORCE_EAGER": "bool default=False/0",
   "DEEPINFER_DFLASH_ENFORCE_EAGER": "bool default=False/0",
   "DEEPINFER_DFLASH_CUDAGRAPH_BATCH_SIZE_INTERVAL": "int default=8",
   "DEEPINFER_DECODE_PERF_CACHE_DIR": "str_or_none (computed)",
   "DEEPINFER_DECODE_PERF_CACHE_TTL_SEC": "int default=60 * 60",
+  "DEEPINFER_KV_BLOCK_ALLOCATOR": "choice default=\"freelist\", choices=(\"freelist\", \"buddy\"",
   "DEEPINFER_NUM_STATE_SLOTS_RATIO": "float default=1.2",
   "DEEPINFER_PREFILL_STORE_EXTRA_STATE": "bool default=False/0",
   "DEEPINFER_PREFILL_STORE_EXTRA_SIZE": "int default=128",
@@ -128,7 +130,6 @@
   "DEEPINFER_ZERO_OVERHEAD_SCHEDULING": "bool default=False/0",
   "DEEPINFER_LOGGING_INTERVAL_STEP": "int default=100",
   "DEEPINFER_NCCL_MEMORY_SAMPLE_INTERVAL_STEPS": "int default=1000",
-  "DEEPINFER_RINGBUFFER_WARNING_INTERVAL": "int default=60",
   "DEEPINFER_GC_INTERVAL_STEP": "int default=1000",
   "DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE": "choice default=\"off\", choices=(\"off\", \"mask\", \"compact\"",
   "DEEPINFER_YOCO_PREFILL_KEEP_TOKENS": "int default=False/0",

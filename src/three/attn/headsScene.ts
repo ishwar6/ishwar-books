@@ -10,7 +10,7 @@ const N = WORDS.length, G = 0.19, HIGH = 0.78, ORDER: Head[] = ['first', 'before
 
 /** One row of towers for each word of the sentence. The height of a tower is the share that the word gives to an earlier word. */
 export function createHeadsScene(host: HTMLElement, o: OptimOptions<HeadsStatus>): OptimControls {
-  let still = o.still, playing = !still, head: Head = 'first', shown = 0, clock = 0, chosen = false
+  let still = o.still, playing = !still, head = (o.first ?? 'first') as Head, shown = 0, clock = 0, chosen = false
   const stage = new Stage(host, { fov: 30, distance: 5.2, yaw: -0.5, pitch: 0.62, pitchRange: [0.05, 1.4], fit: [1.72, 1.16] }), { root } = stage
   const towers = new Cells(root, N * N, 0.1)
   const from = tag('', 'is-focus'), to = tag('', 'is-focus')

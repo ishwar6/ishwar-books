@@ -1,11 +1,11 @@
-/* Tab 3: one GRPO step by hand. A real group of 8 answers from our Part 8 run, its rewards, Eq. 3 (advantages), Eq. 1
+/* Tab 4: one GRPO step by hand. A real group of 8 answers from our Part 8 run, its rewards, Eq. 3 (advantages), Eq. 1
    (ratio, clip, min) and Eq. 2 (the KL), on real per-token log-probabilities: grpo_step.py made one real update on
    each group in Python and saved log pi before and after it (public/demos/deepseek-r1/grpo.json). The maths is
    r1Math.ts (a port of minir1/grpo.py); check_browser.mjs compares the page with Python on 222 settings. */
 import { useEffect, useMemo, useState, type PointerEvent as RPE } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip, Legend } from '../../components/DemoTip'
-import { useData, useWidth, Busy, Err, Seg, Slider, AnswerText, Keys, Lead, ReadMore, Step, ChartTip, fix, num, sgn } from './ui'
+import { useData, useWidth, Busy, Err, Seg, Slider, AnswerText, Keys, Lead, Plain, ReadMore, Step, ChartTip, fix, num, sgn } from './ui'
 import type { Grpo as GrpoData, GrpoGroup } from './data'
 import { groupAdvantages, grpoLoss, tokenTerms } from './r1Math'
 import { P2, P8 } from './links'
@@ -71,6 +71,13 @@ export default function Grpo() {
   })
   return (
     <div className="r1-demo-grpo">
+      <Plain tryIt={<>in step A, click a blue chip to change one answer from right to wrong. Every bar moves, because each answer is judged against the others.</>}>
+        This is the 3D picture of the first tab again, now with the real arithmetic. It asks three questions. How much
+        better than its group did an answer do? (That number is the advantage.) How much did the update change the
+        chance of each word of the answer? (The ratio.) Did the model move too far from where it started? (The KL.)
+        The last two are safety brakes: they stop one lucky answer from changing the model too much. You can skip the
+        equations and still follow the pictures.
+      </Plain>
       <Lead>
         GRPO learns from a {T.group} of answers to one question. Here is a real group from our training run, and one real update
         of the model, made in Python. Move a control and every number and picture below follows.

@@ -216,13 +216,15 @@
   ],
   "best_total": 16,
   "best_tp": 1.14124994,
+  "best_expected": 13.69499928,
   "alloc": {
    "A (code)": 5,
    "B (chat)": 1,
    "C (chat)": 1,
    "D (json)": 5
   },
-  "fixed_tp": 0.9666794410256411
+  "fixed_tp": 0.9666794410256411,
+  "fixed_expected": 15.08019928
  },
  "eplb": {
   "loads": [

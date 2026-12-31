@@ -61,3 +61,7 @@ Run `npm run build && npm run check:seo` to validate a release. Keep the full Gi
 Social preview images live in `public/og/<slug>.png`. A new writing falls back to `public/og/site.png` until you generate its own card with `scripts/og.mjs` (instructions at the top of that file).
 
 Profile, links and projects are in `src/data/site.json`.
+
+## Social publishing desk
+
+Run `npm run social:dev` and open **http://localhost:4318** to review X and LinkedIn posts from your article library. Save and approve drafts locally, then send selected drafts to Buffer. The dashboard runs separately from the public site. See [Social Studio](social-studio/README.md) for connection, storage and testing details.

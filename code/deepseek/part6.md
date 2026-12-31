@@ -1,6 +1,6 @@
 ---
-title: "DeepSeek-V4 and V4.1: A Million Tokens of Context"
-description: "How DeepSeek cut the memory per token of context from 389,120 bytes to 890: compressed attention, stable wide residuals, FP4 weights and hashed n-gram memory."
+title: "DeepSeek-V4: A Million Tokens of Context"
+description: "Why one token of context cost 389,120 bytes in 2023, and how the two attention layers of DeepSeek-V4 cut the bill to 3,514 on the way to 890."
 date: 2026-11-10
 tags: [deepseek, attention, kv-cache, llm, long-context]
 series: "DeepSeek, From the Ground Up"
@@ -9,91 +9,86 @@ motif: kv
 accent: "#7c9cff"
 ---
 
-A coding agent opens a large repository, reads every file, and keeps the result in its working memory: about one million tokens. With DeepSeek-V3's attention, the stored context for that one conversation takes 73.7 GB. That is almost all of an 80 GB GPU, for one user, before the model weights.
+A coding agent opens a large repository and reads every file. It must keep what it read in memory: about one million tokens. DeepSeek's first large model, from 2023, stored 389,120 bytes for each token of context. DeepSeek-V4.1-Flash, released in September 2026, stores 890 bytes. That is 437 times less.
 
-DeepSeek-V4.1-Flash, released in September 2026, stores the same million tokens in 0.93 GB. Per token, it keeps 890 bytes where DeepSeek's first big model kept 389,120. This part explains how each of those bytes went away. It also covers what else changed on the way: a new residual connection, 4-bit expert weights, a faster drafter and a hash-table memory.
+{{SCENE:ds_p6_token|The memory of one token of context, in five DeepSeek models. One slab is one layer, and its area is the bytes that the layer stores. The 67B model of 2023 has 95 slabs of 4,096 bytes: 389,120 bytes. DeepSeek-V3 has 61 slabs of 1,152 bytes: 70,272. DeepSeek-V3.2 has 61 slabs of 788 bytes: 48,068. In V4-Flash, 41 of 43 layers store, and most of them very little: 3,514. In V4.1-Flash only 4 of 40 layers store: 890 bytes.}}
 
-[Part 5](deepseek-5-sparse-attention-and-v3-2.md) ended with V3.2, which made long-context attention cheap to compute but not cheap to store. This part starts there.
+This number decides what a server can do. Take one conversation of 1,048,576 tokens. With the design of DeepSeek-V3, its stored context would take 73.7 GB, almost all of a GPU of 80 GB. With V4.1-Flash it takes 0.93 GB. This page and the next explain where each of those bytes went.
+
+[The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) ended with V3.2, which made long-context attention cheap to compute but not cheap to store. This page starts there.
 
 > [!TIP] The whole idea in one minute
 > To answer, a model reads a stored summary of every earlier token, the **KV cache**. At one million tokens that cache, not the arithmetic, is the wall. **V4** (April 2026) shrinks it along the sequence. One layer type merges every 4 tokens into one stored entry and reads only the best 512 or 1,024 entries. The other merges every 128 tokens into one and reads them all.
 >
-> **mHC** widens the residual stream to four copies. It forces the mixing matrices to be doubly stochastic (rows and columns sum to 1), so signals cannot explode with depth. Expert weights are stored in 4 bits. **V4.1-Flash** (September 2026) shares one cache between many layers and stores it in 4 bits. Its top half takes its cache from the bottom half. It also adds **Engram**: 196B parameters of hash tables that are looked up, not multiplied.
+> **V4.1-Flash** (September 2026) shrinks it along the layers. Only 4 of its 40 layers store long-range entries, in 4 bits for each number. The other layers read those entries, and keep only a short window of their own. Its top half takes its entries from the bottom half, which halves the work of reading a prompt.
 >
-> Our script rebuilds every bar of DeepSeek's chart from the config files: 389,120, 70,272, 48,068, 3,514 and 890 bytes per token.
+> Our script rebuilds every bar of DeepSeek's chart from the config files: 389,120, 70,272, 48,068, 3,514 and 890 bytes per token. The second half of the page covers the other new parts: **mHC**, 4-bit expert weights, the DSpark drafter and the **Engram** memory.
 
-## The 2026 releases
-
-DeepSeek published two model generations in 2026, and several updates of each. The weights of all of them are open under the MIT license.
-
-{{FIG:releases|The 2026 releases. V4 came as a preview in April and as official releases in July and August. V4.1-Flash followed in September (dates from DeepSeek's release notes and Hugging Face).}}
-
-| Model | Released | Total parameters | Active per token | Context | Routed experts (top-k) | Layers |
-|---|---|---|---|---|---|---|
-| V3 / V3.2 (for comparison) | Dec 2024 / Dec 2025 | 671B | 37B | 128K | 256 (8) | 61 |
-| V4-Flash | Apr 2026 | 284B | 13B | 1M | 256 (6) | 43 |
-| V4-Pro | Apr 2026 | 1.6T | 49B | 1M | 384 (6) | 61 |
-| V4.1-Flash | Sep 2026 | 552B backbone + 196B Engram | 8B in prefill, 16B in decode | 1M | 384 (6) | 40 |
-
-The totals and active counts are the papers' own numbers (V4 paper pages 1, 24 and 25; V4.1 paper pages 1 and 7). The layer and expert counts come from the `config.json` files on Hugging Face.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence · Abstract · page 1
-> [![The V4 abstract with the sizes of V4-Pro and V4-Flash, the one-million-token context and the 27 percent FLOPs and 10 percent KV cache claim highlighted](/img/deepseek/papers/p6-v4-abstract.png)](/img/deepseek/papers/p6-v4-abstract.png)
->
-> **What it says:** two MoE models, "1.6T parameters (49B activated)" and "284B parameters (13B activated)", both with a "context length of one million tokens". At that length V4-Pro needs "27% of single-token inference FLOPs and 10% of KV cache" of V3.2.
->
-> **What it means:**
->
-> Notice the odd pair: V4-Pro is more than twice the size of V3, yet it is cheaper to run at long context. The saving does not come from the experts. It comes from attention, the one part of a Transformer whose cost grows with the length of the conversation.
->
-> The paper calls these models a "preview". The official V4-Flash-0731 and V4-Pro-0813 keep the same backbone.
-
-Three upgrades carry V4: a hybrid attention (CSA and HCA), a new residual connection (mHC), and a new optimizer, Muon. This part covers the first two; the optimizer changes training, not the model's shape.
-
-> [!WARNING] Engram is not part of V4
-> Many articles written before the V4 release said V4 would use Engram, DeepSeek's January 2026 memory module. It does not. The V4 paper never mentions Engram, and the V4-Flash and V4-Pro configs have no Engram fields. Engram first appears in **V4.1-Flash** (`engram_layer_ids: [1, 14]` in its config). The same holds for the causal encoder-decoder and CSA2 (both explained below): they are V4.1 only.
+{{SK:d6_map|The path of this page and the two after it. Steps 1 to 3 are here. Step 4 and Engram are on the next page. mHC, FP4 and DSpark are on the third.}}
 
 ## Why a million tokens needs a new attention
 
-### The KV cache, again
+### What one token of context costs
 
-When a model writes a token, attention compares the new token with every earlier token. The earlier tokens' keys and values never change, so the model stores them instead of computing them again.
+When a model writes a token, attention compares the new token with every earlier token. For this, each earlier token has a key and a value in every layer. They never change, so the model stores them and does not compute them again. This store is the **KV cache** ([LLM inference, Part 2](llm-inference-2-kv-cache.md) explains it from zero).
 
-We measure it in **bytes per token**: how much memory each token of context costs. The simplest case, a model where every layer stores a key and a value for each of its KV heads, gives:
+We measure it in **bytes per token**: how much memory each token of context costs. The idea is a plain product. Count the numbers that one token leaves in one layer, multiply by the layers, and multiply by the bytes of one number. The simplest case is a model where every layer stores a key and a value for each of its KV heads:
 
 $$
 \text{bytes per token} = 2 \times L \times H_{kv} \times d_h \times b
 $$
 
-Read it left to right. The $$2$$ counts one key and one value. $$L$$ is the number of layers. $$H_{kv}$$ is the number of key-value heads per layer. $$d_h$$ is the length of each head's vector. $$b$$ is the bytes per stored number: 2 for BF16, 1 for FP8, half a byte for FP4.
+Read it left to right. The $$2$$ counts one key and one value. $$L$$ is the number of layers. $$H_{kv}$$ is the number of key-value heads per layer. $$d_h$$ is the length of each head's vector. $$b$$ is the bytes per stored number.
+
+> [!DEFINITION] BF16, FP8 and FP4
+> Number formats with 16, 8 or 4 bits for each value, so $$b$$ is 2 bytes, 1 byte or half a byte. Fewer bits mean less memory and a coarser value. FP4 has only 16 bit patterns, so a group of values shares one **scale**: a factor that sets the range of the group.
 
 A tiny example first. A 2-layer model with 1 KV head of 4 numbers in BF16 stores $$2 \times 2 \times 1 \times 4 \times 2 = 32$$ bytes per token. A 10-token prompt costs 320 bytes.
 
-Now the real models. DeepSeek LLM 67B (2023) has 95 layers and 8 KV heads of 128 numbers in BF16:
+Now the real models. DeepSeek LLM 67B (2023) has 95 layers and 8 KV heads of 128 numbers in BF16. Its `config.json` gives all four values:
 
 $$
 2 \times 95 \times 8 \times 128 \times 2 = 389{,}120 \text{ bytes}
 $$
 
-DeepSeek-V3 uses multi-head latent attention (MLA). Each layer stores one 512-number latent plus one 64-number position key, in BF16 ([Part 2](deepseek-2-the-v3-architecture.md); [attention, Part 2](attention-2-mqa-gqa-mla.md)):
+Check it in steps: one key and one value of one head are $$2 \times 128 = 256$$ numbers. Eight heads make 2,048 numbers, or 4,096 bytes in BF16. Ninety-five layers make $$95 \times 4{,}096 = 389{,}120$$ bytes.
+
+DeepSeek-V3 uses multi-head latent attention (MLA). A layer does not store a key and a value for each head. It stores one shared vector, the latent, and a short key for position ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md); [attention, Part 2](attention-2-mqa-gqa-mla.md)). So the formula changes shape:
+
+$$
+\text{bytes per token} = L \times (d_c + d_r) \times b
+$$
+
+$$d_c$$ is the length of the latent and $$d_r$$ is the length of the position key. In V3, $$L = 61$$, $$d_c = 512$$ and $$d_r = 64$$, in BF16:
 
 $$
 61 \times (512 + 64) \times 2 = 70{,}272 \text{ bytes}
 $$
 
+That is $$389{,}120 / 70{,}272 = 5.5$$ times less than the 67B model. [The maths page](deepseek-10-the-maths-from-zero.md) builds these products up from single numbers.
+
 ### What 70,272 bytes means at one million tokens
 
-Multiply by the length. At 128K tokens, V3's cache is 9.21 GB per conversation. At 1M tokens ($$1{,}048{,}576$$), it is 73.69 GB. That is one conversation filling a GPU.
+The cache of a conversation is the bytes per token times its length $$N$$ in tokens:
+
+$$
+\text{cache} = \text{bytes per token} \times N
+$$
+
+A tiny example: 32 bytes per token and 10 tokens give 320 bytes. For V3 at 128K tokens ($$N = 131{,}072$$) the cache is 9.21 GB. At one million tokens ($$N = 1{,}048{,}576$$) it is $$70{,}272 \times 1{,}048{,}576 = 73.69$$ GB, with 1 GB as $$10^9$$ bytes. V3 itself stops at 128K tokens; the larger number shows what its design would cost.
+
+{{SK:d6_gpu|In short: one conversation of one million tokens would fill a GPU of 80 GB with the design of V3 (73.7 GB). With V4.1-Flash it takes 0.93 GB.}}
 
 Memory is only the first problem. To write each new token, the model must also **read** the cache, and reading memory is slow compared with arithmetic.
 
-V3.2 attacked the reading cost with DeepSeek Sparse Attention ([Part 5](deepseek-5-sparse-attention-and-v3-2.md)). A small "lightning indexer" scores every earlier token, and the main attention reads only the best 2,048. But V3.2 still **stores** every token, and the indexer adds its own key per token. In DeepSeek's serving format that is 656 bytes of FP8 latent plus 132 bytes of indexer key per layer:
+V3.2 attacked the reading cost with DeepSeek Sparse Attention ([the page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md)). A small scoring network, the **lightning indexer**, gives every earlier token a score. The main attention then reads only the best 2,048 tokens. But V3.2 still **stores** every token, and the indexer adds its own key per token. DeepSeek's serving format stores 656 bytes for the latent: 512 in FP8, 128 of position in BF16 and 16 of scales. The indexer key adds 132 bytes per layer:
 
 $$
 61 \times (656 + 132) = 48{,}068 \text{ bytes}
 $$
 
 So V3.2 at one million tokens would still need 50.4 GB (V3.2 itself only supports 128K). To make a million tokens routine, the model must store fewer entries, not only read fewer.
+
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · Figure 1 · page 1
 > [![Figure 1 of the V4 paper: benchmark bars on the left; on the right, single-token FLOPs and accumulated KV cache versus context length for V3.2, V4-Pro and V4-Flash](/img/deepseek/papers/p6-v4-fig1.png)](/img/deepseek/papers/p6-v4-fig1.png)
@@ -108,14 +103,33 @@ So V3.2 at one million tokens would still need 50.4 GB (V3.2 itself only support
 
 ## V4's hybrid attention: CSA and HCA
 
+DeepSeek-V4 came in April 2026 as two models. Both read one million tokens.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence · Abstract · page 1
+> [![The V4 abstract with the sizes of V4-Pro and V4-Flash, the one-million-token context and the 27 percent FLOPs and 10 percent KV cache claim highlighted](/img/deepseek/papers/p6-v4-abstract.png)](/img/deepseek/papers/p6-v4-abstract.png)
+>
+> **What it says:** two MoE models, "1.6T parameters (49B activated)" and "284B parameters (13B activated)", both with a "context length of one million tokens". At that length V4-Pro needs "27% of single-token inference FLOPs and 10% of KV cache" of V3.2.
+>
+> **What it means:**
+>
+> Notice the odd pair: V4-Pro is more than twice the size of V3, yet it is cheaper to run at long context. The saving does not come from the experts. It comes from attention, the one part of a Transformer whose cost grows with the length of the conversation.
+>
+> The paper calls these models a "preview". The official V4-Flash-0731 and V4-Pro-0813 keep the same backbone.
+
+Both models are Mixture-of-Experts models: each token uses only a few of many small networks, the experts ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md)). That is why "activated" is so much smaller than the total.
+
 ### The idea: store summaries, not every token
 
-Think of minutes of a long meeting. You could keep a recording of every sentence. Or you could write one line for every four sentences, and one paragraph for every hour. To answer a question, you scan the hourly paragraphs for the right hour. Then you read the few one-line notes that matter, plus the last few sentences word for word.
+Think of minutes of a long meeting. You could keep a recording of every sentence. Or you could write one line for every four sentences, and one paragraph for every hour. The paragraphs are few, so you can read all of them. The lines are many, so you look up only the few that matter. The last few sentences you keep word for word.
 
-V4 does exactly this with two kinds of attention layer.
+V4 keeps both kinds of notes, in two kinds of attention layer. The two do not feed each other: a layer of one kind follows a layer of the other.
 
 > [!DEFINITION] Compressed KV entry and compression ratio
 > A **compressed entry** is one stored vector that stands for a group of consecutive tokens. It is a learned weighted mix of their keys and values. The **compression ratio** is how many tokens go into one entry: 4 for CSA, 128 for HCA. A ratio of $$m$$ divides the number of stored entries by $$m$$.
+
+{{SCENE:ds_p6_strip|A strip of 48 tokens and the entries that one layer stores for them. In V3.2 every token keeps its own entry: 1,048,576 entries for a million tokens, and a query reads the best 2,048. In a CSA layer 4 tokens share one entry: 262,144 entries, and a query reads the best 512 and the last 128 tokens. In an HCA layer 128 tokens share one entry: 8,192 entries, and a query reads all of them and the last 128 tokens. The drawing uses a window of 4 tokens and 16 tokens for one HCA entry.}}
+
+The counts in the scene are divisions. A context of 1,048,576 tokens gives $$1{,}048{,}576 / 4 = 262{,}144$$ entries at a ratio of 4, and $$1{,}048{,}576 / 128 = 8{,}192$$ entries at a ratio of 128.
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.3 · page 9
 > [![The V4 paper introduces CSA and HCA; highlighted: CSA compresses every m tokens into one entry and applies DeepSeek Sparse Attention, HCA consolidates every m-prime tokens into one entry](/img/deepseek/papers/p6-v4-hybrid.png)](/img/deepseek/papers/p6-v4-hybrid.png)
@@ -142,27 +156,41 @@ V4 does exactly this with two kinds of attention layer.
 >
 > Follow the picture from the bottom. One compressor turns the earlier tokens into compressed KV entries. A second one, inside the dashed "Lightning Indexer" box, makes small keys for scoring. The top-k selector keeps the best entries, and only those reach the main attention.
 >
-> Compare it with V3.2 in Part 5. The indexer is the same idea, but it now ranks entries that each stand for 4 tokens. V4-Flash keeps 512 entries, which cover about 2,048 tokens of text. That is the same reach as V3.2's top-2,048, from a quarter of the stored entries. That last point is our reading of the numbers, not a sentence in the paper.
+> Compare it with V3.2 on the page on sparse attention. The indexer is the same idea, but it now ranks entries that each stand for 4 tokens. V4-Flash keeps 512 entries. At 4 tokens for an entry they stand for $$512 \times 4 = 2{,}048$$ token positions, the count that V3.2 reads one by one. But an entry is a blend, not 4 separate tokens. That last point is our reading of the numbers, not a sentence in the paper.
 
-How does the compressor turn 4 tokens into one entry? It computes two candidate KV vectors for every token, series $$a$$ and series $$b$$, plus a score for each. Entry $$i$$ mixes the 4 tokens of its own group from series $$a$$ and the 4 tokens of the previous group from series $$b$$:
+How does the compressor turn 4 tokens into one entry? The idea is a weighted average, where the model learns the weights. The compressor computes two candidate vectors for every token, series $$a$$ and series $$b$$, and a score for each. Entry $$i$$ looks at the $$m = 4$$ tokens of its own group through series $$a$$. It looks at the 4 tokens of the previous group through series $$b$$.
+
+First, the scores become weights. A **softmax** does this: raise $$e$$ to each score, then divide by the sum, so the weights are positive and sum to 1:
+
+$$
+S_j = \frac{e^{Z_j + B_j}}{\sum_{k=1}^{2m} e^{Z_k + B_k}}
+$$
+
+$$Z_j$$ is the score of slot $$j$$, and $$B_j$$ is a learned bias for that slot. The sum in the denominator runs over all $$2m = 8$$ slots: 4 own tokens and 4 previous tokens. The paper does this separately for each of the 512 channels of the vector.
+
+Then the entry is the weighted sum:
 
 $$
 C^{\text{Comp}}_i = \sum_{j \in \text{own } m} S^a_j \odot C^a_j \; + \sum_{j \in \text{previous } m} S^b_j \odot C^b_j
 $$
 
-Here $$C^a_j$$ and $$C^b_j$$ are the two candidate vectors of token $$j$$, each 512 numbers long. $$S^a_j$$ and $$S^b_j$$ are weights from one softmax over all $$2m = 8$$ scores, with a learned bias for each slot. The symbol $$\odot$$ means "multiply number by number", so each of the 512 channels gets its own weights.
+Here $$C^a_j$$ and $$C^b_j$$ are the two candidate vectors of token $$j$$, each 512 numbers long. $$S^a_j$$ and $$S^b_j$$ are the weights from the softmax above. The symbol $$\odot$$ means "multiply number by number", so each of the 512 channels gets its own weights. These are equations 11 and 12 of the V4 paper (page 10).
 
-A tiny example with $$m = 2$$ and one channel. Own tokens have values 4 and 8 with scores 0 and $$\ln 3$$. The previous tokens have values 2 and 6 with scores 0 and 0. The softmax over the four scores turns $$e^0, e^{\ln 3}, e^0, e^0 = 1, 3, 1, 1$$ into weights $$\tfrac16, \tfrac12, \tfrac16, \tfrac16$$. The entry is $$\tfrac16 \cdot 4 + \tfrac12 \cdot 8 + \tfrac16 \cdot 2 + \tfrac16 \cdot 6 = 6$$. The token with the highest score dominates, but every token contributes.
+A tiny example with $$m = 2$$, one channel and no bias. Own tokens have values 4 and 8 with scores 0 and $$\ln 3$$. The previous tokens have values 2 and 6 with scores 0 and 0. The softmax turns $$e^0, e^{\ln 3}, e^0, e^0 = 1, 3, 1, 1$$ into weights $$\tfrac16, \tfrac12, \tfrac16, \tfrac16$$. The entry is $$\tfrac16 \cdot 4 + \tfrac12 \cdot 8 + \tfrac16 \cdot 2 + \tfrac16 \cdot 6 = 6$$. The token with the highest score dominates, but every token contributes.
 
 {{FIG:csa_overlap|CSA builds entry i from its own 4 tokens and the 4 tokens before them. Neighbouring entries overlap, but there is still one entry per 4 tokens.}}
 
 Why read 8 tokens to make an entry that replaces 4? A hard cut every 4 tokens would split phrases at random: "New" could land in one group and "York" in the next. With the overlap, a phrase that crosses a boundary still reaches one entry whole. The paper notes that CSA "in fact compresses the sequence length to 1/m times": the overlap costs compute, not memory.
 
+### Inside one stored entry
+
 Two more details make the stored entries small. First, CSA and HCA use one shared KV head, as in multi-query attention. All 64 or 128 query heads read the same entry.
 
 V4 goes one step further than classic multi-query attention: the same 512-number entry serves as both the key and the value ([attention, Part 2](attention-2-mqa-gqa-mla.md)).
 
-Second, V4 stores the entry in mixed precision. The 448 numbers that carry content go in FP8, and the 64 numbers that carry position (RoPE) stay in BF16. With 8 bytes of scale factors, one entry takes $$448 + 64 \times 2 + 8 = 584$$ bytes (FlashMLA's documented layout).
+Second, V4 stores the entry in mixed precision. The 448 numbers that carry content go in FP8, one byte each. The 64 numbers that carry position stay in BF16, two bytes each. With 8 bytes for the scales (7 scales and 1 byte of padding), one entry takes $$448 + 64 \times 2 + 8 = 584$$ bytes. This layout is documented in the README of FlashMLA, DeepSeek's attention kernels.
+
+{{SK:d6_entry|In short: one stored entry of V4 has 584 bytes: 448 bytes of content in FP8, 128 bytes of position in BF16 and 8 bytes of scales.}}
 
 > [!DEFINITION] RoPE (rotary position embedding)
 > A way to tell attention where each token sits. Part of every query and key vector is rotated by an angle that depends on the token's position. The match between a query and a key then depends on their distance. V4 applies it to the last 64 of the 512 numbers.
@@ -178,7 +206,7 @@ Second, V4 stores the entry in mixed precision. The 448 numbers that carry conte
 >
 > Compared with CSA, the whole right half is gone: no indexer, no top-k. With $$m' = 128$$, a million-token context becomes $$1{,}048{,}576 / 128 = 8{,}192$$ entries, cheap enough to read in full.
 >
-> Each entry mixes exactly its own 128 tokens, with no overlap. That is blurry: it can say "the test file is around here" but not which line. So HCA never works alone; CSA layers and the window supply the detail.
+> Each entry mixes exactly its own 128 tokens, with no overlap. The formula is the one of CSA without the second sum: one softmax over 128 scores, one weighted sum (equations 22 and 23). That is blurry: it can say "the test file is around here" but not which line. So HCA never works alone; CSA layers and the window supply the detail.
 
 ### The window, and why it is needed
 
@@ -193,7 +221,15 @@ Second, V4 stores the entry in mixed precision. The 448 numbers that carry conte
 >
 > The window is 128 tokens in every V4 layer. It costs a fixed amount per conversation, not per token. For V4-Flash our script estimates $$128 \times 43 \times 584 = 3{,}214{,}336$$ bytes, about 3.2 MB, whatever the length.
 
-V4 adds two smaller tricks to the core attention. An **attention sink** is one learned score per head, added to the softmax's denominator. With it, a head can give almost no weight to anything when nothing is relevant. And the output of each head is rotated back by its own position, so the result carries relative, not absolute, position.
+V4 adds two smaller tricks to the core attention. The first is an **attention sink**. Attention weights come from a softmax, so they always sum to 1: a head must look at something. The sink is one learned score $$z$$ for each head, added to the denominator only:
+
+$$
+a_j = \frac{e^{s_j}}{e^{z} + \sum_k e^{s_k}}
+$$
+
+$$s_j$$ is the score of entry $$j$$ and $$a_j$$ is its weight. A tiny example: two entries with scores 0 and 0, and a sink of $$z = \ln 2$$. The denominator is $$2 + 1 + 1 = 4$$, so each entry gets $$\tfrac14$$. The weights sum to $$\tfrac12$$, not 1. With a large $$z$$, a head can give almost no weight to anything when nothing is relevant (V4 paper, page 13).
+
+The second trick: the output of each head is rotated back by its own position. The result then carries relative, not absolute, position.
 
 ### How the layers combine
 
@@ -210,20 +246,26 @@ V4 adds two smaller tricks to the core attention. An **attention sink** is one l
 >
 > The config file says the same thing in numbers. V4-Flash's `compress_ratios` list starts `[0, 0, 4, 128, 4, 128, ...]`: 0 means window only, 4 means CSA, 128 means HCA. Counting the list gives 2 window-only layers, 21 CSA layers and 20 HCA layers. The last entry of the list belongs to the MTP module, not to the 43 main layers.
 
-### Counting the bytes
+## Counting the bytes of V4
 
-Now we can write V4's bytes per token. Each layer stores entries of $$e$$ bytes, one per $$m$$ tokens, so it costs $$e / m$$ bytes per token:
+Now we can write V4's bytes per token. The idea: an entry that stands for $$m$$ tokens costs each of them a share of $$1/m$$. Each layer stores entries of $$e$$ bytes, one per $$m$$ tokens, so it costs $$e / m$$ bytes per token:
 
 $$
 \text{bytes per token} = \sum_{\text{layers}} \frac{e_{\text{main}} + e_{\text{indexer}}}{m}
 $$
 
+$$e_{\text{main}}$$ is the size of the main entry. $$e_{\text{indexer}}$$ is the size of the indexer's key for that entry. $$m$$ is the compression ratio of the layer. A tiny example: a model has two layers with 100-byte entries, one at a ratio of 4 and one at a ratio of 50. It costs $$100/4 + 100/50 = 27$$ bytes per token.
+
 For a CSA layer, $$e_{\text{main}} = 584$$ bytes. The indexer key is 128 numbers in MXFP4: 64 bytes of 4-bit values plus one 1-byte scale per 32 values, so $$e_{\text{indexer}} = 68$$. For an HCA layer, $$e_{\text{indexer}} = 0$$. The window layers add nothing per token.
 
-> [!DEFINITION] FP8, FP4 and MXFP4
-> Number formats with 8 or 4 bits per value instead of 16 (BF16). FP4 (E2M1) can only hold 16 different values, so it is used with **scales**. A group of values shares one scale factor that sets their range. **MXFP4** is the open standard with one 8-bit scale per 32 values. The scales cost $$8 / 32 = 0.25$$ extra bits per value.
+The formula gives the rate at which the cache grows. A group that is not yet complete waits in a small buffer, and that buffer does not grow with the length.
 
-Worked by hand for V4-Flash: $$21 \times (584 + 68) / 4 = 3{,}423$$ bytes from the CSA layers, and $$20 \times 584 / 128 = 91.25$$ bytes from the HCA layers. The total is **3,514 bytes**, and that is exactly the number DeepSeek prints for V4-Flash. The indexer layout of 68 bytes is our reading of the MXFP4 format. The exact match with the published total is good evidence that it is right.
+> [!DEFINITION] MXFP4
+> An open standard for FP4. The 4-bit format is called E2M1: 1 sign bit, 2 exponent bits, 1 mantissa bit. Every block of 32 values shares one 8-bit scale. The scales cost $$8 / 32 = 0.25$$ extra bits per value, so a value takes 4.25 bits.
+
+Worked by hand for V4-Flash. One CSA layer costs $$(584 + 68) / 4 = 163$$ bytes per token, and one HCA layer costs $$584 / 128 = 4.56$$ bytes. The 21 CSA layers give $$21 \times 163 = 3{,}423$$ bytes, and the 20 HCA layers give $$20 \times 4.5625 = 91.25$$ bytes. The total is 3,514.25, and DeepSeek prints **3,514 bytes** for V4-Flash.
+
+The indexer layout of 68 bytes is our reading of the MXFP4 format; DeepSeek does not print it. The match with the published total is good evidence that it is right.
 
 Here is the part of our script that does this from the config:
 
@@ -252,7 +294,7 @@ V4-Pro (not in the chart): 5,031 B per token; V3.2 / V4-Pro = 9.55x, V3.2 / V4-F
 
 {{FIG:bytes_split|Where the bytes come from. In V4 the CSA layers hold almost everything; twenty or more HCA layers add under 150 bytes per token together. V4.1-Flash stores KV in only four layers (explained below).}}
 
-The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,031 is 9.55. Notice what the split shows. The HCA layers are almost free, so the 128-token view of the whole context costs nearly nothing. The real budget is the CSA layers, and that is where V4.1 will cut next.
+The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,031 is 9.55. Notice what the split shows. The HCA layers are almost free to store, so the 128-token view of the whole context costs nearly no memory. They are not free to read. At one million tokens a query reads 8,192 entries in an HCA layer and 512 in a CSA layer. The real budget is the CSA layers, and that is where V4.1 will cut next.
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.3.4 · page 13
 > [![The V4 efficiency discussion; highlighted: BF16 for the RoPE dimensions, FP8 for the remaining dimensions, the indexer computes in FP4, and the KV cache is about 2 percent of a BF16 GQA8 baseline at 1M context](/img/deepseek/papers/p6-v4-efficiency.png)](/img/deepseek/papers/p6-v4-efficiency.png)
@@ -265,9 +307,416 @@ The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,0
 >
 > The 2% claim checks out. A GQA8 model with V4-Flash's 43 layers stores $$2 \times 8 \times 128 \times 2 \times 43 = 176{,}128$$ bytes per token. V4-Flash's 3,514 bytes are 2.0% of that; V4-Pro's 5,031 bytes are also 2.0% of its 61-layer baseline.
 
-## mHC: a wider residual stream that cannot explode
+Our script counts the same way for V4-Pro: 5,031 bytes per token. For both models the bill is far below the 48,068 bytes of V3.2. But the CSA layers still hold 3,423 of the 3,514 bytes of V4-Flash, and that is where the next model cuts.
+
+<details><summary>Research notes: assumptions and what we could not check</summary>
+
+- The main entry layouts (656 B for V3.2, 584 B for V4) are from the FlashMLA README at commit ba89a34. The 68-byte indexer key is our reading of MXFP4 (128 four-bit values plus one 8-bit scale per 32). The V4 reference code uses an FP4 block size of 32 (`fp4_block_size = 32`). This assumption reproduces the published 3,514 to within a quarter of a byte, which is strong but indirect evidence.
+- V4-Pro's 5,031 bytes per token is our number; DeepSeek does not print it. It reproduces the paper's "9.5x smaller".
+- The sliding-window estimate (3.2 MB per request for V4-Flash) assumes the window uses the same 584-byte layout as the compressed entries.
+- The arXiv identifier of the V4 paper starts with 2606, but arXiv shows "Submitted on 26 Apr 2026".
+- The numbers for V3 and the 67B model at one million tokens are what their designs would cost. V3 supports 128K tokens, and the 67B model 4,096.
+
+</details>
+
+> [!TAKEAWAYS]
+> - The memory of context is a sum over the layers that store. Each layer adds the bytes of one entry, divided by the tokens it stands for.
+> - DeepSeek LLM 67B stores 389,120 bytes per token, V3 70,272 and V3.2 48,068. At 1,048,576 tokens the design of V3 would need 73.7 GB for one conversation.
+> - V4 (April 2026): V4-Pro has 1.6T parameters and 49B active, V4-Flash 284B and 13B. Both read one million tokens.
+> - CSA merges every 4 tokens into one entry and reads only the best 512 or 1,024 entries. HCA merges every 128 tokens and reads all entries. Every layer also reads the last 128 tokens exactly.
+> - One V4 entry has 584 bytes: 448 of content in FP8, 128 of position in BF16 and 8 of scales. A CSA layer adds a 68-byte indexer key.
+> - V4-Flash: 21 CSA layers at 163 bytes and 20 HCA layers at 4.56 bytes give 3,514 bytes per token, 13.7 times less than V3.2. V4-Pro: 5,031 bytes.
+
+## Next
+
+[DeepSeek-V4.1-Flash: one cache for many layers](deepseek-one-cache-for-many-layers.md) follows the same count down to 890 bytes, and rebuilds DeepSeek's chart of all generations. After that, [mHC and 4-bit weights](deepseek-mhc-and-four-bit-weights.md) covers the other new parts of V4.
+
+## References
+
+- DeepSeek-AI (2026). DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence. [arXiv:2606.19348](https://arxiv.org/abs/2606.19348)
+- Model configs and cards: [DeepSeek-V4-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), [DeepSeek-V4-Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), [deepseek-llm-67b-base](https://huggingface.co/deepseek-ai/deepseek-llm-67b-base), [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [DeepSeek-V3.2](https://huggingface.co/deepseek-ai/DeepSeek-V3.2)
+- KV cache byte layouts: [FlashMLA README (commit ba89a34)](https://github.com/deepseek-ai/FlashMLA/tree/ba89a3466e9470ad08ab39738d4e7bb66989e1e7)
+- Our script: `part6_kv_per_token.py` in `code/deepseek/`
+
+<!--PAGE
+slug: deepseek-one-cache-for-many-layers
+title: "DeepSeek-V4.1-Flash: One Cache for Many Layers"
+description: "How V4.1-Flash stores context in only 4 of its 40 layers, at 890 bytes per token, and what its two halves, Engram and the December update add."
+-->
+
+[The page before this one](deepseek-6-v4-and-v4-1.md) counted the memory that one token of context costs in DeepSeek-V4-Flash: 3,514 bytes. V4 got there with fewer stored entries: one for 4 tokens, or one for 128. This page follows the next cut, to 890 bytes. Then it rebuilds DeepSeek's chart of all generations and covers the other new parts of V4.1-Flash.
+
+## V4.1-Flash: 890 bytes per token
+
+V4 cut the cache along the sequence. Its CSA layers still hold 3,423 of the 3,514 bytes. V4.1-Flash, released on 10 September 2026, cuts along the layers.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression · Abstract · page 1
+> [![The V4.1-Flash abstract; highlighted: 552B backbone parameters, 16B parameters active per token in decode and 8B in prefill, and a global KV cache of 890 bytes per token, about 1/4 of V4-Flash](/img/deepseek/papers/p6-v41-abstract.png)](/img/deepseek/papers/p6-v41-abstract.png)
+>
+> **What it says:** "552B backbone parameters"; the model "activates 16B parameters per token during decode but only 8B parameters during prefill"; its global KV cache is "890 bytes per token, roughly 1/4 of the corresponding footprint of DeepSeek-V4-Flash".
+>
+> **What it means:**
+>
+> The first sentence of this abstract names the workload: agents. An agent calls a tool, gets a long result, and the model must read it before writing a few tokens. The input is huge and the output is small. So V4.1 attacks prefill cost and stored cache, more than writing speed.
+>
+> Note the two active counts: V4.1 uses half its layers to read most of a prompt.
+
+> [!DEFINITION] Prefill and decode
+> **Prefill** is the pass in which the model reads the prompt. **Decode** is the loop that writes the answer, one token for each pass ([LLM inference, Part 1](llm-inference-1-prefill-and-decode.md)).
+
+### One cache, many layers
+
+Recall the words of the page before. A **compressed entry** is one stored vector that stands for a group of tokens. A **CSA** layer stores one entry for every 4 tokens, and a small **indexer** picks the entries that a query reads. Each layer also reads the last 128 tokens exactly, its **window**.
+
+V4 stored a separate cache in every layer. V4.1 asks a sharper question: do neighbouring layers need different caches at all? Its attention is called **CSA2**.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 4 · page 10
+> [![Figure 4 of the V4.1 paper: three CSA2 modes. Full mode computes main KV, indexer K and top-k indices itself; Reindex mode reuses main KV and indexer K but computes new indices; Reuse mode reuses KV and indices](/img/deepseek/papers/p6-v41-modes.png)](/img/deepseek/papers/p6-v41-modes.png)
+>
+> **What it says:** "Green blocks indicate quantities computed in the current layer; yellow blocks indicate main KV and indexer K reused from the most recent Full Mode layer; while red blocks indicate Top-K indices reused". Every mode computes its own query and window KV.
+>
+> **What it means:**
+>
+> A **Full** layer is a complete CSA layer: it builds and stores the cache, and its indexer picks the top-k. A **Reindex** layer reads the cache of the last Full layer but asks its own question: new indexer query, new top-k. A **Reuse** layer copies both the cache and the choice of entries from an earlier layer, and only brings its own query.
+>
+> Only Full layers add bytes. In V4.1-Flash, 4 of the 40 layers are Full: encoder layers 2, 8 and 14 (ratio 2), and decoder layer 20 (ratio 1). The config lists them as `kv_source_layer_ids: [2, 8, 14, 20]`. V4.1 also drops HCA entirely: every global layer is CSA2.
+
+{{SK:d6_layers|In short: of the 40 layers of V4.1-Flash, only layers 2, 8, 14 and 20 store entries. They add 178, 178, 178 and 356 bytes for each token: 890 bytes.}}
+
+CSA2 is also simpler than CSA. An entry of CSA mixed its own tokens with the tokens of the group before it. The paper says CSA2 "removes this overlap": an entry is made from its own tokens only. The indexer key is a projection of the main entry, not a second compression of the hidden states (V4.1 paper, page 10).
+
+The last cut is precision. V4 stored the main entry in FP8, one byte for a number, with BF16 for the position part. V4.1 stores all of it in FP4, half a byte for a number.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.4 · page 14
+> [![The V4.1 paper's FP4 main KV cache; highlighted: E2M1 with one E4M3 scale per 16 channels, FP8 kept for the SWA KV cache, and the format nearly halves the storage footprint](/img/deepseek/papers/p6-v41-fp4kv.png)](/img/deepseek/papers/p6-v41-fp4kv.png)
+>
+> **What it says:** the main KV cache uses "E2M1 with one E4M3 scale per 16 channels". "We retain FP8 for the SWA KV cache". Compared with V4's FP8 main cache, this "nearly halves the storage footprint".
+>
+> **What it means:**
+>
+> 512 FP4 values take 256 bytes, and 32 scales of one byte take 32 more: 288 bytes per entry, against V4's 584. The paper also explains why one scale level is enough. The entry is RMS-normalized, so no value can exceed about $$\sqrt{512} \approx 22.6$$, and the largest value seen in training was about 10. A format that reaches 2,688 has plenty of room.
+>
+> The window stays in FP8 because, in the paper's words, it is sensitive to quantization. That fits the design: the window holds the exact recent text, and errors there show up right away in the next token.
+
+The range check in the paper is one product. The largest FP4 value is 6 and the largest FP8 scale is 448, so the format reaches $$6 \times 448 = 2{,}688$$.
+
+### Counting the bytes of V4.1
+
+The count is the same as for V4. An entry of $$e$$ bytes that stands for $$m$$ tokens costs each token $$e / m$$ bytes, and we sum over the layers that store:
+
+$$
+\text{bytes per token} = \sum_{\text{Full layers}} \frac{e_{\text{main}} + e_{\text{indexer}}}{m}
+$$
+
+$$e_{\text{main}}$$ is the size of the main entry. $$e_{\text{indexer}}$$ is the size of the indexer's key. $$m$$ is the compression ratio of the layer. A tiny example: one layer with 100-byte entries at a ratio of 4 costs $$100 / 4 = 25$$ bytes per token.
+
+In V4.1 the main entry is $$512 / 2 = 256$$ bytes of values plus $$512 / 16 = 32$$ bytes of scales: 288 bytes. The indexer key is 68 bytes, as in V4. Our script reads the rest from the config:
+
+```python
+def v41():
+    c = cfg('DeepSeek-V4.1-Flash')
+    L = c['num_hidden_layers']
+    ratios = c['compress_ratios'][:L]
+    src = c['kv_source_layer_ids']
+    total = 0
+    for l in src:
+        m = ratios[l]
+        b = (V41_MAIN_FP4 + FP4_INDEX) / m
+        total += b
+```
+
+```text
+  V4.1-Flash: 40 layers, compress ratios [0, 1, 2], KV stored only in layers [2, 8, 14, 20]
+     layer  2 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
+     layer  8 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
+     layer 14 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
+     layer 20 (decoder, ratio 1): (288 + 68) B / 1 = 356.0 B
+```
+
+By hand: one encoder Full layer costs $$(288 + 68) / 2 = 178$$ bytes per token, and three of them cost 534. The decoder Full layer costs $$(288 + 68) / 1 = 356$$. The total is $$534 + 356 = 890$$ **bytes**: the paper's number exactly. The 288 bytes are documented by DeepSeek. The 68-byte indexer key is our reading of the format.
+
+The word **global** matters. The 890 bytes count the cache that grows with the length. Each of the 40 layers also keeps its own window of the last 128 tokens, in FP8. By FlashMLA's 528-byte layout that is $$40 \times 128 \times 528 = 2{,}703{,}360$$ bytes, about 2.7 MB for a conversation of any length. The 890 bytes are also the packed layout of DeepSeek's serving kernels; we did not measure what the small reference code allocates.
+
+Notice that the compression ratios went **down**, from 4 to 2 and even 1. V4.1 stores finer detail than V4's CSA layers. It still uses a quarter of the memory, because it stores it in 4 layers, where V4-Flash stores in 41.
+
+## The causal encoder-decoder
+
+The four storing layers sit in a model that is split in two halves.
+
+{{FIG:ced|In the causal encoder-decoder, the decoder layers project their long-range KV from the output of the last encoder layer. A long prompt mostly needs only the encoder half during prefill.}}
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.2, Eq. 1 · page 9
+> [![The V4.1 paper's CED section; highlighted: decoder KV entries are projected directly from the hidden state of layer L/2, so CED computes only the first half of the layers during prefill](/img/deepseek/papers/p6-v41-ced.png)](/img/deepseek/papers/p6-v41-ced.png)
+>
+> **What it says:** for decoder layers ($$l > L/2$$) the KV entries "are projected directly from the hidden state of" layer $$L/2$$: $$C_l = H_{L/2} W^{KV}_l$$. This lets CED "compute only the first half of the layers during the prefill phase".
+>
+> **What it means:**
+>
+> In a normal model, layer 30's cache comes from layer 30's own hidden state, which needs layers 0 to 29 first. Here, the long-range cache of the decoder is a projection of the last encoder layer's output. So for a prompt token, running the 20 encoder layers is enough to fill every long-range cache. The decoder layers run only for the tokens the model writes, and for a short recent stretch of the prompt.
+>
+> The recent stretch remains because each decoder layer keeps its own sliding window. "SWA Bounded Replay" runs the decoder over only the last 128 prompt tokens, a small approximation. The idea builds on YOCO, where the top half of a model shares one cache built by the bottom half.
+
+Read the equation $$C_l = H_{L/2} W^{KV}_l$$ symbol by symbol. $$C_l$$ is the cache of decoder layer $$l$$. $$H_{L/2}$$ is the output of layer $$L/2$$, the last encoder layer, for all prompt tokens. $$W^{KV}_l$$ is a matrix that belongs to layer $$l$$. So the cache of a decoder layer needs the encoder's output and one matrix product, not the layers below it. In V4.1-Flash only one decoder layer does this: layer 20, the Full layer of the grid above. The other decoder layers reuse its cache.
+
+The paper gives the saving as a count of layer passes. A normal model runs $$N$$ prompt tokens through $$L$$ layers. CED runs them through $$L/2$$ layers, plus the last $$n_{\text{win}}$$ tokens through the other half:
+
+$$
+N \times L \quad \longrightarrow \quad N \times \frac{L}{2} + n_{\text{win}} \times \frac{L}{2}
+$$
+
+A tiny example: 10 tokens, 4 layers and a window of 2 give $$40$$ passes before and $$10 \times 2 + 2 \times 2 = 24$$ after. With the real sizes, $$N = 100{,}000$$, $$L = 40$$ and $$n_{\text{win}} = 128$$: 4,000,000 passes become $$2{,}000{,}000 + 2{,}560 = 2{,}002{,}560$$. That is half, to within 0.1%. This is why the abstract counts 8B active parameters in prefill and 16B in decode.
+
+The saving needs a prompt much longer than the window. A prompt of 64 tokens fits inside the window, so all 40 layers run for all of it: $$64 \times 40 = 2{,}560$$ passes, the same as before. A count of passes is also only a rough measure of compute.
+
+The decoder adds one more trick, the **Hierarchical Sparse Indexer**. The first decoder layer scores every position. It ranks blocks of 8 positions by the highest score inside each block, and keeps the 2,048 best blocks: a pool of $$2{,}048 \times 8 = 16{,}384$$ candidates. Later Reindex layers score only that pool. Their cost per query no longer grows with the length of the context.
+
+<details><summary>Research notes: the full picture of V4.1-Flash from the paper</summary>
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 3 · page 7
+> [![Figure 3 of the V4.1 paper: a causal encoder of SWA and CSA2 layers with Engram, text and vision embeddings, feeding its hidden states to a decoder of CSA2 layers in Full, Reindex and Reuse modes, with a candidate pool and DSpark on top](/img/deepseek/papers/p6-v41-arch.png)](/img/deepseek/papers/p6-v41-arch.png)
+>
+> **What it says:** "The 40-layer network is divided into a causal encoder and a decoder, each with 20 layers." All feed-forward layers are DeepSeekMoE. The model also uses Single-Pass mHC, Engram, DSpark and a Hierarchical Sparse Indexer.
+>
+> **What it means:**
+>
+> Read the picture from the bottom left. Text and image embeddings, and Engram, enter the encoder. The encoder's output, "Enc. Hidden States", crosses to the right and feeds the decoder's first layer. Inside each half, labels like "CSA2(2, Reuse) x5" mean five layers with compression ratio 2 that reuse an earlier layer's cache.
+>
+> "Causal" matters: unlike a translation encoder, every layer here still looks only backwards. It remains a normal left-to-right language model.
+
+</details>
+
+## The headline chart
+
+Now every number in DeepSeek's own chart has an explanation, and a line of arithmetic behind it.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 1 · page 1
+> [![Figure 1 of the V4.1 paper: agentic benchmark bars on the left; on the right, global KV cache per token in bytes for DeepSeek-V1 389,120, V3.2 48,068, V4-Flash 3,514 and V4.1-Flash 890, with 8.1x, 13.7x and 3.9x smaller steps](/img/deepseek/papers/p6-v41-fig1.png)](/img/deepseek/papers/p6-v41-fig1.png)
+>
+> **What it says:** global KV cache per token: "DeepSeek-V1" 389,120 bytes (2023.11), V3.2 48,068, V4-Flash 3,514, V4.1-Flash 890; overall "437-fold reductions in per-token global KV cache size" relative to V1.
+>
+> **What it means:**
+>
+> "DeepSeek-V1" here is the 67B model of November 2023. The word "global" is precise: the chart counts the cache that grows with length and leaves out the fixed sliding-window cache, as our script does.
+>
+> Each step used a different lever. 67B to V3.2 changed **what** each layer stores (MLA's shared latent, then FP8). V3.2 to V4-Flash changed **how many** tokens get an entry (compression). V4-Flash to V4.1-Flash changed **how many layers** store one, and the bits per number. The V4.1 paper calls these the entry size, the sequence and the layer dimension.
+
+{{FIG:kvgen|Our script's reconstruction of the chart, with V3 added. Every bar comes from config.json and the published cache layouts; four of the five match the paper's figure to the byte.}}
+
+```text
+model                  date      bytes/token   paper Fig 1b   x smaller   GB at 128K   GB at 1M
+DeepSeek LLM 67B       2023-11      389,120        389,120                   51.00     408.02
+DeepSeek-V3            2024-12       70,272              -        5.5x        9.21      73.69
+DeepSeek-V3.2          2025-12       48,068         48,068        1.5x        6.30      50.40
+DeepSeek-V4-Flash      2026-04        3,514          3,514       13.7x        0.46       3.68
+DeepSeek-V4.1-Flash    2026-09          890            890        3.9x        0.12       0.93
+
+V4-Pro (not in the chart): 5,031 B per token; V3.2 / V4-Pro = 9.55x, V3.2 / V4-Flash = 13.68x  (V4 paper Figure 1: "9.5x smaller", "13.7x smaller")
+67B / V3.2 = 8.1x  (V4.1 paper Figure 1b: "8.1x smaller")
+67B / V4.1-Flash = 437.2x  (V4.1 paper: "437-fold");  V4-Flash / V4.1-Flash = 3.95x  ("approximately 4-fold")
+```
+
+V3 is not in DeepSeek's chart; we added it because it is the model most readers know. At one million tokens, 67B would need 408 GB per conversation, V3 73.7 GB, and V4.1-Flash 0.93 GB.
+
+> [!TIP] In production
+> A small cache changes what a GPU can hold. At 890 bytes per token, 100 users with 128K-token contexts need about 12 GB of global cache, plus a fixed window cache per user.
+>
+> DeepSeek also keeps caches on SSD, so a repeated prefix is read back instead of computed again. V4.1's SSD cache is about 1/8 of V4-Flash's. The paper gives two factors: the global cache is a quarter, and the window cache, about half of the old SSD store, is no longer kept there (page 19). [The page on running DeepSeek](deepseek-7-running-deepseek.md) does the full memory arithmetic for running these models.
+
+The main idea is now complete. A token of context costs bytes in every layer that stores it. V4 stores fewer entries, and V4.1 stores them in fewer layers. The sections below cover the other new parts of V4.1-Flash.
+
+## Go deeper: Engram, memory you look up
+
+Some knowledge is a fixed fact about a short phrase. After "Alexander the", "Great" is very likely. After "import numpy as", "np" is almost certain. A Transformer stores such facts in its weights, and finds them by running several layers of attention and MoE. Engram asks: why compute a lookup?
+
+> [!PAPER] Cheng et al. (2026), Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models · Figure 1 · page 3
+> [![Figure 1 of the Engram paper: before attention and MoE, an Engram block hashes the 2-gram "the Great" and the 3-gram "Alexander the Great", looks up embeddings, and gates them with the hidden state](/img/deepseek/papers/p6-engram-fig1.png)](/img/deepseek/papers/p6-engram-fig1.png)
+>
+> **What it says:** Engram "augments the backbone by retrieving static N-gram memory and fusing it with dynamic hidden states via context-aware gating". It sits only in some layers.
+>
+> **What it means:**
+>
+> At the token "Great", Engram takes the last two tokens ("the Great") and the last three ("Alexander the Great"). A hash turns each into a row number, and the row holds a learned vector for that exact phrase.
+>
+> The paper frames this as a second kind of sparsity. MoE is sparse **computation**: only a few experts run. Engram is sparse **memory**: only a few table rows are read.
+
+> [!PAPER] Cheng et al. (2026), Engram · §2.2, Eq. 1 · page 4
+> [![The Engram paper's multi-head hashing; highlighted: parameterizing all possible N-grams is intractable, so K hash heads for each N-gram order map the context to a row of a prime-sized table with a lightweight multiplicative-XOR hash](/img/deepseek/papers/p6-engram-hash.png)](/img/deepseek/papers/p6-engram-hash.png)
+>
+> **What it says:** "Directly parameterizing the combinatorial space of all possible" N-grams is impossible, so Engram uses several "hash heads for each" N-gram order. Each head maps the N-gram to a row of a table of prime size with "a lightweight multiplicative-XOR hash".
+>
+> **What it means:**
+>
+> With about 100,000 tokens there are $$10^{10}$$ possible 2-grams and $$10^{15}$$ 3-grams. A hash folds them into a fixed-size table, and some share a row. Two N-grams may collide in one table, but rarely in all of them at once, so the joined vector still tells them apart.
+
+Here is the hash from our toy, written like the official Engram demo code. It multiplies each token ID by a fixed random odd number, combines with XOR, and takes the remainder modulo a prime.
+
+```python
+def rows_for(seq, t, n):
+    """The suffix n-gram ending at position t -> one row number per hash head."""
+    gram = seq[max(0, t - n + 1): t + 1]
+    gram = [0] * (n - len(gram)) + gram                                  # pad at the start of the text
+    mix = 0
+    for k, tok in enumerate(reversed(gram)):                             # offset 0 = current token
+        mix ^= int(tok) * int(mult[k])
+    return [mix % p for p in PRIMES[n]], gram
+```
+
+```text
+1) tokenizer compression
+   raw IDs      : [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 9, 6, 10, 1, 2, 3]   (11 distinct)
+   canonical IDs: [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 2, 6, 9, 1, 2, 3]   (10 distinct; "The" and "the" now share one ID)
+
+2) lookups for the last tokens of "... obeyed Alexander the Great"
+   2-gram "the Great" -> canonical IDs [2, 3] -> rows [283, 142] in tables of size [1009, 1013]
+   3-gram "Alexander the Great" -> canonical IDs [1, 2, 3] -> rows [83, 847] in tables of size [1019, 1021]
+   memory vector e_t = concatenation of 4 rows x 4 = 16 numbers
+   "Alexander the Great" at position 3 and at the end give the same rows: [83, 847] and [83, 847]: same memory, both times
+
+3) 50,000 distinct 2-grams hashed into tables of 65,537 and 65,539 rows
+   share a row with another 2-gram in head 1: 53.3%   in head 2: 53.7%
+   share BOTH rows with the same other 2-gram:  0.000%
+```
+
+A hash you can do by hand: take the 2-gram with IDs 2 and 3, multipliers 3 and 5, and a table of 7 rows. The current token gives $$3 \times 3 = 9$$ and the token before gives $$2 \times 5 = 10$$. In binary, 9 is 1001 and 10 is 1010. XOR keeps the bits that differ: 0011, which is 3. The row is $$3 \bmod 7 = 3$$. Our toy does the same with large random odd multipliers.
+
+Step 1 is the tokenizer compression from the paper. IDs that differ only in case or spacing map to one canonical ID, so "The" and "the" share their memory. Step 2 shows the key property: the same phrase always lands on the same rows, at any position, with no search. Step 3 shows why there are several heads. We packed 50,000 2-grams into tables of about 65,000 rows, much tighter than a real table. More than half share a row in one head, but none share both rows with the same partner.
+
+{{SK:d6_funnel|In short: Engram hashes every possible short phrase into tables with 768 million rows in total, and reads only 48 rows for one token.}}
+
+{{FIG:engram|Engram at one position. Hash the last two and three tokens with two heads each, read one row from each table, join the rows, gate the result with the hidden state, and add it to the stream.}}
+
+The retrieved vector is a guess made without context, so Engram checks it against the hidden state before use. In the Engram paper the gate is a scaled dot product passed through a sigmoid, a function that squashes any number into the range 0 to 1:
+
+$$
+\alpha_t = \sigma\!\left(\frac{\text{RMSNorm}(h_t)^\top \, \text{RMSNorm}(k_t)}{\sqrt{d}}\right)
+$$
+
+$$h_t$$ is the hidden state at position $$t$$, which already carries the context. $$k_t$$ is a key projected from the retrieved memory. RMSNorm scales each vector so that its numbers have an average square of 1. $$\sigma$$ squashes the result into the range 0 to 1. The output added to the stream is $$\alpha_t$$ times a value projected from the memory. Our toy with $$d = 16$$:
+
+```text
+4) gate alpha = sigmoid(RMSNorm(h) . RMSNorm(k) / sqrt(16))
+   hidden state agrees with the memory (h = k)   : alpha = 0.982
+   unrelated hidden state (random h)             : alpha = 0.451
+   hidden state contradicts the memory (h = -k)  : alpha = 0.018
+```
+
+When the memory fits the context, it passes almost whole. When it contradicts the context, for example "Great" in "the Great Barrier Reef", the gate closes. With $$h = k$$ the dot product of the normalized vectors is exactly $$d = 16$$, so the sigmoid sees $$16 / 4 = 4$$ and gives 0.982.
+
+The code released with V4.1-Flash changes one step. Call the scaled dot product $$s$$. The code takes the square root of its size and keeps its sign, then applies the sigmoid:
+
+$$
+\alpha_t = \sigma\!\left(\text{sign}(s)\sqrt{|s|}\right)
+$$
+
+For $$s = 4$$ this gives $$\sigma(2) = 0.881$$, and for $$s = -4$$ it gives $$\sigma(-2) = 0.119$$. The gate opens and closes less sharply than in the paper's form (`inference/model.py` in the V4.1-Flash repository).
+
+### Why 196B parameters are not "active"
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.2 · page 13
+> [![The V4.1 paper's Engram configuration; highlighted: 196B Engram parameters evenly across two modules, 8 hash heads, tables of approximately 16M entries, and deterministic addressing that lets embeddings be prefetched from host memory](/img/deepseek/papers/p6-v41-engram.png)](/img/deepseek/papers/p6-v41-engram.png)
+>
+> **What it says:** "We allocate 196B Engram parameters evenly across two modules." Each uses N-gram orders 2, 3 and 4, "with 8 hash heads", and each head's table has "approximately 16M entries". The modules sit at layers 1 and 14. "Deterministic addressing enables embeddings to be prefetched from host" memory.
+>
+> **What it means:**
+>
+> The config lets us check the 196B. It lists the rows of the two modules, 384,006,168 and 384,016,682, and a head width of 256. Multiply and you get 196.6B parameters. Each module has $$3 \times 8 = 24$$ tables, so each table averages 16,000,476 rows: the "approximately 16M".
+>
+> The last sentence is the important one. Engram's row numbers depend only on the input tokens, which are known before the first layer runs. So the server can fetch the needed rows from CPU memory while the GPU is busy with layer 0. A learned MoE router cannot do this: which expert a token needs is known only when that layer's router has run.
+
+```text
+Engram (V4.1-Flash): layers [1, 14], 3 n-gram orders x 8 hash heads per module
+  table rows  = 384,006,168 + 384,016,682 = 768,022,850
+  parameters  = 768,022,850 rows x 256 dims = 196.6B   (paper: "196B Engram parameters")
+  per table   = 16,000,476 rows on average   (paper: "approximately 16M entries")
+  read per token = 48 rows x 256 = 12,288 numbers = 12,288 bytes in FP8 (0.0000062% of the tables)
+```
+
+Here is why "active" is the wrong word. Per token, Engram reads 48 rows: 2 modules x 3 orders x 8 heads. That is 12,288 numbers, about 12 KB in FP8 before the scales, out of 196.6B. A dense layer with 196.6B weights would need about 393 GFLOPs per token. So DeepSeek counts the 196B separately from both the 552B backbone and the 8B or 16B active.
+
+Does a lookup really cost the same in a huge table? On our CPU, gathering 8,192 rows took the same time from a table of a thousand rows as from one of four million:
+
+```text
+5) gather 8,192 rows of 64 FP16 numbers (CPU, best of 20 runs)
+   table of     1,000 rows (    0.1 MB): 0.113 ms
+   table of   100,000 rows (   12.8 MB): 0.118 ms
+   table of 4,000,000 rows (  512.0 MB): 0.080 ms
+```
+
+The time did not grow with the table. This is a best-of-20 timing on a laptop, not a careful benchmark, so read no more into the differences. The number of rows read does not depend on the table's size. The size costs memory, and that memory can be cheap CPU memory. The Engram paper reports that a 100B-parameter table in host memory costs "negligible overhead (< 3%)". Its own test model, Engram-27B, swapped part of its experts for a 5.7B-parameter table at equal size and compute. Its Table 1 reports MMLU from 57.4 to 60.4, BBH +5.0, and long-context retrieval (Multi-Query NIAH) from 84.2 to 97.0. The abstract says MMLU +3.4; in the table that gain belongs to MMLU-Redux.
+
+## Go deeper: images, and a new residual kernel
+
+V4.1-Flash is DeepSeek's first main model trained on images from the start. A vision encoder trained from scratch, DeepSeek-ViT (32 layers, 14-pixel patches), turns an image into features. A 3 x 3 "pixel-unshuffle" folds each 3 x 3 neighbourhood into one token, so an image costs nine times fewer tokens. The pre-training corpus is 45T tokens, 7 parts text-only to 1 part multimodal. Image and text tokens also keep separate load-balancing biases for the experts ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md)), because they prefer different experts.
+
+V4.1 also changes how its residual stream is read and written, with a kernel called Single-Pass mHC. That needs mHC first, so it is on [the page on mHC and 4-bit weights](deepseek-mhc-and-four-bit-weights.md). The drafter that speeds up decoding, DSpark, is on the same page.
+
+## Go deeper: the 2026 releases
+
+DeepSeek published two model generations in 2026, and several updates of each. The weights of all of them are open under the MIT license.
+
+{{FIG:releases|The 2026 releases. V4 came as a preview in April and as official releases in July and August. V4.1-Flash followed in September, with updates in October and December (dates from DeepSeek's change log and Hugging Face).}}
+
+| Model | Released | Total parameters | Active per token | Context | Routed experts (top-k) | Layers |
+|---|---|---|---|---|---|---|
+| V3 / V3.2 (for comparison) | Dec 2024 / Dec 2025 | 671B | 37B | 128K | 256 (8) | 61 |
+| V4-Flash | Apr 2026 | 284B | 13B | 1M | 256 (6) | 43 |
+| V4-Pro | Apr 2026 | 1.6T | 49B | 1M | 384 (6) | 61 |
+| V4.1-Flash | Sep 2026 | 552B backbone + 196B Engram | 8B in prefill, 16B in decode | 1M | 384 (6) | 40 |
+
+The totals and active counts are the papers' own numbers (V4 paper pages 1, 24 and 25; V4.1 paper pages 1 and 7). The layer and expert counts come from the `config.json` files on Hugging Face.
+
+Two updates of V4.1-Flash followed. **V4.1-Flash-1017** (17 October) is, in its model card, "a minor update". **V4.1-Flash-1214** (14 December) adds parallel tool calls. The API name `deepseek-flash` has pointed to it since that day (DeepSeek change log). We compared the three `config.json` files on 1 January 2027: they are identical. So the structure, and the 890 bytes per token, did not change.
+
+On that day the Hugging Face list of DeepSeek held no V4.1-Pro and no newer generation. The API still serves V4-Pro-0813 as `deepseek-v4-pro`. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers everything else DeepSeek shipped from September to December.
+
+> [!WARNING] Engram is not part of V4
+> Many articles written before the V4 release said V4 would use Engram, DeepSeek's January 2026 memory module. It does not. The V4 paper never mentions Engram, and the V4-Flash and V4-Pro configs have no Engram fields. Engram first appears in **V4.1-Flash** (`engram_layer_ids: [1, 14]` in its config). The same holds for the causal encoder-decoder and CSA2 (both explained above): they are V4.1 only.
+
+<details><summary>Research notes: assumptions and what we could not check</summary>
+
+- The 68-byte indexer key is not printed by DeepSeek for V4 or for V4.1. In CSA2 the paper says the indexer key is projected from the main entry. We assume it is still stored, because 288 + 68 reproduces 890 exactly.
+- The byte sizes of an entry are not in the two papers. They come from the FlashMLA README at commit ba89a34, which lists 584 (V4), 528 (V4.1) and 288 (V4.1 fp4) bytes. We use 288, the FP4 layout that the V4.1 paper describes.
+- V4.1-Flash-1017 and V4.1-Flash-1214: we compared their config.json files with V4.1-Flash's on 2027-01-01 (saved in results/part6_configs). They are identical. We did not test the weights.
+- DeepSeek-V4-Flash-Vision-Exp exists on Hugging Face; we did not read its config, and there is no paper for it.
+- The V4.1-Flash release note on the API site is dated 10 September 2026; the arXiv paper is dated 17 September 2026.
+- Our Engram toy uses tiny tables. It shows the mechanism, not model behaviour.
+
+</details>
+
+> [!TAKEAWAYS]
+> - V4.1-Flash (September 2026): 552B backbone plus 196B Engram, 8B active in prefill and 16B in decode, one million tokens of context.
+> - It stores KV in only 4 of 40 layers (CSA2 Full mode), in FP4: 178 + 178 + 178 + 356 = 890 bytes per token. The other CSA2 layers read those entries.
+> - Its decoder takes its long-range KV from the encoder's output, so a prompt token needs only the first 20 layers. That halves prefill work.
+> - Global KV cache per token, rebuilt from configs: 389,120 B (67B), 70,272 (V3), 48,068 (V3.2), 3,514 (V4-Flash), 890 (V4.1-Flash). At 1M tokens: 408 GB down to 0.93 GB.
+> - Engram is in V4.1 only, not in V4. It reads 48 hashed table rows per token out of 196.6B parameters. So its parameters are stored but not "active", and they can live in CPU memory.
+> - The updates V4.1-Flash-1017 and V4.1-Flash-1214 keep the same config, so the same 890 bytes.
+
+## Next
+
+[mHC and 4-bit weights](deepseek-mhc-and-four-bit-weights.md) covers the parts of V4 that are not attention: the wide residual stream, the 4-bit experts and the DSpark drafter.
+
+## References
+
+- DeepSeek-AI (2026). DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression. [arXiv:2609.19969](https://arxiv.org/abs/2609.19969)
+- DeepSeek-AI (2026). DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence. [arXiv:2606.19348](https://arxiv.org/abs/2606.19348)
+- Cheng et al. (2026). Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models (Engram). [arXiv:2601.07372](https://arxiv.org/abs/2601.07372); code: [github.com/deepseek-ai/Engram](https://github.com/deepseek-ai/Engram)
+- Model cards and configs: [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash), [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017), [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813); API dates: [DeepSeek change log](https://api-docs.deepseek.com/updates)
+- KV cache byte layouts: [FlashMLA README (commit ba89a34)](https://github.com/deepseek-ai/FlashMLA/tree/ba89a3466e9470ad08ab39738d4e7bb66989e1e7)
+- Our scripts: `part6_kv_per_token.py`, `part6_engram_toy.py` in `code/deepseek/`
+
+<!--PAGE
+slug: deepseek-mhc-and-four-bit-weights
+title: "mHC and 4-Bit Weights: The Rest of DeepSeek-V4"
+description: "Why V4 keeps four copies of its residual stream, how Sinkhorn-Knopp stops them from exploding, and how 4-bit expert weights shrink the files."
+-->
+
+The two pages before this one followed the attention of DeepSeek-V4 and V4.1-Flash, and the memory it stores ([V4](deepseek-6-v4-and-v4-1.md), [V4.1-Flash](deepseek-one-cache-for-many-layers.md)). Attention is one of three upgrades in V4. This page covers a second one, a new residual connection called mHC. Then it covers the 4-bit expert weights and the DSpark drafter. The third upgrade, the Muon optimizer, changes training and not the model's shape.
+
+## mHC: a wider residual stream with a bypass that cannot explode
 
 ### Residual connections
+
+This page has the most matrix arithmetic of the series so far. [The maths page](deepseek-10-the-maths-from-zero.md) explains matrix products and row sums from zero.
 
 Every Transformer layer has a bypass around it. The layer's input skips past the layer and is added to its output.
 
@@ -314,6 +763,14 @@ A tiny example. Let every layer use $$B = \begin{pmatrix} 1.1 & 0.1 \\ 0.1 & 1.1
 ```
 
 Each matrix looks harmless, yet 20% too much per layer becomes a factor of a thousand over depth. Learned matrices differ from layer to layer, so real growth is a random walk, but the danger is the same.
+
+To measure this danger, the mHC paper uses one number for a matrix $$M$$, the gain. It is the largest row sum, taken without its sign:
+
+$$
+\text{gain}(M) = \max_i \Big| \sum_j M_{ij} \Big|
+$$
+
+$$M_{ij}$$ is the entry in row $$i$$ and column $$j$$. The gain says how much the matrix amplifies a signal whose entries are all 1. For the matrix $$B$$ above, both rows give $$1.1 + 0.1 = 1.2$$, so the gain is 1.2. The paper applies it to the product of all the mixing matrices. The same sum over columns gives the gain for gradients, which flow backwards.
 
 > [!PAPER] Xie et al. (2025), mHC: Manifold-Constrained Hyper-Connections · §3.1 · page 6
 > [![The mHC paper's instability evidence; highlighted: HC exhibits an unexpected loss surge around the 12k step](/img/deepseek/papers/p6-mhc-amax.png)](/img/deepseek/papers/p6-mhc-amax.png)
@@ -368,7 +825,9 @@ mHC keeps the four streams and the mixing, but restricts what $$B_l$$ can be.
 >
 > Two facts, and both are about products. "Spectral norm at most 1" means one matrix can never make any signal longer. "Closed under multiplication" means the product of many doubly stochastic matrices is itself doubly stochastic. So the product over 60 or 120 layers obeys the same limit as one layer. The 2 x 2 example cannot happen.
 >
-> A third fact: because every column sums to 1, the **sum** of the streams is kept exactly. With one stream, the only doubly stochastic "matrix" is the number 1, and mHC becomes the plain residual connection.
+> A third fact: because every column sums to 1, the **sum** of the streams is kept exactly. With one stream, the only doubly stochastic "matrix" is the number 1, so the bypass is the plain one.
+>
+> Note what the guarantee covers: the bypass. The layer outputs $$C_l F_l(\cdot)$$ are still added at every layer, as in any residual network, and the constraint says nothing about their size.
 
 Here is the mean-keeping property on numbers from our script. Mix the streams $$[4, 2]$$ (mean 3) with the matrix above:
 
@@ -420,7 +879,9 @@ def sinkhorn(raw, iters=20):
 
 {{FIG:sinkhorn|Sinkhorn-Knopp on a 2 x 2 matrix. Three rounds already give sums within 0.001 of 1; V4 runs 20 rounds for every 4 x 4 matrix, at every layer, for every token.}}
 
-The error falls about tenfold per round, so three rounds are already close. The script also checks this NumPy version against a PyTorch version written in log space, the safe form for large exponents: they agree to $$4.4 \times 10^{-16}$$.
+{{SK:d6_loop|In short: Sinkhorn-Knopp is a loop of two steps, columns then rows. The row sums of the example go from 1.25 and 0.75 to 1.001 and 0.999 in three rounds.}}
+
+The error falls about 14 times per round: the row sums are off by 0.25, then 0.018, then 0.001. So three rounds are already close. The script also checks this NumPy version against a PyTorch version written in log space, the safe form for large exponents: they agree to $$4.4 \times 10^{-16}$$.
 
 > [!PAPER] Xie et al. (2025), mHC · §4.1 · page 8
 > [![The mHC paper's list of properties; highlighted: norm preservation, the spectral norm is bounded by 1; compositional closure, closed under matrix multiplication; and the mapping acts as a convex combination of permutations](/img/deepseek/papers/p6-mhc-props.png)](/img/deepseek/papers/p6-mhc-props.png)
@@ -444,156 +905,9 @@ The constraint has a price in time and memory. Four streams mean four times more
 >
 > **What it means:**
 >
-> The arithmetic of mHC is small; the memory traffic is not, because every layer reads and writes four copies of the hidden state. 6.7% more training time is a real cost. DeepSeek pays it because the mHC paper's 27B tests showed clear gains over a plain residual baseline. Examples: BBH 43.8 to 51.0 and DROP 47.0 to 53.9 (mHC paper, Table 4). V4.1 later cuts the traffic further (Single-Pass mHC, below).
+> The arithmetic of mHC is small; the memory traffic is not, because every layer reads and writes four copies of the hidden state. The 6.7% is measured against one stage of the training pipeline, not against the whole run. It is still a real cost. DeepSeek pays it because the mHC paper's 27B tests showed clear gains over a plain residual baseline. Examples: BBH 43.8 to 51.0 and DROP 47.0 to 53.9 (mHC paper, Table 4). V4.1 later cuts the traffic further (Single-Pass mHC, below).
 
-## FP4 expert weights
-
-Most of a V4 model's parameters sit in its routed experts. In V4-Flash they are $$43 \times 256 \times 3 \times 4{,}096 \times 2{,}048 = 277.0$$ billion of the 284 billion, by our count from the config. Shrinking the experts shrinks the model. V4 stores them in FP4. On today's chips an FP4 x FP8 product runs at FP8 speed, so the gain is memory, not speed (V4 paper, page 5).
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §5.2.1 · page 33
-> [![The V4 paper's FP4 quantization-aware training; highlighted: MoE expert weights are a major source of GPU memory occupancy, the FP4-to-FP8 dequantization is lossless, and FP8 has 2 additional exponent bits](/img/deepseek/papers/p6-v4-qat.png)](/img/deepseek/papers/p6-v4-qat.png)
->
-> **What it says:** FP4 (MXFP4) is applied to "MoE expert weights, which are a major source of GPU memory occupancy", and to the indexer's query-key path, during post-training. "Our FP4-to-FP8 dequantization is lossless" because FP8 has "2 additional exponent bits".
->
-> **What it means:**
->
-> The model is not trained in FP4 from the start. In post-training, the full-precision weights are rounded to FP4 at every step, and the model learns to work well with the rounded version. This is **quantization-aware training**: the model sees its own rounding errors while it can still adapt to them.
->
-> "Lossless" means an FP4 value with its scale converts into FP8 exactly, because FP8 has more exponent range. So the FP8 matrix units compute with exactly the FP4 weights the model was trained on.
-
-Our script checks the size this gives:
-
-```text
-V4-Flash routed experts: 43 layers x 256 x 3 x 4096 x 2048 = 277.0B parameters
-  in FP4 with one 1-byte scale per 32 values: 147.2 GB;  the other ~7B in FP8: ~7 GB;  estimate 154 GB  (published files: 159.6 GB)
-  the same 284B in BF16 would be 568 GB
-```
-
-Our estimate of 154 GB is close to the 159.6 GB of the published V4-Flash files. We do not count the shared experts, norms, scales of the FP8 parts and file overhead, so the small gap is expected. The point is the other line: in BF16 the same model would be 568 GB. [Part 7](deepseek-7-running-deepseek.md) turns these sizes into GPU counts.
-
-## DSpark and the official V4 releases
-
-### What DSpark adds
-
-DSpark is V4's new draft model for speculative decoding ([Part 2](deepseek-2-the-v3-architecture.md) shows how V3 drafted with its MTP module). It replaces that one-token drafter.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.3 · page 14
-> [![The V4.1 paper's description of DSpark; highlighted: three Transformer blocks, logits for five draft positions in parallel, a lightweight Markov head, and a confidence head](/img/deepseek/papers/p6-v41-dspark.png)](/img/deepseek/papers/p6-v41-dspark.png)
->
-> **What it says:** the drafter has "three Transformer blocks" with a 128-token window. One pass gives base logits for "five draft positions in parallel", a "lightweight Markov head" models dependencies between the draft tokens, and a "confidence head predicts" how likely each draft token is to be accepted.
->
-> **What it means:**
->
-> Drafting five tokens at once is fast, but each position guesses without knowing the guesses before it. Token 4 might assume a different token 3. The Markov head is a small sequential layer that lets each draft position look at the previous one, which keeps late positions from decaying.
->
-> The confidence head serves the server. When it is busy, checking drafts that will probably fail wastes batch space. So DSpark verifies only as far as a draft is likely to survive.
-
-> [!PAPER] Cheng et al. (2026), DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation · Abstract · page 1
-> [![The DSpark abstract; highlighted: compared with the MTP-1 production baseline, DSpark accelerates per-user generation speeds by 60 to 85 percent at matched throughput levels](/img/deepseek/papers/p6-dspark-abstract.png)](/img/deepseek/papers/p6-dspark-abstract.png)
->
-> **What it says:** in the DeepSeek-V4 serving system, under live traffic, compared with the MTP-1 baseline, DSpark "accelerates per-user generation speeds by 60%–85% at matched throughput levels".
->
-> **What it means:**
->
-> "At matched throughput" is the honest way to state a speed-up. A server can always make one user faster by serving fewer users. Here the total tokens per second stays the same, and each user still sees text 1.6 to 1.85 times faster. This is a measurement on DeepSeek's own service, not a public benchmark.
-
-DeepSeek first shipped DSpark checkpoints for the V4 preview in June. Then came the official releases. **V4-Flash-0731** "is the official release of DeepSeek-V4-Flash, superseding the preview version", with "a speculative decoding module attached" (model card). **V4-Pro-0813** is "built on the DeepSeek-V4-Pro (Preview) model structure, with a DSpark speculative decoding module attached". Its config adds DSpark fields such as `dspark_block_size: 5`. In V4.1-Flash, DSpark replaces MTP completely: the backbone trains without MTP, and the drafter trains afterwards with the backbone frozen.
-
-## V4.1-Flash: 890 bytes per token
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression · Abstract · page 1
-> [![The V4.1-Flash abstract; highlighted: 552B backbone parameters, 16B parameters active per token in decode and 8B in prefill, and a global KV cache of 890 bytes per token, about 1/4 of V4-Flash](/img/deepseek/papers/p6-v41-abstract.png)](/img/deepseek/papers/p6-v41-abstract.png)
->
-> **What it says:** "552B backbone parameters"; the model "activates 16B parameters per token during decode but only 8B parameters during prefill"; its global KV cache is "890 bytes per token, roughly 1/4 of the corresponding footprint of DeepSeek-V4-Flash".
->
-> **What it means:**
->
-> The first sentence of this abstract names the workload: agents. An agent calls a tool, gets a long result, and the model must read it before writing a few tokens. The input is huge and the output is small. So V4.1 attacks prefill cost and stored cache, more than writing speed.
->
-> Note the two active counts: V4.1 uses half its layers to read most of a prompt.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 3 · page 7
-> [![Figure 3 of the V4.1 paper: a causal encoder of SWA and CSA2 layers with Engram, text and vision embeddings, feeding its hidden states to a decoder of CSA2 layers in Full, Reindex and Reuse modes, with a candidate pool and DSpark on top](/img/deepseek/papers/p6-v41-arch.png)](/img/deepseek/papers/p6-v41-arch.png)
->
-> **What it says:** "The 40-layer network is divided into a causal encoder and a decoder, each with 20 layers." All feed-forward layers are DeepSeekMoE. The model also uses Single-Pass mHC, Engram, DSpark and a Hierarchical Sparse Indexer.
->
-> **What it means:**
->
-> Read the picture from the bottom left. Text and image embeddings, and Engram, enter the encoder. The encoder's output, "Enc. Hidden States", crosses to the right and feeds the decoder's first layer. Inside each half, labels like "CSA2(2, Reuse) x5" mean five layers with compression ratio 2 that reuse an earlier layer's cache.
->
-> "Causal" matters: unlike a translation encoder, every layer here still looks only backwards. It remains a normal left-to-right language model.
-
-### The causal encoder-decoder
-
-{{FIG:ced|In the causal encoder-decoder, the decoder layers project their long-range KV from the output of the last encoder layer. A long prompt mostly needs only the encoder half during prefill.}}
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.2, Eq. 1 · page 9
-> [![The V4.1 paper's CED section; highlighted: decoder KV entries are projected directly from the hidden state of layer L/2, so CED computes only the first half of the layers during prefill](/img/deepseek/papers/p6-v41-ced.png)](/img/deepseek/papers/p6-v41-ced.png)
->
-> **What it says:** for decoder layers ($$l > L/2$$) the KV entries "are projected directly from the hidden state of" layer $$L/2$$: $$C_l = H_{L/2} W^{KV}_l$$. This lets CED "compute only the first half of the layers during the prefill phase".
->
-> **What it means:**
->
-> In a normal model, layer 30's cache comes from layer 30's own hidden state, which needs layers 0 to 29 first. Here, layer 30's long-range cache is a projection of layer 19's output. So for a prompt token, running layers 0 to 19 is enough to fill every layer's long-range cache. The decoder layers run only for the tokens the model writes, and for a short recent stretch of the prompt.
->
-> The recent stretch remains because each decoder layer keeps its own sliding window. "SWA Bounded Replay" runs the decoder over only the last 128 prompt tokens, a small approximation. The idea builds on YOCO, where the top half of a model shares one cache built by the bottom half.
-
-### CSA2: one cache, many layers
-
-V4 stored a separate cache in every CSA and HCA layer. V4.1 asks a sharper question: do neighbouring layers need different caches at all?
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 4 · page 10
-> [![Figure 4 of the V4.1 paper: three CSA2 modes. Full mode computes main KV, indexer K and top-k indices itself; Reindex mode reuses main KV and indexer K but computes new indices; Reuse mode reuses KV and indices](/img/deepseek/papers/p6-v41-modes.png)](/img/deepseek/papers/p6-v41-modes.png)
->
-> **What it says:** "Green blocks indicate quantities computed in the current layer; yellow blocks indicate main KV and indexer K reused from the most recent Full Mode layer; while red blocks indicate Top-K indices reused". Every mode computes its own query and window KV.
->
-> **What it means:**
->
-> A **Full** layer is a complete CSA layer: it builds and stores the cache, and its indexer picks the top-k. A **Reindex** layer reads the cache of the last Full layer but asks its own question: new indexer query, new top-k. A **Reuse** layer copies both the cache and the choice of entries from an earlier layer, and only brings its own query.
->
-> Only Full layers add bytes. In V4.1-Flash, 4 of the 40 layers are Full: encoder layers 2, 8 and 14 (ratio 2), and decoder layer 20 (ratio 1). The config lists them as `kv_source_layer_ids: [2, 8, 14, 20]`. V4.1 also drops HCA entirely: every global layer is CSA2.
-
-The decoder adds one more trick, the **Hierarchical Sparse Indexer**. The first decoder layer scores every position, then keeps the 2,048 best blocks of 8 positions: a pool of 16,384 candidates. Later Reindex layers score only that pool. Their cost per query no longer grows with the length of the context.
-
-The last cut is precision. V4 stored the main entry in FP8 with BF16 for the position part. V4.1 stores all of it in FP4.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.4 · page 14
-> [![The V4.1 paper's FP4 main KV cache; highlighted: E2M1 with one E4M3 scale per 16 channels, FP8 kept for the SWA KV cache, and the format nearly halves the storage footprint](/img/deepseek/papers/p6-v41-fp4kv.png)](/img/deepseek/papers/p6-v41-fp4kv.png)
->
-> **What it says:** the main KV cache uses "E2M1 with one E4M3 scale per 16 channels". "We retain FP8 for the SWA KV cache". Compared with V4's FP8 main cache, this "nearly halves the storage footprint".
->
-> **What it means:**
->
-> 512 FP4 values take 256 bytes, and 32 scales of one byte take 32 more: 288 bytes per entry, against V4's 584. The paper also explains why one scale level is enough. The entry is RMS-normalized, so no value can exceed about $$\sqrt{512} \approx 22.6$$, and the largest value seen in training was about 10. A format that reaches 2,688 has plenty of room.
->
-> The window stays in FP8 because, in the paper's words, it is sensitive to quantization. That fits the design: the window holds the exact recent text, and errors there show up right away in the next token.
-
-Now count V4.1's bytes. Each Full layer stores a 288-byte entry plus a 68-byte indexer key, once per $$m$$ tokens:
-
-```python
-def v41():
-    c = cfg('DeepSeek-V4.1-Flash')
-    L = c['num_hidden_layers']
-    ratios = c['compress_ratios'][:L]
-    src = c['kv_source_layer_ids']
-    total = 0
-    for l in src:
-        m = ratios[l]
-        b = (V41_MAIN_FP4 + FP4_INDEX) / m
-        total += b
-```
-
-```text
-  V4.1-Flash: 40 layers, compress ratios [0, 1, 2], KV stored only in layers [2, 8, 14, 20]
-     layer  2 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer  8 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer 14 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer 20 (decoder, ratio 1): (288 + 68) B / 1 = 356.0 B
-```
-
-Three encoder layers give $$3 \times 356 / 2 = 534$$ bytes, the decoder layer gives 356, and the total is **890 bytes**: the paper's number exactly. Notice that the compression ratios went **down**, from 4 to 2 and even 1. V4.1 stores finer detail than V4's CSA layers. It still uses a quarter of the memory, because it stores it in 4 layers instead of 41.
-
-### Single-Pass mHC
+### Single-Pass mHC in V4.1
 
 V4.1 keeps mHC but changes one index in the formula, to save memory traffic at inference.
 
@@ -608,189 +922,106 @@ V4.1 keeps mHC but changes one index in the formula, to save memory traffic at i
 >
 > Using last layer's $$A_{l-1}$$ removes the wait: the kernel can mix the input and compute the next coefficients in the same single pass. The paper reports negligible quality loss. The traffic falls from $$(4n + 4)d$$ to the lower bound $$(2n + 2)d$$ values per layer. With $$n = 4$$ that is 20d down to 10d.
 
-### Engram: memory you look up, not compute
+The count behind "halving" is short. The stream has $$n$$ copies of $$d$$ numbers, and there is one layer output of $$d$$ numbers. The least a layer can do is read all of them once and write all of them once. That is $$(n + 1)d$$ reads and $$(n + 1)d$$ writes, so $$(2n + 2)d$$. V4's kernels moved $$(4n + 4)d$$. With $$n = 4$$ and V4.1's $$d = 5{,}120$$, that is 102,400 numbers per layer and token before, and 51,200 after.
 
-Some knowledge is a fixed fact about a short phrase. After "Alexander the", "Great" is very likely. After "import numpy as", "np" is almost certain. A Transformer stores such facts in its weights, and finds them by running several layers of attention and MoE. Engram asks: why compute a lookup?
+## FP4 expert weights
 
-> [!PAPER] Cheng et al. (2026), Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models · Figure 1 · page 3
-> [![Figure 1 of the Engram paper: before attention and MoE, an Engram block hashes the 2-gram "the Great" and the 3-gram "Alexander the Great", looks up embeddings, and gates them with the hidden state](/img/deepseek/papers/p6-engram-fig1.png)](/img/deepseek/papers/p6-engram-fig1.png)
->
-> **What it says:** Engram "augments the backbone by retrieving static N-gram memory and fusing it with dynamic hidden states via context-aware gating". It sits only in some layers.
->
-> **What it means:**
->
-> At the token "Great", Engram takes the last two tokens ("the Great") and the last three ("Alexander the Great"). A hash turns each into a row number, and the row holds a learned vector for that exact phrase.
->
-> The paper frames this as a second kind of sparsity. MoE is sparse **computation**: only a few experts run. Engram is sparse **memory**: only a few table rows are read.
+Most of a V4 model's parameters sit in its routed experts. In V4-Flash they are $$43 \times 256 \times 3 \times 4{,}096 \times 2{,}048 = 277.0$$ billion of the 284 billion, by our count from the config. The factors are the layers, the experts in a layer, the three matrices of an expert, and the two sides of a matrix. Shrinking the experts shrinks the model. V4 stores them in FP4. On the chips of that time, the paper says, an FP4 x FP8 product has the same peak speed as FP8 x FP8 (page 5). So the sure gain is memory: smaller files, and fewer bytes to move for each token.
 
-> [!PAPER] Cheng et al. (2026), Engram · §2.2, Eq. 1 · page 4
-> [![The Engram paper's multi-head hashing; highlighted: parameterizing all possible N-grams is intractable, so K hash heads for each N-gram order map the context to a row of a prime-sized table with a lightweight multiplicative-XOR hash](/img/deepseek/papers/p6-engram-hash.png)](/img/deepseek/papers/p6-engram-hash.png)
+> [!DEFINITION] FP4 and MXFP4
+> **FP4** is a number format with 4 bits for each value, against 8 for FP8 and 16 for BF16. It has only 16 bit patterns, so a block of values shares one **scale**, a factor that sets their range. **MXFP4** is the open standard: one 8-bit scale for every 32 values. The scales cost $$8 / 32 = 0.25$$ extra bits, so a value takes 4.25 bits.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §5.2.1 · page 33
+> [![The V4 paper's FP4 quantization-aware training; highlighted: MoE expert weights are a major source of GPU memory occupancy, the FP4-to-FP8 dequantization is lossless, and FP8 has 2 additional exponent bits](/img/deepseek/papers/p6-v4-qat.png)](/img/deepseek/papers/p6-v4-qat.png)
 >
-> **What it says:** "Directly parameterizing the combinatorial space of all possible" N-grams is impossible, so Engram uses several "hash heads for each" N-gram order. Each head maps the N-gram to a row of a table of prime size with "a lightweight multiplicative-XOR hash".
+> **What it says:** FP4 (MXFP4) is applied to "MoE expert weights, which are a major source of GPU memory occupancy", and to the indexer's query-key path, during post-training. "Our FP4-to-FP8 dequantization is lossless" because FP8 has "2 additional exponent bits".
 >
 > **What it means:**
 >
-> With about 100,000 tokens there are $$10^{10}$$ possible 2-grams and $$10^{15}$$ 3-grams. A hash folds them into a fixed-size table, and some share a row. Two N-grams may collide in one table, but rarely in all of them at once, so the joined vector still tells them apart.
+> The model is not trained in FP4 from the start. In post-training, the full-precision weights are rounded to FP4 at every step, and the model learns to work well with the rounded version. This is **quantization-aware training**: the model sees its own rounding errors while it can still adapt to them.
+>
+> "Lossless" means an FP4 value with its scale converts into FP8 exactly, because FP8 has more exponent range. The paper adds one condition: the scales inside one FP8 block must not differ by too much. DeepSeek reports that its weights meet it. So the FP8 matrix units compute with exactly the FP4 weights the model was trained on.
 
-Here is the hash from our toy, written like the official Engram demo code. It multiplies each token ID by a fixed random odd number, combines with XOR, and takes the remainder modulo a prime.
-
-```python
-def rows_for(seq, t, n):
-    """The suffix n-gram ending at position t -> one row number per hash head."""
-    gram = seq[max(0, t - n + 1): t + 1]
-    gram = [0] * (n - len(gram)) + gram                                  # pad at the start of the text
-    mix = 0
-    for k, tok in enumerate(reversed(gram)):                             # offset 0 = current token
-        mix ^= int(tok) * int(mult[k])
-    return [mix % p for p in PRIMES[n]], gram
-```
-
-```text
-1) tokenizer compression
-   raw IDs      : [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 9, 6, 10, 1, 2, 3]   (11 distinct)
-   canonical IDs: [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 2, 6, 9, 1, 2, 3]   (10 distinct; "The" and "the" now share one ID)
-
-2) lookups for the last tokens of "... obeyed Alexander the Great"
-   2-gram "the Great" -> canonical IDs [2, 3] -> rows [283, 142] in tables of size [1009, 1013]
-   3-gram "Alexander the Great" -> canonical IDs [1, 2, 3] -> rows [83, 847] in tables of size [1019, 1021]
-   memory vector e_t = concatenation of 4 rows x 4 = 16 numbers
-   "Alexander the Great" at position 3 and at the end give the same rows: [83, 847] and [83, 847]: same memory, both times
-
-3) 50,000 distinct 2-grams hashed into tables of 65,537 and 65,539 rows
-   share a row with another 2-gram in head 1: 53.3%   in head 2: 53.7%
-   share BOTH rows with the same other 2-gram:  0.000%
-```
-
-Step 1 is the tokenizer compression from the paper. IDs that differ only in case or spacing map to one canonical ID, so "The" and "the" share their memory. Step 2 shows the key property: the same phrase always lands on the same rows, at any position, with no search. Step 3 shows why there are several heads. We packed 50,000 2-grams into tables of about 65,000 rows, much tighter than a real table. More than half share a row in one head, but none share both rows with the same partner.
-
-{{FIG:engram|Engram at one position. Hash the last two and three tokens with two heads each, read one row from each table, join the rows, gate the result with the hidden state, and add it to the stream.}}
-
-The retrieved vector is a guess made without context, so Engram checks it against the hidden state before use. The gate is a scaled dot product passed through a sigmoid:
+The size follows from the bits. A weight in MXFP4 takes 4.25 bits, so $$P$$ weights take:
 
 $$
-\alpha_t = \sigma\!\left(\frac{\text{RMSNorm}(h_t)^\top \, \text{RMSNorm}(k_t)}{\sqrt{d}}\right)
+\text{bytes} = P \times \frac{4.25}{8}
 $$
 
-$$h_t$$ is the hidden state at position $$t$$, which already carries the context. $$k_t$$ is a key projected from the retrieved memory. RMSNorm scales each vector so that its numbers have an average square of 1. $$\sigma$$ squashes the result into the range 0 to 1. The output added to the stream is $$\alpha_t$$ times a value projected from the memory. Our toy with $$d = 16$$:
+A tiny example: 32 weights take $$32 \times 4.25 / 8 = 17$$ bytes, which is 16 bytes of values and 1 byte of scale. For the 277.0 billion routed weights of V4-Flash this gives 147.2 GB. Our script adds the rest:
 
 ```text
-4) gate alpha = sigmoid(RMSNorm(h) . RMSNorm(k) / sqrt(16))
-   hidden state agrees with the memory (h = k)   : alpha = 0.982
-   unrelated hidden state (random h)             : alpha = 0.451
-   hidden state contradicts the memory (h = -k)  : alpha = 0.018
+V4-Flash routed experts: 43 layers x 256 x 3 x 4096 x 2048 = 277.0B parameters
+  in FP4 with one 1-byte scale per 32 values: 147.2 GB;  the other ~7B in FP8: ~7 GB;  estimate 154 GB  (published files: 159.6 GB)
+  the same 284B in BF16 would be 568 GB
 ```
 
-When the memory fits the context, it passes almost whole. When it contradicts the context, for example "Great" in "the Great Barrier Reef", the gate closes. With $$h = k$$ the dot product of the normalized vectors is exactly $$d = 16$$, so the sigmoid sees $$16 / 4 = 4$$ and gives 0.982.
+Our estimate of 154 GB is close to the 159.6 GB of the published V4-Flash files. Part of the gap has a known cause. The files also hold the MTP block, so Hugging Face counts 290.9B parameters, not 284B. The routed experts of that block alone are $$256 \times 3 \times 4{,}096 \times 2{,}048 = 6.44$$ billion weights, or 3.4 GB in MXFP4. The rest is scales of the FP8 parts and file overhead. The point is the other line: in BF16 the same model would be 568 GB. [The page on running DeepSeek](deepseek-7-running-deepseek.md) turns these sizes into GPU counts.
 
-### Why 196B parameters are not "active"
+{{SK:d6_bars|In short: two bars drawn to scale. The 284B parameters of V4-Flash would need 568 GB in BF16. The published files, with the experts in FP4 and the MTP block included, are 159.6 GB.}}
 
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.2 · page 13
-> [![The V4.1 paper's Engram configuration; highlighted: 196B Engram parameters evenly across two modules, 8 hash heads, tables of approximately 16M entries, and deterministic addressing that lets embeddings be prefetched from host memory](/img/deepseek/papers/p6-v41-engram.png)](/img/deepseek/papers/p6-v41-engram.png)
+## DSpark and the official V4 releases
+
+DSpark is V4's new draft model for speculative decoding. In speculative decoding a small, fast model drafts the next tokens, and the large model checks them in one pass ([LLM inference, Part 4](llm-inference-4-speculative-decoding.md)). [The page on the V3 architecture](deepseek-2-the-v3-architecture.md) shows how V3 drafted one token with its MTP module. DSpark replaces that one-token drafter.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.3 · page 14
+> [![The V4.1 paper's description of DSpark; highlighted: three Transformer blocks, logits for five draft positions in parallel, a lightweight Markov head, and a confidence head](/img/deepseek/papers/p6-v41-dspark.png)](/img/deepseek/papers/p6-v41-dspark.png)
 >
-> **What it says:** "We allocate 196B Engram parameters evenly across two modules." Each uses N-gram orders 2, 3 and 4, "with 8 hash heads", and each head's table has "approximately 16M entries". The modules sit at layers 1 and 14. "Deterministic addressing enables embeddings to be prefetched from host" memory.
+> **What it says:** the drafter has "three Transformer blocks" with a 128-token window. One pass gives base logits for "five draft positions in parallel", a "lightweight Markov head" models dependencies between the draft tokens, and a "confidence head predicts" how likely each draft token is to be accepted.
 >
 > **What it means:**
 >
-> The config lets us check the 196B. It lists the rows of the two modules, 384,006,168 and 384,016,682, and a head width of 256. Multiply and you get 196.6B parameters. Each module has $$3 \times 8 = 24$$ tables, so each table averages 16,000,476 rows: the "approximately 16M".
+> Drafting five tokens at once is fast, but each position guesses without knowing the guesses before it. Token 4 might assume a different token 3. The Markov head is a small sequential layer that lets each draft position look at the previous one, which keeps late positions from decaying.
 >
-> The last sentence is the important one. Engram's row numbers depend only on the input tokens, which are known before the first layer runs. So the server can fetch the needed rows from CPU memory while the GPU is busy with layer 0. A learned MoE router cannot do this: which expert a token needs is known only when that layer's router has run.
-
-```text
-Engram (V4.1-Flash): layers [1, 14], 3 n-gram orders x 8 hash heads per module
-  table rows  = 384,006,168 + 384,016,682 = 768,022,850
-  parameters  = 768,022,850 rows x 256 dims = 196.6B   (paper: "196B Engram parameters")
-  per table   = 16,000,476 rows on average   (paper: "approximately 16M entries")
-  read per token = 48 rows x 256 = 12,288 numbers = 12,288 bytes in FP8 (0.0000062% of the tables)
-```
-
-Here is why "active" is the wrong word. Per token, Engram reads 48 rows: 2 modules x 3 orders x 8 heads. That is 12,288 numbers, about 12 KB in FP8, out of 196.6B. A dense layer with 196.6B weights would need about 393 GFLOPs per token. So DeepSeek counts the 196B separately from both the 552B backbone and the 8B or 16B active.
-
-Does a lookup really cost the same in a huge table? On our CPU, gathering 8,192 rows took the same time from a table of a thousand rows as from one of four million:
-
-```text
-5) gather 8,192 rows of 64 FP16 numbers (CPU, best of 20 runs)
-   table of     1,000 rows (    0.1 MB): 0.113 ms
-   table of   100,000 rows (   12.8 MB): 0.118 ms
-   table of 4,000,000 rows (  512.0 MB): 0.080 ms
-```
-
-The small differences are timing noise on a laptop CPU, not a trend. The table's size costs memory, not time, and that memory can be cheap CPU memory. The Engram paper reports that a 100B-parameter table in host memory costs "negligible overhead (< 3%)". Its own test model, Engram-27B, swapped part of its experts for a 5.7B-parameter table at equal size and compute. It reports MMLU +3.4, BBH +5.0 and long-context retrieval (Multi-Query NIAH) from 84.2 to 97.0.
-
-### Multimodality
-
-V4.1-Flash is DeepSeek's first main model trained on images from the start. A vision encoder trained from scratch, DeepSeek-ViT (32 layers, 14-pixel patches), turns an image into features. A 3 x 3 "pixel-unshuffle" folds each 3 x 3 neighbourhood into one token, so an image costs nine times fewer tokens. The pre-training corpus is 45T tokens, 7 parts text-only to 1 part multimodal. Image and text tokens also keep separate load-balancing biases for the experts ([Part 2](deepseek-2-the-v3-architecture.md)), because they prefer different experts.
-
-## The headline chart
-
-Now every number in DeepSeek's own chart has an explanation, and a line of arithmetic behind it.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 1 · page 1
-> [![Figure 1 of the V4.1 paper: agentic benchmark bars on the left; on the right, global KV cache per token in bytes for DeepSeek-V1 389,120, V3.2 48,068, V4-Flash 3,514 and V4.1-Flash 890, with 8.1x, 13.7x and 3.9x smaller steps](/img/deepseek/papers/p6-v41-fig1.png)](/img/deepseek/papers/p6-v41-fig1.png)
+> The confidence head serves the server. When it is busy, checking drafts that will probably fail wastes batch space. So DSpark verifies only as far as a draft is likely to survive.
 >
-> **What it says:** global KV cache per token: "DeepSeek-V1" 389,120 bytes (2023.11), V3.2 48,068, V4-Flash 3,514, V4.1-Flash 890; overall "437-fold reductions in per-token global KV cache size" relative to V1.
+> The rule is a running product. The head gives each draft position $$i$$ a confidence $$c_i$$: the chance that it is accepted if all positions before it were. The chance that the draft survives up to position $$j$$ is
+>
+> $$
+> a_j = c_1 \times c_2 \times \cdots \times c_j
+> $$
+>
+> With confidences 0.9, 0.8 and 0.7, the third token survives with $$0.9 \times 0.8 \times 0.7 = 0.504$$. The scheduler compares these chances across all requests and picks how far to verify each (DSpark paper, Algorithm 1, page 8).
+
+> [!PAPER] Cheng et al. (2026), DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation · Abstract · page 1
+> [![The DSpark abstract; highlighted: compared with the MTP-1 production baseline, DSpark accelerates per-user generation speeds by 60 to 85 percent at matched throughput levels](/img/deepseek/papers/p6-dspark-abstract.png)](/img/deepseek/papers/p6-dspark-abstract.png)
+>
+> **What it says:** in the DeepSeek-V4 serving system, under live traffic, compared with the MTP-1 baseline, DSpark "accelerates per-user generation speeds by 60%–85% at matched throughput levels".
 >
 > **What it means:**
 >
-> "DeepSeek-V1" here is the 67B model of November 2023. The word "global" is precise: the chart counts the cache that grows with length and leaves out the fixed sliding-window cache, as our script does.
->
-> Each step used a different lever. 67B to V3.2 changed **what** each layer stores (MLA's shared latent, then FP8). V3.2 to V4-Flash changed **how many** tokens get an entry (compression). V4-Flash to V4.1-Flash changed **how many layers** store one, and the bits per number. The V4.1 paper calls these the entry size, the sequence and the layer dimension.
+> "At matched throughput" is the honest way to state a speed-up. A server can always make one user faster by serving fewer users. Here the total tokens per second stays the same, and each user still sees text 1.6 to 1.85 times faster. This is a measurement on DeepSeek's own service, not a public benchmark.
 
-{{FIG:kvgen|Our script's reconstruction of the chart, with V3 added. Every bar comes from config.json and the published cache layouts; four of the five match the paper's figure to the byte.}}
+The 60 to 85% is for V4-Flash. For V4-Pro the same paper reports 57 to 78% (page 3).
 
-```text
-model                  date      bytes/token   paper Fig 1b   x smaller   GB at 128K   GB at 1M
-DeepSeek LLM 67B       2023-11      389,120        389,120                   51.00     408.02
-DeepSeek-V3            2024-12       70,272              -        5.5x        9.21      73.69
-DeepSeek-V3.2          2025-12       48,068         48,068        1.5x        6.30      50.40
-DeepSeek-V4-Flash      2026-04        3,514          3,514       13.7x        0.46       3.68
-DeepSeek-V4.1-Flash    2026-09          890            890        3.9x        0.12       0.93
-
-V4-Pro (not in the chart): 5,031 B per token; V3.2 / V4-Pro = 9.55x, V3.2 / V4-Flash = 13.68x  (V4 paper Figure 1: "9.5x smaller", "13.7x smaller")
-67B / V3.2 = 8.1x  (V4.1 paper Figure 1b: "8.1x smaller")
-67B / V4.1-Flash = 437.2x  (V4.1 paper: "437-fold");  V4-Flash / V4.1-Flash = 3.95x  ("approximately 4-fold")
-```
-
-V3 is not in DeepSeek's chart; we added it because it is the model most readers know. At one million tokens, 67B would need 408 GB per conversation, V3 73.7 GB, and V4.1-Flash 0.93 GB.
-
-> [!TIP] In production
-> A small cache changes what a GPU can hold. At 890 bytes per token, 100 users with 128K-token contexts need about 12 GB of global cache, plus a fixed window cache per user.
->
-> DeepSeek also keeps caches on SSD, so a repeated prefix is read back instead of computed again. V4.1's SSD cache is about 1/8 of V4-Flash's. [Part 7](deepseek-7-running-deepseek.md) does the full memory arithmetic for running these models.
+DeepSeek first shipped DSpark checkpoints for the V4 preview in June. Then came the official releases. **V4-Flash-0731** "is the official release of DeepSeek-V4-Flash, superseding the preview version", with "a speculative decoding module attached" (model card). **V4-Pro-0813** is "built on the DeepSeek-V4-Pro (Preview) model structure, with a DSpark speculative decoding module attached". Its config adds DSpark fields such as `dspark_block_size: 5`. In V4.1-Flash, DSpark replaces MTP completely. The backbone pre-trains without MTP, and the drafter then trains with the backbone frozen. In post-training both train side by side, but no gradient flows from the drafter into the backbone (V4.1 paper, page 14).
 
 <details><summary>Research notes: assumptions and what we could not check</summary>
 
-- The main entry layouts (656 B for V3.2, 584 B for V4, 288 B for V4.1 FP4) are from the FlashMLA README at commit ba89a34. The 68-byte indexer key is our reading of MXFP4 (128 four-bit values plus one 8-bit scale per 32). The V4 reference code uses an FP4 block size of 32 (`fp4_block_size = 32`). This assumption reproduces the published 3,514 and 890 exactly, which is strong but indirect evidence.
-- V4-Pro's 5,031 bytes per token is our number; DeepSeek does not print it. It reproduces the paper's "9.5x smaller".
-- The sliding-window estimate (3.2 MB per request for V4-Flash) assumes the window uses the same 584-byte layout as the compressed entries.
-- The arXiv identifier of the V4 paper starts with 2606, but arXiv shows "Submitted on 26 Apr 2026".
-- DeepSeek-V4-Flash-Vision-Exp exists on Hugging Face; we did not read its config, and there is no paper for it.
-- The V4.1-Flash release note on the API site is dated 10 September 2026; the arXiv paper is dated 17 September 2026.
-- Our mHC toy uses random, not learned, matrices; our Engram toy uses tiny tables. Both show mechanisms, not model behaviour.
+- Our mHC toy uses random, not learned, matrices. It shows the mechanism, not model behaviour. The paper's numbers (a gain of 3,000 for HC, about 1.6 for mHC) come from a real 27B training run.
+- Our size estimate for V4-Flash (154 GB) leaves out the shared experts, the norms and the file overhead. The 159.6 GB is the size of the published files.
+- The DSpark speed-up is DeepSeek's own measurement on its own service. We found no outside measurement of it.
 
 </details>
 
 > [!TAKEAWAYS]
-> - V4 (April 2026): V4-Pro 1.6T total / 49B active, V4-Flash 284B / 13B, both 1M context. V4.1-Flash (September 2026): 552B backbone plus 196B Engram, 8B active in prefill and 16B in decode.
-> - Global KV cache per token, rebuilt from configs: 389,120 B (67B), 70,272 (V3), 48,068 (V3.2), 3,514 (V4-Flash), 890 (V4.1-Flash). At 1M tokens: 408 GB down to 0.93 GB.
-> - CSA merges every 4 tokens into one entry and reads only the top 512 or 1,024; HCA merges every 128 and reads all. Layers alternate, and every layer also reads a 128-token window.
-> - mHC widens the residual stream to 4 copies and projects the mixing matrix onto doubly stochastic matrices with 20 Sinkhorn-Knopp rounds. Products of such matrices cannot amplify, so the gain stays near 1 instead of reaching 3,000.
-> - mHC costs 6.7% of training time in V4. V4.1's Single-Pass mHC halves its memory traffic at inference.
-> - Routed experts are stored in FP4 (MXFP4), trained with quantization-aware training; V4-Flash's files are 159.6 GB instead of 568 GB in BF16.
-> - DSpark drafts 5 tokens per pass with a Markov head and a confidence head; DeepSeek measured 60 to 85% faster per-user generation than MTP-1 at the same throughput.
-> - V4.1 stores KV in only 4 of 40 layers (CSA2 Full mode), in FP4. Its decoder takes its long-range KV from the encoder's output, which halves prefill work.
-> - Engram is in V4.1 only, not in V4. It reads 48 hashed table rows per token out of 196.6B parameters. So its parameters are stored but not "active", and they can live in CPU memory.
+> - A residual connection passes its input on unchanged. Hyper-connections keep 4 copies of the stream and mix them with a matrix in every layer.
+> - Free mixing matrices multiply over depth. In a 27B model the gain of their product reached 3,000, and the loss jumped near step 12,000.
+> - mHC forces each mixing matrix to be doubly stochastic: every row and every column sums to 1. A product of such matrices cannot amplify, so the bypass stays stable. With 20 rounds the matrices are only close to this, and the paper measures a gain of about 1.6.
+> - Sinkhorn-Knopp makes such a matrix by dividing columns, then rows, 20 times. On our 2 x 2 example three rounds already give sums within 0.001 of 1.
+> - In V4, mHC adds 6.7% to the time of one pipeline stage in training. V4.1's Single-Pass mHC halves its memory traffic at inference.
+> - Routed experts are stored in FP4 (MXFP4), trained with quantization-aware training. V4-Flash's files are 159.6 GB, where BF16 would need 568 GB.
+> - DSpark drafts 5 tokens per pass with a Markov head and a confidence head. DeepSeek measured 60 to 85% faster per-user generation than MTP-1 at the same throughput.
 
 ## Next
 
-[Part 7](deepseek-7-running-deepseek.md) turns all these numbers into hardware. It counts the GPUs each model needs, and what fits on one machine or on a CPU with lots of RAM. It also covers the quantized files, and how vLLM, SGLang, llama.cpp and DeepSeek's own serving system run them.
+[The page on running DeepSeek](deepseek-7-running-deepseek.md) turns all these numbers into hardware. It counts the GPUs each model needs, and what fits on one machine or on a CPU with lots of RAM. It also covers the quantized files, and how vLLM, SGLang, llama.cpp and DeepSeek's own serving system run them.
 
 ## References
 
+- Xie et al. (2025). mHC: Manifold-Constrained Hyper-Connections. [arXiv:2512.24880](https://arxiv.org/abs/2512.24880)
 - DeepSeek-AI (2026). DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence. [arXiv:2606.19348](https://arxiv.org/abs/2606.19348)
 - DeepSeek-AI (2026). DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression. [arXiv:2609.19969](https://arxiv.org/abs/2609.19969)
-- Xie et al. (2025). mHC: Manifold-Constrained Hyper-Connections. [arXiv:2512.24880](https://arxiv.org/abs/2512.24880)
-- Cheng et al. (2026). Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models (Engram). [arXiv:2601.07372](https://arxiv.org/abs/2601.07372); code: [github.com/deepseek-ai/Engram](https://github.com/deepseek-ai/Engram)
 - Cheng et al. (2026). DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation. [arXiv:2607.05147](https://arxiv.org/abs/2607.05147)
-- Model configs and cards: [DeepSeek-V4-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), [DeepSeek-V4-Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813), [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash)
-- KV cache byte layouts: [FlashMLA README (commit ba89a34)](https://github.com/deepseek-ai/FlashMLA/tree/ba89a3466e9470ad08ab39738d4e7bb66989e1e7)
-- Our scripts: `part6_kv_per_token.py`, `part6_mhc_toy.py`, `part6_engram_toy.py` in `code/deepseek/`
+- Model cards and configs: [DeepSeek-V4-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813)
+- Our scripts: `part6_mhc_toy.py`, `part6_kv_per_token.py` in `code/deepseek/`

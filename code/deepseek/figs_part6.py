@@ -31,7 +31,8 @@ ev = [('Apr 24', 'V4 preview', 'V4-Pro 1.6T / 49B, V4-Flash 284B / 13B', 'box-1'
       ('Aug 13', 'V4-Pro-0813', 'official V4-Pro, with DSpark', 'box-1'),
       ('Aug 21', 'V4-Flash-Vision-Exp', 'first V4 that reads images', 'box'),
       ('Sep 10', 'V4.1-Flash', '552B + 196B Engram, 8B / 16B active', 'box-2'),
-      ('Oct 17', 'V4.1-Flash-1017', 'minor update', 'box-2')]
+      ('Oct 17', 'V4.1-Flash-1017', 'minor update, same structure', 'box-2'),
+      ('Dec 14', 'V4.1-Flash-1214', 'same structure, parallel tool calls', 'box-2')]
 b = [text(20, 24, 'DeepSeek releases in 2026 (all open weights, MIT license)', 't-title')]
 x0 = 112
 b.append(line(x0, 44, x0, 44 + 46 * len(ev) - 18))
@@ -42,7 +43,7 @@ for i, (d, name, sub, cls) in enumerate(ev):
     b.append(box(x0 + 18, y, 520, 30, cls, rx=6))
     b.append(text(x0 + 30, y + 20, name, 't-note'))
     b.append(text(x0 + 220, y + 20, sub, 't-muted'))
-F['releases'] = svg(W, 44 + 46 * len(ev) + 4, 'Timeline of the 2026 DeepSeek releases from the V4 preview in April to V4.1-Flash-1017 in October.', b)
+F['releases'] = svg(W, 44 + 46 * len(ev) + 4, 'Timeline of the 2026 DeepSeek releases from the V4 preview in April to V4.1-Flash-1214 in December.', b)
 
 # 2. headline: global KV cache per token across generations (our script; matches V4.1 paper Figure 1b) ------
 rows = KV['rows']

@@ -1,0 +1,151 @@
+== Rung 1. Weighted sum and dot product ==
+weighted sum: 0.5 x 2 + 0.2 x 1 + 0.3 x 3 = 2.1
+dot product (1, 2) . (3, 1) = 5;   (1, 2) . (-2, 1) = 0;   (1, 2) . (-1, -2) = -5
+
+== Rung 2. Matrix times vector ==
+W = [[1, 0, 2], [0, 1, 1]], x = [3, 1, 2]:  W x = [7, 3]   (W holds 2 x 3 = 6 numbers)
+V3 down-projection W_DKV: 512 x 7,168 = 3,670,016 numbers
+mHC mixing example of Part 6: [[0.366, 0.634], [0.634, 0.366]] x (4, 2) = (2.732, 3.268), sum 6.000
+
+== Rung 3. Exponential, softmax, sigmoid ==
+e^2 = 7.389, e^1 = 2.718, e^0 = 1.000, sum = 11.107
+softmax(2, 1, 0) = 0.665, 0.245, 0.090   sum = 1.000
+softmax(12, 11, 10) = 0.665, 0.245, 0.090   (the same: only differences count)
+rule e^(a+b) = e^a x e^b:  e^3 = 20.086,  e^2 x e^1 = 20.086
+softmax(3, 1, 0) = 0.844, 0.114, 0.042
+sigmoid(-2) = 0.119, sigmoid(0) = 0.500, sigmoid(2) = 0.881
+temperature 2: softmax(1, 0.5, 0) = [0.506, 0.307, 0.186];  temperature 0.5: softmax(4, 2, 0) = [0.867, 0.117, 0.016]
+e^0.5 = 1.649, e^-2 = 0.135, sigmoid(-2) = 1 / (1 + 7.389) = 0.119
+scene table, softmax(a, 1, 0): a=-1: 0.090/0.665/0.245  a=0: 0.212/0.576/0.212  a=1: 0.422/0.422/0.155  a=2: 0.665/0.245/0.090  a=3: 0.844/0.114/0.042  a=4: 0.936/0.047/0.017
+
+== Rung 4. Logarithm and cross-entropy ==
+ln 1 = 0.000, ln 0.5 = -0.693, ln 0.2 = -1.609, ln 0.1 = -2.303
+rule ln(a x b) = ln a + ln b:  ln(0.5 x 0.2) = -2.303,  ln 0.5 + ln 0.2 = -2.303
+loss if the right token is token 1, 2, 3 of softmax(2, 1, 0): 0.408, 1.408, 2.408
+three positions with p(right) = [0.665, 0.5, 0.1]: losses [0.408, 0.693, 2.303], mean 1.135; product of the three p = 0.03325, -ln(product) = 3.404
+a model that knows nothing, 129,280 tokens of V3: -ln(1/129280) = 11.77
+perplexity: e^1.135 = 3.11; e^0.408 = 1.503
+
+== Rung 5. Slope and one training step ==
+f(w) = (w - 3)^2 at w = 5: f = 4, measured slope (f(5.01) - f(5)) / 0.01 = 4.01, rule 2 (w - 3) = 4
+one step with learning rate 0.1: w = 5 - 0.1 x 4 = 4.6, f = 2.56
+second step: slope 3.2, w = 4.28, f = 1.6384
+   measured slope of x^2 at 3 (rule 2x = 6): 6.001
+   measured slope of e^x at 1 (rule e^x = 2.718): 2.720
+   measured slope of ln x at 2 (rule 1/x = 0.5): 0.500
+   measured slope of chain: ln(x^2) at 3 (rule (1/9) x 6 = 0.667): 0.667
+slope of the loss -ln p_1 for scores (2, 1, 0), measured: [-0.335, 0.245, 0.09];  rule p - target: [-0.335, 0.245, 0.09]
+one step with learning rate 1: scores [2.335, 0.755, -0.09], p_1 = 0.772, loss 0.408 -> 0.258
+cosine schedule of V3: start 2.20e-04, quarter 1.910e-04, middle 1.210e-04, end 2.20e-05
+
+== Rung 6. Attention ==
+dot products [4, 2, 0], divided by sqrt(4) = 2: [2.0, 1.0, 0.0], weights [0.665, 0.245, 0.09], output [0.755, 0.335]
+pairs: P(4) = 10, P(8) = 36, P(131,072) = 8,590,000,128, P(262,144) / P(131,072) = 4.000
+V3, per pair and layer: MQA mode 128 x (576 + 512) = 139,264; MHA mode 128 x (192 + 128) = 40,960
+decode at L = 131,072: 2 x 61 x 139,264 x 131,072 = 2,226.9 GFLOP
+
+== Rung 7. Low rank ==
+column (1, 2, 3) times row (1, 0, 2) = [[1, 0, 2], [2, 0, 4], [3, 0, 6]]: 9 numbers from 6
+on x = (1, 1, 1): the row gives 3, the column gives [3, 6, 9]; the full matrix gives [3, 6, 9]
+V3 keys: direct 16,384 x 7,168 = 117,440,512; down 512 x 7,168 = 3,670,016 plus up 16,384 x 512 = 8,388,608 = 12,058,624; ratio 9.74
+6 x 6 toy grid: 36 numbers; two strips of rank r hold 12 r numbers: {1: (36, 12), 2: (36, 24), 3: (36, 36)}
+bytes for each token: MLA (512 + 64) x 61 x 2 = 70,272; full keys and values 128 x (192 + 128) x 61 x 2 = 4,997,120 (71.11 times); DeepSeek 67B 2 x 95 x 8 x 128 x 2 = 389,120
+tiny cache: 2 x 2 x 1 x 4 x 2 = 32 bytes; V3 at 131,072 tokens: 9.21 GB; at 1,048,576: 73.69 GB
+absorption: q = [1, 2], W = [[1, 0, 2], [0, 1, 1]], c = [3, 1, 2]:  q . (W c) = 13;  W^T q = [1, 2, 4], (W^T q) . c = 13
+
+== Rung 8. The gate ==
+affinities [0.9, 0.2, 0.6, 0.1, 0.55, 0.3], keep the top 2 (experts [1, 3]): gates [0.6, 0, 0.4, 0, 0, 0]; output 1.0 + 0.5 + 0.6 x 2.0 + 0.4 x (-1.0) = 2.3
+Part 2 example, K = 4: sum 2.35, gates [0.383, 0.255, 0.234, 0.128]
+V3: 0.0312 of the routed experts run for a token (8 of 256); the released gates add up to 2.5
+loads [5, 3, 2, 2], mean 3: new biases [-0.001, 0.0, 0.001, 0.001]; MaxVio = (5 - 3) / 3 = 0.667
+close call: 0.604 - 0.003 = 0.601 against 0.600 + 0.003 = 0.603;  clear call: 0.617 against 0.603
+Part 2 saved result:  collapsed (picks 0,0,0,3): f = [3.0, 0.0, 0.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.664
+Part 2 saved result:  balanced  (picks 0,1,2,3): f = [1.0, 1.0, 1.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.000
+with the rounded P of Part 2: collapsed 3 x 0.48 + 1 x 0.223 = 1.663 (1.664 before rounding); balanced 0.999 (1.000 before rounding)
+
+== Rung 9. The multi-token prediction loss ==
+main loss -ln 0.5 = 0.693; MTP loss -ln 0.25 = 1.386
+lambda 0.3: 0.693 + 0.3 x 1.386 = 1.109;  lambda 0.1: 0.832
+
+== Rung 10. Rounding to 8 and 4 bits ==
+a grid with step 0.25: 1.1 -> 1.0, error 0.10; 1.9 -> 2.0, error 0.10; the error is never more than half a step, 0.125
+FP8 E4M3: 253 different values, largest 448, smallest above zero 0.00195312
+between 1 and 2: 1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 2
+   1.1 -> 1.125;  0.3 -> 0.3125;  300 -> 288;  0.0001 -> 0
+group [0.5, -1.2, 2.0, 0.01]: scale 448 / 2 = 224;  0.01 x scale = 2.24 -> stored 2.25 -> back 0.010045  (error 0.4%)
+group [0.5, -1.2, 1000.0, 0.01]: scale 448 / 1000 = 0.448;  0.01 x scale = 0.00448 -> stored 0.00390625 -> back 0.008719  (error 12.8%)
+FP4 E2M1: 16 bit patterns, 15 different values: [0, 0.5, 1, 1.5, 2, 3, 4, 6] and their negatives (zero has two patterns)
+group [0.9, -0.2, 2.6, 0.05] with the shared scale 0.5: divided [1.8, -0.4, 5.2, 0.1] -> stored [2, -0.5, 6, 0] -> back [1.0, -0.25, 3.0, 0.0]; errors [0.1, 0.05, 0.4, 0.05]
+MXFP4: 4 bits + 8 / 32 = 4.25 bits for each value. V4-Flash routed experts: 277,025,390,592 values x 4.25 / 8 = 147.2 GB; 284B in BF16 = 568 GB
+checked against results/part3_fp8_stdout.txt: the FP8 casts and both groups agree
+
+== Rung 11. Top-k selection in sparse attention ==
+index scores {'A': 6, 'B': 2, 'C': 3}; top 2: ['A', 'C']
+toy, L = 8, k = 2: dense 36 pairs, sparse 1 + 2 x 7 = 15 pairs
+V3.2, L = 131,072, k = 2,048: main attention 2,098,176 + 129,024 x 2,048 = 266,339,328 pairs against 8,590,000,128 dense: 32.3 times fewer
+indexer, per pair and layer: 64 x 128 = 8,192 multiply-adds; 139,264 / 8,192 = 17 times fewer than the main attention
+decode at 131,072: indexer 2 x 61 x 8,192 x 131,072 = 131.0 GFLOP, main 2 x 61 x 139,264 x 2,048 = 34.8 GFLOP, total 165.8; dense 2,226.9; 13.4 times less
+break-even: 40,960 t = 8,192 t + 139,264 x 2,048  ->  t = 285,212,672 / 32,768 = 8,704
+NSA: 65,536 / 16 + 16 x 64 + 512 = 5,632 tokens read;  V4-Flash: 21 x (584 + 68) / 4 + 20 x 584 / 128 = 3,423 + 91.25 = 3,514.25 bytes for each token
+toy compressed layer: an entry of 100 bytes for every 4 tokens costs 25 bytes for each token
+checked against results/part5_cost_stdout.txt: 2,226.9, 165.8 and 8,704 agree
+
+== Rung 12. The policy gradient ==
+p = [0.665, 0.245, 0.09], rewards [0, 1, 0]: expected reward J = 0.245
+slope of J for each score, rule p_j (r_j - J): [-0.163, 0.185, -0.022]; measured: [-0.163, 0.185, -0.022]; sum -0.000
+one step up with learning rate 1: scores [1.837, 1.185, -0.022], p = [0.596, 0.311, 0.093], J = 0.311
+slope of ln p(answer 2) for each score, rule 1[j = 2] - p_j: [-0.665, 0.755, -0.09]
+a baseline changes nothing on average: sum over answers of p x slope of ln p = [0.0, 0.0, 0.0]
+with the baseline b = J = 0.245: the same slope [-0.163, 0.185, -0.022]
+an answer of two tokens with p = 0.5 and 0.2: p(answer) = 0.1, ln p(answer) = -0.693 + -1.609 = -2.303
+
+== Rung 13. The advantage ==
+rewards [2, 1, 1, 0]: mean 1.000, mean squared distance 0.5000, std 0.7071, advantages ['+1.414', '+0.000', '+0.000', '-1.414'], sum 0.000
+rewards [1, 0, 0, 1]: mean 0.500, mean squared distance 0.2500, std 0.5000, advantages ['+1.000', '-1.000', '-1.000', '+1.000'], sum 0.000
+rewards [1, 0, 0, 0]: mean 0.250, mean squared distance 0.1875, std 0.4330, advantages ['+1.732', '-0.577', '-0.577', '-0.577'], sum 0.000
+rewards [1, 1, 1, 0]: mean 0.750, mean squared distance 0.1875, std 0.4330, advantages ['+0.577', '+0.577', '+0.577', '-1.732'], sum 0.000
+rewards [1, 1, 1, 1]: mean 1.000, mean squared distance 0.0000, std 0.0000, advantages ['+0.000', '+0.000', '+0.000', '+0.000'], sum 0.000
+rewards [20, 10, 10, 0]: mean 10.000, mean squared distance 50.0000, std 7.0711, advantages ['+1.414', '+0.000', '+0.000', '-1.414'], sum 0.000
+rewards [2, 2, 1, 0]: mean 1.250, mean squared distance 0.6875, std 0.8292, advantages ['+0.905', '+0.905', '-0.302', '-1.508'], sum 0.000
+rewards [2, 0, 0, 0]: mean 0.500, mean squared distance 0.7500, std 0.8660, advantages ['+1.732', '-0.577', '-0.577', '-0.577'], sum 0.000
+rewards [2, 2, 2, 0]: mean 1.500, mean squared distance 0.7500, std 0.8660, advantages ['+0.577', '+0.577', '+0.577', '-1.732'], sum 0.000
+rewards [2, 1, 0, 0]: mean 0.750, mean squared distance 0.6875, std 0.8292, advantages ['+1.508', '+0.302', '-0.905', '-0.905'], sum 0.000
+group mean as the baseline, G = 4, all 81 groups weighted by their probability: average push [-0.122, 0.139, -0.017], exact [-0.163, 0.185, -0.022], factor 0.7500 = (G - 1) / G; for G = 16: 0.9375
+split for answer 1 of 2, 1, 1, 0: 3/4 x 2 - 1/4 x (1 + 1 + 0) = 1.0
+
+== Rung 14. Ratio, clip and KL ==
+ratio 0.33 / 0.30 = 1.10;  from logs: e^(ln 0.33 - ln 0.30) = 1.10
+ratio   A=+1.414   A=-1.414     (epsilon 0.2)
+ 0.50     +0.707     -1.131
+ 0.80     +1.131     -1.131
+ 1.00     +1.414     -1.414
+ 1.10     +1.556     -1.556
+ 1.20     +1.697     -1.697
+ 1.50     +1.697     -2.121
+ 2.00     +1.697     -2.828
+k3 for pi_theta 0.5, pi_ref 0.4: x = 0.8, 0.8 - ln 0.8 - 1 = 0.8 + 0.223 - 1 = 0.0231;  for 0.5 and 0.5: 0.0000
+exact KL of p = [0.7, 0.2, 0.1] from q = [0.5, 0.3, 0.2]: 0.2355 -0.0811 -0.0693 = 0.0851
+k3 of item 1 by hand: x = 0.5 / 0.7 = 0.7143, 0.7143 + 0.3365 - 1 = 0.0508;  ln 2 = 0.693, below 2 - 1
+k3 of each token: [0.051, 0.095, 0.307]; weighted by p: 0.085 (the exact KL again)
+one token, ratio 1.1, A = +1.414, beta 0.04: 1.556 - 0.04 x 0.0231 = 1.555
+group of four, advantages +1.414, 0, 0, -1.414: answer 1, ratios 1.1 and 1.5: (1.556 + 1.697) / 2 = 1.626; answers 2 and 3: 0; answer 4, ratio 0.5: -1.131; mean of the four 0.124
+with the KL value 0.023 on every token and beta 0.04: 0.124 - 0.0009 = 0.123
+whole-answer form: ratio 1.1 x 1.5 = 1.65, clipped product 1.697 against 1.626 for the token form
+slope for the first score, model (0.9, 0.1), reference (0.1, 0.9): exact KL 0.3955, k3 on samples 0.8000, rho x k3 0.3955
+epsilon 10 (R1, Nature version): the clip range is -9 to 11
+checked against results/part4_grpo_stdout.txt: the advantages, the clip table and k3 agree
+
+== Rung 15. Pass@K and majority voting ==
+Pass@4 with p = 0.3: 1 - 0.7^4 = 1 - 0.2401 = 0.7599
+p = 0.6: Pass@3 = 0.936;  Maj@3 with two possible answers = 0.6^3 + 3 x 0.6^2 x 0.4 = 0.216 + 0.432 = 0.648
+p = 0.4: Pass@3 = 0.784;  Maj@3 with two possible answers = 0.4^3 + 3 x 0.4^2 x 0.6 = 0.064 + 0.288 = 0.352
+
+== Other equations of the section ==
+compute estimate C = 6 N D = 6 x 37e9 x 14.8e12 = 3.29e+24 FLOPs;  toy: 6 x 10 x 100 = 6000
+pipeline bubble (PP - 1)(F + B): PP = 4, F = 1, B = 2 -> 9
+proof score reward 1 - |s' - s|: predicted 0.5, true 1 -> 0.5
+Engram gate of the released V4.1-Flash code, z = 4: sigmoid(sqrt(4)) = 0.881
+whole-prompt break-even of rung 11: L = 16,315
+Engram gate of Part 6, a sigmoid of a scaled dot product: sigmoid(2 / sqrt(4)) = 0.731
+
+saved results/part10_check.json

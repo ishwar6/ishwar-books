@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three'
 import type { SceneControls, Stage } from '../stage'
 
-/** `once`: play to the end and rest there. */
-export interface OptimOptions<S> { labels: HTMLElement; still: boolean; once?: boolean; onStatus(s: S): void }
+/** `once`: play to the end and rest there. `first`: the mode to begin with. */
+export interface OptimOptions<S> { labels: HTMLElement; still: boolean; once?: boolean; first?: string; onStatus(s: S): void }
 export interface OptimControls extends SceneControls { again(): void; choose(mode: string): void }
 
 export const tint = (stage: Stage) => ({ ...stage.palette, amber: new Color(stage.palette.light ? '#c96a00' : '#ffb84d'), pink: new Color(stage.palette.light ? '#b42370' : '#ff9ecf') })

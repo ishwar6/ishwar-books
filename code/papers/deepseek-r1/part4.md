@@ -20,6 +20,8 @@ Parts 2 and 3 built the machine: GRPO, two rule-based rewards and a one-paragrap
 >
 > **What it means:**
 >
+> Pass@1 is the chance that one sampled answer is right. The next section shows how the paper counts it.
+>
 > The first number is the starting point. At the start of RL, DeepSeek-V3-Base with the template of Table 1 already solves 15.6% of the AIME problems. AIME 2024 has 30 problems, so that is between 4 and 5 problems ([Part 1](part-1-the-big-idea.md) introduced the benchmarks). The base model is not empty. It has read a great deal of mathematics during pre-training.
 >
 > The second number is the end point: 71.0%, about 21 of the 30 problems. Between the two points there is only RL. Nobody showed the model a worked solution. The only signal was a 1 or a 0 for each final answer, plus the format check.
@@ -52,6 +54,8 @@ A tiny example with two questions and $$k = 4$$ answers each makes the two numbe
 | mean | | | | 0.50 | | 1/2 = 0.50 |
 
 Question B shows that a vote can also lose. The model found the right answer once, but its wrong answers agreed with each other, and the wrong value won. A vote helps when the right answer is the most common one, even if it is not the majority of all answers.
+
+{{FIG:sk4_vote|In short: question B has the right answer 5, and the four sampled answers are 5, 7, 9 and 7. Pass@1 is 1/4 = 0.25. The vote picks 7, the most common answer, and it is wrong.}}
 
 > [!IMPORTANT] What our run can show, and what it cannot
 > We cannot run R1-Zero. It is a 671-billion-parameter model, and its training run is not public. We run the released **DeepSeek-R1-Distill-Qwen-1.5B**, a small model fine-tuned on R1's answers ([Part 6](part-6-distillation.md)). Next to it we run its base model **Qwen2.5-Math-1.5B**, prompted with R1-Zero's template from Table 1. The base model is our picture of "step 0", and the distill our picture of a model that reasons at length.
@@ -191,7 +195,7 @@ The v1 paper does not explain the weak code scores of R1-Zero. We can only point
 >
 > **What it means:**
 >
-> The first sentence is the real claim of the paper. Every earlier recipe for a reasoning model started with supervised fine-tuning on worked solutions. R1-Zero skips that step. The reward only says "right" or "wrong" at the end.
+> The first sentence is the real claim of the paper. Section 2.1 says that previous work has "heavily relied on large amounts of supervised data": worked solutions for the model to copy. R1-Zero skips that step. The reward only says "right" or "wrong" at the end.
 >
 > The second sentence needs care. A vote of 64 answers costs 64 times the compute of one answer. It shows how much right knowledge the model holds. On most AIME problems its most common answer is right, even when a single sample is not. But it is not the same as being right in one try.
 >
@@ -206,7 +210,7 @@ The v1 paper does not explain the weak code scores of R1-Zero. We can only point
 >
 > **What it means:**
 >
-> The horizontal axis is RL steps; one step is one update of the model. Every few hundred steps the authors stop, sample 16 answers to each of the 30 AIME problems, and score them. The blue curve is pass@1, the mean over all 16 answers. The red curve is the vote over the same 16 answers (cons@16). The two dashed lines are o1-0912's scores from Table 2.
+> The horizontal axis is RL steps; one step is one update of the model. At many points along the run, the authors sample 16 answers to each of the 30 AIME problems and score them. The blue curve is pass@1, the mean over all 16 answers. The red curve is the vote over the same 16 answers (cons@16). The two dashed lines are o1-0912's scores from Table 2.
 >
 > Look at the legend. The red curve is a vote of 16, not 64. The 86.7% of Table 2 is a vote of 64. The red curve reaches about the same height at its last point, but the two numbers come from different votes.
 >
@@ -218,7 +222,15 @@ Why 16 answers per problem? With 30 problems, one answer per problem gives a ver
 AIME decoding noise on 30 fixed questions (each question p(1-p) <= 0.25): 1 sample per question, standard error at most 9.1 points; 16 independent samples per question, at most 2.3 points (an upper bound; it leaves out the noise of which 30 questions were chosen)
 ```
 
-A score that moves 9 points by chance cannot show a curve. The 30 questions are fixed, and the 16 answers to one question are independent draws from the model. Each question has some true rate of success $$p$$, and one draw has variance $$p(1-p)$$, which is never more than 0.25. So with 16 answers per question, the noise from sampling is at most 2.3 points, four times less than with one answer.
+A score that moves 9 points by chance cannot show a curve. The 30 questions are fixed, and the 16 answers to one question are independent draws from the model. Each question has some true rate of success $$p$$, and one draw has variance $$p(1-p)$$, which is never more than 0.25.
+
+The score is a mean over $$n$$ answers. The standard error of a mean is the square root of the variance divided by $$n$$. With one answer to each of 30 questions, $$n = 30$$. With 16 answers to each, $$n = 480$$:
+
+$$
+\sqrt{\frac{0.25}{30}} = 0.091 , \qquad \sqrt{\frac{0.25}{30 \times 16}} = 0.023 .
+$$
+
+So the noise from sampling falls from at most 9.1 points to at most 2.3 points. That is four times less, because $$\sqrt{16} = 4$$.
 
 This number covers only the dice rolls of decoding. It says nothing about a second kind of noise: a different set of 30 questions would give a different score. More answers per question do not reduce that noise.
 
@@ -366,6 +378,8 @@ The v1 paper describes these behaviours but does not count them. The later versi
 >
 > The word "wait" is a sharper story. It is almost never used for 4,000 steps, then rarely, then very often after step 8,000. Note that step 8,200 is also where the length limit doubled. The published curves cannot separate the two events.
 
+{{FIG:sk4_time|In short: the run of the later version on one line. Pass@1 starts at 15.6%. The word "wait" shows up between steps 4,000 and 7,000. At step 8,200 the length limit doubles from 32,768 to 65,536 tokens. The run ends at step 10,400 with 77.9%. The v1 curve stops near step 8,000, at 71.0%.}}
+
 Our run counts four phrases in every answer of both small models. Method 1 uses regular expressions; Method 2 splits the text into words and counts them with `collections.Counter`:
 
 ```python
@@ -486,7 +500,7 @@ $$
 
 **Step 5: check the four candidates.** The second factor gives $$x^2 = x + a$$, so $$a - x^2 = -x$$. Step 1 needs $$a - x^2 \ge 0$$, so $$x \le 0$$, and also $$x \ge 0$$. Only $$x = 0$$ is left, and then $$a = 0$$, which breaks $$a > 1$$. Both roots of the second factor are false.
 
-The first factor gives $$x = \frac{-1 \pm \sqrt{4a - 3}}{2}$$. The minus sign gives a negative $$x$$, which is false. The plus sign gives a positive $$x$$, because $$4a - 3 > 1$$ when $$a > 1$$.
+The first factor gives $$x = \frac{-1 \pm \sqrt{4a - 3}}{2}$$. The minus sign gives a negative $$x$$, which is false. The plus sign gives a positive $$x$$, because $$4a - 3 > 1$$ when $$a > 1$$. It also passes the second condition of Step 1: here $$x^2 = a - x - 1$$, so $$a - x^2 = x + 1$$, which is positive.
 
 **Step 6: the answer.** There is exactly one real solution, so the "sum" is that one root:
 
@@ -547,6 +561,8 @@ answer: the only real solution is x = (sqrt(4a - 3) - 1)/2, so the sum is (sqrt(
 ![Terminal output of r1_part4_aha_math.py: the quartic, its factors, the candidates and the one kept root](/img/papers/deepseek-r1/r1_part4_aha_math-run.png)
 
 Read the lines for $$a = 3$$. The quartic has four real roots: 2.3028, 1, -1.3028 and -2. NumPy says they add up to 0, exactly as Vieta says. Only 1 passes the first equation. The same happens for $$a = 7$$ (kept: 2) and $$a = 13$$ (kept: 3), as the formula says.
+
+{{FIG:sk4_roots|In short: for a = 3 the quartic has four roots, 2.3028, 1, -1.3028 and -2. They sum to 0. Only 1 passes the test in the first equation, so the sum of the real solutions is 1.}}
 
 The last SymPy line shows that the left side minus our answer is 0 for every $$a > 1$$. So the right answer is $$\frac{\sqrt{4a - 3} - 1}{2}$$, and "0" was the trap.
 

@@ -1,0 +1,310 @@
+{
+  "title": "DeepSeek",
+  "series": "DeepSeek, From the Ground Up",
+  "lead": "One lab, read from the inside: how its models are built, trained, taught to reason and served. Each part takes 15 to 25 minutes. Read them in order, or start at the maths if the equations stop you.",
+  "stages": [
+    {
+      "title": "The lab and its models",
+      "text": "What DeepSeek has released, how large each model is, and what you can really download and run.",
+      "parts": [
+        {
+          "slug": "deepseek-1-every-model-and-what-is-open",
+          "line": "The main line in seven steps, stored and active sizes, and what open means."
+        },
+        {
+          "slug": "deepseek-every-release-in-order",
+          "line": "Each release with its paper, and sizes counted from the config files."
+        },
+        {
+          "slug": "deepseek-open-code-data-and-api",
+          "line": "What was released, what stays in-house, and the API names and prices."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/inside-a-modern-language-model",
+          "text": "Inside a modern language model"
+        },
+        {
+          "to": "/writings/how-models-are-trained-today",
+          "text": "How models are trained today"
+        }
+      ]
+    },
+    {
+      "title": "Inside V3",
+      "text": "A model that stores 671 billion parameters and uses about 37 billion for each token.",
+      "parts": [
+        {
+          "slug": "deepseek-2-the-v3-architecture",
+          "line": "Why V3 runs 9 of 257 experts for each token, and how the gate picks them."
+        },
+        {
+          "slug": "deepseek-keeping-the-experts-busy",
+          "line": "A small bias that spreads the work, and why a token uses only 4 of 8 machines."
+        },
+        {
+          "slug": "deepseek-mla-multi-token-prediction-and-the-count",
+          "line": "70,272 bytes of memory for each token, two tokens ahead, and where 671B comes from."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/attention-2-mqa-gqa-mla",
+          "text": "MQA, GQA and MLA, built from scratch"
+        },
+        {
+          "to": "/writings/llm-inference-2-kv-cache",
+          "text": "The KV cache, down to the bytes"
+        }
+      ]
+    },
+    {
+      "title": "Training V3",
+      "text": "14.8 trillion tokens on 2,048 GPUs, and a bill you can work out by hand.",
+      "parts": [
+        {
+          "slug": "deepseek-3-training-v3",
+          "line": "Work out the $5.576M by hand, see what it leaves out, and follow the run."
+        },
+        {
+          "slug": "deepseek-dualpipe-and-the-training-cluster",
+          "line": "How 2,048 GPUs share one model, and the schedule that hides network time."
+        },
+        {
+          "slug": "deepseek-fp8-training",
+          "line": "Build a one-byte number from its bits, break it, and repair it as DeepSeek did."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/how-models-are-trained-today",
+          "text": "How models are trained today"
+        },
+        {
+          "to": "/writings/nvidia-gpus-every-architecture-and-product",
+          "text": "Every NVIDIA GPU, with prices"
+        }
+      ]
+    },
+    {
+      "title": "Learning to reason",
+      "text": "A model that is told only whether its final answer was right, and learns to think before it answers.",
+      "parts": [
+        {
+          "slug": "deepseek-4-r1-and-reasoning-by-rl",
+          "line": "How a score becomes learning: the policy gradient and the group baseline, by hand."
+        },
+        {
+          "slug": "deepseek-the-grpo-objective-r1-zero-and-r1",
+          "line": "The clip and the leash by hand, R1-Zero from 15.6% to 77.9%, and the four stages of R1."
+        },
+        {
+          "slug": "deepseek-distilling-r1-its-cost-and-what-came-after",
+          "line": "Why small models learn more by copying R1, what $294K counts, then V3.2, V4 and V4.1."
+        }
+      ],
+      "pages": [
+        {
+          "to": "/papers/deepseek-r1",
+          "title": "The DeepSeek-R1 paper, section by section",
+          "line": "Eight parts and a background page, with the paper's own pages beside the text."
+        },
+        {
+          "to": "/papers/deepseek-r1/demo",
+          "title": "Try the R1 demo",
+          "line": "One round of practice in 3D, the reward rules, and a real training run to step through."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/deepseek-r1/background-the-road-to-r1",
+          "text": "The road to R1"
+        },
+        {
+          "to": "/papers/deepseek-r1/part-2-grpo",
+          "text": "GRPO in the paper"
+        },
+        {
+          "to": "/writings/reinforcement-learning-history",
+          "text": "Reinforcement learning, from the start"
+        }
+      ]
+    },
+    {
+      "title": "Read less of the past",
+      "text": "Each new token used to read the whole conversation. Now a small scorer picks what deserves a look.",
+      "parts": [
+        {
+          "slug": "deepseek-5-sparse-attention-and-v3-2",
+          "line": "How a small indexer picks the 2,048 tokens that attention reads."
+        },
+        {
+          "slug": "deepseek-what-sparse-attention-saves",
+          "line": "What it saves in work and reads, what it does not, and how the indexer learns."
+        },
+        {
+          "slug": "deepseek-nsa-the-parent-of-sparse-attention",
+          "line": "The design before it, an indexer built on a laptop, and V3.2 today."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/attention-3-sliding-window-sparse",
+          "text": "Sliding-window and sparse attention"
+        }
+      ]
+    },
+    {
+      "title": "A million tokens",
+      "text": "The memory for each token of context fell from 389,120 bytes to 890. These parts show each step.",
+      "parts": [
+        {
+          "slug": "deepseek-6-v4-and-v4-1",
+          "line": "Why one token cost 389,120 bytes, and how V4's two attention layers cut it to 3,514."
+        },
+        {
+          "slug": "deepseek-one-cache-for-many-layers",
+          "line": "Only 4 of 40 layers store context: 890 bytes for each token, plus Engram."
+        },
+        {
+          "slug": "deepseek-mhc-and-four-bit-weights",
+          "line": "Four residual streams that stay stable, 4-bit experts, and the DSpark drafter."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/attention-4-linear-hybrid",
+          "text": "Linear attention and hybrid models"
+        },
+        {
+          "to": "/writings/llm-inference-4-speculative-decoding",
+          "text": "Speculative decoding"
+        }
+      ]
+    },
+    {
+      "title": "Run it yourself",
+      "text": "Can your machine run it? The answer first, then the sum behind it, the tools, and how DeepSeek does it.",
+      "parts": [
+        {
+          "slug": "deepseek-7-running-deepseek",
+          "line": "The memory each model needs, and the sum behind it worked by hand."
+        },
+        {
+          "slug": "deepseek-speed-and-home-tools",
+          "line": "The speed ceiling of one machine, and llama.cpp, KTransformers, Macs and Ollama."
+        },
+        {
+          "slug": "deepseek-gpu-recipes-and-open-libraries",
+          "line": "Which GPUs each model needs, the launch lines, and the open kernels under them."
+        },
+        {
+          "slug": "deepseek-serving-at-scale",
+          "line": "Separate machines for reading and writing, a cache on disk, and the 545% sum redone."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/llm-inference-7-beyond-one-gpu",
+          "text": "Beyond one GPU"
+        },
+        {
+          "to": "/writings/nvidia-gpus-every-architecture-and-product",
+          "text": "Every NVIDIA GPU, with prices"
+        }
+      ]
+    },
+    {
+      "title": "The side models",
+      "text": "Small models for code, proofs and pictures. Each one tested an idea, and several reached the main line.",
+      "parts": [
+        {
+          "slug": "deepseek-8-the-specialised-models",
+          "line": "How Coder and DeepSeekMath learned, and what GRPO did and did not add."
+        },
+        {
+          "slug": "deepseek-proofs-and-provers",
+          "line": "How Lean, a trained verifier and a reward model judge proofs and answers."
+        },
+        {
+          "slug": "deepseek-vision-and-ocr-models",
+          "line": "How an image becomes tokens, and how much text a picture of a page can hold."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/vit",
+          "text": "The Vision Transformer paper"
+        }
+      ]
+    },
+    {
+      "title": "DeepInfer, the engine",
+      "text": "The open code that DeepSeek serves its models with, next to the engines most people use.",
+      "parts": [
+        {
+          "slug": "deepseek-9-deepinfer",
+          "line": "The voting scheduler, 890 bytes of cache for each token, and copies of busy experts."
+        },
+        {
+          "slug": "deepseek-deepinfer-deeper-and-compared",
+          "line": "Which guesses to check, where the cache lives, and which engine to choose."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/llm-inference-3-vllm",
+          "text": "vLLM, the engine most people use"
+        },
+        {
+          "to": "/writings/llm-inference-5-sglang-vs-vllm",
+          "text": "SGLang and vLLM"
+        }
+      ]
+    },
+    {
+      "title": "New since September 2026",
+      "text": "Everything DeepSeek shipped in the last four months of 2026, checked against its own pages.",
+      "parts": [
+        {
+          "slug": "deepseek-late-2026-releases",
+          "line": "Each release from September to December, with dates, prices and what is open."
+        },
+        {
+          "slug": "deepseek-late-2026-kernels-chips-and-sandboxes",
+          "line": "The top-k kernel by hand, the Huawei ports, and the sandboxes that train agents."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "The maths, from zero",
+      "text": "Every equation of the section, each built from a sum you can do by hand. Read it first if equations stop you.",
+      "parts": [
+        {
+          "slug": "deepseek-10-the-maths-from-zero",
+          "line": "School arithmetic up to softmax, the logarithm, the loss and the slope."
+        },
+        {
+          "slug": "deepseek-the-maths-of-the-model",
+          "line": "Attention, low rank, the expert gate, rounding and top-k, each worked by hand."
+        },
+        {
+          "slug": "deepseek-the-maths-of-learning-to-reason",
+          "line": "From a reward to the full GRPO objective in four steps, then pass@k and voting."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/attention-1-self-attention",
+          "text": "Attention, from one head up"
+        },
+        {
+          "to": "/writings/classical-machine-learning",
+          "text": "Classical machine learning"
+        }
+      ]
+    }
+  ]
+}

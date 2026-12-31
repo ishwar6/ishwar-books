@@ -59,7 +59,7 @@ R1-Zero: 512 H800 x 198 h = 101,376 GPU hours (table: 101K)
 R1:      512 H800 x  80 h = 40,960 GPU hours (table: 41K)
 SFT data creation: 5,000 GPU hours (table: 5K)
 total as printed: 147,000 GPU hours x $2 = $294,000
-V3 base model (V3 report, Table 1): 2,788,000 GPU hours = $5,576,000
+V3, all of its training (V3 report, Table 1): 2,788,000 GPU hours = $5,576,000
 R1 on top of V3, as a share of the V3 figure: 5.3%  (our arithmetic)
 10% of V3 pre-training alone (2,664K GPU hours) = 266,400 GPU hours (our arithmetic; V3.2 does not say which base)
 

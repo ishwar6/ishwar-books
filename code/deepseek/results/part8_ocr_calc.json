@@ -21,6 +21,12 @@
    "tokens": 400
   }
  },
+ "places": {
+  "Tiny": 73,
+  "Small": 111,
+  "Base": 273,
+  "Large": 421
+ },
  "valid_a4": {
   "Base": 182,
   "Large": 283

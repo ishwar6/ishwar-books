@@ -9,3 +9,7 @@ src/generated/
 public/_content/
 __pycache__/
 *.pt
+.social-studio/
+social-studio/dist/
+# Private personal hub application and its local data; never publish with ishwarj.com.
+social-studio/

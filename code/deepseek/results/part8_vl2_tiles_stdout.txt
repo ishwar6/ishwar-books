@@ -5,5 +5,13 @@ phone photo 3024 x 4032    3x3         10          2,017
 screenshot 1920 x 1080     4x2          9          1,807
 A4 scan at 150 dpi         3x3         10          2,017
 panorama 3000 x 1000       4x2          9          1,807
+tall receipt 1000 x 3000   2x4          9          1,835
 
 Every tile is one 384 x 384 SigLIP pass: 729 outputs before the 2 x 2 squeeze, 196 after.
+
+Grid choice for 1920 x 1080: scale = min(grid width / 1920, grid height / 1080); kept pixels = resized width x height
+3x2: grid 1152 x 768, scale 0.600, image becomes 1152 x 648 = 746,496 pixels, padding 138,240
+4x2: grid 1536 x 768, scale 0.711, image becomes 1365 x 768 = 1,048,320 pixels, padding 131,328
+5x1: grid 1920 x 384, scale 0.356, image becomes 682 x 384 = 261,888 pixels, padding 475,392
+
+Shipped candidate list (processor_config.json of deepseek-ai/deepseek-vl2, read 2027-01-01): 23 grids, the same set.

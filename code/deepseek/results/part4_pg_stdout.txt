@@ -1,0 +1,24 @@
+== no baseline (b = 0.00) ==
+  sampled 56: reward 2, weight +2.00, push on (56, 54) = (+1.5000, -1.5000)
+  sampled 54: reward 1, weight +1.00, push on (56, 54) = (-0.2500, +0.2500)
+  sampled 54: reward 1, weight +1.00, push on (56, 54) = (-0.2500, +0.2500)
+  sampled 54: reward 1, weight +1.00, push on (56, 54) = (-0.2500, +0.2500)
+  average push = (+0.1875, -0.1875)
+== baseline = mean reward (b = 1.25) ==
+  sampled 56: reward 2, weight +0.75, push on (56, 54) = (+0.5625, -0.5625)
+  sampled 54: reward 1, weight -0.25, push on (56, 54) = (+0.0625, -0.0625)
+  sampled 54: reward 1, weight -0.25, push on (56, 54) = (+0.0625, -0.0625)
+  sampled 54: reward 1, weight -0.25, push on (56, 54) = (+0.0625, -0.0625)
+  average push = (+0.1875, -0.1875)
+PyTorch: minus the gradient of the loss = (+0.1875, -0.1875)
+one step of size 1: p(56) goes from 0.2500 to 0.3266
+== all 16 possible groups of four, weighted by their probability ==
+  exact gradient of the expected reward, score of 56: +0.187500
+  baseline = mean of the whole group:                 +0.140625  (3/4 of the exact value)
+  baseline = mean of the other three answers:         +0.187500
+== k3 with two tokens, model 0.9 / 0.1, reference 0.1 / 0.9 ==
+  gradient of the exact KL for the score: +0.3955
+  average gradient of k3 on sampled tokens: +0.8000
+== two holes in our toy checker ==
+  accuracy 1 + format 1   | truth 56 | <think>\boxed{56}</think><answer>54</answer>
+  accuracy 0 + format 1   | truth \frac{1}{2} | <think>half</think><answer>\boxed{\frac{1}{2}}</answer>

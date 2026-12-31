@@ -43,5 +43,14 @@
   "rows": 2,
   "tiles": 9,
   "tokens": 1807
+ },
+ {
+  "image": "tall receipt 1000 x 3000",
+  "W": 1000,
+  "H": 3000,
+  "cols": 2,
+  "rows": 4,
+  "tiles": 9,
+  "tokens": 1835
  }
 ]

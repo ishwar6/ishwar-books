@@ -29,7 +29,8 @@ def tokens(cols, rows):
 
 
 images = [('small square photo', 384, 384), ('phone photo 3024 x 4032', 3024, 4032),
-          ('screenshot 1920 x 1080', 1920, 1080), ('A4 scan at 150 dpi', 1240, 1754), ('panorama 3000 x 1000', 3000, 1000)]
+          ('screenshot 1920 x 1080', 1920, 1080), ('A4 scan at 150 dpi', 1240, 1754), ('panorama 3000 x 1000', 3000, 1000),
+          ('tall receipt 1000 x 3000', 1000, 3000)]
 log(f'{len(CANDS)} candidate grids (cols x rows with cols * rows <= 9)')
 log(f'{"image":26} {"grid":>7} {"tiles":>6} {"vision tokens":>14}')
 out = []
@@ -40,4 +41,16 @@ for name, W, H in images:
     out.append({'image': name, 'W': W, 'H': H, 'cols': cols, 'rows': rows, 'tiles': 1 + cols * rows, 'tokens': n})
     log(f'{name:26} {cols}x{rows:<5} {1 + cols * rows:6d} {n:14,d}')
 log('\nEvery tile is one 384 x 384 SigLIP pass: 729 outputs before the 2 x 2 squeeze, 196 after.')
+
+# The grid choice for the 1920 x 1080 screenshot, step by step, for three candidate grids.
+log('\nGrid choice for 1920 x 1080: scale = min(grid width / 1920, grid height / 1080); kept pixels = resized width x height')
+steps = []
+for cols, rows in [(3, 2), (4, 2), (5, 1)]:
+    cw, ch = cols * T, rows * T
+    s = min(cw / 1920, ch / 1080)
+    w, h = int(1920 * s), int(1080 * s)
+    steps.append({'cols': cols, 'rows': rows, 'scale': round(s, 4), 'w': w, 'h': h, 'kept': w * h, 'grid': cw * ch, 'waste': cw * ch - w * h})
+    log(f'{cols}x{rows}: grid {cw} x {ch}, scale {s:.3f}, image becomes {w} x {h} = {w * h:,} pixels, padding {cw * ch - w * h:,}')
+log('\nShipped candidate list (processor_config.json of deepseek-ai/deepseek-vl2, read 2027-01-01): 23 grids, the same set.')
 save('part8_vl2_tiles', out)
+save('part8_vl2_choice', steps)

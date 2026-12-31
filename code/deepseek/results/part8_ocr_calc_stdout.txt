@@ -29,3 +29,9 @@ OCR paper, page 12 (text and Table 4): bucket 1000-1100 -> 79.3% with 64 tokens,
 4000 text tokens: Tiny 62.5x, Small 40.0x, Base 15.6x, Large 10.0x
 5000 text tokens: Tiny 78.1x, Small 50.0x, Base 19.5x, Large 12.5x
 Under 10x needs at least 400 to 500 vision tokens, which is why the paper uses Gundam modes for newspapers.
+
+== 7. Places in the decoder's input: g rows of g tokens and 1 new-line token, then 1 separator (released code) ==
+Tiny   g =  8:  64 vision tokens,  73 places, page 10 is 13.63x smaller
+Small  g = 10: 100 vision tokens, 111 places, page 10 is 8.96x smaller
+Base   g = 16: 256 vision tokens, 273 places, page 10 is 3.64x smaller
+Large  g = 20: 400 vision tokens, 421 places, page 10 is 2.36x smaller

@@ -21,7 +21,7 @@
       "text": "The ideas inside the software that serves models today, and what each one buys.",
       "parts": [
         { "slug": "llm-inference-3-vllm", "line": "Memory in small blocks, batches that refill at every step, and prompts that are read only once." },
-        { "slug": "llm-inference-4-speculative-decoding", "line": "A small model guesses, the big one checks, and the text stays exactly the same." },
+        { "slug": "llm-inference-4-speculative-decoding", "line": "A small model guesses, the big one checks, and every token keeps the odds it had." },
         { "slug": "llm-inference-5-sglang-vs-vllm", "line": "A tree of shared beginnings, the order of requests, and how to choose between two engines." }
       ],
       "more": [

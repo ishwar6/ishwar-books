@@ -1,10 +1,10 @@
-/* Tab 6: how the models are scored (pass@1, pass@k and cons@k, ported from ../r1_part7_passk.py to r1Math.ts) and
+/* Tab 7: how the models are scored (pass@1, pass@k and cons@k, ported from ../r1_part7_passk.py to r1Math.ts) and
    the paper's results (Tables 2, 4, 5 and 6 from public/demos/deepseek-r1/paper.json, every number checked on its
    page by export_paper.py), with our own small distillation test of Part 6. */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip } from '../../components/DemoTip'
-import { useData, Busy, Err, Seg, Slider, HBars, LineChart, Keys, Lead, ReadMore, Step, fix, type Bar } from './ui'
+import { useData, Busy, Err, Seg, Slider, HBars, LineChart, Keys, Lead, Plain, ReadMore, Step, fix, type Bar } from './ui'
 import type { Paper } from './data'
 import { passAtK, consAtK } from './r1Math'
 import { P6, P7 } from './links'
@@ -31,6 +31,11 @@ export default function Results() {
   const { data: p, error } = useData<Paper>('paper.json')
   return (
     <div className="r1-demo-results">
+      <Plain tryIt={<>in step A, press <b>right but only 3 of 8</b>. Fewer than half of the answers are right, and the vote still picks the right one.</>}>
+        This page answers two questions. First: how do you score a model that gives a different answer each time you
+        ask? You ask many times, then either count the share of right answers or let the answers vote. Second: how good
+        did R1 and its small copies get? The paper's tables are here as bars you can switch between.
+      </Plain>
       <Lead>
         How are reasoning models scored, and what did R1 and its small students reach? Work the scores by hand first, then
         switch between the paper's tables.

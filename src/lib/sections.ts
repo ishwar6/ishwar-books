@@ -1,4 +1,5 @@
 import attention from '../data/attention.json'
+import deepseek from '../data/deepseek.json'
 import inference from '../data/inference.json'
 import { seriesOf } from './content'
 
@@ -6,9 +7,10 @@ interface Stage { title: string; text: string; parts: { slug: string; line: stri
 export interface Section { path: string; name: string; title: string; series: string; lead: string; stages: Stage[] }
 
 /** Subjects with a page of their own. To add an article: publish it with this `series` name, then put its slug in the data file. */
-export const sections: Record<'inference' | 'attention', Section> = {
+export const sections: Record<'inference' | 'attention' | 'deepseek', Section> = {
   inference: { path: '/inference', name: 'Inference', ...inference },
   attention: { path: '/attention', name: 'Attention', ...attention },
+  deepseek: { path: '/deepseek', name: 'DeepSeek', ...deepseek },
 }
 export const sectionOf = (series?: string) => Object.values(sections).find((s) => s.series === series)
 export const partsOf = (section: Section) => seriesOf(section.series)

@@ -32,9 +32,9 @@ export const demoGuides: Record<string, DemoGuide> = {
   'deepseek-r1': {
     category: 'Reinforcement learning',
     title: 'Watch a model learn to reason from a reward.',
-    summary: 'Score a group of answers with two simple rules, turn the scores into advantages, and follow GRPO through a real training run, step by step.',
+    summary: 'Start with the whole idea in one 3D picture, in plain words. Then score answers with two simple rules and follow GRPO through a real training run, step by step.',
     mode: 'Live maths + saved runs',
-    actions: ['Score answers with the rules', 'Work one GRPO step', 'Replay a real training run'],
+    actions: ['See one round of practice in 3D', 'Score answers with the rules', 'Replay a real training run'],
   },
   vllm: {
     category: 'LLM serving',

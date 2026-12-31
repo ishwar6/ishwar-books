@@ -1,0 +1,32 @@
+{
+ "v3": {
+  "repo": "unsloth/DeepSeek-R1-0528-GGUF",
+  "file_gb": 404.9,
+  "gb": {
+   "rest": 10.43,
+   "embed": 0.52,
+   "experts": 393.98
+  },
+  "bits": {
+   "rest": 5.15,
+   "embed": 4.5,
+   "experts": 4.82
+  },
+  "experts_read_gb": 12.31,
+  "read_gb": 22.74
+ },
+ "d70": {
+  "repo": "unsloth/DeepSeek-R1-Distill-Llama-70B-GGUF",
+  "file_gb": 42.5,
+  "gb": {
+   "rest": 41.92,
+   "embed": 0.59
+  },
+  "bits": {
+   "rest": 4.83,
+   "embed": 4.5
+  },
+  "experts_read_gb": 0.0,
+  "read_gb": 41.92
+ }
+}

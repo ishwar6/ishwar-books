@@ -106,7 +106,7 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 > Sampling several answers and averaging them measures something smoother: how often the model is right under temperature 0.6 and top-p 0.95. That number moves less when one token flips.
 
 > [!DEFINITION] Temperature and top-p
-> Two settings for sampling the next token. **Temperature** $$T$$ divides the model's scores (logits) before the softmax. $$T < 1$$ makes the likely tokens more likely, $$T = 1$$ keeps the model's own probabilities, and $$T \to 0$$ is greedy decoding. **Top-p** (nucleus sampling) keeps only the most likely tokens whose probabilities add up to $$p$$, and samples among them. With $$p = 0.95$$, the rare tail that holds the last 5% of the probability is never picked.
+> Two settings for sampling the next token. **Temperature** $$T$$ divides the model's scores (logits) before the softmax. $$T < 1$$ makes the likely tokens more likely, $$T = 1$$ keeps the model's own probabilities, and $$T \to 0$$ is greedy decoding. **Top-p** (nucleus sampling) keeps the smallest set of most likely tokens whose probabilities add up to at least $$p$$, and samples among them. That set is the **nucleus**. With $$p = 0.95$$, the rare tail that holds the last 5% of the probability is never picked.
 
 > [!PAPER] · §3 · page 12
 > [![The pass@1 formula and the next lines, with correctness of the i-th response and cons@64 highlighted](/img/papers/deepseek-r1/p7-pass1.png)](/img/papers/deepseek-r1/p7-pass1.png)
@@ -157,7 +157,9 @@ $$
 
 Read it for one question. $$n$$ is the number of samples we drew, $$c$$ how many of them are right, and $$k$$ the number of tries we allow. $$\binom{n}{k}$$, read "n choose k", is the number of ways to pick $$k$$ items from $$n$$. The fraction is the share of picks that hold only wrong answers. The score of a benchmark is the mean of this over all questions.
 
-A tiny example you can check by hand: $$n = 5$$ samples, $$c = 2$$ right, $$k = 2$$ tries. Call the right samples R1 and R2 and the wrong ones W1, W2, W3. There are $$\binom{5}{2} = 10$$ pairs. The pairs with no right sample are W1-W2, W1-W3 and W2-W3: $$\binom{3}{2} = 3$$ of them. So pass@2 is $$1 - 3/10 = 0.7$$. Seven of the ten pairs hold a right answer.
+A tiny example you can check by hand: $$n = 5$$ samples, $$c = 2$$ right, $$k = 2$$ tries. Call the right samples A and B and the wrong ones x, y and z. There are $$\binom{5}{2} = 10$$ pairs. The pairs with no right sample are x-y, x-z and y-z: $$\binom{3}{2} = 3$$ of them. So pass@2 is $$1 - 3/10 = 0.7$$. Seven of the ten pairs hold a right answer.
+
+{{FIG:sk7_pairs|In short: 5 answers, 2 of them right, give 10 possible pairs. Only 3 pairs hold no right answer, so 7 of 10 do, and pass@2 is 0.7.}}
 
 With $$k = 1$$ the formula becomes $$1 - \frac{n-c}{n} = \frac{c}{n}$$, the share of right samples. That is exactly the paper's pass@1. So the paper's formula is the $$k = 1$$ case of Chen et al.'s.
 
@@ -437,6 +439,8 @@ These are the tasks that reasoning RL trained on, with rewards a program can che
 
 The Codeforces rows show a second effect: a rating and a percentile measure the same skill on different scales. R1's rating is 2,029 and o1-1217's is 2,061, a gap of 32 points. Their percentiles are 96.3 and 96.6, a gap of only 0.3. V3's rating of 1,134 gives 58.7. Few human players have high ratings, so near the top a large step in rating moves the percentile only a little. Compare ratings when two strong models are close; the percentile hides their gap.
 
+{{FIG:sk7_v3r1|In short: DeepSeek-V3 and DeepSeek-R1 come from the same base model. R1 gains most on maths and contest code, a little on knowledge, and loses a few points on Chinese facts.}}
+
 ## Unsuccessful attempts {§4.2}
 
 > [!PAPER] · §4.2 · page 15
@@ -474,7 +478,7 @@ A PRM is an attractive idea. With an outcome reward, a long solution that goes w
 
 The second failed idea comes from game-playing programs. To see why it was tempting and why it failed, we need the background first.
 
-**Where it comes from.** In October 2015, DeepMind's AlphaGo beat the European Go champion by 5 games to 0, the first win of a program over a human professional. The paper appeared in 2016.
+**Where it comes from.** In October 2015, DeepMind's AlphaGo beat the European Go champion by 5 games to 0. It was the first win of a program over a human professional on a full board. The paper appeared in 2016.
 
 Go was the hard case of board games, because the number of possible games is far too large to search. AlphaGo combined two neural networks with a search method called Monte Carlo Tree Search (MCTS). A **policy network** suggests promising moves. A **value network** looks at a board and estimates who will win.
 
@@ -574,6 +578,8 @@ The count also shows the deeper trouble. In Go, every move is a real decision. I
 > The second problem is deeper. In Go, the value network learns from millions of finished games, and every game ends in a clear win or loss. A value model for text must look at half a solution and guess whether it will end right. Half a proof often looks fine until the last line. A weak value model sends the search the wrong way, the search produces poor training data, and the loop cannot lift itself.
 >
 > Compare this with what worked. GRPO ([Part 2](part-2-grpo.md)) needs no value model and no tree. It samples whole answers, checks only the final result, and compares answers within a group. The authors' verdict is that MCTS helps at answer time with a good value model, but not as a training loop.
+
+{{FIG:sk7_loop|In short: the loop the authors built. Search finds answers, the answers train the writer and the value model, and the value model guides the next search. A value model that cannot judge half a solution breaks the loop.}}
 
 ## Conclusion, limitations, and future work {§5}
 

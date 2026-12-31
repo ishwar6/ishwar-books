@@ -7,8 +7,10 @@ Every input number comes from the DeepSeek-V3 Technical Report (arXiv 2412.19437
   3. the two context-extension phases in tokens, against the V3.1 model card
   4. checks of the cost paragraph (GPU hours, days on 2,048 GPUs, dollars)
   5. the 6ND compute estimate and the implied speed per GPU
-  6. pipeline bubbles: the Table 2 formulas with toy numbers, and a toy GPipe / 1F1B simulation
+  6. pipeline bubbles: the Table 2 formulas with toy numbers, a toy GPipe / 1F1B simulation, and a toy schedule
+     that feeds micro-batches from both ends (plain chunks, no overlap, no split backward)
   7. a rough memory budget per GPU under the parallelism plan
+  8. FP8 E4M3 by hand: the value of a code, and four numbers rounded step by step (pure Python, no torch)
 Run: ~/.venvs/attn/bin/python part3_numbers.py  ->  results/part3_numbers_stdout.txt, results/part3_numbers.json
 """
 import math
@@ -42,7 +44,10 @@ def batch_at(tok):
 
 
 xs = [i * 0.05 * T for i in range(int(14.8 / 0.05) + 1)]
-OUT['lr'] = [[x / T, lr_at(x)] for x in xs]
+# the warm-up: 2,000 steps from 0; its length in tokens assumes the batch ramp is linear in tokens
+WARM = 469e9 / 4 * (math.exp(2000 * 4096 * 12288 / 469e9) - 1)
+OUT['lr'] = [[0.0, 0.0], [WARM / T, 2.2e-4]] + [[x / T, lr_at(x)] for x in xs if x > WARM]
+OUT['warmup_tokens'] = WARM
 OUT['batch'] = [[x / 1e9, batch_at(x)] for x in [i * 10e9 for i in range(0, 61)]]
 log('1. Learning rate (V3 p.22-23)')
 for t in [5, 10, 12.15, 14.3, 14.5, 14.7]:
@@ -75,6 +80,7 @@ log(f'   phase 1: 1,000 steps x 1,920 sequences x 32,768 tokens  = {p1 / 1e9:.1f
 log(f'   phase 2: 1,000 steps x   480 sequences x 131,072 tokens = {p2 / 1e9:.1f}B tokens')
 log(f'   V3.1 card: 32K phase 630B tokens = {630e9 / p1:.1f} x;  128K phase 209B tokens = {209e9 / p2:.2f} x')
 log(f'   YaRN attention factor sqrt(t) = 0.1 ln(40) + 1 = {0.1 * math.log(40) + 1:.4f}')
+log(f'   the released inference code (model.py) multiplies the attention scores by its square: {(0.1 * math.log(40) + 1) ** 2:.4f}')
 OUT['ctx'] = {'p1': p1, 'p2': p2}
 
 # ---------------- 4. cost checks ----------------
@@ -89,6 +95,25 @@ ctx_tok = p1 + p2
 log(f'   per trillion tokens: pre-training 180K hours; context extension {119e3 / (ctx_tok / T) / 1e3:,.0f}K hours '
     f'({119e3 / (ctx_tok / T) / 180e3:.1f} x more, longer sequences)')
 OUT['cost'] = {'days_pre': 2664e3 / G / 24, 'days_total': 2788e3 / G / 24}
+
+# 4b. the same numbers turned round: tokens per GPU hour, per GPU second, dollars per token
+tok_h = T / 180e3
+tok_s = tok_h / 3600
+full = 15360 * SEQ
+log('')
+log('4b. The rate, turned round (DERIVED from "180K GPU hours per trillion tokens")')
+log(f'   tokens per GPU hour: 1e12 / 180,000 = {tok_h:,.0f}')
+log(f'   tokens per GPU second: {tok_h:,.0f} / 3,600 = {tok_s:,.0f}')
+log(f'   whole cluster: 2,048 x {tok_s:,.2f} = {G * tok_s:,.0f} tokens per second, or {G * tok_s * 86400 / 1e9:.1f}B a day')
+log(f'   one full step of {full:,} tokens: {full / (G * tok_s):.1f} seconds')
+log(f'   at $2 per GPU hour: ${2 / (tok_h / 1e6):.2f} per million tokens, ${2 * 180e3:,.0f} per trillion tokens')
+log(f'   context extension: {ctx_tok / 1e9:.1f}B tokens in 119K GPU hours = {ctx_tok / 119e3:,.0f} tokens per GPU hour')
+log(f'   shares of the 2,788K GPU hours: pre-training {2664 / 2788:.1%}, context extension {119 / 2788:.1%}, '
+    f'post-training {5 / 2788:.1%}')
+log(f'   price check: 2,788,000 x $1 = ${2788e3 * 1 / 1e6:.3f}M;  x $2 = ${2788e3 * 2 / 1e6:.3f}M;  x $4 = ${2788e3 * 4 / 1e6:.3f}M')
+OUT['rate'] = {'tok_per_gpu_hour': tok_h, 'tok_per_gpu_second': tok_s, 'cluster_tok_per_second': G * tok_s,
+               'seconds_per_full_step': full / (G * tok_s), 'usd_per_million_tokens': 2 / (tok_h / 1e6),
+               'ctx_tok_per_gpu_hour': ctx_tok / 119e3}
 
 # ---------------- 5. 6ND ----------------
 N_ACT, D = 37e9, 14.8e12
@@ -169,6 +194,66 @@ log('   the difference between them is memory: at its peak, stage 0 holds activa
     f'{M} micro-batches in GPipe and {S} in 1F1B')
 OUT['sim'] = sims
 
+
+def simulate_two(S, MA, MB, F=1, B=2):
+    """A toy schedule fed from both ends. Two copies of the model share the S devices: copy A runs left to right
+    (its stage k is on device k), copy B runs right to left (its stage k is on device S-1-k). A device does one
+    chunk at a time. Rule: when a device is free it starts a ready forward chunk, else a ready backward chunk,
+    lowest micro-batch first. Plain chunks only: no overlap of F with B and no split backward, and it ignores
+    activation memory. With MB = 0 it is a one-direction pipeline."""
+    dev = {}
+    for c, M in (('A', MA), ('B', MB)):
+        for m in range(M):
+            for k in range(S):
+                dev[(c, 'F', m, k)] = dev[(c, 'B', m, k)] = k if c == 'A' else S - 1 - k
+
+    def dep(o):
+        c, kind, m, k = o
+        if kind == 'F':
+            return (c, 'F', m, k - 1) if k > 0 else None
+        return (c, 'B', m, k + 1) if k < S - 1 else (c, 'F', m, k)
+
+    end, free, busy, todo, t = {}, [0.0] * S, [[] for _ in range(S)], set(dev), 0.0
+    while todo:
+        for d in range(S):
+            if free[d] > t:
+                continue
+            ready = [o for o in todo if dev[o] == d and (dep(o) is None or end.get(dep(o), math.inf) <= t)]
+            if not ready:
+                continue
+            o = min(ready, key=lambda o: (o[1] != 'F', o[2], o[0]))
+            dur = F if o[1] == 'F' else B
+            end[o] = free[d] = t + dur
+            busy[d].append((o[0], o[1], o[2], t, t + dur))
+            todo.discard(o)
+        t = min(e for e in list(end.values()) + free if e > t) if todo else t
+    span = max(free)
+    return busy, span, [span - sum(e - s for *_, s, e in busy[d]) for d in range(S)]
+
+
+log('')
+log('6c. Toy schedule fed from BOTH ends (plain chunks: no overlap, no split backward), F = 1, B = 2')
+two = {}
+for S2, MA, MB in [(4, 8, 0), (4, 4, 4), (8, 10, 10), (16, 16, 16)]:
+    busy, span, idle = simulate_two(S2, MA, MB)
+    assert len(set(idle)) == 1
+    name = f'{S2} stages, {MA} + {MB} micro-batches'
+    half = (S2 // 2 - 1) * 3 if MB else (S2 - 1) * 3
+    log(f'   {name:<32} total time {span:g}, idle time per device {idle[0]:g} = {idle[0] / span:.0%} of the run '
+        f'({"(S/2-1)(F+B)" if MB else "(S-1)(F+B)"} = {half})')
+    if S2 == 4:
+        peaks = []
+        for d in range(S2):
+            c = top = 0
+            for _, x in sorted((o[4], 1 if o[1] == 'F' else -1) for o in busy[d]):
+                c += x
+                top = max(top, c)
+            peaks.append(top)
+        log(f'      most activations held at once on GPU 1 to 4: {", ".join(map(str, peaks))}')
+    two[f'{S2}_{MA}_{MB}'] = {'busy': busy, 'span': span, 'idle': idle[0]}
+log('   Table 2 formula for the full DualPipe with the same toy times, PP = 4: (4/2 - 1)(3 + 2 - 3) = 2')
+OUT['sim_two'] = two
+
 # ---------------- 7. memory per GPU ----------------
 d, inter, moe_inter, vocab = 7168, 18432, 2048, 129280
 mla = 187_107_328                              # MLA weights per layer (dossier 02, section 7, from the config)
@@ -199,4 +284,32 @@ log(f'   FP32 master weights + BF16 Adam moments (8 bytes per parameter): {noz /
 log(f'   total for the model state: {(wg + opt) / 1e9:.1f} GB of 80 GB; the rest is for activations and buffers')
 log(f'   the whole model state on ONE GPU would be {(NR + RT) * 14 / 1e12:.1f} TB')
 OUT['mem'] = {'nr_gpu': nr_gpu, 'rt_gpu': rt_gpu, 'wg_gb': wg / 1e9, 'opt_gb': opt / 1e9, 'noz_gb': noz / 1e9}
+# ---------------- 8. FP8 E4M3 by hand ----------------
+def e4m3(x):
+    """Round a positive number to the nearest FP8 E4M3 value (ties to even), with the steps written out."""
+    if x >= 2.0 ** -6:
+        e = math.floor(math.log2(x))
+        frac = x / 2.0 ** e                     # between 1 and 2
+        m = round((frac - 1) * 8)               # eighths above 1; Python rounds ties to even
+        if m == 8:
+            e, m = e + 1, 0
+        v = 2.0 ** e * (1 + m / 8)
+        return min(v, 448.0), f'2^{e} x (1 + {m}/8)' if v <= 448 else 'clamped to 448'
+    m = round(x / 2.0 ** -9)                    # below 2^-6: plain steps of 2^-9
+    return m * 2.0 ** -9, f'{m} x 2^-9'
+
+
+log('')
+log('8. FP8 E4M3 by hand: value = 2^(E-7) x (1 + M/8) for E = 1..15; below 2^-6 the steps are 2^-9')
+log(f'   largest: E = 15, M = 6: 2^8 x (1 + 6/8) = {2.0 ** 8 * 1.75:g}   smallest normal: 2^-6 = {2.0 ** -6:g}   '
+    f'smallest above zero: 2^-9 = {2.0 ** -9:g}')
+hand = {}
+for x in [300, 1.1, 2.24, 0.00448]:
+    v, how = e4m3(x)
+    log(f'   {x:>8g} -> {how} = {v:g}   (error {abs(v - x) / x:.1%})')
+    hand[str(x)] = v
+log(f'   0.01 with scale 224: 2.24 -> {hand["2.24"]:g} -> back {hand["2.24"] / 224:.6f} (error {abs(hand["2.24"] / 224 - 0.01) / 0.01:.1%})')
+log(f'   0.01 with scale 0.448: 0.00448 -> {hand["0.00448"]:g} -> back {hand["0.00448"] / 0.448:.7f} '
+    f'(error {abs(hand["0.00448"] / 0.448 - 0.01) / 0.01:.1%})')
+OUT['fp8_hand'] = hand
 save('part3_numbers', OUT)

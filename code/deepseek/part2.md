@@ -9,23 +9,33 @@ motif: blocks
 accent: "#4f8cff"
 ---
 
-You ask DeepSeek-V3 a question, and it starts to write. For every word of the answer, the model reads about 37 billion of its numbers. The other 634 billion sit still in memory and wait for a different word.
+You ask DeepSeek-V3 a question, and it starts to write. For every token of the answer, the model reads about **37 billion** of its numbers. The other 633 billion sit still in memory and wait for a different token.
 
-That one fact is the key to the whole design. A model with the knowledge of 671 billion parameters does the work of a model about 18 times smaller, for each token. The same design runs inside R1 and V3.1, and with one addition inside V3.2, all listed in [Part 1](deepseek-1-every-model-and-what-is-open.md). Part 2 takes it apart, piece by piece, and counts every parameter from the real `config.json`.
+That one fact is the key to the whole design. A model that stores 671 billion parameters uses, for each token, the parameters of a model about 18 times smaller. The same design runs inside R1 and V3.1, and with one addition inside V3.2, all listed in [Part 1](deepseek-1-every-model-and-what-is-open.md). This page and the two after it take the design apart, piece by piece, and count every parameter from the real `config.json`.
+
+{{SK:d2_map|The path of this page: the experts and the gate. The boxes below the line are the two pages that follow: blue for the next page, violet for the one after it.}}
 
 > [!TIP] The whole idea in one minute
-> DeepSeek-V3 is a stack of 61 transformer layers. In 58 of them, the usual feed-forward block becomes **256 small experts plus 1 shared expert**. A router sends each token to only **8** of the 256. A small **bias** per expert, nudged after every training step, keeps all experts equally busy without an extra loss term. Each token may use experts on at most **4 of the 8 machines** that hold them, to limit network traffic.
+> DeepSeek-V3 is a stack of 61 transformer layers. In 58 of them, the usual feed-forward block becomes **256 small experts plus 1 shared expert**. A router sends each token to only **8** of the 256. One small number for each expert, a **bias**, moves a little after every training step. It keeps all experts nearly equally busy, with almost no help from an extra loss term.
 >
-> Attention uses **MLA**: each token leaves only **576 numbers per layer** in memory. That is 70,272 bytes for all 61 layers, about 71 times less than plain multi-head attention with the same heads. A small extra layer learns to predict the token **after** the next one, and later serves as a fast drafter. Counted from the config: **671.03 billion** parameters in the main model, **37.55 billion** used per token.
+> Attention uses **MLA**: each token leaves only **576 numbers per layer** in memory. That is 70,272 bytes for all 61 layers, about 71 times less than plain multi-head attention with the same heads. Counted from the config: **671.03 billion** parameters in the main model, **37.55 billion** used per token.
 
 ## A map of the model
 
-The frame is the standard transformer block: attention, then a feed-forward network, each with an RMSNorm before it and a residual connection around it. [Inside a Modern Language Model](inside-a-modern-language-model.md) covers that frame, and [Attention, Part 1](attention-1-self-attention.md) builds attention from scratch.
+The frame is the standard transformer block: attention, then a feed-forward network. Each of the two has an RMSNorm before it and a residual connection around it. [Inside a Modern Language Model](inside-a-modern-language-model.md) covers that frame, and [Attention, Part 1](attention-1-self-attention.md) builds attention from scratch.
 
 > [!DEFINITION] FFN and SwiGLU
-> The feed-forward network takes one hidden state of width $$d$$ and expands it to a wider middle layer of width $$w$$. It applies a non-linear function, then shrinks the result back to $$d$$. Modern models use SwiGLU, a version with **three** weight matrices (gate, up, down), so one FFN holds $$3 \times d \times w$$ parameters.
+> The feed-forward network (FFN) takes one hidden state of width $$d$$ and expands it to a wider middle layer of width $$w$$. It applies a non-linear function, then shrinks the result back to $$d$$. Modern models use SwiGLU, a version with **three** weight matrices. The gate and up matrices map $$d$$ numbers to $$w$$, and the down matrix maps $$w$$ back to $$d$$. So each holds $$d \times w$$ numbers. The output is $$W_{\mathrm{down}}\big[\mathrm{SiLU}(W_{\mathrm{gate}}\,x) \odot (W_{\mathrm{up}}\,x)\big]$$, where $$\odot$$ multiplies two vectors entry by entry and $$\mathrm{SiLU}(z) = z \cdot \mathrm{Sigmoid}(z)$$.
 
-DeepSeek-V3 keeps this frame and changes what is inside it. The figure is the map for this whole page.
+Because the FFN returns on every page of this series, count its parameters once. Each of the three matrices holds $$d \times w$$ numbers:
+
+$$
+\text{parameters of one FFN} = 3 \times d \times w
+$$
+
+Here $$d$$ is the width of the hidden state and $$w$$ is the width of the middle layer. Take a toy FFN with $$d = 4$$ and $$w = 8$$: it holds $$3 \times 4 \times 8 = 96$$ parameters. A dense layer of DeepSeek-V3 has $$d = 7{,}168$$ and $$w = 18{,}432$$ (both from `config.json`), so it holds $$3 \times 7{,}168 \times 18{,}432 = 396{,}361{,}728$$ parameters.
+
+DeepSeek-V3 keeps the frame and changes what is inside it. The figure is the map for this whole page.
 
 {{FIG:block|The map of DeepSeek-V3 drawn from its config.json. Left: the whole model, from token ids to the next token, with 3 dense layers, 58 MoE layers and one multi-token prediction module. Right: one MoE layer. The two highlighted boxes, MLA and DeepSeekMoE, are the two big changes this part explains.}}
 
@@ -63,26 +73,35 @@ A dense model has a hard rule: every parameter works on every token. If you want
 
 But a token does not need all the knowledge at once. The word "mitochondria" needs biology. The token `}` in a Python file needs code. A model could keep many specialist sub-networks and run only the few that matter for each token.
 
+> [!DEFINITION] Expert and mixture of experts (MoE)
+> An **expert** is one small FFN among many in the same layer. A **mixture of experts** layer holds many experts, runs only a few of them for each token, and adds their outputs. The experts that did not run cost memory, but no arithmetic.
+
 > [!DEFINITION] Router (gate)
-> A small learned layer that gives each expert a score for the current token. In DeepSeek-V3 it is one vector per expert, called a **centroid**. The score of expert $$i$$ is the dot product of the token's hidden state with centroid $$i$$, passed through a sigmoid.
+> A small learned layer that gives each expert a score for the current token. In DeepSeek-V3 it is one vector per expert, called a **centroid**. The score of expert $$i$$ is the dot product of the token's hidden state with centroid $$i$$, squeezed into the range 0 to 1.
 
 The idea is old. Shazeer and colleagues trained a sparsely-gated MoE in 2017, and Google's GShard (Lepikhin et al., 2021) scaled it up. DeepSeek's change was about the **shape** of the experts, which the next section explains.
 
-First, look at what MoE buys in DeepSeek-V3's own numbers. A dense V3 layer has one SwiGLU FFN of width 18,432. An MoE layer has 257 experts of width 2,048. Per token, 9 of them run: 8 routed plus 1 shared. And $$9 \times 2{,}048 = 18{,}432$$.
+First, look at what MoE buys. Start with a toy layer. A dense FFN has a middle width of 4. Replace it with experts of width 2, and let each token use 2 of them. The work for one token is the same: a width of 4 in total.
+
+Now build 16 such experts. A token still does the work of width 4, but the layer stores a width of 32, eight times more.
+
+DeepSeek-V3 does the same with real sizes. A dense V3 layer has one SwiGLU FFN of width 18,432. An MoE layer has 257 experts of width 2,048. For each token, 9 of them run: 8 picked by the router plus 1 that always runs. And $$9 \times 2{,}048 = 18{,}432$$.
 
 $$
 \underbrace{3 \times 7{,}168 \times 18{,}432}_{\text{dense FFN}} = 396{,}361{,}728 = 9 \times \underbrace{3 \times 7{,}168 \times 2{,}048}_{\text{one expert}}
 $$
 
-Read it left to right: the dense FFN has $$3 \times d \times w$$ parameters with $$d = 7{,}168$$ and $$w = 18{,}432$$, which equals nine experts of width 2,048. So a token does **exactly the same arithmetic** in a dense layer and in an MoE layer. The MoE layer just holds 257 experts instead of the 9 a token uses.
+Read it left to right. The dense FFN has $$3 \times d \times w$$ parameters with $$d = 7{,}168$$ and $$w = 18{,}432$$. One expert has the same $$d$$ and $$w = 2{,}048$$, which gives 44,040,192 parameters. Nine experts give $$9 \times 44{,}040{,}192 = 396{,}361{,}728$$, the same as the dense FFN. So a token does **the same FFN arithmetic** in a dense layer and in an MoE layer. The MoE layer just stores 257 experts where a token uses 9.
+
+The router adds a little: 256 dot products of 7,168 numbers, which is 1,835,008 multiply-adds, under 0.5% of the layer.
 
 {{FIG:dense_vs_moe|A dense FFN and a DeepSeekMoE layer from DeepSeek-V3, drawn to the same budget. Both cost 396.36 million multiply-adds per token. The MoE layer stores 11.32 billion parameters, 28.6 times more, and each token uses 9 of its 257 experts (highlighted).}}
 
-That is the trade in one picture: same work per token, 28.6 times the parameters to learn with. The price is memory (all 257 experts must sit somewhere) and a new problem: someone has to decide which 9.
+That is the trade in one picture: same work per token, 28.6 times the parameters to learn with. The 28.6 is $$257 / 9$$. The price is memory, because all 257 experts must sit somewhere. There is also a new problem: someone has to decide which 9.
 
 ## DeepSeekMoE: many small experts, plus a shared one
 
-Earlier MoE designs such as GShard used a few big experts and sent each token to the best 2. DeepSeek's January 2024 paper argued that this is the wrong shape, and changed it in two steps.
+Earlier MoE designs used large experts and sent each token to the best 2. The DeepSeekMoE paper calls this conventional top-2 routing. DeepSeek's January 2024 paper argued that this is the wrong shape, and changed it in two steps.
 
 > [!PAPER] Dai et al. (2024), DeepSeekMoE · §3, Figure 2 · page 5
 > [![Figure 2 of the DeepSeekMoE paper: (a) conventional top-2 routing over N experts, (b) the same experts split into 2N smaller ones with top-4 routing, (c) one of them turned into an always-on shared expert with top-3 routing](/img/deepseek/papers/p2-moe-figure2.png)](/img/deepseek/papers/p2-moe-figure2.png)
@@ -108,7 +127,13 @@ Earlier MoE designs such as GShard used a few big experts and sent each token to
 >
 > The paragraph before this one gives the reason in the authors' words: with few experts, one expert "will intend to learn vastly different types of knowledge in its parameters". Smaller experts can each hold one narrow kind of knowledge, and the router combines them per token.
 
-The second reason is combinations. A token's "team" of experts is a set, and more experts give many more possible sets.
+The second reason is combinations. The experts of one token form a team, and more experts give many more possible teams. The count of teams is the binomial coefficient:
+
+$$
+\binom{n}{k} = \frac{n!}{k!\,(n-k)!}
+$$
+
+It counts the ways to choose $$k$$ things from $$n$$ when order does not matter. Here $$n$$ is the number of experts, $$k$$ is how many a token uses, and $$n!$$ means $$n \times (n-1) \times \dots \times 1$$. A case you can check by hand: 2 of 4 experts gives $$\tfrac{4 \times 3}{2 \times 1} = 6$$ teams: AB, AC, AD, BC, BD, CD.
 
 > [!PAPER] Dai et al. (2024), DeepSeekMoE · §3.1 · page 6
 > [![The combinatorial argument: top-2 of 16 experts gives 120 combinations; top-8 of 64 smaller experts gives 4,426,165,368](/img/deepseek/papers/p2-moe-combos.png)](/img/deepseek/papers/p2-moe-combos.png)
@@ -119,7 +144,9 @@ The second reason is combinations. A token's "team" of experts is a set, and mor
 >
 > $$\binom{n}{k}$$ counts the ways to choose $$k$$ things from $$n$$ when order does not matter. Choosing 2 of 16 gives 120 teams. Choosing 8 of 64 gives about 4.4 billion. Same budget, 37 million times more ways to mix knowledge for each token.
 >
-> DeepSeek-V3 goes much further: 8 of 256 routed experts. Our script prints the count: $$\binom{256}{8} = 409{,}663{,}695{,}276{,}000$$, about 410 trillion possible teams in every MoE layer.
+> DeepSeek-V3 goes much further: 8 of 256 routed experts. Our script prints the count: $$\binom{256}{8} = 409{,}663{,}695{,}276{,}000$$, about 410 trillion possible teams in every MoE layer. That count is for a free choice. In training, V3 let a token use experts on at most 4 of 8 machines; the next page explains why. That limit leaves 71,614,201,382,880 teams, about 72 trillion.
+
+{{SK:d2_split|In short: cut each of 16 experts into 4, and let a token use 8 where it used 2. The size and the work stay the same. The possible teams go from 120 to 4,426,165,368.}}
 
 ### Step 2: one expert that every token uses
 
@@ -141,7 +168,7 @@ If every expert is small and specialised, where does common knowledge go? Gramma
 
 ### The equations of one V3 MoE layer
 
-Here is the whole layer as DeepSeek-V3 computes it.
+Now the whole layer, as DeepSeek-V3 computes it. The idea in one sentence: score all 256 routed experts, keep the best 8, and add their weighted outputs to the shared expert's output. If you want each symbol below built from zero, [the maths page](deepseek-10-the-maths-from-zero.md) does that.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.1.2 · pages 8 and 9
 > [![The DeepSeekMoE equations in the V3 report: the output is the input plus the shared experts plus the gated routed experts; gates are normalised top-K sigmoid affinities](/img/deepseek/papers/p2-v3-moe-eqs.png)](/img/deepseek/papers/p2-v3-moe-eqs.png)
@@ -153,119 +180,90 @@ Here is the whole layer as DeepSeek-V3 computes it.
 >
 > Four lines, four jobs. Equation 15 scores every routed expert for this token. Equation 14 keeps the top $$K_r = 8$$ scores and sets the rest to zero. Equation 13 rescales the 8 kept scores so they add up to 1. Equation 12 runs the shared expert and the 8 chosen experts, weights each routed output by its gate, and adds everything to the input.
 >
-> V2 used softmax for the scores, which makes all 160 scores compete for a total of 1. Sigmoid gives each expert an independent score between 0 and 1. The report does not explain the switch. Our reading is that it fits the bias trick later on this page, because one expert's score no longer depends on all the others.
+> V2 used softmax for the scores, which makes all 160 scores compete for a total of 1. Sigmoid gives each expert an independent score between 0 and 1. The report does not explain the switch. Our reading is that it fits the bias rule of the next page, because one expert's score no longer depends on all the others.
 
-Written out, with the symbols in words:
+Take the four lines in the order the model runs them. **First, the score.**
+
+$$
+s_{i,t} = \mathrm{Sigmoid}(u_t^{\top} e_i), \qquad \mathrm{Sigmoid}(x) = \frac{1}{1 + e^{-x}}
+$$
+
+- $$u_t$$ is the hidden state of token $$t$$ as it enters the layer (7,168 numbers).
+- $$e_i$$ is the centroid of routed expert $$i$$, also 7,168 numbers. $$u_t^{\top} e_i$$ is their dot product: multiply the numbers in pairs and add.
+- The sigmoid squeezes any number into the range 0 to 1. $$s_{i,t}$$ is the **affinity**: how well token $$t$$ matches expert $$i$$.
+
+By hand: a dot product of 0 gives $$1/(1+1) = 0.5$$. A dot product of 2 gives $$1/(1 + e^{-2}) = 0.88$$, and $$-1$$ gives 0.27. A larger dot product always gives a larger affinity.
+
+**Second, keep the top 8 and rescale.**
+
+$$
+g'_{i,t} = \begin{cases} s_{i,t} & s_{i,t} \in \mathrm{Topk}(\{s_{j,t}\}, K_r) \\ 0 & \text{otherwise} \end{cases}, \qquad
+g_{i,t} = \frac{g'_{i,t}}{\sum_{j=1}^{N_r} g'_{j,t}}
+$$
+
+- $$\mathrm{Topk}(\cdot, K_r)$$ picks the $$K_r$$ experts with the largest scores, exactly $$K_r$$ of them even when two scores are equal. $$K_r = 8$$ is how many routed experts each token uses.
+- $$g'_{i,t}$$ is the score if expert $$i$$ is in that set, and 0 if it is not.
+- $$N_r = 256$$ is the number of routed experts. The sum runs over all of them, but only 8 terms are not zero.
+- $$g_{i,t}$$ is the **gate**: the kept score divided by the sum of the kept scores.
+
+**Third, mix.**
 
 $$
 h'_t = u_t + \sum_{i=1}^{N_s} \mathrm{FFN}^{(s)}_i(u_t) + \sum_{i=1}^{N_r} g_{i,t}\, \mathrm{FFN}^{(r)}_i(u_t)
 $$
 
-$$
-g_{i,t} = \frac{g'_{i,t}}{\sum_{j=1}^{N_r} g'_{j,t}}, \qquad
-g'_{i,t} = \begin{cases} s_{i,t} & s_{i,t} \in \mathrm{Topk}(\{s_{j,t}\}, K_r) \\ 0 & \text{otherwise} \end{cases}, \qquad
-s_{i,t} = \mathrm{Sigmoid}(u_t^{\top} e_i)
-$$
-
-- $$u_t$$ is the hidden state of token $$t$$ as it enters the layer (7,168 numbers), and $$h'_t$$ is what leaves it.
-- $$N_s = 1$$ shared expert and $$N_r = 256$$ routed experts; $$\mathrm{FFN}_i$$ is expert $$i$$, a small SwiGLU of width 2,048.
-- $$e_i$$ is the centroid of routed expert $$i$$, and $$s_{i,t}$$ is the **affinity**: how well token $$t$$ matches expert $$i$$.
-- $$K_r = 8$$ is how many routed experts each token uses; $$g_{i,t}$$ is the **gate**, the weight of expert $$i$$ in the sum.
+- $$h'_t$$ is what leaves the layer. The first term, $$u_t$$, is the residual connection: the input passes through unchanged. The paper writes one symbol $$u_t$$ everywhere. In the released code, the router and the experts read $$u_t$$ after an RMSNorm, and the residual term is $$u_t$$ before it.
+- $$N_s = 1$$ shared expert. $$\mathrm{FFN}^{(s)}_i$$ is that expert, a SwiGLU of width 2,048. It has no gate.
+- $$\mathrm{FFN}^{(r)}_i$$ is routed expert $$i$$. Its output is multiplied by its gate. A gate of 0 means the expert does not run at all.
 
 > [!DEFINITION] Affinity and gate
-> The **affinity** $$s_{i,t}$$ is the router's raw score of expert $$i$$ for token $$t$$. The **gate** $$g_{i,t}$$ is the weight actually used to mix that expert's output. It is zero for experts that were not picked, and the normalised affinity for the 8 that were.
+> The **affinity** $$s_{i,t}$$ is the router's raw score of expert $$i$$ for token $$t$$. The **gate** $$g_{i,t}$$ is the weight actually used to mix that expert's output. It is zero for experts that were not picked, and the rescaled affinity for the 8 that were.
 
-A tiny worked example. Suppose a token's four best affinities are 0.90, 0.60, 0.55 and 0.30, and $$K_r = 4$$. Their sum is 2.35, so the gates are $$0.90/2.35 = 0.383$$, then 0.255, 0.234 and 0.128. They add up to 1. The layer output is the input, plus the shared expert, plus 0.383 times the first expert's output, and so on.
+A worked example small enough to check. A toy layer has 6 routed experts and $$K_r = 4$$. For one token the affinities are 0.90, 0.60, 0.55, 0.30, 0.20 and 0.10. The top 4 are 0.90, 0.60, 0.55 and 0.30, and their sum is 2.35. So the gates are $$0.90/2.35 = 0.383$$, then 0.255, 0.234 and 0.128. They add up to 1.
 
-One detail is only in the code. The released model multiplies the normalised gates by `routed_scaling_factor = 2.5` from the config. So in practice the 8 gates of a token add up to 2.5, not 1. The paper hints at this when it says V3 "multiplies additional scaling factors at the width bottlenecks" (page 22).
+The other two experts get a gate of 0. The layer output is the input, plus the shared expert, plus 0.383 times the first expert's output, and so on.
 
-## Routing in V3: top-8 of 256, on at most 4 machines
+One detail is only in the code. The released model multiplies the 8 gates by `routed_scaling_factor = 2.5` from the config. So in practice the 8 gates of a token add up to 2.5, not 1. The V3 report says only that it "multiplies additional scaling factors at the width bottlenecks", as V2 did (page 22). The V2 paper names those places: the compressed latent vectors and "the intermediate hidden states of routed experts" (page 12).
 
-So far the router looks free to pick any 8 of 256 experts. In real training it is not, because of where the experts live.
+Now the real numbers. We sent one random token through a router of V3's shape with random weights (`part2_router.py`). Its 256 affinities lie between 0.23 and 0.78. The 8 gates lie between 0.29 and 0.33, and they add up to 2.5.
 
-> [!DEFINITION] Node, NVLink and InfiniBand
-> A **node** is one server, here with 8 GPUs. GPUs inside a node talk over **NVLink**, a fast direct link. GPUs in different nodes talk over **InfiniBand (IB)**, a network that is slower per GPU.
+{{SK:d2_gate|In short: 256 scores go in. The best 8 stay, are rescaled to add up to 1, and are multiplied by 2.5. The 8 gates of the token come out.}}
 
-During training, each layer's 256 experts are spread over 64 GPUs in 8 nodes, 4 experts per GPU. A token whose 8 experts sit on 8 different nodes sends its hidden state over the slow network 8 times.
 
-{{FIG:cluster|Where the 256 routed experts of one MoE layer lived during DeepSeek-V3's training: 8 nodes of 8 GPUs, 4 experts per GPU, 32 experts per node. The highlighted nodes are the 4 that the example token below was allowed to use.}}
 
-The V3 report gives the numbers that made this a problem.
+> [!TAKEAWAYS]
+> - DeepSeek-V3 has 61 layers: 3 with a dense FFN and 58 with DeepSeekMoE.
+> - An MoE layer gives each token **1 shared + 8 of 256 routed** experts. Since $$9 \times 2{,}048 = 18{,}432$$, a token does the same arithmetic as in a dense layer, with 28.6 times the parameters available.
+> - **Fine-grained experts** give many more possible teams: $$\binom{256}{8} \approx 4.1 \times 10^{14}$$. The **shared expert** holds common knowledge so routed experts can specialise.
+> - V3 scores experts with a **sigmoid**, rescales the 8 chosen gates to add up to 1, and multiplies them by 2.5 (`routed_scaling_factor`).
+> - The released code multiplies the gates by 2.5, so the 8 gates of a token add up to 2.5. The V3 report mentions scaling factors but not this value.
 
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §3.2.2 · page 13
-> [![The cross-node communication paragraph: NVLink offers 160 GB/s, about 3.2 times InfiniBand's 50 GB/s, so each token is dispatched to at most 4 nodes; each token can use an average of 3.2 experts per node](/img/deepseek/papers/p2-v3-ib.png)](/img/deepseek/papers/p2-v3-ib.png)
->
-> **What it says:** "NVLink offers a bandwidth of 160 GB/s, roughly 3.2 times that of IB (50 GB/s)." So "we limit each token to be dispatched to at most 4 nodes". A token first crosses IB once per target node, then fans out inside the node over NVLink.
->
-> **What it means:**
->
-> Picture a parcel service with slow trucks between cities and fast bikes inside each city. Sending one parcel per expert by truck is wasteful. It is better to send one truck to each city and let the bikes deliver to the right street.
->
-> That is exactly the design. The slow hop (IB) happens once per node, not once per expert. The fast hop (NVLink) handles the rest. Capping the number of nodes caps the slow traffic. The paragraph goes on, on page 14, with a nice consequence: with this scheme, V3 "can scale up this number to a maximum of 13 experts (4 nodes × 3.2 experts/node) while preserving the same communication cost".
+Next: a router that is free to choose will overload a few experts. [Keeping 256 experts busy](deepseek-2-the-v3-architecture.md#load-balancing-keeping-256-experts-busy) shows how one small number for each expert prevents that. It also shows why a token may use only 4 of the 8 machines.
 
-### How the 4 nodes are chosen
+## References
 
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.1.2 · page 10
-> [![The node-limited routing and no token-dropping paragraphs: each token is sent to at most M nodes, chosen by the sum of the highest K_r/M affinity scores on each node; V3 drops no tokens in training or inference](/img/deepseek/papers/p2-v3-node.png)](/img/deepseek/papers/p2-v3-node.png)
->
-> **What it says:** "each token will be sent to at most $$M$$ nodes, which are selected according to the sum of the highest $$K_r/M$$ affinity scores of the experts distributed on each node." And V3 "does not drop any tokens during training".
->
-> **What it means:**
->
-> The rule has two rounds, like choosing restaurants before dishes. First, give each node a score: the sum of its best $$K_r/M = 8/4 = 2$$ expert affinities. Keep the 4 best nodes. Second, pick the top 8 experts, but only from those 4 nodes.
->
-> Why the **sum of the top 2**, not the single best expert? Because the token will take about 2 experts from each kept node. A node with one star and nothing else is a worse trip than a node with two good experts. V2 used the single best score per device; V3 switched to the sum.
+- Dai et al. (2024), *DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models*. [arXiv:2401.06066](https://arxiv.org/abs/2401.06066)
+- DeepSeek-AI (2024), *DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model*. [arXiv:2405.04434](https://arxiv.org/abs/2405.04434)
+- DeepSeek-AI (2024), *DeepSeek-V3 Technical Report*. [arXiv:2412.19437](https://arxiv.org/abs/2412.19437)
+- Shazeer et al. (2017), *Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer*. [arXiv:1701.06538](https://arxiv.org/abs/1701.06538)
+- DeepSeek-V3 model card, config.json and weight notes: [huggingface.co/deepseek-ai/DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [README_WEIGHTS.md](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md)
+- DeepSeek-V3 reference inference code: [inference/model.py](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py)
+- Our script: `code/deepseek/part2_router.py`
 
-> [!DEFINITION] Token dropping
-> In many MoE systems, each expert has a fixed capacity per batch. When too many tokens pick the same expert, the extra tokens skip it ("are dropped") and pass through unchanged. DeepSeek-V3 says it never drops tokens, in training or in serving, because its balancing keeps loads even.
+<!--PAGE
+slug: deepseek-keeping-the-experts-busy
+title: "Keeping 256 Experts Busy, on at Most 4 Machines"
+description: "How DeepSeek-V3 keeps all 256 experts of a layer in use with one small bias for each, and why a token may use experts on only 4 of 8 machines."
+-->
 
-Here is the rule on a case small enough to check by hand. There are 12 experts on 4 nodes (3 per node), $$K = 4$$ and $$M = 2$$. So each node is scored by its best 2 experts.
+[The page before this one](deepseek-2-the-v3-architecture.md) built one MoE layer of DeepSeek-V3: 256 routed experts, 1 shared expert, and a router that sends each token to 8 of the 256. This page is about one risk of that design. A router that learns can send nearly every token to a few experts.
 
-{{FIG:hand_route|Node-limited routing by hand. Node scores are the sums of each node's 2 best affinities: 0.90 + 0.30 = 1.20, 0.60 + 0.55 = 1.15, 0.25 + 0.20 = 0.45 and 0.85 + 0.10 = 0.95. Nodes 0 and 1 win. The top 4 experts inside them are e0, e3, e4 and e2. Expert e9, the second-best overall, is lost because its node scores too low.}}
+In our simulation of an unbalanced router, the busiest expert got **678** tokens of a batch where its fair share was 128, and 6 experts got none. V3's remedy is one number for each expert, moved by 0.001 after every step. The last section adds a limit from the hardware: a token may use experts on at most 4 of the 8 machines.
 
-The interesting loss is e9. With an affinity of 0.85 it is the second-best expert for this token. But its node has only one good expert, so the node loses to nodes 0 and 1. The router takes e2 (0.30) instead. This is the price of the rule: a small loss in choice for a large saving in traffic. The router is trained under this rule from the start, so it learns to work within it.
+> [!TIP] The whole idea in one minute
+> Each routed expert has a **bias**. It is added to the expert's score when the router chooses the top 8, and to nothing else. After every training step, the bias of an expert goes down by 0.001 if the expert got more tokens than the average, and up by 0.001 if it got fewer. No gradient is involved in this rule, so it costs the model no learning effort. V3 keeps one very weak loss term beside it, as a safety net.
 
-### The router, from scratch, against the library
-
-Here is our NumPy version of the whole V3 router. Each line maps to an equation; the bias line is explained in the next section.
-
-```python
-def route_v3(u, centroids, bias, n_group, topk_group, top_k, scale):
-    """u: (T, d) token vectors; centroids: (E, d); bias: (E,). Returns expert ids (T, top_k) and gates (T, top_k)."""
-    s = 1 / (1 + np.exp(-(u @ centroids.T)))            # Eq. 15: affinity s_i,t = sigmoid(u_t . e_i), shape (T, E)
-    choice = s + bias                                    # Eq. 16: the bias is added for choosing only
-    T, E = s.shape
-    per = choice.reshape(T, n_group, E // n_group)       # experts grouped by node: (T, 8 nodes, 32 experts)
-    k_per_node = top_k // topk_group                     # K_r / M = 8 / 4 = 2
-    node_score = np.sort(per, axis=-1)[:, :, -k_per_node:].sum(-1)   # sum of the 2 best experts on each node
-    nodes = np.argsort(-node_score, axis=-1)[:, :topk_group]          # keep the 4 best nodes
-    allowed = np.zeros((T, n_group), bool)
-    np.put_along_axis(allowed, nodes, True, axis=1)
-    masked = np.where(np.repeat(allowed, E // n_group, axis=1), choice, -np.inf)
-    ids = np.argsort(-masked, axis=-1)[:, :top_k]       # Eq. 14/16: top-8 among the allowed experts
-    g = np.take_along_axis(s, ids, axis=1)               # gates come from s, NOT from s + b
-    g = g / g.sum(-1, keepdims=True)                     # Eq. 13: normalise the 8 gates to sum to 1
-    return ids, g * scale, dict(s=s, node_score=node_score, nodes=nodes)
-```
-
-The config names map one to one: `n_group = 8` is the number of nodes, `topk_group = 4` is $$M$$, `num_experts_per_tok = 8` is $$K_r$$ and `routed_scaling_factor = 2.5` is `scale`. The `topk_method` in V3's config is `noaux_tc`, the name for this bias-based, node-limited rule.
-
-We then built transformers' own `DeepseekV3TopkRouter` with V3's routing shape: hidden size 7,168, 256 experts, 8 groups, 4 kept, top-8. We gave it random weights and a random bias, and fed 4,096 random tokens through both. We did the same for V2's older rule with `DeepseekV2TopkRouter` on a tiny config. The output of `part2_router.py`:
-
-```text
-== 2. V3 router (256 experts, 8 nodes, 4 nodes kept, top-8, scale 2.5) vs transformers ==
-  4096 random tokens: same 8 experts for every token: True; largest gate difference: 5.3e-07
-  gates sum to 2.5000 (= 2.5, the routed_scaling_factor)
-  nodes touched per token: max 4, mean 3.97 (limit 4)
-  same tokens with no node limit: mean 5.30 nodes, 83% of tokens need more than 4
-
-== 3. V2 router on a tiny random config (16 experts, 4 devices, 2 devices kept, top-4) vs transformers ==
-  1000 random tokens: same 4 experts for every token: True; largest gate difference: 6.4e-07
-```
-
-Both routers pick the same experts for every token, and the gates agree to about one part in two million (float32 rounding). The last V3 line shows why the limit matters. With random weights and no limit, a token's 8 experts land on 5.3 nodes on average, and 83% of tokens would cross more than 4. A trained router is not random, so treat this as an illustration of the mechanism, not a measurement of V3.
-
-{{FIG:route_token|One random token through a V3-shaped router (random weights). Each row is a node of 32 experts; darker cells have higher affinity. Nodes 0, 3, 4 and 7 have the highest sums of their 2 best affinities and are kept. The 8 boxed cells are the chosen experts, and their gates add up to 2.5.}}
+A reminder of three symbols from the page before. $$s_{i,t}$$ is the **affinity**: the router's score of expert $$i$$ for token $$t$$, a number between 0 and 1. $$K_r = 8$$ is how many of the $$N_r = 256$$ routed experts a token uses. $$g_{i,t}$$ is the **gate**, the weight of expert $$i$$ in the output; it comes from the affinity of the chosen experts.
 
 ## Load balancing: keeping 256 experts busy
 
@@ -281,38 +279,17 @@ A learned router has a bad habit. Early in training, a few experts happen to be 
 > There are two separate harms. The first is about learning: unused experts are wasted parameters, so the model behaves like a much smaller one. The second is about speed: if one GPU holds the popular experts, every other GPU waits for it at every layer. One slow GPU sets the pace for 64.
 
 > [!DEFINITION] Expert load and routing collapse
-> An expert's **load** is how many tokens it receives in a batch. With 4,096 tokens and 8 picks each over 256 experts, the fair share is $$4{,}096 \times 8 / 256 = 128$$ tokens per expert. **Routing collapse** is the end state where a few experts take almost all tokens.
+> An expert's **load** is how many tokens it receives in a batch. **Routing collapse** is the end state where a few experts take almost all tokens.
 
-### The classic fix: an auxiliary loss
-
-The usual remedy adds a second term to the training loss that is small when the load is even. DeepSeek-V2 used this, and V3 keeps a very weak version, so it is worth understanding.
-
-Here is V3's version, the sequence-wise balance loss:
+The fair share is simple to compute. Every token makes $$K_r$$ picks, and the picks are spread over $$N_r$$ experts:
 
 $$
-\mathcal{L}_{\mathrm{Bal}} = \alpha \sum_{i=1}^{N_r} f_i P_i, \qquad
-f_i = \frac{N_r}{K_r T} \sum_{t=1}^{T} \mathbb{1}\big(\text{token } t \text{ picks expert } i\big), \qquad
-P_i = \frac{1}{T} \sum_{t=1}^{T} \frac{s_{i,t}}{\sum_{j} s_{j,t}}
+\overline{\mathrm{load}} = \frac{T \times K_r}{N_r}
 $$
 
-- $$T$$ is the number of tokens in one sequence; $$N_r$$ and $$K_r$$ are 256 and 8 as before.
-- $$f_i$$ is expert $$i$$'s **load**, scaled so that the fair share is exactly 1.0.
-- $$P_i$$ is expert $$i$$'s average **normalised affinity**: how much the router likes it, on average.
-- $$\alpha$$ is the balance factor, the strength of this term.
+Here $$T$$ is the number of tokens in the batch. A toy case: 10 tokens that each pick 2 of 4 experts make 20 picks, so the fair share is 5 tokens per expert. In our simulation below, a batch has 4,096 tokens, so the fair share is $$4{,}096 \times 8 / 256 = 128$$ tokens per expert.
 
-The trick is the product $$f_i P_i$$. The load $$f_i$$ is a count, so training cannot push on it directly. The affinity $$P_i$$ is smooth, so it can. An expert with a high load gets a large $$f_i$$, which makes its $$P_i$$ costly, so training lowers that expert's affinities. Over time it gets fewer tokens.
-
-A tiny worked example, from `part2_balance.py`: 4 experts, each token picks 1, 4 tokens with the same affinities in both cases.
-
-```text
-== Worked example of the balance loss: 4 experts, each token picks 1, 4 tokens ==
-  collapsed (picks 0,0,0,3): f = [3.0, 0.0, 0.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.664
-  balanced  (picks 0,1,2,3): f = [1.0, 1.0, 1.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.000
-```
-
-When expert 0 takes 3 of 4 tokens, its load is $$3 \times 4/4 = 3.0$$, and the sum is $$3.0 \times 0.48 + 1.0 \times 0.223 = 1.664$$. When every expert takes one token, every $$f_i$$ is 1 and the sum is just $$\sum P_i = 1.000$$. So the collapsed case costs 66% more, and training is pushed away from it.
-
-The paper sets the problem with this fix in one sentence.
+The usual remedy adds a second term to the training loss, an **auxiliary loss**, that is small when the load is even. DeepSeek-V2 used one. The V3 report sets out the problem with it in one sentence, and then replaces it.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.1.2 · page 9
 > [![The auxiliary-loss-free load balancing paragraph: an auxiliary loss that is too large impairs performance; V3 adds a bias term b_i to each affinity for top-K routing only, and moves it by gamma after each step depending on the expert's load](/img/deepseek/papers/p2-v3-auxfree.png)](/img/deepseek/papers/p2-v3-auxfree.png)
@@ -323,11 +300,13 @@ The paper sets the problem with this fix in one sentence.
 >
 > The auxiliary loss has a hidden cost. Its gradient flows into the router, and from there into the model. Part of the model's learning effort goes into "be balanced" instead of "predict the next token". Turn it up and balance improves, but quality drops. Turn it down and experts collapse.
 >
-> V3's idea is to take balance out of the loss altogether. Each expert gets one extra number, a bias, that is **not learned** by gradient descent. A plain rule moves it, like a thermostat. Too many tokens last step means a slightly lower bias; too few means a slightly higher one.
+> V3's idea is to take nearly all of the balancing out of the loss. Each expert gets one extra number, a bias, that is **not learned** by gradient descent. A plain rule moves it, like a thermostat. Too many tokens last step means a slightly lower bias; too few means a slightly higher one.
 >
-> The bias changes **which** experts are picked, never **how much** each picked expert counts. The gate still uses the original $$s_{i,t}$$. So the model's output for a given choice of experts is untouched by balancing.
+> The bias changes **which** experts are picked. It is never added to a gate: the gate still uses the original $$s_{i,t}$$. So the model's output for a given choice of experts is untouched by balancing. A gate can still change when the bias swaps another expert of the same token, because the 8 kept scores are rescaled together.
 
 ### The bias rule, written out
+
+The idea in one sentence: add a small number $$b_i$$ to each expert's score when choosing. After every step, move that number against the expert's load.
 
 $$
 g'_{i,t} = \begin{cases} s_{i,t} & s_{i,t} + b_i \in \mathrm{Topk}(\{s_{j,t} + b_j\}, K_r) \\ 0 & \text{otherwise} \end{cases}
@@ -336,14 +315,21 @@ b_i \leftarrow b_i - \gamma \cdot \mathrm{sign}\big(\mathrm{load}_i - \overline{
 $$
 
 - $$b_i$$ is expert $$i$$'s bias. It starts at 0 and is stored in the released weights as `e_score_correction_bias`.
-- $$\mathrm{load}_i$$ is the number of tokens expert $$i$$ got in the whole batch of this step; $$\overline{\mathrm{load}}$$ is the average over experts.
+- $$\mathrm{load}_i$$ is the number of tokens expert $$i$$ got in the whole batch of this step; $$\overline{\mathrm{load}}$$ is the fair share.
 - $$\gamma$$ is the **bias update speed**. $$\mathrm{sign}(x)$$ is $$+1$$ if $$x > 0$$, $$-1$$ if $$x < 0$$ and 0 if $$x = 0$$.
+- The arrow $$\leftarrow$$ means "replace the old value with the new one".
 
-The left half is the choosing rule: rank experts by $$s + b$$, but keep $$s$$ as the gate. The right half is the thermostat, written as one line. The paper describes it in words; the sign form is our compact way to write the same rule.
+The left half is the choosing rule: rank experts by $$s + b$$, but keep $$s$$ as the gate. The right half is the thermostat. The V3 report describes it in words. The sign form is Algorithm 1 of the paper that introduced the method (Wang et al., 2024, page 4). That paper calls the speed an update rate $$u$$.
 
-A tiny example with two experts, A and B. A token scores A at 0.62 and B at 0.60, so A wins. After a few steps in which A was overloaded, $$b_A = -0.003$$ and $$b_B = +0.003$$. Now the token sees $$0.617$$ for A and $$0.603$$ for B, so A still wins.
+{{SK:d2_loop|In short: route a batch, count the tokens of each expert, move each bias by 0.001 against its load, and repeat. No gradient is involved.}}
 
-A token that scored A at 0.604 and B at 0.600 would now go to B (0.601 against 0.603). Only close calls flip. Those are tokens for which both experts were almost equally good.
+A worked example of the right half, with $$\gamma = 0.001$$ and a fair share of 128. An expert that got 170 tokens is above 128, so its bias goes from 0 to $$-0.001$$. If it stays overloaded for 20 steps, its bias reaches $$-0.020$$. An expert that got 89 tokens moves the other way, to $$+0.001$$.
+
+Now the left half, with two experts, A and B. A token scores A at 0.62 and B at 0.60, so A wins. After some steps in which A was overloaded, $$b_A = -0.003$$ and $$b_B = +0.003$$. Now the token sees $$0.617$$ for A and $$0.603$$ for B, so A still wins.
+
+A second token scores A at 0.604 and B at 0.600. It now sees 0.601 for A against 0.603 for B, and goes to B. With biases this small, only close calls flip. Biases add up over many steps, though. Our simulation below ends with biases from −0.104 to +0.245, and a gap that wide can also flip a call that was not close. And if this token had stayed with A, its gate would still come from 0.604, not from 0.601.
+
+{{SK:d2_tip|In short: the bias is a small weight on the pan. It decides a close call and leaves a clear call alone.}}
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §4.2 · page 23
 > [![The training hyper-parameters: routed experts of each layer on 64 GPUs in 8 nodes; at most 4 nodes per token; bias update speed 0.001 for the first 14.3T tokens and 0.0 for the last 500B; balance loss alpha 0.0001](/img/deepseek/papers/p2-v3-gamma.png)](/img/deepseek/papers/p2-v3-gamma.png)
@@ -376,13 +362,13 @@ and the update, applied after each step exactly as the paper describes it, with 
             bias -= GAMMA * np.sign(load - load.mean())
 ```
 
-We measure imbalance with **MaxVio**, the measure used in the paper that introduced this method (Wang et al., 2024).
+We measure imbalance with **MaxVio** (maximal violation), the measure of Wang et al. (2024).
 
 $$
 \mathrm{MaxVio} = \frac{\max_i \mathrm{load}_i - \overline{\mathrm{load}}}{\overline{\mathrm{load}}}
 $$
 
-It says how far the busiest expert is above the fair share, as a fraction of the fair share. MaxVio = 0 is perfect balance; MaxVio = 1 means the busiest expert does twice its share of work, so its GPU takes twice as long.
+It says how far the busiest expert is above the fair share, as a fraction of the fair share. $$\max_i \mathrm{load}_i$$ is the load of the busiest expert. By hand: with a fair share of 10 and a busiest expert at 15, MaxVio is $$(15 - 10)/10 = 0.5$$. MaxVio = 0 is perfect balance. MaxVio = 1 means the busiest expert gets twice its share of tokens. The GPU that holds it has more work than the others, and the others wait for it.
 
 ```text
 == A no balancing ==
@@ -399,13 +385,56 @@ It says how far the busiest expert is above the fair share, as a fraction of the
   bias range after 400 steps: -0.104 to +0.245; correlation with the popularity offset: -0.87
 ```
 
-Without balancing, the busiest expert gets 678 tokens against a fair share of 128, and 6 experts get none. With the bias rule, MaxVio falls from 3.88 to 0.35 within 100 steps and stays there. The busiest expert drops to 170 and no expert is idle.
+Without balancing, the busiest expert gets 678 tokens against a fair share of 128, and 6 experts get none. That is a MaxVio of $$(678 - 128)/128 = 4.30$$. With the bias rule, the first step looks as bad: the busiest expert gets 625 tokens, a MaxVio of 3.88. Then MaxVio falls to 0.35 by step 100. After that it moves between 0.20 and 0.45 from batch to batch. At step 400 the busiest expert gets 170 tokens, the idlest 89, and MaxVio is $$(170 - 128)/128 = 0.33$$.
 
-{{FIG:load_bars|Tokens per expert in one batch, all 256 experts sorted from busiest to idlest, from our simulation. Top: no balancing; the busiest expert gets 678 tokens and 6 get none. Bottom: after 400 steps of the bias rule with gamma = 0.001; every expert gets between 89 and 170 tokens, near the fair share of 128.}}
+{{SCENE:ds_p2_load|The 256 routed experts of one MoE layer as a field of bars. "No balancing": the height of a bar is the number of tokens the expert received in one batch, and a few bars tower over the rest (busiest 678, 6 at zero). "Bias rule": the same field at step 1 (busiest 625) and at step 400 of the bias rule, where every bar is between 89 and 170, near the fair share of 128.}}
 
 {{FIG:maxvio|MaxVio in our simulation over 400 steps. Without balancing it stays near 4: the busiest expert does about five times its fair share. With the bias rule it falls below 0.4 in about 100 steps.}}
 
 Two lines of the output deserve a closer look. The biases end up strongly anti-correlated with the hidden popularity offsets (−0.87). The rule found the popular experts and pushed them down, without ever seeing the offsets. And MaxVio does not reach 0, because each batch is random. With 128 tokens expected per expert, chance alone spreads loads by about ±11 tokens. The busiest of 256 experts always sits a few of those spreads above the mean.
+
+> [!WARNING] What the simulation does not show
+> Our router never learns; only the bias moves. It shows the balancing mechanism, not its effect on model quality. For quality we need measurements from real training. Wang et al. report them for models of 1B and 3B parameters, and the V3 report for larger ones. Both are in the section on the balance loss below.
+
+## The balance loss that V3 kept, and what balance costs
+
+The bias rule replaced an older remedy, but V3 still keeps a very weak version of it. So it is worth understanding.
+
+### The classic fix: an auxiliary loss
+
+The idea in one sentence: add a penalty to the training loss. The penalty grows when an expert is both busy and well liked by the router. Here is V3's version, the sequence-wise balance loss:
+
+$$
+\mathcal{L}_{\mathrm{Bal}} = \alpha \sum_{i=1}^{N_r} f_i P_i, \qquad
+f_i = \frac{N_r}{K_r T} \sum_{t=1}^{T} \mathbb{1}\big(\text{token } t \text{ picks expert } i\big), \qquad
+P_i = \frac{1}{T} \sum_{t=1}^{T} \frac{s_{i,t}}{\sum_{j} s_{j,t}}
+$$
+
+- $$T$$ is the number of tokens in one sequence; $$N_r$$ and $$K_r$$ are 256 and 8 as before.
+- $$\mathbb{1}(\cdot)$$ is 1 when the statement inside is true and 0 when it is false. So the sum in $$f_i$$ counts the tokens that pick expert $$i$$. In the paper's Equation 18, "picks" means the top $$K_r$$ by affinity alone, without the bias. Our script counts the experts that were really used.
+- $$f_i$$ is expert $$i$$'s **load**, scaled so that the fair share is exactly 1.0.
+- $$P_i$$ is expert $$i$$'s average **normalised affinity**: how much the router likes it, on average.
+- $$\alpha$$ is the balance factor, the strength of this term.
+
+The trick is the product $$f_i P_i$$. The load $$f_i$$ is a count, so training cannot push on it directly. The affinity $$P_i$$ is smooth, so it can. An expert with a high load gets a large $$f_i$$, which makes its $$P_i$$ costly, so training lowers that expert's affinities. Over time it gets fewer tokens.
+
+A worked example, from `part2_balance.py`: 4 experts, each token picks 1, and 4 tokens with the same affinities in both cases.
+
+```text
+== Worked example of the balance loss: 4 experts, each token picks 1, 4 tokens ==
+  collapsed (picks 0,0,0,3): f = [3.0, 0.0, 0.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.664
+  balanced  (picks 0,1,2,3): f = [1.0, 1.0, 1.0, 1.0]  P = [0.48, 0.111, 0.185, 0.223]  sum f*P = 1.000
+```
+
+When expert 0 takes 3 of 4 tokens, its load is $$\tfrac{4}{1 \times 4} \times 3 = 3.0$$. The sum is $$3.0 \times 0.480 + 1.0 \times 0.223 = 1.664$$ (the script uses the unrounded values of $$P$$). When every expert takes one token, every $$f_i$$ is 1 and the sum is just $$\sum P_i = 1.000$$. So the collapsed case costs 66% more, and training is pushed away from it.
+
+The real numbers: V3 sets $$\alpha = 0.0001$$ (page 23). In our simulation above, the sum $$\sum f_i P_i$$ over one batch is 1.114 with no balancing and 1.002 after 400 steps of the bias rule. Multiplied by $$\alpha$$, that is the `L_Bal` line of the output: $$1.114 \times 10^{-4}$$ and $$1.002 \times 10^{-4}$$.
+
+The trouble with this loss is its gradient. It flows into the router, and from there into the model. Part of the model's learning effort goes into "be balanced" and not into "predict the next token".
+
+Wang et al. measured both sides on a model of 1B parameters (their Table 2). The loss-controlled model reached a validation perplexity of 9.56 with a MaxVio of 0.72 over the validation set. The bias rule reached 9.50 with a MaxVio of 0.04. Lower is better for both.
+
+### A harsher test: a router that collapses
 
 We also ran a harsher toy. We added a "rich get richer" feedback: after each step, every expert's popularity grows with its load, as if busy experts learned faster. This is our assumption, made to show collapse, not a model of real training.
 
@@ -422,8 +451,7 @@ We also ran a harsher toy. We added a "rich get richer" feedback: after each ste
 
 Without balancing, the router collapses completely: 8 experts take every token, and 248 are dead. MaxVio reaches 31, its maximum, because $$(4{,}096 - 128)/128 = 31$$. With the bias rule, the same feedback still causes a bad start (MaxVio 20 at step 100). But the biases catch up, and by step 400 every expert is back in use.
 
-> [!WARNING] What the simulation does not show
-> Our router never learns; only the bias moves (and, in runs C and D, our toy popularity). It shows the balancing mechanism, not its effect on model quality. For quality we need DeepSeek's own experiments, below.
+{{FIG:load_bars|Tokens per expert in one batch, all 256 experts sorted from busiest to idlest, from our simulation without the feedback. Top: no balancing; the busiest expert gets 678 tokens and 6 get none. Bottom: after 400 steps of the bias rule with gamma = 0.001; every expert gets between 89 and 170 tokens, near the fair share of 128.}}
 
 ### What balance costs in quality
 
@@ -442,7 +470,9 @@ The bias rule balances over the whole **batch**. The auxiliary loss in V2 balanc
 
 The report's ablation (Table 5, page 27) compares the two methods on larger models. At 228.7B total parameters and 578B training tokens, the auxiliary-loss-free model scores higher on most benchmarks. For example, HumanEval goes from 40.2 to 46.3 and GSM8K from 70.7 to 74.5. It is not better everywhere: MMLU drops from 68.3 to 67.2.
 
-V3 still keeps a very weak sequence-wise loss as a safety net.
+V3 still keeps a very weak sequence-wise loss as a safety net. It is the same $$f_i P_i$$ loss we worked through above, with $$T$$ as the length of one sequence. With $$\alpha = 0.0001$$ it hardly pulls on the model. It only matters if one sequence sends nearly all its tokens to one expert, which could stall a GPU in serving. The bias does the real work.
+
+<details><summary>Research notes: the paper's own lines on the sequence-wise loss</summary>
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.1.2 · page 9
 > [![The complementary sequence-wise auxiliary loss, equations 17 to 20, used to prevent extreme imbalance within any single sequence, with an extremely small balance factor](/img/deepseek/papers/p2-v3-seqloss.png)](/img/deepseek/papers/p2-v3-seqloss.png)
@@ -455,16 +485,168 @@ V3 still keeps a very weak sequence-wise loss as a safety net.
 >
 > With $$\alpha = 0.0001$$ it hardly pulls on the model. It only matters if one sequence sends nearly all its tokens to one expert, which could stall a GPU in serving. The bias does the real work.
 
+</details>
+
 > [!TIP] In production
-> Balance during training does not guarantee balance while serving: real traffic can be all code, or all one language. DeepSeek serves V3 with redundant copies of hot experts, and its open EPLB library decides which experts to copy and where to place them. [LLM Inference, Part 7](llm-inference-7-beyond-one-gpu.md) walks through this; [Part 7](deepseek-7-running-deepseek.md) of this series covers DeepSeek's own serving.
+> Balance during training does not guarantee balance while serving: real traffic can be all code, or all one language. DeepSeek serves V3 with redundant copies of hot experts, and its open EPLB library decides which experts to copy and where to place them. [LLM Inference, Part 7](llm-inference-7-beyond-one-gpu.md) walks through this; [the page on running DeepSeek](deepseek-7-running-deepseek.md) covers DeepSeek's own serving.
+
+## Routing in V3: top-8 of 256, on at most 4 machines
+
+So far the router looks free to pick any 8 of 256 experts, as long as the loads come out even. In real training it is not, because of where the experts live.
+
+> [!DEFINITION] Node, NVLink and InfiniBand
+> A **node** is one server, here with 8 GPUs. GPUs inside a node talk over **NVLink**, a fast direct link. GPUs in different nodes talk over **InfiniBand (IB)**, a network that is slower per GPU.
+
+During training, each layer's 256 experts are spread over 64 GPUs in 8 nodes, 4 experts per GPU. A token whose 8 experts sit on 8 different nodes sends its hidden state to every node of the group, over the slow network.
+
+{{FIG:cluster|Where the 256 routed experts of one MoE layer lived during DeepSeek-V3's training: 8 nodes of 8 GPUs, 4 experts per GPU, 32 experts per node. The highlighted nodes are the 4 that the example token below was allowed to use.}}
+
+The V3 report gives the numbers that made this a problem.
+
+> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §3.2.2 · page 13
+> [![The cross-node communication paragraph: NVLink offers 160 GB/s, about 3.2 times InfiniBand's 50 GB/s, so each token is dispatched to at most 4 nodes; each token can use an average of 3.2 experts per node](/img/deepseek/papers/p2-v3-ib.png)](/img/deepseek/papers/p2-v3-ib.png)
+>
+> **What it says:** "NVLink offers a bandwidth of 160 GB/s, roughly 3.2 times that of IB (50 GB/s)." So "we limit each token to be dispatched to at most 4 nodes". A token first crosses IB once per target node, then fans out inside the node over NVLink.
+>
+> **What it means:**
+>
+> Picture a parcel service with slow trucks between cities and fast bikes inside each city. Sending one parcel per expert by truck is wasteful. It is better to send one truck to each city and let the bikes deliver to the right street.
+>
+> That is exactly the design. The slow hop (IB) happens once per node, not once per expert. The fast hop (NVLink) handles the rest. Capping the number of nodes caps the slow traffic. The paragraph goes on, on page 14, with a nice consequence: with this scheme, V3 "can scale up this number to a maximum of 13 experts (4 nodes × 3.2 experts/node) while preserving the same communication cost".
+
+### How the 4 nodes are chosen
+
+> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.1.2 · page 10
+> [![The node-limited routing and no token-dropping paragraphs: each token is sent to at most M nodes, chosen by the sum of the highest K_r/M affinity scores on each node; V3 drops no tokens in training or inference](/img/deepseek/papers/p2-v3-node.png)](/img/deepseek/papers/p2-v3-node.png)
+>
+> **What it says:** "each token will be sent to at most $$M$$ nodes, which are selected according to the sum of the highest $$K_r/M$$ affinity scores of the experts distributed on each node." And V3 "does not drop any tokens during training".
+>
+> **What it means:**
+>
+> The rule has two rounds, like choosing restaurants before dishes. First, give each node a score: the sum of its best $$K_r/M = 8/4 = 2$$ expert affinities. Keep the 4 best nodes. Second, pick the top 8 experts, but only from those 4 nodes.
+>
+> Why the **sum of the top 2**, not the single best expert? Because the token will take about 2 experts from each kept node. A node with one star and nothing else is a worse trip than a node with two good experts. V2 used the single best score per device; V3 switched to the sum.
+
+> [!DEFINITION] Token dropping
+> In many MoE systems, each expert has a fixed capacity per batch. When too many tokens pick the same expert, the extra tokens skip it ("are dropped") and pass through unchanged. DeepSeek-V3 says it never drops tokens, in training or in serving, because its balancing keeps loads even.
+
+As a formula, the score of node $$n$$ for token $$t$$ is the sum of the largest $$K_r / M$$ affinities among the experts on that node:
+
+$$
+\mathrm{score}_{n,t} = \sum_{i \,\in\, \mathrm{Topk}(\{s_{j,t} + b_j \,:\, j \text{ on node } n\},\ K_r / M)} (s_{i,t} + b_i)
+$$
+
+- $$M$$ is the largest number of nodes a token may use, and $$K_r / M$$ is how many experts it takes from each node on average. For V3, $$M = 4$$ and $$K_r / M = 2$$.
+- The sum runs over the best $$K_r / M$$ experts of node $$n$$. The scores include a small bias $$b_i$$ for each expert, as the reference code does. That is the bias of the sections above.
+
+The paper gives the rule in words; the formula is our way to write it. The token keeps the $$M$$ nodes with the highest score, then takes its top $$K_r$$ experts from those nodes only.
+
+Here is the rule on a case small enough to check by hand. There are 12 experts on 4 nodes (3 per node), $$K = 4$$, $$M = 2$$ and no bias. So each node is scored by its best 2 experts.
+
+{{FIG:hand_route|Node-limited routing by hand. Node scores are the sums of each node's 2 best affinities: 0.90 + 0.30 = 1.20, 0.60 + 0.55 = 1.15, 0.25 + 0.20 = 0.45 and 0.85 + 0.10 = 0.95. Nodes 0 and 1 win. The top 4 experts inside them are e0, e3, e4 and e2. Expert e9, the second-best overall, is lost because its node scores too low.}}
+
+The interesting loss is e9. With an affinity of 0.85 it is the second-best expert for this token. But its node has only one good expert, so the node loses to nodes 0 and 1. The router takes e2 (0.30) in its place. This is the price of the rule: a small loss in choice for a large saving in traffic. The router is trained under this rule from the start, so it learns to work within it.
+
+### The router, from scratch, against the library
+
+Here is our NumPy version of the whole V3 router. Each line maps to an equation.
+
+```python
+def route_v3(u, centroids, bias, n_group, topk_group, top_k, scale):
+    """u: (T, d) token vectors; centroids: (E, d); bias: (E,). Returns expert ids (T, top_k) and gates (T, top_k)."""
+    s = 1 / (1 + np.exp(-(u @ centroids.T)))            # Eq. 15: affinity s_i,t = sigmoid(u_t . e_i), shape (T, E)
+    choice = s + bias                                    # Eq. 16: the bias is added for choosing only
+    T, E = s.shape
+    per = choice.reshape(T, n_group, E // n_group)       # experts grouped by node: (T, 8 nodes, 32 experts)
+    k_per_node = top_k // topk_group                     # K_r / M = 8 / 4 = 2
+    node_score = np.sort(per, axis=-1)[:, :, -k_per_node:].sum(-1)   # sum of the 2 best experts on each node
+    nodes = np.argsort(-node_score, axis=-1)[:, :topk_group]          # keep the 4 best nodes
+    allowed = np.zeros((T, n_group), bool)
+    np.put_along_axis(allowed, nodes, True, axis=1)
+    masked = np.where(np.repeat(allowed, E // n_group, axis=1), choice, -np.inf)
+    ids = np.argsort(-masked, axis=-1)[:, :top_k]       # Eq. 14/16: top-8 among the allowed experts
+    g = np.take_along_axis(s, ids, axis=1)               # gates come from s, NOT from s + b
+    g = g / g.sum(-1, keepdims=True)                     # Eq. 13: normalise the 8 gates to sum to 1
+    return ids, g * scale, dict(s=s, node_score=node_score, nodes=nodes)
+```
+
+The config names map one to one: `n_group = 8` is the number of expert groups (one group for each node in V3's training), `topk_group = 4` is $$M$$, `num_experts_per_tok = 8` is $$K_r$$ and `routed_scaling_factor = 2.5` is `scale`. The `topk_method` in V3's config is `noaux_tc`, the name for this bias-based, node-limited rule.
+
+We then built transformers' own `DeepseekV3TopkRouter` with V3's routing shape: hidden size 7,168, 256 experts, 8 groups, 4 kept, top-8. We gave it random weights and a random bias, and fed 4,096 random tokens through both. We did the same for V2's older rule with `DeepseekV2TopkRouter` on a tiny config. The output of `part2_router.py`:
+
+```text
+== 2. V3 router (256 experts, 8 nodes, 4 nodes kept, top-8, scale 2.5) vs transformers ==
+  4096 random tokens: same 8 experts for every token: True; largest gate difference: 5.3e-07
+  gates sum to 2.5000 (= 2.5, the routed_scaling_factor)
+  nodes touched per token: max 4, mean 3.97 (limit 4)
+  same tokens with no node limit: mean 5.30 nodes, 83% of tokens need more than 4
+
+== 3. V2 router on a tiny random config (16 experts, 4 devices, 2 devices kept, top-4) vs transformers ==
+  1000 random tokens: same 4 experts for every token: True; largest gate difference: 6.4e-07
+```
+
+Both routers pick the same experts for every token, and the gates agree to about one part in two million (float32 rounding). The last V3 line shows why the limit matters. With random weights and no limit, a token's 8 experts land on 5.3 nodes on average, and 83% of tokens would cross more than 4. A trained router is not random, so treat this as an illustration of the mechanism, not a measurement of V3.
+
+{{FIG:route_token|One random token through a V3-shaped router (random weights). Each row is a node of 32 experts; darker cells have higher affinity. Nodes 0, 3, 4 and 7 have the highest sums of their 2 best scores (affinity plus bias) and are kept. The 8 boxed cells are the chosen experts, and their gates add up to 2.5.}}
+
+{{SCENE:ds_p2_route|One MoE layer of DeepSeek-V3 as a field of 256 bars, in 8 rows of 32, one row for each node. First every expert gets a score for the token. Then 4 of the 8 nodes are kept: nodes 0, 3, 4 and 7. Then 8 experts light up beside the shared expert, and the other 248 rest. This is the token of the figure above.}}
+
+> [!TAKEAWAYS]
+> - A learned router can collapse: a few experts take most tokens. In our simulation with no balancing, the busiest expert got 678 tokens against a fair share of 128 (MaxVio 4.30).
+> - **Auxiliary-loss-free balancing**: a per-expert bias, moved by $$\gamma = 0.001$$ each step, changes which experts are chosen. It is never added to a gate.
+> - In our simulation the bias rule cut MaxVio from 3.88 to 0.35 in 100 steps, and to 0.33 at step 400.
+> - Wang et al. (2024) report, for a 1B model, a perplexity of 9.50 with the bias rule against 9.56 with a balance loss, and a MaxVio of 0.04 against 0.72.
+> - The bias rule balances over the **batch**, not over each sequence. The V3 report says this lets experts specialise by domain.
+> - V3 keeps a very weak sequence-wise balance loss ($$\alpha = 0.0001$$) as a safety net, and stops moving the bias for the last 500B training tokens.
+> - **Node-limited routing**: each token uses at most **4 of 8 nodes**, chosen by the sum of each node's 2 best scores. The reason: NVLink (160 GB/s) is about 3.2 times faster than InfiniBand (50 GB/s).
+
+Next: the experts are most of V3's parameters, but attention sets its memory use. [MLA, multi-token prediction and the count](deepseek-2-the-v3-architecture.md#mla-a-small-memory-for-long-conversations) shows how each token leaves only 576 numbers per layer, and counts the 671B.
+
+## References
+
+- Dai et al. (2024), *DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models*. [arXiv:2401.06066](https://arxiv.org/abs/2401.06066)
+- DeepSeek-AI (2024), *DeepSeek-V3 Technical Report*. [arXiv:2412.19437](https://arxiv.org/abs/2412.19437)
+- Wang et al. (2024), *Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts*. [arXiv:2408.15664](https://arxiv.org/abs/2408.15664)
+- Shazeer et al. (2017), *Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer*. [arXiv:1701.06538](https://arxiv.org/abs/1701.06538)
+- DeepSeek-V3 reference inference code: [inference/model.py](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py)
+- Our scripts: `code/deepseek/part2_balance.py`, `part2_router.py`
+
+<!--PAGE
+slug: deepseek-mla-multi-token-prediction-and-the-count
+title: "MLA, Multi-Token Prediction and the 671B Count"
+description: "DeepSeek-V3 keeps 70,272 bytes per token in memory, predicts two tokens ahead, and uses 37.55B of its 671B parameters per token. All counted."
+-->
+
+The pages before this one covered the feed-forward half of a DeepSeek-V3 layer: [the experts and the router](deepseek-2-the-v3-architecture.md), and [the bias that keeps the experts busy](deepseek-2-the-v3-architecture.md#load-balancing-keeping-256-experts-busy). This page covers the other half, attention. Then it covers the one extra layer outside the main stack, and counts every parameter of the model.
+
+Here the striking number is small. For every token of a conversation, V3 keeps **70,272 bytes** in memory. Plain attention with the same 128 heads and 61 layers would keep 4,997,120 bytes, about 71 times more.
+
+> [!TIP] The whole idea in one minute
+> **MLA** (multi-head latent attention) does not store a key and a value for every head. It stores one short **latent** vector of 512 numbers, from which all keys and values can be computed, and a position key of 64 numbers. At run time the keys are never computed at all: the query is moved into the space of the latent once, and compared with the stored vectors directly.
+>
+> **Multi-token prediction (MTP)** adds one layer that learns to predict the token **after** the next one. Counted from `config.json`, the main model has **671,026,419,200** parameters, and a token uses **37.55 billion** of them. The model page says 685B because the checkpoint also holds the MTP layer.
 
 ## MLA: a small memory for long conversations
 
-The second dashed box in Figure 2 is attention. Its problem is memory, not arithmetic.
+Attention has a different problem from the experts: memory, not arithmetic.
 
-With plain multi-head attention, every head in every layer stores one key and one value per token. [Attention, Part 2](attention-2-mqa-gqa-mla.md) builds MHA, GQA, MQA and MLA from scratch and compares them; here we focus on V3's real numbers.
+While a model writes, it keeps a key and a value of every earlier token, for every head in every layer. That store is the KV cache; [LLM Inference, Part 2](llm-inference-2-kv-cache.md) explains it from zero. [Attention, Part 2](attention-2-mqa-gqa-mla.md) builds the attention variants MHA, GQA, MQA and MLA from scratch and compares them. Here we focus on V3's real numbers.
 
 ### Compress, then cache the compressed version
+
+The idea in one sentence: do not store the keys and values, store one short vector from which both can be computed.
+
+$$
+c^{KV}_t = W^{DKV} h_t, \qquad k^{C}_t = W^{UK} c^{KV}_t, \qquad v^{C}_t = W^{UV} c^{KV}_t
+$$
+
+- $$h_t$$ is the hidden state of token $$t$$ as it enters attention (7,168 numbers in V3).
+- $$W^{DKV}$$ is the down-projection, a matrix that maps $$h_t$$ to the short vector $$c^{KV}_t$$ (512 numbers). D stands for down.
+- $$W^{UK}$$ and $$W^{UV}$$ are the up-projections (U for up). They map $$c^{KV}_t$$ to the keys $$k^{C}_t$$ and the values $$v^{C}_t$$ of all heads.
+
+A toy case you can check. Let $$h = (2, 1, 1, 0)$$ and let $$W^{DKV}$$ add the first two numbers and the last two: $$c = (2 + 1,\ 1 + 0) = (3, 1)$$. Four numbers became two. Now let $$W^{UK} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$$. The key is $$(1 \cdot 3 + 2 \cdot 1,\ 0 \cdot 3 + 1 \cdot 1) = (5, 1)$$. The model stores only $$(3, 1)$$ and can compute the key again at any time.
+
+These are the equations of the V2 paper. The released V3 code adds one step that the toy case leaves out: an RMSNorm rescales the latent before it is cached (the V3 report mentions these extra norms on page 22).
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V2 · §2.1.2 · page 7
 > [![The low-rank key-value joint compression section of the DeepSeek-V2 paper: equations 9 to 11 compress the hidden state into a latent vector c and rebuild keys and values from it; MLA only needs to cache c, and the up-projections can be absorbed](/img/deepseek/papers/p2-v2-mla-cache.png)](/img/deepseek/papers/p2-v2-mla-cache.png)
@@ -482,11 +664,82 @@ With plain multi-head attention, every head in every layer stores one key and on
 
 In V3's sizes: the hidden state has 7,168 numbers. $$W^{DKV}$$ maps it to $$d_c = 512$$ (`kv_lora_rank`). $$W^{UK}$$ and $$W^{UV}$$ map those 512 numbers back to 128 keys and 128 values of 128 numbers each. Queries get their own compression to 1,536 numbers (`q_lora_rank`). That does not shrink the cache; the paper says it saves activation memory in training.
 
+{{SK:d2_fan|In short: a token leaves one note of 512 numbers and a position key of 64. All 128 heads read the same note, each through its own matrix.}}
+
 {{FIG:mla_flow|MLA in one DeepSeek-V3 layer, with every size from config.json. The hidden state is compressed into a 512-number KV latent and a 64-number RoPE key. Only those two (highlighted) are cached. Keys and values for 128 heads are computed from the latent, and queries come from their own 1,536-number latent.}}
 
-### Absorption: never rebuild the keys at all
+The figure shows a second cached piece: a key of 64 numbers that carries the position of the token. It cannot be computed from the latent, so it is stored too. The section on position, below, explains it. Together they give the full cache entry:
 
-Why can the rebuild be skipped? An attention score is a dot product of a query $$q$$ with a key $$k = W^{UK} c$$. Matrix products can be regrouped:
+$$
+\text{MLA cache per token} = (d_c + d^R_h) \times l \times b
+$$
+
+- $$d_c$$ is the size of the latent and $$d^R_h$$ the size of the position key.
+- $$l$$ is the number of layers, and $$b$$ is the number of bytes for each stored number.
+
+A toy model with a latent of 4, a position key of 1, 2 layers and 2 bytes per number stores $$(4 + 1) \times 2 \times 2 = 20$$ bytes per token. For V3, the config gives $$d_c = 512$$, $$d^R_h = 64$$ and $$l = 61$$, and the numbers are stored in BF16:
+
+$$
+(512 + 64) \times 61 \times 2 = 70{,}272 \text{ bytes} = 68.6 \text{ KiB}
+$$
+
+> [!DEFINITION] BF16, FP8 and KiB
+> **BF16** stores a number in 16 bits, which is 2 bytes. **FP8** stores it in 8 bits, 1 byte, with less precision. A **KiB** is 1,024 bytes and a **GiB** is $$1{,}024^3$$ bytes.
+
+### How small is 70,272 bytes?
+
+Compare it with what V3 would store with other kinds of attention. Plain multi-head attention (MHA) keeps a full key and a full value for every head. With V3's head shapes, a key has 192 numbers (128 for content, 64 for position) and a value has 128:
+
+$$
+\underbrace{128}_{\text{heads}} \times \underbrace{(192 + 128)}_{\text{key + value}} \times \underbrace{61}_{\text{layers}} \times \underbrace{2}_{\text{bytes}} = 4{,}997{,}120 \text{ bytes}
+$$
+
+That is 4,880 KiB, and $$4{,}997{,}120 / 70{,}272 = 71.1$$. Our script `part2_kv.py` prints this and four more rows:
+
+```text
+== KV cache per token, 61 layers ==
+  MLA stores d_c + d_R = 512 + 64 = 576 numbers per layer; x 61 layers x 2 bytes = 70,272 bytes
+  MHA, V3 head shapes (K 192, V 128 per head)           4,997,120 B/token    4880.0 KiB   71.11x MLA   128K tokens:  610.00 GiB
+  MHA, textbook (2 x 128 heads x 128)                   3,997,696 B/token    3904.0 KiB   56.89x MLA   128K tokens:  488.00 GiB
+  GQA, 8 KV groups x 128                                  249,856 B/token     244.0 KiB    3.56x MLA   128K tokens:   30.50 GiB
+  MQA, 1 KV head x 128                                     31,232 B/token      30.5 KiB    0.44x MLA   128K tokens:    3.81 GiB
+  MLA, BF16 (512 latent + 64 RoPE key)                     70,272 B/token      68.6 KiB    1.00x MLA   128K tokens:    8.58 GiB
+  MLA, FP8 layout (512 B + 16 B scales + 128 B RoPE)       40,016 B/token      39.1 KiB    0.57x MLA   128K tokens:    4.88 GiB
+```
+
+{{SK:d2_note|In short: what one token leaves in memory, drawn to scale. MLA stores 68.6 KiB where plain attention with the same heads would store 4,880 KiB.}}
+
+{{FIG:kv_bars|KV cache per token for attention types with DeepSeek-V3's 61 layers and 128 heads, and the cache for one 128K-token conversation. MLA in BF16 needs 68.6 KiB per token and 8.6 GiB at 128K; full MHA with V3's head shapes would need 4,880 KiB and 610 GiB.}}
+
+Read the 128K column. A conversation of 128K tokens is 131,072 tokens. With plain MHA its cache would need 610 GiB. That is more than eight 80 GB GPUs hold together (640 GB, or 596 GiB). With MLA it needs $$70{,}272 \times 131{,}072 = 8.58$$ GiB. That is the difference between one long chat per server and dozens.
+
+The "GQA, 8 KV groups" row is grouped-query attention, the choice of most other large models: heads share keys and values in groups. MLA stores 3.56 times less than that row. DeepSeek's later paper on V3's hardware lists the same 70.272 KB for V3 (2505.09343, Table 1). The same table gives 327.680 KB for Qwen-2.5 72B and 516.096 KB for LLaMA-3.1 405B, both GQA models, all in BF16.
+
+The FP8 row is our estimate. It applies the "FP8 with scale" cache layout that DeepSeek's FlashMLA kernels documented for V3.2 (in the README before its September 2026 rewrite) to V3's 61 layers. It keeps 512 bytes of FP8 latent, 16 bytes of scales and the 64-number position key in BF16. That is 656 bytes per layer, and $$656 \times 61 = 40{,}016$$ bytes per token.
+
+> [!WARNING] The cache is small, but attention is not free
+> MLA shrinks memory, not the number of tokens each new token attends to. Every step still reads the whole cache, so cost grows with context length. Cutting that growth is the job of DeepSeek Sparse Attention, on [the page on sparse attention and V3.2](deepseek-5-sparse-attention-and-v3-2.md).
+
+<details><summary>Research notes: the cache formulas in the V2 paper, and its "93.3% smaller KV cache"</summary>
+
+> [!PAPER] DeepSeek-AI (2024), DeepSeek-V2 · §2.1.4, Table 1 · page 9
+> [![Table 1 of DeepSeek-V2: KV cache per token in elements for MHA (2 n_h d_h l), GQA (2 n_g d_h l), MQA (2 d_h l) and MLA ((d_c + d_h^R) l, about 9/2 d_h l), with MLA marked stronger; the caption says it equals GQA with only 2.25 groups](/img/deepseek/papers/p2-v2-table1.png)](/img/deepseek/papers/p2-v2-table1.png)
+>
+> **What it says:** MHA stores $$2 n_h d_h l$$ numbers per token, GQA $$2 n_g d_h l$$, MQA $$2 d_h l$$, and MLA $$(d_c + d^R_h) l \approx \tfrac{9}{2} d_h l$$. MLA's cache is "equal to GQA with only 2.25 groups", "but its performance is stronger than MHA."
+>
+> **What it means:**
+>
+> With $$d_h = 128$$, MLA's $$512 + 64 = 576$$ numbers equal $$4.5 \times 128$$. A GQA model with $$n_g$$ groups stores $$2 n_g \times 128$$. Set them equal and $$n_g = 2.25$$. So MLA costs about as much memory as GQA with two and a quarter key/value heads.
+>
+> The bold claim is the last column: MLA beats full MHA in their tests (Appendix D.2 of the V2 paper). Keep in mind that this comparison comes from DeepSeek's own small and large MoE models, not an independent study.
+
+The V2 abstract says V2 "reduces the KV cache by 93.3%" against DeepSeek 67B. The arithmetic only works with mixed precisions. V2 caches $$(512 + 64) \times 60 = 34{,}560$$ numbers per token, and the paper deploys it with the cache quantised to about 6 bits on average, so 25,920 bytes. DeepSeek 67B uses GQA with 8 KV heads: $$2 \times 8 \times 128 \times 95 = 194{,}560$$ numbers, 389,120 bytes in BF16. And $$1 - 25{,}920 / 389{,}120 = 93.3\%$$. At equal BF16 precision the saving is $$1 - 69{,}120 / 389{,}120 = 82.2\%$$. The paper does not spell this out; the derivation is from the research dossier for this series, and it matches to the decimal.
+
+</details>
+
+## Absorption: never rebuild the keys at all
+
+The V2 paper says the keys and values need not be computed at all. Why can the rebuild be skipped? An attention score is a dot product of a query $$q$$ with a key $$k = W^{UK} c$$. Matrix products can be regrouped:
 
 $$
 q^{\top} \big(W^{UK} c\big) \;=\; \big(W^{UK\top} q\big)^{\top} c
@@ -494,15 +747,27 @@ $$
 
 - $$q$$ is one head's query (128 numbers) for the token being written.
 - $$c$$ is one cached latent (512 numbers) of an earlier token.
-- $$W^{UK}$$ is that head's slice of the key up-projection, a 128 × 512 matrix.
+- $$W^{UK}$$ is that head's slice of the key up-projection, a 128 × 512 matrix. $$W^{UK\top}$$ is the same matrix with rows and columns swapped.
 
-The left side rebuilds the key for **every** cached token, then compares. The right side moves the query into the 512-number latent space **once**, then compares it with every cached $$c$$ directly. Same number, very different cost. The value side works the same way: take the weighted sum of the latents first, then apply $$W^{UV}$$ once.
+The left side computes the key again for **every** cached token, then compares. The right side moves the query into the 512-number latent space **once**, then compares it with every cached $$c$$ directly. Same number, very different cost. The value side works the same way: take the weighted sum of the latents first, then apply $$W^{UV}$$ once.
 
 {{FIG:absorb|Two orders for the same attention score. Naive: rebuild a 128-number key from each cached latent, then compare it with the query. Absorbed: move the query into the 512-number latent space once per step, then compare it with each cached latent directly.}}
 
-A tiny example with numbers you can check. Let $$W^{UK} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$$, $$c = (3, 1)$$ and $$q = (1, 1)$$. Naive: the key is $$(1 \cdot 3 + 2 \cdot 1,\; 0 \cdot 3 + 1 \cdot 1) = (5, 1)$$, and the score is $$5 + 1 = 6$$. Absorbed: $$W^{UK\top} q = (1, 3)$$, and the score is $$1 \cdot 3 + 3 \cdot 1 = 6$$.
+A score becomes an attention weight in the usual way. The scores of one head against all cached tokens are multiplied by a scale $$\beta$$ and passed through a softmax, and the weights mix the values:
 
-`part2_kv.py` runs both orders with V3's real per-head shapes, random weights and 64 cached tokens. The shapes are 128 heads, latent 512, content head 128, RoPE part 64 and value head 128. The core of both methods:
+$$
+a_j = \frac{e^{\beta\, q^{\top} k_j}}{\sum_{m} e^{\beta\, q^{\top} k_m}}, \qquad o = \sum_j a_j\, v_j
+$$
+
+- $$a_j$$ is the weight of cached token $$j$$; the sum over $$m$$ runs over all cached tokens, so the weights add up to 1.
+- $$\beta = 1/\sqrt{192}$$ in the V2 paper: 192 is the full length of a key, 128 for content plus 64 for position. In the code below it is `scale`.
+- $$o$$ is the output of the head, the weighted sum of the values $$v_j$$.
+
+By hand, with two cached tokens that score 7 and 0: the scaled scores are $$7/\sqrt{192} = 0.505$$ and 0, and the weights are 0.62 and 0.38. Absorption changes none of this. It only changes how $$q^{\top} k_j$$ and the sum of values are computed.
+
+The toy case from the MLA section, continued. $$W^{UK} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$$, $$c = (3, 1)$$ and $$q = (1, 1)$$. Naive: the key is $$(5, 1)$$, and the score is $$1 \cdot 5 + 1 \cdot 1 = 6$$. Absorbed: $$W^{UK\top} q = (1 \cdot 1 + 0 \cdot 1,\ 2 \cdot 1 + 1 \cdot 1) = (1, 3)$$, and the score is $$1 \cdot 3 + 3 \cdot 1 = 6$$.
+
+`part2_kv.py` runs both orders with V3's real per-head shapes, random weights and 64 cached tokens. The shapes are 128 heads, latent 512, content head 128, position part 64 and value head 128. The core of both methods:
 
 ```python
 # Method 1: naive. Rebuild keys and values of every head for every cached token.
@@ -527,14 +792,30 @@ o2 = torch.einsum('hc,hdc->hd', x, W_uv)                         # apply W^UV on
   multiply-adds per cached token per layer: naive 16,818,176, absorbed 139,264
 ```
 
-The two methods agree to 15 decimal places (float64), so absorption is exact, not an approximation. The cost line is the reason V3's inference code uses it (`attn_impl = "absorb"`). Rebuilding keys and values costs about 16.8 million multiply-adds per cached token per layer. Working in latent space costs 139,264, about 120 times less.
+The two methods agree to 15 decimal places (float64), so absorption is exact, not an approximation.
 
-### Why position needs its own small key
+The cost line counts multiply-adds: one multiplication and one addition, the unit of work in a matrix product. For one cached token in one layer, the naive order computes 128 keys and 128 values of 128 numbers each, $$128 \times (128 + 128) = 32{,}768$$ numbers. Each number is a dot product with the 512-number latent:
 
-There is one catch, and it explains the strange "+ 64" in V3's cache.
+$$
+\underbrace{32{,}768 \times 512}_{\text{rebuild keys and values}} + \underbrace{128 \times (192 + 128)}_{\text{score and mix}} = 16{,}818{,}176
+$$
+
+The absorbed order works on the cache entry directly. Each of the 128 heads reads the 576 cached numbers for the score and the 512 latent numbers for the weighted sum:
+
+$$
+128 \times (576 + 512) = 139{,}264
+$$
+
+That is about 120 times less for each cached token. The absorbed order also pays a fixed cost once per step: it moves the query in and the result out through the up-projections, $$2 \times 128 \times 128 \times 512 = 16{,}777{,}216$$ multiply-adds. With the 64 cached tokens of our run the whole step is 42 times cheaper, and the gain approaches 120 as the context grows. V3's inference code uses this order by default (`attn_impl = "absorb"`). Its other mode, `naive`, does not rebuild at every step: it caches the full keys and values, and pays in memory.
+
+{{SCENE:ds_p2_absorb|Two orders for one step of MLA. "Rebuild": above each cached note (512 numbers, with its 64-number position key) a tower of keys and values for all 128 heads is built, 32,768 numbers and 16,818,176 multiply-adds for each cached token. "Absorbed": the query is moved into the space of the notes once and reads them as they are, with 139,264 multiply-adds for each cached token. The score is the same.}}
+
+## Why position needs its own small key
+
+There is one catch, and it explains the "+ 64" in V3's cache.
 
 > [!DEFINITION] RoPE (rotary position embedding)
-> The way most modern models tell attention where each token sits. Before the query and key are compared, each pair of their numbers is rotated by an angle that depends on the token's position. The score then depends on how far apart the two tokens are.
+> The way most modern models tell attention where each token sits. Before the query and key are compared, each pair of their numbers is rotated by an angle that depends on the token's position. The score then depends on how far apart the two tokens are. [Attention, Part 2](attention-2-mqa-gqa-mla.md) shows it turn.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V2 · §2.1.3 · page 8
 > [![The decoupled RoPE section: RoPE is incompatible with low-rank KV compression because a position-dependent rotation would sit between W^Q and W^UK, so keys for all prefix tokens would have to be recomputed; the fix uses extra multi-head queries and a shared key to carry RoPE](/img/deepseek/papers/p2-v2-rope.png)](/img/deepseek/papers/p2-v2-rope.png)
@@ -547,59 +828,20 @@ There is one catch, and it explains the strange "+ 64" in V3's cache.
 >
 > So V3 splits each key into two parts. The **content** part (128 numbers per head) comes from the latent and has no rotation, so it can be absorbed. The **position** part is a separate 64-number key $$k^R$$, rotated by RoPE, and shared by all 128 heads. That small key must be cached too, because it cannot be rebuilt from $$c$$.
 
-That gives the full cache entry per token per layer:
+So the key of head $$i$$ for token $$t$$ has two parts, and so does the query. The score is the sum of two dot products:
 
 $$
-\text{MLA cache per token} = (d_c + d^R_h) \times l \times b = (512 + 64) \times 61 \times 2 = 70{,}272 \text{ bytes}
+q_{t,i}^{\top} k_{j,i} = \underbrace{q^{C\,\top}_{t,i}\, k^{C}_{j,i}}_{\text{content: what is it?}} + \underbrace{q^{R\,\top}_{t,i}\, k^{R}_{j}}_{\text{position: where is it?}}
 $$
 
-- $$d_c = 512$$ is the latent size and $$d^R_h = 64$$ the shared RoPE key size, both from the config.
-- $$l = 61$$ is the number of layers, and $$b = 2$$ bytes per number in BF16.
+- $$q^{C}_{t,i}$$ and $$k^{C}_{j,i}$$ are the content parts (128 numbers) of the query of token $$t$$ and the key of token $$j$$, for head $$i$$.
+- $$q^{R}_{t,i}$$ is the position part of the query (64 numbers), rotated by RoPE. $$k^{R}_{j}$$ is the position key of token $$j$$. It has no head index because all 128 heads share it.
 
-### How small is 70,272 bytes?
-
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V2 · §2.1.4, Table 1 · page 9
-> [![Table 1 of DeepSeek-V2: KV cache per token in elements for MHA (2 n_h d_h l), GQA (2 n_g d_h l), MQA (2 d_h l) and MLA ((d_c + d_h^R) l, about 9/2 d_h l), with MLA marked stronger; the caption says it equals GQA with only 2.25 groups](/img/deepseek/papers/p2-v2-table1.png)](/img/deepseek/papers/p2-v2-table1.png)
->
-> **What it says:** MHA stores $$2 n_h d_h l$$ numbers per token, GQA $$2 n_g d_h l$$, MQA $$2 d_h l$$, and MLA $$(d_c + d^R_h) l \approx \tfrac{9}{2} d_h l$$. MLA's cache is "equal to GQA with only 2.25 groups", "but its performance is stronger than MHA."
->
-> **What it means:**
->
-> With $$d_h = 128$$, MLA's $$512 + 64 = 576$$ numbers equal $$4.5 \times 128$$. A GQA model with $$n_g$$ groups stores $$2 n_g \times 128$$. Set them equal and $$n_g = 2.25$$. So MLA costs about as much memory as GQA with two and a quarter key/value heads.
->
-> The bold claim is the last column: MLA beats full MHA in their tests (Appendix D.2 of the V2 paper). Keep in mind that this comparison comes from DeepSeek's own small and large MoE models, not an independent study.
-
-Here are the numbers for V3's shapes, from `part2_kv.py`. "MHA, V3 head shapes" is what V3 would store if it kept full keys (192 numbers: 128 content + 64 RoPE) and values (128) for every head.
-
-```text
-== KV cache per token, 61 layers ==
-  MLA stores d_c + d_R = 512 + 64 = 576 numbers per layer; x 61 layers x 2 bytes = 70,272 bytes
-  MHA, V3 head shapes (K 192, V 128 per head)           4,997,120 B/token    4880.0 KiB   71.11x MLA   128K tokens:  610.00 GiB
-  MHA, textbook (2 x 128 heads x 128)                   3,997,696 B/token    3904.0 KiB   56.89x MLA   128K tokens:  488.00 GiB
-  GQA, 8 KV groups x 128                                  249,856 B/token     244.0 KiB    3.56x MLA   128K tokens:   30.50 GiB
-  MQA, 1 KV head x 128                                     31,232 B/token      30.5 KiB    0.44x MLA   128K tokens:    3.81 GiB
-  MLA, BF16 (512 latent + 64 RoPE key)                     70,272 B/token      68.6 KiB    1.00x MLA   128K tokens:    8.58 GiB
-  MLA, FP8 layout (512 B + 16 B scales + 128 B RoPE)       40,016 B/token      39.1 KiB    0.57x MLA   128K tokens:    4.88 GiB
-```
-
-{{FIG:kv_bars|KV cache per token for attention types with DeepSeek-V3's 61 layers and 128 heads, and the cache for one 128K-token conversation. MLA in BF16 needs 68.6 KiB per token and 8.6 GiB at 128K; full MHA with V3's head shapes would need 4,880 KiB and 610 GiB.}}
-
-Read the 128K column. One full-length conversation with plain MHA would need 610 GiB, more than eight 80 GB GPUs hold together (640 GB, or 596 GiB). With MLA it needs 8.6 GiB. That is the difference between serving one long chat per server and serving dozens.
-
-DeepSeek's later paper on V3's hardware lists the same 70.272 KB for V3 (2505.09343, Table 1). The same table gives 327.680 KB for Qwen-2.5 72B and 516.096 KB for LLaMA-3.1 405B, both GQA models, all in BF16. The FP8 row uses the cache layout documented in DeepSeek's FlashMLA kernels. It keeps 512 bytes of FP8 latent, 16 bytes of scales and the 64-number RoPE key in BF16: 656 bytes per layer.
-
-> [!WARNING] The cache is small, but attention is not free
-> MLA shrinks memory, not the number of tokens each new token attends to. Every step still reads the whole cache, so cost grows with context length. Cutting that growth is the job of DeepSeek Sparse Attention, in [Part 5](deepseek-5-sparse-attention-and-v3-2.md).
-
-<details><summary>Research notes: where V2's "93.3% smaller KV cache" comes from</summary>
-
-The V2 abstract says V2 "reduces the KV cache by 93.3%" against DeepSeek 67B. The arithmetic only works with mixed precisions. V2 caches $$(512 + 64) \times 60 = 34{,}560$$ numbers per token, and the paper deploys it with the cache quantised to about 6 bits on average, so 25,920 bytes. DeepSeek 67B uses GQA with 8 KV heads: $$2 \times 8 \times 128 \times 95 = 194{,}560$$ numbers, 389,120 bytes in BF16. And $$1 - 25{,}920 / 389{,}120 = 93.3\%$$. At equal BF16 precision the saving is $$1 - 69{,}120 / 389{,}120 = 82.2\%$$. The paper does not spell this out; the derivation is from the research dossier for this series, and it matches to the decimal.
-
-</details>
+By hand: if the content parts are $$(1, 2)$$ and $$(3, 1)$$, and the position parts are $$(1, 0)$$ and $$(2, 0)$$, the score is $$(1 \cdot 3 + 2 \cdot 1) + (1 \cdot 2 + 0 \cdot 0) = 7$$. The position part has an even number of entries, because RoPE rotates them in pairs. In V3 the first term is computed against the 512-number latent by absorption. The second is computed against the cached 64-number key. In the code above these are the two terms of `scores2`.
 
 ## Multi-token prediction: learning to see two tokens ahead
 
-The last new piece sits outside the main stack. It changes how V3 is trained, and it can make writing faster.
+The last new piece of V3 sits outside the main stack. It changes how V3 is trained, and it can make writing faster.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §2.2, Figure 3 · page 10
 > [![Figure 3 of the DeepSeek-V3 report: the main model predicts the next token; MTP module 1 takes the main model's representation plus the embedding of the next input token, passes them through RMSNorms, a linear projection and one transformer block, and predicts the token after next; embedding and output head are shared](/img/deepseek/papers/p2-v3-mtp-figure.png)](/img/deepseek/papers/p2-v3-mtp-figure.png)
@@ -613,22 +855,18 @@ The last new piece sits outside the main stack. It changes how V3 is trained, an
 >
 > "Causal chain" is the key phrase. An earlier design (Gloeckle et al., 2024) predicted $$t_2$$ and $$t_3$$ with independent heads from the same state. DeepSeek's module first learns what $$t_2$$ actually is, then guesses $$t_3$$. It is the difference between guessing two words blind and guessing the second after hearing the first.
 
-In symbols, for depth $$k$$ (V3 uses only $$k = 1$$):
+The idea in one sentence: give one extra layer the model's state and the true next token. Train it to predict the token after that. In symbols, for depth $$k$$ (V3 uses only $$k = 1$$):
 
 $$
 h'^{k}_i = M_k\big[\mathrm{RMSNorm}(h^{k-1}_i);\ \mathrm{RMSNorm}(\mathrm{Emb}(t_{i+k}))\big], \qquad
-P^{k}_{i+k+1} = \mathrm{OutHead}\big(\mathrm{TRM}_k(h'^{k}_i)\big)
-$$
-
-$$
-\mathcal{L} = \mathcal{L}_{\mathrm{main}} + \frac{\lambda}{D} \sum_{k=1}^{D} \mathcal{L}^{k}_{\mathrm{MTP}}
+h^{k}_{1:T-k} = \mathrm{TRM}_k\big(h'^{k}_{1:T-k}\big), \qquad
+P^{k}_{i+k+1} = \mathrm{OutHead}\big(h^{k}_i\big)
 $$
 
 - $$h^{k-1}_i$$ is the hidden state at position $$i$$ from the level below; for $$k = 1$$ it is the main model's output.
 - $$\mathrm{Emb}(t_{i+k})$$ is the embedding of the real token $$k$$ steps ahead; $$[\,\cdot\,;\,\cdot\,]$$ joins two vectors of 7,168 into one of 14,336.
-- $$M_k$$ maps 14,336 numbers back to 7,168; $$\mathrm{TRM}_k$$ is one full transformer block (MLA plus an MoE layer in V3).
-- $$P^{k}_{i+k+1}$$ is the predicted distribution for the token $$k+1$$ steps ahead; $$\mathcal{L}^{k}_{\mathrm{MTP}}$$ is its cross-entropy loss.
-- $$D = 1$$ is the number of MTP modules, and $$\lambda$$ is their weight in the total loss.
+- $$M_k$$ maps 14,336 numbers back to 7,168; $$\mathrm{TRM}_k$$ is one full transformer block (MLA plus an MoE layer in V3). It works on all positions $$1$$ to $$T-k$$ together, so position $$i$$ can attend to the positions before it.
+- $$\mathrm{OutHead}$$ is the output head of the main model. $$P^{k}_{i+k+1}$$ is the predicted distribution for the token $$k+1$$ steps ahead.
 
 Our toy run prints which targets each part learns, on a 6-token sentence:
 
@@ -640,7 +878,23 @@ Our toy run prints which targets each part learns, on a 6-token sentence:
   position 4 ( on): main model predicts t5 = 'the'  MTP module (also given the embedding of t5) predicts t6 = 'mat'
 ```
 
+{{SK:d2_ahead|In short: at each position the main model predicts the next token. The extra layer is told that token and predicts the one after it.}}
+
 {{FIG:mtp|Multi-token prediction on a short sentence. At each position the main model predicts the next token. The MTP module takes the main model's hidden state and the embedding of that next token, and predicts the token after it.}}
+
+Training adds the loss of this extra prediction to the usual loss:
+
+$$
+\mathcal{L}^{k}_{\mathrm{MTP}} = -\frac{1}{T} \sum_{i=2+k}^{T+1} \log P^{k}_i[t_i], \qquad
+\mathcal{L} = \mathcal{L}_{\mathrm{main}} + \frac{\lambda}{D} \sum_{k=1}^{D} \mathcal{L}^{k}_{\mathrm{MTP}}
+$$
+
+- $$P^{k}_i[t_i]$$ is the probability that module $$k$$ gave to the true token $$t_i$$. $$-\log$$ of it is the cross-entropy: 0 when the probability is 1, and larger when the module was less sure.
+- $$T$$ is the number of positions that have a next token. A text of 6 tokens, as in the run above, has $$T = 5$$ in this formula (the run's own header counts the 6 tokens). The sum runs over the positions that have a target.
+- $$\mathcal{L}_{\mathrm{main}}$$ is the same loss for the main model's next-token prediction.
+- $$D = 1$$ is the number of MTP modules, and $$\lambda$$ is their weight in the total loss.
+
+By hand: a module that gives the true token a probability of 0.25 has a loss of $$-\log 0.25 = 1.386$$ at that position (natural logarithm). At 0.5 the loss is 0.693.
 
 The weight $$\lambda$$ was 0.3 for the first 10T training tokens and 0.1 for the last 4.8T (page 23). Take an illustrative main loss of 2.0 and MTP loss of 2.6; we chose these, they are not from the paper. The total is $$2.0 + 0.3 \times 2.6 = 2.78$$ early in training and $$2.0 + 0.1 \times 2.6 = 2.26$$ late. The extra signal is strong early and fades as training ends.
 
@@ -658,9 +912,15 @@ Why bother? The paper says MTP "densifies the training signals" and "may enable 
 >
 > The module was built to improve training. Throwing it away costs nothing: the main model is complete without it. But it already predicts the token after next, which is exactly what a **draft** model in speculative decoding does ([LLM Inference, Part 4](llm-inference-4-speculative-decoding.md)).
 >
-> So at each step, the main model writes token $$n$$ and the MTP module guesses token $$n+1$$. In the next pass, the main model checks that guess while it computes the following token. If the guess was right, two tokens come out of one pass.
+> So at each step, the main model writes token $$n$$ and the MTP module guesses token $$n+1$$. In the next pass, the main model checks that guess while it computes the following token. If the guess is accepted, two tokens come out of one pass. If it is rejected, the main model's own token is used and only the guess is lost. The report does not give its exact acceptance rule.
 
-With one draft token accepted with probability $$p$$, each step yields $$1 + p$$ tokens on average:
+With one draft token accepted with probability $$p$$, each step yields 1 token for sure and a second one with probability $$p$$:
+
+$$
+\text{tokens per step} = 1 + p
+$$
+
+With $$p = 0.5$$, two steps give 3 tokens on average. With the paper's 85% to 90%:
 
 ```text
 == Tokens per decoding step with one draft token ==
@@ -669,18 +929,34 @@ With one draft token accepted with probability $$p$$, each step yields $$1 + p$$
   reported by DeepSeek: 1.8x tokens per second; the gap is the cost of running the MTP layer and verifying
 ```
 
-The reported 1.8× sits just under our 1.85 to 1.90 ceiling, which is what you would expect once the extra layer's cost is paid. In the V4 releases from July 2026, DeepSeek replaced this drafter with a new one called DSpark; [Part 6](deepseek-6-v4-and-v4-1.md) covers it.
+The reported 1.8× sits just under our 1.85 to 1.90 ceiling, which is what you would expect once the extra layer's cost is paid. In the V4 releases from July 2026, DeepSeek replaced this drafter with a new one called DSpark; [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) covers it.
 
 ## The 671B and 37B, counted from config.json
 
-Now we can count everything. `part2_params.py` reads the real V3 `config.json` and counts each weight matrix with a formula (Method 1). Then it builds `DeepseekV3ForCausalLM` from the same config on PyTorch's "meta" device, which creates every tensor's shape but no memory. It counts what transformers made (Method 2). The heart of Method 1 is one line for attention:
+Now we can count everything. The idea in one sentence: add up every weight matrix for the total, then leave out the experts a token did not pick.
+
+`part2_params.py` reads the real V3 `config.json` and counts each weight matrix with a formula (Method 1). Then it builds `DeepseekV3ForCausalLM` from the same config on PyTorch's "meta" device, which creates every tensor's shape but no memory. It counts what transformers made (Method 2).
+
+A SwiGLU FFN of hidden size $$d$$ and middle width $$w$$ has three matrices, so it holds $$3 \times d \times w$$ parameters. One expert of V3 ($$d = 7{,}168$$, $$w = 2{,}048$$) holds 44,040,192. Attention needs one more formula. It follows the parts of MLA, one by one:
+
+$$
+\begin{aligned}
+\text{MLA, one layer} ={}& \underbrace{d\,r_q + r_q}_{\text{query down, norm}} + \underbrace{r_q\,n_h\,(d_h + d^R_h)}_{\text{query up}} + \underbrace{d\,(d_c + d^R_h) + d_c}_{\text{KV down, norm}} \\
+&+ \underbrace{d_c\,n_h\,(d_h + d_v)}_{\text{KV up}} + \underbrace{n_h\,d_v\,d}_{\text{output}}
+\end{aligned}
+$$
+
+- $$d = 7{,}168$$ is the hidden size and $$n_h = 128$$ the number of heads.
+- $$r_q = 1{,}536$$ is the size of the query latent and $$d_c = 512$$ the size of the KV latent.
+- $$d_h = 128$$ is the content part of a key or query for one head, $$d^R_h = 64$$ the position part, and $$d_v = 128$$ the value for one head.
+- Each "norm" term is the weight of one RMSNorm: one number per entry of the vector it scales.
+
+With V3's numbers the five groups are 11,011,584 and 37,748,736, then 4,129,280, 16,777,216 and 117,440,512. Their sum is **187,107,328** parameters for the attention of one layer. In the script it is one line:
 
 ```python
     q = d * nh * (nope + rope) if qr is None else d * qr + qr + qr * nh * (nope + rope)
     attn = q + d * (kvr + rope) + kvr + kvr * nh * (nope + vd) + nh * vd * d
 ```
-
-Read it as the MLA flow figure, box by box. First the query down-projection (7,168 × 1,536) and its norm, then the query up-projection to 128 heads of 192. Next the KV down-projection to 512 + 64 and its norm, and the KV up-projection to 128 heads of 128 + 128. Last comes the output matrix. That is 187,107,328 parameters per layer. The output:
 
 ```text
 == Per-piece sizes ==
@@ -706,9 +982,22 @@ Read it as the MLA flow figure, box by box. First the query down-projection (7,1
   equal to Method 1: True
 ```
 
-The two counts agree to the last parameter: 671,026,419,200. The paper's "671B" is exact, not a rounding of something larger. And 97.45% of the model is routed experts. Attention, the part most explanations of transformers spend their time on, is 1.7%.
+The two counts agree to the last parameter: 671,026,419,200. The paper's "671B" is this count, rounded to the billion. And 97.45% of the model is routed experts. Attention, the part most explanations of transformers spend their time on, is 1.7%.
 
-Now count what one token touches: everything except the 248 routed experts it did not pick in each MoE layer.
+Now count what one token touches. It touches everything except the routed experts it did not pick:
+
+$$
+\text{active} = \text{total} - L_{\mathrm{MoE}} \times (N_r - K_r) \times P_{\mathrm{expert}}
+$$
+
+- $$L_{\mathrm{MoE}}$$ is the number of MoE layers, and $$N_r - K_r$$ is the number of routed experts that rest in each of them.
+- $$P_{\mathrm{expert}}$$ is the number of parameters of one expert.
+
+A toy model first: 2 MoE layers, each with 4 experts of 10 parameters, 1 picked per token, and 20 parameters elsewhere. The total is $$2 \times 40 + 20 = 100$$. A token leaves out $$2 \times 3 \times 10 = 60$$, so 40 are active. For V3:
+
+$$
+671{,}026{,}419{,}200 - 58 \times 248 \times 44{,}040{,}192 = 37{,}552{,}297{,}472
+$$
 
 ```text
 == Active parameters for one token ==
@@ -725,11 +1014,20 @@ Now count what one token touches: everything except the 248 routed experts it di
   share of all parameters used per token: 5.6%
 ```
 
+{{SK:d2_count|In short: of a line 671B long, one token uses the first 37.55B, which is 5.6%.}}
+
 {{FIG:params|Where DeepSeek-V3's parameters are, from our count of config.json. Top: all 671.0 billion; routed experts are 97.4 percent. Bottom: the 37.6 billion one token uses; routed experts are 54 percent, attention 30 percent.}}
 
-Per token, the picture flips. Routed experts drop to 20.4B (8 of 256 in 58 layers), and attention becomes the second-largest share at 30%. So the paper's "37B" checks out: 37.55B if you count the input embedding, 36.63B if you do not. DeepSeek's weight notes say 36.7B "including 0.9B for Embedding and 0.9B for the output Head"; we could not reproduce that exact figure: with both counted, we get 37.55B, a gap of about 0.85B.
+Per token, the picture flips. Routed experts drop to 20.4B (8 of 256 in 58 layers), and attention becomes the second-largest share at 30%. So the paper's "37B" checks out: 37.55B if you count the input embedding, 36.63B if you do not. The input embedding is a table lookup: a token reads one row of it, not the whole matrix.
 
-### Why Hugging Face says 685B
+DeepSeek's own [weight notes](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md) agree with the second count. The copy on GitHub says 36.6B, "including 0.9B for the output Head", so it leaves out the input embedding. The copy on Hugging Face still says 36.7B and claims to include the embedding too. With both counted we get 37.55B, so we trust the GitHub text. We read both copies on 1 January 2027.
+
+> [!TIP] In production
+> Parameter count drives memory, active count drives speed. All 671B must be loaded somewhere. V3 was released mostly in FP8, one byte per parameter, so the main model is about 671 GB of weights. The files on Hugging Face, with the MTP layer, a few BF16 tensors and the FP8 scales, take 688.6 GB. But each token reads only about 37B of them. That is why V3 needs many GPUs, yet writes fast once loaded. [The page on running DeepSeek](deepseek-7-running-deepseek.md) does the full memory arithmetic.
+
+## Why Hugging Face says 685B
+
+The model page shows 685B, not 671B. The difference is the MTP module.
 
 ```text
 == The MTP module (one extra layer, num_nextn_predict_layers = 1) ==
@@ -738,9 +1036,9 @@ Per token, the picture flips. Routed experts drop to 20.4B (8 of 256 in 58 layer
   checkpoint on Hugging Face:  671.026B +   11.610B +    1.853B =  684.490B
 ```
 
-The MTP module is a full MoE layer (11.5B of its 11.61B) plus the $$M_k$$ projection and norms. In the checkpoint it also stores its own copies of the embedding and output head. That sums to 684.49B. DeepSeek's README rounds it to "685B, which includes 671B of the Main Model weights and 14B of the Multi-Token Prediction (MTP) Module weights." The 685B on the model page is the same model plus its drafter.
+The MTP module is a full MoE layer (11.5B of its 11.61B) plus the $$M_k$$ projection and norms. In the checkpoint it also stores its own copies of the embedding and output head. The sum is $$671.026 + 11.610 + 1.853 = 684.49$$B. Hugging Face's own metadata for the repository gives the same total, 684,489,845,504 parameters. DeepSeek's README states it as "685B, which includes 671B of the Main Model weights and 14B of the Multi-Token Prediction (MTP) Module weights." The 685B on the model page is the same model plus its drafter.
 
-Finally, a second real config as a check. The cached DeepSeek-V2-Lite config gives:
+Finally, a second real config as a check of our counting. The cached DeepSeek-V2-Lite config gives:
 
 ```text
 == Check on a second real config: DeepSeek-V2-Lite-Chat (published 15.7B total, 2.4B active) ==
@@ -748,39 +1046,35 @@ Finally, a second real config as a check. The cached DeepSeek-V2-Lite config giv
   Method 1 active    2.661B, without the input embedding    2.451B
 ```
 
-The total matches the paper's 15.7B. The active count matches its 2.4B when the input embedding is left out, which suggests that is the convention DeepSeek used for V2-Lite.
-
-> [!TIP] In production
-> Parameter count drives memory, active count drives speed. All 671B must be loaded somewhere. V3 was released in FP8, one byte per parameter, so that is about 671 GB of weights. But each token reads only about 37B of them. That is why V3 needs many GPUs, yet writes fast once loaded. [Part 7](deepseek-7-running-deepseek.md) does the full memory arithmetic.
+The total matches the paper's 15.7B. The active count comes close to its 2.4B only when the input embedding is left out (2.45B). So the paper's convention probably leaves the embedding out, but we cannot confirm it.
 
 ## What this design costs
 
 None of these ideas is free. Many experts mean a large memory footprint: the paper's own limits section says "the recommended deployment unit for DeepSeek-V3 is relatively large, which might pose a burden for small-sized teams" (page 35). Expert parallelism needs fast networks and careful kernels. Node-limited routing gives up some choice of experts for less traffic. MLA saves memory but needs absorption tricks and special kernels to be fast.
 
-The payoff is a model that does the work of a roughly 37B model per token, while it holds the knowledge of a 671B one. Its cache is small enough for 128K-token conversations. The same skeleton, with small changes, carries every DeepSeek model through V3.2.
+The payoff is a model that does the work of a roughly 37B model per token, while it stores 671B parameters. Its cache is small enough for 128K-token conversations. The same skeleton, with small changes, carries every DeepSeek model through V3.2.
+
+V4 then changed several of these pieces. Its paper (2606.19348, page 7) replaces the sigmoid with $$\sqrt{\mathrm{Softplus}(\cdot)}$$ for the affinities and removes the limit on nodes. It keeps the bias rule and the MTP module. Its attention is no longer MLA. [The page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) follows those changes, and [the page on the late-2026 releases](deepseek-late-2026-releases.md) covers what came after.
 
 > [!TAKEAWAYS]
-> - DeepSeek-V3 has 61 layers: 3 with a dense FFN and 58 with DeepSeekMoE. Counted from its config.json, the main model has exactly **671,026,419,200** parameters; one token uses **37.55B** (36.63B without the input embedding).
-> - An MoE layer gives each token **1 shared + 8 of 256 routed** experts. Since $$9 \times 2{,}048 = 18{,}432$$, a token does the same arithmetic as in a dense layer, with 28.6 times the parameters available.
-> - **Fine-grained experts** give many more possible teams: $$\binom{256}{8} \approx 4.1 \times 10^{14}$$. The **shared expert** holds common knowledge so routed experts can specialise.
-> - V3 scores experts with a **sigmoid**, normalises the 8 chosen gates, and scales them by 2.5 (`routed_scaling_factor`).
-> - **Node-limited routing**: each token uses at most **4 of 8 nodes**, chosen by the sum of each node's 2 best scores. The reason: NVLink (160 GB/s) is about 3.2 times faster than InfiniBand (50 GB/s).
-> - **Auxiliary-loss-free balancing**: a per-expert bias, moved by $$\gamma = 0.001$$ each step, changes which experts are chosen but never the gate values. In our simulation it cut MaxVio from 3.88 to 0.35 in 100 steps.
-> - **MLA** caches a 512-number latent plus a 64-number RoPE key per layer: **70,272 bytes per token** in BF16. That is 71 times less than MHA with V3's head shapes, and 8.6 GiB for a 128K-token conversation.
-> - **Absorption** is exact: scoring against the latent gives the same result as rebuilding keys (our check: 4.9e-15). It needs about 120 times fewer multiply-adds per cached token.
-> - **MTP** trains one extra layer to predict the token after next. At inference it drafts tokens with **85% to 90%** acceptance for **1.8 times** tokens per second. It is why the checkpoint is **685B**.
+> - **MLA** caches a 512-number latent plus a 64-number position key per layer: **70,272 bytes per token** in BF16. That is 71 times less than MHA with V3's head shapes, and 8.6 GiB for a 128K-token conversation.
+> - **Absorption** is exact: scoring against the latent gives the same result as rebuilding keys (our check: 4.9e-15). It needs about 120 times fewer multiply-adds per cached token than rebuilding.
+> - A rotation by position would block absorption, so position has its own key of 64 numbers, shared by all 128 heads.
+> - **MTP** trains one extra layer to predict the token after next, from the main model's state and the embedding of the true next token.
+> - At inference it drafts tokens with **85% to 90%** acceptance for **1.8 times** tokens per second.
+> - Counted from its config.json, the main model has exactly **671,026,419,200** parameters, and 97.45% of them are routed experts.
+> - One token uses **37.55B** (36.63B without the input embedding), 5.6% of the total.
+> - The checkpoint is **685B** because it also holds the MTP layer (11.61B) and its copies of the embedding and output head (1.85B).
 
-Next, [Part 3](deepseek-3-training-v3.md) follows this architecture through training. It covers the 14.8 trillion tokens, FP8 arithmetic and the DualPipe schedule that hides the all-to-all traffic described here. It also covers the cluster, and what the famous training cost does and does not include.
+Next, [the page on training V3](deepseek-3-training-v3.md) follows this architecture through training. It covers the 14.8 trillion tokens, FP8 arithmetic and the DualPipe schedule that hides the traffic between experts. It also covers the cluster, and what the famous training cost does and does not include.
 
 ## References
 
-- Dai et al. (2024), *DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models*. [arXiv:2401.06066](https://arxiv.org/abs/2401.06066)
 - DeepSeek-AI (2024), *DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model*. [arXiv:2405.04434](https://arxiv.org/abs/2405.04434)
 - DeepSeek-AI (2024), *DeepSeek-V3 Technical Report*. [arXiv:2412.19437](https://arxiv.org/abs/2412.19437)
-- Wang et al. (2024), *Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts*. [arXiv:2408.15664](https://arxiv.org/abs/2408.15664)
 - DeepSeek-AI (2025), *Insights into DeepSeek-V3: Scaling Challenges and Reflections on Hardware for AI Architectures*. [arXiv:2505.09343](https://arxiv.org/abs/2505.09343)
-- Shazeer et al. (2017), *Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer*. [arXiv:1701.06538](https://arxiv.org/abs/1701.06538)
 - DeepSeek-V3 model card, config.json and weight notes: [huggingface.co/deepseek-ai/DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [README_WEIGHTS.md](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md)
 - DeepSeek-V3 reference inference code: [inference/model.py](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py)
-- FlashMLA (KV cache layouts): [github.com/deepseek-ai/FlashMLA](https://github.com/deepseek-ai/FlashMLA)
-- Our scripts: `code/deepseek/part2_params.py`, `part2_router.py`, `part2_balance.py`, `part2_kv.py`, `part2_mtp.py`
+- FlashMLA (KV cache layouts, README at commit ba89a34): [github.com/deepseek-ai/FlashMLA](https://github.com/deepseek-ai/FlashMLA/blob/ba89a3466e9470ad08ab39738d4e7bb66989e1e7/README.md)
+- DeepSeek-AI (2026), *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. [arXiv:2606.19348](https://arxiv.org/abs/2606.19348)
+- Our scripts: `code/deepseek/part2_kv.py`, `part2_mtp.py`, `part2_params.py`

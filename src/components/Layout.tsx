@@ -1,14 +1,35 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { site } from '../data/site'
 import { books, competitions, papers, videos, writings } from '../lib/content'
 import { useFontSize, useTheme, type FontSize } from '../lib/hooks'
 import Search from './Search'
 import { Close, Dim, GitHub, Mail, Menu, Moon, Sun, X, YouTube } from './icons'
 
+const spots = new Map<string, number>()   // where the reader was on each page of the history
+
+/** A new page starts at its top or at its heading. Back and forward return to where the reader was. */
 function ScrollToTop() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key } = useLocation(), kind = useNavigationType()
+  const back = useRef<number>(undefined)
+  back.current = kind === 'POP' ? spots.get(key) : undefined
+  useLayoutEffect(() => {
+    const note = () => { spots.set(key, window.scrollY) }
+    window.addEventListener('scroll', note, { passive: true })
+    return () => window.removeEventListener('scroll', note)
+  }, [key])
   useEffect(() => {
+    const spot = back.current
+    if (spot !== undefined) {
+      let tries = 0, timer = 0
+      const tick = () => {
+        // the page may still be loading, so wait until it is long enough
+        if (document.documentElement.scrollHeight - window.innerHeight >= spot || tries++ > 60) window.scrollTo(0, spot)
+        else timer = window.setTimeout(tick, 50)
+      }
+      tick()
+      return () => clearTimeout(timer)
+    }
     if (!hash) { window.scrollTo(0, 0); return }
     const id = decodeURIComponent(hash.slice(1))
     let tries = 0
@@ -36,7 +57,7 @@ export function FontSizeControl({ size, setSize }: { size: FontSize; setSize: (f
 }
 
 const NAV = [
-  ['/writings', 'Writings'], ['/attention', 'Attention'], ['/inference', 'Inference'], ['/papers', 'Papers'], ['/books', 'Books'], ['/demos', 'Demos'],
+  ['/writings', 'Writings'], ['/attention', 'Attention'], ['/inference', 'Inference'], ['/deepseek', 'DeepSeek'], ['/papers', 'Papers'], ['/demos', 'Demos'],
   ['/videos', 'Videos'], ['/competitions', 'Competitions'], ['/map', 'Map'], ['/about', 'About'],
 ] as const
 
@@ -121,11 +142,12 @@ export default function Layout() {
               <Link to="/writings">Writings ({writings.length})</Link>
               <Link to="/attention">Attention</Link>
               <Link to="/inference">Inference engineering</Link>
+              <Link to="/deepseek">DeepSeek</Link>
               <Link to="/competitions">Competitions ({competitions.length})</Link>
-              <Link to="/books">Books ({books.length})</Link>
               <Link to="/papers">Research papers ({papers.length})</Link>
               <Link to="/demos">Interactive demos</Link>
               <Link to="/videos">Videos ({videos.length})</Link>
+              <Link to="/books">Books ({books.length})</Link>
               <Link to="/map">Topic map</Link>
             </div>
             <div>

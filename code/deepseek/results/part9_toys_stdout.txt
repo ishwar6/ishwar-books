@@ -31,8 +31,18 @@
   fixed-5 for everyone: 24 tokens, 15.08 expected accepted, 0.967 tokens/ms
   varlen: 1.141 tokens/ms, +18.1% on this invented curve
 
+  one candidate for each graph size (as in mtp_varlen.hpp):
+    graph  4:  4.00 expected / 10.0 ms = 0.400
+    graph  8:  7.72 expected / 10.4 ms = 0.743
+    graph 12: 10.98 expected / 11.0 ms = 0.998
+    graph 16: 13.69 expected / 12.0 ms = 1.141
+    graph 20: 14.90 expected / 13.6 ms = 1.096
+    graph 24: 15.08 expected / 15.6 ms = 0.967
+  best graph size: 16 tokens = 4 real + 12 of 20 draft tokens; 9.69 of those 12 are expected to survive
+
 === 2. Expert-parallel load balancing (toy, one layer) ===
   no replicas, experts in order: per-step GPU loads [[100, 30, 30, 40], [95, 35, 30, 40], [105, 35, 20, 40]], slowest/mean = 2.00
   replicas per expert after step 1: [4, 1, 1, 1, 1, 1, 2, 1]
   placement (logical expert ids per GPU): [[0, 3, 7], [0, 6, 4], [0, 6, 1], [0, 5, 2]]
-  per-step GPU loads [[52, 52, 48, 48], [50, 48, 52, 50], [55, 50, 45, 50]], slowest/mean = 1.07
+  per-step GPU loads [[52.5, 52.5, 47.5, 47.5], [50.0, 47.5, 52.5, 50.0], [55.0, 50.0, 45.0, 50.0]], slowest/mean = 1.07
+  step 1 exactly: before [100.0, 30.0, 30.0, 40.0], slowest/mean = 2.00; after [52.5, 52.5, 47.5, 47.5], slowest/mean = 1.05

@@ -33,7 +33,7 @@ Reinforcement learning only sees one number per answer, so whoever writes that n
 
 To see why "rule-based" is a choice, look at what came before. The assistants of 2022 to 2024 were trained with **reinforcement learning from human feedback** (RLHF). There is no answer key for "write a kind email", so people compare two answers and pick the better one. A second network, the **reward model**, learns from many such comparisons. Then RL trains the language model to get high scores from the reward model.
 
-The reward model learns with one equation. Give it a prompt $$x$$, the answer people chose $$y_w$$ and the answer they rejected $$y_l$$. The network $$r_\phi$$ gives each answer a score, and the loss pushes the chosen score above the rejected one:
+The reward model learns with one equation, which [The Road to R1](background-the-road-to-r1.md) reads from its source. Give it a prompt $$x$$, the answer people chose $$y_w$$ and the answer they rejected $$y_l$$. The network $$r_\phi$$ gives each answer a score, and the loss pushes the chosen score above the rejected one:
 
 $$
 \mathcal{L}(\phi) = -\log \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big)
@@ -380,6 +380,8 @@ v1 does not say how the two rewards combine. The later long version gives the fo
 >
 > For GRPO only the differences inside a group matter (see [Part 2](part-2-grpo.md)). So in a group where every answer is wrong, the format reward still separates the tidy answers from the messy ones. Early in training, before the model can solve much, that is the only signal it gets.
 
+{{FIG:sk3_grid|In short: the reward is the accuracy point plus the format point. A right answer in the tags scores 2, one of the two scores 1, and neither scores 0.}}
+
 Written as one equation:
 
 $$
@@ -495,7 +497,9 @@ The R1 paper points to one study for this effect, from 2022.
 >
 > After the peak, every step of RL makes the model worse at the real task while its reward still goes up. That is reward hacking, measured. The colours add a second lesson: a smaller reward model (darker lines, 3M parameters) peaks earlier and lower than a bigger one (3B). A bigger reward model delays the problem. It does not remove it.
 >
-> Now picture R1-Zero's run: thousands of RL steps on a very large model. That is far to the right on this chart. A learned reward would almost surely pass its peak long before the end.
+> Now picture R1-Zero's run: thousands of RL steps on a very large model. That is far to the right on this chart. A learned reward would likely pass its peak long before the end.
+
+{{FIG:sk3_curve|In short: the score of a learned reward keeps rising as RL moves the model. The true quality rises, reaches a peak and then falls.}}
 
 The R1 paper comes back to this in §4.2, where it lists the attempts that failed. One of them was a process reward model.
 
@@ -633,6 +637,8 @@ Three things stand out. First, the format is almost never right. Each model wrot
 Second, the maths model already knows some maths. It got 8 of 32 answers right, and our checker and math-verify agreed on every one of the 64 answers. Most of those right answers sit in a `\boxed{}` with no tags at all, so they score 1, not 2. The 0.5B model got none right.
 
 The log above prints only counts. The full text of every answer is saved in `results/part3_run.json`, and the answers quoted in the rest of this section are copied from that file.
+
+{{FIG:sk3_funnel|In short: of the 32 answers of the maths base model, 8 were right and only 1 was right and in the strict format. RL starts from that one.}}
 
 Third, look at what the reward does with a near miss. One maths-model answer to $$1 - 2 + 3 - \dots - 100$$ ends with "the required sum is equal to $$-\underline{\underline{50}}$$". The number is right, but it sits in no box and no tag, so the reward is 0. Another boxes $$4^{\frac{3}{2}}$$ for "what power of 4 is 8?". It found $$\tfrac{3}{2}$$ in its working and then boxed the wrong thing, so it scores 0 too. The rules pay only for an answer stated where the checker looks.
 

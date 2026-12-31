@@ -24,13 +24,14 @@ export type Create<S> = (host: HTMLElement, o: OptimOptions<S>) => OptimControls
 /** Does something to the scene. While it is paused this also starts it, unless the person prefers less motion. */
 export type Act = (f: (c: OptimControls) => void) => void
 
-export function Scene<S>({ load, label, children }: { load: () => Promise<Create<S>>; label: string; children: (now: S | null, act: Act, ready: boolean) => ReactNode }) {
+/** `children` draws the panel beside the picture; `legend` is one line above the picture, for a scene without a panel. */
+export function Scene<S>({ load, label, first, legend, children }: { load: () => Promise<Create<S>>; label: string; first?: string; legend?: (now: S | null) => ReactNode; children?: (now: S | null, act: Act, ready: boolean) => ReactNode }) {
   const host = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null)
   const [playing, setPlaying] = useState(() => !prefersStill())
   const [now, setNow] = useState<S | null>(null)
   const { controls, state } = useScene<OptimControls>(host, async () => {
     const create = await load()
-    return () => create(host.current!, { labels: labels.current!, still: prefersStill(), onStatus: setNow })
+    return () => create(host.current!, { labels: labels.current!, still: prefersStill(), first, onStatus: setNow })
   }, useFar(host))
   useEffect(() => { controls.current?.setPlaying(playing) }, [playing, state, controls])
   const act: Act = (f) => {
@@ -40,6 +41,7 @@ export function Scene<S>({ load, label, children }: { load: () => Promise<Create
   }
   return (
     <div className="opt-scene">
+      {legend && <p className="race-legend">{state === 'failed' ? <>&nbsp;</> : legend(now)}</p>}
       <div className="lab-stage opt-stage" ref={host}>
         <div className="tg-labels" ref={labels} role="img" aria-label={label} />
         {state === 'failed' && <p className="lab-failed">Your browser cannot show 3D here. The text around this picture explains the same idea.</p>}
@@ -49,7 +51,7 @@ export function Scene<S>({ load, label, children }: { load: () => Promise<Create
           </button>
         )}
       </div>
-      <div className="opt-panel">{children(now, act, state === 'live')}</div>
+      {children && <div className="opt-panel">{children(now, act, state === 'live')}</div>}
     </div>
   )
 }

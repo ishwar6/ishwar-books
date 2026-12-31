@@ -95,6 +95,14 @@ for n in (4000, 5000):
     log(f'{n} text tokens: ' + ', '.join(f'{m} {news[n][m]:.1f}x' for m in modes))
 log('Under 10x needs at least 400 to 500 vision tokens, which is why the paper uses Gundam modes for newspapers.')
 
-save('part8_ocr_calc', {'modes': modes, 'valid_a4': valid, 'pages': pages, 'ratios': rows, 'newspaper': news,
+log("\n== 7. Places in the decoder's input: g rows of g tokens and 1 new-line token, then 1 separator (released code) ==")
+page10 = pages['OCR paper, page 10 (text and Table 2)']['text_tokens']
+places = {}
+for m, d in modes.items():                                  # modeling_deepseekocr.py: ([image] * g + [newline]) * g + [separator]
+    g = math.isqrt(d['tokens'])
+    places[m] = g * (g + 1) + 1
+    log(f'{m:6} g = {g:2d}: {d["tokens"]:3d} vision tokens, {places[m]:3d} places, page 10 is {page10 / places[m]:.2f}x smaller')
+
+save('part8_ocr_calc', {'modes': modes, 'places': places, 'valid_a4': valid, 'pages': pages, 'ratios': rows, 'newspaper': news,
                         'table2': [{'bucket': f'{a}-{b}', 'p64': p64, 'r64': r64, 'p100': p100, 'r100': r100, 'pages': k}
                                    for (a, b), p64, r64, p100, r100, k in TABLE2]})

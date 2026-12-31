@@ -850,7 +850,13 @@
         "moe",
         "mqa-gqa-mla"
       ],
-      "blurb": "A model with 671 billion parameters that uses 37 billion of them for each token, taken apart block by block."
+      "blurb": "A model with 671 billion parameters that uses 37 billion of them for each token, taken apart block by block.",
+      "also": [
+        "writings/deepseek-keeping-the-experts-busy",
+        "writings/deepseek-mla-multi-token-prediction-and-the-count",
+        "writings/deepseek-the-maths-of-the-model",
+        "writings/deepseek-10-the-maths-from-zero"
+      ]
     },
     {
       "id": "deepseek-sparse",
@@ -861,7 +867,12 @@
         "sliding-sparse",
         "mqa-gqa-mla"
       ],
-      "blurb": "A small scorer picks the earlier tokens that matter, so a new token reads a selection and not the whole conversation."
+      "blurb": "A small scorer picks the earlier tokens that matter, so a new token reads a selection and not the whole conversation.",
+      "also": [
+        "writings/deepseek-what-sparse-attention-saves",
+        "writings/deepseek-nsa-the-parent-of-sparse-attention",
+        "writings/deepseek-late-2026-kernels-chips-and-sandboxes"
+      ]
     },
     {
       "id": "million-context",
@@ -871,7 +882,11 @@
       "needs": [
         "deepseek-sparse"
       ],
-      "blurb": "How DeepSeek cut the memory for each token of context from 389,120 bytes to 890, starting with compressed attention."
+      "blurb": "How DeepSeek cut the memory for each token of context from 389,120 bytes to 890, starting with compressed attention.",
+      "also": [
+        "writings/deepseek-one-cache-for-many-layers",
+        "writings/deepseek-mhc-and-four-bit-weights"
+      ]
     },
     {
       "id": "sam",
@@ -915,7 +930,12 @@
         "moe",
         "kv-cache"
       ],
-      "blurb": "How much memory each DeepSeek model needs, and which GPUs, Macs and CPU servers can run it."
+      "blurb": "How much memory each DeepSeek model needs, and which GPUs, Macs and CPU servers can run it.",
+      "also": [
+        "writings/deepseek-speed-and-home-tools",
+        "writings/deepseek-gpu-recipes-and-open-libraries",
+        "writings/deepseek-serving-at-scale"
+      ]
     },
     {
       "id": "deepinfer",
@@ -928,7 +948,10 @@
         "expert-parallel",
         "disaggregation"
       ],
-      "blurb": "A tour of the code DeepSeek uses to serve its models, and how it differs from vLLM and SGLang."
+      "blurb": "A tour of the code DeepSeek uses to serve its models, and how it differs from vLLM and SGLang.",
+      "also": [
+        "writings/deepseek-deepinfer-deeper-and-compared"
+      ]
     },
     {
       "id": "chunking",
@@ -1033,7 +1056,12 @@
       "group": "training",
       "route": "writings/deepseek-1-every-model-and-what-is-open",
       "also": [
-        "writings/deepseek-8-the-specialised-models"
+        "writings/deepseek-8-the-specialised-models",
+        "writings/deepseek-every-release-in-order",
+        "writings/deepseek-open-code-data-and-api",
+        "writings/deepseek-proofs-and-provers",
+        "writings/deepseek-vision-and-ocr-models",
+        "writings/deepseek-late-2026-releases"
       ],
       "blurb": "Each DeepSeek model from 2023 to 2026 with its size and license, and what you can download, run or rebuild."
     },
@@ -1046,7 +1074,11 @@
         "deepseek-v3",
         "pretraining"
       ],
-      "blurb": "How a model read 14.8 trillion tokens on 2,048 GPUs, with 8-bit numbers and a plan to hide the network."
+      "blurb": "How a model read 14.8 trillion tokens on 2,048 GPUs, with 8-bit numbers and a plan to hide the network.",
+      "also": [
+        "writings/deepseek-dualpipe-and-the-training-cluster",
+        "writings/deepseek-fp8-training"
+      ]
     },
     {
       "id": "dpo",
@@ -1068,7 +1100,9 @@
       ],
       "also": [
         "papers/deepseek-r1/demo",
-        "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch"
+        "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch",
+        "writings/deepseek-the-grpo-objective-r1-zero-and-r1",
+        "writings/deepseek-the-maths-of-learning-to-reason"
       ],
       "blurb": "Sample a group of answers to one question, score them, and push the model toward the better ones."
     },
@@ -1083,7 +1117,8 @@
       ],
       "also": [
         "writings/deepseek-4-r1-and-reasoning-by-rl",
-        "papers/deepseek-r1"
+        "papers/deepseek-r1",
+        "writings/deepseek-distilling-r1-its-cost-and-what-came-after"
       ],
       "blurb": "Four training stages turn a base model into one that thinks step by step before it answers."
     },

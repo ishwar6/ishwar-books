@@ -22,7 +22,7 @@ The proof has three steps. First, our loss gives the same number as the loss cod
 >
 > No one shows R1-Zero a worked solution. It gets a question and writes an answer. Then it learns only from two checks: was the final answer right, and was it in the requested shape? Over thousands of rounds, answers that ended well become more likely and answers that ended badly become less likely.
 >
-> That loop has four parts, and each part is one file of our package. A template turns a question into a prompt. A sampler writes several answers. Two rules score them. GRPO turns the scores into a change of the weights. Everything else is bookkeeping.
+> That loop has four parts, and each part is one file of our package. A template turns a question into a prompt. A sampler writes several answers. Two rules score them. GRPO, the update rule of [Part 2](part-2-grpo.md), turns the scores into a change of the weights. Everything else is bookkeeping.
 
 The package lives in [code/papers/deepseek-r1/minir1](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1/minir1). It uses PyTorch and the `transformers` library to load the model and to sample text. Every step of the method itself is our own code.
 
@@ -96,7 +96,7 @@ The constant is Table 1 word for word. We made one addition, and the code says s
 > [!DEFINITION] Prefill
 > Text that we put at the start of the model's answer before it writes anything. The model continues from there. Here the prefill is the opening tag ` <think>`, so every answer starts in the thinking block.
 
-Why the prefill? Without it, our 0.5B models rarely passed the format check. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
+Why the prefill? Without it, our 0.5B models rarely passed the format check. Our questions come from GSM8K, a set of school word problems whose answers are whole numbers. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
 
 ```text
 Qwen/Qwen2.5-0.5B: 96 samples, accuracy reward 0.010, format reward 0.021, mean length 198 tokens, 45 s
@@ -110,7 +110,7 @@ Qwen/Qwen2.5-0.5B: 96 samples, accuracy reward 0.021, format reward 0.115, mean 
 Qwen/Qwen2.5-0.5B-Instruct: 96 samples, accuracy reward 0.052, format reward 0.427, mean length 141 tokens, 43 s
 ```
 
-The base model now passes on 11 of 96 answers (0.115) and the Instruct model on 41 of 96 (0.427). GRPO's reward signal comes only from differences inside a group. If every answer in a group gets the same reward, the rewards push nothing up or down (we show why in the GRPO section). A start of 2% leaves almost every group with equal rewards. A start of 10% to 40% gives many groups a mix of good and bad answers.
+The base model now passes on 11 of 96 answers (0.115) and the Instruct model on 41 of 96 (0.427). GRPO's reward signal comes only from differences inside a group. If every answer in a group gets the same reward, the rewards push nothing up or down (we show why in the GRPO section). A start of 2% leaves almost every group with equal rewards. A start of 11.5% or 42.7% gives many more groups a mix of good and bad answers.
 
 The prefill does not tell the model how to reason, so it keeps the spirit of §2.2.3. The rewards still see the full text: `full_completion` puts the tag back in front of what the model wrote.
 
@@ -334,7 +334,7 @@ Generation stops at the string `</answer>`, or at an end-of-text token, or at th
 `completion_lengths` decides from how the row stopped. An answer that stopped on `</answer>` ends with the token that completes the string. An answer that stopped on a sampled end token keeps that token, because the model chose it. An answer that hit the limit keeps everything.
 
 > [!NOTE] A bug we fixed
-> Our first version marked everything up to and including the first end-or-padding token. After a stop on `</answer>`, that token is padding the model never chose. It still entered the loss, the KL and the length. The fixed mask, on three hand-made rows:
+> Our first version marked everything up to and including the first end-or-padding token. After a stop on `</answer>`, that token is padding the model never chose. It still entered the loss, the KL term (Step 5) and the length. The fixed mask, on three hand-made rows:
 
 ```text
 mask, stopped on </answer>, then 2 padding tokens: tokens [' ', '5', ' </', 'answer', '>', '<|endoftext|>', '<|endoftext|>'] -> [1, 1, 1, 1, 1, 0, 0]
@@ -363,7 +363,7 @@ def per_token_logps(model, batch, temperature=1.0):
 
 The logits at position $$t$$ predict the token at position $$t+1$$. So for $$T$$ answer tokens we keep the last $$T+1$$ positions and drop the very last one. `gather` picks the logit of the token that was actually written. Subtracting `logsumexp` over the vocabulary turns that logit into a log-probability, without building the full table of 151,936 probabilities per position a second time.
 
-The paper writes $$\pi_\theta(o_i \mid q)$$ for a whole answer. The probability of an answer is the product of the probabilities of its tokens, so its logarithm is a sum over tokens. The code keeps one number per token, because Eq. 1 works on each token, as the next box shows.
+The paper writes $$\pi_\theta(o_i \mid q)$$ for a whole answer. The probability of an answer is the product of the probabilities of its tokens, so its logarithm is a sum over tokens. The code keeps one number per token, because Eq. 1 works on each token, as Step 4 shows.
 
 ### Step 3: the group advantage (Eq. 3)
 
@@ -411,6 +411,8 @@ Eq. 3, rewards of one group: [2.0, 0.0, 1.0, 0.0]
   tokens clipped, ours 0.0202, TRL clip_ratio/region_mean 0.0202
   mean KL per token, ours 0.273503, TRL kl 9.148457
 ```
+
+{{FIG:sk8_curve|In short: the four rewards of one group on a line. The group mean, 0.75, is the zero point. An answer to the right of it gets a positive advantage, and an answer to the left gets a negative one.}}
 
 The last line is the case of equal rewards: four zero advantages. Such a group gives no reward signal. It is not completely silent, though. The KL term of the next steps still pulls each token toward the reference model. With $$A = 0$$, $$\pi_\theta = 0.6$$, $$\pi_{ref} = 0.5$$ and $$\beta = 0.04$$, our loss still has a gradient:
 
@@ -461,9 +463,9 @@ $$
 L = -\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\left[\min\left(\rho_{i,t}A_i,\ \text{clip}(\rho_{i,t}, 1-\varepsilon, 1+\varepsilon)A_i\right) - \beta\, D_{i,t}\right], \qquad \rho_{i,t} = \frac{\pi_\theta(o_{i,t} \mid q, o_{i,<t})}{\pi_{\theta_{old}}(o_{i,t} \mid q, o_{i,<t})}
 $$
 
-This is the loss our code minimises. $$\rho_{i,t}$$ is the ratio for token $$t$$ of answer $$i$$. $$D_{i,t}$$ is the KL term of the next step, for the same token. The minus sign in front turns "maximise the objective" into "minimise the loss", which is what an optimiser does.
+This is the loss our code minimises. $$G$$ is the number of answers in a group, and $$|o_i|$$ is the number of tokens in answer $$i$$. $$\rho_{i,t}$$ is the ratio for token $$t$$ of answer $$i$$, and $$A_i$$ is the advantage of Step 3. $$\varepsilon$$ sets the width of the clip, and $$\beta$$ is the weight of the KL term. $$D_{i,t}$$ is the KL term of the next step, for the same token. The minus sign in front turns "maximise the objective" into "minimise the loss", which is what an optimiser does.
 
-Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
+Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. [Part 2](part-2-grpo.md) discusses the much larger value that the later version reports. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
 
 ```text
 Eq. 1 term, A = +1, ratio 1.5: min(+1.50, +1.20) = +1.20
@@ -737,7 +739,7 @@ def evaluate(model, tok, problems, max_new_tokens=300, batch=32):
 
 The evaluation uses the first 200 questions of the GSM8K test split. The model never trains on them. It answers each one greedily, the most likely token every time, with the same limit of 300 new tokens. We set `repetition_penalty=1.0` on purpose.
 
-The Instruct model's own generation settings add a repetition penalty of 1.1, which would quietly change "the most likely token" into "the most likely token after a penalty". Our first evaluation had that penalty; this one does not. The paper reports pass@1 from several samples at temperature 0.6. One greedy answer is cheaper, and it gives the same result every time.
+The Instruct model's own generation settings add a repetition penalty of 1.1, which would quietly change "the most likely token" into "the most likely token after a penalty". Our first evaluation had that penalty; this one does not. The paper reports pass@1: it samples 4 to 64 answers to each question at temperature 0.6 and takes the share that is right. One greedy answer is cheaper, and it gives the same result every time.
 
 ## The run: first try, the base model
 
@@ -876,6 +878,8 @@ after: our format parser and an independent regular expression agree on 200 of 2
 
 Accuracy went from 16.5% to 39.0%: 33 right answers before, 78 after. 196 of the 200 answers now have the right shape. On 200 questions a gap of 22.5 points is far larger than the noise of a single evaluation. But it is one run with one seed, so we do not claim a precise size.
 
+{{FIG:sk8_two_runs|In short: the two runs on the 200 held-out questions, before and after training. Both models learned the format. Only the Instruct model also got more answers right.}}
+
 > [!NOTE] Numbers from our first run
 > An earlier version of this page reported a shorter run made with the bugs listed in the notes above. They were the extra padding token in the mask, the loose format and number rules, and the wrong clip count and KL average. The evaluation also had a repetition penalty of 1.1. Even the score of the untrained model changed, because the evaluation itself changed. Those numbers are not comparable with the ones here, and this page no longer uses them.
 
@@ -971,6 +975,8 @@ Over the 80 readings of the fixed run, the footprint stayed between 20 and 34 GB
 Generation is the slow part of RL. Each of our rollouts writes 32 answers of up to 300 tokens before the model can learn anything, and then takes 2 optimiser steps. In the later paper, each R1-Zero rollout wrote 8,192 answers of up to 32,768 tokens (65,536 after step 8,200). Then it took 16 optimiser steps.
 
 Compare the most tokens one rollout may write: $$8{,}192 \times 32{,}768$$ against $$32 \times 300$$, almost 28,000 times more. That is a ratio of maximum rollout budgets, not of tokens actually written per optimiser step. Our run had 122 rollouts and 244 optimiser steps. The method is the same; the scale is not.
+
+{{FIG:sk8_scale|In short: our run next to R1-Zero's, with bars drawn to scale. In steps, in answers for each rollout and in the token limit, our bar is a thin line.}}
 
 ## Method 2: the same recipe with TRL
 

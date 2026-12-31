@@ -1,10 +1,10 @@
-/* Tab 5: thinking longer. The paper's Figure 3 and Table 3 (screenshots of the paper), then Part 4's 320 real answers
+/* Tab 6: thinking longer. The paper's Figure 3 and Table 3 (screenshots of the paper), then Part 4's 320 real answers
    of DeepSeek-R1-Distill-Qwen-1.5B and its base model Qwen2.5-Math-1.5B on 20 MATH-500 problems (public/demos/
    deepseek-r1/think.json, made by export_run.py from results/r1_part4_gen_*.jsonl and results/r1_part4.json). */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip } from '../../components/DemoTip'
-import { useData, useWidth, Busy, Err, Seg, HBars, AnswerText, ChartTip, Keys, Lead, ReadMore, Step, fix } from './ui'
+import { useData, useWidth, Busy, Err, Seg, HBars, AnswerText, ChartTip, Keys, Lead, Plain, ReadMore, Step, fix } from './ui'
 import type { Think as ThinkData, ThinkAnswer } from './data'
 import { P4, P6 } from './links'
 
@@ -30,6 +30,11 @@ export default function Think() {
   const O = data.summary[model === 'distill' ? 'base' : 'distill']
   return (
     <div className="r1-demo-think">
+      <Plain tryIt={<>in step C, click a cell with a small number in it, then press <b>Next mark</b> to jump to each place where the model stops and checks itself.</>}>
+        Nobody told the model to write more. Yet during practice its answers grew longer, and it began to stop and
+        check its own work, the way a person says "wait, that cannot be right" in the middle of a sum. Below you can
+        read real answers of a small model that learned this habit from R1, next to the same model before it did.
+      </Plain>
       <Lead>
         During RL, R1-Zero's answers grew from hundreds to thousands of tokens, and it began to stop and check itself. We
         cannot repeat that run on a laptop, but we can read real long answers of a model trained on R1's output.

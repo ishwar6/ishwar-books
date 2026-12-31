@@ -1,99 +1,94 @@
 ---
-title: "DeepSeek-V4 and V4.1: A Million Tokens of Context"
-description: "How DeepSeek cut the memory per token of context from 389,120 bytes to 890: compressed attention, stable wide residuals, FP4 weights and hashed n-gram memory."
+title: "DeepSeek-V4: A Million Tokens of Context"
+description: "Why one token of context cost 389,120 bytes in 2023, and how the two attention layers of DeepSeek-V4 cut the bill to 3,514 on the way to 890."
 date: 2026-11-10
 tags: [deepseek, attention, kv-cache, llm, long-context]
 series: "DeepSeek, From the Ground Up"
-series_part: 6
+series_part: 16
 motif: kv
 accent: "#7c9cff"
 ---
 
-A coding agent opens a large repository, reads every file, and keeps the result in its working memory: about one million tokens. With DeepSeek-V3's attention, the stored context for that one conversation takes 73.7 GB. That is almost all of an 80 GB GPU, for one user, before the model weights.
+A coding agent opens a large repository and reads every file. It must keep what it read in memory: about one million tokens. DeepSeek's first large model, from 2023, stored 389,120 bytes for each token of context. DeepSeek-V4.1-Flash, released in September 2026, stores 890 bytes. That is 437 times less.
 
-DeepSeek-V4.1-Flash, released in September 2026, stores the same million tokens in 0.93 GB. Per token, it keeps 890 bytes where DeepSeek's first big model kept 389,120. This part explains how each of those bytes went away. It also covers what else changed on the way: a new residual connection, 4-bit expert weights, a faster drafter and a hash-table memory.
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p6_token"></div><figcaption>The memory of one token of context, in five DeepSeek models. One slab is one layer, and its area is the bytes that the layer stores. The 67B model of 2023 has 95 slabs of 4,096 bytes: 389,120 bytes. DeepSeek-V3 has 61 slabs of 1,152 bytes: 70,272. DeepSeek-V3.2 has 61 slabs of 788 bytes: 48,068. In V4-Flash, 41 of 43 layers store, and most of them very little: 3,514. In V4.1-Flash only 4 of 40 layers store: 890 bytes.</figcaption></figure>
 
-[Part 5](deepseek-5-sparse-attention-and-v3-2.md) ended with V3.2, which made long-context attention cheap to compute but not cheap to store. This part starts there.
+This number decides what a server can do. Take one conversation of 1,048,576 tokens. With the design of DeepSeek-V3, its stored context would take 73.7 GB, almost all of a GPU of 80 GB. With V4.1-Flash it takes 0.93 GB. This page and the next explain where each of those bytes went.
+
+[The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) ended with V3.2, which made long-context attention cheap to compute but not cheap to store. This page starts there.
 
 > [!TIP] The whole idea in one minute
 > To answer, a model reads a stored summary of every earlier token, the **KV cache**. At one million tokens that cache, not the arithmetic, is the wall. **V4** (April 2026) shrinks it along the sequence. One layer type merges every 4 tokens into one stored entry and reads only the best 512 or 1,024 entries. The other merges every 128 tokens into one and reads them all.
 >
-> **mHC** widens the residual stream to four copies. It forces the mixing matrices to be doubly stochastic (rows and columns sum to 1), so signals cannot explode with depth. Expert weights are stored in 4 bits. **V4.1-Flash** (September 2026) shares one cache between many layers and stores it in 4 bits. Its top half takes its cache from the bottom half. It also adds **Engram**: 196B parameters of hash tables that are looked up, not multiplied.
+> **V4.1-Flash** (September 2026) shrinks it along the layers. Only 4 of its 40 layers store long-range entries, in 4 bits for each number. The other layers read those entries, and keep only a short window of their own. Its top half takes its entries from the bottom half, which halves the work of reading a prompt.
 >
-> Our script rebuilds every bar of DeepSeek's chart from the config files: 389,120, 70,272, 48,068, 3,514 and 890 bytes per token.
+> Our script rebuilds every bar of DeepSeek's chart from the config files: 389,120, 70,272, 48,068, 3,514 and 890 bytes per token. The second half of the page covers the other new parts: **mHC**, 4-bit expert weights, the DSpark drafter and the **Engram** memory.
 
-## The 2026 releases
-
-DeepSeek published two model generations in 2026, and several updates of each. The weights of all of them are open under the MIT license.
-
-<figure class="fig"><svg viewBox="0 0 680 370" role="img" aria-label="Timeline of the 2026 DeepSeek releases from the V4 preview in April to V4.1-Flash-1017 in October."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">DeepSeek releases in 2026 (all open weights, MIT license)</text><line class="edge" x1="112.0" y1="44.0" x2="112.0" y2="348.0"/><circle class="dot" cx="112" cy="58" r="5"/><text class="t-tick" x="98.0" y="63.0" text-anchor="end">Apr 24</text><rect class="box-1" x="130.0" y="44.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="64.0" text-anchor="start">V4 preview</text><text class="t-muted" x="332.0" y="64.0" text-anchor="start">V4-Pro 1.6T / 49B, V4-Flash 284B / 13B</text><circle class="dot" cx="112" cy="104" r="5"/><text class="t-tick" x="98.0" y="109.0" text-anchor="end">Jun 27</text><rect class="box" x="130.0" y="90.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="110.0" text-anchor="start">DSpark checkpoints</text><text class="t-muted" x="332.0" y="110.0" text-anchor="start">V4 + speculative-decoding drafter</text><circle class="dot" cx="112" cy="150" r="5"/><text class="t-tick" x="98.0" y="155.0" text-anchor="end">Jul 31</text><rect class="box-1" x="130.0" y="136.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="156.0" text-anchor="start">V4-Flash-0731</text><text class="t-muted" x="332.0" y="156.0" text-anchor="start">official V4-Flash, with DSpark</text><circle class="dot" cx="112" cy="196" r="5"/><text class="t-tick" x="98.0" y="201.0" text-anchor="end">Aug 13</text><rect class="box-1" x="130.0" y="182.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="202.0" text-anchor="start">V4-Pro-0813</text><text class="t-muted" x="332.0" y="202.0" text-anchor="start">official V4-Pro, with DSpark</text><circle class="dot" cx="112" cy="242" r="5"/><text class="t-tick" x="98.0" y="247.0" text-anchor="end">Aug 21</text><rect class="box" x="130.0" y="228.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="248.0" text-anchor="start">V4-Flash-Vision-Exp</text><text class="t-muted" x="332.0" y="248.0" text-anchor="start">first V4 that reads images</text><circle class="dot" cx="112" cy="288" r="5"/><text class="t-tick" x="98.0" y="293.0" text-anchor="end">Sep 10</text><rect class="box-2" x="130.0" y="274.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="294.0" text-anchor="start">V4.1-Flash</text><text class="t-muted" x="332.0" y="294.0" text-anchor="start">552B + 196B Engram, 8B / 16B active</text><circle class="dot" cx="112" cy="334" r="5"/><text class="t-tick" x="98.0" y="339.0" text-anchor="end">Oct 17</text><rect class="box-2" x="130.0" y="320.0" width="520.0" height="30.0" rx="6"/><text class="t-note" x="142.0" y="340.0" text-anchor="start">V4.1-Flash-1017</text><text class="t-muted" x="332.0" y="340.0" text-anchor="start">minor update</text></svg><figcaption>The 2026 releases. V4 came as a preview in April and as official releases in July and August. V4.1-Flash followed in September (dates from DeepSeek's release notes and Hugging Face).</figcaption></figure>
-
-| Model | Released | Total parameters | Active per token | Context | Routed experts (top-k) | Layers |
-|---|---|---|---|---|---|---|
-| V3 / V3.2 (for comparison) | Dec 2024 / Dec 2025 | 671B | 37B | 128K | 256 (8) | 61 |
-| V4-Flash | Apr 2026 | 284B | 13B | 1M | 256 (6) | 43 |
-| V4-Pro | Apr 2026 | 1.6T | 49B | 1M | 384 (6) | 61 |
-| V4.1-Flash | Sep 2026 | 552B backbone + 196B Engram | 8B in prefill, 16B in decode | 1M | 384 (6) | 40 |
-
-The totals and active counts are the papers' own numbers (V4 paper pages 1, 24 and 25; V4.1 paper pages 1 and 7). The layer and expert counts come from the `config.json` files on Hugging Face.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence · Abstract · page 1
-> [![The V4 abstract with the sizes of V4-Pro and V4-Flash, the one-million-token context and the 27 percent FLOPs and 10 percent KV cache claim highlighted](/img/deepseek/papers/p6-v4-abstract.png)](/img/deepseek/papers/p6-v4-abstract.png)
->
-> **What it says:** two MoE models, "1.6T parameters (49B activated)" and "284B parameters (13B activated)", both with a "context length of one million tokens". At that length V4-Pro needs "27% of single-token inference FLOPs and 10% of KV cache" of V3.2.
->
-> **What it means:**
->
-> Notice the odd pair: V4-Pro is more than twice the size of V3, yet it is cheaper to run at long context. The saving does not come from the experts. It comes from attention, the one part of a Transformer whose cost grows with the length of the conversation.
->
-> The paper calls these models a "preview". The official V4-Flash-0731 and V4-Pro-0813 keep the same backbone.
-
-Three upgrades carry V4: a hybrid attention (CSA and HCA), a new residual connection (mHC), and a new optimizer, Muon. This part covers the first two; the optimizer changes training, not the model's shape.
-
-> [!WARNING] Engram is not part of V4
-> Many articles written before the V4 release said V4 would use Engram, DeepSeek's January 2026 memory module. It does not. The V4 paper never mentions Engram, and the V4-Flash and V4-Pro configs have no Engram fields. Engram first appears in **V4.1-Flash** (`engram_layer_ids: [1, 14]` in its config). The same holds for the causal encoder-decoder and CSA2 (both explained below): they are V4.1 only.
+<figure class="fig sketch"><svg viewBox="0 0 600 452" role="img" aria-label="The path of the page. One: what one token of context costs in memory. Two: V4 stores one entry for many tokens. Three: count the bytes of V4. Four: V4.1 stores in only four layers. Then, deeper: mHC, FP4 weights, DSpark and Engram."><circle class="sk-f0" cx="30" cy="40" r="20"/><path class="sk-l0" d="M23.7 20.9 C26.9 19.2, 31.8 18.8, 35.7 20.4 C39.6 21.9, 45 26.6, 47 30.4 C48.9 34.2, 48.4 39, 47.5 43 C46.7 47, 44.9 51.5, 41.9 54.5 C38.9 57.5, 33.7 60.7, 29.6 60.9 C25.5 61, 20.6 58.2, 17.5 55.4 C14.3 52.5, 11.1 48, 10.6 43.7 C10.1 39.3, 12.3 33.2, 14.5 29.4 C16.7 25.5, 21.9 22, 23.6 20.6 C25.4 19.2, 24.7 20.8, 24.9 21.2 M39 21.8 C42.3 23.6, 46.2 28.8, 47.6 32.9 C49 36.9, 48.5 41.9, 47.5 46 C46.5 50.1, 44.7 54.9, 41.6 57.3 C38.5 59.8, 33.2 61.5, 29 60.8 C24.8 60.2, 19 56.8, 16.3 53.4 C13.5 50, 13.1 44.8, 12.6 40.4 C12.2 36, 11.7 30.4, 13.7 27.1 C15.8 23.8, 20.7 21.2, 24.7 20.5 C28.7 19.7, 35.3 22.6, 37.7 22.8 C40.2 22.9, 39.4 20.9, 39.5 21.3"/><text class="sk-t sk-b" x="30" y="46.8" font-size="20" text-anchor="middle">1</text><text class="sk-t sk-b" x="66" y="35" font-size="22" text-anchor="start">One token costs memory</text><text class="sk-t sk-cq" x="66" y="62" font-size="19.5" text-anchor="start">389,120 bytes in 2023</text><path class="sk-l0" d="M30.9 65.9 C29.5 70, 31.8 77.8, 29.6 99.3 M29.8 63 C30.2 76.1, 29.3 90.3, 30.4 96.9"/><path class="sk-l0" d="M29.9 98.3 C29.1 95.2, 26.9 93.7, 23.6 86.7 M30.1 98.1 C27.4 93.4, 25.1 89.3, 23.6 87.2"/><path class="sk-l0" d="M29.4 97.9 C30.8 96.5, 32.8 93.9, 35.9 87.6 M30.2 97.9 C31.1 95.3, 32.8 93.1, 36.4 87.1"/><circle class="sk-f1" cx="30" cy="122" r="20"/><path class="sk-l1" d="M23.9 103.1 C27.3 101.2, 31.9 101, 35.4 102.2 C39 103.4, 43 106.4, 45.3 110.3 C47.7 114.3, 49.8 121.2, 49.5 125.9 C49.3 130.6, 46.6 135.5, 43.7 138.5 C40.7 141.5, 35.8 144.1, 31.7 144 C27.6 143.9, 22.4 140.9, 19.1 138.1 C15.8 135.3, 12.6 131.6, 11.8 127.4 C11 123.2, 11.5 117, 14.3 112.7 C17.1 108.4, 25.4 103.2, 28.6 101.6 C31.8 99.9, 33.5 102.2, 33.4 102.6 M25.5 100.6 C29.2 99.2, 34.1 99.9, 37.9 102.3 C41.8 104.8, 47.1 110.9, 48.7 115.3 C50.4 119.8, 49.1 125.2, 47.8 129.3 C46.4 133.4, 43.8 137.3, 40.5 139.7 C37.3 142.2, 32.2 144.9, 28.3 144.1 C24.4 143.4, 19.8 139.1, 17.2 135.4 C14.6 131.7, 12.5 126.1, 12.5 121.9 C12.4 117.6, 14.5 113.4, 16.8 110.1 C19.1 106.7, 24.7 102.9, 26.3 101.6 C27.8 100.3, 26.2 102.3, 26.1 102.4"/><text class="sk-t sk-b" x="30" y="128.8" font-size="20" text-anchor="middle">2</text><text class="sk-t sk-b" x="66" y="117" font-size="22" text-anchor="start">V4: one entry for many tokens</text><text class="sk-t sk-cq" x="66" y="144" font-size="19.5" text-anchor="start">CSA: 4 tokens, HCA: 128 tokens</text><path class="sk-l0" d="M30.3 147.7 C27.5 152.8, 28.8 161, 30.5 178.6 M29.1 146.2 C30.4 155.6, 30.2 163.3, 30 180"/><path class="sk-l0" d="M29.7 180.2 C28.7 177.5, 27.7 176.2, 24 169.3 M29.8 179.8 C28.1 177.1, 26 173.5, 23.5 168.8"/><path class="sk-l0" d="M29.2 179.8 C32 177.1, 32 176.2, 36.3 168.7 M30 180.3 C31.7 176.9, 34.1 173.5, 37 168.7"/><circle class="sk-f2" cx="30" cy="204" r="20"/><path class="sk-l2" d="M22 185.1 C25.5 183.3, 31.2 184.8, 35.2 186.3 C39.1 187.7, 43.5 190.3, 45.8 193.6 C48.2 197, 49.8 202.1, 49.3 206.2 C48.9 210.4, 46.1 215.9, 43.2 218.6 C40.2 221.4, 35.7 222.6, 31.6 222.7 C27.5 222.8, 22.1 221.4, 18.6 219.1 C15.1 216.7, 12 212.4, 10.9 208.4 C9.8 204.4, 9.8 198.6, 12 194.9 C14.2 191.2, 21.5 188, 24.1 186.3 C26.7 184.5, 27.4 184.2, 27.4 184.3 M35.6 183.6 C39.7 184.5, 43.9 189.1, 46 192.4 C48.1 195.8, 48.4 199.4, 48.3 203.7 C48.1 208, 48 215, 45.3 218.1 C42.7 221.2, 36.8 221.9, 32.3 222.2 C27.8 222.5, 21.7 222.3, 18.5 220.1 C15.3 218, 14.1 213.4, 13.3 209.4 C12.4 205.3, 11.8 199.7, 13.3 195.8 C14.9 191.8, 18.8 187.4, 22.5 185.5 C26.1 183.7, 33 184.8, 35.2 184.7 C37.4 184.5, 36 184.1, 35.9 184.4"/><text class="sk-t sk-b" x="30" y="210.8" font-size="20" text-anchor="middle">3</text><text class="sk-t sk-b" x="66" y="199" font-size="22" text-anchor="start">Count the bytes of V4</text><text class="sk-t sk-cq" x="66" y="226" font-size="19.5" text-anchor="start">3,514 bytes in V4-Flash</text><path class="sk-l0" d="M29.7 229.6 C30.8 235.5, 31 239.8, 31.4 262.3 M30.7 227.2 C29.7 239.6, 30.1 252.2, 29.7 260.9"/><path class="sk-l0" d="M29.4 262.2 C28.1 259.7, 26.7 257, 22.7 250.3 M30.4 262.2 C27.4 257.9, 24.9 253.9, 23.4 251.2"/><path class="sk-l0" d="M30.6 261.7 C31.4 259.3, 32.6 257.1, 36.6 251.3 M29.7 261.9 C32.9 257.5, 35.3 253.2, 36.9 251.1"/><circle class="sk-f3" cx="30" cy="286" r="20"/><path class="sk-l3" d="M22.3 267.4 C25.5 265.5, 31.3 265, 34.9 266 C38.5 267, 41.8 270.1, 44.1 273.6 C46.5 277, 49.3 282.4, 49.1 286.9 C48.8 291.3, 45.6 297.2, 42.7 300.3 C39.7 303.5, 35.3 305.1, 31.6 305.7 C27.8 306.3, 23.5 306.2, 20.3 304 C17.1 301.7, 13.6 296.4, 12.2 292.1 C10.8 287.9, 9.6 282.7, 11.8 278.3 C14 273.9, 22.5 268, 25.3 265.9 C28 263.8, 28.6 265.4, 28.4 265.9 M22 268.9 C25.4 267.2, 30.3 267, 34.4 267.8 C38.4 268.6, 44.1 270.4, 46.5 273.9 C48.9 277.3, 49.5 284.1, 48.9 288.7 C48.3 293.3, 45.8 298.3, 42.9 301.5 C40 304.7, 35.3 307.6, 31.6 307.8 C27.8 307.9, 23.8 305.4, 20.4 302.6 C17.1 299.8, 12.9 295, 11.7 290.9 C10.5 286.7, 11.7 281.4, 13.2 277.4 C14.6 273.4, 18.8 268.2, 20.4 266.7 C22 265.3, 22.2 268.2, 22.5 268.7"/><text class="sk-t sk-b" x="30" y="292.8" font-size="20" text-anchor="middle">4</text><text class="sk-t sk-b" x="66" y="281" font-size="22" text-anchor="start">V4.1: only 4 layers store</text><text class="sk-t sk-cq" x="66" y="308" font-size="19.5" text-anchor="start">890 bytes</text><path class="sk-l0 sk-dash" d="M9.6 338.6 C125.9 341.5, 241.6 340.6, 589.2 338.8 M10 338.1 C141.6 338.8, 273.7 339.1, 589.7 338"/><text class="sk-t sk-b" x="10" y="370" font-size="21" text-anchor="start">go deeper</text><path class="sk-f4" d="M22 386L135 386Q147 386 147 398L147 426Q147 438 135 438L22 438Q10 438 10 426L10 398Q10 386 22 386Z"/><path class="sk-l4" d="M19.8 386.3 C46 386.1, 67.5 385.3, 134.3 386.3 M22.4 385.5 C49.2 386.4, 77.9 386.4, 134.8 385.8 M135 386 C144.7 386.3, 146.2 389, 148.5 398.7 M137 387.8 C145.2 384.4, 148.5 389, 149 399.5 M146.9 399.3 C148 408.3, 145.4 416.8, 145.9 427.7 M147 398.4 C147.2 403, 146.7 409.4, 145.9 426.4 M147 426 C147.3 433, 144.6 437.6, 135.4 440.2 M146.4 427.9 C148.7 435.1, 140.6 436.1, 133.1 436.1 M135.5 436.5 C100.3 439.9, 68 439.1, 24.1 437.4 M134.2 438.8 C97.2 436.6, 62.2 435.6, 22.7 437.4 M22 438 C14.4 439.1, 11.6 432.5, 9.4 426.2 M22.1 437.3 C15.5 439.2, 12 432.3, 11.8 424.5 M8.7 426.7 C11.9 414.1, 10.7 405.2, 11.3 397.5 M10.7 424.9 C9 417.2, 10.5 409.4, 10.9 397.5 M10 398 C12.1 390.7, 15.6 385.5, 21.5 384.3 M8 398.4 C9.5 387.9, 16.4 383.5, 21.6 386.1 M22 386 C22 386, 22 386, 22 386 M22 386 C22 386, 22 386, 22 386"/><text class="sk-t sk-b" x="78.5" y="418.8" font-size="20" text-anchor="middle">mHC</text><path class="sk-f4" d="M169 386L282 386Q294 386 294 398L294 426Q294 438 282 438L169 438Q157 438 157 426L157 398Q157 386 169 386Z"/><path class="sk-l4" d="M169.9 385.1 C190.5 386.4, 216.1 386.7, 282.6 384.5 M169.8 386.9 C200.2 386.2, 231 385.7, 282.3 385.5 M282 386 C290 385.8, 293.5 388, 295.9 399.9 M283.2 387.5 C288.6 386.1, 293.8 390, 296.4 398.7 M294.2 399.9 C292.9 405, 295.4 413.3, 295.6 427.7 M295 398.5 C295.2 407.1, 294.9 417.7, 293.8 425.5 M294 426 C291.9 435.8, 291.1 439.8, 282.5 437.6 M293.2 425.8 C293 431.7, 289.8 440.2, 282.2 440.4 M280.9 437.4 C243.8 440.6, 210.4 439, 171.1 437.9 M282.8 438.8 C240.5 437.5, 200.9 437.8, 168.8 437.5 M169 438 C161.9 437.1, 158.6 435.3, 155.2 425.7 M170.3 437.4 C162.9 438.4, 154.9 432, 155.2 427.2 M159.1 427.9 C156.8 417.8, 156.8 404.8, 158.7 398 M156.2 425.5 C156.5 420.1, 156.8 414.4, 157.5 398.4 M157 398 C155.1 391.2, 159.3 386.2, 170.2 386.2 M155.4 397.7 C156.4 391.8, 161.7 386.1, 167 383.9 M169 386 C169 386, 169 386, 169 386 M169 386 C169 386, 169 386, 169 386"/><text class="sk-t sk-b" x="225.5" y="418.8" font-size="20" text-anchor="middle">FP4</text><path class="sk-f4" d="M316 386L429 386Q441 386 441 398L441 426Q441 438 429 438L316 438Q304 438 304 426L304 398Q304 386 316 386Z"/><path class="sk-l4" d="M315.7 384 C339.3 383.6, 360.3 385.2, 430.9 387.1 M315 386.1 C349 386.9, 381.8 385.7, 429.7 385.2 M429 386 C435.3 385.3, 440.7 391.4, 438.9 396.6 M429.3 387.3 C437 387.8, 439.1 391, 438.8 398 M441.5 396 C442.2 407.4, 441.1 420.9, 441 427.7 M440.8 398.7 C440.3 405.7, 440.1 414.8, 441.6 426.7 M441 426 C441 434.1, 437.7 437.6, 429.7 439.5 M440.1 428.1 C442.4 433.3, 438.9 439.3, 431.4 439.8 M430.8 438.3 C391.8 438.4, 352.8 435.9, 318.1 438.3 M429.2 438.8 C383.8 436.2, 339.5 437.8, 317 437.7 M316 438 C309.4 439.6, 305.6 433.6, 305.4 425.2 M314 437.4 C310.3 437.6, 302.8 431.8, 303.6 424.8 M305.1 424.6 C302.5 417, 303.7 408.8, 306.1 398.5 M303.9 426.2 C304.1 417.4, 303.2 408.1, 304.1 397.1 M304 398 C302.5 391.8, 307.3 386.9, 314.6 388.1 M302.9 397 C303.2 390.6, 307 383.7, 317.5 386.6 M316 386 C316 386, 316 386, 316 386 M316 386 C316 386, 316 386, 316 386"/><text class="sk-t sk-b" x="372.5" y="418.8" font-size="20" text-anchor="middle">DSpark</text><path class="sk-f4" d="M463 386L576 386Q588 386 588 398L588 426Q588 438 576 438L463 438Q451 438 451 426L451 398Q451 386 463 386Z"/><path class="sk-l4" d="M461.4 387.2 C483.8 388.3, 508.8 386.7, 574.8 385.4 M462.4 385.3 C497.8 387.5, 532.6 387.9, 575 385 M576 386 C585 384.8, 588 390.4, 586.2 397.8 M575.5 387.1 C585.4 384.5, 589.4 392.1, 586.3 397.2 M588.8 396.6 C587.2 408.5, 586.7 417.3, 586.4 427.6 M588.8 398.9 C588.3 404.3, 588.3 411.9, 587.2 425.7 M588 426 C590 432.5, 584.2 439.8, 576.8 437 M587 426 C586.7 434.9, 583 438.3, 575.6 439.1 M576.2 439.2 C535.3 436.2, 495.2 437.3, 465.1 438.8 M575.5 438.8 C549.7 437.2, 523.4 437.9, 463 437.8 M463 438 C457 437.7, 452.5 432, 451.2 424.7 M462.2 437.5 C452.7 436.8, 450.7 431.6, 452 427.5 M451.1 425.8 C451.9 416.3, 449.8 408.4, 449.1 399 M451.6 426.8 C450.9 420.3, 451 413, 450.6 397.9 M451 398 C450 387.9, 455.3 387.7, 463.3 385.6 M450.3 396.3 C450.1 389.4, 457.4 386.4, 462.9 384.4 M463 386 C463 386, 463 386, 463 386 M463 386 C463 386, 463 386, 463 386"/><text class="sk-t sk-b" x="519.5" y="418.8" font-size="20" text-anchor="middle">Engram</text></svg><figcaption>The path of this page and the two after it. Steps 1 to 3 are here. Step 4 and Engram are on the next page. mHC, FP4 and DSpark are on the third.</figcaption></figure>
 
 ## Why a million tokens needs a new attention
 
-### The KV cache, again
+### What one token of context costs
 
-When a model writes a token, attention compares the new token with every earlier token. The earlier tokens' keys and values never change, so the model stores them instead of computing them again.
+When a model writes a token, attention compares the new token with every earlier token. For this, each earlier token has a key and a value in every layer. They never change, so the model stores them and does not compute them again. This store is the **KV cache** ([LLM inference, Part 2](llm-inference-2-kv-cache.md) explains it from zero).
 
-We measure it in **bytes per token**: how much memory each token of context costs. The simplest case, a model where every layer stores a key and a value for each of its KV heads, gives:
+We measure it in **bytes per token**: how much memory each token of context costs. The idea is a plain product. Count the numbers that one token leaves in one layer, multiply by the layers, and multiply by the bytes of one number. The simplest case is a model where every layer stores a key and a value for each of its KV heads:
 
 $$
 \text{bytes per token} = 2 \times L \times H_{kv} \times d_h \times b
 $$
 
-Read it left to right. The $$2$$ counts one key and one value. $$L$$ is the number of layers. $$H_{kv}$$ is the number of key-value heads per layer. $$d_h$$ is the length of each head's vector. $$b$$ is the bytes per stored number: 2 for BF16, 1 for FP8, half a byte for FP4.
+Read it left to right. The $$2$$ counts one key and one value. $$L$$ is the number of layers. $$H_{kv}$$ is the number of key-value heads per layer. $$d_h$$ is the length of each head's vector. $$b$$ is the bytes per stored number.
+
+> [!DEFINITION] BF16, FP8 and FP4
+> Number formats with 16, 8 or 4 bits for each value, so $$b$$ is 2 bytes, 1 byte or half a byte. Fewer bits mean less memory and a coarser value. FP4 has only 16 bit patterns, so a group of values shares one **scale**: a factor that sets the range of the group.
 
 A tiny example first. A 2-layer model with 1 KV head of 4 numbers in BF16 stores $$2 \times 2 \times 1 \times 4 \times 2 = 32$$ bytes per token. A 10-token prompt costs 320 bytes.
 
-Now the real models. DeepSeek LLM 67B (2023) has 95 layers and 8 KV heads of 128 numbers in BF16:
+Now the real models. DeepSeek LLM 67B (2023) has 95 layers and 8 KV heads of 128 numbers in BF16. Its `config.json` gives all four values:
 
 $$
 2 \times 95 \times 8 \times 128 \times 2 = 389{,}120 \text{ bytes}
 $$
 
-DeepSeek-V3 uses multi-head latent attention (MLA). Each layer stores one 512-number latent plus one 64-number position key, in BF16 ([Part 2](deepseek-2-the-v3-architecture.md); [attention, Part 2](attention-2-mqa-gqa-mla.md)):
+Check it in steps: one key and one value of one head are $$2 \times 128 = 256$$ numbers. Eight heads make 2,048 numbers, or 4,096 bytes in BF16. Ninety-five layers make $$95 \times 4{,}096 = 389{,}120$$ bytes.
+
+DeepSeek-V3 uses multi-head latent attention (MLA). A layer does not store a key and a value for each head. It stores one shared vector, the latent, and a short key for position ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md); [attention, Part 2](attention-2-mqa-gqa-mla.md)). So the formula changes shape:
+
+$$
+\text{bytes per token} = L \times (d_c + d_r) \times b
+$$
+
+$$d_c$$ is the length of the latent and $$d_r$$ is the length of the position key. In V3, $$L = 61$$, $$d_c = 512$$ and $$d_r = 64$$, in BF16:
 
 $$
 61 \times (512 + 64) \times 2 = 70{,}272 \text{ bytes}
 $$
 
+That is $$389{,}120 / 70{,}272 = 5.5$$ times less than the 67B model. [The maths page](deepseek-10-the-maths-from-zero.md) builds these products up from single numbers.
+
 ### What 70,272 bytes means at one million tokens
 
-Multiply by the length. At 128K tokens, V3's cache is 9.21 GB per conversation. At 1M tokens ($$1{,}048{,}576$$), it is 73.69 GB. That is one conversation filling a GPU.
+The cache of a conversation is the bytes per token times its length $$N$$ in tokens:
+
+$$
+\text{cache} = \text{bytes per token} \times N
+$$
+
+A tiny example: 32 bytes per token and 10 tokens give 320 bytes. For V3 at 128K tokens ($$N = 131{,}072$$) the cache is 9.21 GB. At one million tokens ($$N = 1{,}048{,}576$$) it is $$70{,}272 \times 1{,}048{,}576 = 73.69$$ GB, with 1 GB as $$10^9$$ bytes. V3 itself stops at 128K tokens; the larger number shows what its design would cost.
+
+<figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="Before and after. One conversation of one million tokens. With DeepSeek-V3 its cache takes 73.7 GB of a GPU of 80 GB. With DeepSeek-V4.1-Flash it takes 0.93 GB."><text class="sk-t sk-b" x="300" y="30" font-size="20" text-anchor="middle">the cache of one million tokens, on one GPU of 80 GB</text><text class="sk-t sk-cbad sk-b" x="147" y="74" font-size="22" text-anchor="middle">DeepSeek-V3</text><path class="sk-f0" d="M32 92L262 92Q272 92 272 102L272 298Q272 308 262 308L32 308Q22 308 22 298L22 102Q22 92 32 92Z"/><path class="sk-l0" d="M30.1 90.8 C79.7 93.6, 124.1 93.4, 260.5 90.8 M31.5 91.9 C111.5 94.2, 193.3 94.3, 261.9 91.3 M262 92 C267.8 90.6, 271.7 95, 272.5 103.7 M262.7 92.6 C271.1 91.5, 272.5 95, 272.7 104.2 M272 103.9 C273.5 164.3, 274.1 223.1, 271.6 300 M271.3 102.1 C269.4 155.1, 270.7 206.5, 272.4 298.9 M272 298 C270.6 304.3, 267.7 307.9, 260.7 310.2 M273.3 298.6 C270.9 303.3, 266.2 309, 259.7 305.7 M262.1 307.6 C178.9 310.2, 92.7 308.7, 33.8 309.1 M261.1 308.9 C206.7 307.2, 150.2 307.5, 32.8 307.8 M32 308 C26.9 309.8, 24 304.2, 20.3 296.6 M33.5 306.3 C25.8 310.1, 21 305.8, 24.3 299.2 M21.6 299.7 C24 231.2, 23.6 169.7, 22.4 103.3 M21.5 296.9 C20 224.7, 20.5 153.2, 22.3 102.6 M22 102 C22.7 97, 25.9 90.4, 33.3 90 M22.8 103.6 C23.5 94.6, 26.1 92.8, 33.6 93.7 M32 92 C32 92, 32 92, 32 92 M32 92 C32 92, 32 92, 32 92"/><path class="sk-fbad" d="M38 116L256 116Q264 116 264 124L264 292Q264 300 256 300L38 300Q30 300 30 292L30 124Q30 116 38 116Z"/><path class="sk-lbad" d="M38.8 117.6 C81.1 113.8, 126.7 114.6, 255.7 117.1 M37.8 115.2 C119.3 114.4, 199.4 115.8, 256.3 115.1 M256 116 C263.1 114.1, 264 117.3, 264.9 122.5 M255.8 116.4 C260.1 117.2, 262.8 119.4, 265.1 125.4 M264.3 122.1 C263.6 164.6, 264.9 204.6, 262 294 M264.3 124.3 C264.4 161.5, 263.6 197.3, 263 291.9 M264 292 C264.7 295.4, 259.9 302.1, 254.8 299.7 M265.1 290.5 C265.3 297.6, 261 300.1, 255.9 302 M254.8 300.3 C171.5 299.1, 85.8 300.7, 39.9 301.5 M256.5 300.9 C196.2 300.1, 134.5 299.7, 38 299.9 M38 300 C34.8 299.9, 32 295.2, 31.5 290.1 M36.3 298.4 C33.6 301.3, 29.9 298.2, 28.6 290.8 M28.6 290.5 C29.1 243.5, 29.9 192.6, 30.8 125.8 M30.2 291.5 C29.4 244.6, 28.7 198.1, 29.9 123.2 M30 124 C31.1 116.5, 34.2 115.1, 36.6 115.9 M31.2 124.9 C31.4 116.8, 31.8 114.4, 38 115.5 M38 116 C38 116, 38 116, 38 116 M38 116 C38 116, 38 116, 38 116"/><text class="sk-t sk-b" x="147" y="200.2" font-size="26" text-anchor="middle">73.7 GB</text><text class="sk-t sk-cq" x="147" y="233.5" font-size="19.5" text-anchor="middle">one conversation</text><text class="sk-t sk-cbad" x="147" y="340" font-size="20" text-anchor="middle">almost no room is left</text><path class="sk-l0 sk-thick" d="M279.7 200.7 C288.8 198.4, 294.1 200.6, 318.9 199.5 M280.2 200.4 C294.9 199.3, 310.7 200.3, 318.9 200.9"/><path class="sk-l0" d="M317.4 199.9 C315.3 201.9, 313.7 202.9, 306.1 207.5 M318.2 199.9 C315.4 201, 313.2 202.6, 306.5 206.9"/><path class="sk-l0" d="M318.6 199.5 C315.9 199, 314.2 197.7, 306.6 193.4 M318.3 200.4 C315.7 198.9, 313.2 197.2, 306.7 193.4"/><text class="sk-t sk-c3 sk-b" x="453" y="74" font-size="22" text-anchor="middle">DeepSeek-V4.1-Flash</text><path class="sk-f0" d="M338 92L568 92Q578 92 578 102L578 298Q578 308 568 308L338 308Q328 308 328 298L328 102Q328 92 338 92Z"/><path class="sk-l0" d="M338.3 93.5 C382.3 93.4, 429.4 94.6, 568.4 90.8 M337.3 92.2 C397.2 92.2, 455.9 91.5, 568 92 M568 92 C574.1 92.5, 579.1 94.4, 576 100.8 M568.8 91.4 C574.1 90, 580 95.1, 575.9 100.3 M579.5 102.4 C575 171.8, 574.8 244, 578.3 299.9 M577.8 103 C577.9 147.4, 577.9 192.9, 578.2 298.4 M578 298 C577.9 305, 575.9 310, 567.3 306.4 M578.6 296.9 C578.6 306.4, 572.9 309.4, 566.5 307.3 M569 307.6 C504.1 308.9, 439.6 307.5, 339.8 307.4 M568.3 308.8 C517.9 308.1, 468.3 308.4, 338.5 308.4 M338 308 C331.2 308.9, 329.9 304.8, 329.2 298.4 M336.5 306.6 C328.9 306.1, 326.6 304.8, 327.2 297.5 M326.9 296.8 C328.8 229.2, 325.6 162.4, 325.9 101.4 M328.9 297.9 C325.1 236.3, 326.2 172.2, 328.4 102.5 M328 102 C326.4 95.4, 332.6 93.9, 339.3 90.7 M326.6 100 C328.8 93.8, 333.8 90.9, 336.7 92.4 M338 92 C338 92, 338 92, 338 92 M338 92 C338 92, 338 92, 338 92"/><path class="sk-f3" d="M340 286L566 286Q570 286 570 290L570 296Q570 300 566 300L340 300Q336 300 336 296L336 290Q336 286 340 286Z"/><path class="sk-l3 sk-hatch" d="M338.8 289.2 C338.8 289.2, 338.8 289.2, 338.8 289.2 M338.8 289.2 C338.8 289.2, 338.8 289.2, 338.8 289.2 M343.9 298.4 C345 294.8, 346.6 293.1, 351.6 289.8 M343.2 297.4 C345.1 295.3, 346.7 293, 351 288.8 M355.1 298.2 C359.2 293.7, 360.8 293, 363.3 289.7 M355.4 296.7 C357.2 294.9, 359.4 292.5, 362.3 288.5 M367.5 296.1 C369.2 294.3, 372.3 292.2, 374.5 289.2 M368.2 297.1 C370.1 294.8, 371.9 292.3, 375.1 288.6 M378.7 298.2 C382.5 294.8, 384.9 291.1, 386.9 289.2 M378.5 297.2 C381.7 295.8, 383.1 292.7, 386.9 288.1 M391.9 296.5 C394 295.5, 395.4 292.7, 397.7 288.3 M390.7 297.7 C393.3 294.8, 395.8 291.2, 398.6 289.7 M403.2 298.1 C403.9 295.2, 407 292.6, 410.1 289.1 M403.3 297.1 C405.4 295.3, 406.8 293.3, 410.3 289.1 M415.4 296.6 C417.8 295.4, 418.8 294.7, 421.8 289.8 M415.7 297.3 C417.4 295.7, 418.9 293.7, 422.9 289.6 M426.5 297.2 C430 294.8, 432.4 293.8, 435 290 M427.8 297.2 C429.6 294.1, 432.1 291.9, 434.1 289.4 M439.6 296.7 C442.5 293.8, 444.3 290.2, 445.8 289.2 M438.1 297.9 C441.7 294.3, 445.3 290.9, 446.3 289.2 M449.7 297.8 C452.4 296.2, 455.2 292.2, 459.3 287.9 M451.1 297.9 C453.8 294.2, 455.5 292.3, 459.2 288.8 M463.3 297.5 C463.6 295.2, 466.6 293.2, 470.7 288.8 M463 297.9 C465 294.9, 467.4 291.6, 470.3 289.2 M475 296.7 C476.6 295.4, 478.8 294, 481.5 289.2 M475 297.7 C477.7 294.6, 480.4 291.2, 482.4 289.3 M487.3 297 C488.1 296.4, 490.8 294.1, 494.3 289 M486.8 296.7 C489.7 294.1, 491.3 292.2, 494.4 289.2 M497.9 296 C501.9 292.9, 504 290.3, 506.7 288.7 M499.2 296.7 C500.7 294.9, 503.7 292.9, 505.5 288.7 M509.1 296.6 C513.4 296.7, 514 292.9, 516.9 289.8 M510.1 297.6 C513.7 294.2, 515.9 291.2, 517.9 288.6 M522.9 297.2 C525.4 295.9, 526.9 292.7, 528.8 289.6 M522.7 297.8 C524.2 295.3, 526.5 292.9, 529.7 288.8 M534.5 298.5 C536.5 294.4, 536.9 292.4, 541.5 288.6 M534 298 C536.4 295.6, 537.2 293, 541.7 288.9 M547.2 297.5 C549.5 294, 550.3 292.4, 553.6 288.2 M546.7 297.5 C548.2 295.9, 550.1 293.6, 554 288.9 M559.5 297.8 C559.3 296.5, 561.4 293.9, 564.8 288 M559 296.9 C560.4 294.7, 561.8 292.9, 565.1 289.3"/><path class="sk-l3" d="M338.1 285.5 C386.6 284.8, 428.7 288.1, 565 285.5 M339.9 286.7 C406.8 288.8, 475.3 288.8, 566.8 285.6 M566 286 C569.1 285.5, 571.7 288.9, 568.8 291.2 M565.1 285 C571 287.5, 568.5 289.2, 568.8 291.9 M570.6 290.5 C569.6 291.8, 569.9 292.1, 570.4 296.6 M569.9 289.7 C569.9 292, 570 293.9, 569.9 296.2 M570 296 C569.5 300.2, 569 302, 565.5 302.2 M570.3 295.1 C570.3 298.6, 566.2 299.6, 563.9 297.9 M564.4 301.1 C491.3 299.9, 416 300.8, 341.8 300.3 M565.2 300.8 C501.5 301.9, 437.7 300.7, 340.7 300.6 M340 300 C338.3 301.5, 337.8 299.9, 334.9 295.4 M340.8 298.8 C335.8 301.6, 336.5 298.3, 338.1 295.8 M336.4 296.4 C336.7 294, 336.4 293.3, 335.6 290.1 M336 295.7 C336.1 293.8, 335.7 291.8, 335.9 290 M336 290 C335.2 288.5, 336.2 285, 340.4 284.1 M335.4 291 C336.5 288.5, 336.4 285.2, 340.6 286.9 M340 286 C340 286, 340 286, 340 286 M340 286 C340 286, 340 286, 340 286"/><text class="sk-t sk-cq" x="453" y="190" font-size="24" text-anchor="middle">free</text><path class="sk-l3" d="M453.9 248.3 C451.9 257.6, 452.4 259.9, 453.1 282.1 M453.3 250 C453.9 259.8, 452.5 268.8, 452.2 279.2"/><path class="sk-l3" d="M452.9 280.6 C452 278, 450.7 274.9, 446.8 269 M453.2 279.7 C450.8 276.2, 448.6 272.7, 446.2 268.5"/><path class="sk-l3" d="M452.4 280.2 C453.8 277.7, 455.1 275, 459.1 268.3 M453.4 280.2 C455.2 275.9, 457.6 272, 459.8 269.2"/><text class="sk-t sk-c3 sk-b" x="453" y="240" font-size="26" text-anchor="middle">0.93 GB</text><text class="sk-t sk-c3" x="453" y="340" font-size="20" text-anchor="middle">room for many conversations</text><text class="sk-t sk-cq" x="300" y="384" font-size="19.5" text-anchor="middle">the weights of the model need more memory, in both cases</text></svg><figcaption>In short: one conversation of one million tokens would fill a GPU of 80 GB with the design of V3 (73.7 GB). With V4.1-Flash it takes 0.93 GB.</figcaption></figure>
 
 Memory is only the first problem. To write each new token, the model must also **read** the cache, and reading memory is slow compared with arithmetic.
 
-V3.2 attacked the reading cost with DeepSeek Sparse Attention ([Part 5](deepseek-5-sparse-attention-and-v3-2.md)). A small "lightning indexer" scores every earlier token, and the main attention reads only the best 2,048. But V3.2 still **stores** every token, and the indexer adds its own key per token. In DeepSeek's serving format that is 656 bytes of FP8 latent plus 132 bytes of indexer key per layer:
+V3.2 attacked the reading cost with DeepSeek Sparse Attention ([the page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md)). A small scoring network, the **lightning indexer**, gives every earlier token a score. The main attention then reads only the best 2,048 tokens. But V3.2 still **stores** every token, and the indexer adds its own key per token. DeepSeek's serving format stores 656 bytes for the latent: 512 in FP8, 128 of position in BF16 and 16 of scales. The indexer key adds 132 bytes per layer:
 
 $$
 61 \times (656 + 132) = 48{,}068 \text{ bytes}
 $$
 
 So V3.2 at one million tokens would still need 50.4 GB (V3.2 itself only supports 128K). To make a million tokens routine, the model must store fewer entries, not only read fewer.
+
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · Figure 1 · page 1
 > [![Figure 1 of the V4 paper: benchmark bars on the left; on the right, single-token FLOPs and accumulated KV cache versus context length for V3.2, V4-Pro and V4-Flash](/img/deepseek/papers/p6-v4-fig1.png)](/img/deepseek/papers/p6-v4-fig1.png)
@@ -108,14 +103,33 @@ So V3.2 at one million tokens would still need 50.4 GB (V3.2 itself only support
 
 ## V4's hybrid attention: CSA and HCA
 
+DeepSeek-V4 came in April 2026 as two models. Both read one million tokens.
+
+> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence · Abstract · page 1
+> [![The V4 abstract with the sizes of V4-Pro and V4-Flash, the one-million-token context and the 27 percent FLOPs and 10 percent KV cache claim highlighted](/img/deepseek/papers/p6-v4-abstract.png)](/img/deepseek/papers/p6-v4-abstract.png)
+>
+> **What it says:** two MoE models, "1.6T parameters (49B activated)" and "284B parameters (13B activated)", both with a "context length of one million tokens". At that length V4-Pro needs "27% of single-token inference FLOPs and 10% of KV cache" of V3.2.
+>
+> **What it means:**
+>
+> Notice the odd pair: V4-Pro is more than twice the size of V3, yet it is cheaper to run at long context. The saving does not come from the experts. It comes from attention, the one part of a Transformer whose cost grows with the length of the conversation.
+>
+> The paper calls these models a "preview". The official V4-Flash-0731 and V4-Pro-0813 keep the same backbone.
+
+Both models are Mixture-of-Experts models: each token uses only a few of many small networks, the experts ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md)). That is why "activated" is so much smaller than the total.
+
 ### The idea: store summaries, not every token
 
-Think of minutes of a long meeting. You could keep a recording of every sentence. Or you could write one line for every four sentences, and one paragraph for every hour. To answer a question, you scan the hourly paragraphs for the right hour. Then you read the few one-line notes that matter, plus the last few sentences word for word.
+Think of minutes of a long meeting. You could keep a recording of every sentence. Or you could write one line for every four sentences, and one paragraph for every hour. The paragraphs are few, so you can read all of them. The lines are many, so you look up only the few that matter. The last few sentences you keep word for word.
 
-V4 does exactly this with two kinds of attention layer.
+V4 keeps both kinds of notes, in two kinds of attention layer. The two do not feed each other: a layer of one kind follows a layer of the other.
 
 > [!DEFINITION] Compressed KV entry and compression ratio
 > A **compressed entry** is one stored vector that stands for a group of consecutive tokens. It is a learned weighted mix of their keys and values. The **compression ratio** is how many tokens go into one entry: 4 for CSA, 128 for HCA. A ratio of $$m$$ divides the number of stored entries by $$m$$.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p6_strip"></div><figcaption>A strip of 48 tokens and the entries that one layer stores for them. In V3.2 every token keeps its own entry: 1,048,576 entries for a million tokens, and a query reads the best 2,048. In a CSA layer 4 tokens share one entry: 262,144 entries, and a query reads the best 512 and the last 128 tokens. In an HCA layer 128 tokens share one entry: 8,192 entries, and a query reads all of them and the last 128 tokens. The drawing uses a window of 4 tokens and 16 tokens for one HCA entry.</figcaption></figure>
+
+The counts in the scene are divisions. A context of 1,048,576 tokens gives $$1{,}048{,}576 / 4 = 262{,}144$$ entries at a ratio of 4, and $$1{,}048{,}576 / 128 = 8{,}192$$ entries at a ratio of 128.
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.3 · page 9
 > [![The V4 paper introduces CSA and HCA; highlighted: CSA compresses every m tokens into one entry and applies DeepSeek Sparse Attention, HCA consolidates every m-prime tokens into one entry](/img/deepseek/papers/p6-v4-hybrid.png)](/img/deepseek/papers/p6-v4-hybrid.png)
@@ -142,27 +156,41 @@ V4 does exactly this with two kinds of attention layer.
 >
 > Follow the picture from the bottom. One compressor turns the earlier tokens into compressed KV entries. A second one, inside the dashed "Lightning Indexer" box, makes small keys for scoring. The top-k selector keeps the best entries, and only those reach the main attention.
 >
-> Compare it with V3.2 in Part 5. The indexer is the same idea, but it now ranks entries that each stand for 4 tokens. V4-Flash keeps 512 entries, which cover about 2,048 tokens of text. That is the same reach as V3.2's top-2,048, from a quarter of the stored entries. That last point is our reading of the numbers, not a sentence in the paper.
+> Compare it with V3.2 on the page on sparse attention. The indexer is the same idea, but it now ranks entries that each stand for 4 tokens. V4-Flash keeps 512 entries. At 4 tokens for an entry they stand for $$512 \times 4 = 2{,}048$$ token positions, the count that V3.2 reads one by one. But an entry is a blend, not 4 separate tokens. That last point is our reading of the numbers, not a sentence in the paper.
 
-How does the compressor turn 4 tokens into one entry? It computes two candidate KV vectors for every token, series $$a$$ and series $$b$$, plus a score for each. Entry $$i$$ mixes the 4 tokens of its own group from series $$a$$ and the 4 tokens of the previous group from series $$b$$:
+How does the compressor turn 4 tokens into one entry? The idea is a weighted average, where the model learns the weights. The compressor computes two candidate vectors for every token, series $$a$$ and series $$b$$, and a score for each. Entry $$i$$ looks at the $$m = 4$$ tokens of its own group through series $$a$$. It looks at the 4 tokens of the previous group through series $$b$$.
+
+First, the scores become weights. A **softmax** does this: raise $$e$$ to each score, then divide by the sum, so the weights are positive and sum to 1:
+
+$$
+S_j = \frac{e^{Z_j + B_j}}{\sum_{k=1}^{2m} e^{Z_k + B_k}}
+$$
+
+$$Z_j$$ is the score of slot $$j$$, and $$B_j$$ is a learned bias for that slot. The sum in the denominator runs over all $$2m = 8$$ slots: 4 own tokens and 4 previous tokens. The paper does this separately for each of the 512 channels of the vector.
+
+Then the entry is the weighted sum:
 
 $$
 C^{\text{Comp}}_i = \sum_{j \in \text{own } m} S^a_j \odot C^a_j \; + \sum_{j \in \text{previous } m} S^b_j \odot C^b_j
 $$
 
-Here $$C^a_j$$ and $$C^b_j$$ are the two candidate vectors of token $$j$$, each 512 numbers long. $$S^a_j$$ and $$S^b_j$$ are weights from one softmax over all $$2m = 8$$ scores, with a learned bias for each slot. The symbol $$\odot$$ means "multiply number by number", so each of the 512 channels gets its own weights.
+Here $$C^a_j$$ and $$C^b_j$$ are the two candidate vectors of token $$j$$, each 512 numbers long. $$S^a_j$$ and $$S^b_j$$ are the weights from the softmax above. The symbol $$\odot$$ means "multiply number by number", so each of the 512 channels gets its own weights. These are equations 11 and 12 of the V4 paper (page 10).
 
-A tiny example with $$m = 2$$ and one channel. Own tokens have values 4 and 8 with scores 0 and $$\ln 3$$. The previous tokens have values 2 and 6 with scores 0 and 0. The softmax over the four scores turns $$e^0, e^{\ln 3}, e^0, e^0 = 1, 3, 1, 1$$ into weights $$\tfrac16, \tfrac12, \tfrac16, \tfrac16$$. The entry is $$\tfrac16 \cdot 4 + \tfrac12 \cdot 8 + \tfrac16 \cdot 2 + \tfrac16 \cdot 6 = 6$$. The token with the highest score dominates, but every token contributes.
+A tiny example with $$m = 2$$, one channel and no bias. Own tokens have values 4 and 8 with scores 0 and $$\ln 3$$. The previous tokens have values 2 and 6 with scores 0 and 0. The softmax turns $$e^0, e^{\ln 3}, e^0, e^0 = 1, 3, 1, 1$$ into weights $$\tfrac16, \tfrac12, \tfrac16, \tfrac16$$. The entry is $$\tfrac16 \cdot 4 + \tfrac12 \cdot 8 + \tfrac16 \cdot 2 + \tfrac16 \cdot 6 = 6$$. The token with the highest score dominates, but every token contributes.
 
 <figure class="fig"><svg viewBox="0 0 680 252" role="img" aria-label="CSA builds entry i from its own 4 tokens and the previous 4 tokens, weighted by one softmax over 8 scores, so entries overlap but there is still one entry per 4 tokens."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">CSA compression with m = 4: each entry mixes 8 tokens, but there is one entry per 4 tokens</text><rect class="box" x="40.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="53.0" y="68.0" text-anchor="middle">0</text><rect class="box" x="70.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="83.0" y="68.0" text-anchor="middle">1</text><rect class="box" x="100.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="113.0" y="68.0" text-anchor="middle">2</text><rect class="box" x="130.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="143.0" y="68.0" text-anchor="middle">3</text><rect class="box" x="160.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="173.0" y="68.0" text-anchor="middle">4</text><rect class="box" x="190.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="203.0" y="68.0" text-anchor="middle">5</text><rect class="box" x="220.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="233.0" y="68.0" text-anchor="middle">6</text><rect class="box" x="250.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="263.0" y="68.0" text-anchor="middle">7</text><rect class="box" x="280.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="293.0" y="68.0" text-anchor="middle">8</text><rect class="box" x="310.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="323.0" y="68.0" text-anchor="middle">9</text><rect class="box" x="340.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="353.0" y="68.0" text-anchor="middle">10</text><rect class="box" x="370.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="383.0" y="68.0" text-anchor="middle">11</text><rect class="box" x="400.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="413.0" y="68.0" text-anchor="middle">12</text><rect class="box" x="430.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="443.0" y="68.0" text-anchor="middle">13</text><rect class="box" x="460.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="473.0" y="68.0" text-anchor="middle">14</text><rect class="box" x="490.0" y="50.0" width="26.0" height="26.0" rx="4"/><text class="t-tick" x="503.0" y="68.0" text-anchor="middle">15</text><rect class="box-ghost" x="40.0" y="90" width="116.0" height="24" rx="4"/><rect class="box-1" x="160.0" y="90" width="116.0" height="24" rx="4"/><text class="t-tick" x="100.0" y="107.0" text-anchor="middle">previous 4 (series b)</text><text class="t-tick" x="220.0" y="107.0" text-anchor="middle">own 4 (series a)</text><text class="t-note" x="286.0" y="107.0" text-anchor="start">entry 1</text><rect class="box-ghost" x="160.0" y="130" width="116.0" height="24" rx="4"/><rect class="box-2" x="280.0" y="130" width="116.0" height="24" rx="4"/><text class="t-tick" x="220.0" y="147.0" text-anchor="middle">previous 4 (series b)</text><text class="t-tick" x="340.0" y="147.0" text-anchor="middle">own 4 (series a)</text><text class="t-note" x="406.0" y="147.0" text-anchor="start">entry 2</text><rect class="box-ghost" x="280.0" y="170" width="116.0" height="24" rx="4"/><rect class="box-1" x="400.0" y="170" width="116.0" height="24" rx="4"/><text class="t-tick" x="340.0" y="187.0" text-anchor="middle">previous 4 (series b)</text><text class="t-tick" x="460.0" y="187.0" text-anchor="middle">own 4 (series a)</text><text class="t-note" x="526.0" y="187.0" text-anchor="start">entry 3</text><text class="t-muted" x="20.0" y="222.0" text-anchor="start">One softmax over the 8 scores decides how much each token adds. Neighbouring entries share 4 tokens,</text><text class="t-muted" x="20.0" y="240.0" text-anchor="start">so a boundary between groups does not cut a phrase in half. HCA uses one series and no overlap.</text></svg><figcaption>CSA builds entry i from its own 4 tokens and the 4 tokens before them. Neighbouring entries overlap, but there is still one entry per 4 tokens.</figcaption></figure>
 
 Why read 8 tokens to make an entry that replaces 4? A hard cut every 4 tokens would split phrases at random: "New" could land in one group and "York" in the next. With the overlap, a phrase that crosses a boundary still reaches one entry whole. The paper notes that CSA "in fact compresses the sequence length to 1/m times": the overlap costs compute, not memory.
 
+### Inside one stored entry
+
 Two more details make the stored entries small. First, CSA and HCA use one shared KV head, as in multi-query attention. All 64 or 128 query heads read the same entry.
 
 V4 goes one step further than classic multi-query attention: the same 512-number entry serves as both the key and the value ([attention, Part 2](attention-2-mqa-gqa-mla.md)).
 
-Second, V4 stores the entry in mixed precision. The 448 numbers that carry content go in FP8, and the 64 numbers that carry position (RoPE) stay in BF16. With 8 bytes of scale factors, one entry takes $$448 + 64 \times 2 + 8 = 584$$ bytes (FlashMLA's documented layout).
+Second, V4 stores the entry in mixed precision. The 448 numbers that carry content go in FP8, one byte each. The 64 numbers that carry position stay in BF16, two bytes each. With 8 bytes for the scales (7 scales and 1 byte of padding), one entry takes $$448 + 64 \times 2 + 8 = 584$$ bytes. This layout is documented in the README of FlashMLA, DeepSeek's attention kernels.
+
+<figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="Zoom-in. One stored entry of V4 stands for 4 tokens in a CSA layer. It has 584 bytes: 448 bytes of content in FP8, 128 bytes of position in BF16 and 8 bytes of scales."><text class="sk-t sk-b" x="14" y="30" font-size="21" text-anchor="start">the stored entries of one CSA layer</text><path class="sk-f1" d="M20 46L62 46Q68 46 68 52L68 80Q68 86 62 86L20 86Q14 86 14 80L14 52Q14 46 20 46Z"/><path class="sk-l1" d="M17.8 44.6 C30.3 46.5, 36.9 46.2, 60.3 44.6 M19.4 45.8 C33.7 46.2, 50 46.2, 61.9 45.2 M62 46 C65.1 44.6, 67.7 47.7, 68.5 53.7 M62.7 46.6 C68.4 45.5, 68.5 47.7, 68.7 54.2 M68 53.9 C68.6 62.5, 69.2 69.5, 67.6 82 M67.3 52.1 C67.1 60, 68.4 66.3, 68.4 80.9 M68 80 C66.6 83.7, 65.1 85.9, 60.7 88.2 M69.3 80.6 C66.9 82.7, 63.5 87, 59.7 83.7 M62.2 85.5 C47.7 87, 29.8 85.3, 22.2 87.3 M61 87 C52.3 85.8, 41.3 86.2, 21 85.8 M20 86 C17.6 87.8, 16 83.5, 12.3 78.6 M21.5 84.3 C16.5 88.1, 13 85.1, 16.3 81.2 M13.6 81.7 C16.1 69, 15.7 63.3, 14.4 53.3 M13.5 78.9 C13.4 68.9, 13.9 59.5, 14.3 52.6 M14 52 C14.7 49.7, 16.5 44.4, 21.3 44 M14.8 53.6 C15.5 47.3, 16.8 46.8, 21.6 47.7 M20 46 C20 46, 20 46, 20 46 M20 46 C20 46, 20 46, 20 46"/><path class="sk-f1" d="M84 46L126 46Q132 46 132 52L132 80Q132 86 126 86L84 86Q78 86 78 80L78 52Q78 46 84 46Z"/><path class="sk-l1" d="M84.9 47.9 C91.8 44.9, 102.5 45.8, 125.6 47.3 M83.8 45 C100.1 45.2, 114.8 46.8, 126.4 44.9 M126 46 C131.8 44.1, 132 46.7, 132.9 50.5 M125.8 46.4 C128.8 47.2, 130.8 48.7, 133.1 53.4 M132.3 50.1 C130.5 59.2, 131.8 65.9, 130 82 M132.3 52.3 C132.1 58.6, 131.4 63.4, 131 79.9 M132 80 C132.7 82, 128.6 88.1, 124.8 85.7 M133.1 78.5 C133.3 84.3, 129.7 86.1, 125.9 88 M124.6 86.4 C109.9 85.7, 92.5 87.5, 86.2 87.7 M126.6 87 C115 86.6, 101.8 86.2, 84 85.9 M84 86 C82.1 85.9, 80 81.9, 79.5 78.1 M82.3 84.4 C80.9 87.3, 77.9 84.9, 76.6 78.8 M76.6 78.5 C78 72.6, 78.8 62.9, 78.8 53.8 M78.2 79.5 C78 71.8, 77.3 64.5, 77.9 51.2 M78 52 C79.1 45.8, 81.6 45.1, 82.6 45.9 M79.2 52.9 C79.4 46.1, 79.1 44.4, 84 45.5 M84 46 C84 46, 84 46, 84 46 M84 46 C84 46, 84 46, 84 46"/><path class="sk-f1" d="M148 46L190 46Q196 46 196 52L196 80Q196 86 190 86L148 86Q142 86 142 80L142 52Q142 46 148 46Z"/><path class="sk-l1" d="M147.7 46.7 C157.6 44.4, 163.7 46.6, 190.9 45.5 M148.2 46.4 C164.4 45.3, 181.8 46.3, 190.9 46.9 M190 46 C194.1 48, 196.3 50.1, 197.3 51.7 M189 46.1 C194.2 43.9, 198.1 49.7, 197.6 52.7 M196.6 50.7 C196.8 61.6, 194.5 73.5, 196.8 82 M195 52.5 C196.4 62.8, 195.8 73.8, 195.9 78.9 M196 80 C194.3 84.8, 192.2 85.8, 188.9 87.6 M197 80.8 C194.6 85.9, 195.9 85.2, 192.1 87.3 M191.5 87.3 C180.5 85.4, 172.1 86.4, 150.2 83.8 M190 87 C177.8 85.3, 164.6 86.1, 147.1 86.1 M148 86 C142.3 84, 144 84.6, 142.4 82 M147.4 84.4 C145.4 86.5, 142.8 84.7, 142.1 81.5 M143.9 79.7 C140 71.9, 142 66.9, 143.2 49.9 M142.9 80.2 C142.5 69, 142.8 58.2, 141.5 52.1 M142 52 C143.5 46.4, 142.2 45.8, 148.4 47.8 M143.7 52.2 C143.2 50, 146.5 47.1, 146.4 48.2 M148 46 C148 46, 148 46, 148 46 M148 46 C148 46, 148 46, 148 46"/><path class="sk-f1" d="M212 46L254 46Q260 46 260 52L260 80Q260 86 254 86L212 86Q206 86 206 80L206 52Q206 46 212 46Z"/><path class="sk-l1" d="M210.4 45.6 C219.1 48.3, 229.2 47.3, 251.9 48.1 M212.6 45.6 C220.3 45.4, 229.8 45.8, 253.1 46.6 M254 46 C256.4 47.5, 260.6 49.1, 261.7 52.8 M252.1 45.9 C259.7 45.6, 260.4 45.7, 262 51.9 M260.9 51.2 C258 58.3, 260.8 69.9, 259.1 82 M260 52.6 C259.2 61.3, 261.1 70.9, 260.7 80.2 M260 80 C260.3 83.2, 260.1 88, 253 85 M260.9 78.7 C260.9 82.5, 257 84.2, 253.2 86.7 M253.9 88.1 C242.7 84.1, 234.8 84.1, 214.2 84.3 M253.3 87 C240.6 86.1, 225.2 86.1, 212.3 86.2 M212 86 C206.8 86.4, 207.9 83, 205.2 81.5 M212.6 84.5 C209.8 85.7, 207.8 84.5, 207.5 79.2 M206.9 80.8 C207.1 75.5, 205.9 66.5, 207.6 50.4 M205.4 80.8 C207.1 71.9, 206.2 63.1, 205 53 M206 52 C208 47, 207.2 46.5, 214.2 45.3 M208.1 51.5 C207.1 48.8, 208.8 44.7, 213.9 45.9 M212 46 C212 46, 212 46, 212 46 M212 46 C212 46, 212 46, 212 46"/><path class="sk-f1" d="M276 46L318 46Q324 46 324 52L324 80Q324 86 318 86L276 86Q270 86 270 80L270 52Q270 46 276 46Z"/><path class="sk-l1" d="M277.6 44.5 C284.9 46.7, 294.8 46.9, 317.2 46.3 M277 47 C286.8 46.6, 296.8 46.3, 317.6 46.3 M318 46 C323.1 47, 324.8 48.1, 326 54 M319.7 45.7 C320 47.3, 322.6 46.7, 326.5 51.1 M325.2 51.8 C324.4 59.4, 323.4 66.3, 325.9 81.9 M325 52.8 C324.2 59.9, 324.1 68, 323.3 79.2 M324 80 C321.9 86, 323.7 85.8, 317.2 86.9 M324.7 81 C322.3 84.1, 323.1 88.4, 319.4 86 M316.4 84.6 C304.9 88.2, 297.5 87.4, 278.2 84.8 M318.9 87 C301.1 87, 285.7 86, 275.3 86.3 M276 86 C271.4 84.5, 271.9 85.7, 268 80.9 M277.7 84.6 C274.2 84.9, 267.7 84.3, 267.8 81.8 M269.9 82 C269 69.2, 269 59.3, 272 50.9 M270.2 79.2 C269.4 74.8, 269.6 68, 270.8 51.7 M270 52 C268 47.5, 272.2 47.2, 275.5 47.2 M268.1 50.8 C270.9 47.6, 271.1 47.3, 276.3 43.7 M276 46 C276 46, 276 46, 276 46 M276 46 C276 46, 276 46, 276 46"/><path class="sk-f2" d="M340 46L382 46Q388 46 388 52L388 80Q388 86 382 86L340 86Q334 86 334 80L334 52Q334 46 340 46Z"/><path class="sk-l2" d="M340.3 47.7 C346.4 46.3, 356 47.7, 382.5 44.6 M339.1 46.2 C351.1 46.7, 361.6 45.8, 382 46 M382 46 C385.4 46.5, 389.1 47.1, 386 50.8 M382.8 45.4 C385.5 44, 390 47.8, 385.9 50.3 M389.5 52.4 C386.3 61.7, 386.1 73.9, 388.3 81.9 M387.8 53 C388.5 58.5, 388.5 65.1, 388.2 80.4 M388 80 C387.9 84.4, 387.2 88, 381.3 84.4 M388.6 78.9 C388.6 85.7, 384.3 87.4, 380.5 85.3 M383.2 85.5 C371.5 86.9, 360.3 85.2, 342.2 85.3 M382.3 86.9 C372.3 85.6, 363.1 86, 340.6 86.4 M340 86 C335.9 86.9, 335.9 84.1, 335.2 80.4 M338.5 84.6 C333.6 84.1, 332.6 84.1, 333.2 79.5 M332.9 78.8 C335.3 68.4, 332.1 58.9, 331.9 51.4 M334.9 79.9 C333.2 72.1, 334.4 61.8, 334.4 52.5 M334 52 C332.4 48.1, 337.3 47.9, 341.3 44.7 M332.6 50 C334.8 46.4, 338.5 44.9, 338.7 46.4 M340 46 C340 46, 340 46, 340 46 M340 46 C340 46, 340 46, 340 46"/><path class="sk-f1" d="M404 46L446 46Q452 46 452 52L452 80Q452 86 446 86L404 86Q398 86 398 80L398 52Q398 46 404 46Z"/><path class="sk-l1" d="M403.1 46.6 C412.2 44.7, 421.6 47.3, 447.9 47.2 M403.5 45.4 C415.3 46.9, 426.4 45.3, 446.5 45.8 M446 46 C452.1 46, 453.4 46.1, 450.4 52 M446 45.2 C450.9 45.7, 452.2 48.8, 450.3 49.6 M453.8 53 C452.6 58.5, 453.1 66, 450.7 81.9 M452.8 51 C451.4 62.7, 451.5 73.4, 453 79.4 M452 80 C453.9 82.7, 450.8 85.8, 445.4 86.3 M452.5 81.2 C449.9 82.3, 450.4 86.5, 446.7 84.6 M445.7 86.4 C433.8 85.5, 418.6 87.4, 406.1 85.8 M445.7 86.9 C435.1 86.4, 425.9 85.9, 403.6 86.6 M404 86 C400.4 85, 399.8 82.5, 398 79.9 M403.6 84.7 C398 88.4, 397.5 83.9, 398.7 82.2 M395.9 80 C397.3 72.1, 399.7 62.9, 396.3 51.9 M397.4 80.5 C397.8 72.8, 397.7 66.7, 397.9 51.2 M398 52 C396.8 48.6, 397.9 44.2, 402.6 46.6 M397 53.7 C398.7 50.3, 400.8 47.6, 406.2 44.2 M404 46 C404 46, 404 46, 404 46 M404 46 C404 46, 404 46, 404 46"/><path class="sk-f1" d="M468 46L510 46Q516 46 516 52L516 80Q516 86 510 86L468 86Q462 86 462 80L462 52Q462 46 468 46Z"/><path class="sk-l1" d="M465.8 45.4 C478.1 44.2, 482.8 48, 508.8 45.4 M467.9 46.8 C479.6 47, 493.3 47, 511 45.5 M510 46 C514.4 45.5, 517.7 49.5, 514.8 53.2 M509.1 45 C516.3 47.5, 514.5 49.8, 514.8 53.9 M518.1 53.6 C514.6 59.6, 515.8 62.4, 517.4 81.9 M515.6 51.1 C515.6 61.3, 516 70.5, 515.6 80.7 M516 80 C515.5 85.5, 514.3 88, 509.5 88.2 M516.3 79.1 C516.3 83.9, 511.5 85.6, 507.9 83.9 M508.1 87.2 C496 85.3, 481.4 86.3, 470.1 86.3 M509.1 86.9 C497.8 87.3, 486.5 85.9, 468.9 86.7 M468 86 C465 87.5, 463.8 85.2, 460.9 79.4 M468.8 84.8 C462.5 87.6, 462.5 83.7, 464.1 79.8 M463.3 81.2 C464.4 71.3, 463.6 66.9, 460.7 52.4 M462.1 78.9 C462.3 70.1, 461.1 60.4, 461.5 52.1 M462 52 C461.2 49.2, 462.9 45, 468.4 44.1 M461.4 53 C462.5 49.1, 463.1 45.2, 468.6 46.9 M468 46 C468 46, 468 46, 468 46 M468 46 C468 46, 468 46, 468 46"/><path class="sk-f1" d="M532 46L574 46Q580 46 580 52L580 80Q580 86 574 86L532 86Q526 86 526 80L526 52Q526 46 532 46Z"/><path class="sk-l1" d="M532.9 44.3 C539.5 48.1, 548.4 44.4, 574.1 48.1 M532.3 46 C546.1 46, 558.1 45.4, 573.2 45.2 M574 46 C576.7 45, 581.9 48.5, 579.2 50 M572.3 44.7 C576.7 44.1, 581.8 45.8, 579.2 53.1 M578 54.2 C580.9 61.9, 578.4 70, 579.8 81.8 M580.6 51.3 C580.7 59.9, 581.2 67.5, 580.5 79.7 M580 80 C581.5 83.9, 577.9 85.7, 573.7 85.7 M580.2 81.4 C577.6 85.5, 577.7 84.6, 574.1 88.2 M575 88.1 C558.2 83.9, 544.1 84, 534.1 86.8 M574.7 86.9 C560.6 85.9, 547 85.8, 531.9 86.8 M532 86 C529.5 85.5, 527.8 83.6, 528.1 78.9 M534 84.9 C526.9 86.8, 527.4 83.5, 524.4 82.5 M526.3 78 C526.3 75, 526.7 66.5, 525.1 52.9 M526.8 79.5 C526.9 72.9, 526.7 65.3, 525.1 52.9 M526 52 C525.6 49.7, 527.9 45.7, 534.1 46 M525.8 52.3 C526.4 48, 530.5 47.8, 531 44.7 M532 46 C532 46, 532 46, 532 46 M532 46 C532 46, 532 46, 532 46"/><text class="sk-t sk-cq" x="14" y="116" font-size="19.5" text-anchor="start">one entry for 4 tokens</text><path class="sk-l2 sk-dash" d="M333.8 89.1 C270.4 106.8, 206.5 122.7, 15 176.2 M334.5 87.4 C224.2 117.8, 115.1 148.5, 13.8 175.3"/><path class="sk-l2 sk-dash" d="M386.6 88.4 C426.1 106.7, 465.7 123.1, 584.6 174.7 M388.9 88.5 C459.5 121.3, 531.4 153.5, 586.1 176.8"/><path class="sk-f0" d="M24 180L576 180Q586 180 586 190L586 302Q586 312 576 312L24 312Q14 312 14 302L14 190Q14 180 24 180Z"/><path class="sk-l0" d="M24.6 179.7 C134.6 177.6, 244.9 177.6, 575.9 180.5 M23.7 179.9 C236.6 177.6, 448.5 177.5, 576.2 180.2 M576 180 C580.7 181.8, 584.4 185.3, 586.3 191.5 M576.2 178.1 C580.6 178.3, 587.7 184.3, 586.6 188.8 M584.9 189.5 C585.8 228.3, 585.5 264.8, 585.3 303.8 M585.2 189.8 C585 228.4, 583.9 268.6, 586.8 301 M586 302 C584.7 308.1, 581.2 313.9, 576 312.9 M585.8 301.5 C585.7 310, 583.8 312.9, 577.6 312.2 M576.3 312.1 C452.5 313.9, 329 314.6, 24.9 311.2 M576.4 312.3 C453.2 314.2, 330.1 314, 23.7 311.6 M24 312 C16.1 310.1, 15.7 307.7, 12.5 303.7 M25 311.1 C17.5 310.5, 13.2 307.5, 11.6 302.5 M15.7 303.5 C11.6 267.4, 11.2 232.5, 14.2 188 M14.7 301.2 C12.5 260.5, 13.1 215.8, 14 189.1 M14 190 C14.9 182.3, 15.9 181.8, 22.6 181.4 M15.1 188.2 C13.9 184.8, 19.8 179.6, 23.3 181.9 M24 180 C24 180, 24 180, 24 180 M24 180 C24 180, 24 180, 24 180"/><path class="sk-f1" d="M36 190L380 190Q392 190 392 202L392 290Q392 302 380 302L36 302Q24 302 24 290L24 202Q24 190 36 190Z"/><path class="sk-l1" d="M36.2 188.8 C106.2 189.1, 174.6 189.8, 380.7 189.6 M35.8 189.3 C107 189, 177.3 189.9, 380.7 190.2 M380 190 C388.7 191.3, 390.6 195, 392.7 200.3 M379.3 187.8 C387.3 190, 392 196, 393 200 M391.2 202.1 C394.1 224.8, 394.5 248.7, 394.1 291.8 M392.2 202 C390.9 227.8, 392.2 255.3, 391.4 290.2 M392 290 C392.7 295.8, 386.1 301.7, 380.2 300.4 M391.6 291.7 C394.1 295.9, 386.3 301.9, 378.7 301.5 M379.5 302.8 C294.8 300.7, 208.2 301.3, 37.4 300.9 M380.3 302.6 C292 305, 202.8 304.1, 36.3 301.4 M36 302 C27.3 302.6, 25.7 299.8, 25.7 291.2 M38.2 301.1 C28.6 299.7, 24.1 296.7, 23 288.1 M24.7 288.3 C26.2 264.4, 27 244.1, 24.6 200.5 M23.3 289.9 C23.6 263.7, 23.1 240, 23.6 202 M24 202 C25.3 193.6, 27.6 188.1, 36.4 188.9 M25.6 203.9 C23.8 194.3, 28.7 192.3, 33.7 189.7 M36 190 C36 190, 36 190, 36 190 M36 190 C36 190, 36 190, 36 190"/><text class="sk-t sk-b" x="208" y="227.2" font-size="20" text-anchor="middle">448 bytes</text><text class="sk-t" x="208" y="252.8" font-size="20" text-anchor="middle">content</text><text class="sk-t sk-cq" x="208" y="278.4" font-size="19.5" text-anchor="middle">FP8: 1 byte for a number</text><path class="sk-f4" d="M412 190L520 190Q532 190 532 202L532 290Q532 302 520 302L412 302Q400 302 400 290L400 202Q400 190 412 190Z"/><path class="sk-l4" d="M411.1 191.4 C433.2 192.7, 453.9 190.7, 517.9 192 M412 190.3 C436.3 189.7, 461.8 190.4, 519.3 190.1 M520 190 C527 190.8, 530.9 194, 533.1 201.5 M518.5 192 C528.8 191.7, 530.2 191.9, 533.5 204.3 M531.6 202.7 C529.9 234.9, 531 271.9, 532.5 291.7 M531 202.2 C532.6 223.5, 534.1 246.7, 532.3 289.2 M532 290 C530.3 298.6, 530 303.9, 520.3 302.3 M531.5 289.6 C531.4 297.5, 528.5 301, 520.9 300.8 M522 304.1 C490.1 301.6, 460.3 301.7, 414.1 300.9 M519.8 302.8 C489.5 302.5, 456.3 302.4, 411.5 301.3 M412 302 C403.8 300.6, 401.7 298.2, 400.6 290.7 M410.9 301.2 C405 304, 401 296.5, 400.4 290.8 M399.7 289.5 C399.8 270.4, 401.8 248.2, 401 201 M400 290.5 C400.4 254.4, 398.7 220.5, 399.1 202.9 M400 202 C401.7 194.1, 404.6 188.8, 414.1 190.8 M402 203.1 C399.7 193.1, 403.1 189.9, 413.2 192.4 M412 190 C412 190, 412 190, 412 190 M412 190 C412 190, 412 190, 412 190"/><text class="sk-t sk-b" x="466" y="227.2" font-size="20" text-anchor="middle">128 bytes</text><text class="sk-t" x="466" y="252.8" font-size="20" text-anchor="middle">position</text><text class="sk-t sk-cq" x="466" y="278.4" font-size="19.5" text-anchor="middle">BF16</text><path class="sk-f2" d="M552 190L564 190Q576 190 576 202L576 290Q576 302 564 302L552 302Q540 302 540 290L540 202Q540 190 552 190Z"/><path class="sk-l2" d="M550.7 190.2 C555.2 190.2, 557 189.7, 563.6 190.2 M552.2 189.7 C554.5 189.5, 557.8 189.6, 563.9 189.9 M564 190 C573.7 190.3, 575.2 193, 577.5 202.7 M566 191.8 C574.2 188.4, 577.5 193, 578 203.5 M575.9 203.3 C576.4 231.8, 573.8 259.9, 574.9 291.7 M576 202.4 C576 219.3, 575.5 238.1, 574.9 290.4 M576 290 C576.3 297, 573.6 301.6, 564.4 304.2 M575.4 291.9 C577.7 299.1, 569.6 300.1, 562.1 300.1 M564.3 301.1 C559.7 303.2, 556.8 302.7, 553.3 301.6 M563.5 302.5 C559.5 301.8, 556.8 301.2, 552.4 301.6 M552 302 C544.4 303.1, 541.6 296.5, 539.4 290.2 M552.1 301.3 C545.5 303.2, 542 296.3, 541.8 288.5 M538.7 290.7 C541.8 254.3, 540.5 221.6, 541.3 201.5 M540.7 288.9 C539 262.6, 540.5 236.2, 540.9 201.5 M540 202 C542.1 194.7, 545.6 189.5, 551.5 188.3 M538 202.4 C539.5 191.9, 546.4 187.5, 551.6 190.1 M552 190 C552 190, 552 190, 552 190 M552 190 C552 190, 552 190, 552 190"/><text class="sk-t sk-b" x="558" y="252.8" font-size="20" text-anchor="middle">8</text><text class="sk-t sk-cq" x="558" y="334" font-size="19.5" text-anchor="middle">scales</text><text class="sk-t sk-c3 sk-b" x="300" y="372" font-size="23" text-anchor="middle">448 + 128 + 8 = 584 bytes</text></svg><figcaption>In short: one stored entry of V4 has 584 bytes: 448 bytes of content in FP8, 128 bytes of position in BF16 and 8 bytes of scales.</figcaption></figure>
 
 > [!DEFINITION] RoPE (rotary position embedding)
 > A way to tell attention where each token sits. Part of every query and key vector is rotated by an angle that depends on the token's position. The match between a query and a key then depends on their distance. V4 applies it to the last 64 of the 512 numbers.
@@ -178,7 +206,7 @@ Second, V4 stores the entry in mixed precision. The 448 numbers that carry conte
 >
 > Compared with CSA, the whole right half is gone: no indexer, no top-k. With $$m' = 128$$, a million-token context becomes $$1{,}048{,}576 / 128 = 8{,}192$$ entries, cheap enough to read in full.
 >
-> Each entry mixes exactly its own 128 tokens, with no overlap. That is blurry: it can say "the test file is around here" but not which line. So HCA never works alone; CSA layers and the window supply the detail.
+> Each entry mixes exactly its own 128 tokens, with no overlap. The formula is the one of CSA without the second sum: one softmax over 128 scores, one weighted sum (equations 22 and 23). That is blurry: it can say "the test file is around here" but not which line. So HCA never works alone; CSA layers and the window supply the detail.
 
 ### The window, and why it is needed
 
@@ -193,7 +221,15 @@ Second, V4 stores the entry in mixed precision. The 448 numbers that carry conte
 >
 > The window is 128 tokens in every V4 layer. It costs a fixed amount per conversation, not per token. For V4-Flash our script estimates $$128 \times 43 \times 584 = 3{,}214{,}336$$ bytes, about 3.2 MB, whatever the length.
 
-V4 adds two smaller tricks to the core attention. An **attention sink** is one learned score per head, added to the softmax's denominator. With it, a head can give almost no weight to anything when nothing is relevant. And the output of each head is rotated back by its own position, so the result carries relative, not absolute, position.
+V4 adds two smaller tricks to the core attention. The first is an **attention sink**. Attention weights come from a softmax, so they always sum to 1: a head must look at something. The sink is one learned score $$z$$ for each head, added to the denominator only:
+
+$$
+a_j = \frac{e^{s_j}}{e^{z} + \sum_k e^{s_k}}
+$$
+
+$$s_j$$ is the score of entry $$j$$ and $$a_j$$ is its weight. A tiny example: two entries with scores 0 and 0, and a sink of $$z = \ln 2$$. The denominator is $$2 + 1 + 1 = 4$$, so each entry gets $$\tfrac14$$. The weights sum to $$\tfrac12$$, not 1. With a large $$z$$, a head can give almost no weight to anything when nothing is relevant (V4 paper, page 13).
+
+The second trick: the output of each head is rotated back by its own position. The result then carries relative, not absolute, position.
 
 ### How the layers combine
 
@@ -210,20 +246,26 @@ V4 adds two smaller tricks to the core attention. An **attention sink** is one l
 >
 > The config file says the same thing in numbers. V4-Flash's `compress_ratios` list starts `[0, 0, 4, 128, 4, 128, ...]`: 0 means window only, 4 means CSA, 128 means HCA. Counting the list gives 2 window-only layers, 21 CSA layers and 20 HCA layers. The last entry of the list belongs to the MTP module, not to the 43 main layers.
 
-### Counting the bytes
+## Counting the bytes of V4
 
-Now we can write V4's bytes per token. Each layer stores entries of $$e$$ bytes, one per $$m$$ tokens, so it costs $$e / m$$ bytes per token:
+Now we can write V4's bytes per token. The idea: an entry that stands for $$m$$ tokens costs each of them a share of $$1/m$$. Each layer stores entries of $$e$$ bytes, one per $$m$$ tokens, so it costs $$e / m$$ bytes per token:
 
 $$
 \text{bytes per token} = \sum_{\text{layers}} \frac{e_{\text{main}} + e_{\text{indexer}}}{m}
 $$
 
+$$e_{\text{main}}$$ is the size of the main entry. $$e_{\text{indexer}}$$ is the size of the indexer's key for that entry. $$m$$ is the compression ratio of the layer. A tiny example: a model has two layers with 100-byte entries, one at a ratio of 4 and one at a ratio of 50. It costs $$100/4 + 100/50 = 27$$ bytes per token.
+
 For a CSA layer, $$e_{\text{main}} = 584$$ bytes. The indexer key is 128 numbers in MXFP4: 64 bytes of 4-bit values plus one 1-byte scale per 32 values, so $$e_{\text{indexer}} = 68$$. For an HCA layer, $$e_{\text{indexer}} = 0$$. The window layers add nothing per token.
 
-> [!DEFINITION] FP8, FP4 and MXFP4
-> Number formats with 8 or 4 bits per value instead of 16 (BF16). FP4 (E2M1) can only hold 16 different values, so it is used with **scales**. A group of values shares one scale factor that sets their range. **MXFP4** is the open standard with one 8-bit scale per 32 values. The scales cost $$8 / 32 = 0.25$$ extra bits per value.
+The formula gives the rate at which the cache grows. A group that is not yet complete waits in a small buffer, and that buffer does not grow with the length.
 
-Worked by hand for V4-Flash: $$21 \times (584 + 68) / 4 = 3{,}423$$ bytes from the CSA layers, and $$20 \times 584 / 128 = 91.25$$ bytes from the HCA layers. The total is **3,514 bytes**, and that is exactly the number DeepSeek prints for V4-Flash. The indexer layout of 68 bytes is our reading of the MXFP4 format. The exact match with the published total is good evidence that it is right.
+> [!DEFINITION] MXFP4
+> An open standard for FP4. The 4-bit format is called E2M1: 1 sign bit, 2 exponent bits, 1 mantissa bit. Every block of 32 values shares one 8-bit scale. The scales cost $$8 / 32 = 0.25$$ extra bits per value, so a value takes 4.25 bits.
+
+Worked by hand for V4-Flash. One CSA layer costs $$(584 + 68) / 4 = 163$$ bytes per token, and one HCA layer costs $$584 / 128 = 4.56$$ bytes. The 21 CSA layers give $$21 \times 163 = 3{,}423$$ bytes, and the 20 HCA layers give $$20 \times 4.5625 = 91.25$$ bytes. The total is 3,514.25, and DeepSeek prints **3,514 bytes** for V4-Flash.
+
+The indexer layout of 68 bytes is our reading of the MXFP4 format; DeepSeek does not print it. The match with the published total is good evidence that it is right.
 
 Here is the part of our script that does this from the config:
 
@@ -252,7 +294,7 @@ V4-Pro (not in the chart): 5,031 B per token; V3.2 / V4-Pro = 9.55x, V3.2 / V4-F
 
 <figure class="fig"><svg viewBox="0 0 680 216" role="img" aria-label="In V4 almost all bytes come from the CSA layers; HCA layers add under 150 bytes per token. V4.1-Flash stores KV in only four layers."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Bytes per token, split by the layers that store them</text><text class="t-note" x="110.0" y="68.0" text-anchor="end">V4-Flash</text><g class="mark"><title>V4-Flash, 21 CSA layers: 3,423.0 B</title><rect class="s1 bar-mark" x="120.0" y="50" width="268.5" height="26" rx="3"/></g><g class="mark"><title>V4-Flash, 20 HCA layers: 91.2 B</title><rect class="s2 bar-mark" x="388.5" y="50" width="7.2" height="26" rx="3"/></g><text class="t-val" x="403.6" y="68.0" text-anchor="start">3,514 B</text><text class="t-muted" x="120.0" y="94.0" text-anchor="start">21 CSA layers: 3,423 B  +  20 HCA layers: 91 B</text><text class="t-note" x="110.0" y="124.0" text-anchor="end">V4-Pro</text><g class="mark"><title>V4-Pro, 30 CSA layers: 4,890.0 B</title><rect class="s1 bar-mark" x="120.0" y="106" width="383.5" height="26" rx="3"/></g><g class="mark"><title>V4-Pro, 31 HCA layers: 141.4 B</title><rect class="s2 bar-mark" x="503.5" y="106" width="11.1" height="26" rx="3"/></g><text class="t-val" x="522.6" y="124.0" text-anchor="start">5,031 B</text><text class="t-muted" x="120.0" y="150.0" text-anchor="start">30 CSA layers: 4,890 B  +  31 HCA layers: 141 B</text><text class="t-note" x="110.0" y="180.0" text-anchor="end">V4.1-Flash</text><g class="mark"><title>V4.1-Flash, 3 encoder Full layers: 534.0 B</title><rect class="s1 bar-mark" x="120.0" y="162" width="41.9" height="26" rx="3"/></g><g class="mark"><title>V4.1-Flash, 1 decoder Full layer: 356.0 B</title><rect class="s3 bar-mark" x="161.9" y="162" width="27.9" height="26" rx="3"/></g><text class="t-val" x="197.8" y="180.0" text-anchor="start">890 B</text><text class="t-muted" x="120.0" y="206.0" text-anchor="start">3 encoder Full layers: 534 B  +  1 decoder Full layer: 356 B</text></svg><figcaption>Where the bytes come from. In V4 the CSA layers hold almost everything; twenty or more HCA layers add under 150 bytes per token together. V4.1-Flash stores KV in only four layers (explained below).</figcaption></figure>
 
-The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,031 is 9.55. Notice what the split shows. The HCA layers are almost free, so the 128-token view of the whole context costs nearly nothing. The real budget is the CSA layers, and that is where V4.1 will cut next.
+The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,031 is 9.55. Notice what the split shows. The HCA layers are almost free to store, so the 128-token view of the whole context costs nearly no memory. They are not free to read. At one million tokens a query reads 8,192 entries in an HCA layer and 512 in a CSA layer. The real budget is the CSA layers, and that is where V4.1 will cut next.
 
 > [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.3.4 · page 13
 > [![The V4 efficiency discussion; highlighted: BF16 for the RoPE dimensions, FP8 for the remaining dimensions, the indexer computes in FP4, and the KV cache is about 2 percent of a BF16 GQA8 baseline at 1M context](/img/deepseek/papers/p6-v4-efficiency.png)](/img/deepseek/papers/p6-v4-efficiency.png)
@@ -265,532 +307,34 @@ The ratios match the paper's Figure 1: 48,068 / 3,514 is 13.68, and 48,068 / 5,0
 >
 > The 2% claim checks out. A GQA8 model with V4-Flash's 43 layers stores $$2 \times 8 \times 128 \times 2 \times 43 = 176{,}128$$ bytes per token. V4-Flash's 3,514 bytes are 2.0% of that; V4-Pro's 5,031 bytes are also 2.0% of its 61-layer baseline.
 
-## mHC: a wider residual stream that cannot explode
-
-### Residual connections
-
-Every Transformer layer has a bypass around it. The layer's input skips past the layer and is added to its output.
-
-> [!DEFINITION] Residual connection
-> The rule $$x_{l+1} = x_l + F(x_l)$$: the output of layer $$l$$ is its input plus what the layer computes. The stream $$x$$ that runs through all layers is the **residual stream**. Because the input passes through untouched, a signal from layer 1 reaches layer 60 without being multiplied by anything.
-
-That untouched path is the reason deep networks train at all. Unroll the rule over many layers and the first input is still there, unchanged, in the last layer: $$x_L = x_l + \sum F(\ldots)$$. Gradients flow back the same way. The mHC paper calls this the **identity mapping** property.
-
-### Hyper-connections: four streams instead of one
-
-In 2024, researchers proposed widening the stream: keep $$n$$ copies of it, and let each layer mix them.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.2 · page 7
-> [![The V4 paper's description of standard hyper-connections; highlighted: the residual stream is expanded by a factor n_hc, with an input mapping A, a residual transformation B and an output mapping C, and the update X_l+1 = B X_l + C F(A X_l)](/img/deepseek/papers/p6-v4-hc.png)](/img/deepseek/papers/p6-v4-hc.png)
->
-> **What it says:** standard HC "expands the width of the residual stream by a factor of" $$n_{hc}$$, with an "input mapping" $$A_l$$, a "residual transformation" $$B_l$$ and an "output mapping" $$C_l$$, and updates $$X_{l+1} = B_l X_l + C_l F_l(A_l X_l)$$.
->
-> **What it means:**
->
-> The layer itself does not get wider; only the bypass does. V4 uses $$n_{hc} = 4$$ (`hc_mult: 4` in the config). The mixing weights are produced from the current hidden state, so each token gets its own mixing. The extra arithmetic is tiny, because 4 is tiny next to a hidden size of 4,096 or 7,168.
-
-<figure class="fig"><svg viewBox="0 0 680 304" role="img" aria-label="A residual connection adds the layer output to an untouched input. Hyper-connections keep four copies of the stream, mix them with a 4 x 4 matrix B, read one input with A and write the output back with C."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="170.0" y="24.0" text-anchor="middle">Residual connection</text><text class="t-title" x="510.0" y="24.0" text-anchor="middle">Hyper-connections, n = 4 streams</text><rect class="box" x="40.0" y="200.0" width="120.0" height="36.0" rx="8"/><text class="t-note" x="100.0" y="223.0" text-anchor="middle">x (one stream)</text><rect class="box-1" x="180.0" y="120.0" width="120.0" height="36.0" rx="8"/><text class="t-note" x="240.0" y="143.0" text-anchor="middle">layer F</text><line class="edge" x1="100.0" y1="200.0" x2="100.0" y2="70.0" marker-end="url(#ah)"/><line class="edge" x1="160.0" y1="218.0" x2="240.0" y2="156.0" marker-end="url(#ah)"/><line class="edge" x1="240.0" y1="120.0" x2="110.0" y2="70.0" marker-end="url(#ah)"/><circle class="dot" cx="100" cy="60" r="10"/><text class="t-strong" x="100.0" y="64.0" text-anchor="middle">+</text><text class="t-muted" x="40.0" y="270.0" text-anchor="start">x + F(x): the input passes through untouched</text><rect class="box" x="372.0" y="226.0" width="92.0" height="28.0" rx="6"/><rect class="box" x="377.0" y="221.0" width="92.0" height="28.0" rx="6"/><rect class="box" x="382.0" y="216.0" width="92.0" height="28.0" rx="6"/><rect class="box" x="387.0" y="211.0" width="92.0" height="28.0" rx="6"/><text class="t-muted" x="425.0" y="272.0" text-anchor="middle">X: 4 copies, each d wide</text><rect class="box-2" x="372.0" y="130.0" width="120.0" height="36.0" rx="8"/><text class="t-note" x="432.0" y="153.0" text-anchor="middle">B mixes streams</text><rect class="box" x="520.0" y="200.0" width="130.0" height="36.0" rx="8"/><text class="t-note" x="585.0" y="223.0" text-anchor="middle">A: 4 streams to 1</text><rect class="box-1" x="520.0" y="120.0" width="130.0" height="36.0" rx="8"/><text class="t-note" x="585.0" y="143.0" text-anchor="middle">layer F</text><rect class="box" x="520.0" y="50.0" width="130.0" height="36.0" rx="8"/><text class="t-note" x="585.0" y="73.0" text-anchor="middle">C: 1 back to 4</text><line class="edge" x1="432.0" y1="208.0" x2="432.0" y2="166.0" marker-end="url(#ah)"/><line class="edge" x1="474.0" y1="225.0" x2="520.0" y2="220.0" marker-end="url(#ah)"/><line class="edge" x1="585.0" y1="200.0" x2="585.0" y2="156.0" marker-end="url(#ah)"/><line class="edge" x1="585.0" y1="120.0" x2="585.0" y2="86.0" marker-end="url(#ah)"/><line class="edge" x1="432.0" y1="130.0" x2="432.0" y2="70.0" marker-end="url(#ah)"/><line class="edge" x1="520.0" y1="66.0" x2="446.0" y2="60.0" marker-end="url(#ah)"/><circle class="dot" cx="432" cy="60" r="10"/><text class="t-strong" x="432.0" y="64.0" text-anchor="middle">+</text><text class="t-note" x="372.0" y="294.0" text-anchor="start">new X = B X + C F(A X)</text></svg><figcaption>A residual connection adds the layer's output to an untouched input. Hyper-connections keep four copies of the stream; B mixes them on the bypass, A reads one input from them and C writes the output back.</figcaption></figure>
-
-Read the update rule symbol by symbol:
-
-$$
-X_{l+1} = B_l X_l + C_l \, F_l(A_l X_l)
-$$
-
-$$X_l$$ is the residual state before layer $$l$$: $$n$$ rows of $$d$$ numbers. $$A_l X_l$$ is one row of $$d$$ numbers, the input that layer $$F_l$$ sees. $$C_l F_l(\cdot)$$ copies the layer's output into the $$n$$ streams with $$n$$ weights. $$B_l X_l$$ is the bypass, now a mix of streams instead of a plain copy. With $$n = 1$$ and $$B = C = A = 1$$, the rule is the ordinary residual connection.
-
-### Why unconstrained mixing explodes
-
-The bypass is now a matrix. Unroll it over many layers and the first input reaches layer $$L$$ multiplied by the **product** $$B_{L-1} \cdots B_{l+1} B_l$$. Products of matrices are dangerous.
-
-A tiny example. Let every layer use $$B = \begin{pmatrix} 1.1 & 0.1 \\ 0.1 & 1.1 \end{pmatrix}$$. Each row sums to 1.2, so a signal $$[1, 1]$$ grows by 1.2 per layer. After 40 layers it is $$1.2^{40} \approx 1{,}470$$:
-
-```text
-1) A 2 x 2 matrix that is a little too big: H = [[1.1, 0.1], [0.1, 1.1]], every row sums to 1.2
-   after  1 layers the signal [1, 1] becomes [1.2, 1.2]
-   after 10 layers the signal [1, 1] becomes [6.2, 6.2]
-   after 20 layers the signal [1, 1] becomes [38.3, 38.3]
-   after 40 layers the signal [1, 1] becomes [1,469.8, 1,469.8]
-```
-
-Each matrix looks harmless, yet 20% too much per layer becomes a factor of a thousand over depth. Learned matrices differ from layer to layer, so real growth is a random walk, but the danger is the same.
-
-> [!PAPER] Xie et al. (2025), mHC: Manifold-Constrained Hyper-Connections · §3.1 · page 6
-> [![The mHC paper's instability evidence; highlighted: HC exhibits an unexpected loss surge around the 12k step](/img/deepseek/papers/p6-mhc-amax.png)](/img/deepseek/papers/p6-mhc-amax.png)
->
-> **What it says:** in a 27B model, "HC exhibits an unexpected loss surge around the 12k step", which tracks the gradient norm. To measure the cause, the authors take the product of the mixing matrices and compute the largest row sum (forward gain) and the largest column sum (backward gain), which they call the "Amax Gain Magnitude".
->
-> **What it means:**
->
-> A loss surge 12,000 steps into a run costs real money: the run looks healthy, then breaks. The Amax gain asks "how much can this product amplify anything?". A row sum of 3 means some stream can come out three times stronger. For a plain residual connection the answer is always 1.
-
-> [!PAPER] Xie et al. (2025), mHC · Figure 3 · page 7
-> [![Figure 3 of the mHC paper: single-layer gains of HC stay near 1, but the composite backward gain climbs to about 3,000 around layer 45 on a log scale](/img/deepseek/papers/p6-mhc-fig3.png)](/img/deepseek/papers/p6-mhc-fig3.png)
->
-> **What it says:** the single-layer gain (left) stays near 1 for most layers. The composite gain (right) rises on a log scale, with "peaks of 3000" (page 6).
->
-> **What it means:**
->
-> This is the 2 x 2 example at full scale. Every single matrix looks fine on the left; the danger appears only in the product, on the right.
-
-We reproduced the effect with random matrices: 4 streams, 120 mixing layers and 5 random seeds. A 60-block model has an attention and an MoE layer per block, so 120 mixing layers. HC uses $$I + 0.2\,G$$, a matrix near the identity with random noise $$G$$. mHC uses the projected matrix described next.
-
-```text
-3) n = 4 streams, 120 mixing layers (a 60-block model: attention + MoE per block), noise scale 0.2, 5 seeds
-   layer   HC gain (median / max of seeds)   mHC gain (median / max)
-       1            1.8 /          2.3         1.000 /  1.000
-      10            4.9 /          8.8         1.000 /  1.000
-      30            7.1 /         14.1         1.000 /  1.000
-      60           50.1 /         98.1         1.000 /  1.000
-      90          165.3 /        330.5         1.000 /  1.000
-     120          439.0 /        661.7         1.000 /  1.000
-   largest single-layer spectral norm: HC 1.824, mHC 1.000104
-   NumPy Sinkhorn vs PyTorch log-domain Sinkhorn: largest difference 4.4e-16
-```
-
-<figure class="fig"><svg viewBox="0 0 680 302" role="img" aria-label="In our toy the gain of unconstrained hyper-connections grows to hundreds after 120 layers, while the Sinkhorn-projected matrices of mHC keep it at 1."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Largest gain of the product of 120 mixing matrices (4 streams, 5 random seeds)</text><line class="grid" x1="64.0" y1="250.0" x2="484.0" y2="250.0"/><text class="t-tick" x="56.0" y="254.0" text-anchor="end">1</text><line class="grid" x1="64.0" y1="180.0" x2="484.0" y2="180.0"/><text class="t-tick" x="56.0" y="184.0" text-anchor="end">10</text><line class="grid" x1="64.0" y1="110.0" x2="484.0" y2="110.0"/><text class="t-tick" x="56.0" y="114.0" text-anchor="end">100</text><line class="grid" x1="64.0" y1="40.0" x2="484.0" y2="40.0"/><text class="t-tick" x="56.0" y="44.0" text-anchor="end">1,000</text><text class="t-tick" x="64.0" y="270.0" text-anchor="middle">1</text><text class="t-tick" x="166.4" y="270.0" text-anchor="middle">30</text><text class="t-tick" x="272.2" y="270.0" text-anchor="middle">60</text><text class="t-tick" x="378.1" y="270.0" text-anchor="middle">90</text><text class="t-tick" x="484.0" y="270.0" text-anchor="middle">120</text><text class="t-tick" x="274.0" y="290.0" text-anchor="middle">layer</text><polyline class="l2" points="64.0,225.1 67.5,217.5 71.1,210.0 74.6,207.6 78.1,203.1 81.6,194.5 85.2,187.8 88.7,190.3 92.2,182.3 95.8,183.8 99.3,190.8 102.8,184.8 106.4,179.5 109.9,171.7 113.4,174.4 116.9,176.6 120.5,172.9 124.0,163.8 127.5,174.9 131.1,174.1 134.6,169.5 138.1,165.0 141.6,165.0 145.2,157.8 148.7,163.3 152.2,161.6 155.8,155.5 159.3,164.7 162.8,162.3 166.4,169.5 169.9,166.1 173.4,161.6 176.9,158.4 180.5,158.5 184.0,154.0 187.5,138.4 191.1,140.2 194.6,138.0 198.1,134.8 201.6,131.1 205.2,137.0 208.7,144.1 212.2,142.0 215.8,140.5 219.3,137.1 222.8,136.1 226.4,142.0 229.9,137.0 233.4,130.6 236.9,132.1 240.5,134.3 244.0,127.7 247.5,125.7 251.1,120.0 254.6,122.4 258.1,127.3 261.6,122.7 265.2,124.5 268.7,111.9 272.2,110.6 275.8,107.0 279.3,109.3 282.8,98.2 286.4,97.8 289.9,110.8 293.4,117.4 296.9,110.7 300.5,116.4 304.0,107.2 307.5,112.7 311.1,113.3 314.6,114.7 318.1,111.7 321.6,113.9 325.2,106.1 328.7,107.6 332.2,113.5 335.8,103.4 339.3,107.3 342.8,100.6 346.4,100.3 349.9,93.4 353.4,96.3 356.9,86.7 360.5,81.0 364.0,80.4 367.5,80.2 371.1,84.4 374.6,80.7 378.1,73.7 381.6,74.2 385.2,67.3 388.7,70.7 392.2,82.0 395.8,76.1 399.3,69.3 402.8,66.5 406.4,63.7 409.9,64.0 413.4,66.0 416.9,65.6 420.5,62.8 424.0,58.5 427.5,61.3 431.1,59.0 434.6,54.3 438.1,52.3 441.6,62.2 445.2,53.6 448.7,60.4 452.2,63.3 455.8,57.1 459.3,60.6 462.8,61.6 466.4,53.1 469.9,44.2 473.4,50.7 476.9,53.5 480.5,50.0 484.0,52.6"/><circle class="s2" cx="484.0" cy="52.6" r="4"/><text class="t-note" x="494.0" y="56.6" text-anchor="start">HC, worst seed: 662</text><polyline class="l1" points="64.0,232.0 67.5,222.6 71.1,221.1 74.6,220.0 78.1,220.9 81.6,212.8 85.2,205.0 88.7,199.5 92.2,201.2 95.8,201.8 99.3,197.0 102.8,207.5 106.4,202.0 109.9,205.4 113.4,208.9 116.9,207.2 120.5,200.0 124.0,199.5 127.5,198.6 131.1,192.8 134.6,196.3 138.1,190.9 141.6,195.8 145.2,194.5 148.7,201.3 152.2,194.9 155.8,194.3 159.3,198.4 162.8,191.9 166.4,190.5 169.9,191.2 173.4,191.6 176.9,183.2 180.5,176.4 184.0,181.6 187.5,175.4 191.1,175.1 194.6,177.6 198.1,171.6 201.6,176.6 205.2,174.3 208.7,165.5 212.2,168.7 215.8,165.9 219.3,154.8 222.8,158.6 226.4,159.9 229.9,151.9 233.4,150.2 236.9,143.3 240.5,139.9 244.0,148.0 247.5,159.0 251.1,146.7 254.6,135.3 258.1,134.7 261.6,134.6 265.2,132.0 268.7,133.0 272.2,131.0 275.8,137.0 279.3,133.7 282.8,130.3 286.4,133.1 289.9,131.1 293.4,134.0 296.9,128.4 300.5,128.6 304.0,123.9 307.5,122.8 311.1,131.1 314.6,131.5 318.1,130.6 321.6,122.9 325.2,130.3 328.7,129.4 332.2,123.7 335.8,121.8 339.3,118.7 342.8,112.2 346.4,115.3 349.9,115.0 353.4,105.2 356.9,99.8 360.5,102.5 364.0,102.7 367.5,93.4 371.1,102.4 374.6,101.3 378.1,94.7 381.6,98.5 385.2,96.9 388.7,90.3 392.2,84.7 395.8,80.7 399.3,80.8 402.8,71.9 406.4,78.7 409.9,80.5 413.4,84.6 416.9,76.8 420.5,77.8 424.0,79.2 427.5,81.5 431.1,83.6 434.6,90.7 438.1,84.0 441.6,86.9 445.2,83.7 448.7,77.4 452.2,83.6 455.8,81.0 459.3,76.4 462.8,75.2 466.4,73.8 469.9,72.4 473.4,73.9 476.9,66.1 480.5,57.9 484.0,65.0"/><circle class="s1" cx="484.0" cy="65.0" r="4"/><text class="t-note" x="494.0" y="69.0" text-anchor="start">HC, median: 439</text><polyline class="l3" points="64.0,250.0 67.5,250.0 71.1,250.0 74.6,250.0 78.1,250.0 81.6,250.0 85.2,250.0 88.7,250.0 92.2,250.0 95.8,250.0 99.3,250.0 102.8,250.0 106.4,250.0 109.9,250.0 113.4,250.0 116.9,250.0 120.5,250.0 124.0,250.0 127.5,250.0 131.1,250.0 134.6,250.0 138.1,250.0 141.6,250.0 145.2,250.0 148.7,250.0 152.2,250.0 155.8,250.0 159.3,250.0 162.8,250.0 166.4,250.0 169.9,250.0 173.4,250.0 176.9,250.0 180.5,250.0 184.0,250.0 187.5,250.0 191.1,250.0 194.6,250.0 198.1,250.0 201.6,250.0 205.2,250.0 208.7,250.0 212.2,250.0 215.8,250.0 219.3,250.0 222.8,250.0 226.4,250.0 229.9,250.0 233.4,250.0 236.9,250.0 240.5,250.0 244.0,250.0 247.5,250.0 251.1,250.0 254.6,250.0 258.1,250.0 261.6,250.0 265.2,250.0 268.7,250.0 272.2,250.0 275.8,250.0 279.3,250.0 282.8,250.0 286.4,250.0 289.9,250.0 293.4,250.0 296.9,250.0 300.5,250.0 304.0,250.0 307.5,250.0 311.1,250.0 314.6,250.0 318.1,250.0 321.6,250.0 325.2,250.0 328.7,250.0 332.2,250.0 335.8,250.0 339.3,250.0 342.8,250.0 346.4,250.0 349.9,250.0 353.4,250.0 356.9,250.0 360.5,250.0 364.0,250.0 367.5,250.0 371.1,250.0 374.6,250.0 378.1,250.0 381.6,250.0 385.2,250.0 388.7,250.0 392.2,250.0 395.8,250.0 399.3,250.0 402.8,250.0 406.4,250.0 409.9,250.0 413.4,250.0 416.9,250.0 420.5,250.0 424.0,250.0 427.5,250.0 431.1,250.0 434.6,250.0 438.1,250.0 441.6,250.0 445.2,250.0 448.7,250.0 452.2,250.0 455.8,250.0 459.3,250.0 462.8,250.0 466.4,250.0 469.9,250.0 473.4,250.0 476.9,250.0 480.5,250.0 484.0,250.0"/><circle class="s3" cx="484.0" cy="250.0" r="4"/><text class="t-note" x="494.0" y="244.0" text-anchor="start">mHC, all seeds: 1.000</text></svg><figcaption>Our toy, on a log scale. The gain of unconstrained mixing matrices grows to hundreds over 120 layers; the projected (mHC) matrices hold it at 1 in every seed.</figcaption></figure>
-
-Our toy is not a trained model: the noise is random, not learned. It shows only the mechanism: small errors per layer compound. The paper's 3,000 comes from a real 27B training run.
-
-### The constraint: doubly stochastic mixing
-
-mHC keeps the four streams and the mixing, but restricts what $$B_l$$ can be.
-
-> [!DEFINITION] Doubly stochastic matrix
-> A square matrix with no negative entries in which **every row sums to 1 and every column sums to 1**. Example: $$\begin{pmatrix} 0.366 & 0.634 \\ 0.634 & 0.366 \end{pmatrix}$$. The set of all of them is called the Birkhoff polytope.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.2 · page 8
-> [![The V4 paper's mHC section; highlighted: HC training frequently exhibits numerical instability when stacking layers; the residual mapping is constrained to doubly stochastic matrices; its spectral norm is bounded by 1; the set is closed under multiplication](/img/deepseek/papers/p6-v4-mhc-constraint.png)](/img/deepseek/papers/p6-v4-mhc-constraint.png)
->
-> **What it says:** with HC, DeepSeek finds "the training will frequently exhibit numerical instability when stacking multiple layers". mHC constrains $$B_l$$ to "doubly stochastic matrices"; the spectral norm "is bounded by 1", and the set "is closed under multiplication".
->
-> **What it means:**
->
-> Two facts, and both are about products. "Spectral norm at most 1" means one matrix can never make any signal longer. "Closed under multiplication" means the product of many doubly stochastic matrices is itself doubly stochastic. So the product over 60 or 120 layers obeys the same limit as one layer. The 2 x 2 example cannot happen.
->
-> A third fact: because every column sums to 1, the **sum** of the streams is kept exactly. With one stream, the only doubly stochastic "matrix" is the number 1, and mHC becomes the plain residual connection.
-
-Here is the mean-keeping property on numbers from our script. Mix the streams $$[4, 2]$$ (mean 3) with the matrix above:
-
-$$
-\begin{pmatrix} 0.366 & 0.634 \\ 0.634 & 0.366 \end{pmatrix} \begin{pmatrix} 4 \\ 2 \end{pmatrix} = \begin{pmatrix} 2.732 \\ 3.268 \end{pmatrix}
-$$
-
-The streams changed; their mean is still 3.000. Each output is a weighted average of the inputs, with weights that sum to 1, so no output can be bigger than the biggest input.
-
-### Getting a doubly stochastic matrix: Sinkhorn-Knopp
-
-The network produces a raw matrix of any numbers. A 1967 algorithm turns it into a doubly stochastic one.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §2.2, Eq. 8 · page 8
-> [![The V4 paper's projection step; highlighted: the Sinkhorn-Knopp algorithm, which applies an exponential and then alternates column and row normalization, with t_max = 20 as a practical value](/img/deepseek/papers/p6-v4-sinkhorn.png)](/img/deepseek/papers/p6-v4-sinkhorn.png)
->
-> **What it says:** the "Sinkhorn-Knopp algorithm" first applies an exponential, $$M^{(0)} = \exp(\tilde B_l)$$, "and then iteratively performs column and row normalization". "We choose" $$t_{max} = 20$$ "as a practical value".
->
-> **What it means:**
->
-> The exponential makes every entry positive. Then divide each column by its sum, then each row by its sum, and repeat. Each step fixes one kind of sum and slightly breaks the other, but the error shrinks every round.
->
-> Twenty rounds is a trade. The result is close to, not exactly, doubly stochastic. Our toy measured the largest spectral norm after 20 rounds at 1.000104, not 1. The mHC paper reports the same effect at scale: the composite gain reaches about 1.6 instead of 1, far below HC's 3,000.
-
-Run it by hand on $$\exp(\text{raw}) = \begin{pmatrix} 1 & 3 \\ 1 & 1 \end{pmatrix}$$. The column sums are 2 and 4. Dividing gives $$\begin{pmatrix} 0.5 & 0.75 \\ 0.5 & 0.25 \end{pmatrix}$$, whose rows sum to 1.25 and 0.75. Dividing each row by its sum gives $$\begin{pmatrix} 0.4 & 0.6 \\ 0.667 & 0.333 \end{pmatrix}$$. Now the columns are off a little: 1.067 and 0.933. Keep going:
-
-```python
-def sinkhorn(raw, iters=20):
-    """Method 1 (NumPy). exp() makes every entry positive; then alternate column and row normalisation.
-    Same order as the paper's Eq. 8/9: M(t) = T_r(T_c(M(t-1)))."""
-    M = np.exp(raw)
-    for _ in range(iters):
-        M = M / M.sum(axis=0, keepdims=True)     # T_c: every column sums to 1
-        M = M / M.sum(axis=1, keepdims=True)     # T_r: every row sums to 1
-    return M
-```
-
-```text
-2) Sinkhorn-Knopp on raw = [[0, ln 3], [0, 0]], so exp(raw) = [[1, 3], [1, 1]]
-   step 1 columns: [[0.500, 0.750], [0.500, 0.250]]  row sums [1.25, 0.75]
-   step 1 rows   : [[0.400, 0.600], [0.667, 0.333]]  column sums [1.067, 0.933]
-   step 2 columns: [[0.375, 0.643], [0.625, 0.357]]  row sums [1.018, 0.982]
-   step 2 rows   : [[0.368, 0.632], [0.636, 0.364]]  column sums [1.005, 0.995]
-   step 3 columns: [[0.367, 0.635], [0.633, 0.365]]  row sums [1.001, 0.999]
-   step 3 rows   : [[0.366, 0.634], [0.634, 0.366]]  column sums [1.0, 1.0]
-   after 20 steps: [[0.3660, 0.6340], [0.6340, 0.3660]], rows [1.0, 1.0], columns [1.0, 1.0]
-   mixing the streams [4, 2]: [2.732, 3.268], mean before 3.000, mean after 3.000
-```
-
-<figure class="fig"><svg viewBox="0 0 680 184" role="img" aria-label="Sinkhorn-Knopp on the 2 x 2 matrix [[1, 3], [1, 1]]: alternate column and row normalisation until every row and every column sums to 1."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Sinkhorn-Knopp: divide columns by their sums, then rows, and repeat</text><text class="t-note" x="90.0" y="54.0" text-anchor="middle">exp(raw)</text><rect class="box" x="30.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="58.0" y="87.0" text-anchor="middle">1</text><rect class="box" x="92.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="120.0" y="87.0" text-anchor="middle">3</text><rect class="box" x="30.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="58.0" y="127.0" text-anchor="middle">1</text><rect class="box" x="92.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="120.0" y="127.0" text-anchor="middle">1</text><text class="t-muted" x="90.0" y="168.0" text-anchor="middle">rows 4, 2  cols 2, 4</text><line class="edge" x1="162.0" y1="106.0" x2="188.0" y2="106.0" marker-end="url(#ah)"/><text class="t-note" x="255.0" y="54.0" text-anchor="middle">columns / sum</text><rect class="box" x="195.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="223.0" y="87.0" text-anchor="middle">0.5</text><rect class="box" x="257.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="285.0" y="87.0" text-anchor="middle">0.75</text><rect class="box" x="195.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="223.0" y="127.0" text-anchor="middle">0.5</text><rect class="box" x="257.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="285.0" y="127.0" text-anchor="middle">0.25</text><text class="t-muted" x="255.0" y="168.0" text-anchor="middle">rows 1.25, 0.75</text><line class="edge" x1="327.0" y1="106.0" x2="353.0" y2="106.0" marker-end="url(#ah)"/><text class="t-note" x="420.0" y="54.0" text-anchor="middle">rows / sum</text><rect class="box" x="360.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="388.0" y="87.0" text-anchor="middle">0.4</text><rect class="box" x="422.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="450.0" y="87.0" text-anchor="middle">0.6</text><rect class="box" x="360.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="388.0" y="127.0" text-anchor="middle">0.667</text><rect class="box" x="422.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="450.0" y="127.0" text-anchor="middle">0.333</text><text class="t-muted" x="420.0" y="168.0" text-anchor="middle">cols 1.067, 0.933</text><line class="edge" x1="492.0" y1="106.0" x2="518.0" y2="106.0" marker-end="url(#ah)"/><text class="t-note" x="585.0" y="54.0" text-anchor="middle">after 20 steps</text><rect class="box-1" x="525.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="553.0" y="87.0" text-anchor="middle">0.366</text><rect class="box-1" x="587.0" y="66.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="615.0" y="87.0" text-anchor="middle">0.634</text><rect class="box-1" x="525.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="553.0" y="127.0" text-anchor="middle">0.634</text><rect class="box-1" x="587.0" y="106.0" width="56.0" height="32.0" rx="4"/><text class="t-val" x="615.0" y="127.0" text-anchor="middle">0.366</text><text class="t-muted" x="585.0" y="168.0" text-anchor="middle">rows 1, 1  cols 1, 1</text></svg><figcaption>Sinkhorn-Knopp on a 2 x 2 matrix. Three rounds already give sums within 0.001 of 1; V4 runs 20 rounds for every 4 x 4 matrix, at every layer, for every token.</figcaption></figure>
-
-The error falls about tenfold per round, so three rounds are already close. The script also checks this NumPy version against a PyTorch version written in log space, the safe form for large exponents: they agree to $$4.4 \times 10^{-16}$$.
-
-> [!PAPER] Xie et al. (2025), mHC · §4.1 · page 8
-> [![The mHC paper's list of properties; highlighted: norm preservation, the spectral norm is bounded by 1; compositional closure, closed under matrix multiplication; and the mapping acts as a convex combination of permutations](/img/deepseek/papers/p6-mhc-props.png)](/img/deepseek/papers/p6-mhc-props.png)
->
-> **What it says:** "Norm Preservation", "Compositional Closure", and a geometric view: the residual mapping "acts as a convex combination of permutations".
->
-> **What it means:**
->
-> A permutation matrix just reorders the streams: stream 1 goes to slot 3, and so on. A doubly stochastic matrix is always a weighted average of such reorderings (Birkhoff's theorem). So mHC's bypass can shuffle and blend the streams, but never amplify them.
->
-> The same property has a cost that the paper states gently: repeated averaging makes the streams more and more alike. In our toy, after 120 layers of pure mixing the four streams $$[3, -1, 2, 0]$$ all became 1.000, their mean. In a real model the layer outputs $$C_l F_l(\cdot)$$ keep adding new differences, so the streams stay useful.
-
-### What mHC costs and what it buys
-
-The constraint has a price in time and memory. Four streams mean four times more data on the bypass, and the 20 Sinkhorn rounds run at every layer.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §3.4.2 · page 20
-> [![The V4 paper's mHC engineering: fused kernels, selective recomputation and an adjusted DualPipe schedule; highlighted: the wall-time overhead of mHC is only 6.7 percent of the overlapped 1F1B pipeline stage](/img/deepseek/papers/p6-v4-mhc-cost.png)](/img/deepseek/papers/p6-v4-mhc-cost.png)
->
-> **What it says:** with fused kernels, recomputation and a changed pipeline schedule, "the wall-time overhead of mHC" is "only 6.7% of the overlapped 1F1B pipeline stage".
->
-> **What it means:**
->
-> The arithmetic of mHC is small; the memory traffic is not, because every layer reads and writes four copies of the hidden state. 6.7% more training time is a real cost. DeepSeek pays it because the mHC paper's 27B tests showed clear gains over a plain residual baseline. Examples: BBH 43.8 to 51.0 and DROP 47.0 to 53.9 (mHC paper, Table 4). V4.1 later cuts the traffic further (Single-Pass mHC, below).
-
-## FP4 expert weights
-
-Most of a V4 model's parameters sit in its routed experts. In V4-Flash they are $$43 \times 256 \times 3 \times 4{,}096 \times 2{,}048 = 277.0$$ billion of the 284 billion, by our count from the config. Shrinking the experts shrinks the model. V4 stores them in FP4. On today's chips an FP4 x FP8 product runs at FP8 speed, so the gain is memory, not speed (V4 paper, page 5).
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §5.2.1 · page 33
-> [![The V4 paper's FP4 quantization-aware training; highlighted: MoE expert weights are a major source of GPU memory occupancy, the FP4-to-FP8 dequantization is lossless, and FP8 has 2 additional exponent bits](/img/deepseek/papers/p6-v4-qat.png)](/img/deepseek/papers/p6-v4-qat.png)
->
-> **What it says:** FP4 (MXFP4) is applied to "MoE expert weights, which are a major source of GPU memory occupancy", and to the indexer's query-key path, during post-training. "Our FP4-to-FP8 dequantization is lossless" because FP8 has "2 additional exponent bits".
->
-> **What it means:**
->
-> The model is not trained in FP4 from the start. In post-training, the full-precision weights are rounded to FP4 at every step, and the model learns to work well with the rounded version. This is **quantization-aware training**: the model sees its own rounding errors while it can still adapt to them.
->
-> "Lossless" means an FP4 value with its scale converts into FP8 exactly, because FP8 has more exponent range. So the FP8 matrix units compute with exactly the FP4 weights the model was trained on.
-
-Our script checks the size this gives:
-
-```text
-V4-Flash routed experts: 43 layers x 256 x 3 x 4096 x 2048 = 277.0B parameters
-  in FP4 with one 1-byte scale per 32 values: 147.2 GB;  the other ~7B in FP8: ~7 GB;  estimate 154 GB  (published files: 159.6 GB)
-  the same 284B in BF16 would be 568 GB
-```
-
-Our estimate of 154 GB is close to the 159.6 GB of the published V4-Flash files. We do not count the shared experts, norms, scales of the FP8 parts and file overhead, so the small gap is expected. The point is the other line: in BF16 the same model would be 568 GB. [Part 7](deepseek-7-running-deepseek.md) turns these sizes into GPU counts.
-
-## DSpark and the official V4 releases
-
-### What DSpark adds
-
-DSpark is V4's new draft model for speculative decoding ([Part 2](deepseek-2-the-v3-architecture.md) shows how V3 drafted with its MTP module). It replaces that one-token drafter.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.3 · page 14
-> [![The V4.1 paper's description of DSpark; highlighted: three Transformer blocks, logits for five draft positions in parallel, a lightweight Markov head, and a confidence head](/img/deepseek/papers/p6-v41-dspark.png)](/img/deepseek/papers/p6-v41-dspark.png)
->
-> **What it says:** the drafter has "three Transformer blocks" with a 128-token window. One pass gives base logits for "five draft positions in parallel", a "lightweight Markov head" models dependencies between the draft tokens, and a "confidence head predicts" how likely each draft token is to be accepted.
->
-> **What it means:**
->
-> Drafting five tokens at once is fast, but each position guesses without knowing the guesses before it. Token 4 might assume a different token 3. The Markov head is a small sequential layer that lets each draft position look at the previous one, which keeps late positions from decaying.
->
-> The confidence head serves the server. When it is busy, checking drafts that will probably fail wastes batch space. So DSpark verifies only as far as a draft is likely to survive.
-
-> [!PAPER] Cheng et al. (2026), DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation · Abstract · page 1
-> [![The DSpark abstract; highlighted: compared with the MTP-1 production baseline, DSpark accelerates per-user generation speeds by 60 to 85 percent at matched throughput levels](/img/deepseek/papers/p6-dspark-abstract.png)](/img/deepseek/papers/p6-dspark-abstract.png)
->
-> **What it says:** in the DeepSeek-V4 serving system, under live traffic, compared with the MTP-1 baseline, DSpark "accelerates per-user generation speeds by 60%–85% at matched throughput levels".
->
-> **What it means:**
->
-> "At matched throughput" is the honest way to state a speed-up. A server can always make one user faster by serving fewer users. Here the total tokens per second stays the same, and each user still sees text 1.6 to 1.85 times faster. This is a measurement on DeepSeek's own service, not a public benchmark.
-
-DeepSeek first shipped DSpark checkpoints for the V4 preview in June. Then came the official releases. **V4-Flash-0731** "is the official release of DeepSeek-V4-Flash, superseding the preview version", with "a speculative decoding module attached" (model card). **V4-Pro-0813** is "built on the DeepSeek-V4-Pro (Preview) model structure, with a DSpark speculative decoding module attached". Its config adds DSpark fields such as `dspark_block_size: 5`. In V4.1-Flash, DSpark replaces MTP completely: the backbone trains without MTP, and the drafter trains afterwards with the backbone frozen.
-
-## V4.1-Flash: 890 bytes per token
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression · Abstract · page 1
-> [![The V4.1-Flash abstract; highlighted: 552B backbone parameters, 16B parameters active per token in decode and 8B in prefill, and a global KV cache of 890 bytes per token, about 1/4 of V4-Flash](/img/deepseek/papers/p6-v41-abstract.png)](/img/deepseek/papers/p6-v41-abstract.png)
->
-> **What it says:** "552B backbone parameters"; the model "activates 16B parameters per token during decode but only 8B parameters during prefill"; its global KV cache is "890 bytes per token, roughly 1/4 of the corresponding footprint of DeepSeek-V4-Flash".
->
-> **What it means:**
->
-> The first sentence of this abstract names the workload: agents. An agent calls a tool, gets a long result, and the model must read it before writing a few tokens. The input is huge and the output is small. So V4.1 attacks prefill cost and stored cache, more than writing speed.
->
-> Note the two active counts: V4.1 uses half its layers to read most of a prompt.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 3 · page 7
-> [![Figure 3 of the V4.1 paper: a causal encoder of SWA and CSA2 layers with Engram, text and vision embeddings, feeding its hidden states to a decoder of CSA2 layers in Full, Reindex and Reuse modes, with a candidate pool and DSpark on top](/img/deepseek/papers/p6-v41-arch.png)](/img/deepseek/papers/p6-v41-arch.png)
->
-> **What it says:** "The 40-layer network is divided into a causal encoder and a decoder, each with 20 layers." All feed-forward layers are DeepSeekMoE. The model also uses Single-Pass mHC, Engram, DSpark and a Hierarchical Sparse Indexer.
->
-> **What it means:**
->
-> Read the picture from the bottom left. Text and image embeddings, and Engram, enter the encoder. The encoder's output, "Enc. Hidden States", crosses to the right and feeds the decoder's first layer. Inside each half, labels like "CSA2(2, Reuse) x5" mean five layers with compression ratio 2 that reuse an earlier layer's cache.
->
-> "Causal" matters: unlike a translation encoder, every layer here still looks only backwards. It remains a normal left-to-right language model.
-
-### The causal encoder-decoder
-
-<figure class="fig"><svg viewBox="0 0 680 290" role="img" aria-label="In the causal encoder-decoder of V4.1-Flash, the long-range KV of the decoder layers is projected from the output of the last encoder layer, so a long prompt only needs the encoder half during prefill."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">V4.1-Flash: the decoder gets its long-range KV from the encoder</text><rect class="box" x="20.0" y="220.0" width="250.0" height="40.0" rx="8"/><text class="t-note" x="145.0" y="245.0" text-anchor="middle">prompt tokens</text><rect class="box-1" x="20.0" y="150.0" width="250.0" height="50.0" rx="8"/><text class="t-note" x="145.0" y="172.0" text-anchor="middle">causal encoder, layers 0 to 19</text><text class="t-muted" x="145.0" y="189.0" text-anchor="middle">run on every prompt token</text><rect class="box-2" x="20.0" y="70.0" width="250.0" height="50.0" rx="8"/><text class="t-note" x="145.0" y="92.0" text-anchor="middle">decoder, layers 20 to 39</text><text class="t-muted" x="145.0" y="109.0" text-anchor="middle">run on the newest tokens only</text><line class="edge" x1="145.0" y1="220.0" x2="145.0" y2="200.0" marker-end="url(#ah)"/><line class="edge" x1="145.0" y1="150.0" x2="145.0" y2="120.0" marker-end="url(#ah)"/><rect class="box-on" x="330.0" y="150.0" width="330.0" height="50.0" rx="8"/><text class="t-note" x="495.0" y="172.0" text-anchor="middle">encoder output H (layer 19)</text><text class="t-muted" x="495.0" y="189.0" text-anchor="middle">projected once into decoder KV</text><line class="edge" x1="270.0" y1="175.0" x2="330.0" y2="175.0" marker-end="url(#ah)"/><line class="edge" x1="495.0" y1="150.0" x2="270.0" y2="100.0" marker-end="url(#ah)"/><text class="t-note" x="330.0" y="232.0" text-anchor="start">Prefill of a long prompt runs only the 20 encoder layers</text><text class="t-note" x="330.0" y="252.0" text-anchor="start">for most tokens: about half the work (8B active, not 16B).</text><text class="t-muted" x="330.0" y="272.0" text-anchor="start">Each decoder layer still keeps its own 128-token window.</text></svg><figcaption>In the causal encoder-decoder, the decoder layers project their long-range KV from the output of the last encoder layer. A long prompt mostly needs only the encoder half during prefill.</figcaption></figure>
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.2, Eq. 1 · page 9
-> [![The V4.1 paper's CED section; highlighted: decoder KV entries are projected directly from the hidden state of layer L/2, so CED computes only the first half of the layers during prefill](/img/deepseek/papers/p6-v41-ced.png)](/img/deepseek/papers/p6-v41-ced.png)
->
-> **What it says:** for decoder layers ($$l > L/2$$) the KV entries "are projected directly from the hidden state of" layer $$L/2$$: $$C_l = H_{L/2} W^{KV}_l$$. This lets CED "compute only the first half of the layers during the prefill phase".
->
-> **What it means:**
->
-> In a normal model, layer 30's cache comes from layer 30's own hidden state, which needs layers 0 to 29 first. Here, layer 30's long-range cache is a projection of layer 19's output. So for a prompt token, running layers 0 to 19 is enough to fill every layer's long-range cache. The decoder layers run only for the tokens the model writes, and for a short recent stretch of the prompt.
->
-> The recent stretch remains because each decoder layer keeps its own sliding window. "SWA Bounded Replay" runs the decoder over only the last 128 prompt tokens, a small approximation. The idea builds on YOCO, where the top half of a model shares one cache built by the bottom half.
-
-### CSA2: one cache, many layers
-
-V4 stored a separate cache in every CSA and HCA layer. V4.1 asks a sharper question: do neighbouring layers need different caches at all?
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 4 · page 10
-> [![Figure 4 of the V4.1 paper: three CSA2 modes. Full mode computes main KV, indexer K and top-k indices itself; Reindex mode reuses main KV and indexer K but computes new indices; Reuse mode reuses KV and indices](/img/deepseek/papers/p6-v41-modes.png)](/img/deepseek/papers/p6-v41-modes.png)
->
-> **What it says:** "Green blocks indicate quantities computed in the current layer; yellow blocks indicate main KV and indexer K reused from the most recent Full Mode layer; while red blocks indicate Top-K indices reused". Every mode computes its own query and window KV.
->
-> **What it means:**
->
-> A **Full** layer is a complete CSA layer: it builds and stores the cache, and its indexer picks the top-k. A **Reindex** layer reads the cache of the last Full layer but asks its own question: new indexer query, new top-k. A **Reuse** layer copies both the cache and the choice of entries from an earlier layer, and only brings its own query.
->
-> Only Full layers add bytes. In V4.1-Flash, 4 of the 40 layers are Full: encoder layers 2, 8 and 14 (ratio 2), and decoder layer 20 (ratio 1). The config lists them as `kv_source_layer_ids: [2, 8, 14, 20]`. V4.1 also drops HCA entirely: every global layer is CSA2.
-
-The decoder adds one more trick, the **Hierarchical Sparse Indexer**. The first decoder layer scores every position, then keeps the 2,048 best blocks of 8 positions: a pool of 16,384 candidates. Later Reindex layers score only that pool. Their cost per query no longer grows with the length of the context.
-
-The last cut is precision. V4 stored the main entry in FP8 with BF16 for the position part. V4.1 stores all of it in FP4.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.4 · page 14
-> [![The V4.1 paper's FP4 main KV cache; highlighted: E2M1 with one E4M3 scale per 16 channels, FP8 kept for the SWA KV cache, and the format nearly halves the storage footprint](/img/deepseek/papers/p6-v41-fp4kv.png)](/img/deepseek/papers/p6-v41-fp4kv.png)
->
-> **What it says:** the main KV cache uses "E2M1 with one E4M3 scale per 16 channels". "We retain FP8 for the SWA KV cache". Compared with V4's FP8 main cache, this "nearly halves the storage footprint".
->
-> **What it means:**
->
-> 512 FP4 values take 256 bytes, and 32 scales of one byte take 32 more: 288 bytes per entry, against V4's 584. The paper also explains why one scale level is enough. The entry is RMS-normalized, so no value can exceed about $$\sqrt{512} \approx 22.6$$, and the largest value seen in training was about 10. A format that reaches 2,688 has plenty of room.
->
-> The window stays in FP8 because, in the paper's words, it is sensitive to quantization. That fits the design: the window holds the exact recent text, and errors there show up right away in the next token.
-
-Now count V4.1's bytes. Each Full layer stores a 288-byte entry plus a 68-byte indexer key, once per $$m$$ tokens:
-
-```python
-def v41():
-    c = cfg('DeepSeek-V4.1-Flash')
-    L = c['num_hidden_layers']
-    ratios = c['compress_ratios'][:L]
-    src = c['kv_source_layer_ids']
-    total = 0
-    for l in src:
-        m = ratios[l]
-        b = (V41_MAIN_FP4 + FP4_INDEX) / m
-        total += b
-```
-
-```text
-  V4.1-Flash: 40 layers, compress ratios [0, 1, 2], KV stored only in layers [2, 8, 14, 20]
-     layer  2 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer  8 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer 14 (encoder, ratio 2): (288 + 68) B / 2 = 178.0 B
-     layer 20 (decoder, ratio 1): (288 + 68) B / 1 = 356.0 B
-```
-
-Three encoder layers give $$3 \times 356 / 2 = 534$$ bytes, the decoder layer gives 356, and the total is **890 bytes**: the paper's number exactly. Notice that the compression ratios went **down**, from 4 to 2 and even 1. V4.1 stores finer detail than V4's CSA layers. It still uses a quarter of the memory, because it stores it in 4 layers instead of 41.
-
-### Single-Pass mHC
-
-V4.1 keeps mHC but changes one index in the formula, to save memory traffic at inference.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.1, Eq. 6 · page 13
-> [![The V4.1 paper's Single-Pass mHC: every block consumes the mixing coefficients produced by the previous one, so X_l+1 = B_l X_l + C_l F_l(A_l-1 X_l)](/img/deepseek/papers/p6-v41-single-pass.png)](/img/deepseek/papers/p6-v41-single-pass.png)
->
-> **What it says:** in Single-Pass mHC "every block consumes the mixing coefficients produced by the previous one": the input uses $$A_{l-1}$$ instead of $$A_l$$. The fused Mega-mHC kernel reads and writes the residual once, "halving the activation memory traffic of our original implementation".
->
-> **What it means:**
->
-> The problem was a wait. To compute $$A_l$$, the kernel must read all of $$X_l$$ first. Only then can it read $$X_l$$ again to mix the input. Two reads of four streams, at every layer, for every token.
->
-> Using last layer's $$A_{l-1}$$ removes the wait: the kernel can mix the input and compute the next coefficients in the same single pass. The paper reports negligible quality loss. The traffic falls from $$(4n + 4)d$$ to the lower bound $$(2n + 2)d$$ values per layer. With $$n = 4$$ that is 20d down to 10d.
-
-### Engram: memory you look up, not compute
-
-Some knowledge is a fixed fact about a short phrase. After "Alexander the", "Great" is very likely. After "import numpy as", "np" is almost certain. A Transformer stores such facts in its weights, and finds them by running several layers of attention and MoE. Engram asks: why compute a lookup?
-
-> [!PAPER] Cheng et al. (2026), Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models · Figure 1 · page 3
-> [![Figure 1 of the Engram paper: before attention and MoE, an Engram block hashes the 2-gram "the Great" and the 3-gram "Alexander the Great", looks up embeddings, and gates them with the hidden state](/img/deepseek/papers/p6-engram-fig1.png)](/img/deepseek/papers/p6-engram-fig1.png)
->
-> **What it says:** Engram "augments the backbone by retrieving static N-gram memory and fusing it with dynamic hidden states via context-aware gating". It sits only in some layers.
->
-> **What it means:**
->
-> At the token "Great", Engram takes the last two tokens ("the Great") and the last three ("Alexander the Great"). A hash turns each into a row number, and the row holds a learned vector for that exact phrase.
->
-> The paper frames this as a second kind of sparsity. MoE is sparse **computation**: only a few experts run. Engram is sparse **memory**: only a few table rows are read.
-
-> [!PAPER] Cheng et al. (2026), Engram · §2.2, Eq. 1 · page 4
-> [![The Engram paper's multi-head hashing; highlighted: parameterizing all possible N-grams is intractable, so K hash heads for each N-gram order map the context to a row of a prime-sized table with a lightweight multiplicative-XOR hash](/img/deepseek/papers/p6-engram-hash.png)](/img/deepseek/papers/p6-engram-hash.png)
->
-> **What it says:** "Directly parameterizing the combinatorial space of all possible" N-grams is impossible, so Engram uses several "hash heads for each" N-gram order. Each head maps the N-gram to a row of a table of prime size with "a lightweight multiplicative-XOR hash".
->
-> **What it means:**
->
-> With about 100,000 tokens there are $$10^{10}$$ possible 2-grams and $$10^{15}$$ 3-grams. A hash folds them into a fixed-size table, and some share a row. Two N-grams may collide in one table, but rarely in all of them at once, so the joined vector still tells them apart.
-
-Here is the hash from our toy, written like the official Engram demo code. It multiplies each token ID by a fixed random odd number, combines with XOR, and takes the remainder modulo a prime.
-
-```python
-def rows_for(seq, t, n):
-    """The suffix n-gram ending at position t -> one row number per hash head."""
-    gram = seq[max(0, t - n + 1): t + 1]
-    gram = [0] * (n - len(gram)) + gram                                  # pad at the start of the text
-    mix = 0
-    for k, tok in enumerate(reversed(gram)):                             # offset 0 = current token
-        mix ^= int(tok) * int(mult[k])
-    return [mix % p for p in PRIMES[n]], gram
-```
-
-```text
-1) tokenizer compression
-   raw IDs      : [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 9, 6, 10, 1, 2, 3]   (11 distinct)
-   canonical IDs: [0, 1, 2, 3, 4, 5, 2, 6, 7, 8, 2, 6, 9, 1, 2, 3]   (10 distinct; "The" and "the" now share one ID)
-
-2) lookups for the last tokens of "... obeyed Alexander the Great"
-   2-gram "the Great" -> canonical IDs [2, 3] -> rows [283, 142] in tables of size [1009, 1013]
-   3-gram "Alexander the Great" -> canonical IDs [1, 2, 3] -> rows [83, 847] in tables of size [1019, 1021]
-   memory vector e_t = concatenation of 4 rows x 4 = 16 numbers
-   "Alexander the Great" at position 3 and at the end give the same rows: [83, 847] and [83, 847]: same memory, both times
-
-3) 50,000 distinct 2-grams hashed into tables of 65,537 and 65,539 rows
-   share a row with another 2-gram in head 1: 53.3%   in head 2: 53.7%
-   share BOTH rows with the same other 2-gram:  0.000%
-```
-
-Step 1 is the tokenizer compression from the paper. IDs that differ only in case or spacing map to one canonical ID, so "The" and "the" share their memory. Step 2 shows the key property: the same phrase always lands on the same rows, at any position, with no search. Step 3 shows why there are several heads. We packed 50,000 2-grams into tables of about 65,000 rows, much tighter than a real table. More than half share a row in one head, but none share both rows with the same partner.
-
-<figure class="fig"><svg viewBox="0 0 680 300" role="img" aria-label="Engram hashes the last two and three tokens with several hash heads, reads one row from each table, joins the rows, weights them with a gate that compares them with the hidden state, and adds the result to the residual stream."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Engram at one position: hash the last tokens, read rows, gate, add</text><rect class="box" x="20.0" y="44.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="68.0" y="64.0" text-anchor="middle">obeyed</text><rect class="box-1" x="124.0" y="44.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="172.0" y="64.0" text-anchor="middle">Alexander</text><rect class="box-1" x="228.0" y="44.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="276.0" y="64.0" text-anchor="middle">the</text><rect class="box-1" x="332.0" y="44.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="380.0" y="64.0" text-anchor="middle">Great</text><rect class="box" x="20.0" y="100.0" width="200.0" height="34.0" rx="8"/><text class="t-note" x="120.0" y="122.0" text-anchor="middle">2-gram: the Great</text><rect class="box" x="232.0" y="100.0" width="200.0" height="34.0" rx="8"/><text class="t-note" x="332.0" y="122.0" text-anchor="middle">3-gram: Alexander the Great</text><line class="edge" x1="278.0" y1="74.0" x2="140.0" y2="100.0" marker-end="url(#ah)"/><line class="edge" x1="330.0" y1="74.0" x2="330.0" y2="100.0" marker-end="url(#ah)"/><rect class="box-2" x="20.0" y="158.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="68.0" y="178.0" text-anchor="middle">hash, head 1</text><line class="edge" x1="68.0" y1="134.0" x2="68.0" y2="158.0" marker-end="url(#ah)"/><rect class="box-ghost" x="38" y="206" width="60" height="9" rx="2"/><rect class="box-on" x="38" y="218" width="60" height="9" rx="2"/><rect class="box-ghost" x="38" y="230" width="60" height="9" rx="2"/><rect class="box-ghost" x="38" y="242" width="60" height="9" rx="2"/><rect class="box-ghost" x="38" y="254" width="60" height="9" rx="2"/><line class="edge" x1="68.0" y1="188.0" x2="68.0" y2="204.0" marker-end="url(#ah)"/><rect class="box-2" x="122.0" y="158.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="170.0" y="178.0" text-anchor="middle">hash, head 2</text><line class="edge" x1="170.0" y1="134.0" x2="170.0" y2="158.0" marker-end="url(#ah)"/><rect class="box-ghost" x="140" y="206" width="60" height="9" rx="2"/><rect class="box-ghost" x="140" y="218" width="60" height="9" rx="2"/><rect class="box-ghost" x="140" y="230" width="60" height="9" rx="2"/><rect class="box-on" x="140" y="242" width="60" height="9" rx="2"/><rect class="box-ghost" x="140" y="254" width="60" height="9" rx="2"/><line class="edge" x1="170.0" y1="188.0" x2="170.0" y2="204.0" marker-end="url(#ah)"/><rect class="box-2" x="232.0" y="158.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="280.0" y="178.0" text-anchor="middle">hash, head 1</text><line class="edge" x1="280.0" y1="134.0" x2="280.0" y2="158.0" marker-end="url(#ah)"/><rect class="box-on" x="250" y="206" width="60" height="9" rx="2"/><rect class="box-ghost" x="250" y="218" width="60" height="9" rx="2"/><rect class="box-ghost" x="250" y="230" width="60" height="9" rx="2"/><rect class="box-ghost" x="250" y="242" width="60" height="9" rx="2"/><rect class="box-ghost" x="250" y="254" width="60" height="9" rx="2"/><line class="edge" x1="280.0" y1="188.0" x2="280.0" y2="204.0" marker-end="url(#ah)"/><rect class="box-2" x="334.0" y="158.0" width="96.0" height="30.0" rx="8"/><text class="t-note" x="382.0" y="178.0" text-anchor="middle">hash, head 2</text><line class="edge" x1="382.0" y1="134.0" x2="382.0" y2="158.0" marker-end="url(#ah)"/><rect class="box-ghost" x="352" y="206" width="60" height="9" rx="2"/><rect class="box-ghost" x="352" y="218" width="60" height="9" rx="2"/><rect class="box-on" x="352" y="230" width="60" height="9" rx="2"/><rect class="box-ghost" x="352" y="242" width="60" height="9" rx="2"/><rect class="box-ghost" x="352" y="254" width="60" height="9" rx="2"/><line class="edge" x1="382.0" y1="188.0" x2="382.0" y2="204.0" marker-end="url(#ah)"/><text class="t-muted" x="20.0" y="286.0" text-anchor="start">one row from each table (prime-sized, about 16M rows each in V4.1)</text><line class="drop" x1="40.0" y1="272.0" x2="420.0" y2="272.0"/><rect class="box" x="460.0" y="216.0" width="160.0" height="34.0" rx="8"/><text class="t-note" x="540.0" y="238.0" text-anchor="middle">concatenate: e</text><rect class="box-3" x="460.0" y="158.0" width="160.0" height="34.0" rx="8"/><text class="t-note" x="540.0" y="180.0" text-anchor="middle">gate: does e fit h?</text><rect class="box-1" x="460.0" y="100.0" width="160.0" height="34.0" rx="8"/><text class="t-note" x="540.0" y="122.0" text-anchor="middle">add to the stream</text><rect class="box" x="632.0" y="158.0" width="36.0" height="34.0" rx="8"/><text class="t-note" x="650.0" y="180.0" text-anchor="middle">h</text><line class="edge" x1="420.0" y1="233.0" x2="460.0" y2="233.0" marker-end="url(#ah)"/><line class="edge" x1="540.0" y1="216.0" x2="540.0" y2="192.0" marker-end="url(#ah)"/><line class="edge" x1="540.0" y1="158.0" x2="540.0" y2="134.0" marker-end="url(#ah)"/><line class="edge" x1="632.0" y1="175.0" x2="620.0" y2="175.0" marker-end="url(#ah)"/><text class="t-muted" x="460.0" y="84.0" text-anchor="start">h = hidden state at this position</text></svg><figcaption>Engram at one position. Hash the last two and three tokens with two heads each, read one row from each table, join the rows, gate the result with the hidden state, and add it to the stream.</figcaption></figure>
-
-The retrieved vector is a guess made without context, so Engram checks it against the hidden state before use. The gate is a scaled dot product passed through a sigmoid:
-
-$$
-\alpha_t = \sigma\!\left(\frac{\text{RMSNorm}(h_t)^\top \, \text{RMSNorm}(k_t)}{\sqrt{d}}\right)
-$$
-
-$$h_t$$ is the hidden state at position $$t$$, which already carries the context. $$k_t$$ is a key projected from the retrieved memory. RMSNorm scales each vector so that its numbers have an average square of 1. $$\sigma$$ squashes the result into the range 0 to 1. The output added to the stream is $$\alpha_t$$ times a value projected from the memory. Our toy with $$d = 16$$:
-
-```text
-4) gate alpha = sigmoid(RMSNorm(h) . RMSNorm(k) / sqrt(16))
-   hidden state agrees with the memory (h = k)   : alpha = 0.982
-   unrelated hidden state (random h)             : alpha = 0.451
-   hidden state contradicts the memory (h = -k)  : alpha = 0.018
-```
-
-When the memory fits the context, it passes almost whole. When it contradicts the context, for example "Great" in "the Great Barrier Reef", the gate closes. With $$h = k$$ the dot product of the normalized vectors is exactly $$d = 16$$, so the sigmoid sees $$16 / 4 = 4$$ and gives 0.982.
-
-### Why 196B parameters are not "active"
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · §2.4.2 · page 13
-> [![The V4.1 paper's Engram configuration; highlighted: 196B Engram parameters evenly across two modules, 8 hash heads, tables of approximately 16M entries, and deterministic addressing that lets embeddings be prefetched from host memory](/img/deepseek/papers/p6-v41-engram.png)](/img/deepseek/papers/p6-v41-engram.png)
->
-> **What it says:** "We allocate 196B Engram parameters evenly across two modules." Each uses N-gram orders 2, 3 and 4, "with 8 hash heads", and each head's table has "approximately 16M entries". The modules sit at layers 1 and 14. "Deterministic addressing enables embeddings to be prefetched from host" memory.
->
-> **What it means:**
->
-> The config lets us check the 196B. It lists the rows of the two modules, 384,006,168 and 384,016,682, and a head width of 256. Multiply and you get 196.6B parameters. Each module has $$3 \times 8 = 24$$ tables, so each table averages 16,000,476 rows: the "approximately 16M".
->
-> The last sentence is the important one. Engram's row numbers depend only on the input tokens, which are known before the first layer runs. So the server can fetch the needed rows from CPU memory while the GPU is busy with layer 0. A learned MoE router cannot do this: which expert a token needs is known only when that layer's router has run.
-
-```text
-Engram (V4.1-Flash): layers [1, 14], 3 n-gram orders x 8 hash heads per module
-  table rows  = 384,006,168 + 384,016,682 = 768,022,850
-  parameters  = 768,022,850 rows x 256 dims = 196.6B   (paper: "196B Engram parameters")
-  per table   = 16,000,476 rows on average   (paper: "approximately 16M entries")
-  read per token = 48 rows x 256 = 12,288 numbers = 12,288 bytes in FP8 (0.0000062% of the tables)
-```
-
-Here is why "active" is the wrong word. Per token, Engram reads 48 rows: 2 modules x 3 orders x 8 heads. That is 12,288 numbers, about 12 KB in FP8, out of 196.6B. A dense layer with 196.6B weights would need about 393 GFLOPs per token. So DeepSeek counts the 196B separately from both the 552B backbone and the 8B or 16B active.
-
-Does a lookup really cost the same in a huge table? On our CPU, gathering 8,192 rows took the same time from a table of a thousand rows as from one of four million:
-
-```text
-5) gather 8,192 rows of 64 FP16 numbers (CPU, best of 20 runs)
-   table of     1,000 rows (    0.1 MB): 0.113 ms
-   table of   100,000 rows (   12.8 MB): 0.118 ms
-   table of 4,000,000 rows (  512.0 MB): 0.080 ms
-```
-
-The small differences are timing noise on a laptop CPU, not a trend. The table's size costs memory, not time, and that memory can be cheap CPU memory. The Engram paper reports that a 100B-parameter table in host memory costs "negligible overhead (< 3%)". Its own test model, Engram-27B, swapped part of its experts for a 5.7B-parameter table at equal size and compute. It reports MMLU +3.4, BBH +5.0 and long-context retrieval (Multi-Query NIAH) from 84.2 to 97.0.
-
-### Multimodality
-
-V4.1-Flash is DeepSeek's first main model trained on images from the start. A vision encoder trained from scratch, DeepSeek-ViT (32 layers, 14-pixel patches), turns an image into features. A 3 x 3 "pixel-unshuffle" folds each 3 x 3 neighbourhood into one token, so an image costs nine times fewer tokens. The pre-training corpus is 45T tokens, 7 parts text-only to 1 part multimodal. Image and text tokens also keep separate load-balancing biases for the experts ([Part 2](deepseek-2-the-v3-architecture.md)), because they prefer different experts.
-
-## The headline chart
-
-Now every number in DeepSeek's own chart has an explanation, and a line of arithmetic behind it.
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4.1-Flash · Figure 1 · page 1
-> [![Figure 1 of the V4.1 paper: agentic benchmark bars on the left; on the right, global KV cache per token in bytes for DeepSeek-V1 389,120, V3.2 48,068, V4-Flash 3,514 and V4.1-Flash 890, with 8.1x, 13.7x and 3.9x smaller steps](/img/deepseek/papers/p6-v41-fig1.png)](/img/deepseek/papers/p6-v41-fig1.png)
->
-> **What it says:** global KV cache per token: "DeepSeek-V1" 389,120 bytes (2023.11), V3.2 48,068, V4-Flash 3,514, V4.1-Flash 890; overall "437-fold reductions in per-token global KV cache size" relative to V1.
->
-> **What it means:**
->
-> "DeepSeek-V1" here is the 67B model of November 2023. The word "global" is precise: the chart counts the cache that grows with length and leaves out the fixed sliding-window cache, as our script does.
->
-> Each step used a different lever. 67B to V3.2 changed **what** each layer stores (MLA's shared latent, then FP8). V3.2 to V4-Flash changed **how many** tokens get an entry (compression). V4-Flash to V4.1-Flash changed **how many layers** store one, and the bits per number. The V4.1 paper calls these the entry size, the sequence and the layer dimension.
-
-<figure class="fig"><svg viewBox="0 0 680 314" role="img" aria-label="Global KV cache per token across five DeepSeek generations, from 389,120 bytes for the 67B model to 890 bytes for V4.1-Flash."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Global KV cache per token (bytes, log scale)</text><line class="grid" x1="223.1" y1="42.0" x2="223.1" y2="286.0"/><text class="t-tick" x="223.1" y="304.0" text-anchor="middle">1,000</text><line class="grid" x1="333.1" y1="42.0" x2="333.1" y2="286.0"/><text class="t-tick" x="333.1" y="304.0" text-anchor="middle">10,000</text><line class="grid" x1="443.1" y1="42.0" x2="443.1" y2="286.0"/><text class="t-tick" x="443.1" y="304.0" text-anchor="middle">100,000</text><text class="t-note" x="180.0" y="62.0" text-anchor="end">DeepSeek LLM 67B</text><text class="t-muted" x="180.0" y="78.0" text-anchor="end">2023-11  GQA, BF16</text><g class="mark"><title>DeepSeek LLM 67B: 389,120 bytes per token</title><path class="s1 bar-mark" d="M190.0,50H504.0224903812663Q508.0224903812663,50 508.0224903812663,54V72Q508.0224903812663,76 504.0224903812663,76H190.0Z"/></g><text class="t-val" x="516.0" y="64.0" text-anchor="start">389,120 B</text><text class="t-muted" x="516.0" y="79.0" text-anchor="start">408.02 GB at 1M tokens</text><text class="t-note" x="180.0" y="112.0" text-anchor="end">DeepSeek-V3</text><text class="t-muted" x="180.0" y="128.0" text-anchor="end">2024-12  MLA, BF16</text><g class="mark"><title>DeepSeek-V3: 70,272 bytes per token</title><path class="s1 bar-mark" d="M190.0,100H422.25935407381354Q426.25935407381354,100 426.25935407381354,104V122Q426.25935407381354,126 422.25935407381354,126H190.0Z"/></g><text class="t-val" x="434.3" y="114.0" text-anchor="start">70,272 B</text><text class="t-muted" x="434.3" y="129.0" text-anchor="start">73.69 GB at 1M tokens</text><text class="t-note" x="180.0" y="162.0" text-anchor="end">DeepSeek-V3.2</text><text class="t-muted" x="180.0" y="178.0" text-anchor="end">2025-12  MLA + DSA, FP8</text><g class="mark"><title>DeepSeek-V3.2: 48,068 bytes per token</title><path class="s1 bar-mark" d="M190.0,150H404.1174652980734Q408.1174652980734,150 408.1174652980734,154V172Q408.1174652980734,176 404.1174652980734,176H190.0Z"/></g><text class="t-val" x="416.1" y="164.0" text-anchor="start">48,068 B</text><text class="t-muted" x="416.1" y="179.0" text-anchor="start">50.40 GB at 1M tokens</text><text class="t-note" x="180.0" y="212.0" text-anchor="end">DeepSeek-V4-Flash</text><text class="t-muted" x="180.0" y="228.0" text-anchor="end">2026-04  CSA + HCA</text><g class="mark"><title>DeepSeek-V4-Flash: 3,514 bytes per token</title><path class="s2 bar-mark" d="M190.0,200H279.15489140857557Q283.15489140857557,200 283.15489140857557,204V222Q283.15489140857557,226 279.15489140857557,226H190.0Z"/></g><text class="t-val" x="291.2" y="214.0" text-anchor="start">3,514 B</text><text class="t-muted" x="291.2" y="229.0" text-anchor="start">3.68 GB at 1M tokens</text><text class="t-note" x="180.0" y="262.0" text-anchor="end">DeepSeek-V4.1-Flash</text><text class="t-muted" x="180.0" y="278.0" text-anchor="end">2026-09  CSA2 shared, FP4</text><g class="mark"><title>DeepSeek-V4.1-Flash: 890 bytes per token</title><path class="s2 bar-mark" d="M190.0,250H213.54620025397836Q217.54620025397836,250 217.54620025397836,254V272Q217.54620025397836,276 213.54620025397836,276H190.0Z"/></g><text class="t-val" x="225.5" y="264.0" text-anchor="start">890 B</text><text class="t-muted" x="225.5" y="279.0" text-anchor="start">0.93 GB at 1M tokens</text></svg><figcaption>Our script's reconstruction of the chart, with V3 added. Every bar comes from config.json and the published cache layouts; four of the five match the paper's figure to the byte.</figcaption></figure>
-
-```text
-model                  date      bytes/token   paper Fig 1b   x smaller   GB at 128K   GB at 1M
-DeepSeek LLM 67B       2023-11      389,120        389,120                   51.00     408.02
-DeepSeek-V3            2024-12       70,272              -        5.5x        9.21      73.69
-DeepSeek-V3.2          2025-12       48,068         48,068        1.5x        6.30      50.40
-DeepSeek-V4-Flash      2026-04        3,514          3,514       13.7x        0.46       3.68
-DeepSeek-V4.1-Flash    2026-09          890            890        3.9x        0.12       0.93
-
-V4-Pro (not in the chart): 5,031 B per token; V3.2 / V4-Pro = 9.55x, V3.2 / V4-Flash = 13.68x  (V4 paper Figure 1: "9.5x smaller", "13.7x smaller")
-67B / V3.2 = 8.1x  (V4.1 paper Figure 1b: "8.1x smaller")
-67B / V4.1-Flash = 437.2x  (V4.1 paper: "437-fold");  V4-Flash / V4.1-Flash = 3.95x  ("approximately 4-fold")
-```
-
-V3 is not in DeepSeek's chart; we added it because it is the model most readers know. At one million tokens, 67B would need 408 GB per conversation, V3 73.7 GB, and V4.1-Flash 0.93 GB.
-
-> [!TIP] In production
-> A small cache changes what a GPU can hold. At 890 bytes per token, 100 users with 128K-token contexts need about 12 GB of global cache, plus a fixed window cache per user.
->
-> DeepSeek also keeps caches on SSD, so a repeated prefix is read back instead of computed again. V4.1's SSD cache is about 1/8 of V4-Flash's. [Part 7](deepseek-7-running-deepseek.md) does the full memory arithmetic for running these models.
+Our script counts the same way for V4-Pro: 5,031 bytes per token. For both models the bill is far below the 48,068 bytes of V3.2. But the CSA layers still hold 3,423 of the 3,514 bytes of V4-Flash, and that is where the next model cuts.
 
 <details><summary>Research notes: assumptions and what we could not check</summary>
 
-- The main entry layouts (656 B for V3.2, 584 B for V4, 288 B for V4.1 FP4) are from the FlashMLA README at commit ba89a34. The 68-byte indexer key is our reading of MXFP4 (128 four-bit values plus one 8-bit scale per 32). The V4 reference code uses an FP4 block size of 32 (`fp4_block_size = 32`). This assumption reproduces the published 3,514 and 890 exactly, which is strong but indirect evidence.
+- The main entry layouts (656 B for V3.2, 584 B for V4) are from the FlashMLA README at commit ba89a34. The 68-byte indexer key is our reading of MXFP4 (128 four-bit values plus one 8-bit scale per 32). The V4 reference code uses an FP4 block size of 32 (`fp4_block_size = 32`). This assumption reproduces the published 3,514 to within a quarter of a byte, which is strong but indirect evidence.
 - V4-Pro's 5,031 bytes per token is our number; DeepSeek does not print it. It reproduces the paper's "9.5x smaller".
 - The sliding-window estimate (3.2 MB per request for V4-Flash) assumes the window uses the same 584-byte layout as the compressed entries.
 - The arXiv identifier of the V4 paper starts with 2606, but arXiv shows "Submitted on 26 Apr 2026".
-- DeepSeek-V4-Flash-Vision-Exp exists on Hugging Face; we did not read its config, and there is no paper for it.
-- The V4.1-Flash release note on the API site is dated 10 September 2026; the arXiv paper is dated 17 September 2026.
-- Our mHC toy uses random, not learned, matrices; our Engram toy uses tiny tables. Both show mechanisms, not model behaviour.
+- The numbers for V3 and the 67B model at one million tokens are what their designs would cost. V3 supports 128K tokens, and the 67B model 4,096.
 
 </details>
 
 > [!TAKEAWAYS]
-> - V4 (April 2026): V4-Pro 1.6T total / 49B active, V4-Flash 284B / 13B, both 1M context. V4.1-Flash (September 2026): 552B backbone plus 196B Engram, 8B active in prefill and 16B in decode.
-> - Global KV cache per token, rebuilt from configs: 389,120 B (67B), 70,272 (V3), 48,068 (V3.2), 3,514 (V4-Flash), 890 (V4.1-Flash). At 1M tokens: 408 GB down to 0.93 GB.
-> - CSA merges every 4 tokens into one entry and reads only the top 512 or 1,024; HCA merges every 128 and reads all. Layers alternate, and every layer also reads a 128-token window.
-> - mHC widens the residual stream to 4 copies and projects the mixing matrix onto doubly stochastic matrices with 20 Sinkhorn-Knopp rounds. Products of such matrices cannot amplify, so the gain stays near 1 instead of reaching 3,000.
-> - mHC costs 6.7% of training time in V4. V4.1's Single-Pass mHC halves its memory traffic at inference.
-> - Routed experts are stored in FP4 (MXFP4), trained with quantization-aware training; V4-Flash's files are 159.6 GB instead of 568 GB in BF16.
-> - DSpark drafts 5 tokens per pass with a Markov head and a confidence head; DeepSeek measured 60 to 85% faster per-user generation than MTP-1 at the same throughput.
-> - V4.1 stores KV in only 4 of 40 layers (CSA2 Full mode), in FP4. Its decoder takes its long-range KV from the encoder's output, which halves prefill work.
-> - Engram is in V4.1 only, not in V4. It reads 48 hashed table rows per token out of 196.6B parameters. So its parameters are stored but not "active", and they can live in CPU memory.
+> - The memory of context is a sum over the layers that store. Each layer adds the bytes of one entry, divided by the tokens it stands for.
+> - DeepSeek LLM 67B stores 389,120 bytes per token, V3 70,272 and V3.2 48,068. At 1,048,576 tokens the design of V3 would need 73.7 GB for one conversation.
+> - V4 (April 2026): V4-Pro has 1.6T parameters and 49B active, V4-Flash 284B and 13B. Both read one million tokens.
+> - CSA merges every 4 tokens into one entry and reads only the best 512 or 1,024 entries. HCA merges every 128 tokens and reads all entries. Every layer also reads the last 128 tokens exactly.
+> - One V4 entry has 584 bytes: 448 of content in FP8, 128 of position in BF16 and 8 of scales. A CSA layer adds a 68-byte indexer key.
+> - V4-Flash: 21 CSA layers at 163 bytes and 20 HCA layers at 4.56 bytes give 3,514 bytes per token, 13.7 times less than V3.2. V4-Pro: 5,031 bytes.
 
 ## Next
 
-[Part 7](deepseek-7-running-deepseek.md) turns all these numbers into hardware. It counts the GPUs each model needs, and what fits on one machine or on a CPU with lots of RAM. It also covers the quantized files, and how vLLM, SGLang, llama.cpp and DeepSeek's own serving system run them.
+[DeepSeek-V4.1-Flash: one cache for many layers](deepseek-one-cache-for-many-layers.md) follows the same count down to 890 bytes, and rebuilds DeepSeek's chart of all generations. After that, [mHC and 4-bit weights](deepseek-mhc-and-four-bit-weights.md) covers the other new parts of V4.
 
 ## References
 
 - DeepSeek-AI (2026). DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence. [arXiv:2606.19348](https://arxiv.org/abs/2606.19348)
-- DeepSeek-AI (2026). DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression. [arXiv:2609.19969](https://arxiv.org/abs/2609.19969)
-- Xie et al. (2025). mHC: Manifold-Constrained Hyper-Connections. [arXiv:2512.24880](https://arxiv.org/abs/2512.24880)
-- Cheng et al. (2026). Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models (Engram). [arXiv:2601.07372](https://arxiv.org/abs/2601.07372); code: [github.com/deepseek-ai/Engram](https://github.com/deepseek-ai/Engram)
-- Cheng et al. (2026). DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation. [arXiv:2607.05147](https://arxiv.org/abs/2607.05147)
-- Model configs and cards: [DeepSeek-V4-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), [DeepSeek-V4-Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813), [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash)
+- Model configs and cards: [DeepSeek-V4-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), [DeepSeek-V4-Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), [deepseek-llm-67b-base](https://huggingface.co/deepseek-ai/deepseek-llm-67b-base), [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [DeepSeek-V3.2](https://huggingface.co/deepseek-ai/DeepSeek-V3.2)
 - KV cache byte layouts: [FlashMLA README (commit ba89a34)](https://github.com/deepseek-ai/FlashMLA/tree/ba89a3466e9470ad08ab39738d4e7bb66989e1e7)
-- Our scripts: `part6_kv_per_token.py`, `part6_mhc_toy.py`, `part6_engram_toy.py` in `code/deepseek/`
+- Our script: `part6_kv_per_token.py` in `code/deepseek/`
+

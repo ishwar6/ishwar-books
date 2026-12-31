@@ -8,7 +8,7 @@
 
 Configs are fetched once from Hugging Face (small JSON files) and cached in results/part7_configs/.
 File sizes are the sums of Hugging Face file listings recorded in research/04-hardware-and-serving.md
-(checked 2026-11-10); the source repo is printed next to each one."""
+(checked 2026-11-10; R1-0528 files read from the listing on 2027-01-01, the others checked again against the live listings on 2027-01-01); the source repo is printed next to each one."""
 import json, os, glob, urllib.request
 from common import Log, save, RESULTS
 
@@ -40,22 +40,24 @@ log('memory = parameters x bits per weight / 8')
 for fmt, bits in [('BF16', 16), ('FP8', 8), ('INT4 / FP4', 4)]:
     log(f'  671B in {fmt:10s}: 671e9 x {bits:2d} / 8 = {671e9 * bits / 8 / GB:7,.1f} GB')
 
-# (model, format, real size in GB, parameter count used for bits/weight, source repo)
+# (model, format, real size in GB, weights stored in that file, source repo). Official checkpoints also hold the draft
+# modules, so their count is the safetensors total from Hugging Face, not the number in the model's name.
 FILES = [
-    ('V3 / R1 (671B)', 'BF16 GGUF', 1342.3, 671e9, 'unsloth/DeepSeek-R1-GGUF'),
-    ('V3 / R1 (671B)', 'GGUF Q8_0', 713.3, 671e9, 'unsloth/DeepSeek-R1-GGUF'),
+    ('V3 / R1 (671B)', 'BF16 GGUF', 1342.3, 671e9, 'unsloth/DeepSeek-R1-0528-GGUF'),
+    ('V3 / R1 (671B)', 'GGUF Q8_0', 713.3, 671e9, 'unsloth/DeepSeek-R1-0528-GGUF'),
     ('V3 / R1 (671B)', 'official FP8', 688.6, 684.49e9, 'deepseek-ai/DeepSeek-V3'),
-    ('V3 / R1 (671B)', 'GGUF Q4_K_M', 404.4, 671e9, 'unsloth/DeepSeek-R1-GGUF'),
-    ('V3 / R1 (671B)', 'UD-Q2_K_XL', 226.6, 671e9, 'unsloth/DeepSeek-R1-GGUF'),
-    ('V3 / R1 (671B)', 'UD-IQ1_S', 140.2, 671e9, 'unsloth/DeepSeek-R1-GGUF'),
-    ('V3.2 (671B)', 'official FP8', 689.5, 684.49e9, 'deepseek-ai/DeepSeek-V3.2'),
+    ('V3 / R1 (671B)', 'GGUF Q4_K_M', 404.9, 671e9, 'unsloth/DeepSeek-R1-0528-GGUF'),
+    ('V3 / R1 (671B)', 'UD-Q2_K_XL', 251.1, 671e9, 'unsloth/DeepSeek-R1-0528-GGUF'),
+    ('V3 / R1 (671B)', 'UD-IQ1_S', 185.5, 671e9, 'unsloth/DeepSeek-R1-0528-GGUF'),
+    ('V3.2 (671B)', 'official FP8', 689.5, 685.36e9, 'deepseek-ai/DeepSeek-V3.2'),
     ('V3.2 (671B)', 'UD-IQ1_S', 184.1, 671e9, 'unsloth/DeepSeek-V3.2-GGUF'),
     ('V2 (236B)', 'official BF16', 471.5, 235.7e9, 'deepseek-ai/DeepSeek-V2'),
     ('V2-Lite (16B)', 'official BF16', 31.4, 15.7e9, 'deepseek-ai/DeepSeek-V2-Lite'),
-    ('V4-Flash (284B)', 'official FP4+FP8', 159.6, 284e9, 'deepseek-ai/DeepSeek-V4-Flash'),
+    ('V4-Flash (284B)', 'official FP4+FP8', 159.6, 290.94e9, 'deepseek-ai/DeepSeek-V4-Flash'),
     ('V4-Flash (284B)', 'UD-Q2_K_XL', 96.8, 284e9, 'unsloth/DeepSeek-V4-Flash-GGUF'),
-    ('V4-Pro (1.6T)', 'official FP4+FP8', 864.7, 1.6e12, 'deepseek-ai/DeepSeek-V4-Pro'),
-    ('V4.1-Flash (552B+196B)', 'official FP4+FP8', 510.3, 748e9, 'deepseek-ai/DeepSeek-V4.1-Flash-1017'),
+    ('V4-Flash (284B)', 'UD-IQ1_S', 82.5, 284e9, 'unsloth/DeepSeek-V4-Flash-GGUF'),
+    ('V4-Pro (1.6T)', 'official FP4+FP8', 864.7, 1598.84e9, 'deepseek-ai/DeepSeek-V4-Pro'),
+    ('V4.1-Flash (552B+196B)', 'official FP4+FP8', 510.3, 763.21e9, 'deepseek-ai/DeepSeek-V4.1-Flash-1214'),
     ('R1-Distill-Llama-70B', 'official BF16', 141.1, 70.55e9, 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B'),
     ('R1-Distill-Llama-70B', 'GGUF Q4_K_M', 42.5, 70.55e9, 'unsloth/DeepSeek-R1-Distill-Llama-70B-GGUF'),
 ]
@@ -96,11 +98,15 @@ log(f'one expert = 3 x {d} x {c["moe_intermediate_size"]} = {expert:,} parameter
 log(f'routed experts: {n_moe} layers x {c["n_routed_experts"]} x {expert:,} = {routed / 1e9:.2f}B ({routed / total:.1%})')
 log(f'everything else (attention, dense layers, shared experts, routers, embedding, head) = {rest / 1e9:.2f}B ({rest / total:.1%})')
 log(f'total = {total / 1e9:.2f}B')
-q4 = 404.4e9 / 671e9                                              # bytes per weight of the Q4_K_M file
+B = json.load(open(os.path.join(RESULTS, 'part7_gguf_bytes.json')))['v3']   # sizes from the tensor table of the file
+q4 = 404.9e9 / 671e9                                              # bytes per weight of the Q4_K_M file
 per_tok_experts = n_moe * c['num_experts_per_tok'] * expert
+embed = c['vocab_size'] * d
+read_rest = rest - embed                                          # one row of the input embedding is read, not the table
 log(f'per token: {c["num_experts_per_tok"]} of {c["n_routed_experts"]} routed experts in each of {n_moe} layers = {per_tok_experts / 1e9:.2f}B parameters')
-log(f'at Q4_K_M ({q4 * 8:.2f} bits): one expert = {expert * q4 / 1e6:.1f} MB; routed experts read per token = {per_tok_experts * q4 / GB:.1f} GB '
-    f'out of {routed * q4 / GB:.0f} GB; the rest = {rest * q4 / GB:.1f} GB')
+log(f'plus everything else without the input embedding table ({embed / 1e9:.2f}B, one row is read) = {read_rest / 1e9:.2f}B')
+log(f'read per token = {(per_tok_experts + read_rest) / 1e9:.2f}B parameters')
+log(f'in the Q4_K_M file ({B["file_gb"]} GB): routed experts {B["gb"]["experts"]:.0f} GB, of which one token reads {B["experts_read_gb"]:.1f} GB; the rest it reads = {B["gb"]["rest"]:.1f} GB; sum {B["read_gb"]:.1f} GB')
 
 # ---------------------------------------------------------------- 4. KV cache per token
 log('')
@@ -117,10 +123,10 @@ def gqa_bf16(c):
 
 
 def v32(c):                       # FlashMLA FP8 row: 512 B latent + 16 B scales + 128 B BF16 RoPE = 656 B,
-    return c['num_hidden_layers'] * (656 + c['index_head_dim'] + 4)   # + FP8 indexer key (128 B) + 4 B scale
+    return c['num_hidden_layers'] * (656 + c['index_head_dim'] + 4)   # + FP8 indexer key (128 B) + one FP32 scale (4 B)
 
 
-def v4(c):                        # FlashMLA V4 row 584 B per compressed entry; FP4 indexer key 64 B + 4 B scale on CSA
+def v4(c):                        # FlashMLA V4 row 584 B per compressed entry; FP4 indexer key 64 B + four 1-byte scales on CSA
     r = c['compress_ratios'][:c['num_hidden_layers']]             # the last entries belong to the MTP / DSpark layers
     csa = sum(1 for x in r if x == 4)
     hca = sum(1 for x in r if x == 128)
@@ -142,7 +148,7 @@ for repo, name in [('deepseek-ai/DeepSeek-V4-Flash', 'V4-Flash'), ('deepseek-ai/
     MODELS[name] = (b, 1048576, f'{csa} CSA layers x 652 B / 4 + {hca} HCA layers x 584 B / 128')
 MODELS['V4.1-Flash'] = (890, 1048576, 'published: 890 B per token (V4.1 report, abstract)')
 for repo, name in [('deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B', 'Distill-Qwen-1.5B'), ('deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', 'Distill-Qwen-7B'),
-                   ('deepseek-ai/DeepSeek-R1-Distill-Llama-8B', 'Distill-Llama-8B'), ('deepseek-ai/DeepSeek-R1-Distill-Qwen-14B', 'Distill-Qwen-14B'),
+                   ('deepseek-ai/DeepSeek-R1-Distill-Llama-8B', 'Distill-Llama-8B'), ('deepseek-ai/DeepSeek-R1-0528-Qwen3-8B', 'Distill-Qwen3-8B'), ('deepseek-ai/DeepSeek-R1-Distill-Qwen-14B', 'Distill-Qwen-14B'),
                    ('deepseek-ai/DeepSeek-R1-Distill-Qwen-32B', 'Distill-Qwen-32B'), ('deepseek-ai/DeepSeek-R1-Distill-Llama-70B', 'Distill-Llama-70B')]:
     cc = config(repo)
     hd = cc.get('head_dim') or cc['hidden_size'] // cc['num_attention_heads']
@@ -171,23 +177,30 @@ log(f'  V3 MLA versus naive multi-head: {naive / MODELS["V3 / R1 / V3.1"][0]:.0f
 
 # ---------------------------------------------------------------- 5. what fits where
 # (label, weights GB, KV model, note). Weights are real file sizes; for V4.1 with Engram on SSD, the "Rest" part.
+MODELS['V3 without MLA'] = (naive, 131072, 'full per-head cache')
 ROWS = [
+    ('V3/R1 BF16 GGUF', 1342.3, 'V3 / R1 / V3.1'),
     ('V3/R1 FP8 official', 688.6, 'V3 / R1 / V3.1'),
-    ('V3/R1 Q4_K_M', 404.4, 'V3 / R1 / V3.1'),
-    ('R1 UD-Q2_K_XL', 226.6, 'V3 / R1 / V3.1'),
-    ('R1 UD-IQ1_S', 140.2, 'V3 / R1 / V3.1'),
+    ('V3/R1 Q4_K_M', 404.9, 'V3 / R1 / V3.1'),
+    ('R1 Jan 2025 Q4, no MLA', 404.4, 'V3 without MLA'),
+    ('V3/R1 UD-Q2_K_XL', 251.1, 'V3 / R1 / V3.1'),
+    ('V3/R1 UD-IQ1_S', 185.5, 'V3 / R1 / V3.1'),
     ('V3.2 FP8 official', 689.5, 'V3.2'),
     ('V2 BF16 official', 471.5, 'V2'),
     ('V2 4-bit (Ollama)', 133.0, 'V2'),
     ('V2-Lite 4-bit (Ollama)', 8.9, 'V2-Lite'),
-    ('V4-Pro-0813 official', 892.7, 'V4-Pro'),
-    ('V4-Flash official', 159.6, 'V4-Flash'),
+    ('V4-Pro-0813 official', 892.8, 'V4-Pro'),
+    ('V4-Flash-0731 official', 166.9, 'V4-Flash'),
+    ('V4-Flash preview official', 159.6, 'V4-Flash'),
     ('V4-Flash UD-Q2_K_XL', 96.8, 'V4-Flash'),
-    ('V4.1-Flash-1017 official', 510.3, 'V4.1-Flash'),
-    ('V4.1 UD-IQ1_S, Engram on SSD', 122.4, 'V4.1-Flash'),
+    ('V4-Flash UD-IQ1_S', 82.5, 'V4-Flash'),
+    ('V4.1-Flash-1214 official', 510.3, 'V4.1-Flash'),
+    ('V4.1 UD-IQ1_S, no Engram', 122.4, 'V4.1-Flash'),
     ('Distill-Llama-70B Q4_K_M', 42.5, 'Distill-Llama-70B'),
     ('Distill-Qwen-32B Q4_K_M', 19.9, 'Distill-Qwen-32B'),
+    ('Distill-Qwen-14B BF16', 29.5, 'Distill-Qwen-14B'),
     ('Distill-Qwen-14B Q4_K_M', 9.0, 'Distill-Qwen-14B'),
+    ('Distill-Qwen3-8B 4-bit', 5.2, 'Distill-Qwen3-8B'),
     ('Distill-Qwen-7B Q4_K_M', 4.7, 'Distill-Qwen-7B'),
 ]
 MACHINES = [('16GB lap', 16), ('24GB GPU', 24), ('32GB GPU', 32), ('128GB box', 128), ('512GB Mac', 512),
@@ -197,14 +210,16 @@ CTX = 32768
 log('')
 log(f'== 5. What fits where: weights + KV for one {CTX:,}-token sequence <= {USABLE:.0%} of memory ==')
 log('(capacities taken as decimal GB; RAM sold as "512 GB" is really 512 GiB, so this errs on the safe side)')
-head = f'{"setup":30s} {"need GB":>8s} ' + ' '.join(f'{m[:9]:>9s}' for m, _ in MACHINES)
+log('(min GB = need / 0.90: the smallest memory that passes the rule)')
+head = f'{"setup":30s} {"need GB":>8s} {"min GB":>8s} ' + ' '.join(f'{m[:9]:>9s}' for m, _ in MACHINES)
 log(head)
 fits = []
 for label, w, kvm in ROWS:
     need = w + MODELS[kvm][0] * CTX / GB
     row = [cap * USABLE >= need for _, cap in MACHINES]
-    fits.append(dict(setup=label, weights=w, need=round(need, 1), fits=row))
-    log(f'{label:30s} {need:8,.1f} ' + ' '.join(f'{"yes" if ok else "-":>9s}' for ok in row))
+    first = next((m for (m, _), ok in zip(MACHINES, row) if ok), None)
+    fits.append(dict(setup=label, weights=w, kv=round(need - w, 2), need=round(need, 1), min_memory=round(need / USABLE, 1), fits=row, smallest=first))
+    log(f'{label:30s} {need:8,.1f} {need / USABLE:8,.1f} ' + ' '.join(f'{"yes" if ok else "-":>9s}' for ok in row))
 
 save('part7_fits', dict(files=files_out, kv=kv_out, naive_v3=naive, machines=MACHINES, fits=fits,
-                        v3=dict(expert=expert, routed=routed, rest=rest, total=total, per_token_experts=per_tok_experts)))
+                        v3=dict(expert=expert, routed=routed, rest=rest, total=total, embed=embed, mla_all_layers=L * mla, per_token_experts=per_tok_experts)))

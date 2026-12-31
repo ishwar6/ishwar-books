@@ -152,8 +152,8 @@ b.append(text(20, 372, 'Top: cheap, but touches every earlier token. Bottom left
 F['indexer'] = svg(680, 384, 'The lightning indexer pipeline: small FP8 queries and one key per token give a score per earlier token, the top 2,048 go to MLA', b)
 
 # 8. Where DSA sits in the V3.2 block ---------------------------------------------------------------
-b = [text(20, 26, 'One DeepSeek-V3.2 layer (x 61). Only the box at the bottom is new.', 't-title')]
-xs_ = [(20, 'box', 'RMSNorm', ''), (140, 'box-1', 'MLA attention', 'same as V3'), (330, 'box', 'RMSNorm', ''), (450, 'box-1', 'MoE FFN', '1 shared + 8 of 256')]
+b = [text(20, 26, 'One of the 61 layers of DeepSeek-V3.2. Only the box at the bottom is new.', 't-title')]
+xs_ = [(20, 'box', 'RMSNorm', ''), (140, 'box-1', 'MLA attention', 'same as V3'), (330, 'box', 'RMSNorm', ''), (450, 'box-1', 'MoE FFN', 'in 58 of the 61 layers')]
 for x, cls, a1, a2 in xs_:
     w = 170 if 'MoE' in a1 or 'MLA' in a1 else 100
     b.append(box(x, 70, w, 56, cls)); b.append(text(x + w / 2, 94, a1, 't-note', 'middle'))
@@ -173,7 +173,7 @@ F['block'] = svg(680, 266, 'A DeepSeek-V3.2 layer: RMSNorm, MLA attention with t
 # 9. Training stages --------------------------------------------------------------------------------
 b = [text(20, 26, 'From V3.1-Terminus to V3.2: continued training with sparse attention', 't-title')]
 stages = [(20, 'box', 'V3.1-Terminus', ['dense MLA', '128K context']),
-          (190, 'box-2', '1. Dense warm-up', ['train ONLY the indexer', 'KL to head-summed attention', '1,000 steps, 2.1B tokens']),
+          (190, 'box-2', '1. Dense warm-up', ['train ONLY the indexer', 'KL to the main attention', '1,000 steps, 2.1B tokens']),
           (370, 'box-1', '2. Sparse training', ['train everything, top-2,048', 'indexer: KL on chosen set', '15,000 steps, 943.7B tokens']),
           (550, 'box-3', '3. Post-training', ['distillation + RL', 'with DSA on'])]
 for x, cls, name, ls in stages:
@@ -202,7 +202,7 @@ F['fig3_ratio'] = lines_chart(
 kv = cost['kv']
 F['kv'] = hbars(680, 'KV cache bytes per token: V3 in BF16, V3 in the FP8 layout, V3.2 with the indexer keys', [
     ('V3, BF16 latent', kv['v3_bf16'], 'box-3'),
-    ('V3 / V3.1, FP8 layout', kv['v3_fp8'], 'box-1'),
+    ('V3 latent in FP8', kv['v3_fp8'], 'box-1'),
     ('V3.2, FP8 + indexer key', kv['v32'], 'box-2')],
     lambda v: f'{v:,} B', 75000, note='61 layers. Indexer key: 128 FP8 bytes + 4-byte scale per layer = +20%.')
 
@@ -214,7 +214,7 @@ F['toy'] = lines_chart(
                            ('Trained indexer', [100 * r['trained'] for r in sw], 'l2', 's2'),
                            ('Random tokens', [100 * r['random'] for r in sw], 'l1', 's1')],
     'k, tokens kept out of 4,096 (log scale)', '% of attention kept', 0, 100, [0, 20, 40, 60, 80, 100],
-    xlog=True, fmt=lambda v: f'{v:.0f}%', right=190)
+    xlog=True, fmt=lambda v: f'{v:.1f}%', right=215)
 
 # 13. API prices -----------------------------------------------------------------------------------------
 rows = [('Input, cache hit: V3.1', 0.07, 'box-1'), ('V3.2-Exp', 0.028, 'box-2'),

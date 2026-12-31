@@ -61,7 +61,7 @@ class Indexer(torch.nn.Module):
         B = h_q.shape[0]
         q = self.wq(h_q).view(B, T, HI, DI)                        # (B,T,HI,DI)
         k = self.wk(h_kv)                                          # (B,L,DI)
-        if fp8:                                                    # store and multiply in 8-bit floats
+        if fp8:                                                    # round to 8-bit floats (the maths stays in FP32)
             q = q.to(torch.float8_e4m3fn).float()
             k = k.to(torch.float8_e4m3fn).float()
         w = self.ww(h_q)                                           # (B,T,HI)

@@ -1,4 +1,4 @@
 {
   "title": "DeepSeek-R1, step by step",
-  "description": "Follow R1 end to end: the training pipeline, the two reward rules live, one real GRPO update by hand, our laptop training run, long thinking, and the results."
+  "description": "No paper needed: see the whole idea as one 3D round of practice, then follow R1 end to end: the training pipeline, the two reward rules live, one real GRPO update by hand, our laptop training run, long thinking, and the results."
 }

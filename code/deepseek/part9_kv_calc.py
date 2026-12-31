@@ -5,7 +5,7 @@
 This is analysis, not a run of DeepInfer. It re-implements, in a few lines, the sizing rules of
 deepinfer/worker/cache_engine.py (KVCacheManager.process, StateBlock) and
 deepinfer/hugging_face/config.py (_source_map, _build_attn_module_list, _n_prefill_layer) at commit
-a679bb8, and applies them to the real V4.1-Flash config.json saved in results/part6_configs/.
+cdd32f0 (16 December 2026), and applies them to the real V4.1-Flash config.json saved in results/part6_configs/.
 Output: results/part9_kv_calc.json and results/part9_kv_calc_stdout.txt.
 """
 import json, math, os
@@ -15,8 +15,9 @@ log = Log('part9_kv_calc')
 cfg = json.load(open(os.path.join(RESULTS, 'part6_configs/DeepSeek-V4.1-Flash.json')))['text_config']
 
 BLOCK = 128                     # model_metadata_utils.py: resolved_tokens_per_block -> 128
-NEXTN = 5                       # environ.py: DEEPINFER_USE_NEXTN_DECODE default 5
-BACKTRACK = max(0, NEXTN + 1)   # environ.py: DEEPINFER_MAX_BACKTRACKING_TOKENS = max(env, nextn + 1)
+MAX_NEXTN = cfg['dspark_block_size']   # model_config_loader.py get_max_nextn: the checkpoint's largest draft width (5)
+BACKTRACK = 3 * MAX_NEXTN + 1          # environ.py get_runtime_backtracking_tokens: "two target rounds and one draft round"
+BACKTRACK_OLD = MAX_NEXTN + 1          # the rule at commit a679bb8 (3 November 2026), which the Q&A document still describes
 MAIN_FP4 = 256 + 32             # cache_common.py V41_FP4_FORMAT: 512 e2m1 values (256 B) + one 1-byte scale per 16
 MAIN_FP8 = 512 + 16             # cache_common.py V41_FORMAT: 512 e4m3 values + one UE8M0 scale per 32 = 528 B
 IDX = cfg['index_head_dim'] // 2 + cfg['index_head_dim'] // 32   # cache_engine.py _get_qk_topk_bytes: FP4 + UE8M0
@@ -75,18 +76,20 @@ swa_layers = n + nextn_layers                                         # every ru
 swa_store = sum(1 for l in range(n) if l < n_prefill)                 # _is_dropped_swa_layer: layer_id >= n_prefill
 swa_drop = swa_layers - swa_store
 swa_per_layer = pad(swa_tokens * MAIN_FP8, 32)
-ring = {r: r + max(0, BACKTRACK - 1) for r in set(ratios[:n]) if r > 1}  # get_inference_compress_block_size
+ring = {r: r + BACKTRACK - 1 for r in set(ratios[:n]) if r > 1}          # StateBlock: all_compress_block_size
 comp_state = 0
 for l in range(n):
     r = ratios[l]
     if r > 1 and kv_map.get(l, l) == l:                               # owns main compression state; use_kproj=True -> no index state
-        comp_state += ring[r] * 2 * (cfg['head_dim'] + cfg['qk_rope_head_dim']) * 4
+        comp_state += ring[r] * 2 * cfg['head_dim'] * 4        # head_dim (512) already includes the 64 RoPE dims: hugging_face/config.py kv_lora_rank
 state = pad(swa_layers * swa_per_layer + comp_state, math.lcm(32, MAIN_FP8))
 to_disk = swa_store * swa_per_layer
 log(f'\nPer-sequence state slot: {swa_layers} SWA rings x {swa_tokens} tokens x {MAIN_FP8} B = {swa_layers * swa_per_layer:,} B, '
     f'+ compression state {comp_state:,} B  => {state:,} B ({state / 2**20:.2f} MiB)')
-log(f'Part of the slot written to the KV store: {swa_store} layers x {swa_tokens} x {MAIN_FP8} = {to_disk:,} B '
-    f'(the Q&A says state_size_to_disk = 1,415,040 B)')
+log(f'Part of the slot written to the KV store: {swa_store} layers x {swa_tokens} x {MAIN_FP8} = {to_disk:,} B')
+old_tokens = window + BACKTRACK_OLD
+log(f'The Q&A document still gives the older ring: {swa_store} layers x {old_tokens} x {MAIN_FP8} = '
+    f'{swa_store * old_tokens * MAIN_FP8:,} B (it says state_size_to_disk = 1,415,040 B)')
 
 # ---- what fits: a worked example with a round, hypothetical budget ----
 budget = 100 * 2**30
@@ -107,5 +110,5 @@ for p in per_seq:
 save('part9_kv_calc', dict(block_tokens=BLOCK, block_bytes=block_bytes, block_bytes_aligned=block_aligned,
                            bytes_per_token=block_bytes / BLOCK, owners=owners, naive_bytes_per_token=naive,
                            state_bytes=state, state_to_disk=to_disk, swa_layers=swa_layers, swa_store=swa_store,
-                           swa_tokens=swa_tokens, comp_state=comp_state, per_seq=per_seq, n_prefill=n_prefill,
+                           swa_tokens=swa_tokens, backtrack=BACKTRACK, compress_ring=ring.get(2), comp_state=comp_state, per_seq=per_seq, n_prefill=n_prefill,
                            ratios=ratios[:n]))

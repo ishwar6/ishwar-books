@@ -291,6 +291,16 @@ export function Keys({ items }: { items: { cls: Cls; label: ReactNode; outline?:
 
 /** The opening of a tab: what you will do, in one or two sentences. */
 export const Lead = ({ children }: { children: ReactNode }) => <p className="r1-demo-lead">{children}</p>
+/** The first thing in a tab, for a reader who has not read the paper: the idea in everyday words, and one thing to try. */
+export function Plain({ children, tryIt }: { children: ReactNode; tryIt?: ReactNode }) {
+  return (
+    <aside className="r1-demo-plain" aria-label="In plain words">
+      <b className="r1-demo-plainhead">In plain words</b>
+      <p>{children}</p>
+      {tryIt && <p className="r1-demo-try"><b>Try this first:</b> {tryIt}</p>}
+    </aside>
+  )
+}
 /** The end of a tab: where the series explains it. */
 export const ReadMore = ({ children }: { children: ReactNode }) => <p className="r1-demo-readmore">{children}</p>
 

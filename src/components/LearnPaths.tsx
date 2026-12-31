@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { TopicControls } from '../three/topicScene'
 import { START, VIEW, edges, groups, paths, positions, project, radius, topicHref, topics } from '../three/topicLayout'
+import { inHours, timeOf } from './map/plan'
 import { prefersStill, useScene } from './useScene'
 import { Pause, Play } from './icons'
 
@@ -54,7 +55,7 @@ export default function LearnPaths() {
           <p>{topic.blurb}</p>
           <div className="lab-actions">
             <Link className="btn primary" to={topicHref(topic)}>{stop < 0 ? 'Read this topic' : `Read stop ${stop + 1}`}</Link>
-            {stop < 0 ? <button className="btn" onClick={() => go(stops[0])}>Back to the path</button> : <Link className="btn" to="/map">See all {topics.length} topics</Link>}
+            {stop < 0 ? <button className="btn" onClick={() => go(stops[0])}>Back to the path</button> : <Link className="btn" to={`/map?path=${paths[path].id}`}>Open the plan, {inHours(timeOf(stops.map((i) => topics[i])).minutes)}</Link>}
           </div>
         </div>
       </div>

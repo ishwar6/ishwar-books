@@ -1,0 +1,13 @@
+The toy of the article: 12 numbers, k = 2, B = 4, B2 = 2, blocks in the order 0, 1, 2
+  kept values [10.0, 9.0]  appended A = 7  W = 11  small top-k calls = 3
+  bound: m = 3, L = 8, H_m = 1.8333, (1 + k/B2) * L * H_m = 29.33
+
+Random scores (float32, standard normal), k = 512, B = B2 = 1024, 20 random block orders each
+         N      m    mean A    mean W    max W     bound    W / N
+    65,536     64     5,332     7,124    7,546    18,217   10.87%
+   250,000    245     6,503     9,063    9,172    23,349    3.63%
+ 1,000,000    977     7,743    10,815   10,987    28,655    1.08%
+
+A sorted input (the worst order for a scan from left to right), N = 250,000, same settings
+  blocks in file order: A = 250,000  W = 374,416
+  blocks in random order: mean W = 10,000  max W = 18,064

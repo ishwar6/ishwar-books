@@ -95,7 +95,10 @@ t_eq = MAC_MQA * TOPK / (MAC_MHA - MAC_IDX)
 t_eq_fp8 = MAC_MQA * TOPK / (MAC_MHA - MAC_IDX / 2)    # if FP8 indexer math runs twice as fast as BF16
 log(f'Per-query break-even, dense MHA-mode vs DSA: t = {t_eq:,.0f} tokens '
     f'({t_eq_fp8:,.0f} if the FP8 indexer counts half)')
-log(f'Below that, a dense pass is cheaper: why V3.2 runs short prefills in a masked MHA mode.')
+# The masked MHA mode also needs the indexer, so MAC_IDX * t is on both sides and drops out.
+log(f'Per-query switch inside V3.2, masked MHA mode vs sparse: t = {MAC_MQA * TOPK / MAC_MHA:,.0f} tokens')
+L_eq2 = next(L for L in range(TOPK, 131072) if (MAC_MHA - MAC_IDX) * pairs(L) > MAC_MQA * pairs_topk(L))
+log(f'Whole-prompt break-even, dense MHA-mode vs DSA: L = {L_eq2:,} tokens')
 log()
 
 log('KV cache per token (61 layers):')

@@ -31,7 +31,8 @@ PREFILL: a whole prompt of L tokens, whole model, attention core only (TFLOP)
  131,072   42,925.3  145,945.9   8,585.1   4,525.2  13,110.2     3.3x  9,699.3
 
 Per-query break-even, dense MHA-mode vs DSA: t = 8,704 tokens (7,737 if the FP8 indexer counts half)
-Below that, a dense pass is cheaper: why V3.2 runs short prefills in a masked MHA mode.
+Per-query switch inside V3.2, masked MHA mode vs sparse: t = 6,963 tokens
+Whole-prompt break-even, dense MHA-mode vs DSA: L = 16,315 tokens
 
 KV cache per token (61 layers):
   V3, BF16 latent:            61 x 576 x 2 B = 70,272 B

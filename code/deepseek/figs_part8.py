@@ -105,14 +105,14 @@ F['fim'] = fim()
 # 4. The DeepSeekMath corpus loop ----------------------------------------------------------------------------
 def math_loop():
     b = [text(20, 24, 'Building a 120B-token maths corpus from Common Crawl: four rounds of the same loop', 't-title')]
-    steps = [(30, 50, ['Seed: 500K pages', 'from OpenWebMath']), (290, 50, ['Train fastText', 'math vs not math']),
+    steps = [(30, 50, ['Seed: 500K pages', 'from OpenWebMath']), (290, 50, ['Train fastText', '+ 500K "not maths" pages']),
              (550, 50, ['Score 40B pages', 'keep the top ones']), (550, 170, ['Find maths domains', '>10% pages collected']),
              (290, 170, ['People mark maths', 'URL paths']), (30, 170, ['Add missed pages', 'to the seed'])]
     for x, y, ls in steps:
         b += label_box(x, y, 200, 56, ls, 'box')
     b += [arrow(230, 78, 290, 78), arrow(490, 78, 550, 78), arrow(650, 106, 650, 170), arrow(550, 198, 490, 198),
           arrow(290, 198, 230, 198), arrow(130, 170, 130, 106)]
-    b.append(box(200, 252, 380, 40, 'box-on', 8))
+    b.append(box(160, 252, 460, 40, 'box-on', 8))
     b.append(text(390, 277, 'After 4 rounds: 35.5M pages, 120B tokens', 't-strong', 'middle'))
     b.append(text(390, 312, 'Round 4 found almost nothing new: nearly 98% was already in round 3, so they stopped.', 't-tick', 'middle'))
     return svg(W, 326, 'The DeepSeekMath data loop: a seed set trains a fastText classifier, which scores Common Crawl; maths-heavy domains are found, people mark maths URL paths, missed pages join the seed, and the loop repeats four times to reach 35.5 million pages and 120 billion tokens.', b)
@@ -126,14 +126,14 @@ def sharpen_fig():
     import numpy as np
     qs = [('Question A: the right answer is already the favourite', [0.5, 0.2, 0.15, 0.1, 0.05]),
           ('Question B: the right answer is second', [0.25, 0.45, 0.15, 0.1, 0.05])]
-    b = [text(20, 24, 'RL as sharpening: squaring each probability and renormalising (alpha = 2)', 't-title')]
+    b = [text(20, 24, 'A toy of RL: square each probability and renormalise (alpha = 2)', 't-title')]
     out = {}
     for qi, (title, p) in enumerate(qs):
         p = np.array(p); s = p ** 2 / (p ** 2).sum()
         out[title] = [p.round(3).tolist(), s.round(3).tolist()]
         x0 = 20 + qi * 390
         b.append(text(x0, 54, title, 't-note'))
-        for k, (lab, vals, cls) in enumerate([('before RL', p, 'box'), ('after RL', s, 'box-1')]):
+        for k, (lab, vals, cls) in enumerate([('before', p, 'box'), ('after', s, 'box-1')]):
             yb = 70 + k * 120
             b.append(text(x0, yb + 12, lab, 't-label'))
             for j, v in enumerate(vals):
@@ -176,13 +176,13 @@ def mathv2():
     b += label_box(300, 120, 180, 64, ['Verifier', 'lists issues,', 'scores 0, 0.5 or 1'], 'box-2')
     b += label_box(580, 120, 180, 64, ['Meta-verifier', 'are those issues', 'real and fair?'], 'box-3')
     b += [arrow(200, 152, 300, 152), arrow(480, 152, 580, 152)]
-    b += label_box(300, 240, 180, 56, ['Reward', 'proof score x honesty'], 'box-on')
-    b += [arrow(390, 184, 390, 240), arrow(670, 184, 480, 260)]
-    b.append(arrow(300, 268, 110, 184, True))
-    b.append(text(150, 260, 'RL update', 't-tick', 'middle'))
-    b.append(text(20, 326, 'The generator is paid for a good proof and for an honest self-check:', 't-tick'))
-    b.append(text(20, 344, 'claiming "no issues" on a flawed proof costs reward.', 't-tick'))
-    return svg(W, 358, 'DeepSeekMath-V2 training loop: a generator writes a proof and a self-critique, a verifier lists issues and scores it, a meta-verifier checks that the listed issues are real, and the resulting reward updates the generator; heavy verification labels hard new proofs to retrain the verifier.', b)
+    b += label_box(270, 240, 240, 56, ['Generator reward', '0.76 x proof + 0.24 x self-check'], 'box-on')
+    b += [arrow(390, 184, 390, 240), arrow(670, 184, 510, 260)]
+    b.append(arrow(270, 268, 110, 184, True))
+    b.append(text(130, 262, 'RL update', 't-tick', 'middle'))
+    b.append(text(20, 326, 'Self-check = how close its own score is to the verifier score, times the meta score of its critique.', 't-tick'))
+    b.append(text(20, 344, 'The verifier has its own reward: score match x meta score. Claiming "no issues" on a flawed proof costs reward.', 't-tick'))
+    return svg(W, 358, 'DeepSeekMath-V2 training loop: a generator writes a proof and a self-critique, a verifier lists issues and scores it, a meta-verifier checks that the listed issues are real, and the generator is rewarded with 0.76 times the proof score plus 0.24 times the self-check score; heavy verification labels hard new proofs to retrain the verifier.', b)
 
 
 F['mathv2'] = mathv2()
@@ -212,7 +212,7 @@ F['prover_v2'] = prover_v2()
 # 9. miniF2F progress bars ------------------------------------------------------------------------------------
 def prover_bars():
     rows = [('Prover-V1, 64 samples', 46.3, 'box'), ('Prover-V1, cumulative', 52.0, 'box'),
-            ('Prover-V1.5, whole proof', 60.2, 'box-1'), ('Prover-V1.5 + RMaxTS', 63.5, 'box-1'),
+            ('Prover-V1.5, 102,400 samples', 60.2, 'box-1'), ('V1.5 + tree search, 204,800', 63.5, 'box-1'),
             ('Prover-V2 7B, Pass@8192', 82.0, 'box-2'), ('Prover-V2 671B, Pass@8192', 88.9, 'box-on')]
     b = [text(20, 24, 'miniF2F-test, share of 244 competition problems proved and checked by Lean (%)', 't-title')]
     x0, wmax = 230, 470
@@ -220,8 +220,8 @@ def prover_bars():
         y = 48 + i * 40
         b += [text(x0 - 10, y + 20, lab, 't-tick', 'end'), box(x0, y + 4, wmax * v / 100, 26, cls, 4),
               text(x0 + wmax * v / 100 + 8, y + 22, f'{v:.1f}', 't-val')]
-    b.append(text(20, 304, 'Settings differ between rows (samples, search), so read it as a trend, not a fair race. Sources: each paper.', 't-tick'))
-    return svg(W, 318, 'Bar chart of miniF2F-test pass rates: Prover-V1 46.3 and 52.0, Prover-V1.5 60.2 and 63.5 with tree search, Prover-V2 7B 82.0 and 671B 88.9 at 8192 samples.', b)
+    b.append(text(20, 304, 'Numbers in the labels: tries per problem. They differ a lot, so read a trend, not a fair race. Sources: each paper.', 't-tick'))
+    return svg(W, 318, 'Bar chart of miniF2F-test pass rates: Prover-V1 46.3 and 52.0, Prover-V1.5 60.2 with 102,400 samples and 63.5 with tree search and 204,800 generations, Prover-V2 7B 82.0 and 671B 88.9 at 8192 samples.', b)
 
 
 F['prover_bars'] = prover_bars()
@@ -244,7 +244,7 @@ def vl2():
     b.append(box(510, 66, 70, 70, 'box-2', 3))
     b.append(text(545, 156, '+ 1 thumbnail', 't-tick', 'middle'))
     b.append(arrow(590, 104, 620, 104, True))
-    b += label_box(626, 60, 140, 90, ['SigLIP per tile', '27 x 27 = 729', '2x2 squeeze: 196', f'total {shot["tokens"]:,}'], 'box')
+    b += label_box(626, 60, 140, 90, ['27 x 27 per tile', 'pad to 28 x 28', '2x2 squeeze: 196', f'total {shot["tokens"]:,}'], 'box')
     b.append(text(20, 206, f'Total vision tokens = 14 x 15 (thumbnail) + 1 + ({rows} x 14) x ({cols} x 14 + 1) = {shot["tokens"]:,}.', 't-note'))
     b.append(text(20, 228, 'The grid is chosen from all cols x rows <= 9 to keep the most detail; the language side is a DeepSeekMoE model.', 't-tick'))
     return svg(W, 244, f'DeepSeek-VL2 cuts a 1920 by 1080 screenshot into {cols} by {rows} tiles of 384 pixels plus one thumbnail; each tile becomes 196 tokens, for {shot["tokens"]:,} vision tokens in total.', b)
@@ -277,7 +277,7 @@ def deepencoder():
     o = R('part8_ocr_calc')
     b = [text(20, 24, 'DeepSeek-OCR at Base mode: a 1024 x 1024 page becomes 256 vision tokens', 't-title')]
     stages = [('page image', '1024 x 1024', 'box'), ('16 x 16 patches', '4,096 tokens', 'box'),
-              ('SAM-base 80M', 'window attention', 'box-1'), ('conv squeeze', '16x: 256 tokens', 'box-on'),
+              ('SAM-base 80M', 'mostly windows', 'box-1'), ('conv squeeze', '16x: 256 tokens', 'box-on'),
               ('CLIP-large 300M', 'global attention', 'box-2'), ('MoE decoder', '3B, 570M active', 'box-3')]
     for i, (a, c, cls) in enumerate(stages):
         x = 20 + i * 126
@@ -289,8 +289,8 @@ def deepencoder():
     b.append(text(20, 160, f'The same page as text: {vals[0]:,} to {vals[-1]:,} text tokens (three pages of the OCR paper, our count).', 't-note'))
     b.append(text(20, 182, f'Compression = text tokens / vision tokens: about {vals[0] / 256:.1f}x to {vals[-1] / 256:.1f}x at Base, '
                   f'{vals[0] / 64:.1f}x to {vals[-1] / 64:.1f}x at Tiny (64 tokens).', 't-tick'))
-    b.append(text(20, 202, 'Window attention keeps memory low on 4,096 tokens; global attention runs only after the squeeze.', 't-tick'))
-    return svg(W, 218, 'DeepSeek-OCR pipeline: a 1024 by 1024 page is cut into 4,096 patches, passed through SAM with window attention, squeezed 16 times to 256 tokens by convolutions, passed through CLIP with global attention, and read by a 3B mixture-of-experts decoder.', b)
+    b.append(text(20, 202, 'SAM: 8 of 12 blocks look through small windows, 4 look at all patches. CLIP is all global, but after the squeeze.', 't-tick'))
+    return svg(W, 218, 'DeepSeek-OCR pipeline: a 1024 by 1024 page is cut into 4,096 patches, passed through SAM with mostly window attention, squeezed 16 times to 256 tokens by convolutions, passed through CLIP with global attention, and read by a 3B mixture-of-experts decoder.', b)
 
 
 F['deepencoder'] = deepencoder()

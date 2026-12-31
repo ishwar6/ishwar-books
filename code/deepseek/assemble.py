@@ -4,7 +4,9 @@
     python assemble.py              # every part whose partN.md exists
     python assemble.py 3 --strict   # refuse to write if the ASD-STE100 check finds problems
 
-Replaces {{FIG:key|caption}} with SVG from results/figs_partN.json. Refuses em dashes, banned words,
+Replaces {{FIG:key|caption}} with SVG from results/figs_partN.json, {{SK:key|caption}} with a hand-drawn sketch from
+results/sketches_pN.json (written by sketches_pN.mjs) and {{SCENE:key|caption}} with the place of a 3D scene
+(src/components/deepseek/partN.tsx). Refuses em dashes, banned words,
 unresolved placeholders and missing images, and prints the STE report (sentences over 25 words,
 paragraphs over 6 sentences, unapproved words) for our own prose.
 """
@@ -23,40 +25,107 @@ SLUGS = {
     '7': 'deepseek-7-running-deepseek',
     '8': 'deepseek-8-the-specialised-models',
     '9': 'deepseek-9-deepinfer',
+    '10': 'deepseek-10-the-maths-from-zero',
 }
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara', 'Claude', 'plain English',
           'simple words', 'simply put', "Let's dive"]
 
 spec = importlib.util.spec_from_file_location('ste', ROOT / 'code/papers/vllm/assemble.py')
 ste = importlib.util.module_from_spec(spec); spec.loader.exec_module(ste)
+sys.path.insert(0, str(ROOT / 'code/inference'))
+from series import add
+
+
+ORDER = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '11', '10']   # reading order of the sources; the maths page is last
+SLUGS['11'] = 'deepseek-late-2026-releases'
+MARK = re.compile(r'^<!--PAGE\n(.*?)\n-->\n', re.S | re.M)
+
+
+def pages_of(part):
+    """One source file holds one or more pages. A new page starts at a marker:
+        <!--PAGE
+        slug: deepseek-...
+        title: "..."
+        description: "..."
+        -->
+    The first page keeps the slug of SLUGS and the frontmatter of the file. Returns [(slug, head lines dict, body)]."""
+    src = (HERE / f'part{part}.md').read_text()
+    _, front, rest = src.split('---\n', 2)
+    bits = MARK.split(rest)
+    out = [(SLUGS[part], {}, bits[0])]
+    for k in range(1, len(bits), 2):
+        head = dict(l.split(': ', 1) for l in bits[k].strip().splitlines())
+        assert {'slug', 'title', 'description'} <= set(head), f'part {part}: a PAGE marker needs slug, title and description'
+        out.append((head.pop('slug').strip(), head, bits[k + 1]))
+    return front, out
+
+
+def anchor(h):
+    h = re.sub(r'\s*\{§[^}]*\}\s*$', '', h).strip().lower()
+    return re.sub(r'\s', '-', re.sub(r'[^\w\- ]', '', h))
+
+
+def plan():
+    """Every page of the series in reading order: slug -> number, and (first slug of its source, anchor) -> slug."""
+    number, home, n = {}, {}, 0
+    for part in ORDER:
+        if not (HERE / f'part{part}.md').exists():
+            continue
+        for slug, _, body in pages_of(part)[1]:
+            n += 1; number[slug] = n
+            for h in re.findall(r'^#{2,4} (.+)$', re.sub(r'```.*?```', '', body, flags=re.S), flags=re.M):
+                home.setdefault((SLUGS[part], anchor(h)), slug)
+    return number, home
 
 
 def build(part, strict=False):
-    src = (HERE / f'part{part}.md').read_text()
+    number, home = plan()
+    front, pages = pages_of(part)
     figs_path = HERE / f'results/figs_part{part}.json'
     figs = json.loads(figs_path.read_text()) if figs_path.exists() else {}
     def fig(m):
         if m[1] not in figs:
             sys.exit(f'part {part}: figure {m[1]} missing from {figs_path.name}')
         return f'<figure class="fig">{figs[m[1]]}<figcaption>{m[2]}</figcaption></figure>'
-    s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', fig, src)
-    assert '{{' not in s, f'part {part}: unresolved placeholder near ' + re.search(r'.{0,40}\{\{.{0,40}', s)[0]
-    assert chr(0x2014) not in s, f'part {part}: em dash found'
+    whole = add(''.join(f'\n@@PAGE{i}@@\n{b}' for i, (_, _, b) in enumerate(pages)), part, str(HERE))
+    whole = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', fig, whole)
+    assert '{{' not in whole, f'part {part}: unresolved placeholder near ' + re.search(r'.{0,40}\{\{.{0,40}', whole)[0]
+    assert chr(0x2014) not in whole + front, f'part {part}: em dash found'
     for w in BANNED:
-        assert w not in s, f'part {part}: banned phrase {w!r}'
-    for img in re.findall(r'\]\((/img/[^)\s]+)\)', s):
+        assert w not in whole, f'part {part}: banned phrase {w!r}'
+    for img in re.findall(r'\]\((/img/[^)\s]+)\)', whole):
         assert (ROOT / 'public' / img.lstrip('/')).is_file(), f'part {part}: missing image {img}'
-    body = re.sub(r'<figure.*?</figure>', '', s.split('\n---\n', 1)[1], flags=re.S)
-    body = re.sub(r'<details>.*?</details>', '', body, flags=re.S)
-    problems = ste.ste_report(body, part)
+    prose = lambda t: re.sub(r'<details>.*?</details>', '', re.sub(r'<figure.*?</figure>', '', t, flags=re.S), flags=re.S)
+    problems = ste.ste_report(prose(whole), part)
     if strict and problems:
         sys.exit(f'part {part}: STE problems, not written')
-    out = ROOT / 'content/writings' / f'{SLUGS[part]}.md'
-    out.write_text(s)
-    print(f'part {part}: wrote {out.name}, {len(body.split())} words of prose, {s.count("<figure")} figures')
+    bodies = re.split(r'\n@@PAGE\d+@@\n', whole)[1:]
+    for (slug, head, _), body in zip(pages, bodies):
+        def link(m):   # a link to a heading goes to the page that holds the heading now
+            first, a = (m[1] or SLUGS[part] + '.md')[:-3], m[2]
+            to = home.get((first, a), first)
+            return f'](#{a})' if to == slug else f']({to}.md#{a})'
+        body = re.sub(r'\]\((deepseek-[\w-]+\.md)?#([\w-]+)\)', link, body)
+        f = front
+        for k, v in head.items():
+            assert re.search(rf'^{k}: ', f, flags=re.M), f'part {part}: unknown frontmatter key {k}'
+            f = re.sub(rf'^{k}: .*$', lambda _: f'{k}: {v}', f, flags=re.M)
+        f = re.sub(r'^series_part: .*$', f'series_part: {number[slug]}', f, flags=re.M)
+        (ROOT / 'content/writings' / f'{slug}.md').write_text(f'---\n{f}---\n{body.lstrip(chr(10)) if body.startswith(chr(10) * 3) else body}')
+        # the same steps, in the same order, as readingMinutes in scripts/build-content.mjs
+        plain = re.sub(r'```[\s\S]*?```', '', body)
+        plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', plain)
+        words = len(re.sub(r'</?[a-zA-Z][^>]*>', ' ', plain).split())
+        note = '' if words <= 5500 else '   TOO LONG: over 25 minutes, split it'
+        print(f'part {part}: wrote {slug}.md as Part {number[slug]}, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
+    for slug, n in number.items():   # a new page moves the numbers of the pages after it
+        out = ROOT / 'content/writings' / f'{slug}.md'
+        if out.exists():
+            t = out.read_text(); u = re.sub(r'^series_part: .*$', f'series_part: {n}', t, count=1, flags=re.M)
+            if u != t: out.write_text(u)
 
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
-    for p in args or [p for p in SLUGS if (HERE / f'part{p}.md').exists()]:
+    for p in args or [p for p in ORDER if (HERE / f'part{p}.md').exists()]:
         build(p, strict='--strict' in sys.argv)

@@ -240,7 +240,7 @@ log(f'SFT data creation: {sft_h:,} GPU hours (table: 5K)')
 tot = 101_000 + 5_000 + 41_000
 log(f'total as printed: {tot:,} GPU hours x $2 = ${tot * 2:,}')
 v3 = 2_788_000
-log(f'V3 base model (V3 report, Table 1): {v3:,} GPU hours = ${v3 * 2:,}')
+log(f'V3, all of its training (V3 report, Table 1): {v3:,} GPU hours = ${v3 * 2:,}')
 log(f'R1 on top of V3, as a share of the V3 figure: {tot / v3:.1%}  (our arithmetic)')
 log(f'10% of V3 pre-training alone (2,664K GPU hours) = {0.1 * 2_664_000:,.0f} GPU hours (our arithmetic; V3.2 does not say which base)')
 out['cost'] = {'zero_h': zero_h, 'r1_h': r1_h, 'total_h': tot, 'share_of_v3': tot / v3}

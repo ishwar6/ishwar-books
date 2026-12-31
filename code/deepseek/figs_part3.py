@@ -29,10 +29,10 @@ def timeline():
     stages = [('Pre-training', '14.8T tokens', '4K-token sequences', '2,664K GPU hours', 'box-1'),
               ('Context, phase 1', f'{N["ctx"]["p1"] / 1e9:.1f}B tokens', '32K-token sequences', '1,000 steps', 'box-3'),
               ('Context, phase 2', f'{N["ctx"]["p2"] / 1e9:.1f}B tokens', '128K-token sequences', '1,000 steps', 'box-3'),
-              ('Post-training', 'SFT + RL', 'Part 4', '5K GPU hours', 'box-2')]
+              ('Post-training', 'supervised, then', 'reinforcement learning', '5K GPU hours', 'box-2')]
     x = 20
     for i, (t, a, c, h, cls) in enumerate(stages):
-        w = 160
+        w = 155
         b.append(box(x, 44, w, 104, cls, 10))
         b.append(text(x + w / 2, 68, t, 't-note', 'middle'))
         b.append(text(x + w / 2, 92, a, 't-tick', 'middle'))
@@ -41,8 +41,8 @@ def timeline():
         if i < 3:
             b.append(arrow(x + w + 2, 96, x + w + 18, 96))
         x += w + 20
-    b.append(f'<path class="drop" d="M200,154 V162 H540 V154"/>')
-    b.append(text(370, 176, 'both phases together: 119K GPU hours', 't-tick t-strong', 'middle'))
+    b.append(f'<path class="drop" d="M195,154 V162 H525 V154"/>')
+    b.append(text(360, 176, 'both phases together: 119K GPU hours', 't-tick t-strong', 'middle'))
     # share of GPU hours
     tot = 2788
     b.append(text(20, 194, 'Share of the 2,788K GPU hours', 't-label'))
@@ -100,7 +100,7 @@ def schedule():
     b.append(poly([(X(t), Y(v)) for t, v in N['lr']], 'l1'))
     b.append(text(L - 50, T - 10, 'learning rate (x 10⁻⁴)', 't-tick'))
     b.append(text(L + pw / 2, T + ph + 38, 'tokens seen', 't-tick', 'middle'))
-    b.append(text(X(5), Y(2.2e-4) - 8, 'constant 2.2 x 10⁻⁴', 't-tick', 'middle'))
+    b.append(text(X(5), Y(2.2e-4) - 8, 'constant 2.2 x 10⁻⁴ (after 2,000 warm-up steps)', 't-tick', 'middle'))
     b.append(text(X(12.2), Y(1.4e-4), 'cosine', 't-tick', 'start'))
     b.append(text(X(14.8) - 30, Y(0.05e-4) - 14, '0.22, then 0.073', 't-tick', 'end'))
     # batch panel
@@ -142,7 +142,7 @@ def node():
     b.append(text(650, 196, '255 nodes', 't-tick', 'middle'))
     b.append(arrow(582, 235, 600, 210))
     b.append(text(20, 300, 'NVLink in the node: 400 GB/s per GPU on the H800 (900 GB/s on the H100); about 160 GB/s usable one way.', 't-tick'))
-    b.append(text(20, 320, 'InfiniBand out of the node: one 400 Gb/s NIC per GPU, about 50 GB/s.  Sources: ISCA paper p.7, V3 report p.13.', 't-tick'))
+    b.append(text(20, 320, 'InfiniBand: one 400 Gb/s NIC per GPU, 50 GB/s on paper, about 40 in use. Source: ISCA paper p.7.', 't-tick'))
     return svg(W, H, 'An H800 node: eight GPUs joined by NVSwitch, and eight InfiniBand cards, one per GPU, that link the node to the rest of the cluster.', b)
 
 
@@ -150,11 +150,11 @@ def node():
 def parallel():
     W, H = 720, 400
     b = [text(20, 24, 'How 2,048 GPUs share one model', 't-title')]
-    b.append(text(20, 52, '16-way pipeline: the 61 layers are cut into 16 stages, in order', 't-label'))
+    b.append(text(20, 52, '16-way pipeline: 61 layers in 16 stages', 't-label'))
     for i in range(16):
         x = 20 + i * 42
         b += tok(x, 62, 38, f'S{i}', 'box-on' if i == 5 else 'box-1', 30, 't-tick')
-    b.append(text(20, 112, 'each stage: about 4 layers, run by 128 GPUs = 16 nodes', 't-tick'))
+    b.append(text(700, 52, 'each stage: about 4 layers, 128 GPUs', 't-tick', 'end'))
     b.append(f'<path class="drop" d="M{20 + 5 * 42},{94} L{20},{132} M{20 + 5 * 42 + 38},{94} L{700},{132}"/>')
     b.append(box(20, 132, 680, 200, 'plane', 12))
     for g in range(2):
@@ -167,7 +167,7 @@ def parallel():
             b.append(text(nx + 35, ny + 14, f'node {g * 8 + n + 1}', 't-muted', 'middle'))
             for k in range(8):
                 b.append(box(nx + 5 + (k % 4) * 15.5, ny + 22 + (k // 4) * 16, 13, 13, 'box-1', 2))
-    b.append(text(20, 352, 'Inside a group, the 256 routed experts of each layer are split 4 per GPU (64 x 4 = 256).', 't-tick'))
+    b.append(text(20, 352, 'Inside a group, the 256 routed experts of each MoE layer are split 4 per GPU (64 x 4 = 256).', 't-tick'))
     b.append(text(20, 372, 'The two groups hold the same experts and see different data; attention weights sit on all 128 GPUs.', 't-tick'))
     b.append(text(20, 392, 'Data parallelism with ZeRO-1 splits the optimizer state over the copies. (Stage layout: our reading.)', 't-muted'))
     return svg(W, H, 'The 2,048 GPUs as 16 pipeline stages; one stage of 128 GPUs is shown as two expert-parallel groups of 8 nodes and 64 GPUs each.', b)
@@ -240,7 +240,7 @@ def dualdir():
         b.append(arrow(150 + d * 120 + 104, 119, 150 + (d + 1) * 120, 119))
         b.append(arrow(150 + (d + 1) * 120, 161, 150 + d * 120 + 104, 161))
     b.append(text(20, 222, 'Blue: the model run left to right. Orange: a second copy run right to left.', 't-tick'))
-    b.append(text(20, 242, 'Each GPU holds two stages (2 x parameters), but always has work from one side or the other.', 't-tick'))
+    b.append(text(20, 242, 'Each GPU holds two stages (2 x parameters), but rarely runs out of work.', 't-tick'))
     b.append(text(20, 264, 'GPU 0 holds the first and the last stage, so embedding and output head can live together.', 't-muted'))
     return svg(W, H, 'A sketch of the two directions of DualPipe on four GPUs: GPU 0 holds stage 0 of one copy and stage 3 of the other.', b)
 
@@ -383,9 +383,9 @@ def accum():
         b.append(text(20, y + 16, lab, 't-tick t-strong'))
         w = max(3, 260 * a[k]['max'] / vmax)
         b.append(f'<g class="mark"><title>{esc(lab)}: max {a[k]["max"]:.4%}</title><rect class="{cls}" x="220" y="{y}" width="{w:.1f}" height="22" rx="3"/></g>')
-        b.append(text(220 + w + 8, y + 16, f'worst {a[k]["max"]:.3%}   mean {a[k]["mean"]:.4%}', 't-val'))
+        b.append(text(220 + w + 8, y + 16, f'worst {a[k]["max"]:.4%}   mean {a[k]["mean"]:.4%}', 't-val'))
     b.append(text(20, 176, 'Error = |result - exact sum| / (sum of |terms|), over 4,096 dot products. A model of the idea,', 't-tick'))
-    b.append(text(20, 196, 'not the H800 circuit: the V3 report measured "nearly 2%" worst-case on the real Tensor Cores.', 't-tick'))
+    b.append(text(20, 196, 'not the H800 circuit. The V3 report does not say how its "nearly 2%" is measured.', 't-tick'))
     return svg(W, H, f'Simulated accumulation error: {a[keys[0]]["max"]:.2%} worst case when all 4,096 products go through the narrow accumulator, '
                f'{a[keys[1]]["max"]:.4%} when the partial sum moves to FP32 every 128 products.', b)
 
@@ -402,13 +402,13 @@ def cost():
     b.append(text(185, 258, '= 2,788K GPU hours', 't-strong t-tick', 'middle'))
     b.append(box(370, 44, 330, 230, 'box-ghost', 12))
     b.append(text(535, 68, 'Not counted', 't-note', 'middle'))
-    for i, s in enumerate(['research and ablation runs (stated)', 'buying the GPUs and the buildings',
-                           'power, network, storage, staff', 'collecting and cleaning the data',
+    for i, s in enumerate(['research and ablation runs (stated)', 'collecting and cleaning the data',
+                           'the salaries of the researchers', 'what DeepSeek paid for its GPUs',
                            'the internal R1 model that made', "V3's reasoning training data",
                            'failed or restarted runs, if any']):
         b.append(text(386, 98 + i * 24, s, 't-tick'))
-    b.append(text(20, 294, 'Left: what the paper states. Right: the paper names the first item; the rest follow from what a rental-price total is.', 't-muted'))
-    return svg(W, H, 'The training cost counts only GPU hours of the final run at a rental price; research, hardware, staff and data work are outside it.', b)
+    b.append(text(20, 294, 'Left: what the paper states. Right: the paper names the first item; the rest are our reading.', 't-muted'))
+    return svg(W, H, 'The training cost counts only GPU hours of the final run at a rental price; research, hardware, staff and data work are not in it.', b)
 
 
 for k, f in [('timeline', timeline), ('fim', fim), ('schedule', schedule), ('node', node), ('parallel', parallel),

@@ -1,6 +1,7 @@
 # The DeepSeek-R1 demo (/papers/deepseek-r1/demo): how its files are made
 
-The page is `src/demos/deepseek-r1/` (React, six tabs). Every number it shows comes from the paper
+The page is `src/demos/deepseek-r1/` (React, seven tabs; the first, "The idea", is for a reader who has not read the paper and
+shows one round of GRPO as a three.js scene, `src/three/r1/roundScene.ts`, drawn from the real groups of `grpo.json`). Every number it shows comes from the paper
 (`../paper_v1.txt`, the text of arXiv 2501.12948v1) or from a saved result of the series (`../results/`), through the
 files in `public/demos/deepseek-r1/` that the scripts here make. The reward rules and the GRPO maths run in the
 reader's browser: `src/demos/deepseek-r1/r1Math.ts` is a port of `../minir1/template.py`, `rewards.py` and `grpo.py`.

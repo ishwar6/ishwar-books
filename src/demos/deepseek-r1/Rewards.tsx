@@ -1,10 +1,10 @@
-/* Tab 2: the template of Table 1 and the two rule-based rewards of §2.2.2, live. The rules are our Python package
+/* Tab 3: the template of Table 1 and the two rule-based rewards of §2.2.2, live. The rules are our Python package
    (minir1/template.py and rewards.py) ported to r1Math.ts; check_browser.mjs compares them with Python on 155 cases.
    The real answers come from public/demos/deepseek-r1/rewards.json (export_run.py, from the Part 8 samples). */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fig, Tip } from '../../components/DemoTip'
-import { useData, Busy, Err, AnswerText, Lead, ReadMore, Step } from './ui'
+import { useData, Busy, Err, AnswerText, Lead, Plain, ReadMore, Step } from './ui'
 import type { Preset } from './data'
 import { TEMPLATE, PREFILL, makePrompt, extractAnswer, toNumber, fractionFromString, qEq, qStr, formatCheck, pyStrip, type Trace } from './r1Math'
 import { P3, P8 } from './links'
@@ -50,6 +50,11 @@ export default function Rewards() {
   const qText = prompt.slice(qStart, prompt.length - PREFILL.length - '. Assistant:'.length)
   return (
     <div className="r1-demo-rewards">
+      <Plain tryIt={<>press <b>Earn 2 with no thinking</b> in step B. The answer gets full marks with no reasoning in it, which shows how little the rules look at.</>}>
+        The score comes from two checks that a short program can do, like a teacher who marks with an answer key and one
+        layout rule. Check one: is the final number right? Check two: is the work written in the two required sections,
+        first the thinking and then the answer? Each check gives 0 or 1. Nothing judges how good the thinking is.
+      </Plain>
       <Lead>
         R1-Zero had no neural network to judge its answers. Two rules written in code gave the reward. Pick a real answer
         from our run, or write your own, and see why each rule says 0 or 1.
@@ -123,7 +128,7 @@ export default function Rewards() {
         <p>
           Try <b>Earn 2 with no thinking</b>. Both rules pass, though there is no reasoning at all. The rules check the shape and
           the final number, nothing else. A model can learn that shortcut: our base-model run did, and its accuracy fell while
-          its format reward rose (Tab 4). This kind of {T.hack} is why the paper kept the rules simple and checkable, and
+          its format reward rose (Tab 5). This kind of {T.hack} is why the paper kept the rules simple and checkable, and
           why the answer must be checked against a known result.
         </p>
       </Step>

@@ -25,7 +25,7 @@ events = [('Feb 2025', 'Open Source Week', 'kernel libraries'),
           ('Mar 2025', 'Day 6 write-up', 'V3/R1 serving'),
           ('Apr 2025', 'Path to Open-Sourcing', 'no full engine'),
           ('Sep 2026', 'V4.1-Flash', 'new kernels'),
-          ('Oct 2026', 'DeepInfer', 'the engine itself')]
+          ('20 Oct 2026', 'DeepInfer', 'the engine itself')]
 b = [text(20, 26, 'From "we will upstream pieces" to "here is the engine"', 't-title')]
 y0 = 84
 b.append(f'<line class="axis" x1="40" y1="{y0}" x2="{W - 40}" y2="{y0}"/>')
@@ -73,8 +73,9 @@ for i, (name, v) in enumerate(rows):
     b.append(text(330, y + 16, name[:52], 't-tick', 'end'))
     b.append(f'<g class="mark"><title>{esc(name)}: {v:,} lines</title><rect class="{cls}" x="340" y="{y}" width="{max(2, v / mx * 330):.1f}" height="20" rx="4"/></g>')
     b.append(text(340 + v / mx * 330 + 8, y + 15, f'{v:,}', 't-val'))
-b.append(text(20, 44 + len(rows) * 30 + 16, 'Python 89.7%, C++ 9.7%. Blue: TileLang kernels. Orange: the C++ engine core.', 't-muted'))
-FIGS['repo'] = svg(W, 44 + len(rows) * 30 + 30, 'Bar chart of DeepInfer lines of code per component; TileLang kernels are the largest part at about 21,000 lines.', b)
+pct = {k: 100 * v / ST['total_lines'] for k, v in ST['by_language'].items()}
+b.append(text(20, 44 + len(rows) * 30 + 16, f'Python {pct["Python"]:.1f}%, C++ {pct["C++"]:.1f}%. Blue: TileLang kernels. Orange: C++.', 't-muted'))
+FIGS['repo'] = svg(W, 44 + len(rows) * 30 + 30, 'Bar chart of DeepInfer lines of code per component; TileLang kernels are the largest part at about 24,000 lines.', b)
 
 # 4. one request through the engine ---------------------------------------------------------------------------
 steps = [('LLM.generate()', 'entrypoints/llm.py', 'box-1'),
@@ -133,10 +134,10 @@ b.append(text(20, 52, 'Without overlap', 't-title'))
 b += lane(62, 'CPU', [(0, 60, 'box-2', 'sched N'), (200, 60, 'box-2', 'post N'), (260, 60, 'box-2', 'sched N+1'), (460, 60, 'box-2', 'post N+1')])
 b += lane(98, 'GPU', [(60, 140, 'box-1', 'forward + sample N'), (320, 140, 'box-1', 'forward + sample N+1')])
 b.append(text(120 + 200 + 60, 146, 'GPU idle here', 't-muted', 'middle'))
-b.append(text(20, 178, 'With overlap (DeepInfer default for decode)', 't-title'))
-b += lane(188, 'CPU', [(0, 60, 'box-2', 'sched N'), (80, 60, 'box-2', 'sched N+1'), (140, 60, 'box-2', 'post N-1'), (220, 60, 'box-2', 'sched N+2'), (280, 60, 'box-2', 'post N')])
+b.append(text(20, 178, 'With overlap (the default of an engine that decodes)', 't-title'))
+b += lane(188, 'CPU', [(0, 60, 'box-2', 'sched N'), (64, 60, 'box-2', 'post N-1'), (124, 66, 'box-2', 'sched N+1'), (204, 60, 'box-2', 'post N'), (264, 66, 'box-2', 'sched N+2')])
 b += lane(224, 'GPU', [(60, 140, 'box-1', 'forward + sample N'), (200, 140, 'box-1', 'forward + sample N+1'), (340, 140, 'box-1', 'N+2')])
-b.append(text(20, 280, 'The CPU prepares step N+1 and finishes step N-1 while the GPU runs step N.', 't-muted'))
+b.append(text(20, 280, 'While the GPU runs step N, the CPU finishes step N-1 and then prepares step N+1.', 't-muted'))
 FIGS['zos'] = svg(W, 292, 'Two timelines: without overlap the GPU waits while the CPU schedules and post-processes; with overlap the CPU work for neighbouring steps runs while the GPU computes.', b)
 
 # 7. one 128-token block and one state slot ---------------------------------------------------------------------
@@ -161,7 +162,7 @@ sw = KV['swa_layers'] * KV['swa_tokens'] * 528
 tot2 = KV['state_bytes']
 store = KV['state_to_disk']
 segs = [(store, 's2', f'20 encoder SWA rings: {store / 2**20:.2f} MiB (saved to the store)'),
-        (sw - store, 's3', '23 decoder + draft rings (rebuilt, never saved)'),
+        (sw - store, 's3', '23 decoder + draft rings (rebuilt)'),
         (KV['comp_state'], 's1', '')]
 x = 30
 for v, cls, lab in segs:
@@ -170,9 +171,9 @@ for v, cls, lab in segs:
     if lab:
         b.append(text(x + w / 2, y2 + 37, lab, 't-tick', 'middle'))
     x += w
-b.append(text(30, y2 + 72, f'{tot2:,} bytes = {tot2 / 2**20:.2f} MiB per sequence: 43 sliding-window rings of 134 tokens x 528 B,', 't-note'))
+b.append(text(30, y2 + 72, f'{tot2:,} bytes = {tot2 / 2**20:.2f} MiB per sequence: {KV["swa_layers"]} sliding-window rings of {KV["swa_tokens"]} tokens x 528 B,', 't-note'))
 b.append(text(30, y2 + 90, 'plus a thin blue sliver of FP32 compression state.', 't-note'))
-FIGS['kvblock'] = svg(W, 300, 'Two stacked bars: a 128-token paged block of 113,920 bytes split among four owner layers, and a per-sequence state slot of about 3 MiB made of sliding-window rings.', b)
+FIGS['kvblock'] = svg(W, 300, 'Two stacked bars: a 128-token paged block of 113,920 bytes split among four owner layers, and a per-sequence state slot of about 3.3 MiB made of sliding-window rings.', b)
 
 # 8. bytes per token, two ways ---------------------------------------------------------------------------------
 rows = [('every layer keeps its own FP8 entry (40 x 528 B)', KV['naive_bytes_per_token'], 's3'),

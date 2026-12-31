@@ -84,7 +84,7 @@ function MatrixMultiply({ playing, setPlaying }: Shared) {
         <p className="lab-count"><strong>{now.step}</strong> of {TOTAL[now.mode]} steps{now.done && <em>Done</em>}</p>
         <div className="lab-bar" aria-hidden="true"><i style={{ transform: `scaleX(${now.step / TOTAL[now.mode]})` }} /></div></>}
         <p className="lab-note">The work is the same both ways. The cells of one slice do not wait for each other, so many workers can share it.</p>
-        <div className="lab-actions"><Link className="btn primary" to="/books/gpu-programming">Open the GPU book</Link></div>
+        <div className="lab-actions"><Link className="btn primary" to="/writings/llm-inference-1-prefill-and-decode#the-same-weights-for-one-token-or-for-four">See it inside a language model</Link></div>
       </div>
     </>
   )

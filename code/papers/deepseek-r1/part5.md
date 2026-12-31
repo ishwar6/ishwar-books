@@ -75,9 +75,9 @@ The later long version of the paper (arXiv v2, January 2026, the text behind the
 
 The paper says R1 avoids "the early unstable cold start phase of RL training from the base model". To see why that phase is unstable, recall how GRPO learns ([Part 2](part-2-grpo.md)). For each question it samples a group of answers and scores them. Each answer's advantage is its reward minus the group mean, divided by the group's standard deviation.
 
-Now think of a base model at step 0. It was trained to continue web text, not to answer in a format. Most of its answers to a hard question are wrong, or they never close the `</think>` tag. If all eight answers in a group get reward 0, then every answer equals the mean. Every advantage is 0, and the group teaches nothing. The model learns only from the rare groups where at least one answer is right.
+Now think of a base model at step 0. It was trained to continue web text, not to answer in a format. Most of its answers to a hard question are wrong, or they never close the `</think>` tag. If every answer in a group gets reward 0, then every answer equals the mean. Every advantage is 0, and the group teaches nothing. The model learns only from the rare groups where at least one answer is right.
 
-So the first part of training is slow and noisy. The few useful signals come from lucky answers, and the model's style drifts in whatever direction those lucky answers point. R1-Zero lived through this phase, and its odd style (mixed languages, no summary) is partly a memory of it.
+So the first part of training is slow and noisy. The few useful signals come from lucky answers, and the model's style drifts in whatever direction those lucky answers point. R1-Zero lived through this phase. Its odd style (mixed languages, no summary) may be partly a memory of it. That is our reading, not a claim of the paper.
 
 The name comes from engines. A cold engine is hard to start, so old diesel engines have a glow plug that heats the chamber first. A gas heater has a pilot light: a small flame that is always on, so the main burner lights at once. The cold-start data is R1's pilot light. A few thousand good examples make sure that, from the first RL step, some answers in each group are already readable and right.
 
@@ -205,6 +205,8 @@ So the summary is the part meant for people, and also the part that stays in the
 >
 > One caution. In v1, R1-Zero's AIME pass@1 is 71.0 (Table 2). In this long-version table it is 77.9. The two versions report different R1-Zero numbers; compare numbers only inside one version.
 
+{{FIG:sk5_bars|In short: two rows of the long version's Table 3, drawn to scale. On AIME 2024 the five models score 77.9 (R1-Zero), 59.0 (Dev-1), 74.0 (Dev-2), 78.1 (Dev-3) and 79.8 (R1). On IF-Eval they score 46.6, 71.7, 72.0, 78.1 and 83.3. Dev-1 follows instructions better than R1-Zero but reasons less, and the later stages win the reasoning back.}}
+
 ## Stage 2: Reasoning-oriented RL {§2.3.2}
 
 {{FIG:p5_pipeline_2|Stage 2 runs the R1-Zero recipe on the cold-started model, with one new reward for language consistency.}}
@@ -326,6 +328,8 @@ both methods agree on all 4 strings: True
 
 Case D is the interesting one. The thinking is perfect English and fully correct, but the question was in Chinese, so the reward is 0. The reward is not "prefer English". It is "answer in the language you were asked in". The paper's later limitations section notes that R1 is tuned for Chinese and English only. A question in a third language can still get English thinking.
 
+{{FIG:sk5_line|In short: the four cases on a line from 0 to 1. English thinking for a Chinese question gets 0.000, the drift into Chinese 0.545, Chinese with two English terms 0.857, and English for an English question 1.000. The reward pays for the language of the question, not for English.}}
+
 ### Summing the two rewards
 
 > [!PAPER] · §2.3.2 · page 10
@@ -358,6 +362,8 @@ final reward of §2.3.2 for a group of 4 answers to the English question (accura
   accuracy alone gives advantages +0.866, +0.866, -0.866, -0.866 : the two right answers look the same
   (advantages from group_advantages() of r1_part2_grpo.py: std over G - 1, eps 1e-4)
 ```
+
+The fourth answer mixes more than case B: only 0.375 of its thinking words are English. Check the first advantage by hand. The four rewards are 2, 1.545, 1 and 0.375, with mean 1.230 and standard deviation 0.702. So the first advantage is $$(2 - 1.230)/0.702 = +1.097$$.
 
 The advantages come from the same `group_advantages()` function as in [Part 2](part-2-grpo.md), so the standard deviation divides by $$G - 1$$. That is why accuracy alone gives $$\pm 0.866$$ here and not $$\pm 1$$.
 
@@ -431,7 +437,7 @@ Meta used this for Llama 2 in 2023, and DeepSeek's own maths work used it too.
 
 ### Our rejection sampling run
 
-We ran the whole stage-3 recipe at toy size on the released DeepSeek-R1-Distill-Qwen-1.5B. It is the smallest model that R1's own 800k samples trained (Part 6), so its answers have R1's shape. We took 10 problems: 5 from the GSM8K test set and 5 from MATH-500, one of each difficulty level, picked with a fixed seed. For each problem we sampled 8 answers with the model card's advice: temperature 0.6 and top-p 0.95. The prompt ends with the line "Please reason step by step, and put your final answer within \boxed{}." Each answer could use at most 2,048 new tokens. The run used a Mac with an Apple GPU (MPS).
+We ran the whole stage-3 recipe at toy size on the released DeepSeek-R1-Distill-Qwen-1.5B. It is the smallest model that R1's own 800k samples trained (Part 6), so its answers have R1's shape. We took 10 problems: 5 from the GSM8K test set and 5 from MATH-500, one of each difficulty level, picked with a fixed seed. For each problem we sampled 8 answers with the settings of the paper's own tests: temperature 0.6 and top-p 0.95. The prompt ends with the line "Please reason step by step, and put your final answer within \boxed{}." Each answer could use at most 2,048 new tokens. The run used a Mac with an Apple GPU (MPS).
 
 ```python
 with torch.no_grad():
@@ -631,7 +637,7 @@ A teacher analogy helps. Dev-2 is a brilliant but odd student who has only done 
 
 A preference reward model is a language model with one extra output: a single number, the score of an answer. It is trained on pairs. People (or a strong model) see two answers to one prompt and pick the better one.
 
-The classic training rule is the Bradley-Terry model from 1952. The chance that answer A beats answer B is $$\sigma(r_A - r_B)$$. Here $$\sigma$$ is the sigmoid, and $$r_A, r_B$$ are the two scores. The [Background page](background-the-road-to-r1.md) shows where this came from in RLHF.
+The classic training rule is the Bradley-Terry model from 1952. The chance that answer A beats answer B is $$\sigma(r_A - r_B)$$. Here $$\sigma$$ is the sigmoid, $$\sigma(z) = 1/(1 + e^{-z})$$, and $$r_A, r_B$$ are the two scores. A tiny example: if A scores 2 and B scores 1, the gap is 1 and $$\sigma(1) = 0.73$$. So A should win about 73 times in 100. The [Background page](background-the-road-to-r1.md) shows where this came from in RLHF.
 
 > [!DEFINITION] Preference reward model
 > A model that reads a prompt and an answer and outputs one number. It is trained so that preferred answers get higher numbers than rejected ones. The Bradley-Terry rule is $$P(A \succ B) = \sigma(r_A - r_B)$$. A score gap of 0 means a coin flip; a large gap means near certainty.
@@ -650,6 +656,8 @@ The classic training rule is the Bradley-Terry model from 1952. The chance that 
 > The harmlessness judge reads everything. Harmful content in the thinking is still harmful, because a user can see the thinking. A dangerous plan does not become safe because the summary refuses. So safety checks the whole text.
 >
 > This matches the chat template we read in stage 1. The summary is the part for people, the part kept in the chat history, and the part the helpfulness judge scores. The thinking is the model's workspace, checked only for safety.
+
+{{FIG:sk5_zoom|In short: one answer is a long thinking part and a short summary. The harmlessness judge reads all of it. The helpfulness judge reads only the summary, so it never scores the style of the thinking.}}
 
 The long version tells how these reward models were built. The details below are from that version.
 

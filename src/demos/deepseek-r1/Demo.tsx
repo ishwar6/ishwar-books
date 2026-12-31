@@ -1,4 +1,5 @@
-/* The DeepSeek-R1 demo (/papers/deepseek-r1/demo): six tabs, in the order of the story.
+/* The DeepSeek-R1 demo (/papers/deepseek-r1/demo): seven tabs, in the order of the story.
+   0. The idea, for a reader who has not read the paper: one round of practice as a 3D scene (Idea.tsx).
    1. The pipeline: R1-Zero, the four stages of R1 and distillation, with the paper's numbers (Pipeline.tsx).
    2. The two reward rules, live: our minir1 rules ported to TypeScript (Rewards.tsx).
    3. One GRPO step by hand: a real group, a real update made in Python, Eq. 1 to 3 live (Grpo.tsx).
@@ -15,6 +16,7 @@ import { BG, P1 } from './links'
 import * as R1 from './r1Math'
 import './deepseek-r1-demo.css'
 
+const Idea = lazy(() => import('./Idea'))
 const Pipeline = lazy(() => import('./Pipeline'))
 const Rewards = lazy(() => import('./Rewards'))
 const Grpo = lazy(() => import('./Grpo'))
@@ -39,19 +41,21 @@ export default function Demo() {
   return (
     <div className="r1-demo">
       <p className="r1-demo-intro">
-        DeepSeek-R1 learned to reason from a <Tip tip={<>A number that says how good an answer was. Training makes answers with a high reward more likely.</>}>reward</Tip>,
-        not from worked examples. A model writes several answers to a question, two simple rules score them, and the better
-        answers become more likely. Here you can follow that story with real numbers: the whole pipeline, the rules, one
-        update by hand, our own training run, longer thinking, and the results. The <Link to={P1}>big idea</Link> is
-        in Part 1; new to reinforcement learning? Start with <Link to={BG}>the Background page</Link>.
+        DeepSeek-R1 is an AI model that writes out its thinking before it answers. Nobody showed it how to think. It
+        practised on questions, and a simple score, called a <Tip tip={<>A number that says how good an answer was. Training makes answers with a high reward more likely.</>}>reward</Tip>,
+        told it which of its answers were good. You do not need to have read the paper: the first tab shows the whole
+        idea in one picture, and each tab after it opens with a short box in plain words. Every number here is real,
+        from the paper or from our own small training run. To read more, the <Link to={P1}>big idea</Link> is
+        in Part 1 and <Link to={BG}>the Background page</Link> starts from zero.
       </p>
-      <DemoTabs id="r1" label="Six steps through DeepSeek-R1" tabs={[
-        { id: 'pipeline', label: 'The pipeline', content: <Part id="r1-pipeline" n="1" title="From a base model to R1, and to small models"><Pipeline /></Part> },
-        { id: 'rewards', label: 'The reward rules', content: <Part id="r1-rewards" n="2" title="Two rules decide the reward"><Rewards /></Part> },
-        { id: 'grpo', label: 'One GRPO step', content: <Part id="r1-grpo" n="3" title="One GRPO step by hand"><Grpo /></Part> },
-        { id: 'run', label: 'A real training run', content: <Part id="r1-run" n="4" title="A real training run, replayed"><Run /></Part> },
-        { id: 'think', label: 'Thinking longer', content: <Part id="r1-think" n="5" title="Thinking longer, and the word Wait"><Think /></Part> },
-        { id: 'results', label: 'Distillation and results', content: <Part id="r1-results" n="6" title="Distillation and the results"><Results /></Part> },
+      <DemoTabs id="r1" label="Seven steps through DeepSeek-R1" tabs={[
+        { id: 'idea', label: 'The idea', content: <Part id="r1-idea" n="1" title="The whole idea in one picture"><Idea /></Part> },
+        { id: 'pipeline', label: 'The pipeline', content: <Part id="r1-pipeline" n="2" title="From a base model to R1, and to small models"><Pipeline /></Part> },
+        { id: 'rewards', label: 'The reward rules', content: <Part id="r1-rewards" n="3" title="Two rules decide the reward"><Rewards /></Part> },
+        { id: 'grpo', label: 'One GRPO step', content: <Part id="r1-grpo" n="4" title="One GRPO step by hand"><Grpo /></Part> },
+        { id: 'run', label: 'A real training run', content: <Part id="r1-run" n="5" title="A real training run, replayed"><Run /></Part> },
+        { id: 'think', label: 'Thinking longer', content: <Part id="r1-think" n="6" title="Thinking longer, and the word Wait"><Think /></Part> },
+        { id: 'results', label: 'Distillation and results', content: <Part id="r1-results" n="7" title="Distillation and the results"><Results /></Part> },
       ]} />
     </div>
   )
