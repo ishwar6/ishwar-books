@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { formatDate, seriesOf, writings } from '../lib/content'
 import { useTitle } from '../lib/hooks'
+import { isInference } from '../lib/inference'
 import Article from '../components/Article'
 import { Chevron } from '../components/icons'
 import NotFound from './NotFound'
@@ -16,7 +17,8 @@ export default function Post() {
   const prev = idx > 0 ? parts[idx - 1] : undefined
   const seriesBox = parts.length > 1 && (
     <nav className="series-box" aria-label="Series">
-      <div className="series-name"><span>Series</span>{meta.series}</div>
+      <details open={window.matchMedia('(min-width: 641px)').matches}>
+      <summary className="series-name"><span>Part {idx + 1} of {parts.length}</span>{meta.series}</summary>
       <ol>
         {parts.map((p) => (
           <li key={p.slug} className={p.slug === meta.slug ? 'current' : ''}>
@@ -24,6 +26,8 @@ export default function Post() {
           </li>
         ))}
       </ol>
+      {isInference(meta.series) && <p className="series-all"><Link to="/inference">The whole path, with what to read beside it</Link></p>}
+      </details>
     </nav>
   )
   return (
@@ -33,7 +37,7 @@ export default function Post() {
         <header className="article-head">
           <nav className="breadcrumbs">
             <Link to="/">Home</Link><span className="sep"><Chevron /></span>
-            <Link to="/writings">Writings</Link>
+            {isInference(meta.series) ? <Link to="/inference">Inference</Link> : <Link to="/writings">Writings</Link>}
           </nav>
           <h1>{meta.title}</h1>
           {meta.description && <p className="lede">{meta.description}</p>}

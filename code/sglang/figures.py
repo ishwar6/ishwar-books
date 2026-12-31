@@ -176,7 +176,7 @@ for t in [0, 25, 50, 75, 100]:
     b += line(X0, yt(t), X1, yt(t), 'grid') + text(X0 - 10, yt(t) + 4, f'{t}', 't-tick', 'end')
 for h in [0, 0.25, 0.5, 0.75, 1]:
     b += text(xh(h), Y0 + 20, f'{h:.0%}', 't-tick')
-b += text((X0 + X1) / 2, Y0 + 42, 'probability h that the 2,048-token handbook is still cached', 't-tick')
+b += text((X0 + X1) / 2, Y0 + 42, 'probability p that the 2,048-token handbook is still cached', 't-tick')
 b += text(16, 18, 'expected prefill, ms', 't-tick', 'start')
 b += f'<polyline class="l1" points="{xh(0):.1f},{yt(cold):.1f} {xh(1):.1f},{yt(warm):.1f}"/>'
 for h in [0, 0.5, 0.9, 1]:

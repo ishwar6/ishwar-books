@@ -8,11 +8,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'code', 'papers', 'bert'))
 from assemble import ste_report, EM_DASH, BANNED
+sys.path.insert(0, os.path.join(ROOT, 'code', 'inference'))
+from series import add
 
 F = json.load(open(os.path.join(HERE, 'results', 'p2_figs.json')))
 F.update(json.load(open(os.path.join(HERE, 'results', 'p2_kept.json'))))
 s = open(os.path.join(HERE, 'p2_source.md')).read()
 problems = ste_report(s, 2)
+s = add(s, 2)
 s = re.sub(r'\{\{(?:FIG|KEEP):(\w+)\|([^}]*)\}\}',
            lambda m: f'<figure class="fig">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>', s)
 s = s.replace('{{STDOUT}}', open(os.path.join(HERE, 'results', 'p2_kv_numbers_stdout.txt')).read().rstrip())

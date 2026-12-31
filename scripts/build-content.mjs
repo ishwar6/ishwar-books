@@ -27,6 +27,7 @@ import rehypeStringify from 'rehype-stringify'
 import { visit, SKIP } from 'unist-util-visit'
 import { toString } from 'hast-util-to-string'
 import { contentDates, latestDate } from './lib/content-dates.mjs'
+import { topicPositions } from './topic-positions.mjs'
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const CONTENT = path.join(ROOT, 'content')
@@ -312,6 +313,36 @@ function rehypeMermaid() {
     })
 }
 
+/** Pixel size of a PNG or JPEG on disk, or null. */
+const sizes = new Map()
+function imageSize(file) {
+  if (!sizes.has(file)) sizes.set(file, readSize(file))
+  return sizes.get(file)
+}
+function readSize(file) {
+  let b
+  try { b = fs.readFileSync(file) } catch { return null }
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)]
+  if (b.length < 4 || b.readUInt16BE(0) !== 0xffd8) return null
+  let turned = false
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff;) {
+    const kind = b[i + 1], len = b.readUInt16BE(i + 2)
+    if (kind === 0xe1) turned = true                          // EXIF may rotate the picture: its stored size cannot be trusted
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) return turned ? null : [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]
+    i += 2 + len
+  }
+  return null
+}
+/** Gives an image its width and height, so the page keeps the space free while the image loads and nothing jumps. */
+function reserveSpace(node, file) {
+  const size = imageSize(file), p = node.properties
+  if (!size || p.height != null || p.style) return
+  const w = p.width == null ? size[0] : Number(p.width)
+  if (!w) return                                              // a width in % is left alone
+  p.width = w
+  p.height = Math.round((w * size[1]) / size[0])
+}
+
 /** Rewrites relative .md links to routes, copies relative images, opens external links in a new tab. */
 function rehypeLinks({ page }) {
   return (tree) =>
@@ -341,9 +372,12 @@ function rehypeLinks({ page }) {
           const dest = path.join(OUT_PUBLIC, 'files', rel)
           fs.mkdirSync(path.dirname(dest), { recursive: true })
           fs.copyFileSync(src, dest)
+          reserveSpace(node, src)
           node.properties.src = BASE + '_content/files/' + rel.split(path.sep).map(encodeURIComponent).join('/')
         }
         node.properties.loading = 'lazy'
+      } else if (node.tagName === 'img' && typeof node.properties.src === 'string' && node.properties.src.startsWith(BASE)) {
+        reserveSpace(node, path.join(ROOT, 'public', decodeURI(node.properties.src.slice(BASE.length))))
       }
     })
 }
@@ -605,5 +639,6 @@ const competitionList = competitions.map((c) => ({
 fs.writeFileSync(path.join(OUT_PUBLIC, 'search.json'), JSON.stringify(search))
 const videos = pages.filter((p) => p.collection === 'videos').map((p) => p.meta)
   .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (a.seriesPart ?? 0) - (b.seriesPart ?? 0))
+fs.writeFileSync(path.join(ROOT, 'src', 'generated', 'topic-positions.json'), JSON.stringify(topicPositions(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'graph.json'), 'utf8')))))
 fs.writeFileSync(OUT_MANIFEST, JSON.stringify({ writings, books: bookList, videos, papers: paperList, competitions: competitionList }, null, 2))
 console.log(`content: rendered ${rendered} pages, ${search.length} search sections (${writings.length} writings, ${bookList.length} books, ${videos.length} videos, ${paperList.length} papers, ${competitionList.length} competitions)`)

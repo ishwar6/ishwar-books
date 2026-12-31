@@ -66,6 +66,8 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > "More parallelizable" is the reason for the speed. A recurrent network must finish word 1 before it can start word 2. Attention has no such order, so a GPU can process all the words of a sentence at the same time. The next section of this page shows why, and our run measures it.
 
+{{FIG:sk1_idea|In short: attention was a bridge between two loops. The Transformer builds both halves from attention.}}
+
 > [!DEFINITION] Parallel computation
 > Work that a computer can do at the same time on many cores, because no piece of the work waits for another piece. A GPU has thousands of small cores. It is fast only when the work can be split in this way. Work in which each step needs the result of the step before it is **sequential**: more cores do not make it faster.
 
@@ -311,6 +313,8 @@ Second, these are single layers with random weights, timed on a laptop while oth
 
 There is a subtle point that the abstract does not say. The Transformer's decoder still writes a translation one token at a time, because each new word depends on the words before it. The parallel speed-up is in **training**. During training, the correct German sentence is known in advance, so the model can predict every position at the same time. This trick is **teacher forcing**.
 
+{{FIG:sk1_train|In short: training knows the full answer, so all words are predicted together. Writing must go word by word.}}
+
 ```text
 == 4. Marian: score a known German sentence in one call, or write it one token per call
 German tokens m = 14
@@ -500,6 +504,8 @@ The brackets $$\lceil \cdot \rceil$$ round up to the next whole number. A worked
 ```
 
 At 200 words apart, a recurrent network needs 200 steps and a ConvS2S-style stack needs 100 layers. The dilated stack needs 8. Self-attention needs 1 at every distance. These are idealised counts for one layout of each model; the real ConvS2S and ByteNet use other widths. [Part 4](part-4-why-self-attention.md) reads the paper's own table of these costs, Table 1.
+
+{{FIG:sk1_reach|In short: how many steps a signal needs between two distant words. The numbers are the last row of the table above.}}
 
 > [!PAPER] · §2
 > [![The self-attention paragraph of the Background section, with relating different positions of a single sequence and compute a representation of the sequence highlighted](/img/papers/transformer/p1-background-2.png)](/img/papers/transformer/p1-background-2.png)

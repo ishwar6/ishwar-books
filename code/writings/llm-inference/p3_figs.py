@@ -364,5 +364,7 @@ kept['chunked'] = kept['chunked'].replace('class="t-val" x="370.66324891522527" 
 assert 'style=' not in kept['chunked']
 F.update(kept)
 
+for old in ('waste_internal', 'chunked', 'engine_loop'):   # the article shows these as sketches (code/inference/p3.mjs)
+    F.pop(old, None)
 json.dump(F, open(os.path.join(RES, 'p3_figs.json'), 'w'), indent=0)
 print(f'{len(F)} figures:', ', '.join(F))

@@ -11,42 +11,24 @@ accent: "#ff8a65"
 
 Llama 3.1 70B stores its weights in 141 GB. A widely used data-centre GPU, the NVIDIA H100, has 80 GB of memory. The model does not fit, and nothing clever inside one GPU changes that.
 
-So we split the model across several GPUs. The moment we do, a new cost appears that the first six parts of this series could ignore: **the GPUs have to talk to each other**, many times for every single token. How often they talk, how much they send, and how fast the wire between them is, decides almost everything about how a model should be spread out.
-
-This part builds the whole picture from the ground up:
-
-1. **Why one GPU is not enough**: the memory arithmetic for an 8B, a 70B, a 405B and a 671B model, and the speed limit on decode.
-2. **The wires**: how fast GPUs can talk inside one server and between servers, and a simple model of what a message costs.
-3. **Tensor parallelism**: split every layer across GPUs. We run a real model this way, in two separate processes that only share numbers through a sum, and check it gives the same answer.
-4. **Collectives**: all-reduce, all-gather and all-to-all, the few ways a group of GPUs exchange data, with the cost formula worked out.
-5. **Pipeline parallelism**: give each GPU a slice of the layers instead.
-6. **Expert parallelism** for mixture-of-experts models, with **real routing decisions** recorded from a 64-expert model.
-7. **Disaggregated prefill and decode**: run the two phases from [Part 1](llm-inference-1-prefill-and-decode.md) on different GPUs, and move the KV cache between them.
-8. **The real systems** that do this today, and the flags you would set.
-9. **How to choose** a layout, with worked examples.
+So we split the model across several GPUs. That brings a cost that the first six parts of this series could ignore. **The GPUs have to talk to each other**, many times for every single token. How should a model be spread out? It depends on how often they talk, how much they send, and how fast the wire between them is.
 
 > [!NOTE] Three kinds of numbers in this article
 > Every number carries its source.
-> **Measured:** run on the machine used throughout this series, an Apple M5 Pro (64 GB), with PyTorch. That includes a real tensor-parallel run of Qwen2.5-0.5B across separate processes on the CPU, timings of matrix shards on the Apple GPU (`mps`), and the expert choices of the real OLMoE-1B-7B model on real text. There is no NVIDIA GPU here, so **no multi-GPU speed was measured**. Its timings are used for shapes and ratios, never as H100 numbers.
-> **Arithmetic and simulation:** model sizes, bytes and times computed from published shapes and NVIDIA's spec-sheet peaks, plus small simulators in plain Python. Real systems are slower than peak; where an input is an assumption (like the fixed cost of one message), it is named and varied.
-> **Reported:** numbers from papers (Megatron-LM, GPipe, the Llama 3 report, DeepSeek-V3, DistServe, Splitwise, Mooncake) and from official documentation, each with its hardware.
-> Engine flags were checked in the vLLM and SGLang documentation on 11 October 2026 (vLLM `187a0eb`, SGLang `f9cee8d`).
+>
+> **Measured:** run on the machine used throughout this series, an Apple M5 Pro (64 GB), with PyTorch. Qwen2.5-0.5B runs tensor-parallel across separate CPU processes, and matrix shards are timed on the Apple GPU (`mps`). The expert choices come from the real OLMoE-1B-7B model on real text. There is no NVIDIA GPU here, so **no multi-GPU speed was measured**. The timings show shapes and ratios, never H100 numbers.
+>
+> **Arithmetic and simulation:** model sizes, bytes and times computed from published shapes and NVIDIA's spec-sheet peaks, plus small simulators in plain Python. Real systems are slower than peak. Where an input is an assumption (like the fixed cost of one message), it is named and varied.
+>
+> **Reported:** numbers from papers (Megatron-LM, GPipe, the Llama 3 report, DeepSeek-V3, DistServe, Splitwise, Mooncake) and from official documentation, each with its hardware. Engine flags were checked in the vLLM and SGLang documentation on 11 October 2026 (vLLM `187a0eb`, SGLang `f9cee8d`).
 
-This part builds on [Part 6](llm-inference-6-serving-in-production.md), which covered serving on one GPU per copy of the model: latency targets, goodput, queueing, capacity planning and routing between copies. Here we look inside a copy that is too big for one GPU.
+[Part 6](llm-inference-6-serving-in-production.md) put one GPU behind every copy of the model, and scaled by adding copies. Here one copy is too big for one GPU, so we look inside it.
 
 ## 1. Why one GPU is not enough
 
 ### Memory: weights plus the KV cache
 
-A GPU must hold two big things while it serves a model:
-
-- the **weights**, read on every forward pass ([Part 1](llm-inference-1-prefill-and-decode.md));
-- the **KV cache**, the saved keys and values of every token of every conversation in flight ([Part 2](llm-inference-2-kv-cache.md)).
-
-> [!DEFINITION] HBM (GPU memory)
-> High Bandwidth Memory: the stacked memory chips packaged right next to a data-centre GPU. An H100 SXM has 80 GB of it, read at up to 3.35 TB/s. Everything the GPU computes on must come from here.
-
-The weight size is the number of parameters times the bytes per parameter. The KV cache size is the formula from Part 2:
+A GPU must hold two big things while it serves a model: the **weights** and the **KV cache** of every conversation in flight. An H100 SXM has 80 GB of memory (HBM) for both, read at up to 3.35 TB/s. The weight size is the number of parameters times the bytes per parameter. The KV cache size is the formula from [Part 2](llm-inference-2-kv-cache.md):
 
 $$
 M = N\,b_w \;+\; \underbrace{2\,L\,H_{\mathrm{KV}}\,d_h\,b_{kv}}_{\text{bytes per token}}\;\times\;S\times C
@@ -59,13 +41,15 @@ where:
 - the 2 counts keys and values, and $$b_{kv}$$ is the bytes per stored number (2 for BF16);
 - $$S$$ is the number of conversations being served at once and $$C$$ the tokens in each one.
 
-**Worked example: Llama 3.1 70B.** The Llama 3 report gives 80 layers, 8 KV heads and a model width of 8,192 (64 heads of 128). Counting every matrix gives $$N = 70.6$$ billion, so the weights take $$70.6\times10^9\times 2 = 141$$ GB. One token of KV cache is $$2\times80\times8\times128\times2 = 327{,}680$$ bytes, 320 KiB. Serve 32 conversations of 8,192 tokens and the cache is $$320\ \text{KiB}\times32\times8192 = 80$$ GiB. Together that is 227 GB. With about 90% of each 80 GB GPU usable (the rest goes to the CUDA runtime, activations and fragmentation), that needs **four** H100s.
+**Worked example: Llama 3.1 70B.** The Llama 3 report gives 80 layers, 8 KV heads and a model width of 8,192 (64 heads of 128). Counting every matrix gives $$N = 70.6$$ billion, so the weights take $$70.6\times10^9\times 2 = 141$$ GB. One token of KV cache is $$2\times80\times8\times128\times2 = 327{,}680$$ bytes, 320 KiB.
+
+Serve 32 conversations of 8,192 tokens and the cache is $$320\ \text{KiB}\times32\times8192 = 80$$ GiB. Together that is 227 GB. About 90% of each 80 GB GPU is usable, because the CUDA runtime, activations and fragmentation take the rest. So this needs **four** H100s.
 
 The same arithmetic for the other models:
 
 {{FIG:fit|Weights (BF16, or FP8 for DeepSeek-V3) plus the KV cache for 32 conversations of 8,192 tokens each. Arithmetic from the published model shapes; 90% of each 80 GB GPU counted as usable.}}
 
-[![Terminal output of memory_math.py: Llama 3.1 8B 8.0B parameters, 16 GB weights, 128 KiB per token, 32 GiB of KV for 32 x 8K, 50 GB total, 1 H100; Llama 3.1 70B 70.6B, 141 GB, 320 KiB, 80 GiB, 227 GB, 4 H100s; Llama 3.1 405B 405.9B, 812 GB, 504 KiB, 126 GiB, 947 GB, 14 H100s; DeepSeek-V3 671B, 671 GB in FP8, 68.6 KiB, 17 GiB, 689 GB, 10 H100s. Decode floor table: 8B 4.8 ms on 1 GPU down to 0.3 ms on 16; 70B 21.1 ms on 2 GPUs, 10.5 on 4, 5.3 on 8; 405B 15.1 ms on 16; DeepSeek-V3 active weights 11.0 ms](/img/multigpu/memory_math-run.png)](/img/multigpu/memory_math-run.png)
+[![Terminal output of memory_math.py, weights plus KV cache for 32 conversations of 8K tokens. Llama 3.1 8B needs 50 GB and 1 H100, and Llama 3.1 70B 227 GB and 4. Llama 3.1 405B needs 947 GB and 14, and DeepSeek-V3 689 GB and 10. The decode floor table follows: 70B takes 21.1 ms on 2 GPUs, 10.5 on 4 and 5.3 on 8.](/img/multigpu/memory_math-run.png)](/img/multigpu/memory_math-run.png)
 
 Three things stand out.
 
@@ -84,14 +68,14 @@ Three things stand out.
 >
 > [Read Section 6.1](https://arxiv.org/pdf/2407.21783#page=51)
 
-**DeepSeek-V3 is bigger but its cache is smaller.** It has 671 billion parameters, stored in FP8 (one byte each), so 671 GB. But it uses multi-head latent attention (MLA, mentioned in [Part 2](llm-inference-2-kv-cache.md)): each layer caches one compressed vector of 512 numbers plus a 64-number position key, shared by all heads. That is $$61\times(512+64)\times2 = 70{,}272$$ bytes per token, **68.6 KiB, against 504 KiB for Llama 3.1 405B**. Its problem is the weights, not the cache.
+**DeepSeek-V3 is bigger but its cache is smaller.** It has 671 billion parameters, stored in FP8 (one byte each), so 671 GB. Its cache uses multi-head latent attention (MLA, [Part 2](llm-inference-2-kv-cache.md)). Each layer keeps one compressed vector of 512 numbers plus a 64-number position key, shared by all heads. That is $$61\times(512+64)\times2 = 70{,}272$$ bytes per token, **68.6 KiB, against 504 KiB for Llama 3.1 405B**. Its problem is the weights, not the cache.
 
 > [!DEFINITION] Mixture of experts (MoE)
-> A model whose feed-forward layers are split into many smaller "experts". A small router picks a few experts for each token, so each token uses only part of the model. DeepSeek-V3 has 256 routed experts per layer and picks 8, plus one shared expert: 671 billion parameters in total, but only 37 billion are used for any one token.
+> A model whose feed-forward layers are split into many smaller "experts". A small router picks a few experts for each token, so each token uses only part of the model. DeepSeek-V3 has 256 routed experts per layer and picks 8, plus one shared expert. It has 671 billion parameters in total, but uses only 37 billion of them for any one token.
 
 ### Speed: decode is limited by reading the weights
 
-Even when a model fits, there is a second reason to spread it: speed. [Part 1](llm-inference-1-prefill-and-decode.md) showed that a decode step for a small batch is **memory-bound**: the GPU spends its time reading every weight once, not multiplying. That gives a hard floor on the time per token:
+Even when a model fits, there is a second reason to spread it: speed. [Part 1](llm-inference-1-prefill-and-decode.md) showed that a decode step for a small batch is **memory-bound**: the time goes into reading every weight once, not into multiplying. That gives a hard floor on the time per token:
 
 $$
 t_{\text{step}} \;\ge\; \frac{N\,b_w}{p\,B_{\text{HBM}}}
@@ -103,32 +87,32 @@ where:
 - $$p$$ is the number of GPUs the weights are split over, each reading only its own share;
 - $$B_{\text{HBM}}$$ is one GPU's memory bandwidth (3.35 TB/s for an H100).
 
-**Worked example.** Llama 3.1 70B on 2 H100s: $$141\ \text{GB} / (2\times3.35\ \text{TB/s}) = 21.1$$ ms, at best 47 tokens per second for one user. On 8 H100s each GPU reads only 17.6 GB, so the floor drops to **5.3 ms**. Spreading the weights does not just make the model fit; it multiplies the memory bandwidth working on each token.
+**Worked example.** Llama 3.1 70B on 2 H100s: $$141\ \text{GB} / (2\times3.35\ \text{TB/s}) = 21.1$$ ms, at best 47 tokens per second for one user. On 8 H100s each GPU reads only 17.6 GB, so the floor drops to **5.3 ms**. Spreading the weights does more than make the model fit. It multiplies the memory bandwidth working on each token.
 
 {{FIG:floor|The lowest possible time per decode step at batch 1, if the weights are split perfectly and communication were free. Arithmetic: BF16 weights, 3.35 TB/s per H100.}}
 
-That last condition, "if communication were free", is the whole subject of this article. It is not free.
+{{SK:s7_why|In short: a second GPU helps for three reasons. Two of them split the model, and only then do the GPUs have to talk. Arithmetic for Llama 3.1 in BF16 on H100s.}}
+
+The floor assumes that communication is free. It is not, and its price is the subject of the rest of this article.
 
 ## 2. The wires between GPUs
 
 ### Inside a server and between servers
 
-A typical AI server (NVIDIA calls it a node) has eight GPUs. They are connected to each other in two very different ways, depending on whether the other GPU is in the same box.
+A typical AI server (NVIDIA calls it a node) has eight GPUs. How fast two of them can talk depends on whether they sit in the same box.
 
-> [!DEFINITION] NVLink and NVSwitch
-> NVLink is NVIDIA's direct GPU-to-GPU connection. On H100 it carries up to 900 GB/s per GPU, counting both directions. NVSwitch is a switch chip inside the server that connects all eight GPUs' NVLinks, so any GPU can talk to any other at full speed.
+Inside the box, **NVLink** connects the GPUs directly ([Part 1](llm-inference-1-prefill-and-decode.md)). On H100 it carries up to 900 GB/s per GPU, counting both directions. A switch chip in the server, **NVSwitch**, joins all eight GPUs' NVLinks, so any GPU can talk to any other at full speed. GPUs without NVLink must use **PCIe**, the general connection to the CPU, network cards and disks. PCIe Gen5 with 16 lanes carries 128 GB/s, both directions together.
 
-> [!DEFINITION] PCIe
-> The general-purpose connection between a GPU and the rest of the computer (the CPU, network cards, disks). PCIe Gen5 with 16 lanes carries 128 GB/s, both directions together. GPUs without NVLink must talk to each other over PCIe.
+Between servers, the data goes over a network.
 
 > [!DEFINITION] InfiniBand and RDMA
-> InfiniBand is a fast network for connecting servers in a cluster. A 400 Gb/s card (NVIDIA ConnectX-7) moves 50 GB/s each way. RDMA (remote direct memory access) lets one machine write into another's memory without either CPU copying the data; with GPUDirect RDMA the network card reads and writes GPU memory directly. Some clusters use RDMA over fast Ethernet instead (RoCE).
+> InfiniBand is a fast network for connecting servers in a cluster. A 400 Gb/s card (NVIDIA ConnectX-7) moves 50 GB/s each way. RDMA (remote direct memory access) lets one machine write into another's memory without either CPU copying the data. With GPUDirect RDMA the network card reads and writes GPU memory directly. Some clusters use RDMA over fast Ethernet instead (RoCE).
 
 {{FIG:node|One 8-GPU server, as in NVIDIA's DGX H100: NVLink through NVSwitch inside, one 400 Gb/s network card per GPU to the rest of the cluster.}}
 
 Put the numbers side by side:
 
-{{FIG:links|Peak bandwidth of each link, from NVIDIA's H100 and ConnectX-7 pages. Note the log scale: each step down is several times slower.}}
+{{SK:s7_wires|In short: every step away from the GPU's own memory is a much narrower road. The widths are to scale, each way, from NVIDIA's published peaks.}}
 
 | Link | Peak bandwidth | Compared with NVLink |
 |---|---|---|
@@ -138,7 +122,7 @@ Put the numbers side by side:
 | InfiniBand NDR, one 400 Gb/s card | 50 GB/s each way | 9x slower |
 | Ethernet, 100 Gb/s | 12.5 GB/s each way | 36x slower |
 
-These are NVIDIA's published peaks (the [H100 page](https://www.nvidia.com/en-us/data-center/h100/) lists "NVIDIA NVLink: 900GB/s" and "PCIe Gen5: 128GB/s"; the [ConnectX-7 page](https://www.nvidia.com/en-us/networking/infiniband-adapters/) lists 400 Gb/s). The newer Blackwell generation doubles NVLink to 1,800 GB/s per GPU and can join 72 GPUs into one NVLink domain (the "NVL72" racks), which moves the line between "inside" and "outside" further out. The shape of the problem stays the same.
+These are NVIDIA's published peaks. The [H100 page](https://www.nvidia.com/en-us/data-center/h100/) lists "NVIDIA NVLink: 900GB/s" and "PCIe Gen5: 128GB/s", and the [ConnectX-7 page](https://www.nvidia.com/en-us/networking/infiniband-adapters/) lists 400 Gb/s. The newer Blackwell generation doubles NVLink to 1,800 GB/s per GPU. It can also join 72 GPUs into one NVLink domain (the "NVL72" racks), which moves the line between "inside" and "outside" further out. The shape of the problem stays the same.
 
 Real clusters see less than peak. DeepSeek reports what their H800 cluster (a version of the H100 with reduced NVLink bandwidth, made for export to China) delivers in practice:
 
@@ -169,22 +153,24 @@ where:
 
 **Worked example.** Send 16 KiB (16,384 bytes) over NVLink at 450 GB/s each way. The size term is $$16{,}384 / (450\times10^9) = 36$$ ns. If the fixed cost is a few microseconds (an assumed figure; NVIDIA does not publish one), it is **about 100 times bigger** than the data term. Small messages are all alpha; large messages are all beta.
 
-NVIDIA does not publish an alpha for NVLink or InfiniBand, and I cannot measure one without the hardware. So I measured the *shape* on what I have: separate processes on the M5 Pro's CPU, exchanging data with `torch.distributed` (the same library NVIDIA GPUs use, but with its CPU backend, called gloo).
+NVIDIA does not publish an alpha for NVLink or InfiniBand, and I cannot measure one without the hardware. So I measured the *shape* on what I have: separate processes on the M5 Pro's CPU, exchanging data with `torch.distributed`. NVIDIA GPUs use the same library. Here it runs with its CPU backend, called gloo.
 
 {{FIG:alpha_beta|Measured on the M5 Pro: the time of one all-reduce (defined in Section 4) between 2 or 4 CPU processes, against message size. The absolute numbers describe the M5 Pro's shared-memory path, not any GPU link.}}
 
-[![Terminal output of tp_demo.py part C: gloo all_reduce timings for 2 and 4 processes from 4 bytes to 64 MiB, with the fitted alpha and beta](/img/multigpu/tp_demo_c-run.png)](/img/multigpu/tp_demo_c-run.png)
+[![Terminal output of tp_demo.py part C. It times gloo all_reduce for 2 and 4 processes, with messages from 4 bytes to 64 MiB. The fitted alpha and beta follow each table.](/img/multigpu/tp_demo_c-run.png)](/img/multigpu/tp_demo_c-run.png)
 
-The curve is flat for small messages and then rises in step with size: exactly $$\alpha + n/\beta$$. On the M5 Pro the flat part is about 0.25 ms with 2 processes and 1.3 ms with 4: more participants means more steps and more waiting for the slowest one, a first hint of Section 4. (These alphas are hundreds of times larger than a GPU's, because they are CPU processes; only the shape carries over.) The flat part is why the next sections keep asking two separate questions about every design: **how many messages** per token, and **how many bytes** per message.
+The curve is flat for small messages and then rises in step with size: the shape of $$\alpha + n/\beta$$. On the M5 Pro the flat part is about 0.25 ms with 2 processes and 1.3 ms with 4. More participants means more steps and more waiting for the slowest one, a first hint of Section 4. These are CPU processes, so the alphas are far larger than a GPU's. Only the shape carries over.
+
+The flat part is why every design below gets two separate questions: **how many messages** per token, and **how many bytes** per message.
 
 ## 3. Tensor parallelism: split every layer
 
 ### The idea
 
 > [!DEFINITION] Tensor parallelism (TP)
-> Every layer's weight matrices are cut into pieces, and each GPU holds one piece of **every** layer. All GPUs work on the same tokens at the same time, each computing part of each layer, and they combine their partial results after each block. "TP=8" means the layers are split eight ways.
+> Every layer's weight matrices are cut into pieces, and each GPU holds one piece of **every** layer. All GPUs work on the same tokens at the same time. Each computes part of each layer, and they combine their partial results after each block. "TP=8" means the layers are split eight ways.
 
-Tensor parallelism attacks both problems from Section 1 at once: each GPU stores $$1/p$$ of the weights, and each GPU reads only $$1/p$$ of them per step. The price is communication inside every layer. The trick, from the Megatron-LM paper (Shoeybi et al., 2019), is to cut the matrices so that the communication happens as rarely as possible.
+Tensor parallelism attacks both problems from Section 1 at once. Each GPU stores $$1/p$$ of the weights, and each GPU reads only $$1/p$$ of them per step. The price is communication inside every layer. The trick, from the Megatron-LM paper (Shoeybi et al., 2019), is to cut the matrices so that the communication happens as rarely as possible.
 
 ### Splitting the MLP: columns, then rows
 
@@ -226,7 +212,7 @@ The GeLU is applied to each column of $$XA$$ separately, so it does not care how
 
 ### Check it: the sum of the parts equals the whole
 
-This is easy to verify. The first part of `tp_demo.py` builds an MLP with Qwen2.5-0.5B's sizes ($$d = 896$$, $$f = 4{,}864$$), splits it two, four and eight ways, and compares the sum of the pieces with the unsplit result:
+This is easy to verify. The first part of `tp_demo.py` builds an MLP with Qwen2.5-0.5B's sizes ($$d = 896$$, $$f = 4{,}864$$) and splits it two, four and eight ways. Then it compares the sum of the pieces with the unsplit result:
 
 ```python
 full = F.gelu(X @ A) @ B
@@ -257,13 +243,13 @@ The column-then-row split matches the unsplit result to $$10^{-14}$$, which is j
 
 ### Splitting attention: whole heads per GPU
 
-Attention splits even more naturally. Its heads are already independent: head 3 never looks at head 5's numbers until the output projection mixes them. So each GPU takes a whole group of heads, with their query, key and value weights (a column split), and the matching rows of the output projection $$W_O$$ (a row split). Again one all-reduce adds the partial outputs.
+Attention splits even more naturally. Its heads are already independent: head 3 never looks at head 5's numbers until the output projection mixes them. So each GPU takes a whole group of heads. It holds their query, key and value weights (a column split) and the matching rows of the output projection $$W_O$$ (a row split). Again one all-reduce adds the partial outputs.
 
 {{FIG:tp_attn|Attention split by heads. Each GPU computes its own heads, keeps only its own key-value heads in its KV cache, and produces a partial output for the all-reduce.}}
 
 There is a bonus: **each GPU only caches the keys and values of its own heads**. The KV cache is split $$p$$ ways along with the weights, so the room for conversations grows with every GPU you add.
 
-There is also a limit. With grouped-query attention (Part 2), Llama 3.1 70B has 64 query heads but only **8 KV heads**. At TP=8 each GPU gets exactly one KV head. At TP=16 two GPUs would need the same KV head, so it must be copied, and the cache stops shrinking. That is one reason tensor parallelism usually stops at the 8 GPUs of one server.
+There is also a limit. With grouped-query attention ([Part 2](llm-inference-2-kv-cache.md)), Llama 3.1 70B has 64 query heads but only **8 KV heads**. At TP=8 each GPU gets exactly one KV head. At TP=16 two GPUs would need the same KV head, so it must be copied, and the cache stops shrinking. That is one reason tensor parallelism usually stops at the 8 GPUs of one server.
 
 The paper's own picture shows both blocks. The boxes marked $$f$$ and $$g$$ are where communication happens; in the forward pass $$f$$ does nothing and $$g$$ is the all-reduce:
 
@@ -282,7 +268,7 @@ The paper's own picture shows both blocks. The boxes marked $$f$$ and $$g$$ are 
 
 ### A real tensor-parallel run, in two processes
 
-Splitting one MLP is a toy. To be sure the whole recipe works, `tp_demo.py` runs **all 24 layers of Qwen2.5-0.5B** with tensor parallelism across two separate operating-system processes. Each process loads the model, keeps only its own half of every layer, and the two talk only through `torch.distributed.all_reduce`, the same call vLLM and SGLang make on NVIDIA GPUs (here with the CPU backend, gloo, since there is no NVIDIA GPU). Qwen2.5-0.5B has 14 query heads and 2 KV heads, so with TP=2 each process gets 7 query heads and 1 KV head.
+Splitting one MLP is a toy. To be sure the whole recipe works, `tp_demo.py` runs **all 24 layers of Qwen2.5-0.5B** with tensor parallelism across two separate operating-system processes. Each process loads the model and keeps only its own half of every layer. The two talk only through `torch.distributed.all_reduce`, the same call vLLM and SGLang make on NVIDIA GPUs. Qwen2.5-0.5B has 14 query heads and 2 KV heads, so with TP=2 each process gets 7 query heads and 1 KV head.
 
 Each process slices its share of the weights once, at load time:
 
@@ -299,7 +285,7 @@ self.layers.append(dict(
     wd=g('mlp.down_proj.weight')[:, fs]))                                          # row split
 ```
 
-PyTorch stores a linear layer's weight as (output, input), so a **column** split of the maths is a slice of the weight's **first** axis (`[qs]`), and a **row** split is a slice of its second axis (`[:, qs]`). The gate and up projections of Qwen's SwiGLU MLP are both column-split the same way, so their elementwise product stays local.
+PyTorch stores a linear layer's weight as (output, input). So a **column** split of the maths is a slice of the weight's **first** axis (`[qs]`). A **row** split is a slice of its second axis (`[:, qs]`). The gate and up projections of Qwen's SwiGLU MLP are both column-split the same way, so their elementwise product stays local.
 
 Then each layer of the forward pass is ordinary code, with exactly two collective calls:
 
@@ -312,15 +298,15 @@ m = F.silu(x @ L['wg'].T) * (x @ L['wu'].T)  # my half of the MLP
 h = h + self.all_reduce(m @ L['wd'].T)       # all-reduce 2 of 2 in this layer
 ```
 
-`self.all_reduce` wraps `dist.all_reduce`, which replaces each process's tensor with the sum over both processes, and counts the calls and bytes. Everything outside the two calls (embeddings, normalisation, the residual additions, the output head) is simply done on both processes, which is how Megatron handles them too (it can also split the vocabulary, which this demo skips).
+`self.all_reduce` wraps `dist.all_reduce`, which replaces each process's tensor with the sum over both processes, and counts the calls and bytes. Everything outside the two calls is simply done on both processes: embeddings, normalisation, the residual additions and the output head. Megatron handles them the same way. (It can also split the vocabulary, which this demo skips.)
 
 The script compares the last-token logits with the unsplit Hugging Face model and greedily generates 24 tokens both ways:
 
-[![Terminal output of tp_demo.py part B: TP=1 holds 100% of the layer weights and 912 KiB of KV cache, max logit difference 4.9e-05 against Hugging Face, same 24 greedy tokens; TP=2 rank 0 holds 50% of the layer weights and 456 KiB of KV cache, max logit difference 5.0e-05, same 24 tokens; 48 all-reduce calls per token carrying 168 KiB, and the generated continuation](/img/multigpu/tp_demo_b-run.png)](/img/multigpu/tp_demo_b-run.png)
+[![Terminal output of tp_demo.py part B. With TP=1, one process holds all layer weights and 912 KiB of KV cache. With TP=2, each holds 50% of the weights and 456 KiB. Both give the same 24 greedy tokens as Hugging Face, with a largest logit difference of 5.0e-05. TP=2 makes 48 all-reduce calls per token, carrying 168 KiB.](/img/multigpu/tp_demo_b-run.png)](/img/multigpu/tp_demo_b-run.png)
 
-The split model gives the **same 24 tokens** as the original, and the logits agree to about $$5\times10^{-5}$$, the same small difference that the unsplit re-implementation has (float32 sums in a different order). Each process holds exactly half of the layer weights and half of the KV cache. And every decode token costs **48 all-reduces**: 24 layers times two.
+The split model gives the **same 24 tokens** as the original, and the logits agree to about $$5\times10^{-5}$$. The unsplit re-implementation has the same small difference, because it adds float32 numbers in a different order. Each process holds exactly half of the layer weights and half of the KV cache. And every decode token costs **48 all-reduces**: 24 layers times two.
 
-The timings in that run are not a speed-up: both "GPUs" are processes on one CPU, sharing the same cores and memory, so splitting gives each process half the work but no extra hardware to do it with. This demo checks correctness and counts messages; the next pages estimate speed.
+The timings in that run are not a speed-up. Both "GPUs" are processes on one CPU, sharing the same cores and memory. Splitting gives each process half the work, but no extra hardware to do it with. The demo checks correctness and counts messages. The speed has to be estimated.
 
 ### How many bytes per token?
 
@@ -336,25 +322,29 @@ where:
 - $$b$$ is the number of tokens in the step (the batch size during decode);
 - $$d$$ is the model width and $$s$$ the bytes per number (2 for BF16).
 
-**Worked example, Qwen2.5-0.5B in the demo:** $$2\times24 = 48$$ calls, each $$1\times896\times4 = 3{,}584$$ bytes in float32, so $$48\times3{,}584 = 172{,}032$$ bytes = 168 KiB per token, exactly the 168.0 KiB the script counted.
+**Worked example, Qwen2.5-0.5B in the demo:** $$2\times24 = 48$$ calls, each $$1\times896\times4 = 3{,}584$$ bytes in float32. That is $$48\times3{,}584 = 172{,}032$$ bytes = 168 KiB per token, exactly the 168.0 KiB the script counted.
 
-**Worked example, Llama 3.1 70B in BF16:** $$2\times80 = 160$$ all-reduces per step. At batch 1 each carries $$8{,}192\times2 = 16$$ KiB; at batch 64, 1 MiB. Compare that with what each GPU reads from its own memory at TP=8: 17.6 GB of weights. The bytes sent are tiny next to the bytes read. But there are **160 separate messages**, and each must finish before the layer can go on. From Section 2: when messages are small, it is their count, through $$\alpha$$, that costs time.
+**Worked example, Llama 3.1 70B in BF16:** $$2\times80 = 160$$ all-reduces per step. At batch 1 each carries $$8{,}192\times2 = 16$$ KiB, and at batch 64, 1 MiB. Compare that with what each GPU reads from its own memory at TP=8: 17.6 GB of weights. The bytes sent are tiny next to the bytes read. But there are **160 separate messages**, and each must finish before the layer can go on. When messages are small, it is their count, through $$\alpha$$, that costs time.
 
 ### What each GPU's share costs: a measurement
 
-To see how the work per GPU shrinks, `measure_mps.py` times one real Llama 3.1 8B MLP matrix (14,336 by 4,096, BF16, 117 MB) on the M5 Pro's GPU, whole and cut to the half and quarter that TP=2 and TP=4 would give each GPU:
+To see how the work per GPU shrinks, `measure_mps.py` times one Llama 3.1 8B MLP matrix on the M5 Pro's GPU. The matrix is 14,336 by 4,096 in BF16, 117 MB. It runs the whole matrix, then the half and the quarter that TP=2 and TP=4 would give each GPU:
 
 {{FIG:mps_shard|Measured on the Apple GPU (mps): one 8B MLP matrix, whole and as TP=2 and TP=4 shards, for 1 to 4,096 tokens. Fastest of 40 runs.}}
 
-[![Terminal output of measure_mps.py: GPU copy bandwidth, then for 1 to 4,096 tokens the time, TFLOP/s, GB/s and speedup of the whole matrix and of TP=2 and TP=4 shards, then the all-reduce bytes each shard would send](/img/multigpu/measure_mps-run.png)](/img/multigpu/measure_mps-run.png)
+[![Terminal output of measure_mps.py. GPU copy bandwidth comes first. Then come the time, TFLOP/s, GB/s and speedup for 1 to 4,096 tokens. The rows are the whole matrix and the TP=2 and TP=4 shards. The last block lists the all-reduce bytes each shard would send.](/img/multigpu/measure_mps-run.png)](/img/multigpu/measure_mps-run.png)
 
-Two regimes show up. With **4,096 tokens** the work is arithmetic, and the shards behave as hoped: the half takes half the time (2.03x faster) and the quarter close to a quarter (3.63x). With **one token**, the whole matrix is a 117 MB read at 134 GB/s, 0.88 ms. But the half and quarter shards take 0.69 and 0.73 ms, barely faster. Below a certain size, every GPU operation has a fixed cost of its own (launching the kernel and getting it going), and splitting the work cannot go under that floor. It is the same shape as the alpha of Section 2, inside one GPU. Engines fight it by capturing a whole decode step as one CUDA graph, so that hundreds of small launches cost about one; the principle stays: cutting small work very finely gives diminishing returns, even before any communication.
+Two regimes show up. With **4,096 tokens** the work is arithmetic, and the shards behave as hoped. The half is 2.03x faster than the whole, and the quarter 3.63x. With **one token**, the whole matrix is a 117 MB read at 134 GB/s, 0.88 ms. But the half and quarter shards take 0.69 and 0.73 ms, barely faster.
 
-The last block of the output adds the communication those shards would need: the partial outputs are only 8 KiB per token, which takes nanoseconds on any link. The bytes are not the problem; the number of separate exchanges is. (The copy bandwidth here, 153 GB/s, is lower than the 262 GB/s measured in Part 1 because other work was running at the same time; the fastest of 40 runs is reported for every number.)
+Below a certain size, every GPU operation has a fixed cost of its own: launching the kernel and getting it going. Splitting the work cannot go under that floor. It is the same shape as the alpha of Section 2, inside one GPU. Engines fight it with CUDA graphs ([Part 1](llm-inference-1-prefill-and-decode.md)), so that hundreds of small launches cost about one. The principle stays: cutting small work very finely gives diminishing returns, even before any communication.
+
+The last block of the output adds the communication those shards would need. The partial outputs are only 8 KiB per token, which takes nanoseconds on any link. The bytes are not the problem. The number of separate exchanges is.
+
+(The copy bandwidth here is 153 GB/s, against 262 GB/s in Part 1, because other work was running at the same time. Every number is the fastest of 40 runs.)
 
 ### Putting it together: TP on 70B
 
-Now add the communication back. `layout_model.py` estimates one Llama 3.1 70B decode step on H100s as the time to read the weights and the KV cache (or to do the arithmetic, whichever is longer) plus 160 all-reduces:
+Now add the communication back. `layout_model.py` estimates one Llama 3.1 70B decode step on H100s. It takes the time to read the weights and the KV cache, or the time to do the arithmetic, whichever is longer. Then it adds 160 all-reduces:
 
 $$
 t_{\text{step}} = \max\!\left(\frac{W + K}{p\,B_{\text{HBM}}},\ \frac{2Nb}{p\,F}\right) + 2L\left(2\alpha + \frac{2(p-1)}{p}\cdot\frac{b\,d\,s}{\beta}\right)
@@ -364,14 +354,16 @@ where:
 
 - $$W$$ is the weight bytes and $$K$$ the KV-cache bytes read in the step ($$b$$ sequences of 4,096 tokens each);
 - $$F$$ is one GPU's peak BF16 rate (989 TFLOP/s for an H100) and $$2Nb$$ the arithmetic for $$b$$ tokens;
-- the last term is $$2L$$ all-reduces, each costing two message delays ($$2\alpha$$) plus its bytes, using the two-step all-reduce explained in Section 4, with $$\beta$$ = 450 GB/s;
-- $$\alpha = 5\ \mu$$s is an **assumption** (NVIDIA publishes none); it is varied below.
+- the last term is $$2L$$ all-reduces, each costing two message delays ($$2\alpha$$) plus its bytes, with $$\beta$$ = 450 GB/s. This is the two-step all-reduce explained in Section 4;
+- $$\alpha = 5\ \mu$$s is an **assumption** (NVIDIA publishes none), varied below.
 
 {{FIG:tp_scaling|Modelled Llama 3.1 70B decode step on H100s, split into reading memory and all-reduces. Peak numbers throughout, so real systems are slower.}}
 
-[![Terminal output of layout_model.py: tensor parallel scaling for Llama 3.1 70B at batch 1 and 64, the alpha sensitivity, the one-node comparison of TP=8, TP=4 x 2 and TP=2 x 4, the 405B two-node comparison and the pipeline schedule](/img/multigpu/layout_model-run.png)](/img/multigpu/layout_model-run.png)
+[![Terminal output of layout_model.py. It starts with tensor-parallel scaling for Llama 3.1 70B at batch 1 and 64, and the sensitivity to alpha. Then it compares TP=8, two copies at TP=4 and four copies at TP=2 on one node. The 405B two-node comparison and the pipeline schedule come last.](/img/multigpu/layout_model-run.png)](/img/multigpu/layout_model-run.png)
 
-**Worked example at batch 1.** TP=2: reading 141 GB at $$2\times3.35$$ TB/s takes 21.3 ms (with the cache); 160 all-reduces at $$2\times5\ \mu\text{s}$$ each add 1.6 ms; total **22.9 ms**. TP=8: memory 5.3 ms, all-reduces still **1.6 ms**, total **6.9 ms**. Going from 2 to 8 GPUs cut the memory time by 4x but left the communication exactly where it was, so the step is only 3.3x faster, and communication grew from 7% to 23% of it. With $$\alpha = 2\ \mu$$s the TP=8 step is 6.0 ms; with $$\alpha = 10\ \mu$$s it is 8.5 ms.
+**Worked example at batch 1.** With TP=2, reading 141 GB at $$2\times3.35$$ TB/s takes 21.3 ms (with the cache). The 160 all-reduces at $$2\times5\ \mu\text{s}$$ each add 1.6 ms, for a total of **22.9 ms**. With TP=8, memory takes 5.3 ms and the all-reduces still **1.6 ms**, for a total of **6.9 ms**.
+
+Going from 2 to 8 GPUs cut the memory time by 4x but left the communication exactly where it was. So the step is only 3.3x faster, and communication grew from 7% to 23% of it. With $$\alpha = 2\ \mu$$s the TP=8 step is 6.0 ms, and with $$\alpha = 10\ \mu$$s it is 8.5 ms.
 
 This is a general law, and the Google team that scaled PaLM inference put it plainly:
 
@@ -386,7 +378,7 @@ This is a general law, and the Google team that scaled PaLM inference put it pla
 >
 > [Read Section 3.2.1](https://arxiv.org/pdf/2211.05102#page=4)
 
-Two practical consequences follow. **Tensor parallelism belongs where $$\alpha$$ is small and links are fast**: inside one NVLink server. And because it needs that, inference engines put real effort into making all-reduce fast: vLLM and TensorRT-LLM ship their own all-reduce kernels for small messages on NVLink, rather than relying only on the general NCCL library. Section 4 shows why that helps.
+Two practical consequences follow. **Tensor parallelism belongs where $$\alpha$$ is small and links are fast**: inside one NVLink server. And because it needs that, inference engines put real effort into a fast all-reduce. Both vLLM and TensorRT-LLM ship their own all-reduce kernels for small messages on NVLink, rather than relying only on the general NCCL library.
 
 ## 4. Collectives: how a group of GPUs exchanges data
 
@@ -421,7 +413,7 @@ Here is the trace for four ranks holding $$[1,2,3,4]$$ times 1, 2, 3 and 4:
 
 {{FIG:ring|Ring all-reduce traced by collectives.py. Highlighted cells already hold their final sum. Every rank ends with [10, 20, 30, 40].}}
 
-[![Terminal output of collectives.py: the ring all-reduce trace with each rank's four numbers after every reduce-scatter and all-gather step, the check that every rank ends with the plain sum, the bytes each rank sends for p = 2, 4 and 8 against the formula 2(p-1)/p, and the other three collectives](/img/multigpu/collectives-run.png)](/img/multigpu/collectives-run.png)
+[![Terminal output of collectives.py. It traces the ring all-reduce, with each rank's four numbers after every reduce-scatter and all-gather step. Every rank ends with the plain sum. The bytes each rank sends for p = 2, 4 and 8 match the formula. The other three collectives follow.](/img/multigpu/collectives-run.png)](/img/multigpu/collectives-run.png)
 
 ### What the ring costs
 
@@ -436,7 +428,7 @@ where:
 - $$p$$ is the number of GPUs and $$n$$ the size of the vector being summed, in bytes;
 - $$\alpha$$ is the fixed cost of one step and $$\beta$$ each GPU's sending bandwidth.
 
-The byte term is the famous property of the ring: each GPU sends $$2(p-1)/p$$ times the vector, which is never more than **2x** the vector however many GPUs there are. The simulation counts the bytes and agrees: 1.000, 1.500 and 1.750 times $$n$$ for 2, 4 and 8 ranks. (NCCL's [performance notes](https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md) use the same $$2(p-1)/p$$ factor to turn measured times into "bus bandwidth".)
+The byte term is the famous property of the ring. Each GPU sends $$2(p-1)/p$$ times the vector, which is never more than **2x** the vector, however many GPUs there are. The simulation counts the bytes and agrees: 1.000, 1.500 and 1.750 times $$n$$ for 2, 4 and 8 ranks. (NCCL's [performance notes](https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md) use the same $$2(p-1)/p$$ factor to turn measured times into "bus bandwidth".)
 
 The latency term is the catch. It grows with $$p$$: $$2(p-1) = 14$$ steps on 8 GPUs, and every GPU must wait for its neighbour at every step.
 
@@ -444,7 +436,7 @@ The latency term is the catch. It grows with $$p$$: $$2(p-1) = 14$$ steps on 8 G
 
 ### Fewer steps for small messages
 
-That is why there are other algorithms. With NVSwitch every GPU can reach every other directly, so a GPU can send each peer its chunk in one step (a one-hop reduce-scatter) and then gather the sums in one more step: **two steps, whatever $$p$$ is**. NVIDIA describes this for TensorRT-LLM (their "MultiShot" all-reduce, which uses the switch to multicast):
+That is why there are other algorithms. With NVSwitch every GPU can reach every other directly. A GPU can send each peer its chunk in one step (a one-hop reduce-scatter), then gather the sums in one more. That makes **two steps, whatever $$p$$ is**. NVIDIA describes this for TensorRT-LLM (their "MultiShot" all-reduce, which uses the switch to multicast):
 
 > "This process is repeated 2N-2 times where N is the number of GPUs working together ... This increases latency, as all GPUs need to stay synchronized at every step of the ring." ([NVIDIA technical blog, *3x Faster AllReduce with NVSwitch and TensorRT-LLM MultiShot*, November 2024](https://developer.nvidia.com/blog/3x-faster-allreduce-with-nvswitch-and-tensorrt-llm-multishot/))
 
@@ -454,7 +446,7 @@ $$
 T_{\text{two-step}} \approx 2\alpha + \frac{2(p-1)}{p}\cdot\frac{n}{\beta}
 $$
 
-with the same symbols as before. Same bytes, but only two delays. For the 70B example: $$160\times2\times\alpha$$ = **0.65 to 3.2 ms per token**, about 7x less than the ring at TP=8. (NCCL itself also switches algorithm and protocol by message size; the point is that small all-reduces are a latency problem, and good implementations attack the step count.)
+with the same symbols as before. Same bytes, but only two delays. For the 70B example: $$160\times2\times\alpha$$ = **0.65 to 3.2 ms per token**, about 7x less than the ring at TP=8. NCCL itself also switches algorithm and protocol by message size. Small all-reduces are a latency problem, and good implementations attack the step count.
 
 | Llama 3.1 70B, all 160 all-reduces of one decode step | Ring | Two-step | Bytes only |
 |---|---|---|---|
@@ -467,7 +459,7 @@ with the same symbols as before. Same bytes, but only two delays. For the 70B ex
 Ranges are for $$\alpha$$ = 2 to 10 $$\mu$$s (assumed); bandwidths are per-direction peaks. Read the table by rows:
 
 - At batch 1 the **bytes never matter**; only the number of steps does.
-- At batch 64 the bytes start to count, and on **PCIe or the network** they alone cost 4.6 to 5.9 ms per token, as much as reading the weights. That is why the vLLM documentation tells you to avoid tensor parallelism on GPUs without NVLink (Section 8).
+- At batch 64 the bytes start to count. On **PCIe or the network** they alone cost 4.6 to 5.9 ms per step, as much as reading the weights. That is why the vLLM documentation tells you to avoid tensor parallelism on GPUs without NVLink (Section 8).
 
 ## 5. Pipeline parallelism: split the layers instead
 
@@ -476,7 +468,11 @@ Ranges are for $$\alpha$$ = 2 to 10 $$\mu$$s (assumed); bandwidths are per-direc
 > [!DEFINITION] Pipeline parallelism (PP)
 > The model's layers are divided into consecutive groups called stages, and each GPU (or group of GPUs) holds one stage. A token's activations flow from stage 1 to stage 2 and onwards, like an assembly line. "PP=2" means two stages.
 
-Pipeline parallelism communicates far less than tensor parallelism. Between two stages it sends the activations once ($$b\times d\times s$$ bytes, point to point), instead of two all-reduces in every layer. The cost is idle time. GPipe (Huang et al., 2019) introduced the standard picture:
+Pipeline parallelism communicates far less than tensor parallelism. Between two stages it sends the activations once ($$b\times d\times s$$ bytes, point to point), instead of two all-reduces in every layer.
+
+{{SCENE:split|One model as a block of layers. Tensor parallelism cuts every layer across its width. Pipeline parallelism cuts the stack between layers. A large model on two servers uses both cuts.}}
+
+The cost is idle time. GPipe (Huang et al., 2019) introduced the standard picture:
 
 > [!PAPER] Huang et al., GPipe · Figure 2 · page 3
 > [![GPipe Figure 2: (a) An example neural network with sequential layers is partitioned across four accelerators. (b) The naive model parallelism strategy leads to severe under-utilization due to the sequential dependency of the network: only one device works at a time. (c) Pipeline parallelism divides the input mini-batch into smaller micro-batches, enabling different accelerators to work on different micro-batches simultaneously; the idle region is labelled Bubble.](/img/multigpu/paper-gpipe-fig2.png)](/img/multigpu/paper-gpipe-fig2.png)
@@ -490,7 +486,7 @@ Pipeline parallelism communicates far less than tensor parallelism. Between two 
 > [Read Section 2](https://arxiv.org/pdf/1811.06965#page=3)
 
 > [!DEFINITION] Micro-batch and bubble
-> A micro-batch is a slice of the batch that moves through the pipeline on its own, so that different stages can work on different slices at the same time. The bubble is the time a stage sits idle because no micro-batch has reached it yet, or because the next one is not ready.
+> A micro-batch is a slice of the batch that moves through the pipeline on its own. Different stages can then work on different slices at the same time. The bubble is the time a stage sits idle, because no micro-batch has reached it yet or the next one is not ready.
 
 GPipe gives the size of the bubble:
 
@@ -544,13 +540,15 @@ Meta's choice for Llama 3 405B, from the same section as the box in Section 1, f
 | TP=8 x PP=2, one micro-batch | 36.4 | 879 |
 | TP=8 x PP=2, two micro-batches | 36.4 | 1,760 |
 
-Per token, the pipeline is *slower*: each token reads 406 GB on 8 GPUs (15.1 ms) in the first node, then again in the second, plus the hop. TP=16 reads everything in parallel on 16 GPUs but spends almost half its time in all-reduces over the network. Fill the pipeline with two micro-batches and it delivers **1.7x the throughput** of TP=16 while sending a few kilobytes per token over InfiniBand instead of hundreds of messages. If latency matters most and the network is excellent, TP across nodes can win; for throughput per GPU, the pipeline does. Both conclusions depend on the assumed $$\alpha$$, which is why the code keeps it as a named input.
+Per token, the pipeline is *slower*. Each token reads 406 GB on 8 GPUs (15.1 ms) in the first node, then again in the second, plus the hop. TP=16 reads everything in parallel on 16 GPUs, but spends almost half its time in all-reduces over the network.
+
+Fill the pipeline with two micro-batches and it delivers **1.7x the throughput** of TP=16. It also sends one message per step over InfiniBand instead of 252 all-reduces. If latency matters most and the network is excellent, TP across nodes can win. For throughput per GPU, the pipeline does. Both conclusions depend on the assumed $$\alpha$$, which is why the code keeps it as a named input.
 
 ## 6. Expert parallelism for mixture-of-experts models
 
 ### Why MoE models need their own kind of parallelism
 
-A mixture-of-experts layer replaces one big MLP with many small ones. DeepSeek-V3 has, in each of its 58 MoE layers, 256 routed experts (each an MLP with a hidden width of 2,048) plus one shared expert that every token uses. A small router scores the experts for each token and sends the token to its top 8.
+A mixture-of-experts layer replaces one big MLP with many small ones. DeepSeek-V3 has 58 MoE layers. Each has 256 routed experts (each an MLP with a hidden width of 2,048) plus one shared expert that every token uses. A small router scores the experts for each token and sends the token to its top 8.
 
 You could split every expert with tensor parallelism. But each expert is small, and an all-reduce per expert per layer would be pure overhead. The natural move is the opposite: **keep each expert whole and give different experts to different GPUs.**
 
@@ -585,15 +583,22 @@ where:
 
 **Worked example.** $$8\times7{,}168\times(1+2) = 172{,}032$$ bytes per token per layer; over 58 MoE layers, **10.0 MB per token**. A decode batch of 128 tokens per GPU dispatches $$128\times8\times7{,}168 = 7.34$$ MB per layer.
 
-DeepSeek's open-source all-to-all library, [DeepEP](https://github.com/deepseek-ai/DeepEP), published timings for exactly this setting (H800s with 400 Gb/s InfiniBand, 128 tokens per batch, hidden 7,168, top-8, FP8 dispatch, BF16 combine; [README of release v1.2.1](https://github.com/deepseek-ai/DeepEP/tree/v1.2.1)). Our byte count reproduces them: 7.34 MB at their measured 98 GB/s is 75 $$\mu$$s, against the **77 $$\mu$$s** they report for EP8 dispatch; 14.68 MB of combine at 127 GB/s is 116 $$\mu$$s against **114 $$\mu$$s** reported. Across all 58 MoE layers that is **11.1 ms per decode step** at EP8 and 32.1 ms at EP256 (194 and 360 $$\mu$$s per layer), unless it is hidden behind computation. That is why DeepSeek runs two micro-batches and overlaps one's communication with the other's compute.
+DeepSeek's open-source all-to-all library, [DeepEP](https://github.com/deepseek-ai/DeepEP), published timings for this setting ([README of release v1.2.1](https://github.com/deepseek-ai/DeepEP/tree/v1.2.1)). The hardware is H800s with 400 Gb/s InfiniBand, with 128 tokens per batch, hidden 7,168, top-8, FP8 dispatch and BF16 combine. Our byte count reproduces them:
 
-[![Terminal output of collectives.py section 3 and 4: the all-reduce cost table for Llama 3.1 70B, ring against two-step, and the DeepSeek-V3 all-to-all byte arithmetic: 57,344 B dispatch and 114,688 B combine per token per layer, 10.0 MB per token, 75 and 116 microseconds for a 128-token batch against DeepEP's reported 77 and 114, 11.1 ms per decode step at EP8 and 32.1 ms at EP256](/img/multigpu/collectives_cost-run.png)](/img/multigpu/collectives_cost-run.png)
+- **Dispatch at EP8:** 7.34 MB at their measured 98 GB/s is 75 $$\mu$$s, against the **77 $$\mu$$s** they report.
+- **Combine at EP8:** 14.68 MB at 127 GB/s is 116 $$\mu$$s, against **114 $$\mu$$s** reported.
+
+One layer costs 194 $$\mu$$s at EP8 and 360 $$\mu$$s at EP256. Across all 58 MoE layers that is **11.1 ms per decode step** at EP8 and 32.1 ms at EP256, unless it is hidden behind computation. That is why DeepSeek runs two micro-batches and overlaps one's communication with the other's compute.
+
+[![Terminal output of collectives.py sections 3 and 4. The first table gives the all-reduce cost for Llama 3.1 70B, ring against two-step. The DeepSeek-V3 all-to-all arithmetic gives 57,344 bytes of dispatch and 114,688 of combine per token per layer, 10.0 MB per token. A 128-token batch takes 75 and 116 microseconds, against DeepEP's reported 77 and 114. One decode step takes 11.1 ms at EP8 and 32.1 ms at EP256.](/img/multigpu/collectives_cost-run.png)](/img/multigpu/collectives_cost-run.png)
 
 ### The real problem: load imbalance
 
-All-to-all has a second cost that the bytes do not show. A layer is finished only when **the busiest GPU** is finished. If the router sends twice the average number of tokens to the experts on one GPU, that GPU takes twice as long and every other GPU waits.
+All-to-all has a second cost that the bytes do not show. A layer is finished only when **the busiest GPU** is finished. If the experts on one GPU get twice the average number of tokens, that GPU takes twice as long, and every other GPU waits.
 
-How uneven is real routing? Rather than guess, `moe_routing.py` records it. It runs the real **OLMoE-1B-7B** model (64 experts per layer, 8 chosen per token, 16 layers, 6.9 billion parameters) on the M5 Pro's GPU over 12,288 tokens of WikiText and 12,288 tokens of Python code, and saves which 8 experts the router chose for every token in every layer. That is about 3 million real routing decisions. The routing is the measurement; nothing is timed.
+How uneven is real routing? Rather than guess, `moe_routing.py` records it. It runs the real **OLMoE-1B-7B** model on the M5 Pro's GPU: 6.9 billion parameters, 16 layers, 64 experts per layer, 8 chosen per token.
+
+The text is 12,288 tokens of WikiText and 12,288 tokens of Python code. For every token in every layer, the script saves which 8 experts the router chose. That is about 3 million real routing decisions. The routing is the measurement, and nothing is timed.
 
 The recording is a forward hook on each layer's router, which returns the chosen expert ids as its third output:
 
@@ -606,7 +611,7 @@ with torch.no_grad():
         model(torch.tensor(s, device=dev)[None])
 ```
 
-Then plain Python asks what those choices would do to expert parallelism. Experts $$0$$ to $$63$$ are placed in order, $$64/G$$ per GPU, and for random batches of tokens we compute the load on the busiest GPU divided by the average load:
+Then plain Python asks what those choices would do to expert parallelism. Experts $$0$$ to $$63$$ are placed in order, $$64/G$$ per GPU. For random batches of tokens we compute the load on the busiest GPU divided by the average load:
 
 ```python
 counts = np.bincount(picks[l, idx].ravel(), minlength=E)   # tokens sent to each expert in this batch
@@ -617,9 +622,9 @@ ratios.append(load.max() / load.mean())                      # 1.00 = perfectly 
 
 The same calculation on random routing (each token picks 8 experts uniformly) separates bad luck from real preference.
 
-[![Terminal output of moe_routing.py: for WikiText and Python code, how much more than its fair share the hottest expert gets, the busiest-GPU-over-average ratio for EP = 8, 16 and 64 at batches of 64, 256 and 4,096 tokens against random routing, the effect of balanced placement and redundant experts, and how many hot experts the two kinds of text share](/img/multigpu/moe_routing-run.png)](/img/multigpu/moe_routing-run.png)
+[![Terminal output of moe_routing.py, for WikiText and Python code. It gives how much more than its fair share the hottest expert gets. Then it gives the busiest GPU over the average for EP = 8, 16 and 64 at three batch sizes, against random routing. The effect of balanced placement and redundant experts follows, and the hot experts that both kinds of text share.](/img/multigpu/moe_routing-run.png)](/img/multigpu/moe_routing-run.png)
 
-First, the experts themselves. In a typical layer the busiest expert receives **3.1 times** its fair share of WikiText tokens (2.2x to 4.2x across layers), and on code **6.9 times**; the idlest receive almost nothing.
+First, the experts themselves. In a typical layer the busiest expert receives **3.1 times** its fair share of WikiText tokens (2.2x to 4.2x across layers). On code it receives **6.9 times**. The idlest receive almost nothing.
 
 {{FIG:moe_share|Measured: share of all expert slots each of the 64 experts receives in one layer of OLMoE-1B-7B, sorted. The dashed line is a perfectly fair 1/64.}}
 
@@ -639,7 +644,7 @@ Three lessons:
 - **Wider EP makes it worse.** At EP=64 each GPU holds one expert, so the busiest GPU is simply the hottest expert: 3.2x the average on WikiText, 6.8x on code. Two thirds or more of the GPU time in the layer is waiting.
 - **The hot experts depend on the traffic.** WikiText and code share a median of **1** of their 8 hottest experts per layer. A placement tuned on yesterday's chat traffic can be wrong for today's coding traffic.
 
-(OLMoE was trained with a load-balancing loss, like most MoE models, and DeepSeek-V3 adds its own auxiliary-loss-free balancing. Training reduces the skew, but as these numbers show, it does not remove it at serving time, when the mix of text is whatever users send.)
+(OLMoE was trained with a load-balancing loss, like most MoE models, and DeepSeek-V3 adds its own auxiliary-loss-free balancing. Training reduces the skew, but these numbers show that it does not remove it. At serving time the mix of text is whatever users send.)
 
 ### The fix: place experts by load, and copy the hot ones
 
@@ -656,10 +661,10 @@ DeepSeek's report describes what they do in production:
 >
 > [Read Section 3.4](https://arxiv.org/pdf/2412.19437#page=18)
 
-`moe_routing.py` tries the same two ideas on OLMoE's routing. It learns from the **first half** of the recorded tokens and is tested on the **second half**, just as a server must use past load to plan for future load:
+`moe_routing.py` tries the same two ideas on OLMoE's routing. It learns from the **first half** of the recorded tokens and is tested on the **second half**. A real server has the same problem, because it must plan for future load from past load:
 
 1. **Placement by load:** put the heaviest experts first, each on the least-loaded GPU that still has room.
-2. **Redundant copies:** each GPU gets a few spare slots; repeatedly copy the busiest expert on the busiest GPU to the least-loaded GPU with a free slot (keeping a copy only if it does not create a new busiest GPU), and split that expert's tokens evenly between its copies.
+2. **Redundant copies:** each GPU gets a few spare slots. Copy the busiest expert on the busiest GPU to the least-loaded GPU with a free slot. Split its tokens evenly between the copies. Repeat, and keep a copy only if it does not create a new busiest GPU.
 
 {{FIG:moe_redundant|Simulated on measured routing (WikiText, batches of 4,096 tokens): experts in order, placed by past load, and with redundant copies. Learned on the first half of the text, tested on the second.}}
 
@@ -672,7 +677,11 @@ DeepSeek's report describes what they do in production:
 | Code, EP=16 (16 copies) | 2.62 | 1.74 | 1.37 |
 | Code, EP=64 (64 copies) | 6.75 | 6.75 | 1.67 |
 
-When a GPU holds several experts, **placing them by load** does most of the work (code at EP=8: 1.81 to 1.12). When a GPU holds only one expert, placement cannot help at all, and **only copies help** (code at EP=64: 6.75 to 1.67). The leftover imbalance on WikiText comes from the traffic changing between the two halves of the text, which is exactly why DeepSeek refreshes its choice every 10 minutes and is "exploring a dynamic redundancy strategy" (same section) that re-plans for every batch.
+When a GPU holds several experts, **placing them by load** does most of the work (code at EP=8: 1.81 to 1.12). When a GPU holds only one expert, placement cannot help at all, and **only copies help** (code at EP=64: 6.75 to 1.67).
+
+{{SK:s7_hot|In short: a layer is as slow as its busiest GPU. When one expert is popular, a second copy shares its queue. The ratios are simulated on OLMoE's real routing of Python code, with one expert per GPU. The stacks only show the idea.}}
+
+The leftover imbalance on WikiText comes from the traffic changing between the two halves of the text. That is exactly why DeepSeek refreshes its choice every 10 minutes. The same section says it is "exploring a dynamic redundancy strategy" that re-plans for every batch.
 
 ### DeepSeek-V3 in production
 
@@ -691,22 +700,22 @@ Putting the pieces together, here is how DeepSeek serves V3, with prefill and de
 >
 > [Read Section 3.4.2](https://arxiv.org/pdf/2412.19437#page=19)
 
-DeepSeek later published what this looks like in daily operation. Their [inference system overview](https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md) (February 2025) describes a slightly different production layout than the paper, **EP32 for prefill over 4 nodes and EP144 for decode over 18 nodes**, each with 32 redundant experts, and reports the results over one day:
+DeepSeek later published what this looks like in daily operation, in an [inference system overview](https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md) (February 2025). The production layout is slightly different from the paper's. It uses **EP32 for prefill over 4 nodes and EP144 for decode over 18 nodes**, each with 32 redundant experts. The overview also reports the results over one day:
 
-[![DeepSeek inference system overview: Prefilling Phase [Routed Expert EP32, MLA/Shared Expert DP32]: Each deployment unit spans 4 nodes with 32 redundant routed experts, where each GPU handles 9 routed experts and 1 shared expert. Decoding Phase [Routed Expert EP144, MLA/Shared Expert DP144]: Each deployment unit spans 18 nodes with 32 redundant routed experts, where each GPU manages 2 routed experts and 1 shared expert.](/img/multigpu/deepseek-day6-units.png)](/img/multigpu/deepseek-day6-units.png)
+[![DeepSeek inference system overview, the deployment units. Prefill uses EP32 with DP32 over 4 nodes, and each GPU handles 9 routed experts and 1 shared expert. Decode uses EP144 with DP144 over 18 nodes, and each GPU manages 2 routed experts and 1 shared expert. Both have 32 redundant routed experts.](/img/multigpu/deepseek-day6-units.png)](/img/multigpu/deepseek-day6-units.png)
 
-[![DeepSeek inference system overview statistics: total input tokens 608B, of which 342B tokens (56.3%) hit the on-disk KV cache; total output tokens 168B; average output speed 20 to 22 tokens per second; each H800 node delivers an average throughput of about 73.7k tokens/s input including cache hits during prefilling or about 14.8k tokens/s output during decoding.](/img/multigpu/deepseek-day6-stats.png)](/img/multigpu/deepseek-day6-stats.png)
+[![DeepSeek inference system overview, the statistics. Input is 608B tokens in total, of which 342B (56.3%) hit the on-disk KV cache. Output is 168B tokens, at an average speed of 20 to 22 tokens per second. Each H800 node delivers about 73.7k input tokens per second in prefill, including cache hits. In decode it delivers about 14.8k output tokens per second.](/img/multigpu/deepseek-day6-stats.png)](/img/multigpu/deepseek-day6-stats.png)
 
-Each H800 node delivered **about 73.7 thousand input tokens per second** in prefill (including cache hits) or **about 14.8 thousand output tokens per second** in decode. Prefill nodes move five times more tokens, which is the compute-bound against memory-bound gap of Part 1 showing up at cluster scale, and one more reason to give the two phases different machines.
+Each H800 node delivered **about 73.7 thousand input tokens per second** in prefill, including cache hits. In decode it delivered **about 14.8 thousand output tokens per second**. Prefill nodes move five times more tokens. That is the compute-bound against memory-bound gap of Part 1 at cluster scale, and one more reason to give the two phases different machines.
 
 ## 7. Disaggregated prefill and decode
 
 ### Why the two phases get in each other's way
 
-[Part 1](llm-inference-1-prefill-and-decode.md) showed that prefill and decode are different kinds of work. Prefill processes thousands of prompt tokens at once and is limited by arithmetic (compute-bound). Decode produces one token per sequence per step and is limited by reading memory (memory-bound). [Part 3](llm-inference-3-vllm.md) showed what happens when one GPU does both: a long prompt arriving in the middle of other users' answers either **stalls** those answers while it is prefilled, or, with chunked prefill, is cut into slices that **slow every step a little** for longer.
+Prefill is limited by arithmetic and decode by reading memory ([Part 1](llm-inference-1-prefill-and-decode.md)), so one GPU cannot be ideal for both. [Part 3](llm-inference-3-vllm.md) showed what happens when one GPU does both, and a long prompt arrives in the middle of other users' answers. Either the prompt **stalls** those answers while it is prefilled. Or chunked prefill cuts it into slices, and they **slow every step a little** for longer.
 
 > [!DEFINITION] Disaggregated serving
-> Prefill and decode run on different GPUs (often different machines). A prefill instance processes the prompt and produces the first token and the KV cache; the KV cache is then transferred to a decode instance, which generates the rest of the answer. Also called prefill/decode (PD) disaggregation or phase splitting.
+> Prefill and decode run on different GPUs, often on different machines. A prefill instance processes the prompt and produces the first token and the KV cache. The cache is then transferred to a decode instance, which generates the rest of the answer. Also called prefill/decode (PD) disaggregation or phase splitting.
 
 The cost model of the simulator below makes the interference concrete. A user is one of 32 sequences being decoded on an H100 running Llama 3.1 8B when another user's 2,000-token prompt arrives:
 
@@ -716,16 +725,9 @@ With prefill first, the user's stream freezes for the whole 67.8 ms prefill, six
 
 ### The papers: Splitwise and DistServe
 
-Two papers in 2024 made the case for splitting the phases onto separate GPUs. **Splitwise** (Patel et al., Microsoft and the University of Washington) started from production traces and the observation that decode does not need the newest, most compute-heavy GPUs; it reported clusters with "up to 1.4x higher throughput at 20% lower cost". **DistServe** (Zhong et al., OSDI 2024) framed the goal as **goodput**, defined in [Part 6](llm-inference-6-serving-in-production.md): the highest request rate at which a target share of requests still meets both the time-to-first-token (TTFT) and time-per-output-token (TPOT) objectives. Its Figure 1 is the clearest picture of the problem:
+Two papers in 2024 made the case for splitting the phases onto separate GPUs. **Splitwise** (Patel et al., Microsoft and the University of Washington) started from production traces. It observed that decode does not need the newest, most compute-heavy GPUs, and reported clusters with "up to 1.4x higher throughput at 20% lower cost".
 
-> [!PAPER] Zhong et al., DistServe · Figure 1 · page 1
-> [![DistServe Figure 1: Performance when serving an LLM with 13B parameters under a synthetic workload with input length 512 and output length 64 on one NVIDIA 80GB A100. Upper: P90 time-to-first-token for existing systems against a prefill-only system, with the SLA line crossed at about 1.6 and 5.6 requests per second. Lower: P90 time-per-output-token for existing systems against a decode-only system, with the SLA crossed at about 1.6 and 10 requests per second.](/img/multigpu/paper-distserve-fig1.png)](/img/multigpu/paper-distserve-fig1.png)
->
-> **Context:** the first figure of the paper, a 13B model on one A100 with 512-token prompts and 64-token answers.
->
-> **What it says:** a GPU doing both phases meets the latency objectives up to about 1.6 requests per second. A GPU doing only prefill handles 5.6, and one doing only decode handles 10.
->
-> [Read the introduction](https://arxiv.org/pdf/2401.09670#page=1)
+**DistServe** (Zhong et al., OSDI 2024) framed the goal as **goodput**, defined in [Part 6](llm-inference-6-serving-in-production.md#1-what-fast-means). Its Figure 1, shown there, measured a 13B model on one A100. A GPU that did both phases met its two latency targets up to about 1.6 requests per second. A GPU that did only prefill handled 5.6, and one that did only decode handled 10. The paper turns that gap into a layout:
 
 > [!PAPER] Zhong et al., DistServe · Section 1 · page 2
 > [![DistServe: Under the SLO attainment of 90%, the maximum achievable goodput on a single A100 GPU, constrained by the more stringent one of TTFT and TPOT requirements, is about 1.6 requests per second. The performance contrasts sharply when each phase is served independently on a separate GPU, which achieve per-GPU goodput of 5.6 rps for the prefill phase and 10 rps for decoding. Ideally, by allocating 2 GPUs for prefill and 1 GPU for decoding, we can effectively serve the model with an overall goodput of 10 rps, or equally 3.3 rps per GPU, which is 2.1x higher than existing systems.](/img/multigpu/paper-distserve-goodput.png)](/img/multigpu/paper-distserve-goodput.png)
@@ -740,7 +742,7 @@ Notice what the baseline was: "existing systems" in early 2024 meant vLLM withou
 
 ### The cost: moving the KV cache
 
-Splitting the phases adds one job: the prompt's KV cache, built on the prefill GPU, must be copied to the decode GPU before the second token. Its size is the bytes-per-token of Section 1 times the prompt length, and its transfer time is size over bandwidth:
+Splitting the phases adds one job. The prompt's KV cache is built on the prefill GPU, and it must reach the decode GPU before the second token. Its size is the bytes-per-token of Section 1 times the prompt length, and its transfer time is size over bandwidth:
 
 $$
 t_{\text{transfer}} = \frac{2\,L\,H_{\mathrm{KV}}\,d_h\,b_{kv}\times T}{\beta}
@@ -760,13 +762,15 @@ DistServe works one example; our script reproduces it first, to check the formul
 >
 > [Read Section 3.3](https://arxiv.org/pdf/2401.09670#page=6)
 
-**Worked example (check).** OPT-66B has 64 layers and full multi-head attention with width 9,216, so $$2\times64\times9{,}216\times2 = 2{,}359{,}296$$ bytes per token; times 512 tokens is $$1{,}207{,}959{,}552$$ bytes = **1.125 GiB**, and at 10 per second, 90 Gibit/s. The paper's 1.13GB and 90Gbps are the same numbers counted in powers of two.
+**Worked example (check).** OPT-66B has 64 layers and full multi-head attention with width 9,216, so one token takes $$2\times64\times9{,}216\times2 = 2{,}359{,}296$$ bytes. Times 512 tokens, that is $$1{,}207{,}959{,}552$$ bytes = **1.125 GiB**, and at 10 requests per second, 90 Gibit/s. The paper's 1.13GB and 90Gbps are the same numbers counted in powers of two.
 
-**Worked example (today).** Llama 3.1 70B, an 8,192-token prompt: $$320\ \text{KiB}\times8{,}192 = 2.5$$ GiB. Over one 400 Gb/s card (50 GB/s): **54 ms**. Over NVLink in the same server: 6 ms. If the prefill side runs TP=8 and the decode side runs TP=8, each GPU holds one eighth of the cache and can send it over **its own** network card, so the 8 cards together move it in 6.7 ms.
+**Worked example (today).** Llama 3.1 70B, an 8,192-token prompt: $$320\ \text{KiB}\times8{,}192 = 2.5$$ GiB. Over one 400 Gb/s card (50 GB/s) that takes **54 ms**. Over NVLink in the same server it takes 6 ms.
+
+Suppose both sides run TP=8. Then each GPU holds one eighth of the cache and can send it over **its own** network card. The 8 cards together move it in 6.7 ms.
 
 {{FIG:kv_transfer|Moving the KV cache of one 8,192-token prompt, against the time to prefill it. Arithmetic with peak link bandwidths; prefill assumed at 50% of H100 peak.}}
 
-[![Terminal output of kv_transfer.py: the DistServe check (1.125 GiB, 90 Gibit/s), then KV size, prefill time and transfer time over NVLink, eight 400G NICs, one 400G NIC and 100G Ethernet for Llama 3.1 8B, Llama 3.1 70B and DeepSeek-V3 at 1,024, 8,192 and 32,768 tokens, and the extra delay before the second token when sending at the end or layer by layer](/img/multigpu/kv_transfer-run.png)](/img/multigpu/kv_transfer-run.png)
+[![Terminal output of kv_transfer.py. The DistServe check gives 1.125 GiB and 90 Gibit/s. For three models it lists KV size, prefill time and transfer time at 1,024, 8,192 and 32,768 tokens. The links are NVLink, eight 400G cards, one 400G card and 100G Ethernet. The last table gives the extra delay before the second token, sending at the end or layer by layer.](/img/multigpu/kv_transfer-run.png)](/img/multigpu/kv_transfer-run.png)
 
 Two things make this cheaper than it looks. First, MLA: DeepSeek-V3's 8,192-token cache is only 0.54 GiB, a fifth of 70B's. Second, the transfer does not have to wait for the prefill to finish. Splitwise sends each layer's KV as soon as that layer is done:
 
@@ -779,13 +783,13 @@ Two things make this cheaper than it looks. First, MLA: DeepSeek-V3's 8,192-toke
 >
 > [Read Section IV-C](https://arxiv.org/pdf/2311.18677#page=7)
 
-With layer-by-layer sending, what is left after the prefill is roughly the larger of one layer's share and the part of the transfer that did not fit under the computation:
+With layer-by-layer sending, part of the transfer can still be left after the prefill. It is roughly the larger of two things: one layer's share, and the part of the transfer that did not fit under the computation:
 
 $$
 t_{\text{exposed}} \approx \max\!\left(\frac{t_{\text{transfer}}}{L},\ t_{\text{transfer}} - t_{\text{prefill}}\cdot\frac{L-1}{L}\right)
 $$
 
-where $$L$$ is the number of layers and $$t_{\text{prefill}}$$ the prefill time. For the 70B example over one card: the transfer (54 ms) is far shorter than the prefill (about 314 ms at the assumed efficiency), so only one layer's share is left: $$54/80 = 0.67$$ ms.
+where $$L$$ is the number of layers and $$t_{\text{prefill}}$$ the prefill time. In the 70B example over one card, the transfer (54 ms) is far shorter than the prefill (about 314 ms at the assumed efficiency). So only one layer's share is left: $$54/80 = 0.67$$ ms.
 
 {{FIG:layerwise|The same 2.5 GiB transfer sent after the prefill or layer by layer. Arithmetic from kv_transfer.py.}}
 
@@ -798,9 +802,11 @@ Splitwise measured the effect on real hardware:
 >
 > [Read Section VI-A](https://arxiv.org/pdf/2311.18677#page=9)
 
+{{SK:s7_teams|In short: one team reads, one team writes, and the KV cache travels between them. Sent layer by layer, almost all of the trip hides behind the reading. Arithmetic for Llama 3.1 70B, an 8,192-token prompt and one 400 Gb/s card.}}
+
 ### Mooncake: build the system around the KV cache
 
-Moonshot AI's **Mooncake**, the serving platform behind their Kimi assistant, takes the idea one step further. If KV caches are going to travel between machines anyway, treat them as the central object: keep them in a pool spread across the cluster's spare CPU memory and SSDs, and schedule every request by where its cache already is.
+Moonshot AI's **Mooncake**, the serving platform behind their Kimi assistant, takes the idea one step further. If KV caches are going to travel between machines anyway, treat them as the central object. Mooncake keeps them in a pool spread across the cluster's spare CPU memory and SSDs, and schedules every request by where its cache already is.
 
 > [!PAPER] Qin et al., Mooncake · Figure 1 · page 2
 > [![Mooncake Figure 1, Mooncake Architecture: a KVCache-centric Conductor with a cache-aware prefill scheduler, a KVCache balance scheduler and a load-balance decoding scheduler; a prefill pool of instances with chunked prefill and paged KV cache in GPU memory; a distributed KVCache pool in CPU memory, DRAM and SSD connected by RDMA; and a decoding pool. The prefill stage optimises for maximum cache reuse subject to the TTFT SLO and MFU; the decoding stage optimises for maximum throughput subject to the TBT SLO.](/img/multigpu/paper-mooncake-fig1.png)](/img/multigpu/paper-mooncake-fig1.png)
@@ -820,7 +826,7 @@ DeepSeek's production numbers from Section 6 show the same pattern at scale: 56.
 The papers report big wins against the systems of their time. Engines have improved since, especially with chunked prefill. So `disagg_sim.py` compares the options on equal hardware, under clearly stated assumptions:
 
 - **4 H100s serving Llama 3.1 8B.** Each iteration costs $$\max(\text{bytes}/(0.7 \times 3.35\ \text{TB/s}),\ \text{FLOPs}/(0.5\times989\ \text{TFLOP/s})) + 1$$ ms, with attention FLOPs counted for prompts. The 70% and 50% efficiencies and the 1 ms overhead are assumptions.
-- **Layouts:** four colocated GPUs with prefill first; four colocated GPUs with 512-token chunked prefill; and disaggregated 1+3, 2+2 and 3+1 prefill and decode GPUs, with the KV cache moved over NVLink.
+- **Layouts:** four colocated GPUs, with prefill first or with 512-token chunked prefill. Against them stand disaggregated splits of 1+3, 2+2 and 3+1 prefill and decode GPUs, with the KV cache moved over NVLink.
 - **Workloads:** "chat" with 1,000 to 3,000-token prompts and 100 to 400-token answers; "long" with 8,000 to 16,000-token prompts and 50 to 200-token answers. Poisson arrivals for 120 simulated seconds.
 - **SLOs:** loose (TTFT 1 s, TPOT 40 ms), tight (TTFT 0.5 s, TPOT 15 ms) and strict (TTFT 1 s, TPOT 12 ms). Goodput is the highest rate at which 90% of requests meet both.
 
@@ -833,11 +839,15 @@ def iter_time(decode_reqs, prefill_tokens, extra_flops=0.0):
     return max((W_BYTES + kv) / HBM, (2 * P * toks + extra_flops) / PEAK) + OVH
 ```
 
-A prefill-first GPU runs a whole-prompt iteration whenever prompts are waiting, so everyone decoding waits; a chunked GPU adds up to 512 prompt tokens to every decode iteration; a disaggregated prefill GPU only prefills, then schedules a hand-off event $$T \times 128\ \text{KiB} / 450\ \text{GB/s}$$ later, when the request joins the least-loaded decode GPU.
+The three kinds of GPU use it differently:
+
+- A **prefill-first** GPU runs a whole-prompt iteration whenever prompts are waiting, so everyone decoding waits.
+- A **chunked** GPU adds up to 512 prompt tokens to every decode iteration.
+- A **disaggregated prefill** GPU only prefills. Then it schedules a hand-off event $$T \times 128\ \text{KiB} / 450\ \text{GB/s}$$ later, when the request joins the least-loaded decode GPU.
 
 {{FIG:goodput|Simulated share of requests meeting the SLO as load grows, on 4 GPUs. Left: chat workload, tight SLO. Right: long-prompt workload, strict SLO. Goodput is where a curve crosses 90%.}}
 
-[![Terminal output of disagg_sim.py: for the chat and long workloads, the goodput of each layout under the loose, tight and strict SLOs, with p90 TTFT, p90 TPOT, p99 gap between tokens and SLO attainment at several request rates](/img/multigpu/disagg_sim-run.png)](/img/multigpu/disagg_sim-run.png)
+[![Terminal output of disagg_sim.py, for the chat and long workloads. It gives the goodput of each layout under the loose, tight and strict SLOs. For several request rates it also gives the p90 of TTFT and TPOT, the p99 gap between tokens, and SLO attainment.](/img/multigpu/disagg_sim-run.png)](/img/multigpu/disagg_sim-run.png)
 
 | Goodput, requests/s on 4 GPUs (simulated) | Chat, loose | Chat, tight | Chat, strict | Long, loose | Long, strict |
 |---|---|---|---|---|---|
@@ -849,12 +859,12 @@ A prefill-first GPU runs a whole-prompt iteration whenever prompts are waiting, 
 
 (No layout meets the tight SLO on the long workload: a 12,000-token prompt alone takes about half a second to prefill on one GPU.)
 
-What the simulation says, honestly:
+What the simulation says:
 
-- **Disaggregation removes the stalls.** In the chat workload at 16 requests per second, prefill-first has a 99th-percentile gap between tokens of 99 ms (worst 236 ms); chunked prefill 19 ms; 2P + 2D 12 ms. On long prompts, prefill-first freezes some users for up to 1.4 seconds.
-- **But on a handful of GPUs, chunked prefill usually wins on goodput.** With only 4 GPUs, the split must be 1+3, 2+2 or 3+1, and every ratio wastes some capacity. Chunked prefill uses all four GPUs for whatever work exists. Under the loose and tight SLOs it serves the most requests on both workloads.
-- **Disaggregation wins when the time-per-token target is strict.** Under the strict 12 ms TPOT, 2P + 2D serves 20 chat requests per second against 18, and 3 long-prompt requests against 2, because chunked steps that carry prompt slices are slower than pure decode steps.
-- **The ratio is everything.** The same four GPUs serve 12, 28 or 26 chat requests per second (loose SLO) depending on the split. Production systems pick and adjust the ratio continuously; DistServe searches for it automatically.
+- **Disaggregation removes the stalls.** In the chat workload at 16 requests per second, the 99th-percentile gap between tokens is 99 ms with prefill first (worst 236 ms). It is 19 ms with chunked prefill and 12 ms with 2P + 2D. On long prompts at 3 requests per second, prefill-first freezes some users for up to 1.4 seconds.
+- **But on a handful of GPUs, chunked prefill usually wins on goodput.** With only 4 GPUs, the split must be 1+3, 2+2 or 3+1, and every ratio wastes some capacity. Chunked prefill uses all four GPUs for whatever work exists. It serves the most requests under the loose SLO on both workloads, and under the tight SLO on chat.
+- **Disaggregation wins when the time-per-token target is strict.** Under the strict 12 ms TPOT, 2P + 2D serves 20 chat requests per second against 18. On long prompts it serves 3 against 2. Chunked steps carry prompt slices, so they are slower than pure decode steps.
+- **The ratio is everything.** The same four GPUs serve 12, 28 or 26 chat requests per second (loose SLO) depending on the split. Production systems pick and adjust the ratio continuously. DistServe searches for it automatically.
 
 The vLLM documentation states the same conclusion in one line:
 
@@ -867,7 +877,14 @@ The vLLM documentation states the same conclusion in one line:
 >
 > [Read the page](https://docs.vllm.ai/en/latest/features/disagg_prefill/)
 
-So disaggregation is worth it when: prompts are long; the per-token latency target is strict; the deployment is large enough to choose the prefill-to-decode ratio finely (DeepSeek runs thousands of GPUs); the two phases benefit from different parallel layouts (DeepSeek's EP32 prefill against EP144 or EP320 decode); and there is fast networking for the KV cache. For one or two servers of a mid-sized dense model, chunked prefill on every GPU is the simpler and often better choice.
+So disaggregation is worth it when:
+
+- prompts are long, and the per-token latency target is strict;
+- the deployment is large enough to choose the prefill-to-decode ratio finely (DeepSeek's units alone take 4 and 18 nodes);
+- the two phases benefit from different parallel layouts, like DeepSeek's EP32 prefill against EP144 or EP320 decode;
+- there is fast networking for the KV cache.
+
+For one or two servers of a mid-sized dense model, chunked prefill on every GPU is the simpler and often better choice.
 
 ## 8. Real systems today
 
@@ -913,7 +930,7 @@ vllm serve deepseek-ai/DeepSeek-V3-0324 --tensor-parallel-size 1 --data-parallel
 
 The expert-parallel page lists the all-to-all backends, split by the two phases exactly as DeepSeek splits them:
 
-[![vLLM docs: vLLM provides multiple communication backends for EP, selected with --all2all-backend: allgather_reducescatter, the default, standard all2all using allgather and reducescatter primitives, general purpose; deepep_high_throughput for multi-node prefill, grouped GEMM with continuous layout, for prefill-dominated high-throughput workloads; deepep_low_latency for multi-node decode, CUDA graph support and masked layout, for decode-dominated low-latency workloads.](/img/multigpu/vllm-ep-doc.png)](/img/multigpu/vllm-ep-doc.png)
+[![vLLM docs, the communication backends for expert parallelism, selected with the all2all-backend option. The default is allgather_reducescatter, for general use. For multi-node prefill there is deepep_high_throughput, for prefill-dominated workloads. For multi-node decode there is deepep_low_latency, with CUDA graph support, for low-latency workloads.](/img/multigpu/vllm-ep-doc.png)](/img/multigpu/vllm-ep-doc.png)
 
 ### SGLang
 
@@ -930,7 +947,7 @@ The expert-parallel page lists the all-to-all backends, split by the two phases 
 
 SGLang's PD disaggregation page explains the motivation in the terms of Section 7, including a problem specific to data-parallel attention:
 
-[![SGLang docs: Large Language Model inference comprises two distinct phases: Prefill and Decode. The Prefill phase is computation-intensive, processing the entire input sequence, while the Decode phase is memory-intensive, managing the KV cache for token generation. Traditionally these phases are handled within a unified engine, where combined scheduling of prefill and decode batches introduces inefficiencies. Issues with unified scheduling: 1. Prefill interruption: incoming prefill batches frequently interrupt ongoing decode batches, causing substantial delays in token generation. 2. DP attention imbalance: in data-parallel attention, one DP worker may process a prefill batch while another handles a decode batch simultaneously, leading to increased decode latency. PD Disaggregation resolves these by separating the two stages, enabling tailored optimizations for each. Currently, we support Mooncake and NIXL as the transfer engine.](/img/multigpu/sglang-pd-doc.png)](/img/multigpu/sglang-pd-doc.png)
+[![SGLang docs, why to separate prefill and decode. Prefill is computation-intensive, and decode is memory-intensive. With unified scheduling, incoming prefill batches interrupt ongoing decode batches and delay token generation. In data-parallel attention, one worker may process a prefill batch while another handles a decode batch, which raises decode latency. PD disaggregation separates the two stages, and Mooncake and NIXL are the supported transfer engines.](/img/multigpu/sglang-pd-doc.png)](/img/multigpu/sglang-pd-doc.png)
 
 A single-node disaggregated setup from that page (Llama 3.1 8B, one GPU each, Mooncake transfer) is three commands:
 
@@ -943,14 +960,14 @@ python -m sglang_router.launch_router --pd-disaggregation \
   --prefill http://127.0.0.1:30000 --decode http://127.0.0.1:30001 --host 0.0.0.0 --port 8000
 ```
 
-The router receives each request, sends it to a prefill server, and has the decode server pick up the KV cache over RDMA (the `mlx5_roce0` device is the RDMA network card). The page's DeepSeek-V3 example uses two prefill nodes with `--tp-size 16 --attn-dp-size 8 --moe-a2a-backend deepep`: attention in data-parallel groups, experts over all 16 GPUs with DeepEP.
+The router receives each request and sends it to a prefill server. The decode server then picks up the KV cache over RDMA (the `mlx5_roce0` device is the RDMA network card). The page's DeepSeek-V3 example uses two prefill nodes with `--tp-size 16 --attn-dp-size 8 --moe-a2a-backend deepep`. Attention runs in data-parallel groups, and the experts spread over all 16 GPUs with DeepEP.
 
 ### The orchestration layer: Dynamo and llm-d
 
-Running disaggregation and wide expert parallelism in production needs more than one engine process: routers that know where each KV cache lives, a way to move KV between machines, and autoscaling of the prefill and decode pools separately. Two open-source projects package this around the engines:
+Running disaggregation and wide expert parallelism in production needs more than one engine process. Routers must know where each KV cache lives, KV must move between machines, and the prefill and decode pools must scale separately. Two open-source projects package this around the engines:
 
-- **[NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo)** describes itself as "the open-source, datacenter-scale inference stack". It runs on top of SGLang, TensorRT-LLM or vLLM ("it doesn't replace" them) and adds disaggregated prefill and decode pools that scale independently, KV-aware routing ("based on worker load and KV cache overlap"), and a KV block manager that offloads cache from GPU to CPU, SSD and remote storage. Its transfer library, [NIXL](https://github.com/ai-dynamo/nixl) (NVIDIA Inference Xfer Library), is also one of vLLM's KV connectors and SGLang's transfer backends. Latest release at the time of writing: v1.5.1, 7 October 2026.
-- **[llm-d](https://github.com/llm-d/llm-d)**, a Cloud Native Computing Foundation sandbox project started by Red Hat, Google Cloud, IBM Research, CoreWeave and NVIDIA, is "a high-performance distributed inference serving stack optimized for production deployments on Kubernetes". Its documented ["well-lit paths"](https://llm-d.ai/docs/well-lit-paths) include prefix-cache-aware routing, prefill/decode disaggregation, and "wide expert parallelism" for large MoE models. Latest release: v0.10.0, 29 September 2026.
+- **[NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo)** describes itself as "the open-source, datacenter-scale inference stack". It runs on top of SGLang, TensorRT-LLM or vLLM ("it doesn't replace" them). It adds disaggregated prefill and decode pools that scale independently, and KV-aware routing ("based on worker load and KV cache overlap"). A KV block manager offloads cache from GPU to CPU, SSD and remote storage. Its transfer library, [NIXL](https://github.com/ai-dynamo/nixl) (NVIDIA Inference Xfer Library), is also one of vLLM's KV connectors and SGLang's transfer backends. Latest release at the time of writing: v1.5.1, 7 October 2026.
+- **[llm-d](https://github.com/llm-d/llm-d)** is a Cloud Native Computing Foundation sandbox project started by Red Hat, Google Cloud, IBM Research, CoreWeave and NVIDIA. It calls itself "a high-performance distributed inference serving stack optimized for production deployments on Kubernetes". Its documented ["well-lit paths"](https://llm-d.ai/docs/well-lit-paths) include prefix-cache-aware routing, prefill/decode disaggregation, and "wide expert parallelism" for large MoE models. Latest release: v0.10.0, 29 September 2026.
 
 Both build on vLLM (and in Dynamo's case SGLang and TensorRT-LLM as well); neither replaces the parallelism inside an engine. They decide which engine instance a request goes to and where its KV cache moves, the cluster-level version of the routing in [Part 6](llm-inference-6-serving-in-production.md).
 
@@ -958,11 +975,13 @@ Both build on vLLM (and in Dynamo's case SGLang and TensorRT-LLM as well); neith
 
 ### A decision guide
 
-{{FIG:decision|A first decision guide. Every branch is a rule from Sections 1 to 7; the last step is always to measure.}}
+{{SK:s7_choose|In short: ask two questions about size, then look at the model and the traffic. Each answer is a rule from Sections 1 to 7, and the last step is always to measure.}}
 
 ### Worked example 1: Llama 3.1 8B
 
-Weights 16 GB, 128 KiB of KV per token. One H100 holds the model plus $$(72 - 16)\ \text{GB} / 128\ \text{KiB} \approx 427{,}000$$ tokens of KV cache: 52 conversations of 8,192 tokens. The decode floor is 4.8 ms per step on one GPU. **Use one GPU per copy, and add copies for more traffic.** Tensor parallelism would only add all-reduces to a model that already fits; at TP=2 the step floor halves to 2.4 ms, which is worth it only if a per-token latency target cannot be met otherwise. Disaggregation, by our simulation, does not raise goodput at this size unless the per-token target is very strict. Everything else about scaling this model is in [Part 6](llm-inference-6-serving-in-production.md).
+Weights 16 GB, 128 KiB of KV per token. One H100 holds the model plus $$(72 - 16)\ \text{GB} / 128\ \text{KiB} \approx 427{,}000$$ tokens of KV cache: 52 conversations of 8,192 tokens. The decode floor is 4.8 ms per step on one GPU. **Use one GPU per copy, and add copies for more traffic**, as in [Part 6](llm-inference-6-serving-in-production.md).
+
+Tensor parallelism would only add all-reduces to a model that already fits. At TP=2 the step floor halves to 2.4 ms, which is worth it only if a per-token latency target cannot be met otherwise. Disaggregation, by our simulation, does not raise goodput at this size unless the per-token target is very strict.
 
 ### Worked example 2: Llama 3.1 70B on one 8-GPU node
 
@@ -976,20 +995,30 @@ The weights (141 GB) need at least two GPUs, and realistically more to leave roo
 | TP=4, 2 copies | 109 each, 218 total | 12.2 | 19.1 ms, 6,702 | 6,702 tokens/s at 19.1 ms (batch 64) |
 | TP=2, 4 copies | 2 each | 22.9 | (does not fit) | 347 tokens/s |
 
-**Worked numbers for TP=4.** Each copy has $$4\times72 = 288$$ GB usable; the weights take 141 GB, leaving 147 GB, which at $$320\ \text{KiB}\times4{,}096 = 1.25$$ GiB per conversation holds 109 conversations. For TP=8 the free memory is $$576 - 141 = 435$$ GB: **324** conversations, three times as many, because the weights are stored once instead of twice.
+**Worked numbers for TP=4.** Each copy has $$4\times72 = 288$$ GB usable, and the weights take 141 GB, leaving 147 GB. One conversation takes $$320\ \text{KiB}\times4{,}096 = 1.25$$ GiB, so there is room for 109. For TP=8 the free memory is $$576 - 141 = 435$$ GB: **324** conversations, three times as many, because the weights are stored once instead of twice.
 
-You may have heard "prefer more copies over wider tensor parallelism". For a 70B model on 80 GB GPUs this model says the opposite. At the same 128 sequences in flight on the node, one TP=8 copy makes **8,779 tokens per second at 14.6 ms per token**, while two TP=4 copies (64 each) make **6,702 at 19.1 ms**. Decode is memory-bound, and two copies read the 141 GB of weights twice per step where one copy reads them once. The extra all-reduces of TP=8 cost less than that second read. TP=8 also has three times the KV room, so it can go on to 11,482 tokens per second at batch 256, and it gives the lowest latency for a single user (6.9 against 12.2 ms). TP=2 barely fits the weights and is useless.
+You may have heard "prefer more copies over wider tensor parallelism". For a 70B model on 80 GB GPUs this estimate says the opposite.
 
-More copies do win in other conditions: when the weights are a small part of each step's memory traffic (long contexts, where the KV cache dominates), when the links are slow (no NVLink, so all-reduce is expensive), and for reasons a roofline ignores, such as isolating failures and scheduling requests independently. So the lesson is a method, not a rule: **count the KV room for each layout first, then compare latency and throughput at the batch sizes your traffic needs**, and confirm with a benchmark as in Part 6.
+Keep 128 sequences in flight on the node. One TP=8 copy makes **8,779 tokens per second at 14.6 ms per token**. Two TP=4 copies (64 each) make **6,702 at 19.1 ms**. Decode is memory-bound, and two copies read the 141 GB of weights twice per step where one copy reads them once. The extra all-reduces of TP=8 cost less than that second read.
+
+TP=8 also has three times the KV room, so it can go on to 11,482 tokens per second at batch 256. And it gives the lowest latency for a single user (6.9 against 12.2 ms). TP=2 barely fits the weights and is useless.
+
+More copies do win in other conditions:
+
+- the weights are a small part of each step's memory traffic, as with long contexts, where the KV cache dominates;
+- the links are slow, so without NVLink every all-reduce is expensive;
+- reasons a roofline ignores matter more, such as isolating failures and scheduling requests independently.
+
+So the lesson is a method, not a rule. **Count the KV room for each layout first, then compare latency and throughput at the batch sizes your traffic needs.** Confirm with a benchmark as in Part 6.
 
 ### Worked example 3: a large MoE across nodes
 
-DeepSeek-V3 in FP8 needs 671 GB for weights: at least nine 80 GB GPUs, so more than one node. Its attention is small and its KV cache tiny (68.6 KiB per token), so copying attention is cheap; its experts are huge, so spreading them is the only option. The layouts from Section 6 follow:
+DeepSeek-V3 in FP8 needs 671 GB for weights: at least nine 80 GB GPUs, so more than one node. Its attention is small and its KV cache tiny (68.6 KiB per token), so copying attention is cheap. Its experts are huge, so spreading them is the only option. The layouts from Section 6 follow:
 
 - **Small deployment (2 nodes, 16 GPUs):** attention in data-parallel groups, experts spread over all 16 GPUs with EP, DeepEP for the all-to-all. This is SGLang's documented two-node example.
-- **Large deployment (dozens of nodes):** separate prefill and decode units, with wider EP for decode (EP144 to EP320 in DeepSeek's case), redundant copies of hot experts, and two micro-batches to hide the all-to-all.
+- **Large deployment (dozens of nodes):** separate prefill and decode units, with wider EP for decode (EP144 to EP320 in DeepSeek's case). Hot experts get redundant copies, and two micro-batches hide the all-to-all.
 
-The all-to-all cost from Section 6 sets the limits. At about 11 ms of dispatch and combine per decode step at EP8 (more at wider EP), the communication must be overlapped with computation, and the network matters as much as the GPUs. That is why DeepSeek limits each token to 4 nodes, and why the decode units are so large: many GPUs reading their own experts in parallel is what makes a 37-billion-active-parameter step fast.
+The all-to-all cost from Section 6 sets the limits. Dispatch and combine take about 11 ms per decode step at EP8, and more at wider EP. That communication must be overlapped with computation, and the network matters as much as the GPUs. It is why DeepSeek limits each token to 4 nodes. It also explains the large decode units: only many GPUs reading their own experts in parallel make a step with 37 billion active parameters fast.
 
 ## 10. Summary
 
@@ -1009,7 +1038,9 @@ The all-to-all cost from Section 6 sets the limits. At about 11 ms of dispatch a
 | Fixing MoE imbalance | Place by load (1.81 to 1.12 at EP=8 on code); copy hot experts (6.75 to 1.67 at EP=64) | Simulation on measured routing |
 | Disaggregation | Moves 2.5 GiB per 8K-token 70B prompt (54 ms on one NIC, under 1 ms exposed layer by layer); wins under strict TPOT and at scale, not by default | Arithmetic; simulation |
 
-Return to where we started. A 70B model does not fit on one GPU, so it is cut into pieces that must talk. Inside a server, where talking is cheap, every layer is split (tensor parallelism) and the GPUs add up their partial results 160 times per token. Between servers, where talking is slow, the model is cut into stages (pipeline parallelism) that pass one message per step. Mixture-of-experts models send each token to the GPUs holding its experts (expert parallelism), and the real difficulty is that some experts are far more popular than others. Finally, the two phases of every request can live on different GPUs (disaggregation), at the price of moving the KV cache, which pays off for long prompts, strict per-token targets and large fleets. In every case the design follows one question: **how often must the GPUs talk, and how fast is the wire?**
+Return to where we started. A 70B model does not fit on one GPU, so it is cut into pieces that must talk. Inside a server, where talking is cheap, every layer is split (tensor parallelism), and the GPUs add up their partial results 160 times per token. Between servers, where talking is slow, the model is cut into stages (pipeline parallelism) that pass one message per step.
+
+Mixture-of-experts models send each token to the GPUs holding its experts (expert parallelism). The real difficulty there is that some experts are far more popular than others. Finally, the two phases of every request can live on different GPUs (disaggregation), at the price of moving the KV cache. That pays off for long prompts, strict per-token targets and large fleets. In every case the design follows one question: **how often must the GPUs talk, and how fast is the wire?**
 
 ### The series so far
 
@@ -1038,7 +1069,7 @@ python code/multigpu/kv_transfer.py     # Section 7: KV transfer arithmetic
 python code/multigpu/disagg_sim.py      # Section 7: colocated vs disaggregated goodput
 ```
 
-If you have a machine with two or more NVIDIA GPUs, change the backend in `tp_demo.py` from `gloo` to `nccl` and put each rank's tensors on `cuda:<rank>`; the same code then runs real tensor parallelism over NVLink or PCIe, and the all-reduce timings in part C become your own $$\alpha$$ and $$\beta$$.
+You can repeat the run on a machine with two or more NVIDIA GPUs. Change the backend in `tp_demo.py` from `gloo` to `nccl`, and put each rank's tensors on `cuda:<rank>`. The same code then runs real tensor parallelism over NVLink or PCIe. The all-reduce timings in part C become your own $$\alpha$$ and $$\beta$$.
 
 ## References
 

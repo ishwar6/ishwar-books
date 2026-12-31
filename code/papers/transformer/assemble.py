@@ -114,13 +114,17 @@ def build(part, strict=False):
     src = os.path.join(HERE, f'part{part}.md')
     figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
     F = json.load(open(figs)) if os.path.exists(figs) else {}
+    sk = os.path.join(HERE, 'results', 'figs_sketch.json')       # the hand-drawn summaries, from sketches.mjs
+    if os.path.exists(sk):
+        F.update({k: v for k, v in json.load(open(sk)).items() if k.startswith(f'sk{part}_')})
     s = open(src).read()
     problems = ste_report(s, part)
     used = set()
 
     def rep(m):
         used.add(m.group(1))
-        return f'<figure class="fig">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
+        cls = 'fig sketch' if m.group(1).startswith('sk') else 'fig'
+        return f'<figure class="{cls}">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
     s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, s)
     assert '{{' not in s, 'unreplaced figure placeholder'
     assert EM_DASH not in s, 'em dash found'

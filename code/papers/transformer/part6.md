@@ -117,6 +117,8 @@ Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empt
 >
 > The base model is the surprise. At 27.3 BLEU it already beats every older entry on English-to-German, ensembles included. Its cost is $$3.3 \cdot 10^{18}$$, the lowest number in the cost column. It is about 23 times cheaper than the ConvS2S ensemble that it beats.
 
+{{FIG:sk6_score|In short: a better score at a lower cost. The big model needed less than a third of the operations of the best older ensemble.}}
+
 > [!DEFINITION] Ensemble
 > Several models trained apart, whose predictions are averaged at test time. An ensemble of 8 models is usually better than one model, but it costs 8 times as much to train and to run. In Table 2, the rows with "Ensemble" are such groups.
 
@@ -190,6 +192,8 @@ Both numbers match Table 2: $$3.3 \cdot 10^{18}$$ and $$2.3 \cdot 10^{19}$$. The
 
 > [!DEFINITION] Beam search
 > A way to pick the output sentence one token at a time. **Greedy** decoding keeps only the single best word at each step. Beam search with a beam size of 4 keeps the 4 best partial sentences at each step. It extends each of them and again keeps the best 4. At the end it returns the best complete sentence.
+
+{{FIG:sk6_beam|In short: greedy decoding keeps one sentence, and beam search keeps the best few. The example comes from our own run later on this page.}}
 
 Beam search compares sentences by their log probability: the sum of the logs of the probability of each word. Each word adds a negative number, so a long sentence always has a lower score than a short one. Without a fix, beam search prefers short translations. The length penalty from the GNMT paper divides the score by a factor that grows with the length $$|Y|$$:
 
@@ -702,6 +706,8 @@ Here our model does not repeat the paper. Head 3 puts 0.88 on "application", the
 This series read the paper from its title to its appendix. The [Background](background-the-road-to-the-transformer.md) showed the problem: RNNs read a sentence one word at a time, and attention was only a helper. [Part 1](part-1-the-big-idea.md) gave the idea: drop the recurrence and keep only attention.
 
 [Part 2](part-2-the-architecture.md) built the stacks, the feed-forward networks, the embeddings and the sine-wave positions. [Part 3](part-3-attention.md) opened the attention equation and its heads. [Part 4](part-4-why-self-attention.md) showed why attention wins: few sequential steps and short paths between any two words. [Part 5](part-5-training.md) trained the model in 12 hours. This part showed the scores, the cost and the ablations.
+
+{{FIG:sk6_family|In short: three families of models that grew from this paper.}}
 
 The impact came fast and went far beyond translation:
 

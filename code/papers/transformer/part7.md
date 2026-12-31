@@ -11,6 +11,8 @@ Parts 1 to 6 explained the Transformer one idea at a time. In this part we write
 
 The proof has three steps. First, each block gives the same numbers as PyTorch's own version of that block. Second, the weights of a released English to German model, copied into our code, give the same translations as the official library. Third, our code trains a small model on a laptop, and the model learns a task that needs attention.
 
+{{FIG:sk7_proof|In short: the three checks of this part.}}
+
 ## The package: Figure 1 as code {§3}
 
 The code lives in one folder, [code/papers/transformer/scratch](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer/scratch). The main file, `model.py`, has one small class for each block of Figure 1. It uses only the basic parts of PyTorch: `nn.Linear`, `nn.Embedding`, `nn.LayerNorm` and `nn.Dropout`. It does not use `nn.MultiheadAttention` or `nn.Transformer`, because those would hide the parts we want to see.
@@ -651,6 +653,8 @@ After six encoder layers, the outputs agree to 0.0000019, on numbers as large as
 
 The model predicts one token at a time. To write a whole sentence, we give it the start token and pick a next token. We add that token to the input and repeat until the model writes the end token.
 
+{{FIG:sk7_loop|In short: the encoder runs one time, and the decoder runs again for each new token.}}
+
 > [!DEFINITION] Greedy decoding
 > At each step, take the single most likely next token. It is fast, but an early choice can never be undone, even if it leads to a poor sentence.
 
@@ -715,6 +719,8 @@ The task must need attention and run on a laptop. We chose dates. The input is a
 | `1963-09-01` | `1 September 1963` |
 
 The task is small but not trivial. The day, the month and the year change places, so each output character must find the right input character. The two month digits must become a word. The day loses its leading zero, so outputs have different lengths. There are 73,049 dates from 1900 to 2099; we keep 2,000 aside for testing and never train on them.
+
+{{FIG:sk7_date|In short: why this task needs attention. Each output part must find its place in the input.}}
 
 Both sides use characters as tokens, from one shared vocabulary of 41 tokens. It holds three special tokens (pad, start, end), the digits, the dash, the space and the letters of the month names. The model is the paper's design at a smaller size: $$d_{\text{model}} = 128$$, 4 heads, $$d_{ff} = 512$$, 2 encoder and 2 decoder layers, dropout 0.1. It has 930,944 parameters, and the file is 3.8 MB.
 

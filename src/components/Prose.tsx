@@ -1,7 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 const BASE = import.meta.env.BASE_URL
+// three.js: load it only on a page that has a scene, and only the scenes of that subject
+const OptimizerScenes = lazy(() => import('./OptimizerScenes'))
+const InferenceScenes = lazy(() => import('./InferenceScenes'))
+const INFERENCE = ['batch', 'cache', 'paging', 'split']
 
 async function renderMermaid(root: HTMLElement) {
   const nodes = [...root.querySelectorAll<HTMLElement>('.mermaid')]
@@ -37,6 +41,13 @@ function fitMath(root: HTMLElement) {
 export default function Prose({ html }: { html: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const [boxes, setBoxes] = useState<HTMLElement[]>([])
+
+  // the page's HTML is made at build time: find the places it keeps for a 3D scene
+  useEffect(() => {
+    setBoxes([...(ref.current?.querySelectorAll<HTMLElement>('.scene3d-box') ?? [])])
+    return () => setBoxes([])
+  }, [html])
 
   useEffect(() => {
     const root = ref.current
@@ -97,5 +108,11 @@ export default function Prose({ html }: { html: string }) {
     }
   }, [html, navigate])
 
-  return <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+  const Scenes = boxes.some((b) => INFERENCE.includes(b.dataset.scene ?? '')) ? InferenceScenes : OptimizerScenes
+  return (
+    <>
+      <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+      {boxes.length > 0 && <Suspense fallback={null}><Scenes boxes={boxes} /></Suspense>}
+    </>
+  )
 }

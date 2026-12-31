@@ -4,7 +4,12 @@ from pathlib import Path
 import json, re
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+import sys
+sys.path.insert(0, str(ROOT / 'code/inference'))
+from series import add, check
 s = (HERE / 'article.md').read_text()
+check(s, 7)
+s = add(s, 7)
 figures = json.loads((HERE / 'results/figures.json').read_text())
 s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', lambda m: f'<figure class="fig">{figures[m[1]]}<figcaption>{m[2]}</figcaption></figure>', s)
 assert '{{' not in s, 'Unresolved placeholder'

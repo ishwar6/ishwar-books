@@ -178,6 +178,8 @@ $$
 
 Read it left to right. The first line keeps two running means: $$m_t$$ for the gradient and $$v_t$$ for its square. The numbers $$\beta_1$$ and $$\beta_2$$ say how much of the old average to keep at each step. Both averages start at 0, so they are too small at first; dividing by $$1-\beta^t$$ corrects this ("bias correction"). The update divides the mean by the root of the mean square. $$\epsilon$$ only guards against a division by zero.
 
+{{FIG:sk5_adam|In short: Adam remembers the direction of the gradient and its size, and divides one by the other.}}
+
 A worked step. Take lr = 0.001, start from $$m = v = 0$$, and let the first gradient be $$g = 0.5$$. Then $$m_1 = 0.1 \times 0.5 = 0.05$$ and $$v_1 = 0.02 \times 0.25 = 0.005$$. Bias correction gives $$\hat m = 0.05 / 0.1 = 0.5$$ and $$\hat v = 0.005 / 0.02 = 0.25$$. The step is $$0.001 \times 0.5 / \sqrt{0.25} = 0.001$$. Our script prints the same:
 
 ```text
@@ -333,6 +335,8 @@ A large model can learn its training sentences by heart and then translate new s
 
 > [!DEFINITION] Regularization
 > Any method that stops a model from fitting its training data too exactly, so that it does better on new data. It often adds noise or a penalty during training. It is turned off when the model is used.
+
+{{FIG:sk5_guard|In short: dropout hides a part of the numbers, and label smoothing softens the answer. Both stop the model from being too sure.}}
 
 ### Residual dropout
 
@@ -491,6 +495,8 @@ With five words, the two readings of the paper differ clearly. One target is 0.9
 ## One training step, written out {§5}
 
 Section 5 lists its rules one by one. A training program uses them all at once, in a fixed order, many thousands of times. Here is that order on a tiny Transformer that we trained on the CPU. Its task: read a list of 3 to 8 digits and write it backwards. Lists of different lengths need padding, so every rule of this page takes part.
+
+{{FIG:sk5_step|In short: the seven moves of one training step, in the order of the code below.}}
 
 The model is PyTorch's own `nn.Transformer`, which has the paper's post-norm layers, with our embeddings and sine-wave positions around it. ([Part 7](part-7-build-it-from-scratch.md) builds the whole network from scratch; here the subject is the training loop.)
 

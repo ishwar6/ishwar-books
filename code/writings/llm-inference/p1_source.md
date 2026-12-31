@@ -11,48 +11,40 @@ accent: "#7c9cff"
 
 You type a question into a chatbot and press enter. There is a short pause. Then the first word appears, and the rest of the answer streams out at a steady pace, word after word.
 
-The pause and the stream are two different jobs. They use the same model, but they hit opposite limits inside the computer. Once you see why, most of what LLM serving systems do, from vLLM's design to the size of a GPU bill, starts to make sense.
+The pause and the stream are two different jobs. They use the same model, but they hit opposite limits inside the computer. That difference explains most of what LLM serving systems do, from vLLM's design to the size of a GPU bill.
 
 > [!TIP] The whole idea in one minute
-> An LLM writes one small piece of text per step, in a loop. It reads your whole question in one fast step, then writes the answer one piece per step. Every step must move the entire model from the GPU's memory to its calculators, and that move, not the arithmetic, takes most of the time. So the most useful trick is to write for many conversations in the same step: one move of the model then serves all of them. This page builds each of those ideas from zero, with measurements.
+> An LLM writes one small piece of text per step, in a loop. It reads your whole question in one fast step, then writes the answer one piece per step. Every step must move the entire model from the GPU's memory to its calculators, and that move, not the arithmetic, takes most of the time. So the most useful trick is to write for many conversations in the same step: one move of the model then serves all of them.
 
 Every number here comes from a real model, Qwen2.5-0.5B, on the GPU of an Apple M5 Pro (64 GB) with PyTorch. It is a small model, so the absolute times are small too. The shapes are the same on a data-centre GPU, and where it matters I show the numbers for an NVIDIA H100.
 
 ## How a model writes one word
 
-A language model does not see words. It sees **tokens**.
-
-> [!DEFINITION] Token
-> A small piece of text that the model treats as one unit: often a whole word, sometimes part of a word or a punctuation mark. The model has a fixed list of all the tokens it knows, called its vocabulary.
-
-Here is how our model's tokenizer cuts two sentences. Common words are one token each. A long or rare word is cut into pieces the model has seen often.
+A language model does not see words. It sees **tokens**, the units in its fixed vocabulary. Common words are one token each. A long or rare word is cut into pieces the model has seen often.
 
 {{FIG:tokens|Two sentences cut into tokens by Qwen2.5-0.5B's tokenizer. "The cat sat on the" is five tokens; "Tokenization" and "unbelievably" are each cut into two pieces.}}
 
-The model's job is narrow. You give it a list of tokens. It runs them through a stack of layers (24 in our model). Out comes one thing: a score for every token in its vocabulary, saying how likely it is to come **next**. You pick one of the likely tokens, and you have the next piece of text.
+The model's job is narrow. It takes a list of tokens and runs them through a stack of layers (24 in our model). Out comes a score for every token in the vocabulary, which says how likely that token is to come **next**. Pick one of the likely tokens, and you have the next piece of text.
 
 {{FIG:loop|The generation loop. Everything so far goes in, one new token comes out, it is added to the end, and the whole model runs again.}}
 
 To write a whole answer, you repeat that. Add the new token to the end, run the model again, and get the next one. A 500-token answer needs 500 runs of the model, one after another. Each run needs the token from the run before it, so the runs cannot happen at the same time.
 
-That loop is the whole of LLM inference. Every trick in this series makes the loop faster or makes one GPU run more loops at once.
-
-> [!DEFINITION] Inference
-> Using a trained model to produce output, as opposed to training it. For a language model, inference is the generation loop above.
+That loop is the whole of LLM **inference**, the use of a trained model to produce output. Every trick in this series makes the loop faster, or lets one GPU run more loops at once.
 
 ## Two phases: reading and writing
 
-The clearest way to see the two phases is to follow one request from start to finish. Say you ask:
+Follow one request from start to finish. Say you ask:
 
 > What is the capital of France?
 
-The tokenizer cuts that question into 7 tokens: `What`, `is`, `the`, `capital`, `of`, `France`, `?`. Here is what the model does with them, step by step.
+The tokenizer cuts that question into 7 tokens: `What`, `is`, `the`, `capital`, `of`, `France`, `?`. The model then works in steps.
 
 {{FIG:request_steps|One request, step by step. Step 0 takes in all seven prompt tokens together and produces the first word. Every later step takes in one word and produces the next.}}
 
 **Step 0 is special.** The whole question already exists, so nothing about it is unknown. The model can take in **all 7 tokens at the same time**, the way you read a short sentence at a glance. Inside the GPU, the 7 tokens travel through every layer side by side, as one block of numbers. Each layer handles all 7 in one operation.
 
-At the end of step 0 the model has done two things. It has picked the first word of the answer, `The`. And while it read, it wrote down **notes** about each of the 7 tokens, so that it never has to read them again. Those notes matter a lot for memory, and they come back at the end of this page.
+At the end of step 0 the model has done two things. It has picked the first word of the answer, `The`. And while it read, it wrote down **notes** about each of the 7 tokens, so that it never has to read them again. Those notes matter a lot for memory, and they come back later on this page.
 
 **Every step after that is different.** To produce the second word, the model needs the first. To produce the third, it needs the second. So each step takes in exactly **one** new token, the one it just wrote, and produces exactly one more.
 
@@ -68,15 +60,15 @@ At the end of step 0 the model has done two things. It has picked the first word
 > The first step of a request. The model reads the whole prompt in one pass, writes its notes on every prompt token, and produces the first token of the answer.
 
 > [!DEFINITION] Decode
-> Every later step: the model takes in the one token it wrote last and produces one more. A 500-token answer is 500 decode steps.
+> Every later step. The model takes in the one token it wrote last and produces one more. For a 500-token answer, prefill gives the first token and 499 decode steps give the rest.
 
 ### Why can't the answer be written all at once too?
 
-Because the answer does not exist yet. The prompt is complete the moment you press enter, so all of it can be handled together. The answer is invented one token at a time, and the model cannot know word 3 before it has chosen word 2. Reading a finished page is fast because you can take it in at a glance. Writing a sentence is slower because each word waits for the one before it.
+Because the answer does not exist yet. The prompt is complete the moment you press enter, so all of it can be handled together. The answer is invented one token at a time, and the model cannot know word 3 before it has chosen word 2. You can take in a finished page at a glance, but each word you write waits for the one before it.
 
 ### What the two phases look like in time
 
-Here are the two phases drawn to scale, with real timings for a 512-token prompt.
+This is a real run with a 512-token prompt.
 
 {{FIG:timeline|The two phases drawn to scale from real measurements: one wide prefill step, then a long run of narrow decode steps, one for each new token.}}
 
@@ -86,7 +78,7 @@ The two phases match the two numbers that every serving dashboard shows, and the
 > The time from sending a request to seeing the first token of the answer. It is mostly the prefill step, plus any time the request waits in a queue.
 
 > [!DEFINITION] TPOT (time per output token)
-> The average time between two tokens of the answer after the first one, also called inter-token latency. It is the length of one decode step.
+> The average time between two tokens of the answer, after the first one. It is the length of one decode step.
 
 | Metric | What you feel | Set by |
 |---|---|---|
@@ -95,32 +87,26 @@ The two phases match the two numbers that every serving dashboard shows, and the
 
 In the France example, TTFT is the length of step 0. TPOT is the average length of steps 1 to 4. In the 512-token run, TTFT is about 27 ms and TPOT is about 10 ms.
 
+{{SK:s1_phases|In short: the prompt already exists, so the model reads all of it in one step. The answer does not exist yet, so the model writes it one token per step. Times from our run with a 512-token prompt.}}
+
 ## The measurement that surprises everyone
 
-Here is a simple experiment. Take a 512-token prompt and measure how long the model takes to **read** it (prefill). Then measure how long it takes to **write** 512 new tokens (decode). It is the same model and the same number of tokens.
+Take a 512-token prompt and measure how long the model takes to **read** it (prefill). Then measure how long it takes to **write** 512 new tokens (decode). It is the same model and the same number of tokens.
 
 {{FIG:read_vs_write|Reading 512 tokens versus writing 512 tokens, measured on Qwen2.5-0.5B. The prefill bar is so short it is barely visible.}}
 
 Reading took **27 milliseconds**. Writing took **5.2 seconds**. That is about 190 times longer for the same number of tokens.
 
-Nothing is broken. Every LLM on every GPU behaves like this. To see why, we need to look at what a GPU is made of, at the level that matters here.
+Nothing is broken. LLMs on other GPUs show the same pattern, and a published example comes later on this page. The reason is in how a GPU is built.
 
 ## What a GPU is made of
 
-First, what is the model, physically? It is a very large set of numbers called **weights**.
+Physically, a model is a very large set of learned numbers, its **weights**. To run the model, the GPU multiplies the input by these numbers, layer by layer. Our model has 494 million of them. Each one is stored in a 16-bit format, which takes 2 bytes, so the model is **0.99 GB** of numbers. Llama 3.1 8B is about 16 GB. The largest models are hundreds of gigabytes.
 
-> [!DEFINITION] Weights (parameters)
-> The numbers a model learned during training. Running the model means multiplying the input by these numbers, layer by layer. Our model has 494 million of them.
-
-Each weight is stored in 16-bit format, which takes 2 bytes. So our small model is 494 million × 2 bytes = **0.99 GB** of numbers. Llama 3.1 8B is about 16 GB. The largest models are hundreds of gigabytes.
-
-For this page, a GPU has two parts that matter: a place that **stores** numbers and a place that **calculates** with them.
+Two parts of a GPU matter here: a place that **stores** numbers and a place that **calculates** with them. The second place is thousands of **compute cores** that work in parallel. They can only calculate with numbers that have already arrived from memory.
 
 > [!DEFINITION] HBM (GPU memory)
 > High-bandwidth memory: the GPU's main memory, built from memory chips beside the processor. It holds the weights and everything else the model needs. An H100 has 80 GB of it.
-
-> [!DEFINITION] Compute cores
-> The parts of the GPU that do arithmetic. There are thousands of them, and they work in parallel. They can only calculate with numbers that have already arrived from memory.
 
 Between the two runs a link with a fixed speed. So a GPU has two speed limits, and each one has its own unit.
 
@@ -132,26 +118,23 @@ Between the two runs a link with a fixed speed. So a GPU has two speed limits, a
 
 {{FIG:gpu_parts|A GPU reduced to the two parts that matter here: memory that holds the weights, compute cores that do the arithmetic, and a link between them with a fixed bandwidth.}}
 
-Now compare the two speeds of the H100. In one second it can do 989 trillion operations, but it can move only 3.35 trillion bytes. Divide one by the other: in the time it takes to bring in **one byte**, the cores could do about **295 operations**. The calculators are far faster than the delivery.
+Now compare the two speeds of the H100. In one second it can do 989 trillion operations, but it can move only 3.35 trillion bytes. Divide one by the other: in the time it takes to bring in **one byte**, the cores could do about **295 operations**. The cores are far faster than the delivery.
 
 ### A kitchen with a narrow door
 
 Picture a chef who cooks extremely fast. The chef works at a small counter with room for only a few jars. All the ingredients sit in a big pantry down the hall, behind a narrow door. To cook, the chef must bring jars through the door, use them, and send them back to make room for the next ones.
 
-{{FIG:kitchen|The kitchen picture. A fast chef works at a small counter. The ingredient jars wait in a pantry, and everything must pass through a narrow door.}}
-
-Now the strange rule of this kitchen. Each round of cooking needs **every jar in the pantry**, once, in order.
+This kitchen has one strange rule. Each round of cooking needs **every jar in the pantry**, once, in order.
 
 With one dish per round, every jar comes through the door for a single dish. The chef waits at the door most of the time. If the chef cooks 512 dishes per round, each jar is used 512 times before it goes back. Now the chef is the busy one.
 
-The mapping is exact. The pantry is HBM, and the jars are the weights. The door is the memory bandwidth, and the chef's speed is FLOP/s. The small counter is the small, fast memory beside the compute cores, which is far too small to keep a whole model. That is why every step must bring the weights in again.
+The mapping is direct. The pantry is HBM, and the jars are the weights. The door is the memory bandwidth, and the chef's speed is FLOP/s. The small counter is the small, fast memory beside the compute cores, which is far too small to keep a whole model. That is why every step must bring the weights in again.
+
+{{SK:s1_door|In short: every step brings all the weights through the narrow door of memory bandwidth. Decode cooks one dish with them and the chef waits. Prefill cooks 512 dishes with the same jars.}}
 
 ## Why decode waits for memory
 
-A layer of the model is mostly a **matrix multiplication**: a grid of weights times the numbers that describe each token.
-
-> [!DEFINITION] Matrix multiplication
-> Multiplying a grid of numbers (a matrix) by a list of numbers (a vector) or by another grid. Each output number is a sum of products: each weight is multiplied by an input number and added to a running total. This "multiply-add" is 2 FLOPs.
+A layer of the model is mostly **matrix multiplication**: a grid of weights times the numbers that describe each token. Each weight is multiplied by an input number, and the result is added to a running total. This "multiply-add" is 2 FLOPs.
 
 A tiny example shows the whole effect. Take a 3 × 3 weight matrix, which is 9 weights. At 2 bytes each, reading it costs 18 bytes. Multiply it by one token's 3 numbers: each weight gets one multiply-add, so the work is 9 × 2 = 18 FLOPs. That is **1 FLOP for every byte** read.
 
@@ -161,16 +144,11 @@ Now multiply the same matrix by four tokens at once. You still read the 9 weight
 
 Decode is panel A, at a huge scale. It multiplies each weight matrix by **one** token, which engineers call a matrix-vector multiplication. Prefill is panel B with 512 columns instead of 4: a matrix-matrix multiplication. Both read every weight once per pass. Prefill gets 512 tokens of work out of that read. Decode gets one.
 
-{{FIG:weights_trip|Both phases pay for the same trip through memory. Prefill gets 512 tokens of work out of it. Decode gets one.}}
-
 We can check this with our measurements. Our GPU moves 262 GB/s, and the weights are 0.99 GB. So reading the weights once takes at least 0.99 ÷ 262 = **3.8 ms**. That is a floor: no decode step can be faster than one read of the model. The arithmetic for one token is about 0.99 billion FLOPs, which the GPU's cores could finish in a small fraction of that time.
 
 {{FIG:step_budget|Where the 10 ms of one decode step go at batch 1: at least 3.8 ms reading weights, most of the rest fixed overhead, and almost no time on arithmetic.}}
 
-We measured a decode step at **10 ms**. The weight read is over a third of it. Most of the rest is a fixed cost per step. A small model like this one runs as hundreds of small GPU jobs, called kernels, one after another. Each one has a start-up cost, and the cores sit idle between them.
-
-> [!DEFINITION] Kernel
-> One function that runs on the GPU, such as one matrix multiplication or one normalisation. A forward pass of the model is a long sequence of kernels.
+We measured a decode step at **10 ms**. The weight read is over a third of it. Most of the rest is a fixed cost per step. The model runs as hundreds of small GPU jobs, called **kernels**, one after another. Each one has a start-up cost, and the cores sit idle between them. [A later section](#from-a-python-line-to-the-gpu-cuda-and-kernels) follows one kernel into the GPU.
 
 Neither part of the 10 ms is arithmetic. That is the central fact of decode.
 
@@ -180,7 +158,7 @@ Neither part of the 10 ms is arithmetic. That is the central fact of decode.
 > [!NOTE] The one idea
 > **Decode is limited by how fast the GPU can move the weights, not by how fast it can multiply.** Decode is memory-bound. Prefill, which uses each weight for many tokens, is compute-bound.
 
-The vLLM paper puts the same fact at the centre of its introduction.
+The introduction of the vLLM paper states the same fact.
 
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §1 · page 1
 > [![The paragraph about autoregressive generation, with one at a time, repeated until the model outputs a termination token, and memory-bound, underutilizing the computation power of GPUs highlighted](/img/papers/vllm/p1-intro-autoregressive.png)](/img/papers/vllm/p1-intro-autoregressive.png)
@@ -189,9 +167,9 @@ The vLLM paper puts the same fact at the centre of its introduction.
 >
 > **What it means:**
 >
-> "Autoregressive" is the generation loop: each token is produced from all the tokens before it. A termination token is a special token that means "the answer is finished", so the loop stops there. The last sentence is the chef at the door. The GPU's calculators sit mostly idle because the loop feeds them one token at a time.
+> "Autoregressive" is the generation loop: each token is produced from all the tokens before it. A termination token is a special token that means "the answer is finished", so the loop stops there. The last sentence is the chef at the door. The GPU's compute cores sit mostly idle because the loop feeds them one token at a time.
 >
-> This is the problem the whole vLLM paper sets out to fix. It cannot make one decode step do more arithmetic per byte for a single user. It can make each step serve many users, which is where this page ends.
+> This is the problem the whole vLLM paper sets out to fix. It cannot make one decode step do more arithmetic per byte for a single user. It can make each step serve many users, which is the fix on this page.
 
 Two lines on page 3 of the same paper name the two kinds of multiplication from the 3 × 3 example.
 
@@ -216,94 +194,6 @@ Two lines on page 3 of the same paper name the two kinds of multiplication from 
 > This is decode, panel A. At each step $$t$$ the model takes in one token and computes the notes for that one token only. The older notes were saved in earlier steps. The step multiplies every weight matrix by a single vector, so each weight gives only one multiply-add for the bytes it cost to read.
 >
 > The paper also says when decode stops: at a maximum length, or when the model writes the end-of-sequence token. Until then, every step reads the whole model again. That is why decode, and not prefill, fills most of the 5.2 seconds in our measurement.
-
-## From a Python line to the GPU: CUDA and kernels
-
-The 10 ms step had a large part that was neither reading weights nor arithmetic: the fixed cost of starting hundreds of kernels. To see where that cost comes from, follow one line of Python all the way into the GPU.
-
-On NVIDIA GPUs, the software layer between your program and the chip is called **CUDA**.
-
-> [!DEFINITION] CUDA
-> NVIDIA's platform for running programs on its GPUs. It has a language based on C++, a driver, and libraries of ready-made kernels, such as matrix multiplication. PyTorch calls these libraries for you.
-
-### An analogy: a foreman and a crew
-
-Think of a building site. A foreman (the CPU) reads the plan, one line at a time. For each line, the foreman shouts one order to a huge crew (the GPU), such as "lay all these bricks". Then the crew splits into teams, and the teams work at the same time. The foreman does no building at all. The foreman only reads the plan and gives orders.
-
-Two facts follow from this picture. Each order takes the foreman a moment to shout, however small the job. And if every job is small, the crew finishes each one before the next order arrives, so the crew stands and waits.
-
-### What happens for `y = x @ W`
-
-Here is the real sequence for one matrix multiplication in PyTorch.
-
-{{FIG:cuda_path|One line of PyTorch on an NVIDIA GPU. The CPU launches a kernel. Its blocks of threads are spread over the streaming multiprocessors (SMs). The threads read W and x from HBM through the L2 cache into their own fast on-chip memory, do the multiply-adds, and write y back to HBM.}}
-
-1. **The CPU picks a kernel.** PyTorch sees a matrix multiplication of two GPU tensors. It chooses a matrix-multiply kernel from NVIDIA's libraries, sized for these shapes.
-2. **The CPU launches it.** It sends the GPU the kernel's code, the memory addresses of `x`, `W` and `y`, and how many **threads** to start. Then the CPU moves on at once. It does not wait for the answer.
-3. **The GPU spreads the work.** The threads come in groups called **thread blocks**. The GPU hands the blocks out to its **streaming multiprocessors**. An H100 has 132 of them. Each block computes one tile of `y`.
-4. **Each block reads, computes and writes.** Its threads copy their part of `W` and `x` from HBM into fast memory on the chip. They do the multiply-adds there, and they write their tile of `y` back to HBM.
-
-> [!DEFINITION] Thread, warp and thread block
-> A **thread** is one small sequence of instructions that runs on the GPU, usually working on a few numbers. The GPU runs threads in groups of 32 that move in step, called **warps**. A **thread block** is a group of threads, often a few hundred, that run on the same SM and can share data.
-
-> [!DEFINITION] Streaming multiprocessor (SM)
-> One of the GPU's processor units. Each SM has its own arithmetic units, including Tensor Cores for matrix multiplication, its own registers and its own small, fast shared memory. An H100 SXM has 132 SMs. The "compute cores" of this page live inside the SMs.
-
-The CUDA programming guide says it in two sentences. A kernel, "when called", is "executed N times in parallel by N different CUDA threads". And when the CPU launches it, "the blocks of the grid are enumerated and distributed to multiprocessors with available execution capacity".
-
-### The memory ladder
-
-Step 4 hides an important detail. A GPU has several kinds of memory, and they differ in size by a factor of thousands. The kitchen's "small counter" from earlier is really a ladder of memories.
-
-{{FIG:memory_ladder|The memories of an H100 on a log scale. Registers and shared memory sit inside each SM and add up to tens of megabytes. The L2 cache is 50 MB. HBM, 80 GB, is the only level big enough to hold a model.}}
-
-| Memory | Where it is | Size on an H100 SXM |
-|---|---|---|
-| registers | inside each SM | 256 KB per SM |
-| shared memory and L1 cache | inside each SM | 256 KB per SM, together |
-| L2 cache | on the chip, shared by all SMs | 50 MB |
-| HBM | memory chips beside the GPU | 80 GB, at 3.35 TB/s |
-
-> [!DEFINITION] SRAM and cache
-> **SRAM** is the fast memory built into the chip itself, such as registers and shared memory. A **cache** is SRAM that keeps copies of recently used data from HBM, so a second read of the same data is faster.
-
-The on-chip memories are much faster than HBM, but they are tiny. All 132 SMs together have about 34 MB of registers and about 34 MB of shared memory. Llama 3.1 8B needs 16.1 GB. So the weights cannot stay on the chip between steps. Every decode step must pull them from HBM again, at 3.35 TB/s, which is the floor this page measured.
-
-### Launch overhead: why small steps are slow
-
-Now back to the foreman. A launch takes the CPU a few microseconds. The work of a kernel at batch 1 is often smaller than that. Then the GPU finishes a kernel and waits for the next order.
-
-> [!DEFINITION] Launch overhead
-> The fixed time it takes to start one kernel: the CPU work in PyTorch and the driver, plus the GPU's start-up of the kernel. It is paid once per kernel, whatever the size of the work.
-
-We counted the operations in one decode step of our model. A step at batch 1 runs **880 GPU operations**, about 37 per layer. Then we timed a tiny operation, an add on 16 numbers, repeated 2,000 times. Each one took **3.4 microseconds**, with almost no arithmetic inside.
-
-So the launches alone cost about 880 × 3.4 µs = **3.0 ms** per step. Add the 3.8 ms floor for reading the weights, and about 6.8 ms of the 10 ms step is explained. The rest is time that these two numbers do not cover. Some kernels cost more than a tiny add to start, and each one does some work too.
-
-{{FIG:launch_gaps|Two timelines of one decode step. Without a CUDA graph, the CPU launches each kernel in turn, and the GPU waits in the gaps. With a CUDA graph, one launch replays the whole recorded step, and the kernels run back to back.}}
-
-This cost does not grow with the batch. A batch of 64 runs the same 880 operations, each on more numbers. That is part of the "fixed part" of the step that you will meet in the batching section below.
-
-> [!NOTE] Measured on Apple's GPU, not on CUDA
-> Our measurements ran on the GPU of an Apple M5 Pro, through Apple's Metal framework (PyTorch's `mps` device), not through CUDA. Apple's GPU has its own names: GPU cores instead of SMs, for example. But the ideas are the same on both. There is one launch per operation and a fixed cost per launch. There is small, fast memory on the chip and big, slow memory beside it. The scripts run on an NVIDIA GPU if you change `mps` to `cuda`.
-
-### Two fixes: CUDA graphs and kernel fusion
-
-**CUDA graphs** remove most of the launch cost. The engine runs one decode step once while CUDA records every kernel and its inputs. That record is a **graph**.
-
-From then on, the CPU launches the whole graph with one call, and the GPU runs the kernels back to back. A graph works only for fixed shapes, so engines record one graph for each of many batch sizes. By default, vLLM records full CUDA graphs for decode steps. For prefill and mixed steps, it uses graphs for the parts between the attention calls.
-
-> [!DEFINITION] CUDA graph
-> A recording of a fixed sequence of kernels and their inputs that the CPU can launch again with one call. It removes the launch cost of every kernel after the first, but it only fits the shapes it was recorded with.
-
-**Kernel fusion** removes trips to HBM. A layer has many small steps, such as a multiply, an add and a normalisation. Each one reads its input from HBM and writes its output back. A fused kernel does all of them in one pass. The numbers in between stay in registers and never go back to HBM. It also means fewer kernels, so fewer launches.
-
-{{FIG:fusion|Kernel fusion. Three small kernels make three reads and three writes to HBM. One fused kernel does the same three steps with one read and one write, because the in-between numbers stay in registers.}}
-
-> [!DEFINITION] Kernel fusion
-> Joining several GPU operations into one kernel, so the data is read from memory once and the results in between stay on the chip.
-
-Neither fix changes the floor. The weights must still come from HBM once per step. The fixes only cut the time on top of the floor. The rest of this page is about the floor itself, and about the one trick that spreads it over many users.
 
 ## Counting work per byte
 
@@ -350,14 +240,14 @@ Read it left to right. The speed a job can reach is the smaller of two numbers: 
 
 {{FIG:roofline_phases|A roofline for an H100. On the left slope, speed is capped by memory. On the flat roof, it is capped by compute. Decode at batch 1 sits at the bottom left; prefill sits on the roof.}}
 
-The roofline gives only a ceiling. Real jobs sit below it, because of the fixed costs per step that we saw above. Our M5 Pro shows the same pattern in what it really did:
+The roofline gives only a ceiling. Real jobs sit below it, because of the fixed cost of each step. Our M5 Pro shows the same pattern:
 
 | Job (measured on the M5 Pro) | FLOPs per byte | Real speed |
 |---|---|---|
 | decode, one sequence, 10.0 ms per step | 1 | 0.10 TFLOP/s |
 | prefill, 512 tokens in 27.4 ms | about 371 | 13.4 TFLOP/s |
 
-Prefill did over 100 times more arithmetic per second on the same chip. (The prefill intensity here is 371, not 512, because prefill only needs the large output layer for the last token. The script in the research notes counts both.) That gap is the 190x gap from the measurement above, seen as a picture.
+Prefill did over 100 times more arithmetic per second on the same chip. (The prefill intensity here is 371, not 512, because prefill only needs the large output layer for the last token. The script in the research notes counts both.) This is the cause of the 190x gap in the first measurement.
 
 <details>
 <summary>Research notes: how the roofline numbers were counted</summary>
@@ -380,7 +270,7 @@ Prompt length changes the prefill side too. Here is prefill on our model for pro
 
 Short prompts are slow per token. A 16-token prefill takes about as long as one decode step, because the fixed cost per step is larger than the work. As the prompt grows, the GPU gets enough work per weight to stay busy, and the rate climbs to about 21,500 tokens per second. At 8,192 tokens it dips a little.
 
-Most of that dip comes from attention, the step where every token looks at every earlier token. That part of the work grows with the square of the length. Part 2 explains attention.
+Most of that dip comes from attention, the step where every token looks at every earlier token. That part of the work grows with the square of the length. [Part 2](llm-inference-2-kv-cache.md) explains attention.
 
 A paper on scheduling these two phases, Sarathi-Serve, states the same split in one sentence and draws it from its own measurements.
 
@@ -393,7 +283,7 @@ A paper on scheduling these two phases, Sarathi-Serve, states the same split in 
 >
 > This is the roofline in words. Prefill is already on the roof, so giving it more work in the same pass gains little. Decode sits low on the slope, so anything that adds work per byte moves it up the slope.
 >
-> The last highlight names that thing: batching. The rest of this page explains what it is, why it works, and where it stops.
+> The last highlight names that thing: batching.
 
 > [!PAPER] Agrawal et al. (2024), Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve · Figure 3 · page 5
 > [![Figure 3 of Sarathi-Serve: prefill and decode throughput against batch size for Mistral-7B on one A100, with prefills are much more efficient than decode and batching boosts decode throughput almost linearly highlighted](/img/writings/llm-inference/p1-sarathi-fig3.png)](/img/writings/llm-inference/p1-sarathi-fig3.png)
@@ -402,36 +292,32 @@ A paper on scheduling these two phases, Sarathi-Serve, states the same split in 
 >
 > **What it means:**
 >
-> Look at the two y-axes first. The prefill panel counts in thousands of tokens per second; the decode panel counts in hundreds. That is our 190x gap again, on a different model and a different GPU.
+> Look at the two y-axes first. The prefill panel counts in thousands of tokens per second; the decode panel counts in hundreds. At batch 1 the decode bar is barely visible. This is the same kind of gap as our 190x, on a different model and a different GPU.
 >
-> Then look at the shapes. Doubling the decode batch roughly doubles decode's tokens per second. Adding prefills to a batch does almost nothing, because prefill is already on the roof. Our own measurements below show the same two shapes.
+> Then look at the shapes. Doubling the decode batch roughly doubles decode's tokens per second. Adding prefills to a batch does almost nothing, because prefill is already on the roof. Our own decode measurements below rise in the same way.
 
 ## The fix: write for many conversations at once
 
-Decode wastes each trip to memory on a single token. The fix follows from the 3 × 3 example: put more tokens into each trip. A real server has many users at the same time, and each of them needs a next token. So instead of one decode step per user, run **one step for all of them together**.
-
-> [!DEFINITION] Batch
-> A group of sequences that the GPU processes in the same step. In decode, a batch of 64 means one forward pass of the model produces the next token for 64 different conversations.
-
-> [!DEFINITION] Throughput
-> How much useful output the whole system produces per second, here counted in tokens per second across all users.
+Decode wastes each trip to memory on a single token. The fix follows from the 3 × 3 example: put more tokens into each trip. A real server has many users at the same time, and each of them needs a next token. So instead of one decode step per user, run **one step for all of them together**. The group is called a **batch**. A batch of 64 means that one pass of the model produces the next token of 64 different conversations.
 
 ### The bus
 
 Think of a bus between two towns. The trip costs the same fuel and the same 10 minutes whether one passenger rides or forty. With one passenger, almost all of that cost is wasted. With forty, the same trip carries forty people.
 
-{{FIG:bus|A bus trip costs about the same with one passenger or four. One read of the weights is the trip; each sequence that needs a next token is a passenger.}}
+In decode, the trip is one read of all the weights from memory. The passengers are the sequences in the batch. The read costs the same whether it serves one sequence or four, and the extra arithmetic is cheap.
 
-In decode, the trip is one read of all the weights from memory. The passengers are the sequences in the batch. The read costs about the same whether it serves one sequence or four, because, as we saw, the arithmetic is the cheap part.
+{{SK:s1_bus|In short: the bus is one read of all the weights, and each passenger is a conversation that needs its next token. Four passengers make the trip only 1.1 ms longer. Measured on our small model.}}
+
+{{SCENE:batch|One trip through memory serves every conversation. Each step moves all the weights through the narrow door once. With more conversations on the bus, the same trip writes more tokens.}}
 
 ### One decode step, batch 1 and batch 4
 
-Here is what happens inside one step when four users share it. Each user is at a different point in a different conversation.
+Now look inside one step that four users share. Each user is at a different point in a different conversation.
 
 {{FIG:batch_step|One decode step for one sequence and for four. With four, the newest token of each sequence is stacked into a small matrix, every weight is read once, and four next tokens come out.}}
 
 1. **Stack the newest tokens.** The step takes the latest token of each of the four sequences and puts their numbers side by side, one column per sequence. This is panel B of the 3 × 3 example.
-2. **Read each weight once and use it four times.** Each weight matrix comes from memory once and is multiplied by all four columns. The arithmetic is four times larger, but it was the cheap part.
+2. **Read each weight once and use it four times.** Each weight matrix comes from memory once and is multiplied by all four columns. The arithmetic is four times larger, but it is still cheap.
 3. **Each sequence gets its own next token.** The output has one column per sequence. Each column becomes that sequence's next token, which is added to the end of its own text.
 
 The sequences do not share any text. User A's answer about Paris never mixes with user B's answer about the sky. Each column is computed only from its own sequence. They share only the trip to memory.
@@ -453,7 +339,7 @@ The vLLM paper describes the same effect in its background section.
 
 ### The batch, measured from 1 to 128
 
-Here is what batching does on our model, from 1 sequence to 128. Every sequence has a 512-token context.
+We measured our model with 1 to 128 sequences, each with a 512-token context.
 
 {{FIG:batch_bars|Tokens per second as more sequences are decoded together. Hover a bar to see the time per step.}}
 
@@ -468,7 +354,7 @@ Here is what batching does on our model, from 1 sequence to 128. Every sequence 
 | 64 | 19.7 ms | 3,242 | 51 |
 | 128 | 29.3 ms | 4,367 | 34 |
 
-Read the table one row at a time.
+The gain changes from row to row.
 
 - **1 to 2.** The step gets 0.6 ms longer, and the GPU makes almost twice as many tokens. The second passenger rides almost free.
 - **2 to 8.** Each doubling adds less than a millisecond. Eight sequences make 670 tokens per second, 6.7 times one sequence, while each step is only 19% longer.
@@ -476,7 +362,7 @@ Read the table one row at a time.
 - **32 to 64.** The step grows by 4.6 ms. Tokens per second rise by about half, to 3,242. Each new sequence now costs a little time.
 - **64 to 128.** The step grows by 9.6 ms, to 29.3 ms. Doubling the batch adds only 35% more tokens per second, to 4,367.
 
-From 1 to 128 sequences, each step became about 3 times slower but produced about 44 times more tokens. Each user's answer streams more slowly, from 100 to 34 tokens per second, but the GPU does far more useful work. Batching is the single biggest lever in LLM serving.
+From 1 to 128 sequences, each step became about 3 times slower but produced about 44 times more tokens. Each user's answer streams more slowly, from 100 to 34 tokens per second, but the GPU does far more useful work. The tokens per second across all users are the **throughput** of the GPU, and batching is the biggest lever on it.
 
 ### Where the step time goes
 
@@ -484,7 +370,7 @@ The step times follow a simple pattern. Each step costs a **fixed part** of abou
 
 {{FIG:step_parts|Decode step time split into a fixed part and a part that grows with each sequence. The dots are the measured step times; the bars are the fitted line, 10.6 ms plus 0.146 ms per sequence.}}
 
-The fixed part is the trip: reading the weights plus the start-up costs of the kernels. Every step pays it once, whatever the batch size. The part per sequence is the work that belongs to one sequence: its arithmetic, and reading its own notes from memory. At batch 4 the fixed part is 95% of the step, so the extra sequences are nearly free. At batch 128 the part per sequence is 18.6 ms, which is larger than the fixed part.
+The fixed part is the trip: reading the weights, plus the start-up cost of the kernels. Every step pays it once, whatever the batch size. The part per sequence is the work that belongs to one sequence: its arithmetic, and reading its own notes from memory. At batch 4 the fixed part is 95% of the step, so the extra sequences are nearly free. At batch 128 the part per sequence is 18.6 ms, which is larger than the fixed part.
 
 The same line shows the end of the road. When the batch grows without limit, the fixed part stops mattering, and each token costs 0.146 ms. So this GPU can never make more than about **6,865 tokens per second** on this model, however large the batch. At 128 sequences it is already at 4,367.
 
@@ -496,18 +382,157 @@ On the roofline, batching moves decode to the right. Every sequence in the batch
 
 On an H100, batch 1 can use at most 0.3% of the compute roof. Batch 64 can reach 21.7%, and batch 128 can reach 43.4%. Decode only reaches the roof near batch 295. Real points sit lower than these ceilings, because each sequence also reads its own notes, which adds bytes without adding weight reuse.
 
+## Why the batch cannot grow forever
+
+If one more passenger is almost free, why not run a thousand sequences in every step? Two limits stop you.
+
+### Limit 1: every step gets slower
+
+Every user in the batch waits for the whole step. At batch 1, a user gets a new token every 10.0 ms. At batch 128, every user waits 29.3 ms per token. That is still fast enough to read, but the cost keeps growing. Once the part per sequence is larger than the fixed part, each new sequence clearly slows down everyone already in the batch.
+
+On a large GPU the same thing happens at the roof. Past the ridge point, a step has more arithmetic than the memory read can hide. Then the step time grows in step with the batch, and tokens per second stop growing. The bus is full: one more passenger needs one more trip.
+
+### Limit 2: every sequence needs its own notes
+
+Remember the notes from prefill. Each sequence keeps notes on every token it has read or written, so that it never has to read those tokens again. These notes are called the **KV cache**, and [Part 2](llm-inference-2-kv-cache.md) explains what is in them. They are different for every conversation, so the batch cannot share them the way it shares the weights. They must all sit in GPU memory, next to the weights, for as long as the conversation runs.
+
+For our small model, each token's notes take 12 KiB. A batch of 128 sequences with 512 tokens each needs 128 × 512 × 12 KiB = 768 MiB of notes, which is **0.81 GB**. The weights take 0.99 GB. So at batch 128, the notes are already almost as large as the whole model.
+
+For a larger model the notes are far larger. Llama 3.1 8B needs 128 KiB of notes per token. On an 80 GB H100, its weights take 16.1 GB, which leaves 63.9 GB. A 4,096-token conversation needs 512 MiB of notes, so at most 119 such conversations fit, even before any working memory. At the model's full 128K-token context, one conversation needs 16 GiB, and only 3 fit.
+
+{{FIG:memory_fill|GPU memory split between the weights and the notes of every sequence in the batch. The notes grow with the size of the batch and with the length of each conversation.}}
+
+So on a real server, memory for the notes usually stops the batch long before the compute roof does.
+
+{{SK:s1_limits|In short: two things stop the batch. Every step gets slower for everyone, and every conversation brings its own notes, which must fit in GPU memory next to the weights. Memory is usually full first.}}
+
+The vLLM paper says this in one line.
+
+> [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §1 · page 2
+> [![The next lines of the introduction, with the way the KV cache is managed is critical in determining the maximum batch size highlighted](/img/papers/vllm/p1-intro-batch-limit.png)](/img/papers/vllm/p1-intro-batch-limit.png)
+>
+> **What it says:** "the way the KV cache is managed is critical in determining the maximum batch size". Managed badly, the cache "can significantly limit the batch size and consequently the throughput".
+>
+> **What it means:**
+>
+> The weights are fixed, and the short-lived working numbers of a step are small. So the one part of memory that changes with the batch is the KV cache. Every byte wasted there is a sequence that cannot join the batch, and every missing sequence is lost throughput.
+>
+> Part 2 measures how big the notes get. Part 3 shows how vLLM stores them so that almost no memory is wasted.
+
+> [!IMPORTANT] The rule of Part 1
+> **To make a GPU productive, decode many sequences in the same step.** One read of the weights then serves the whole batch. The batch has two limits. Each step gets slower as the batch grows. And every sequence needs its own memory for its notes, the KV cache. On real servers, memory for the notes is usually the tighter limit.
+
+## Latency or throughput: choose your trade
+
+Batching exposes the main trade-off in serving. **Latency** is how long one user waits, for the first token (TTFT) or between tokens (TPOT). **Throughput** is how many tokens the whole GPU makes per second. The batch size moves one against the other.
+
+{{SK:s1_trade|In short: the batch size is a dial. At one end each user gets fast tokens and the GPU makes few. At the other end each user waits about three times longer and the GPU makes 44 times more. Measured on our small model.}}
+
+| You care about | You want | What it costs |
+|---|---|---|
+| one user, fast | small batches | low TPOT, but an expensive GPU sits mostly idle |
+| many users, cheap | large batches | high throughput per GPU, but each token arrives later |
+| a quick first word | prefills that are not stuck behind other work | a scheduler that stops long prompts from blocking short ones (Part 3) |
+
+Every serving system, vLLM included, manages this trade. It packs as many sequences into each step as memory allows, and it keeps every user's TTFT and TPOT within limits.
+
+That completes the main idea. Two questions about the hardware remain: where the fixed cost of a step comes from, and how real data-centre GPUs compare.
+
+## From a Python line to the GPU: CUDA and kernels
+
+A large part of the 10 ms decode step was neither weight reading nor arithmetic. It was the fixed cost of starting hundreds of kernels. To see where that cost comes from, follow one line of Python into the GPU.
+
+On NVIDIA GPUs, the software layer between your program and the chip is called **CUDA**.
+
+> [!DEFINITION] CUDA
+> NVIDIA's platform for running programs on its GPUs. It has a language based on C++, a driver, and libraries of ready-made kernels, such as matrix multiplication. PyTorch calls these libraries for you.
+
+### An analogy: a foreman and a crew
+
+Think of a building site. A foreman (the CPU) reads the plan, one line at a time. For each line, the foreman shouts one order to a huge crew (the GPU), such as "lay all these bricks". Then the crew splits into teams, and the teams work at the same time. The foreman does no building at all. The foreman only reads the plan and gives orders.
+
+Two things follow. Each order takes the foreman a moment to shout, however small the job. And if every job is small, the crew finishes each one before the next order arrives, so the crew stands and waits.
+
+### What happens for `y = x @ W`
+
+This is the sequence for one matrix multiplication in PyTorch.
+
+{{FIG:cuda_path|One line of PyTorch on an NVIDIA GPU. The CPU launches a kernel. Its blocks of threads are spread over the streaming multiprocessors (SMs). The threads read W and x from HBM through the L2 cache into their own fast on-chip memory, do the multiply-adds, and write y back to HBM.}}
+
+1. **The CPU picks a kernel.** PyTorch sees a matrix multiplication of two GPU tensors. It chooses a matrix-multiply kernel from NVIDIA's libraries, sized for these shapes.
+2. **The CPU launches it.** It sends the GPU the kernel's code, the memory addresses of `x`, `W` and `y`, and how many **threads** to start. Then the CPU moves on at once. It does not wait for the answer.
+3. **The GPU spreads the work.** The threads come in groups called **thread blocks**. The GPU hands the blocks out to its **streaming multiprocessors**. An H100 has 132 of them. Each block computes one tile of `y`.
+4. **Each block reads, computes and writes.** Its threads copy their part of `W` and `x` from HBM into fast memory on the chip. They do the multiply-adds there, and they write their tile of `y` back to HBM.
+
+> [!DEFINITION] Thread, warp and thread block
+> A **thread** is one small sequence of instructions that runs on the GPU, usually working on a few numbers. The GPU runs threads in groups of 32 that move in step, called **warps**. A **thread block** is a group of threads, often a few hundred, that run on the same SM and can share data.
+
+> [!DEFINITION] Streaming multiprocessor (SM)
+> One of the GPU's processor units. Each SM has its own arithmetic units, including Tensor Cores for matrix multiplication, its own registers and its own small, fast shared memory. An H100 SXM has 132 SMs. The "compute cores" of this page live inside the SMs.
+
+The CUDA programming guide says it in two sentences. A kernel, "when called", is "executed N times in parallel by N different CUDA threads". And when the CPU launches it, "the blocks of the grid are enumerated and distributed to multiprocessors with available execution capacity".
+
+### The memory ladder
+
+A GPU has several kinds of memory, and they differ in size by a factor of thousands. The kitchen's small counter is really a ladder of memories. The fast ones are **SRAM**, memory built into the chip itself. A **cache** is SRAM that keeps copies of recently used data, so a second read of the same data is faster.
+
+{{FIG:memory_ladder|The memories of an H100 on a log scale. Registers and shared memory sit inside each SM and add up to tens of megabytes. The L2 cache is 50 MB. HBM, 80 GB, is the only level big enough to hold a model.}}
+
+| Memory | Where it is | Size on an H100 SXM |
+|---|---|---|
+| registers | inside each SM | 256 KB per SM |
+| shared memory and L1 cache | inside each SM | 256 KB per SM, together |
+| L2 cache | on the chip, shared by all SMs | 50 MB |
+| HBM | memory chips beside the GPU | 80 GB, at 3.35 TB/s |
+
+The on-chip memories are much faster than HBM, but they are tiny. All 132 SMs together have about 34 MB of registers and about 34 MB of shared memory. Llama 3.1 8B needs 16.1 GB. So the weights cannot stay on the chip between steps. Every decode step must pull them from HBM again, at 3.35 TB/s. That read is the floor under every step.
+
+### Launch overhead: why small steps are slow
+
+Now back to the foreman. Each launch has a fixed cost of a few microseconds, however small the kernel is. This **launch overhead** is the CPU work in PyTorch and the driver, plus the start of the kernel on the GPU. At batch 1 the work of a kernel is often smaller than that, so the GPU finishes it and waits for the next order.
+
+We counted the operations in one decode step of our model. A step at batch 1 runs **880 GPU operations**, about 37 per layer. Then we timed a tiny operation, an add on 16 numbers, repeated 2,000 times. Each one took **3.4 microseconds**, with almost no arithmetic inside.
+
+So the launches alone cost about 880 × 3.4 µs = **3.0 ms** per step. Add the 3.8 ms floor for reading the weights, and about 6.8 ms of the 10 ms step is explained. The rest is time that these two numbers do not cover. Some kernels cost more than a tiny add to start, and each one does some work too.
+
+{{FIG:launch_gaps|Two timelines of one decode step. Without a CUDA graph, the CPU launches each kernel in turn, and the GPU waits in the gaps. With a CUDA graph, one launch replays the whole recorded step, and the kernels run back to back.}}
+
+This cost does not grow with the batch. A batch of 64 runs the same 880 operations, each on more numbers. It belongs to the fixed part of the step in [the batching section](#where-the-step-time-goes).
+
+> [!NOTE] Measured on Apple's GPU, not on CUDA
+> Our measurements ran on the GPU of an Apple M5 Pro, through Apple's Metal framework (PyTorch's `mps` device), not through CUDA. Apple's GPU has its own names: GPU cores instead of SMs, for example. But the ideas are the same on both. There is one launch per operation and a fixed cost per launch. There is small, fast memory on the chip and big, slow memory beside it. The scripts run on an NVIDIA GPU if you change `mps` to `cuda`.
+
+### Two fixes: CUDA graphs and kernel fusion
+
+**CUDA graphs** remove most of the launch cost. The engine runs one decode step while CUDA records it. From then on, the CPU launches the whole step with one call, and the GPU runs the kernels back to back.
+
+> [!DEFINITION] CUDA graph
+> A recording of a fixed sequence of kernels and their inputs that the CPU can launch again with one call. It removes the launch cost of every kernel after the first, but it only fits the shapes it was recorded with.
+
+Because the shapes are fixed, engines record one graph for each of many batch sizes. By default, vLLM records full CUDA graphs for decode steps. For prefill and mixed steps, it uses graphs for the parts between the attention calls.
+
+**Kernel fusion** removes trips to HBM. A layer has many small steps, such as a multiply, an add and a normalisation. Each one reads its input from HBM and writes its output back.
+
+> [!DEFINITION] Kernel fusion
+> Joining several GPU operations into one kernel. The data is read from HBM once, and the numbers in between stay in registers on the chip.
+
+Fewer kernels also means fewer launches.
+
+{{FIG:fusion|Kernel fusion. Three small kernels make three reads and three writes to HBM. One fused kernel does the same three steps with one read and one write, because the in-between numbers stay in registers.}}
+
+Neither fix changes the floor. The weights must still come from HBM once per step, and only batching spreads that read over many users. The fixes cut the time on top of the floor.
+
 ## Real data-centre GPUs
 
-So far the only big GPU on this page was the H100. A new inference engineer meets several others: the older A100, the H200, the newer B200 and AMD's MI300X. Their spec sheets list dozens of numbers. For decode, three of them matter, and you already know what each one means.
+So far the only big GPU on this page was the H100. An inference engineer also meets the older A100, the H200, the newer B200 and AMD's MI300X. Their spec sheets list dozens of numbers. For decode, three of them matter.
 
 1. **Memory capacity (GB).** How big a model fits, and how much room is left for the notes of each conversation.
 2. **Memory bandwidth (TB/s).** How fast one decode step can read the weights. This sets the floor of every step.
 3. **Peak compute (TFLOP/s).** The roof of the roofline. Decode reaches it only with a very large batch.
 
-> [!DEFINITION] Dense and sparse TFLOP/s
-> Spec sheets often show two compute numbers. The "with sparsity" number counts a special mode that skips half of the weights, and it is twice the dense number. LLM serving uses dense matrices, so use the dense number. For the NVIDIA GPUs below, it is half of the sparsity figure.
+Spec sheets often show two compute numbers. The "with sparsity" number counts a special mode that skips half of the weights, and it is twice the dense number. LLM serving uses dense matrices, so use the dense number.
 
-Here are the five GPUs, from each vendor's own spec page or datasheet. BF16 (bfloat16) is the 16-bit number format that the weights on this page use. The ridge point is the compute divided by the bandwidth, as in the roofline section.
+The numbers below come from each vendor's own spec page or datasheet. BF16 (bfloat16) is the 16-bit number format that the weights on this page use. The ridge point is the compute divided by the bandwidth, as in the roofline section.
 
 | GPU | Memory | Bandwidth | Dense BF16 compute | Ridge point (FLOPs per byte) |
 |---|---|---|---|---|
@@ -519,7 +544,7 @@ Here are the five GPUs, from each vendor's own spec page or datasheet. BF16 (bfl
 
 ### A worked example: one user on each GPU
 
-Take Llama 3.1 8B in BF16, 16.1 GB of weights. At batch 1, every decode step must read all 16.1 GB. So the least time one step can take is the weight size divided by the bandwidth. On an H100: 16.1 GB ÷ 3.35 TB/s = **4.8 ms**. One step gives one token, so one user can get at most 1,000 ÷ 4.8 = **209 tokens per second**.
+Take Llama 3.1 8B in BF16, 16.1 GB of weights. At batch 1, every decode step must read all 16.1 GB. So the least time one step can take is the weight size divided by the bandwidth. On an H100: 16.1 GB ÷ 3.35 TB/s = 4.79 ms, or about **4.8 ms**. One step gives one token, so one user can get at most 1,000 ÷ 4.79 = **209 tokens per second**.
 
 $$
 \text{least time per step} = \frac{\text{weight bytes}}{\text{bandwidth}}, \qquad \text{most tokens/s for one user} = \frac{1}{\text{least time per step}}
@@ -537,7 +562,7 @@ Read it left to right: bytes to move, divided by bytes per second, gives seconds
 
 {{FIG:gpu_bars|Left: the most tokens per second one user can get from Llama 3.1 8B at batch 1, which is set by bandwidth alone. Right: each GPU's ridge point, about the batch size where decode stops being limited by memory.}}
 
-These are upper limits. Real steps are slower, because of the launch costs and the other work from the CUDA section. But the order holds. For one user, the GPU with more bandwidth answers faster, and its compute hardly matters. The H200 has exactly the H100's compute, and it is 43% faster for one user only because its memory is faster.
+These are upper limits. Real steps are slower, because of launch overhead and the other work in a step. But the order holds. For one user, the GPU with more bandwidth answers faster, and its compute hardly matters. The H200 has exactly the H100's compute, and it is 43% faster for one user only because its memory is faster.
 
 ### Why the ridge stays high
 
@@ -556,71 +581,15 @@ Data-centre GPUs often come eight to a server, as in NVIDIA's DGX systems. The e
 
 A model that does not fit on one GPU is split across several of them. The GPUs then exchange partial results over NVLink in every layer. Llama 3.1 70B, for example, has 141 GB of weights in BF16, more than an 80 GB H100 can hold. [Part 7](llm-inference-7-beyond-one-gpu.md) shows how the split works and what it costs.
 
-## Why the batch cannot grow forever
-
-If one more passenger is almost free, why not run a thousand sequences in every step? Two limits stop you.
-
-### Limit 1: every step gets slower
-
-Every user in the batch waits for the whole step. At batch 1, a user gets a new token every 10.0 ms. At batch 128, every user waits 29.3 ms per token. That is still fast enough to read, but there is a cliff. Once the part per sequence is larger than the fixed part, each new sequence slows down everyone already in the batch.
-
-On a large GPU the same thing happens at the roof. Past the ridge point, a step has more arithmetic than the memory read can hide. Then the step time grows in step with the batch, and tokens per second stop growing. The bus is full: one more passenger needs one more trip.
-
-### Limit 2: every sequence needs its own notes
-
-Remember the notes from prefill. Each sequence keeps notes on every token it has read or written, so that it never has to read those tokens again. Those notes are different for every conversation, so the batch cannot share them the way it shares the weights. They must all sit in GPU memory, next to the weights, for as long as the conversation runs.
-
-> [!DEFINITION] KV cache
-> The notes a model keeps for every token of a sequence: one pair of vectors, a key and a value, per token in every layer. It grows by one entry per token as the answer is written. Part 2 explains what the keys and values are and why they exist.
-
-For our small model, each token's notes take 12 KiB. A batch of 128 sequences with 512 tokens each needs 128 × 512 × 12 KiB = 768 MiB of notes, which is **0.81 GB**. The weights take 0.99 GB. So at batch 128, the notes are already almost as large as the whole model.
-
-For a larger model the notes are far larger. Llama 3.1 8B needs 128 KiB of notes per token. On an 80 GB H100, its weights take 16.1 GB, which leaves 63.9 GB. A 4,096-token conversation needs 512 MiB of notes, so at most 119 such conversations fit, even before any working memory. At the model's full 128K-token context, one conversation needs 16 GiB, and only 3 fit.
-
-{{FIG:memory_fill|GPU memory split between the weights and the notes of every sequence in the batch. The notes grow with the size of the batch and with the length of each conversation.}}
-
-So on a real server the batch is usually limited by memory for notes, long before the compute roof. The vLLM paper says this in one line.
-
-> [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §1 · page 2
-> [![The next lines of the introduction, with the way the KV cache is managed is critical in determining the maximum batch size highlighted](/img/papers/vllm/p1-intro-batch-limit.png)](/img/papers/vllm/p1-intro-batch-limit.png)
->
-> **What it says:** "the way the KV cache is managed is critical in determining the maximum batch size". Managed badly, the cache "can significantly limit the batch size and consequently the throughput".
->
-> **What it means:**
->
-> The weights are fixed, and the short-lived working numbers of a step are small. So the one part of memory that changes with the batch is the KV cache. Every byte wasted there is a sequence that cannot join the batch, and every missing sequence is lost throughput.
->
-> That sentence links this page to the next two. Part 2 measures how big the notes get. Part 3 shows how vLLM stores them so that almost no memory is wasted.
-
-> [!IMPORTANT] The rule of Part 1
-> **To make a GPU productive, decode many sequences in the same step.** One read of the weights then serves the whole batch. The batch has two limits. Each step gets slower as the batch grows. And every sequence needs its own memory for its notes, the KV cache. On real servers, memory for the notes is usually the tighter limit.
-
-## Latency or throughput: choose your trade
-
-Batching exposes the main trade-off in serving. **Latency** is how fast one user gets their tokens. **Throughput** is how many tokens the whole GPU makes per second. The batch size moves one against the other.
-
-{{FIG:trade|As the batch grows from 1 to 128, each user receives tokens about three times more slowly, while the GPU as a whole makes 44 times more.}}
-
-> [!DEFINITION] Latency
-> How long one user waits: for the first token (TTFT) or between tokens (TPOT).
-
-| You care about | You want | What it costs |
-|---|---|---|
-| one user, fast | small batches | low TPOT, but an expensive GPU sits mostly idle |
-| many users, cheap | large batches | high throughput per GPU, but each token arrives later |
-| a quick first word | prefills that are not stuck behind other work | a scheduler that stops long prompts from blocking short ones (Part 3) |
-
-Every serving system, vLLM included, manages this trade. It packs as many sequences into each step as memory allows, and it keeps every user's TTFT and TPOT within limits.
-
 ## A hint of a very useful trick
 
-One measurement from earlier deserves a second look. A prefill of **16 tokens took 10.8 ms**. A decode step for **1 token took 10.0 ms**. Sixteen tokens in one pass cost almost the same as one.
+One earlier measurement deserves a second look. A prefill of **16 tokens took 10.8 ms**. A decode step for **1 token took 10.0 ms**. Sixteen tokens in one pass cost almost the same as one.
 
 {{FIG:spec_hint|One decode step for 1 token takes 10.0 ms; one pass over 16 tokens takes 10.8 ms. Sixteen times the tokens cost 8% more time.}}
 
-That suggests a clever move. A cheap helper model could guess the next few tokens. Then the big model checks all the guesses in a single pass, for about the cost of one decode step. If most guesses are right, you get several tokens for the price of one step.
+That suggests a clever move. A cheap helper model could guess the next few tokens. The big model then checks all the guesses in a single pass, for about the cost of one decode step. If most guesses are right, you get several tokens for the price of one step.
 
-This is **speculative decoding**, and it can be done so that the output is exactly what the big model would have written anyway. It works for the reason this page is about: decode leaves the compute cores idle. Part 4 builds it from scratch.
+This is **speculative decoding**, and it can be done without changing the big model's output. It works because decode leaves the compute cores idle. [Part 4](llm-inference-4-speculative-decoding.md) builds it from scratch.
 
 ## Summary
 
@@ -631,9 +600,9 @@ This is **speculative decoding**, and it can be done so that the output is exact
 > - Every step reads all the weights. Decode uses that read for 1 token (about 1 FLOP per byte), so it is **memory-bound**. Prefill uses it for 512 tokens, so it is **compute-bound**.
 > - Measured: reading 512 tokens took **27 ms**; writing 512 tokens took **5.2 s**.
 > - **Batching** shares one weight read across many sequences: 128 sequences gave **44x** the tokens per second for about **3x** the step time.
-> - A line of PyTorch becomes a **kernel launch**: the CPU gives the order, and thousands of GPU threads in blocks run it on the **SMs**. At batch 1 our model ran **880** GPU operations per step, at about **3.4 µs** of launch cost each. **CUDA graphs** and **kernel fusion** cut that cost, but not the weight-read floor.
-> - On real GPUs, one user of Llama 3.1 8B can get at most about **127** (A100) to **479** (B200) tokens per second, set by bandwidth. The ridge point is **150 to 300** FLOPs per byte, so a large batch is needed to use the compute.
 > - The batch stops at two limits: steps get slower, and every sequence needs memory for its notes, the **KV cache**. On real servers, memory is usually the tighter one.
+> - A line of PyTorch becomes a **kernel launch**: the CPU gives the order, and thousands of GPU threads in blocks run it on the **SMs**. At batch 1 our model ran **880** GPU operations per step, at about **3.4 µs** of launch cost each. **CUDA graphs** and **kernel fusion** cut that cost, but not the weight-read floor.
+> - On real GPUs, one user of Llama 3.1 8B can get at most about **127** (A100) to **479** (B200) tokens per second, set by bandwidth. The ridge point is about **150 to 300** FLOPs per byte, so only a large batch can use all the compute.
 
 <details>
 <summary>The benchmark script</summary>
@@ -727,4 +696,4 @@ The kernel run measured a decode step of 15.0 ms, not 10.0 ms. The machine was b
 7. vLLM documentation: [CUDA Graphs](https://docs.vllm.ai/en/stable/design/cuda_graphs/) (the default mode, `FULL_AND_PIECEWISE`, uses full graphs for decode batches).
 8. Specs used in the GPU table: NVIDIA [A100](https://www.nvidia.com/en-us/data-center/a100/) (80 GB, 2,039 GB/s, BF16 312 TFLOPS dense), [H200](https://www.nvidia.com/en-us/data-center/h200/) (141 GB, 4.8 TB/s, BF16 1,979 TFLOPS with sparsity), the [Blackwell datasheet](https://dam-cdn.nvd.orangelogic.com/AssetLink/y441155802qub41q118b2852i557jem5.pdf) (HGX B200 per GPU: 180 GB, 7.7 TB/s, BF16 4.5 PFLOPS with sparsity, dense is half), the [HGX platform page](https://www.nvidia.com/en-us/data-center/hgx/) (B200 NVLink 1.8 TB/s per GPU) and AMD [Instinct MI300X](https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html) (192 GB, 5.3 TB/s, BF16 1,307.4 TFLOPS dense). The H100's 900 GB/s of NVLink is on its spec page, reference 1.
 
-**Next: [Part 2, The KV Cache](llm-inference-2-kv-cache.md).** Every sequence in the batch carries notes on every token it has seen. Part 2 shows what those notes are, how big they get, and why they decide how many people one GPU can serve.
+**Next: [Part 2, The KV Cache](llm-inference-2-kv-cache.md).** What the notes of a conversation are, how big they get, and why they decide how many people one GPU can serve.

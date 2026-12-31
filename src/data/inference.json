@@ -1,0 +1,57 @@
+{
+  "title": "Inference engineering",
+  "series": "LLM Inference from the Ground Up",
+  "lead": "What happens between your question and the answer, and how one GPU answers many people at once. Read it in order. Each part is built on the one before.",
+  "stages": [
+    {
+      "title": "How a model writes",
+      "text": "Reading a prompt is fast and writing an answer is slow. These two parts show why, down to the bytes.",
+      "parts": [
+        { "slug": "llm-inference-1-prefill-and-decode", "line": "Why the first word takes one kind of work and every later word takes another, and why batching pays." },
+        { "slug": "llm-inference-2-kv-cache", "line": "The notes a model keeps for each token, what they cost, and how to make them smaller." }
+      ],
+      "more": [
+        { "to": "/writings/attention-1-self-attention", "text": "Attention, from one head up" },
+        { "to": "/writings/attention-2-mqa-gqa-mla", "text": "MQA, GQA and MLA, built from scratch" },
+        { "to": "/writings/attention-3-sliding-window-sparse", "text": "Sliding-window and sparse attention" }
+      ]
+    },
+    {
+      "title": "The engines",
+      "text": "The ideas inside the software that serves models today, and what each one buys.",
+      "parts": [
+        { "slug": "llm-inference-3-vllm", "line": "Memory in small blocks, batches that refill at every step, and prompts that are read only once." },
+        { "slug": "llm-inference-4-speculative-decoding", "line": "A small model guesses, the big one checks, and the text stays exactly the same." },
+        { "slug": "llm-inference-5-sglang-vs-vllm", "line": "A tree of shared beginnings, the order of requests, and how to choose between two engines." }
+      ],
+      "more": [
+        { "to": "/papers/vllm", "text": "The vLLM paper, section by section" },
+        { "to": "/papers/vllm/demo", "text": "Try the vLLM demo" },
+        { "to": "/writings/deepseek-9-deepinfer", "text": "DeepInfer, the engine DeepSeek uses" }
+      ]
+    },
+    {
+      "title": "In production",
+      "text": "Many users, many servers and a bill. How to plan for them, and what fails first.",
+      "parts": [
+        { "slug": "llm-inference-6-serving-in-production", "line": "Latency targets, queues, capacity, cost, and the failures that keep going by themselves." },
+        { "slug": "llm-inference-7-beyond-one-gpu", "line": "How to cut a model across GPUs and servers, and when to split reading from writing." }
+      ],
+      "more": [
+        { "to": "/writings/deepseek-7-running-deepseek", "text": "Running DeepSeek on your own hardware" },
+        { "to": "/writings/deepseek-5-sparse-attention-and-v3-2", "text": "Sparse attention in DeepSeek" },
+        { "to": "/writings/nvidia-gpus-every-architecture-and-product", "text": "Every NVIDIA GPU, with prices" }
+      ]
+    },
+    {
+      "title": "Run it yourself",
+      "text": "A free GPU and a real server. See the ideas above in its numbers.",
+      "parts": [
+        { "slug": "llm-inference-8-vllm-on-colab", "line": "Start vLLM in a notebook, add users until it breaks, and read what the server tells you." }
+      ],
+      "more": [
+        { "to": "/books/gpu-programming", "text": "The GPU programming book" }
+      ]
+    }
+  ]
+}

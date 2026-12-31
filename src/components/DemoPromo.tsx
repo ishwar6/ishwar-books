@@ -38,10 +38,10 @@ export function DemoCard({ paper }: { paper: Paper }) {
   )
 }
 
-/** The demos as a grid of cards. */
-export function DemoGrid({ only }: { only?: string }) {
-  const list = only ? demos.filter((p) => p.slug === only) : demos
-  return list.length ? <div className="demo-grid">{list.map((p) => <DemoCard key={p.slug} paper={p} />)}</div> : null
+/** The demos as a grid of cards. With `rail`, phones get one row that scrolls sideways. */
+export function DemoGrid({ only, limit, rail = false }: { only?: string; limit?: number; rail?: boolean }) {
+  const list = (only ? demos.filter((p) => p.slug === only) : demos).slice(0, limit)
+  return list.length ? <div className={`demo-grid${rail ? ' rail' : ''}`}>{list.map((p) => <DemoCard key={p.slug} paper={p} />)}</div> : null
 }
 
 /** The big link on a paper's series page. */

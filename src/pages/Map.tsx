@@ -1,173 +1,186 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Arrow, Chevron, SearchIcon } from '../components/icons'
-import graph from '../data/graph.json'
-import paths from '../data/learning-paths.json'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { SearchIcon, Close } from '../components/icons'
+import MapCanvas from '../components/map/MapCanvas'
+import PlanPanel, { TopicLinks } from '../components/map/PlanPanel'
+import TopicList from '../components/map/TopicList'
+import { EXAMPLE, areaIds, areas, byId, inHours, paths, planFor, planForPath, search, timeOf, topicsIn, type AreaId, type Topic } from '../components/map/plan'
+import { readIds, useKnown } from '../components/map/useKnown'
 import { useTitle } from '../lib/hooks'
+import type { View } from '../three/map/mapScene'
 import '../styles/topic-map.css'
 
-type Group = keyof typeof graph.groups
-type Topic = { id: string; label: string; group: Group; route: string; blurb: string }
-const topics = graph.nodes as Topic[]
-const groups = Object.entries(graph.groups) as [Group, { label: string; color: string }][]
-const byId = new Map(topics.map((topic) => [topic.id, topic]))
-const accent = (group: Group) => ({ '--topic-color': graph.groups[group].color }) as CSSProperties
-const normalize = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
-const resourceType = (topic: Topic) => topic.route.startsWith('books/') ? 'Book' : topic.route.startsWith('papers/') ? 'Paper breakdown' : topic.route.startsWith('videos/') ? 'Video' : 'Article'
-const topicHref = (topic: Topic) => {
-  const [route, hash] = topic.route.split('#')
-  return `/${route.replace(/\/$/, '')}/${hash ? `#${hash}` : ''}`
-}
-
-function GroupLabel({ group }: { group: Group }) {
-  return <span className="tm-group-label" style={accent(group)}><i aria-hidden="true" />{graph.groups[group].label}</span>
-}
-
 export default function TopicMap() {
-  useTitle('Topic map', 'Find a learning path through attention, LLM inference, RAG, agents and GPUs. Search topics, explore their connections, and jump to the exact explanation.')
+  useTitle('Topic map', 'Say what you want to understand and get a reading plan: what to read first, in which order, and how long it takes.')
   const [params, setParams] = useSearchParams()
-  const [copyStatus, setCopyStatus] = useState('')
-  const explorerRef = useRef<HTMLElement>(null)
-  const detailRef = useRef<HTMLElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [mine, mark] = useKnown()
+  const [no3d, setNo3d] = useState(false)
+  const [pointed, setPointed] = useState<string | null>(null)
+  const work = useRef<HTMLDivElement>(null), heading = useRef<HTMLHeadingElement>(null), box = useRef<HTMLInputElement>(null)
+  const pane = useRef<HTMLElement>(null), toList = useRef(false)
+  const move = useRef(false)      // a link in the page was used: bring its result into view
+
+  // ---- the address says what the page shows ----
   const query = params.get('q') ?? ''
-  const groupParam = params.get('group')
-  const group = groups.some(([id]) => id === groupParam) ? groupParam as Group : 'all'
-  const path = paths.find((item) => item.id === params.get('path'))
-  const words = normalize(query).split(' ').filter(Boolean)
-  const candidates = path ? path.topics.map((id) => byId.get(id)!) : topics.filter((topic) => group === 'all' || topic.group === group)
-  const visible = candidates.filter((topic) => words.every((word) => normalize(`${topic.label} ${topic.blurb} ${graph.groups[topic.group].label}`).includes(word)))
-  const selected = visible.find((topic) => topic.id === params.get('topic')) ?? visible[0]
-  const neighborIds = new Set(graph.edges.flatMap(([a, b]) => a === selected?.id ? [b] : b === selected?.id ? [a] : []))
-  const relatedGroups = groups.map(([id, value]) => ({ id, ...value, topics: topics.filter((topic) => topic.group === id && neighborIds.has(topic.id)) })).filter((item) => item.topics.length)
-  const pathIndex = selected && path ? path.topics.indexOf(selected.id) : -1
-  const nextTopic = path && pathIndex >= 0 ? byId.get(path.topics[pathIndex + 1]) : undefined
-  const listTitle = path?.title ?? (group === 'all' ? 'All topics' : graph.groups[group].label)
+  const path = paths.find((p) => p.id === params.get('path'))
+  const asked = byId.get(params.get('topic') ?? '')
+  const area = areaIds.find((id) => id === params.get('group'))
+  const list = params.get('view') === 'list' || no3d
+  const shared = params.get('known')
+  const known = useMemo(() => (shared === null ? mine : readIds(shared)), [shared, mine])
 
-  // Keep deep links, connected topics, and browser back/forward visible in the list.
+  const results = useMemo(() => (!path && !asked && query ? search(query) : undefined), [path, asked, query])
+  const browse = !path && !asked && !query ? area : undefined
+  const goal = path || results || browse ? undefined : asked ?? byId.get(EXAMPLE)!
+  const plan = useMemo(() => (path ? planForPath(path.topics, known) : goal ? planFor(goal, known) : undefined), [path, goal, known])
+  // the stop the reader is at, or the next one when that stop is known
+  const at = path && asked ? path.topics.indexOf(asked.id) : -1
+  const stop = at < 0 ? undefined : plan!.steps.find((t) => path!.topics.indexOf(t.id) >= at)
+
+  const view = useMemo<View>(() => {
+    const route = plan?.steps.map((t) => t.id) ?? []
+    const links = path ? route.slice(1).map((id, i) => [route[i], id] as [string, string])
+      : (plan?.steps ?? []).flatMap((t) => (t.needs ?? []).filter((id) => route.includes(id)).map((id) => [id, t.id] as [string, string]))
+    const lit = results?.found.map((t) => t.id) ?? (browse ? topicsIn(browse).map((t) => t.id) : [])
+    const main = goal?.id ?? stop?.id
+    return { key: [path?.id, main, browse, ...route, '/', ...lit].join(), route, links, lit, main, area: browse, wide: !asked && !path && !results && !browse }
+  }, [plan, path, asked, goal, stop, results, browse])
+
+  /** An address on this page. List or map stays as it is. */
+  const address = (next: Record<string, string>) => {
+    const p = new URLSearchParams(next)
+    if (params.get('view') === 'list') p.set('view', 'list')
+    return `?${p}`   // no path: a new path would send the page back to its top
+  }
+  const toTopic = (t: Topic) => address({ topic: t.id })
+  /** On a learning path its own stops are places on the path, for the same reader. */
+  const toStop = (t: Topic) => (path?.topics.includes(t.id) ? address({ path: path.id, topic: t.id, ...(shared !== null && { known: shared }) }) : toTopic(t))
+  const toArea = (id: AreaId) => address({ group: id })
+
+  const now = path?.id ?? goal?.id ?? browse ?? ''
   useEffect(() => {
-    const list = listRef.current
-    const item = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!list || !item) return
-    const bounds = list.getBoundingClientRect()
-    const row = item.getBoundingClientRect()
-    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top - 8
-    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom + 8
-    setCopyStatus('')
-  }, [selected?.id])
+    setPointed(null)
+    if (!move.current) return
+    move.current = false
+    heading.current?.focus({ preventScroll: true })
+    // on a phone the list is above the plan
+    const phone = window.matchMedia('(max-width: 960px)').matches, target = phone && list ? heading.current : work.current
+    const top = target?.getBoundingClientRect().top ?? 0
+    if (top < 60 || top > window.innerHeight * 0.45) target?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [now, list])
+  useEffect(() => {
+    if (!toList.current || query) return
+    toList.current = false
+    pane.current?.focus({ preventScroll: true })
+    if ((pane.current?.getBoundingClientRect().top ?? 0) < 60) pane.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [query])
+  const onPick = () => { move.current = true }
 
-  function resetList() {
-    setCopyStatus('')
-    listRef.current?.scrollTo({ top: 0 })
+  function type(value: string) {
+    // the search remembers where it began, and clearing it goes back there
+    const begun: string | undefined = query ? location.state?.begun : params.toString()
+    if (!value && begun !== undefined && new URLSearchParams(begun).get('view') === params.get('view')) { navigate(-1); return }
+    const next = new URLSearchParams(value ? { q: value } : begun)
+    if (params.get('view') === 'list') next.set('view', 'list'); else next.delete('view')
+    setParams(next, { replace: !!query, preventScrollReset: true, state: value ? { begun } : null })
   }
-  function chooseGroup(id: string) {
-    setParams(id === 'all' ? {} : { group: id })
-    resetList()
+  function clear() { type(''); box.current?.focus() }
+  const resultLinks = () => [...(work.current?.querySelectorAll<HTMLElement>('.tm-results a') ?? [])]
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && query) { e.preventDefault(); clear() }
+    if (e.key === 'ArrowDown' && results) { e.preventDefault(); resultLinks()[0]?.focus() }
   }
-  function choosePath(id: string) {
-    setParams({ path: id })
-    resetList()
-    requestAnimationFrame(() => explorerRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' }))
-  }
-  function chooseTopic(topic: Topic, connected = false) {
-    const next = connected ? new URLSearchParams({ group: topic.group }) : new URLSearchParams(params)
-    next.set('topic', topic.id)
-    setParams(next)
-    setCopyStatus('')
-    if (connected) listRef.current?.scrollTo({ top: 0 })
-    requestAnimationFrame(() => {
-      if (window.matchMedia('(max-width: 720px)').matches) detailRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' })
-      detailRef.current?.focus({ preventScroll: true })
-    })
-  }
-  function search(value: string) {
-    setParams(value ? { q: value } : {}, { replace: true })
-    resetList()
-  }
-  async function copyLink() {
-    if (!selected) return
-    const url = new URL(window.location.href)
-    url.searchParams.set('topic', selected.id)
-    try {
-      await navigator.clipboard.writeText(url.toString())
-      setCopyStatus('Link copied')
-    } catch {
-      setCopyStatus('Copy the page address to share this view.')
-    }
+  function onResultKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const all = resultLinks(), i = all.indexOf(e.target as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)
+    e.preventDefault()
+    if (i < 0) box.current?.focus(); else all[Math.min(i, all.length - 1)]?.focus()
   }
 
+  function pick(id: string) {
+    navigate(toStop(byId.get(id)!))
+  }
+  function setKnown(ids: string[], on: boolean) {
+    if (shared === null) { mark(ids, on); return }
+    const next = new Set(known), p = new URLSearchParams(params)   // a shared plan keeps its own list, in the address only
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)))
+    p.set('known', [...next].join(','))
+    setParams(p, { replace: true, preventScrollReset: true })
+  }
+  const share = () => {
+    const p = new URLSearchParams(path ? { path: path.id } : { topic: goal!.id })
+    if (stop) p.set('topic', stop.id)
+    // empty means: the whole plan, whatever the other reader knows
+    const outside = path ? path.topics.flatMap((id) => byId.get(id)!.needs ?? []).filter((id) => known.has(id)) : []
+    p.set('known', [...new Set([...plan!.skipped.map((t) => t.id), ...outside])].join(','))
+    const base = typeof window === 'undefined' ? '' : window.location.origin
+    return `${base}${import.meta.env.BASE_URL}map/?${p}`
+  }
+  const setView = (value: 'map' | 'list') => {
+    const p = new URLSearchParams(params)
+    if (value === 'list') p.set('view', 'list'); else p.delete('view')
+    setNo3d(false)
+    setParams(p, { replace: true, preventScrollReset: true, state: location.state })
+  }
+  /** From a search without results to the list. */
+  const seeAll = () => {
+    toList.current = true
+    navigate('?view=list')
+  }
+
+  const said = plan ? `${path?.title ?? goal!.label}: ${plan.steps.length} steps, ${inHours(timeOf(plan.steps).minutes)}${stop ? `. You are at ${stop.label}` : ''}` : results ? `${results.found.length} topics found` : `${areas[browse!].label}: ${topicsIn(browse!).length} topics`
   return (
-    <div className="container topic-map">
-      <header className="tm-intro">
-        <div>
-          <span className="eyebrow">Topic map</span>
-          <h1>Find your way through AI.</h1>
-          <p>Start with a learning path, or follow an idea that interests you. Every topic leads to an explanation and the ideas around it.</p>
-          <div className="tm-stats"><span><strong>{topics.length}</strong> connected topics</span><span><strong>{groups.length}</strong> areas to explore</span></div>
-        </div>
-        <div className="tm-motif" aria-hidden="true">
-          <svg viewBox="0 0 210 120"><path d="M22 60H76L126 23H188M76 60H188M76 60L126 97H188" />{[[22, 60, 'attention'], [76, 60, 'pretrain'], [126, 23, 'agents'], [188, 23, 'agents'], [126, 60, 'inference'], [188, 60, 'inference'], [126, 97, 'retrieval'], [188, 97, 'retrieval']].map(([x, y, id], i) => <circle key={i} cx={x} cy={y} r={i === 1 ? 8 : 5} fill={graph.groups[id as Group].color} />)}</svg>
-          <span>One idea leads to another.</span>
-        </div>
+    <div className="topic-map">
+      <header className="tm-ask">
+        <h1><label htmlFor="tm-goal">What do you want to understand?</label></h1>
+        <form className="tm-search" role="search" onSubmit={(e) => { e.preventDefault(); if (results?.exact && results.found.length) { onPick(); navigate(toTopic(results.found[0])) } else resultLinks()[0]?.focus() }}>
+          <SearchIcon />
+          <input id="tm-goal" ref={box} type="search" enterKeyHint="go" autoComplete="off" placeholder="Try KV cache or RAG" value={query} onChange={(e) => type(e.target.value)} onKeyDown={onSearchKey} />
+          {query && <button type="button" onClick={clear} aria-label="Clear search"><Close /></button>}
+        </form>
+        <nav className="tm-paths" aria-label="Learning paths">
+          {paths.map((p) => <Link key={p.id} to={address({ path: p.id })} onClick={onPick} aria-current={path?.id === p.id ? 'true' : undefined}>{p.title}</Link>)}
+        </nav>
       </header>
 
-      <section className="tm-paths" aria-labelledby="tm-paths-heading">
-        <div className="tm-section-label"><h2 id="tm-paths-heading">Not sure where to start?</h2><span>Pick a learning path · 5 stops each</span></div>
-        <div className="tm-path-grid">
-          {paths.map((item, index) => (
-            <button key={item.id} className={`tm-path${path?.id === item.id ? ' is-active' : ''}`} aria-pressed={path?.id === item.id} onClick={() => choosePath(item.id)}>
-              <span className="tm-path-top"><span>0{index + 1}</span><Arrow /></span>
-              <strong>{item.title}</strong><span className="tm-path-description">{item.description}</span>
-              <span className="tm-trail" aria-hidden="true">{item.topics.map((id) => <i key={id} style={accent(byId.get(id)!.group)} />)}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="tm-explorer" ref={explorerRef} aria-labelledby="tm-explorer-heading">
-        <div className="tm-explorer-head">
-          <div><h2 id="tm-explorer-heading">Explore the connections</h2><p>Choose a topic to see where it leads.</p></div>
-          <div className="tm-search"><SearchIcon /><input type="search" aria-label="Search all topics" placeholder="Search topics, e.g. KV cache" value={query} onChange={(event) => search(event.target.value)} />{query && <button onClick={() => search('')} aria-label="Clear search">×</button>}</div>
-        </div>
-        <div className="tm-mobile-filter"><label htmlFor="tm-area">Browse an area</label><select id="tm-area" value={path ? 'path' : group} onChange={(event) => chooseGroup(event.target.value)}>{path && <option value="path">Learning path: {path.title}</option>}<option value="all">All topics ({topics.length})</option>{groups.map(([id, value]) => <option key={id} value={id}>{value.label} ({topics.filter((topic) => topic.group === id).length})</option>)}</select></div>
-        <div className="tm-workspace">
-          <nav className="tm-areas" aria-label="Topic areas">
-            <span className="tm-overline">Browse by area</span>
-            <button className={!path && group === 'all' ? 'is-active' : ''} aria-pressed={!path && group === 'all'} onClick={() => chooseGroup('all')}><span>All topics</span><span className="tm-count">{topics.length}</span></button>
-            {groups.map(([id, value]) => <button key={id} style={accent(id)} className={!path && group === id ? 'is-active' : ''} aria-pressed={!path && group === id} onClick={() => chooseGroup(id)}><i aria-hidden="true" /><span>{value.label}</span><span className="tm-count">{topics.filter((topic) => topic.group === id).length}</span></button>)}
-            <p className="tm-area-hint">Explore freely. Connections show related ideas, so you can follow your curiosity.</p>
-          </nav>
-
-          <div className="tm-topic-column">
-            <div className="tm-list-head"><span className="tm-overline">{path ? 'Learning path' : query ? 'Search results' : 'Topics'}</span><h3>{query ? `Results for “${query}”` : listTitle}</h3><p role="status">{visible.length} {visible.length === 1 ? 'topic' : 'topics'}{path ? ' · follow the numbered stops' : ' · select to explore'}</p>{path && <button className="tm-text-button" onClick={() => chooseGroup('all')}>Browse all topics →</button>}</div>
-            <div className={`tm-topic-list${path ? ' is-path' : ''}`} ref={listRef} tabIndex={0} aria-label={path ? `${path.title} stops` : 'Topics'}>
-              {visible.length ? visible.map((topic, index) => (
-                <button key={topic.id} style={accent(topic.group)} className={`tm-topic${selected?.id === topic.id ? ' is-selected' : ''}`} aria-pressed={selected?.id === topic.id} onClick={() => chooseTopic(topic)}>
-                  <span className="tm-topic-marker" aria-hidden="true">{path ? index + 1 : <i />}</span>
-                  <span className="tm-topic-text"><strong>{topic.label}</strong><span>{path ? topic.blurb : graph.groups[topic.group].label}</span></span><Chevron />
-                </button>
-              )) : <div className="tm-empty"><SearchIcon /><strong>No topics found</strong><p>Try “attention”, “agents”, or a shorter search.</p><button className="tm-text-button" onClick={() => search('')}>Clear search →</button></div>}
+      <div className={`tm-work${results ? ' is-searching' : ''}`} ref={work}>
+        <section ref={pane} tabIndex={-1} className={`tm-pane${list ? ' is-list' : ''}`} aria-label={list ? 'All topics' : 'Map'}>
+          <div className="tm-bar">
+            <select data-keep aria-label="Browse an area" value={browse ?? ''} onChange={(e) => navigate(e.target.value ? toArea(e.target.value as AreaId) : address({}))}>
+              <option value="">Browse an area</option>
+              {areaIds.map((id) => <option key={id} value={id}>{areas[id].label}</option>)}
+            </select>
+            <div className="tm-switch" data-keep role="group" aria-label="View">
+              <button aria-pressed={!list} onClick={() => setView('map')}>Map</button>
+              <button aria-pressed={list} onClick={() => setView('list')}>List</button>
             </div>
           </div>
+          {no3d && <p className="tm-no3d" role="status">This browser cannot show the 3D map. The list has every topic.</p>}
+          {list
+            ? <TopicList steps={plan?.steps ?? []} main={goal?.id ?? stop?.id} area={browse} to={toStop} onPick={onPick} />
+            : <MapCanvas view={view} pointed={pointed} onTopic={pick} onArea={(id) => navigate(toArea(id))} onFail={() => setNo3d(true)} />}
+        </section>
 
-          {selected ? <article className="tm-detail" ref={detailRef} tabIndex={-1} aria-labelledby="tm-topic-title" style={accent(selected.group)}>
-            <button className="tm-back tm-text-button" onClick={() => { listRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' }); listRef.current?.focus({ preventScroll: true }) }}>← Back to topics</button>
-            <div className="tm-detail-body">
-              <GroupLabel group={selected.group} />
-              {path && <span className="tm-step">Stop {pathIndex + 1} of {path.topics.length}</span>}
-              <h2 id="tm-topic-title">{selected.label}</h2><p className="tm-blurb">{selected.blurb}</p>
-              <Link className="tm-read" to={topicHref(selected)}>Read the explanation <Arrow /></Link>
-              <div className="tm-source"><span>{resourceType(selected)}{selected.route.includes('#') ? ' · opens at this topic' : ''}</span><button onClick={copyLink}>Copy link</button></div>
-              <span className="tm-copy-status" role="status">{copyStatus}</span>
-            </div>
-            {path && <div className="tm-next"><span className="tm-overline">{nextTopic ? 'Next in this path' : 'Last stop in this path'}</span>{nextTopic ? <button onClick={() => chooseTopic(nextTopic)}>{nextTopic.label}<Chevron /></button> : <p>Keep exploring with a related topic below.</p>}</div>}
-            <div className="tm-connections"><div className="tm-related-heading"><h3>Connected ideas</h3><span>{neighborIds.size}</span></div><p>Follow a connection to explore further.</p>
-              {relatedGroups.map((item) => <div className="tm-related-group" key={item.id}><GroupLabel group={item.id} />{item.topics.map((topic) => <button key={topic.id} onClick={() => chooseTopic(topic, true)}><span>{topic.label}</span><Chevron /></button>)}</div>)}
-              {!relatedGroups.length && <p>Browse another area to find more ideas.</p>}
-            </div>
-          </article> : <div className="tm-detail tm-detail-empty"><span className="tm-overline">Room to explore</span><h2>Your next idea is out there.</h2><p>Search all {topics.length} topics, or choose an area to start again.</p></div>}
-        </div>
-      </section>
+        <section className="tm-panel" aria-labelledby="tm-topic-title">
+          <span className="visually-hidden" role="status">{said}</span>
+          {plan && <PlanPanel
+            key={now} title={path?.title ?? goal!.label} text={path?.description ?? goal!.blurb} plan={plan} heading={heading}
+            goal={goal} stop={stop} stops={path?.topics.map((id) => byId.get(id)!)}
+            example={!asked && !path} known={known} share={share()} to={toTopic} onPick={onPick} onPoint={setPointed} onKnown={setKnown}
+          />}
+          {results && <div className="tm-results" onKeyDown={onResultKey}>
+            <h2 id="tm-topic-title" ref={heading} tabIndex={-1}>{results.found.length ? (results.exact ? 'Choose a topic' : 'Closest topics') : 'No topics found'}</h2>
+            {results.found.length ? <TopicLinks list={results.found} notes to={toTopic} onPick={onPick} onPoint={setPointed} />
+              : <p>Try a shorter word, or <button className="tm-text" onClick={seeAll}>see every topic</button>.</p>}
+          </div>}
+          {browse && <div className="tm-browse">
+            <h2 id="tm-topic-title" ref={heading} tabIndex={-1}>{areas[browse].label}</h2>
+            <TopicLinks list={topicsIn(browse)} notes to={toTopic} onPick={onPick} onPoint={setPointed} />
+          </div>}
+        </section>
+      </div>
     </div>
   )
 }

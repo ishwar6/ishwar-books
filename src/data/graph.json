@@ -42,21 +42,30 @@
       "id": "self-attention",
       "label": "Self-attention",
       "group": "attention",
-      "route": "writings/attention-1-self-attention#self-attention-step-by-step",
-      "blurb": "Every token looks at every other token and mixes in what it finds. The one idea everything else here builds on."
+      "route": "writings/attention-1-self-attention#first-words-become-numbers",
+      "also": [
+        "papers/transformer/part-3-attention"
+      ],
+      "blurb": "Each token looks at other tokens and mixes in what it finds. Every Transformer builds on this idea."
     },
     {
       "id": "multi-head",
       "label": "Multi-head attention",
       "group": "attention",
       "route": "writings/attention-1-self-attention#many-heads-instead-of-one",
+      "needs": [
+        "self-attention"
+      ],
       "blurb": "Several attention heads run in parallel, each looking for a different kind of relation."
     },
     {
       "id": "mqa-gqa-mla",
       "label": "MQA, GQA, MLA",
       "group": "attention",
-      "route": "writings/attention-2-mqa-gqa-mla#multi-query-attention-mqa-one-keyvalue-head-for-everyone",
+      "route": "writings/attention-2-mqa-gqa-mla#the-memory-problem-the-kv-cache",
+      "needs": [
+        "multi-head"
+      ],
       "blurb": "Ways to share keys and values across heads so the KV cache gets smaller."
     },
     {
@@ -64,6 +73,9 @@
       "label": "Sliding-window and sparse attention",
       "group": "attention",
       "route": "writings/attention-3-sliding-window-sparse#2-sliding-window-attention-swa",
+      "needs": [
+        "self-attention"
+      ],
       "blurb": "Let each token look only at a window or a pattern of others, to cut the quadratic cost."
     },
     {
@@ -71,27 +83,46 @@
       "label": "Linear attention and hybrids",
       "group": "attention",
       "route": "writings/attention-4-linear-hybrid#2-linear-attention-remove-softmax-get-a-fixed-size-memory",
+      "needs": [
+        "self-attention"
+      ],
       "blurb": "Attention rewritten so its cost grows linearly, and models that mix it with the standard kind."
     },
     {
       "id": "transformer",
       "label": "The Transformer: encoder and decoder",
       "group": "attention",
-      "route": "papers/bert/part-1-the-big-idea#encoder-and-decoder-the-two-halves-of-the-transformer",
+      "route": "papers/transformer/part-2-the-architecture#an-encoder-and-a-decoder",
+      "needs": [
+        "multi-head"
+      ],
+      "also": [
+        "papers/transformer/demo",
+        "papers/transformer"
+      ],
       "blurb": "The 2017 design: an encoder that reads and a decoder that writes, built only from attention and small MLPs."
     },
     {
       "id": "position-embeddings",
       "label": "Position embeddings",
       "group": "attention",
-      "route": "papers/vit/part-2-the-model#position-embeddings",
-      "blurb": "Attention has no sense of order, so a learned vector per position is added to every token."
+      "route": "papers/transformer/part-2-the-architecture#positional-encoding",
+      "needs": [
+        "self-attention"
+      ],
+      "blurb": "Attention has no sense of order, so a vector for each position is added to every token."
     },
     {
       "id": "bert",
       "label": "BERT",
       "group": "pretrain",
-      "route": "papers/bert",
+      "route": "papers/bert/part-1-the-big-idea#what-bert-is",
+      "needs": [
+        "transformer"
+      ],
+      "also": [
+        "papers/bert"
+      ],
       "blurb": "A Transformer encoder that reads text in both directions, pre-trained once and fine-tuned for any task."
     },
     {
@@ -99,6 +130,9 @@
       "label": "Masked language modelling",
       "group": "pretrain",
       "route": "papers/bert/part-3-pre-training#the-fix-hide-the-words-you-predict",
+      "needs": [
+        "bert"
+      ],
       "blurb": "Hide 15% of the words and train the model to guess them from both sides."
     },
     {
@@ -106,6 +140,9 @@
       "label": "Pre-train, then fine-tune",
       "group": "pretrain",
       "route": "papers/bert/part-4-fine-tuning-and-results#one-model-many-tasks",
+      "needs": [
+        "bert"
+      ],
       "blurb": "Train once on a huge dataset, then adapt a copy to each task with one small new layer."
     },
     {
@@ -113,13 +150,24 @@
       "label": "The [CLS] / [class] token",
       "group": "pretrain",
       "route": "papers/bert/part-2-architecture-and-input#cls-sep-and-the-two-segments",
+      "needs": [
+        "bert"
+      ],
       "blurb": "An extra token whose output vector stands for the whole input. BERT invented it; ViT reused it."
     },
     {
       "id": "vit",
       "label": "Vision Transformer (ViT)",
       "group": "vision",
-      "route": "papers/vit",
+      "route": "papers/vit/part-1-the-big-idea#the-abstract-sentence-by-sentence",
+      "needs": [
+        "transformer",
+        "patches"
+      ],
+      "also": [
+        "papers/vit/demo",
+        "papers/vit"
+      ],
       "blurb": "Cut a picture into 16×16 patches, treat them as words, and feed them to an unchanged Transformer encoder."
     },
     {
@@ -134,6 +182,10 @@
       "label": "Inductive bias versus data",
       "group": "vision",
       "route": "papers/vit/part-1-the-big-idea#mid-sized-data-and-the-inductive-bias-explanation",
+      "needs": [
+        "cnn",
+        "vit"
+      ],
       "blurb": "Built-in assumptions help with little data; with 300 million images, learning from data wins."
     },
     {
@@ -155,6 +207,10 @@
       "label": "KV cache",
       "group": "inference",
       "route": "writings/llm-inference-2-kv-cache#what-exactly-is-stored",
+      "needs": [
+        "self-attention",
+        "prefill-decode"
+      ],
       "blurb": "The keys and values of every past token, kept in memory so they are not recomputed. It is the biggest memory bill."
     },
     {
@@ -162,6 +218,13 @@
       "label": "vLLM: paging and batching",
       "group": "inference",
       "route": "writings/llm-inference-3-vllm#the-same-idea-for-the-kv-cache",
+      "needs": [
+        "kv-cache"
+      ],
+      "also": [
+        "papers/vllm/demo",
+        "papers/vllm"
+      ],
       "blurb": "Serving thousands of requests by paging the KV cache like an operating system and batching continuously."
     },
     {
@@ -169,14 +232,20 @@
       "label": "Speculative decoding",
       "group": "inference",
       "route": "writings/llm-inference-4-speculative-decoding#draft-then-verify",
+      "needs": [
+        "prefill-decode"
+      ],
       "blurb": "A small model drafts several tokens; the big model checks them in one step. Same words, fewer steps."
     },
     {
       "id": "rag",
       "label": "RAG",
       "group": "retrieval",
-      "route": "books/rag-first-principles",
-      "blurb": "Retrieve the right passages first, then let the model answer from them. A full book, from first principles."
+      "route": "books/rag-first-principles/01-why-rag#13-the-rag-loop",
+      "also": [
+        "books/rag-first-principles"
+      ],
+      "blurb": "Retrieve the right passages first, then let the model answer from them."
     },
     {
       "id": "embeddings",
@@ -190,6 +259,13 @@
       "label": "Vector search and HNSW",
       "group": "retrieval",
       "route": "writings/hnsw-from-the-ground-up#hnsw-a-skip-list-made-of-graphs",
+      "needs": [
+        "embeddings"
+      ],
+      "also": [
+        "videos/vectors-in-depth-1",
+        "books/rag-first-principles/22-vector-search-internals"
+      ],
       "blurb": "Finding the nearest vectors among millions fast, with a layered graph of neighbours."
     },
     {
@@ -197,6 +273,10 @@
       "label": "BM25 and hybrid search",
       "group": "retrieval",
       "route": "books/rag-first-principles/08-bm25-and-hybrid#86-hybrid-search-three-ways",
+      "needs": [
+        "rag",
+        "embeddings"
+      ],
       "blurb": "Keyword scores and vector scores, fused, beat either alone."
     },
     {
@@ -204,6 +284,10 @@
       "label": "Rerankers",
       "group": "retrieval",
       "route": "books/rag-first-principles/24-rerankers#242-three-architectures-and-what-each-costs",
+      "needs": [
+        "rag",
+        "embeddings"
+      ],
       "blurb": "A second, slower model (often BERT-like) re-orders the top results more carefully."
     },
     {
@@ -211,6 +295,12 @@
       "label": "Evaluating RAG",
       "group": "retrieval",
       "route": "books/rag-first-principles/10-evaluation#103-retrieval-metrics-by-hand",
+      "needs": [
+        "rag"
+      ],
+      "also": [
+        "books/rag-first-principles/21-retrieval-metrics-deep"
+      ],
       "blurb": "Every retrieval and generation metric, and how to measure a pipeline honestly."
     },
     {
@@ -218,6 +308,12 @@
       "label": "LangGraph and agentic RAG",
       "group": "agents",
       "route": "books/rag-first-principles/14-langgraph-basics#143-rag-as-a-graph-codech14rag_graphpy",
+      "needs": [
+        "rag"
+      ],
+      "also": [
+        "books/rag-first-principles/15-agentic-rag"
+      ],
       "blurb": "RAG as a graph of steps that can loop, branch and call tools."
     },
     {
@@ -225,6 +321,9 @@
       "label": "Multi-agent systems and guardrails",
       "group": "agents",
       "route": "books/rag-first-principles/16-multi-agent-and-guardrails#161-the-scenario-three-agents-in-a-loop",
+      "needs": [
+        "langgraph"
+      ],
       "blurb": "Several agents working together, and the checks that keep them in bounds."
     },
     {
@@ -239,6 +338,12 @@
       "label": "Why GPUs exist",
       "group": "hardware",
       "route": "books/gpu-programming/02-why-gpus#21-two-different-bets",
+      "needs": [
+        "cpu-parallel"
+      ],
+      "also": [
+        "books/gpu-programming"
+      ],
       "blurb": "Thousands of simple cores doing the same arithmetic at once: exactly what matrix multiplication needs."
     },
     {
@@ -246,6 +351,12 @@
       "label": "The CUDA programming model",
       "group": "hardware",
       "route": "books/gpu-programming/04-programming-model#41-the-decomposition",
+      "needs": [
+        "gpu"
+      ],
+      "also": [
+        "books/gpu-programming/05-toolchain"
+      ],
       "blurb": "Threads, blocks and grids: how work is handed to a GPU."
     },
     {
@@ -274,6 +385,9 @@
       "label": "Model, tools, memory and state",
       "group": "agents",
       "route": "books/agentic-systems/02-the-building-blocks#21-the-five-blocks-and-how-they-connect",
+      "needs": [
+        "agent-loop"
+      ],
       "blurb": "The five parts every agent is made of, and how they connect."
     },
     {
@@ -281,6 +395,12 @@
       "label": "Context engineering",
       "group": "agents",
       "route": "books/agentic-systems/02-the-building-blocks#27-context-engineering-the-art-of-what-to-put-in-the-window",
+      "needs": [
+        "building-blocks"
+      ],
+      "also": [
+        "books/rag-first-principles/29-context-construction"
+      ],
       "blurb": "Choosing what goes into the model's window at each step, and what stays out."
     },
     {
@@ -288,6 +408,9 @@
       "label": "ReAct and reasoning loops",
       "group": "agents",
       "route": "books/agentic-systems/03-reasoning-patterns#33-acting-in-a-loop-react",
+      "needs": [
+        "building-blocks"
+      ],
       "blurb": "Think, act, look at the result, repeat. Measured with an exact grader and an ablation of what really helps."
     },
     {
@@ -295,6 +418,9 @@
       "label": "Reflection and verifiers",
       "group": "agents",
       "route": "books/agentic-systems/03-reasoning-patterns#35-checking-the-answer-who-tells-the-agent-it-was-wrong",
+      "needs": [
+        "react"
+      ],
       "blurb": "Self-review rarely fixes answers; a real check, such as a test suite, does."
     },
     {
@@ -302,6 +428,9 @@
       "label": "Chaining, routing and parallel calls",
       "group": "agents",
       "route": "books/agentic-systems/04-workflow-patterns#41-workflows-versus-agents-who-holds-the-control-flow",
+      "needs": [
+        "agent-loop"
+      ],
       "blurb": "Fixed workflows where your code holds the control flow: prompt chains, routers and fan-out."
     },
     {
@@ -309,6 +438,9 @@
       "label": "Orchestrators and evaluator loops",
       "group": "agents",
       "route": "books/agentic-systems/04-workflow-patterns#45-orchestrator-workers-when-the-split-cannot-be-written-in-advance",
+      "needs": [
+        "workflow-patterns"
+      ],
       "blurb": "One model splits the work for others, and a checker loop refines an answer until it passes."
     },
     {
@@ -316,6 +448,9 @@
       "label": "Prefix caching",
       "group": "inference",
       "route": "writings/llm-inference-5-sglang-vs-vllm#2-save-the-models-working-state-not-the-answer",
+      "needs": [
+        "kv-cache"
+      ],
       "blurb": "Requests that start the same way reuse the saved KV cache, so the shared start is not computed again."
     },
     {
@@ -323,6 +458,9 @@
       "label": "SGLang and RadixAttention",
       "group": "inference",
       "route": "writings/llm-inference-5-sglang-vs-vllm#5-how-sglang-finds-the-saved-beginning-radixattention",
+      "needs": [
+        "prefix-caching"
+      ],
       "blurb": "A radix tree of cached prefixes, compared step by step with vLLM's hashed blocks."
     },
     {
@@ -330,6 +468,9 @@
       "label": "Cache-aware scheduling",
       "group": "inference",
       "route": "writings/llm-inference-5-sglang-vs-vllm#10-when-the-assistant-gets-busy-the-order-of-requests-matters",
+      "needs": [
+        "sglang"
+      ],
       "blurb": "Serving requests that share a cached start together raises reuse, at the risk of making others wait."
     },
     {
@@ -337,6 +478,9 @@
       "label": "Faster structured output",
       "group": "inference",
       "route": "writings/llm-inference-5-sglang-vs-vllm#11-a-second-idea-from-the-paper-decode-json-faster",
+      "needs": [
+        "prefill-decode"
+      ],
       "blurb": "When the JSON format fixes the next tokens, write them at once instead of one step at a time."
     },
     {
@@ -351,6 +495,9 @@
       "label": "Tensor parallelism",
       "group": "inference",
       "route": "writings/llm-inference-7-beyond-one-gpu#3-tensor-parallelism-split-every-layer",
+      "needs": [
+        "interconnects"
+      ],
       "blurb": "Split every layer across GPUs, columns then rows: two all-reduces per layer, checked on a real two-process run."
     },
     {
@@ -358,6 +505,9 @@
       "label": "All-reduce and other collectives",
       "group": "inference",
       "route": "writings/llm-inference-7-beyond-one-gpu#4-collectives-how-a-group-of-gpus-exchanges-data",
+      "needs": [
+        "interconnects"
+      ],
       "blurb": "All-reduce, all-gather, reduce-scatter and all-to-all, the ring traced step by step, and its cost formula."
     },
     {
@@ -365,6 +515,9 @@
       "label": "Pipeline parallelism",
       "group": "inference",
       "route": "writings/llm-inference-7-beyond-one-gpu#5-pipeline-parallelism-split-the-layers-instead",
+      "needs": [
+        "interconnects"
+      ],
       "blurb": "Give each GPU a slice of the layers: little traffic across slow links, more throughput, no lower latency."
     },
     {
@@ -372,6 +525,10 @@
       "label": "Expert parallelism (MoE)",
       "group": "inference",
       "route": "writings/llm-inference-7-beyond-one-gpu#6-expert-parallelism-for-mixture-of-experts-models",
+      "needs": [
+        "moe",
+        "collectives"
+      ],
       "blurb": "Spread experts over GPUs with all-to-all, measured routing imbalance, and redundant hot experts as in DeepSeek-V3."
     },
     {
@@ -379,6 +536,10 @@
       "label": "Disaggregated prefill and decode",
       "group": "inference",
       "route": "writings/llm-inference-7-beyond-one-gpu#7-disaggregated-prefill-and-decode",
+      "needs": [
+        "kv-cache",
+        "interconnects"
+      ],
       "blurb": "Run the two phases on different GPUs and move the KV cache between them: Splitwise, DistServe, Mooncake, and when it pays."
     },
     {
@@ -386,6 +547,9 @@
       "label": "Latency SLOs and goodput",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#1-what-fast-means",
+      "needs": [
+        "prefill-decode"
+      ],
       "blurb": "TTFT, ITL and end-to-end latency as percentiles, and goodput: the requests per second served inside the SLO."
     },
     {
@@ -393,6 +557,9 @@
       "label": "Queueing and the latency cliff",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#3-queueing-maths-why-latency-explodes-near-full-load",
+      "needs": [
+        "goodput-slo"
+      ],
       "blurb": "Little's law and why waiting explodes near full load, checked on a simulated batching engine."
     },
     {
@@ -400,6 +567,10 @@
       "label": "Capacity planning and cost per token",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#4-capacity-planning-on-paper",
+      "needs": [
+        "kv-cache",
+        "queueing"
+      ],
       "blurb": "From model size, KV bytes and traffic to a number of GPUs, and why a generated token costs more than a prompt token."
     },
     {
@@ -407,6 +578,9 @@
       "label": "Quantization for serving",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#6-quantization-a-cost-lever-with-a-quality-price",
+      "needs": [
+        "prefill-decode"
+      ],
       "blurb": "INT8, INT4, FP8 and an FP8 KV cache: memory and speed gained, quality lost, measured on a real model."
     },
     {
@@ -414,6 +588,9 @@
       "label": "Routing across replicas",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#7-routing-across-replicas",
+      "needs": [
+        "prefix-caching"
+      ],
       "blurb": "Sending a request to the replica that holds its prefix, without overloading it."
     },
     {
@@ -421,6 +598,10 @@
       "label": "Multi-LoRA serving",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#8-many-fine-tunes-one-base-model-multi-lora-serving",
+      "needs": [
+        "vllm",
+        "lora"
+      ],
       "blurb": "Many fine-tuned adapters on one base model, batched together in one step."
     },
     {
@@ -428,6 +609,10 @@
       "label": "Autoscaling and failure modes",
       "group": "inference",
       "route": "writings/llm-inference-6-serving-in-production#10-what-breaks-in-production",
+      "needs": [
+        "vllm",
+        "queueing"
+      ],
       "blurb": "Cold starts, retry storms, preemption storms and noisy neighbours, and the metrics that reveal them."
     },
     {
@@ -442,6 +627,9 @@
       "label": "Base model to assistant",
       "group": "training",
       "route": "books/how-models-are-trained/01-from-next-word-to-assistant#16-the-training-pipeline-from-base-model-to-assistant",
+      "needs": [
+        "next-token-loss"
+      ],
       "blurb": "The three stages every chat model goes through: pretrain on the web, fine-tune on examples, then learn from feedback."
     },
     {
@@ -456,6 +644,9 @@
       "label": "Benchmarks and evals",
       "group": "training",
       "route": "books/how-models-are-trained/03-how-we-measure-a-model#34-how-a-multiple-choice-question-is-really-scored",
+      "needs": [
+        "next-token-loss"
+      ],
       "blurb": "How a benchmark score is really computed, and how sure we can be about it."
     },
     {
@@ -463,6 +654,9 @@
       "label": "LLM-as-a-judge",
       "group": "training",
       "route": "books/how-models-are-trained/03-how-we-measure-a-model#310-asking-a-model-llm-as-a-judge",
+      "needs": [
+        "model-evals"
+      ],
       "blurb": "Using one model to grade another, and the biases that come with it."
     },
     {
@@ -470,6 +664,9 @@
       "label": "Pretraining",
       "group": "training",
       "route": "books/how-models-are-trained/04-pretraining#41-what-pretraining-is",
+      "needs": [
+        "next-token-loss"
+      ],
       "blurb": "Predicting the next token over trillions of tokens. Where a model gets almost everything it knows."
     },
     {
@@ -477,6 +674,9 @@
       "label": "Scaling laws",
       "group": "training",
       "route": "books/how-models-are-trained/04-pretraining#47-scaling-laws-how-big-and-for-how-long",
+      "needs": [
+        "pretraining"
+      ],
       "blurb": "How loss falls with more parameters and more data, and how to split a fixed compute budget between them."
     },
     {
@@ -484,6 +684,9 @@
       "label": "Supervised fine-tuning",
       "group": "training",
       "route": "books/how-models-are-trained/05-supervised-fine-tuning#55-the-sft-loss-with-label-masking",
+      "needs": [
+        "pretraining"
+      ],
       "blurb": "Training on example conversations so the base model answers like an assistant. Only the reply tokens count in the loss."
     },
     {
@@ -491,13 +694,16 @@
       "label": "LoRA",
       "group": "training",
       "route": "books/how-models-are-trained/05-supervised-fine-tuning#57-lora-fine-tuning-a-few-million-numbers-instead-of-half-a-billion",
+      "needs": [
+        "sft"
+      ],
       "blurb": "Freeze the model and train two small matrices per layer instead. A few million numbers in place of half a billion."
     },
     {
       "id": "policy-gradient",
       "label": "Policy gradient (REINFORCE)",
       "group": "training",
-      "route": "books/how-models-are-trained/06-reinforcement-learning-basics#65-reinforce-williams-1992",
+      "route": "books/how-models-are-trained/06-reinforcement-learning-basics#64-the-policy-gradient-derived-step-by-step",
       "blurb": "Make rewarded replies more likely and bad ones less likely. The simplest way to learn from a score."
     },
     {
@@ -505,6 +711,9 @@
       "label": "Advantage and GAE",
       "group": "training",
       "route": "books/how-models-are-trained/06-reinforcement-learning-basics#610-generalized-advantage-estimation-the-lambda-trade-off",
+      "needs": [
+        "policy-gradient"
+      ],
       "blurb": "How much better an action was than expected, estimated with a dial between low noise and low bias."
     },
     {
@@ -512,6 +721,9 @@
       "label": "KL penalty",
       "group": "training",
       "route": "books/how-models-are-trained/06-reinforcement-learning-basics#612-the-kl-penalty-as-reward-shaping",
+      "needs": [
+        "policy-gradient"
+      ],
       "blurb": "A leash that keeps the trained model close to where it started, so it cannot drift into nonsense that scores well."
     },
     {
@@ -519,6 +731,9 @@
       "label": "Reward models",
       "group": "training",
       "route": "books/how-models-are-trained/07-reward-models#74-the-reward-model-loss",
+      "needs": [
+        "training-pipeline"
+      ],
       "blurb": "A model trained on pairs of answers to score which one people prefer. It stands in for the human during RLHF."
     },
     {
@@ -526,6 +741,9 @@
       "label": "Reward overoptimisation",
       "group": "training",
       "route": "books/how-models-are-trained/07-reward-models#710-overoptimisation-when-the-proxy-and-the-truth-part-ways",
+      "needs": [
+        "reward-model"
+      ],
       "blurb": "Push too hard on a learned reward and the real quality stops rising, then falls."
     },
     {
@@ -533,6 +751,9 @@
       "label": "PPO clipping",
       "group": "training",
       "route": "books/how-models-are-trained/08-rlhf-with-ppo#84-the-clipped-objective",
+      "needs": [
+        "gae"
+      ],
       "blurb": "Reuse each batch several times, but clip the update so the model never moves too far from where the batch came from."
     },
     {
@@ -540,6 +761,11 @@
       "label": "RLHF with four models",
       "group": "training",
       "route": "books/how-models-are-trained/08-rlhf-with-ppo#87-rlhf-as-a-loop-four-models",
+      "needs": [
+        "reward-model",
+        "ppo",
+        "kl-penalty"
+      ],
       "blurb": "The policy, a frozen reference, the reward model and a value model, working together in one training loop."
     },
     {
@@ -547,6 +773,9 @@
       "label": "Transformer circuits (paper)",
       "group": "interp",
       "route": "papers/transformer-circuits",
+      "needs": [
+        "transformer"
+      ],
       "blurb": "A 2021 paper that takes small attention-only transformers apart, piece by piece, to see the algorithms inside."
     },
     {
@@ -554,6 +783,12 @@
       "label": "Residual stream",
       "group": "interp",
       "route": "papers/transformer-circuits/part-1-the-residual-stream#the-residual-stream-as-a-communication-channel",
+      "needs": [
+        "transformer"
+      ],
+      "also": [
+        "papers/transformer-circuits"
+      ],
       "blurb": "The running total every layer reads from and adds to. Because it is a plain sum, the model can be split into parts."
     },
     {
@@ -561,6 +796,9 @@
       "label": "Virtual weights",
       "group": "interp",
       "route": "papers/transformer-circuits/part-1-the-residual-stream#virtual-weights",
+      "needs": [
+        "residual-stream"
+      ],
       "blurb": "Multiply one layer's write matrix by a later layer's read matrix to see how they talk, even with layers in between."
     },
     {
@@ -568,6 +806,9 @@
       "label": "Zero-layer model (bigrams)",
       "group": "interp",
       "route": "papers/transformer-circuits/part-1-the-residual-stream#the-zero-layer-transformer",
+      "needs": [
+        "residual-stream"
+      ],
       "blurb": "Embed then unembed with nothing in between: the model can only learn which token usually follows which."
     },
     {
@@ -575,6 +816,9 @@
       "label": "Heads add up independently",
       "group": "interp",
       "route": "papers/transformer-circuits/part-2-one-attention-head#heads-are-independent-and-additive",
+      "needs": [
+        "residual-stream"
+      ],
       "blurb": "Stacking heads and multiplying by one output matrix is the same as letting each head write on its own and adding the results."
     },
     {
@@ -582,7 +826,286 @@
       "label": "QK and OV circuits",
       "group": "interp",
       "route": "papers/transformer-circuits/part-2-one-attention-head#from-weights-to-tokens-the-qk-and-ov-circuits",
+      "needs": [
+        "heads-additive"
+      ],
       "blurb": "Split a head into where it looks (QK) and what it moves (OV), and read both straight from the weights as token-to-token tables."
+    },
+    {
+      "id": "moe",
+      "label": "Mixture of experts",
+      "group": "attention",
+      "route": "writings/deepseek-2-the-v3-architecture#why-mixture-of-experts",
+      "needs": [
+        "transformer"
+      ],
+      "blurb": "Each layer holds many small expert networks, and a router sends each token to only a few of them."
+    },
+    {
+      "id": "deepseek-v3",
+      "label": "DeepSeek-V3, piece by piece",
+      "group": "attention",
+      "route": "writings/deepseek-2-the-v3-architecture#a-map-of-the-model",
+      "needs": [
+        "moe",
+        "mqa-gqa-mla"
+      ],
+      "blurb": "A model with 671 billion parameters that uses 37 billion of them for each token, taken apart block by block."
+    },
+    {
+      "id": "deepseek-sparse",
+      "label": "DeepSeek Sparse Attention",
+      "group": "attention",
+      "route": "writings/deepseek-5-sparse-attention-and-v3-2#deepseek-sparse-attention-in-v32-exp",
+      "needs": [
+        "sliding-sparse",
+        "mqa-gqa-mla"
+      ],
+      "blurb": "A small scorer picks the earlier tokens that matter, so a new token reads a selection and not the whole conversation."
+    },
+    {
+      "id": "million-context",
+      "label": "A million tokens of context",
+      "group": "attention",
+      "route": "writings/deepseek-6-v4-and-v4-1#why-a-million-tokens-needs-a-new-attention",
+      "needs": [
+        "deepseek-sparse"
+      ],
+      "blurb": "How DeepSeek cut the memory for each token of context from 389,120 bytes to 890, starting with compressed attention."
+    },
+    {
+      "id": "sam",
+      "label": "Segment Anything (SAM)",
+      "group": "vision",
+      "route": "papers/sam/part-1-the-big-idea",
+      "also": [
+        "papers/sam/demo",
+        "papers/sam"
+      ],
+      "blurb": "Show the model an object with a click or a box, and it returns the exact pixels of that object."
+    },
+    {
+      "id": "sam-model",
+      "label": "Inside SAM: encoder, prompts, decoder",
+      "group": "vision",
+      "route": "papers/sam/part-3-the-model#figure-4-the-model-in-one-picture",
+      "needs": [
+        "sam",
+        "vit"
+      ],
+      "blurb": "A large encoder reads the photo once, then a small decoder turns each click into three masks with scores."
+    },
+    {
+      "id": "vllm-hands-on",
+      "label": "Run vLLM on a free GPU",
+      "group": "inference",
+      "route": "writings/llm-inference-8-vllm-on-colab",
+      "needs": [
+        "vllm",
+        "goodput-slo"
+      ],
+      "blurb": "A real vLLM server on a free Colab T4, loaded until its latency breaks and its cache runs out."
+    },
+    {
+      "id": "run-deepseek",
+      "label": "Running DeepSeek on your own hardware",
+      "group": "inference",
+      "route": "writings/deepseek-7-running-deepseek",
+      "needs": [
+        "moe",
+        "kv-cache"
+      ],
+      "blurb": "How much memory each DeepSeek model needs, and which GPUs, Macs and CPU servers can run it."
+    },
+    {
+      "id": "deepinfer",
+      "label": "DeepInfer, the engine of DeepSeek",
+      "group": "inference",
+      "route": "writings/deepseek-9-deepinfer",
+      "needs": [
+        "vllm",
+        "sglang",
+        "expert-parallel",
+        "disaggregation"
+      ],
+      "blurb": "A tour of the code DeepSeek uses to serve its models, and how it differs from vLLM and SGLang."
+    },
+    {
+      "id": "chunking",
+      "label": "Chunking",
+      "group": "retrieval",
+      "route": "books/rag-first-principles/05-chunking#52-the-strategies",
+      "needs": [
+        "rag"
+      ],
+      "blurb": "How to cut documents into pieces that a search can find, with the effect of each choice measured."
+    },
+    {
+      "id": "harness",
+      "label": "What a harness is",
+      "group": "agents",
+      "route": "papers/meta-harness/background-what-a-harness-is#the-harness-everything-around-the-call",
+      "also": [
+        "competitions/google-ple-agent-harness",
+        "competitions/google-ple-agent-harness/week-1"
+      ],
+      "blurb": "The code around a model that decides what it sees, what it remembers and when it is called again."
+    },
+    {
+      "id": "meta-harness",
+      "label": "Meta-Harness: an agent writes the harness",
+      "group": "agents",
+      "route": "papers/meta-harness/part-2-the-method#the-search-loop",
+      "needs": [
+        "harness"
+      ],
+      "also": [
+        "papers/meta-harness/demo",
+        "papers/meta-harness"
+      ],
+      "blurb": "An agent reads every earlier attempt, with its code, logs and score, and then writes a better harness."
+    },
+    {
+      "id": "nvidia-gpus",
+      "label": "NVIDIA GPUs, names and prices",
+      "group": "hardware",
+      "route": "writings/nvidia-gpus-every-architecture-and-product",
+      "blurb": "Every NVIDIA architecture and product family, how to read the names, and street prices of November 2026."
+    },
+    {
+      "id": "smart-glasses",
+      "label": "How display glasses work",
+      "group": "hardware",
+      "route": "writings/how-ray-ban-display-glasses-work",
+      "blurb": "How a tiny projector and mirrors hidden in a lens put a picture in front of your eye."
+    },
+    {
+      "id": "quantum-circuits",
+      "label": "Quantum circuit compilation",
+      "group": "hardware",
+      "route": "competitions/google-quantum-circuit-compilation/part-1",
+      "also": [
+        "competitions/google-quantum-circuit-compilation"
+      ],
+      "blurb": "Rewrite a quantum program so it needs less hardware and still gives the exact answer: my contest log."
+    },
+    {
+      "id": "ai-history",
+      "label": "How AI got here, from one neuron",
+      "group": "training",
+      "route": "writings/from-neuron-to-opus",
+      "blurb": "Eighty years of AI in one story, from the first artificial neuron to the Transformer and the models of today."
+    },
+    {
+      "id": "classical-ml",
+      "label": "Classical machine learning",
+      "group": "training",
+      "route": "writings/classical-machine-learning",
+      "blurb": "Regression, decision trees, random forests and XGBoost: the methods that still win on tables of data."
+    },
+    {
+      "id": "rl-history",
+      "label": "The story of reinforcement learning",
+      "group": "training",
+      "route": "writings/reinforcement-learning-history",
+      "blurb": "How machines learned from reward alone, from cats in puzzle boxes to AlphaGo and chat models."
+    },
+    {
+      "id": "modern-llm",
+      "label": "Inside a modern language model",
+      "group": "training",
+      "route": "writings/inside-a-modern-language-model",
+      "needs": [
+        "transformer"
+      ],
+      "blurb": "How a base model is built in 2026: the web data, the tokenizer, the layer design and the machines."
+    },
+    {
+      "id": "optimizers",
+      "label": "Optimizers: AdamW and Muon",
+      "group": "training",
+      "route": "writings/racing-adamw-on-a-laptop#two-ways-to-take-a-step",
+      "blurb": "Two ways to turn a gradient into a step, compared in seventeen rounds of experiments on one laptop."
+    },
+    {
+      "id": "deepseek-models",
+      "label": "Every DeepSeek model",
+      "group": "training",
+      "route": "writings/deepseek-1-every-model-and-what-is-open",
+      "also": [
+        "writings/deepseek-8-the-specialised-models"
+      ],
+      "blurb": "Each DeepSeek model from 2023 to 2026 with its size and license, and what you can download, run or rebuild."
+    },
+    {
+      "id": "v3-training",
+      "label": "Training DeepSeek-V3 on 2,048 GPUs",
+      "group": "training",
+      "route": "writings/deepseek-3-training-v3",
+      "needs": [
+        "deepseek-v3",
+        "pretraining"
+      ],
+      "blurb": "How a model read 14.8 trillion tokens on 2,048 GPUs, with 8-bit numbers and a plan to hide the network."
+    },
+    {
+      "id": "dpo",
+      "label": "DPO",
+      "group": "training",
+      "route": "writings/how-models-are-trained-today#2022-instructgpt-and-the-rlhf-objective",
+      "needs": [
+        "reward-model"
+      ],
+      "blurb": "Learn from pairs of better and worse answers directly, without a reward model and without the RL step."
+    },
+    {
+      "id": "grpo",
+      "label": "GRPO",
+      "group": "training",
+      "route": "papers/deepseek-r1/part-2-grpo#group-relative-policy-optimization",
+      "needs": [
+        "policy-gradient"
+      ],
+      "also": [
+        "papers/deepseek-r1/demo",
+        "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch"
+      ],
+      "blurb": "Sample a group of answers to one question, score them, and push the model toward the better ones."
+    },
+    {
+      "id": "deepseek-r1",
+      "label": "DeepSeek-R1: reasoning from a reward",
+      "group": "training",
+      "route": "papers/deepseek-r1/part-5-the-r1-pipeline#the-pipeline-in-one-paragraph",
+      "needs": [
+        "sft",
+        "grpo"
+      ],
+      "also": [
+        "writings/deepseek-4-r1-and-reasoning-by-rl",
+        "papers/deepseek-r1"
+      ],
+      "blurb": "Four training stages turn a base model into one that thinks step by step before it answers."
+    },
+    {
+      "id": "distillation",
+      "label": "Distillation",
+      "group": "training",
+      "route": "papers/deepseek-r1/part-6-distillation#background-what-distillation-is-and-where-it-came-from",
+      "needs": [
+        "sft"
+      ],
+      "blurb": "A small model learns to reason by reading the written answers of a large one."
+    },
+    {
+      "id": "induction-heads",
+      "label": "Induction heads",
+      "group": "interp",
+      "route": "papers/transformer-circuits/part-6-induction-heads#what-an-induction-head-does",
+      "needs": [
+        "qk-ov"
+      ],
+      "blurb": "Two attention heads work as a team: find an earlier copy of the text, then predict what came next."
     }
   ],
   "edges": [
@@ -1021,6 +1544,254 @@
     [
       "virtual-weights",
       "qk-ov"
+    ],
+    [
+      "multi-head",
+      "transformer"
+    ],
+    [
+      "self-attention",
+      "position-embeddings"
+    ],
+    [
+      "embeddings",
+      "hybrid-search"
+    ],
+    [
+      "embeddings",
+      "rerankers"
+    ],
+    [
+      "rag",
+      "chunking"
+    ],
+    [
+      "building-blocks",
+      "react"
+    ],
+    [
+      "prefill-decode",
+      "json-decoding"
+    ],
+    [
+      "interconnects",
+      "collectives"
+    ],
+    [
+      "interconnects",
+      "pipeline-parallel"
+    ],
+    [
+      "moe",
+      "expert-parallel"
+    ],
+    [
+      "interconnects",
+      "disaggregation"
+    ],
+    [
+      "prefill-decode",
+      "quantization"
+    ],
+    [
+      "next-token-loss",
+      "training-pipeline"
+    ],
+    [
+      "next-token-loss",
+      "model-evals"
+    ],
+    [
+      "training-pipeline",
+      "reward-model"
+    ],
+    [
+      "transformer",
+      "transformer-circuits"
+    ],
+    [
+      "qk-ov",
+      "induction-heads"
+    ],
+    [
+      "transformer",
+      "moe"
+    ],
+    [
+      "moe",
+      "deepseek-v3"
+    ],
+    [
+      "mqa-gqa-mla",
+      "deepseek-v3"
+    ],
+    [
+      "sliding-sparse",
+      "deepseek-sparse"
+    ],
+    [
+      "mqa-gqa-mla",
+      "deepseek-sparse"
+    ],
+    [
+      "deepseek-sparse",
+      "million-context"
+    ],
+    [
+      "sam",
+      "sam-model"
+    ],
+    [
+      "vit",
+      "sam-model"
+    ],
+    [
+      "vllm",
+      "vllm-hands-on"
+    ],
+    [
+      "goodput-slo",
+      "vllm-hands-on"
+    ],
+    [
+      "moe",
+      "run-deepseek"
+    ],
+    [
+      "kv-cache",
+      "run-deepseek"
+    ],
+    [
+      "vllm",
+      "deepinfer"
+    ],
+    [
+      "sglang",
+      "deepinfer"
+    ],
+    [
+      "expert-parallel",
+      "deepinfer"
+    ],
+    [
+      "disaggregation",
+      "deepinfer"
+    ],
+    [
+      "harness",
+      "meta-harness"
+    ],
+    [
+      "transformer",
+      "modern-llm"
+    ],
+    [
+      "deepseek-v3",
+      "v3-training"
+    ],
+    [
+      "pretraining",
+      "v3-training"
+    ],
+    [
+      "reward-model",
+      "dpo"
+    ],
+    [
+      "policy-gradient",
+      "grpo"
+    ],
+    [
+      "sft",
+      "deepseek-r1"
+    ],
+    [
+      "grpo",
+      "deepseek-r1"
+    ],
+    [
+      "sft",
+      "distillation"
+    ],
+    [
+      "ai-history",
+      "classical-ml"
+    ],
+    [
+      "ai-history",
+      "rl-history"
+    ],
+    [
+      "rl-history",
+      "policy-gradient"
+    ],
+    [
+      "ai-history",
+      "transformer"
+    ],
+    [
+      "modern-llm",
+      "moe"
+    ],
+    [
+      "modern-llm",
+      "scaling-laws"
+    ],
+    [
+      "optimizers",
+      "pretraining"
+    ],
+    [
+      "deepseek-models",
+      "deepseek-v3"
+    ],
+    [
+      "deepseek-r1",
+      "distillation"
+    ],
+    [
+      "dpo",
+      "sft"
+    ],
+    [
+      "nvidia-gpus",
+      "gpu"
+    ],
+    [
+      "nvidia-gpus",
+      "run-deepseek"
+    ],
+    [
+      "smart-glasses",
+      "nvidia-gpus"
+    ],
+    [
+      "quantum-circuits",
+      "nvidia-gpus"
+    ],
+    [
+      "sam",
+      "vit"
+    ],
+    [
+      "harness",
+      "agent-loop"
+    ],
+    [
+      "harness",
+      "context-engineering"
+    ],
+    [
+      "v3-training",
+      "collectives"
+    ],
+    [
+      "chunking",
+      "embeddings"
+    ],
+    [
+      "million-context",
+      "kv-cache"
     ]
   ]
 }

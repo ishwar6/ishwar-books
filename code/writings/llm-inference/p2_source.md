@@ -9,28 +9,25 @@ motif: kv
 accent: "#5fd4b0"
 ---
 
-[Part 1](llm-inference-1-prefill-and-decode.md) ended with a rule. A decode step reads all the model's weights from memory, whether it writes one token or a hundred. So a GPU is only productive when it decodes many conversations at once. The catch was in the last line: every conversation in that batch needs its own memory for its notes. Those notes are called the **KV cache**.
+[Part 1](llm-inference-1-prefill-and-decode.md) gave one rule. A decode step reads all the model's weights from memory, whether it writes one token or a hundred. So a GPU is only productive when it decodes many conversations at once. The catch is that every conversation in that batch needs its own memory for its notes. Those notes are called the **KV cache**.
 
-{{FIG:recap|One decode step reads the weights once and serves every conversation in the batch. Each conversation also keeps its own notes in GPU memory. This part is about those notes.}}
+{{FIG:recap|One decode step reads the weights once and serves every conversation in the batch. Each conversation also keeps its own notes in GPU memory.}}
 
-This part answers four questions about the notes. What are they? Why does the model keep them? How big do they get? And why did the first serving systems waste most of the memory they set aside for them? The last answer is the problem that [Part 3](llm-inference-3-vllm.md) solves.
+Four questions matter. What are the notes? Why does the model keep them? How big do they get? And why did the first serving systems waste most of the memory they set aside for them? The last answer is the problem that [Part 3](llm-inference-3-vllm.md) solves.
 
 ## What the model needs from the past
 
 Start with the loop from Part 1. To write the next token, the model takes everything so far, runs it through its stack of layers and gets one new token. Then it appends that token and runs again.
 
-Here is the question that Part 1 skipped. When the model writes token 500, how does it use tokens 1 to 499? A word like "it" means nothing on its own. To write the next word well, the model must find out what "it" refers to, and that answer sits somewhere earlier in the text.
+Part 1 skipped one question. When the model writes token 500, how does it use tokens 1 to 499? A word like "it" means nothing on its own. To write the next word well, the model must find out what "it" refers to, and that answer sits somewhere earlier in the text.
 
-The part of each layer that looks back at earlier tokens is called **attention**. To understand the KV cache, you need to understand attention first. Attention is a lookup, and a small example shows all of it.
-
-> [!DEFINITION] Vector
-> A list of numbers, such as [1, 0] or [0.81, -1.2, 0.05]. Inside a model, every token is a vector at every layer: a few hundred or a few thousand numbers that describe it.
+The part of each layer that looks back at earlier tokens is called **attention**. Attention is a lookup, and a small example shows all of it.
 
 ## Attention: a lookup with a question, labels and contents
 
 Think of a library with a card for every book. Each card has a **label** on the front (what the book is about) and the **contents** inside. You walk in with a **question**. You compare your question with every label, pick the cards that match best, and read mostly their contents.
 
-Attention does the same thing with vectors. At each layer, every token makes three vectors from its own vector:
+Attention does the same thing with vectors. At every layer, a token is a vector of a few hundred or a few thousand numbers that describe it. From this vector the token makes three more:
 
 - a **query**: the question this token asks ("which earlier word do I refer to?");
 - a **key**: the label it shows to later tokens ("I am a noun, an animal");
@@ -50,13 +47,13 @@ Each of the three comes from multiplying the token's vector by a fixed matrix of
 >
 > **What it means:**
 >
-> This is the picture above, written as maths. The hidden state $$x_i$$ is the vector of token $$i$$ at this layer. $$W_q$$, $$W_k$$ and $$W_v$$ are the three weight matrices. A "linear transformation" is a matrix multiplication, nothing more.
+> This is the picture above, written as maths. The hidden state $$x_i$$ is the vector of token $$i$$ at this layer. $$W_q$$, $$W_k$$ and $$W_v$$ are the three weight matrices, and a "linear transformation" is a matrix multiplication.
 >
 > Note one detail. Each key and value depends only on its own token's vector at that layer. Once a token's vector is known, its key and value are fixed. That fact makes the whole KV cache possible, as the next sections show.
 
 ### A lookup with tiny numbers
 
-Take the text "The cat sat" and a new token, "it". To keep the arithmetic small, every key, value and query here has only 2 numbers. Real models use 64 or 128 numbers per head, but the steps are the same.
+Take the text "The cat sat" and a new token, "it". Every key, value and query here has only 2 numbers. Real models often use 64 or 128, but the steps are the same.
 
 The three earlier tokens have these keys and values:
 
@@ -70,14 +67,11 @@ The new token "it" asks with the query [1, 0]. Attention now takes three steps.
 
 **Step 1: compare the query with every key.** The comparison is a **dot product**: multiply the numbers in matching positions and add the results. For "cat", that is 1 × 3 + 0 × 0 = 3. For "The" it is 0, and for "sat" it is 1. A higher score means a better match.
 
-**Step 2: turn the scores into weights.** First divide each score by the square root of the vector length, here √2. This keeps scores from growing too large in long vectors. Then apply **softmax**: raise e to the power of each score and divide by the total. The weights come out as 0.088, 0.734 and 0.178, and they add up to 1.
+**Step 2: turn the scores into weights.** First divide each score by the square root of the vector length, here √2. This keeps scores from growing too large in long vectors. Then apply **softmax**: raise e to the power of each score and divide by the total, so a bigger score gets a bigger weight. The weights come out as 0.088, 0.734 and 0.178, and they add up to 1.
 
 **Step 3: mix the values.** Multiply each value by its weight and add them up. The answer is [0.44, 3.29]. It is mostly the value of "cat", because the key of "cat" matched the query best.
 
-{{FIG:lookup|The whole lookup with tiny numbers. The query of "it" is compared with three keys, the scores become weights that add up to 1, and the answer is a weighted mix of the three values. A PyTorch attention function gives the same answer, [0.44, 3.29].}}
-
-> [!DEFINITION] Dot product and softmax
-> The **dot product** of two vectors multiplies matching numbers and adds the results: [1, 0] · [3, 0] = 3. **Softmax** turns a list of scores into weights between 0 and 1 that add up to 1. A bigger score always gets a bigger weight.
+{{FIG:lookup|The whole lookup with tiny numbers. The query of "it" is compared with three keys, the scores become weights that add up to 1, and the answer is a weighted mix of the three values.}}
 
 The three steps fit in one line. Here $$Q$$ is the query, $$K$$ holds the keys of all earlier tokens, $$V$$ holds their values and $$d$$ is the length of one key:
 
@@ -85,9 +79,9 @@ $$
 \text{attention}(Q, K, V) = \text{softmax}\left(\frac{Q K^\top}{\sqrt{d}}\right) V
 $$
 
-Read it from the inside out. $$Q K^\top$$ is step 1, one dot product for every key. Dividing by $$\sqrt{d}$$ and the softmax are step 2. Multiplying by $$V$$ is step 3. Our script checked the hand result against PyTorch's own attention function, and both give [0.44, 3.29].
+Read it from the inside out. $$Q K^\top$$ is step 1, one dot product for every key. Dividing by $$\sqrt{d}$$ and the softmax are step 2. Multiplying by $$V$$ is step 3. PyTorch's own attention function gives the same [0.44, 3.29].
 
-Now look at what the lookup needed. It needed one query, from the new token only. It needed the key and the value of **every earlier token**. The next section is about where those keys and values come from on each step.
+Now look at what the lookup needed: one query, from the new token only, and the key and the value of **every earlier token**. Where do those keys and values come from on each step?
 
 ## The waste hiding in the loop
 
@@ -95,7 +89,7 @@ A model like Llama writes from left to right. Each token may look only at the to
 
 That has a strong consequence. The key and value of "cat" at layer 5 depend only on "The cat" and on the fixed weights. When "sat", "on" and "the" arrive later, the key of "cat" stays exactly the same. It was the same on step 3 and it will be the same on step 300.
 
-Now picture a model without notes. On every step it would run the whole text through every layer again. It would compute every key and value again, only to get the same numbers as last time. It is like a writer who rereads the whole book from page one before each new sentence.
+Now picture a model without notes. On every step it would run the whole text through every layer again, only to get the same keys and values as last time. It is like a writer who rereads the whole book from page one before each new sentence.
 
 The fix is to keep notes. After a token's key and value are computed at a layer, store them. On the next step, compute the key and value of the new token only, add them to the store, and read the old ones back. That store is the **KV cache**.
 
@@ -111,13 +105,13 @@ The fix is to keep notes. After a token's key and value are computed at a layer,
 >
 > **What it means:**
 >
-> The first half is the idea of this section: compute once, keep, reuse. The second half is a warning that matters later. At layer 1 the vector of "the" is about the word alone. At deeper layers, the vector of each token has already mixed in the tokens before it, through earlier attention steps.
+> The first half is the idea above: compute once, keep, reuse. The second half is a warning. At layer 1 the vector of "the" is about the word alone. At deeper layers, the vector of each token has already mixed in the tokens before it, through earlier attention steps.
 >
 > So the cache entry for "the" in "The cat" differs from the entry for "the" in "on the mat". You cannot keep one shared entry per word. Each sequence needs its own cache, built in its own order.
 
 ### What the cache saves, measured
 
-How much time do the notes save? We measured the time to produce one more token on Qwen2.5-0.5B, the small model from Part 1, on the GPU of an Apple M5 Pro. Without a cache, the model runs the whole text again. With a cache, it runs only the new token.
+We measured the time to produce one more token on Qwen2.5-0.5B, the small model from Part 1, on the GPU of an Apple M5 Pro. Without a cache, the model runs the whole text again. With a cache, it runs only the new token.
 
 {{KEEP:timing|Time to produce the next token on Qwen2.5-0.5B (Apple M5 Pro GPU). Without a cache the cost climbs with the length of the text; with a cache it stays almost flat.}}
 
@@ -129,22 +123,23 @@ How much time do the notes save? We measured the time to produce one more token 
 | 4,096 | 200.7 ms | 11.0 ms | 18x |
 | 8,192 | 449.1 ms | 11.5 ms | 39x |
 
-Without a cache, every new token costs a full prefill of the whole text. Compare the no-cache column with Part 1's prefill table: the numbers match. So a long answer gets slower with every token it writes, and at 8,192 tokens each step is 39 times slower. With a cache, each step costs about the same, whatever the length. Every serious inference engine uses one.
+Without a cache, every new token costs a full prefill of the whole text. The no-cache column agrees with Part 1's prefill table to within 2 ms. So a long answer gets slower with every token it writes, and at 8,192 tokens each step is 39 times slower. With a cache, each step costs about the same, whatever the length. Every serious inference engine uses one.
 
-The price is in the word "store". The cache swaps compute for **memory**, and the next sections show how fast that memory adds up.
+{{SK:s2_notes|In short: without notes, the model reads the whole text again for every new word. With notes, it reads only the newest word and looks up the rest. Measured at 8,192 tokens on our small model.}}
+
+The price is in the word "store". The cache swaps compute for **memory**, and that memory adds up fast.
 
 ## What exactly is stored
 
-A real model does attention many times for each token, not once. It has a stack of **layers**, and each layer has its own attention. Inside each layer, attention is split into several **heads**: smaller lookups that run side by side, each with its own keys and values.
-
-> [!DEFINITION] Layer and attention head
-> A **layer** is one block of the model's stack; Llama 3.1 8B has 32. An **attention head** is one of several small attention lookups inside a layer. Each head has its own query, key and value vectors, so it can look for a different kind of match.
+A real model does attention many times for each token, not once. Every layer has its own attention, and Llama 3.1 8B has 32 layers. Inside each layer, attention is split into several **heads**, smaller lookups that run side by side. Each head can look for a different kind of match. The heads that make keys and values are called **KV heads**.
 
 So for every token, the cache keeps one key and one value per KV head, in every layer. Each key and each value is a vector of `head_dim` numbers, and each number takes a fixed number of bytes.
 
 {{FIG:stored|What the cache keeps for one token of Llama 3.1 8B. In each of the 32 layers, each of the 8 KV heads stores a key and a value of 128 numbers, at 2 bytes per number.}}
 
-Is that the real layout? We can look inside a running model. We ran a 100-token prompt through Qwen2.5-0.5B and opened its cache. Layer 0 holds a key tensor of shape (1, 2, 100, 64): 1 sequence, 2 KV heads, 100 tokens and 64 numbers per key. There are 24 layers, each with keys and values.
+{{SCENE:cache|The KV cache of Llama 3.1 8B as a block: 32 layers, the key and value heads of each layer, and one more slice for every token. Fewer key and value heads make the block thinner.}}
+
+A running model shows the same layout. We ran a 100-token prompt through Qwen2.5-0.5B and opened its cache. Layer 0 holds a key tensor of shape (1, 2, 100, 64): 1 sequence, 2 KV heads, 100 tokens and 64 numbers per key. There are 24 layers, each with keys and values.
 
 ```text
 == 2. The KV cache of a real model: Qwen2.5-0.5B, bfloat16
@@ -154,11 +149,11 @@ Is that the real layout? We can look inside a running model. We ran a 100-token 
   measured: 12,288 bytes per token; formula 2 x 24 x 2 x 64 x 2 = 12,288 bytes
 ```
 
-The cache for 200 tokens is exactly twice the cache for 100 tokens. Every token adds the same 12,288 bytes. That gives a formula you can apply to any model.
+The cache for 200 tokens is exactly twice the cache for 100 tokens. Every token adds the same 12,288 bytes. That gives a formula for any model that stores plain keys and values.
 
 ### The size formula
 
-Every number in the formula comes from a model's `config.json` file. Here is the file for Llama 3.1 8B, the main example of this part:
+Every number in the formula comes from a model's `config.json` file. This is the file for Llama 3.1 8B, the main example on this page:
 
 {{KEEP:config|The four fields in a model config that decide the size of its KV cache: the number of layers, the number of key/value heads, the head dimension and the data type.}}
 
@@ -166,19 +161,13 @@ $$
 \text{KV bytes per token} = 2 \times \text{layers} \times \text{KV heads} \times \text{head dim} \times \text{bytes per number}
 $$
 
-Read it from left to right. The 2 counts the key and the value. Layers and KV heads count how many keys and values each token leaves behind. Head dim is the length of each one. Bytes per number is 2 for the 16-bit formats that models usually run in.
+Read it from left to right. The 2 counts the key and the value. Layers and KV heads count how many keys and values each token leaves behind. Head dim is the length of each one. Bytes per number is 2 for the 16-bit formats that models usually run in, such as bfloat16 (BF16).
 
 Check it on Qwen2.5-0.5B first: $$2 \times 24 \times 2 \times 64 \times 2 = 12{,}288$$ bytes, which is exactly what we measured. Now Llama 3.1 8B: $$2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$$ bytes. That is **128 KiB for every token** of every conversation the GPU serves.
 
-> [!DEFINITION] KiB and GiB
-> Units of memory size. 1 KiB is 1,024 bytes and 1 GiB is 1,024 × 1,024 × 1,024 bytes, about 1.07 billion bytes. A GB, as in "80 GB GPU", is exactly 1 billion bytes.
-
-> [!DEFINITION] bfloat16
-> A way to store a number in 16 bits, which is 2 bytes. Most models today run their weights and their KV cache in bfloat16 or a similar 16-bit format.
-
 ## How big it gets
 
-The cache grows by one entry per token, so its size is the formula times the number of tokens. Llama 3.1 8B accepts up to 131,072 tokens (128K). One conversation at that length needs $$131{,}072 \times 128$$ KiB, which is **16 GiB**.
+The cache grows by one entry per token, so its size is the formula times the number of tokens. Llama 3.1 8B accepts up to 131,072 tokens (128K). One conversation at that length needs $$131{,}072 \times 128$$ KiB, which is **16 GiB**. GPU data sheets count in GB, and in that unit it is 17.2 GB. (1 GiB is about 1.07 billion bytes; 1 GB is exactly 1 billion.)
 
 {{KEEP:models|KV cache per token, and for one 128K-token conversation, for four models, from each model's config.}}
 
@@ -189,13 +178,15 @@ The cache grows by one entry per token, so its size is the formula times the num
 | Llama 3.1 70B | 80 | 8 | 128 | 320 KiB | 40 GiB |
 | Llama 2 7B | 32 | 32 | 128 | 512 KiB | 64 GiB |
 
-Look at the Llama 3.1 8B row again. The weights of this model take about 16 GB. One conversation at full length needs a cache of the same size. One long chat costs as much memory as the whole model.
+Look at the Llama 3.1 8B row again. The weights of this model take about 16 GB, so one conversation at full length costs as much memory as the whole model.
 
-Now put that on a real GPU. An NVIDIA H100 has 80 GB of memory. The weights of Llama 3.1 8B take 16.1 GB (8.03 billion numbers at 2 bytes each). One 128K-token cache is 17.2 GB. After the weights, the card has room for only **three** such conversations.
+{{SK:s2_adds|In short: one token leaves a small note, but a conversation has many tokens. At the full length of Llama 3.1 8B, the notes of one conversation are as big as the model itself.}}
+
+Now put that on an NVIDIA H100, which has 80 GB of memory. The weights take 16.1 GB (8.03 billion numbers at 2 bytes each), and one 128K-token cache takes 17.2 GB. After the weights, the card has room for only **three** such conversations.
 
 {{FIG:h100mem|An 80 GB H100 serving Llama 3.1 8B. After the 16.1 GB of weights, three full-length conversations of 17.2 GB each fill most of the card, and a fourth does not fit.}}
 
-Part 1 showed that throughput grows with the batch. Here the batch is three. Most conversations are much shorter than 128K tokens, so a real server fits more. But the point stands: the cache, not compute, sets how many conversations a GPU can hold.
+Part 1 showed that throughput grows with the batch, and here the batch is three. Most conversations are much shorter than 128K tokens, so a real server fits more. Still, the cache, not compute, sets how many conversations a GPU can hold.
 
 > [!PAPER] Kwon et al. (2023) · §3 · page 4
 > [![The paragraph on the large KV cache, with 800 KB of space, as much as 1.6 GB and only a few tens of requests could highlighted](/img/papers/vllm/p2-large-kv.png)](/img/papers/vllm/p2-large-kv.png)
@@ -217,7 +208,7 @@ Part 1 showed that throughput grows with the batch. Here the batch is three. Mos
 >
 > Look at the left box. The grey part, the weights, never changes. The red part, the cache, is the only part that changes while the server runs. Requests come and go, and each one takes cache memory when it starts and returns it when it ends.
 >
-> So the whole serving problem lives in that red box. Ignore the right half of the figure for now. It shows what the paper's own system does with that box, which is the subject of Part 3.
+> So the whole serving problem lives in that red box. The right half of the figure shows what the paper's own system does with it, which is the subject of Part 3.
 
 ## Shrinking the notes
 
@@ -229,12 +220,12 @@ In the original transformer, every query head has its own key head and value hea
 
 The idea behind the newer designs is that query heads can share keys and values. Each query head still asks its own question. But a group of query heads compares against the same keys and mixes the same values. Only the shared keys and values go into the cache.
 
-{{KEEP:gqa|In multi-head attention every query head has its own key and value head. Grouped-query attention lets several query heads share one; multi-query attention shares a single one across all.}}
-
 - **Multi-query attention (MQA)** shares one key head and one value head across all query heads.
 - **Grouped-query attention (GQA)** sits between the two: each group of query heads shares one KV head. Llama 3.1 8B has 32 query heads in 8 groups of 4.
 
-What would Llama 3.1 8B cost under each design? Keep 32 layers, a head dim of 128 and 2 bytes, and change only the number of KV heads:
+What would Llama 3.1 8B cost under each design? Keep 32 layers, a head dim of 128 and 2 bytes, and change only the number of KV heads.
+
+{{SK:s2_heads|In short: query heads can share one pair of keys and values, and only the pairs go into the cache. The picture shows 8 of the 32 query heads of Llama 3.1 8B. GQA is the real model, and the other two rows are calculated.}}
 
 | Design | KV heads | Per token | 128K-token conversation |
 |---|---|---|---|
@@ -249,7 +240,7 @@ What would Llama 3.1 8B cost under each design? Keep 32 layers, a head dim of 12
 >
 > **What it means:**
 >
-> This 2019 paper saw the problem of this whole part early. Its first concern was not memory size but memory reading: every decode step loads all the keys and values again. A smaller cache is faster to read, as well as cheaper to keep. We come back to the reading cost below.
+> This 2019 paper saw the problem of this whole part early. Its first concern was not memory size but memory reading: every decode step loads all the keys and values again. A smaller cache is faster to read, as well as cheaper to keep. The reading cost comes back later on this page.
 >
 > The price is quality. With one KV head, all query heads must look through the same keys, so the model has fewer ways to find matches.
 
@@ -260,7 +251,7 @@ What would Llama 3.1 8B cost under each design? Keep 32 layers, a head dim of 12
 >
 > **What it means:**
 >
-> GQA is the middle setting of a dial. One KV head is fast but loses some quality. One KV head per query head keeps quality but makes a big cache. A few KV heads give almost the quality of the first with almost the speed of the second.
+> GQA is the middle setting of a dial. One KV head is fast but loses some quality. One KV head per query head keeps quality but makes a big cache. A few KV heads give almost the quality of the full set with almost the speed of a single one.
 >
 > That trade is why many open models since 2023, Llama 3 among them, use GQA. For Llama 3.1 8B it cuts the cache to a quarter of the MHA size.
 
@@ -281,39 +272,38 @@ A third design stores something smaller than the keys and values. **Multi-head l
 
 ### Fewer bytes per number: a quantised cache
 
-The other lever is precision. The cache normally uses 2 bytes per number. An 8-bit format, such as FP8, stores each number in 1 byte. The numbers keep fewer digits, and the cache takes half the memory.
+The other lever is precision.
+
+> [!DEFINITION] Quantised cache
+> A KV cache that stores each number with fewer bits than the model normally uses. **FP8** is an 8-bit floating-point format: 1 byte per number instead of 2. It halves the memory, and each number keeps fewer digits.
 
 {{FIG:fp8|The same key stored at 2 bytes per number and at 1 byte per number. The 8-bit version takes half the memory, and each number is a little less exact.}}
 
-> [!DEFINITION] Quantisation and FP8
-> **Quantisation** stores numbers with fewer bits than the model was trained with. **FP8** is an 8-bit floating-point format: 1 byte per number instead of 2. It halves the memory and loses a little precision.
-
 For Llama 3.1 8B, an FP8 cache needs 64 KiB per token, so 8 GiB for a 128K-token conversation instead of 16 GiB. The vLLM engine offers this with the flag `--kv-cache-dtype fp8`. The cost is a small risk to accuracy, so measure it on your own tasks before you use it.
 
-All of these levers make each token cheaper. None of them changes the shape of the problem. The cache still grows by one entry per token, for every conversation, as long as it runs.
+All of these levers make each token cheaper. But the cache still grows by one entry per token, for every conversation, as long as it runs.
 
 ## How many conversations fit on a real GPU
 
-Now we can answer the question an inference engineer asks first about any deployment: how many conversations can this GPU hold at once? The size formula is all you need. Take the GPU's memory, take away the weights and some working memory, and divide what is left by the cache of one conversation.
+How many conversations can one GPU hold at once? An inference engineer asks this first about any deployment, and the size formula answers it. Take the GPU's memory, take away the weights and some working memory, and divide what is left by the cache of one conversation.
 
 Think of a car park. The building has a fixed number of spaces. Some are taken by staff cars all day, which are the weights. A few are kept free for deliveries, which is the working memory. The rest is for visitors. How many visitors fit depends on the size of each car, and a long conversation is a long car.
 
 ### A small example first
 
-Take the H100 from above, with Llama 3.1 8B and conversations of 4,096 tokens.
+Take the H100 from above, with Llama 3.1 8B and conversations of 4,096 tokens. **Working memory** holds the numbers that a step creates on its way through the layers, the CUDA graphs and the GPU's own software. We keep 10% of the GPU for it. That is an assumption: the real amount depends on the engine, the model and the batch.
 
-1. **Memory for the cache.** Keep 10% of the 80 GB as working memory, which leaves 72 GB. The weights take 16.1 GB, so 55.9 GB is left for the cache.
+1. **Memory for the cache.** Without the 10% for working memory, 72 GB of the 80 GB is left. The weights take 16.1 GB, so the cache gets 55.9 GB.
 2. **Cache per conversation.** At 128 KiB per token, 4,096 tokens need 512 MiB, or 0.54 GB.
 3. **Divide.** 55.9 GB ÷ 0.54 GB = **104 conversations**.
 
-> [!DEFINITION] Working memory
-> GPU memory that the engine needs besides the weights and the KV cache. It holds the numbers a step creates on its way through the layers (activations), the CUDA graphs and the GPU's own software. We keep 10% of the GPU for it. This is an assumption: the real amount depends on the engine, the model and the batch.
+{{SK:s2_budget|In short: the weights and the working memory take their share first. The notes get what is left, and that space sets how many conversations fit. The 10% for working memory is our assumption.}}
 
 With an FP8 cache, each token needs 64 KiB, so the same memory holds twice as many: **208**. Conversations of 32,768 tokens are 8 times larger, so only 13 fit, or 26 with FP8.
 
 ### Three GPUs, two models
 
-A newer GPU has more memory, and the weights stay the same size. So most of the extra memory goes to the cache. These numbers come from the script `p2_gpu_capacity.py`, with the same 10% kept for working memory.
+A newer GPU has more memory, and the weights stay the same size. So most of the extra memory goes to the cache. The table keeps the same 10% for working memory.
 
 | Model and GPUs | Memory for the cache | 4,096 tokens, BF16 cache | 4,096 tokens, FP8 cache | 32,768 tokens, BF16 | 32,768 tokens, FP8 |
 |---|---|---|---|---|---|
@@ -324,7 +314,7 @@ A newer GPU has more memory, and the weights stay the same size. So most of the 
 | 70B on 2 H200 | 112.7 GB | 83 | 167 | 10 | 20 |
 | 70B on 2 B200 | 182.9 GB | 136 | 272 | 17 | 34 |
 
-{{FIG:gpu_capacity|GPU memory after the weights, and how many 4,096-token conversations fit in it. For Llama 3.1 8B a bigger GPU gives almost all of its extra memory to the cache. Llama 3.1 70B needs several GPUs before any memory is left for the cache.}}
+{{FIG:gpu_capacity|GPU memory after the weights, and how many 4,096-token conversations fit in it. For Llama 3.1 8B a bigger GPU gives almost all of its extra memory to the cache. Llama 3.1 70B needs several GPUs before much memory is left for the cache.}}
 
 ### Why 70B needs several GPUs
 
@@ -332,25 +322,23 @@ Llama 3.1 70B has 70.6 billion weights, which is 141.1 GB in BF16. With 10% kept
 
 So the model is split across several GPUs, and each GPU holds a share of every layer. On H100s, two GPUs would hold the weights with only 2.9 GB to spare, which is about 2 conversations. Four H100s leave 146.9 GB for the cache. The split must divide the model's 8 KV heads evenly, so the usual counts are 1, 2, 4 or 8 GPUs. The weights and the cache are then shared out in the same way. [Part 3](llm-inference-3-vllm.md) shows how the cache works on split GPUs, and [Part 7](llm-inference-7-beyond-one-gpu.md) covers the split itself.
 
-Note one more effect in the table. Per token, the 70B model's cache is 320 KiB, 2.5 times the 8B model's. So four H100s with 146.9 GB of cache hold only about as many 70B conversations as one H100 holds for the 8B model.
+The table shows one more effect. Per token, the 70B model's cache is 320 KiB, 2.5 times the 8B model's. So four H100s with 146.9 GB of cache hold only about as many 70B conversations as one H100 holds for the 8B model.
 
 ### What this number means for the batch
 
-This number caps the batch from Part 1. A decode step can only include conversations whose notes are in GPU memory. On one H100 with 4,096-token conversations, the batch can never pass 104. But Part 1 showed that the ridge of an H100 is near a batch of 295. So memory, not compute, stops the batch first, as Part 1 said.
+The number of conversations that fit caps the batch from Part 1. A decode step can only include conversations whose notes are in GPU memory. On one H100 with 4,096-token conversations, the batch can never pass 104. But Part 1 showed that the ridge of an H100 is near a batch of 295. So memory, not compute, stops the batch first, as Part 1 said.
 
-The table is also the best case. It assumes every byte of cache memory holds real tokens. The next sections show that the first serving systems got nowhere near that.
+The table is also the best case, because it assumes that every byte of cache memory holds real tokens. The first serving systems got nowhere near that.
 
 ## The cache is read on every step
 
-Size is the first cost of the cache. The second cost takes us back to Part 1.
-
-Part 1 showed that a decode step is slow because it must read all the weights from GPU memory. Memory delivers only so many bytes per second. That rate is the **memory bandwidth**. Now look again at the attention lookup. To write one token, the new query is compared with the key of every earlier token, and every value is mixed in. So every decode step must also read the **whole cache** of every sequence in the batch.
+Size is the first cost of the cache. The second cost is reading it. [Part 1](llm-inference-1-prefill-and-decode.md) showed that a decode step is slow because it must read all the weights through the memory bandwidth. Now look again at the attention lookup. To write one token, the new query is compared with the key of every earlier token, and every value is mixed in. So every decode step must also read the **whole cache** of every sequence in the batch.
 
 On an H100, with a bandwidth of 3.35 TB per second, reading the 16.1 GB of Llama 3.1 8B weights takes at least 4.8 ms. Reading the 17.2 GB cache of one 128K-token conversation takes at least 5.1 ms more. For a long conversation, the cache costs as much reading time as the whole model, on every step.
 
 {{FIG:stepread|The least time one decode step can take on an H100, from bandwidth alone. A short chat reads the weights. A 128K-token chat also reads its cache, which roughly doubles the time.}}
 
-Our small model shows the same effect in a real run. Here is the decode step time as the context grows, for 1 sequence and for 16 sequences at once:
+Our small model shows the same effect in a real run. We measured the decode step time as the context grows, for 1 sequence and for 16 sequences at once:
 
 {{KEEP:decode|Time per decode step as the context grows, on Qwen2.5-0.5B (Apple M5 Pro GPU). One sequence barely notices; sixteen long sequences more than triple the step time.}}
 
@@ -371,11 +359,11 @@ So far the cache sounds like a sizing problem: work out the bytes and buy enough
 
 When a request arrives, the server knows the length of its prompt. It does not know the length of the answer. The model decides that on its own, token by token, when it writes its end token. The answer could be 3 tokens or 3,000.
 
-How much does the length vary? The vLLM series on this site asked a small model, OPT-125M, the question from Part 1 twenty times. It used random sampling and a limit of 200 tokens:
+How much does the length vary? For the [vLLM paper series](/papers/vllm/part-2-why-memory-is-the-bottleneck/), we asked a small model, OPT-125M, the question from Part 1 twenty times. We used random sampling and a limit of 200 tokens:
 
 {{FIG:lengths|Twenty answers to the same question from OPT-125M with random sampling. The lengths run from 2 to 200 tokens, and three answers hit the 200-token limit. Nothing in the prompt tells the server which length it will get.}}
 
-The same question gave answers from 2 to 200 tokens. Across 2,000 real answers in the Alpaca dataset, the median answer has 43 tokens. But one answer in ten has 127 tokens or more, and the longest has 499. ([The vLLM Part 2 page](/papers/vllm/part-2-why-memory-is-the-bottleneck/) has the script and its output.)
+The same question gave answers from 2 to 200 tokens. Across 2,000 real answers in the Alpaca dataset, the median answer has 43 tokens. But one answer in ten has 127 tokens or more, and the longest has 499.
 
 > [!PAPER] Kwon et al. (2023) · §3 · page 4
 > [![The paragraph on unknown input and output lengths, with variability in their input and output lengths, exhaust available memory and deleting or swapping out the highlighted](/img/papers/vllm/p2-lengths.png)](/img/papers/vllm/p2-lengths.png)
@@ -392,12 +380,7 @@ Every server sets an upper limit. The model has a **maximum length**, such as 2,
 
 ## How older systems stored the cache: one slab per request
 
-To see why the size matters so much, we need one fact about how GPU programs keep data in memory.
-
-> [!DEFINITION] Tensor and contiguous memory
-> A **tensor** is an array of numbers with any number of dimensions. An example is the keys of one layer, with shape (sequences, heads, tokens, head dim). **Contiguous** memory means its numbers fill one unbroken run of addresses, with no gaps.
-
-Deep learning libraries such as PyTorch expect each tensor to be contiguous. That makes reading fast and simple. To find token 5 of a cache that starts at address 1,000, the code computes 1,000 + 5 × (bytes per token) and jumps there. No lookup table is needed.
+Deep learning libraries such as PyTorch expect each tensor to be **contiguous**: its numbers fill one unbroken run of addresses, with no gaps. That makes reading fast and simple. To find token 5 of a cache that starts at address 1,000, the code computes 1,000 + 5 × (bytes per token) and jumps there. No lookup table is needed.
 
 The catch comes when the cache grows. Picture a group of friends at a theatre who want seats side by side. If a stranger already sits in the next seat, a late friend cannot join the row. In memory, if another request's data sits right after request A's cache, A has no room to add its next token.
 
@@ -416,7 +399,7 @@ The systems before vLLM, such as FasterTransformer and Orca, chose the safe answ
 >
 > It is like a restaurant that seats every guest at a table for twelve, because any guest might bring eleven friends. Nobody is ever turned away halfway through dinner. But the room fills up with empty chairs.
 
-That last line is the whole problem. A slab sized for the maximum is safe, but most of it sits empty. The vLLM paper splits that empty space into three kinds of waste. Each has a different cause, so we take them one at a time, each on a small memory of slots.
+That last line is the whole problem. A slab sized for the maximum is safe, but most of it sits empty. The vLLM paper splits that empty space into three kinds of waste, and each has a different cause.
 
 In the pictures below, GPU memory is a row of **slots**. One slot holds the keys and values of one token, for all layers. For Llama 3.1 8B, one slot would be 128 KiB.
 
@@ -435,7 +418,7 @@ Follow it step by step. After the prompt, 3 slots hold tokens and 5 are **reserv
 
 Now scale it up. Suppose a request will write a 500-token answer, and its slab already covers that length. On its first decode step, 499 of its answer slots are reserved and empty. One slot fills per step. So over the life of the answer, about half of its answer slots are empty at any moment.
 
-The cost is not lost data. The cost is timing. The memory sits idle exactly while other requests in the queue could have used it.
+The memory sits idle exactly while other requests in the queue could have used it.
 
 ## Waste 2: internal fragmentation
 
@@ -445,7 +428,7 @@ Request B shows the same thing. Its slab has 8 slots, because 8 is its maximum l
 
 {{FIG:internal|Internal fragmentation. Request B books 8 slots, but its answer ends after 2 tokens. The last 4 slots of its booking are never used, for the whole life of the request.}}
 
-Request B used 4 of its 8 slots. The other 4 were empty from start to finish. This is **internal fragmentation**: memory inside a booking that the owner never uses. "Internal" means the waste sits inside a slab that someone owns.
+Request B used 4 of its 8 slots. The other 4 were empty from start to finish. This is **internal fragmentation**. "Internal" means that the waste sits inside a slab that someone owns.
 
 > [!DEFINITION] Internal fragmentation
 > Memory inside a booked slab that its owner never fills, because the real need was smaller than the booking. Nobody else can use it while the owner holds the slab.
@@ -462,25 +445,24 @@ Here is the same thing in a memory of 24 slots. Four requests have booked slabs 
 
 {{FIG:external|External fragmentation. After B and D finish, 10 slots are free, in a gap of 4 and a gap of 6. Request E needs 7 slots in one piece, so it is refused, although enough memory is free in total.}}
 
-Now 10 slots are free. Request E arrives and needs a slab of 7. Ten is more than seven, but the free slots sit in two gaps, of 4 and 6. Neither gap holds 7 in one piece, so E must wait. This is **external fragmentation**: free memory cut into gaps that are each too small to use.
+Now 10 slots are free. Request E arrives and needs a slab of 7. Ten is more than seven, but the free slots sit in two gaps, of 4 and 6. Neither gap holds 7 in one piece, so E must wait. This is **external fragmentation**.
 
 > [!DEFINITION] External fragmentation
 > Free memory between booked slabs, cut into gaps that are each too small for the next request. The memory is free, but it cannot be used.
 
-Slabs of different sizes cause these gaps. They come in different sizes because each request has its own prompt length and its own limit. Many memory allocators also round each booking up, for example to a power of two, which makes the sizes even more uneven. The vLLM paper names one such allocator, the buddy allocator.
-
-> [!DEFINITION] Buddy allocator
-> A classic memory allocator that hands out blocks whose sizes are powers of two (512, 1,024, 2,048...). It is fast and simple, but a request for 513 slots gets 1,024, and the leftover sizes rarely fit the next request.
+Slabs of different sizes cause these gaps. They come in different sizes because each request has its own prompt length and its own limit. Many memory allocators also round each booking up, for example to a power of two, which makes the sizes even more uneven. The vLLM paper names one such allocator, the **buddy allocator**. It hands out blocks of 512, 1,024 or 2,048 slots, so a request for 513 slots gets 1,024.
 
 Why not slide the slabs together to close the gaps? That is called **compaction**, and it means copying the cache of every request that moves. A cache can be many gigabytes, and no request can write a token while its cache is in motion. The paper calls compaction "impractical" for a fast serving system, and it does nothing for the first two wastes anyway.
 
 ## All three wastes at once
 
-In a real server, all three wastes happen at the same time. Here is one moment in a 24-slot memory, with two requests and the gaps around them:
+In a real server, all three wastes happen at the same time. Take one moment in a 24-slot memory, with two requests and the gaps around them:
 
 {{FIG:all3|All three wastes at one moment. Of 24 slots, 8 hold tokens, 3 are reserved for later tokens, 5 will never be used, and 8 are free but cut into gaps of 3 and 5, too small for the next request of 6.}}
 
 Count the slots. Request A holds 5 tokens, has 2 reserved slots and 1 slot it will never use. Request B holds 3 tokens, has 1 reserved slot and 4 it will never use. Between and after them, 8 slots are free, in gaps of 3 and 5, and the next request needs 6. So only 8 of the 24 slots, **33%**, hold real keys and values.
+
+{{SK:s2_wastes|In short: the three wastes, with the slot counts from the three examples above. A reserved seat is used later. An empty chair at your table is never used. Free spaces in two gaps do not make one long space.}}
 
 The vLLM paper draws the same picture with real words and real slab sizes:
 
@@ -507,14 +489,14 @@ The vLLM paper draws the same picture with real words and real slab sizes:
 >
 > The paper sorts the three wastes by when you can see them. External fragmentation is visible at once: the gap exists before any token is written. Internal fragmentation shows only at the end, when the answer stops and its empty slots stay empty. Reserved slots are wasted only for a while, but that while can be most of the request's life.
 >
-> The last number, 20.4%, comes from a measurement in the paper's Figure 2, which we look at next.
+> The last number, 20.4%, comes from a measurement in the paper's Figure 2.
 
 ## How much memory was really wasted
 
 The authors measured the three wastes in real serving runs. Orca, the leading system they compared with, is not public, so they built their own version of it in three variants. The variants differ only in how much space each request books for its answer:
 
 - **Orca (Max)** books the model's maximum length, 2,048 tokens, for every request.
-- **Orca (Pow2)** books at most twice the real answer length, rounded up to a power of two. An answer of 25 tokens gets 32 slots.
+- **Orca (Pow2)** rounds the real answer length up to a power of two, so it books at most twice what is needed. An answer of 25 tokens gets 32 slots.
 - **Orca (Oracle)** books exactly the real answer length. No real system can do this, because it needs to know the future. It shows the best that slab booking could ever do.
 
 > [!PAPER] Kwon et al. (2023) · Figure 2 · page 2
@@ -543,7 +525,7 @@ The authors measured the three wastes in real serving runs. Orca, the leading sy
 
 ### What the waste costs: a smaller batch
 
-Why does wasted memory matter so much? Go back to the rule from Part 1. Throughput grows with the number of sequences in each decode step. Each sequence needs its cache in memory. So memory that holds nothing is memory that could have held another sequence.
+Throughput grows with the number of sequences in each decode step, and each sequence needs its cache in memory. So memory that holds nothing could have held another sequence.
 
 > [!PAPER] Kwon et al. (2023) · Figure 13 · page 10
 > [![Figure 13 of the paper: the average number of batched requests when serving OPT-13B. On ShareGPT, Orca (Max) 7.00, Orca (Pow2) 9.81, Orca (Oracle) 13.62 and vLLM 30.42. On Alpaca, 7.00, 43.24, 72.75 and 132.44](/img/writings/llm-inference/p2-figure13.png)](/img/writings/llm-inference/p2-figure13.png)
@@ -554,7 +536,7 @@ Why does wasted memory matter so much? Go back to the rule from Part 1. Throughp
 >
 > On ShareGPT, which has long conversations, Orca (Max) ran on average 7.00 requests at a time. Orca (Oracle), with the same GPU and the same model, ran 13.62. Nothing changed but the booking rule, and the batch almost doubled.
 >
-> So the waste is not only a memory problem. It is a throughput problem. Every slot that holds nothing is a sequence that is not in the batch. The last bar shows what vLLM does with the same memory, and Part 3 explains how.
+> So the memory waste is also a throughput problem. The last bar shows what vLLM does with the same memory, and Part 3 explains how.
 
 ## The question for Part 3
 
@@ -573,7 +555,7 @@ Operating systems faced the same problem with programs in the 1960s, and they so
 > - In a left-to-right model, old keys and values never change, so they are computed once and kept in the **KV cache**. At 8,192 tokens the next token took **449 ms** without it and **11.5 ms** with it.
 > - Size per token $$= 2 \times \text{layers} \times \text{KV heads} \times \text{head dim} \times \text{bytes}$$. Llama 3.1 8B: **128 KiB** per token, **16 GiB** for one 128K-token conversation, about as much as its weights.
 > - **GQA**, **MQA**, **MLA** and an **FP8** cache shrink it. GQA alone gives Llama 3.1 8B a quarter of the cache that multi-head attention would need.
-> - On one H100 with 10% kept for working memory, Llama 3.1 8B fits **104** conversations of 4,096 tokens (**208** with FP8). That number caps the batch. Llama 3.1 70B needs at least two GPUs, and four H100s in practice.
+> - On one H100 with 10% kept for working memory, Llama 3.1 8B fits **104** conversations of 4,096 tokens (**208** with FP8). That number caps the batch. Llama 3.1 70B does not fit on one H100, and in practice it runs on two or more larger GPUs or four H100s.
 > - Every decode step reads the whole cache of every sequence, so long contexts and big batches slow decode down.
 > - Answer lengths are unknown, so older systems booked one **contiguous slab** per request for the maximum length.
 > - Slabs waste memory three ways: **reserved slots** (empty until later tokens arrive), **internal fragmentation** (never used) and **external fragmentation** (free gaps too small to use).

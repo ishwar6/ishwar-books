@@ -1,10 +1,10 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { site } from '../data/site'
 import { books, competitions, papers, videos, writings } from '../lib/content'
-import { useFontSize, useTheme } from '../lib/hooks'
+import { useFontSize, useTheme, type FontSize } from '../lib/hooks'
 import Search from './Search'
-import { Dim, GitHub, Mail, Moon, Sun, X, YouTube } from './icons'
+import { Close, Dim, GitHub, Mail, Menu, Moon, Sun, X, YouTube } from './icons'
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -24,8 +24,7 @@ function ScrollToTop() {
 
 const THEME_LABEL = { dark: 'Dark', dim: 'Dim', light: 'Light' } as const
 
-function FontSizeControl() {
-  const [size, setSize] = useFontSize()
+export function FontSizeControl({ size, setSize }: { size: FontSize; setSize: (f: FontSize) => void }) {
   const opts = [['small', 'A-', 'sm', 'Smaller text'], ['normal', 'A', '', 'Normal text'], ['large', 'A+', 'lg', 'Larger text']] as const
   return (
     <div className="font-size" role="group" aria-label="Text size">
@@ -36,39 +35,69 @@ function FontSizeControl() {
   )
 }
 
+const NAV = [
+  ['/writings', 'Writings'], ['/inference', 'Inference'], ['/papers', 'Papers'], ['/books', 'Books'], ['/demos', 'Demos'],
+  ['/videos', 'Videos'], ['/competitions', 'Competitions'], ['/map', 'Map'], ['/about', 'About'],
+] as const
+
 export default function Layout() {
   const [theme, toggle] = useTheme()
+  const [size, setSize] = useFontSize()
+  const [menu, setMenu] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const menuBtn = useRef<HTMLButtonElement>(null)
   const { pathname } = useLocation()
+
+  useEffect(() => setMenu(false), [pathname])
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); menuBtn.current?.focus() } }
+    const onDown = (e: PointerEvent) => { if (!header.current?.contains(e.target as Node)) setMenu(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [menu])
+
   const reading = /^\/(writings|books|videos|papers|competitions)\/[^/]+/.test(pathname)
   return (
     <>
       <ScrollToTop />
-      <header className="site-header">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <header
+        className="site-header"
+        ref={header}
+        // Tab past the last item closes the menu. No relatedTarget means a tap, not a move of focus: leave it to onDown.
+        onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMenu(false) }}
+      >
         <div className={`container${reading ? ' wide' : ''}`}>
           <Link to="/" className="brand">
             <span className="brand-mark">IJ</span>
             <span className="brand-name">{site.name}</span>
           </Link>
-          <nav className="nav">
-            <NavLink to="/writings">Writings</NavLink>
-            <NavLink to="/competitions">Competitions</NavLink>
-            <NavLink to="/books">Books</NavLink>
-            <NavLink to="/papers">Papers</NavLink>
-            <NavLink to="/demos">Demos</NavLink>
-            <NavLink to="/videos">Videos</NavLink>
-            <NavLink to="/map">Map</NavLink>
-            <NavLink to="/about">About</NavLink>
+          <nav className="nav" aria-label="Main">
+            {NAV.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
           </nav>
           <div className="header-actions">
             <Search />
-            {reading && <FontSizeControl />}
+            {reading && <FontSizeControl size={size} setSize={setSize} />}
             <button className="icon-btn" onClick={toggle} aria-label={`Theme: ${THEME_LABEL[theme]}. Switch theme`} title={`Theme: ${THEME_LABEL[theme]}`}>
               {theme === 'dark' ? <Moon /> : theme === 'dim' ? <Dim /> : <Sun />}
             </button>
+            <button ref={menuBtn} className="icon-btn menu-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="site-menu" aria-label={menu ? 'Close menu' : 'Open menu'}>
+              {menu ? <Close /> : <Menu />}
+            </button>
           </div>
         </div>
+        {menu && (
+          <div className="site-menu" id="site-menu">
+            <nav aria-label="Menu">
+              {NAV.map(([to, label]) => <NavLink key={to} to={to} onClick={() => setMenu(false)}>{label}</NavLink>)}
+            </nav>
+            {reading && <div className="menu-size"><span>Text size</span><FontSizeControl size={size} setSize={setSize} /></div>}
+          </div>
+        )}
       </header>
-      <main>
+      <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
       <footer className="site-footer">
@@ -90,6 +119,7 @@ export default function Layout() {
             <div>
               <h4>Read</h4>
               <Link to="/writings">Writings ({writings.length})</Link>
+              <Link to="/inference">Inference engineering</Link>
               <Link to="/competitions">Competitions ({competitions.length})</Link>
               <Link to="/books">Books ({books.length})</Link>
               <Link to="/papers">Research papers ({papers.length})</Link>

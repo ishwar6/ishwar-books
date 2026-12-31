@@ -286,6 +286,9 @@ def fill(m):
         sys.exit(f'Could not fill {{{{R:{m[1]}}}}}: {e!r}')
 out = re.sub(r'\{\{R:(.+?)\}\}(?!\})', fill, src)
 out = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', lambda m: f'<figure class="fig">{FIG[m[1]]}<figcaption>{m[2]}</figcaption></figure>', out)
+sys.path.insert(0, str(ROOT / 'code/inference'))
+from series import add
+out = add(out, 8)
 out = re.sub(r'\n{3,}', '\n\n', out)
 assert '{{' not in out.replace('{{{', ''), 'Unresolved placeholder: ' + re.search(r'.{30}\{\{.{40}', out)[0]
 assert chr(0x2014) not in out, 'Em dash found'

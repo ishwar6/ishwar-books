@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { papers } from '../lib/content'
 import { useTitle } from '../lib/hooks'
 import Article from '../components/Article'
-import { PaperSheet, PartNav, ReaderPromo, accentStyle } from '../components/PaperBits'
+import { PaperSheet, PartNav, ReaderPromo, accentStyle, firstPart } from '../components/PaperBits'
 import { Chevron } from '../components/icons'
 import { DemoButton, DemoPromo } from '../components/DemoPromo'
 import NotFound from './NotFound'
@@ -12,6 +12,7 @@ export default function Paper() {
   const paper = papers.find((p) => p.slug === slug)
   useTitle(paper ? `${paper.short}, explained` : undefined, paper?.description)
   if (!paper) return <NotFound />
+  const first = firstPart(paper)
   return (
     <div style={accentStyle(paper)}>
       <Article
@@ -25,7 +26,10 @@ export default function Paper() {
             </nav>
             <h1>{paper.short}, explained</h1>
             <p className="lede">{paper.description}</p>
-            {paper.demo && <div className="part-demo"><DemoButton paper={paper} label={`Try ${paper.short} in your browser`} /></div>}
+            <div className="part-demo paper-start">
+              {first && <Link to={`/${first.route}`} className="btn primary">Start with Part 1</Link>}
+              {paper.demo && <DemoButton paper={paper} label={`Try ${paper.short} in your browser`} />}
+            </div>
             <PaperSheet paper={paper} />
             <DemoPromo slug={paper.slug} />
             {paper.reader && <ReaderPromo paper={paper} compact />}

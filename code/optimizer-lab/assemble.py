@@ -1,4 +1,5 @@
-"""Assemble the article from article.md with the saved theme-aware SVG figures. Refuses em dashes, banned words,
+"""Assemble the article from article.md with the saved theme-aware SVG figures and the places for its 3D scenes
+(drawn by src/components/OptimizerScenes.tsx; the caption is what a reader without 3D gets). Refuses em dashes, banned words,
 unresolved figure placeholders and unfilled XX markers. Reports sentences over 25 words."""
 from pathlib import Path
 import json, re
@@ -7,6 +8,7 @@ ROOT = HERE.parents[1]
 s = (HERE / 'article.md').read_text()
 figures = json.loads((HERE / 'results/figures.json').read_text())
 s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', lambda m: f'<figure class="fig">{figures[m[1]]}<figcaption>{m[2]}</figcaption></figure>', s)
+s, scenes = re.subn(r'\{\{SCENE:(\w+)\|([^}]*)\}\}', lambda m: f'<figure class="scene3d"><div class="scene3d-box" data-scene="{m[1]}"></div><figcaption>{m[2]}</figcaption></figure>', s)
 assert '{{' not in s, 'Unresolved placeholder'
 assert '\u2014' not in s, 'Em dash found'
 assert not re.search(r'XX[A-Z]', s), 'Unfilled XX marker'
@@ -26,6 +28,6 @@ for para in body.split('\n\n'):
             long_.append(sent)
 path = ROOT / 'content/writings/racing-adamw-on-a-laptop.md'
 path.write_text(s)
-print('Assembled', path.name, len(prose.split()), 'words;', s.count('<figure class="fig">'), 'figures;', len(long_), 'sentences over 25 words')
+print('Assembled', path.name, len(prose.split()), 'words;', s.count('<figure class="fig">'), 'figures;', scenes, '3D scenes;', len(long_), 'sentences over 25 words')
 for x in long_:
     print('  LONG:', x[:140])

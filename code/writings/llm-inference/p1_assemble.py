@@ -6,6 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'code', 'papers', 'bert'))
 from assemble import ste_report, EM_DASH, BANNED
+sys.path.insert(0, os.path.join(ROOT, 'code', 'inference'))
+from series import add
 
 src = open(os.path.join(HERE, 'p1_source.md')).read()
 F = json.load(open(os.path.join(HERE, 'results', 'p1_figs.json')))
@@ -17,7 +19,7 @@ def rep(m):
     used.append(m.group(1))
     return f'<figure class="fig">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
 
-out = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, src)
+out = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, add(src, 1))
 assert '{{' not in out, 'unreplaced figure placeholder'
 assert EM_DASH not in out, 'em dash found'
 for w in BANNED + ['plain English', 'simple words', 'in simple terms', 'simply put', "let's dive"]:

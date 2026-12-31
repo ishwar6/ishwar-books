@@ -17,27 +17,28 @@ export function BookCard({ book }: { book: Book }) {
       <p>{book.description}</p>
       <div className="tags">{book.topics.slice(0, 4).map((t) => <span key={t} className="tag">{t}</span>)}</div>
       <div className="foot">
+        {published > 0 && <span className="book-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, (published / Math.max(1, book.plannedChapters)) * 100)}%` }} /></span>}
         <span>{published ? `${published} of ${book.plannedChapters} chapters published` : `${book.plannedChapters} chapters · coming soon`}</span>
       </div>
     </Link>
   )
 }
 
-export function WritingCard({ post, featured = false, onTag }: { post: PageMeta; featured?: boolean; onTag?: (t: string) => void }) {
+export function WritingCard({ post, featured = false, row = false, onTag }: { post: PageMeta; featured?: boolean; row?: boolean; onTag?: (t: string) => void }) {
   return (
-    <article className={`writing-card${featured ? ' featured' : ''}`}>
+    <article className={`writing-card${featured ? ' featured' : row ? ' row' : ''}`}>
       <Link to={`/${post.route}`} className="writing-cover-link" tabIndex={-1} aria-hidden="true">
         <Cover meta={post} className="writing-cover" />
       </Link>
       <div className="writing-body">
-        {post.series && <div className="series-badge" title={post.series}>{featured ? `${post.series} · Part ${post.seriesPart}` : `Series · Part ${post.seriesPart}`}</div>}
+        {post.series && <div className="series-badge" title={post.series}>{row ? `Part ${post.seriesPart} · ${post.series}` : featured ? `${post.series} · Part ${post.seriesPart}` : `Series · Part ${post.seriesPart}`}</div>}
         <div className="writing-meta">
           <time dateTime={post.date}>{formatDate(post.date)}</time>
           <span className="dot">{post.minutes} min read</span>
         </div>
         <h3><Link to={`/${post.route}`}>{post.title}</Link></h3>
         {post.description && <p>{post.description}</p>}
-        {post.tags.length > 0 && (
+        {!row && post.tags.length > 0 && (
           <div className="tags">
             {post.tags.map((t) =>
               onTag

@@ -1,0 +1,50 @@
+/* 3D scenes inside an article. The box keeps its height before the scene loads, so the text never jumps. */
+.reader-main > .prose > figure.scene3d.scene3d { margin: 2.4em 0; }
+.scene3d-box { display: grid; container-type: inline-size; min-height: 442px; border: 1px solid var(--border-soft); border-radius: 18px; background: var(--bg-soft); overflow: hidden; }
+.scene3d figcaption { margin: 12px 0 0; text-align: center; font-size: 0.8em; line-height: 1.6; color: var(--muted); }
+.opt-scene { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); min-height: 440px; font-size: 15px; line-height: 1.5; }
+.opt-scene .opt-stage { min-height: 0; }
+.opt-panel { align-self: center; padding: 18px 22px 18px 6px; }
+.prose .opt-panel h4 { margin: 0 0 12px; font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-strong); }
+.prose .opt-panel p { margin: 0; font-size: 14px; line-height: 1.5; }
+.prose .opt-panel .opt-note { margin-top: 14px; color: var(--muted); font-size: 13px; }
+.prose .opt-panel .opt-step { margin-bottom: 9px; font-weight: 600; color: var(--muted); }
+.prose .opt-panel .opt-result { min-height: 24px; margin-top: 10px; font-size: 15px; color: var(--text); }
+.opt-panel .opt-result b { font-size: 1.12em; color: var(--h4); }
+.prose .opt-panel table { width: 100%; margin: 0 0 12px; border-collapse: collapse; font-size: 14px; line-height: 1.35; }
+.prose .opt-panel :is(th, td) { padding: 8px 6px; border: 0; border-bottom: 1px solid var(--border-soft); background: none; text-align: right; font-weight: 400; vertical-align: middle; white-space: normal; }
+.prose .opt-panel table :is(th, td) { min-width: 0; }
+.prose .opt-panel :is(th:first-child) { padding-left: 0; text-align: left; }
+.prose .opt-panel thead th { font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.prose .opt-panel tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.prose .opt-panel td { font-size: 16px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prose .opt-panel td.good { color: var(--h4); }
+.prose .opt-panel td.opt-words { white-space: normal; font-size: 14px; }
+.opt-key { display: inline-flex; align-items: baseline; gap: 7px; color: var(--text); font-weight: 600; font-size: 14px; }
+.opt-key::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
+.opt-key.amber, .opt-bars u.amber { --k: var(--c-amber); }
+.opt-key.blue, .opt-bars u.blue { --k: var(--h2); }
+.opt-key.green, .opt-bars u.green { --k: var(--h4); }
+.opt-modes, .opt-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.opt-row { margin: 6px 0 0; }
+.opt-btn, .opt-modes button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s; }
+.opt-btn:hover, .opt-modes button:hover { border-color: var(--muted); color: var(--text-strong); }
+.opt-panel button:disabled { cursor: default; opacity: 0.6; }
+.opt-modes button, .opt-row .opt-btn { flex: 1; padding: 0 8px; white-space: nowrap; }
+.opt-modes button[aria-pressed='true'] { border-color: var(--h2); color: var(--text-strong); background: color-mix(in srgb, var(--h2) 12%, transparent); }
+.opt-bars { display: grid; gap: 12px; margin-bottom: 12px; }
+.opt-bars > div { display: grid; grid-template-columns: 98px 1fr 44px; align-items: center; gap: 10px; }
+.opt-bars i { height: 9px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+.opt-bars u { display: block; height: 100%; border-radius: 9px; background: var(--k); transform-origin: left; transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.opt-bars b { text-align: right; font-size: 16px; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+
+/* beside a book's chapter list and on small screens the column is narrow: stack the two halves */
+@container (max-width: 700px) {
+  .opt-scene { grid-template-columns: minmax(0, 1fr); grid-template-rows: 340px 1fr; }
+  .opt-panel { padding: 6px 18px 20px; }
+  .opt-btn, .opt-modes button { min-height: 44px; }
+}
+@media (max-width: 760px) { .scene3d-box { min-height: 700px; } }
+@media (max-width: 360px) { .scene3d-box { min-height: 732px; } }
+@media (scripting: none) { .scene3d-box { display: none; } }   /* the caption tells the idea */
+@media (prefers-reduced-motion: reduce) { .opt-bars u { transition: none; } }

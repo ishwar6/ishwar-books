@@ -60,6 +60,8 @@ Parts 2 and 3 showed what the Transformer is. Section 4 answers a different ques
 > [!DEFINITION] Path length
 > The number of layers or steps that a signal crosses to go from one input position to one output position. The paper uses the longest such path between any two positions, the **maximum path length**.
 
+{{FIG:sk4_ask|In short: Section 4 asks the same three questions about each kind of layer. A smaller answer is better each time.}}
+
 ## Table 1, cell by cell {§Table 1}
 
 > [!PAPER] · Table 1
@@ -106,6 +108,8 @@ Now the real sizes, with $$d = 512$$ as in the base model. Our script `tx_part4.
 | 8,192 | 34,359,738,368 | 2,147,483,648 | 6,442,450,944 | 67,108,864 | 16.000 |
 
 For a sentence of 27 tokens, the attention core needs about 19 times less work than a recurrent layer. The two meet at exactly $$n = 512 = d$$. At 8,192 tokens, attention needs 16 times more.
+
+{{FIG:sk4_cross|In short: attention is the cheaper layer until the sentence has as many tokens as the vector has numbers.}}
 
 One honest note. Table 1 counts only the part that differs between the layers. A real attention layer also multiplies every vector by the matrices $$W^Q$$, $$W^K$$, $$W^V$$ and $$W^O$$ of Part 3. That adds about $$4 \cdot n \cdot d^2$$, the same size as a recurrent layer. A real recurrent layer, such as an LSTM, also has several matrices. So the table compares the parts that grow differently, and leaves out the shared $$n \cdot d^2$$ terms.
 
@@ -639,6 +643,8 @@ Put the three measures side by side for a typical sentence of 27 tokens and $$d 
 | recurrent | 7,077,888 | 27 | 27 |
 | convolution, $$k = 3$$, contiguous | 21,233,664 | 1 | 13 layers |
 | convolution, $$k = 3$$, dilated | 21,233,664 | 1 | 3 layers |
+
+{{FIG:sk4_score|In short: the same table with rounded numbers. M means million multiplications, and the last column for convolution counts layers.}}
 
 For sentences, self-attention wins all three columns. That is the whole argument of Section 4. It does not say that attention is better for every input. For very long inputs, the $$n^2$$ cost returns, and the authors say so.
 

@@ -1,15 +1,26 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { writings } from '../lib/content'
 import { useTitle } from '../lib/hooks'
 import { WritingCard } from '../components/Cards'
 import { SearchIcon } from '../components/icons'
 
+const TOP_TAGS = 8
+
 export default function Writings() {
   useTitle('Writings')
   const [params, setParams] = useSearchParams()
   const tag = params.get('tag') ?? ''
   const q = params.get('q') ?? ''
+  const [allTags, setAllTags] = useState(false)
+  const pills = useRef<HTMLDivElement>(null)
+  const toggleTags = () => {
+    const before = new Set([...(pills.current?.querySelectorAll<HTMLElement>('.pill') ?? [])].filter((p) => p.offsetParent))
+    flushSync(() => setAllTags((o) => !o))
+    // the new tags appear before the button, so move the focus to the first of them
+    if (!allTags) [...(pills.current?.querySelectorAll<HTMLElement>('.pill') ?? [])].find((p) => !before.has(p))?.focus({ preventScroll: true })
+  }
 
   const tags = useMemo(() => {
     const counts = new Map<string, number>()
@@ -48,15 +59,18 @@ export default function Writings() {
           <SearchIcon />
           <input value={q} onChange={(e) => update({ q: e.target.value })} placeholder="Filter writings" aria-label="Filter writings" />
         </label>
-        <div className="pills" role="toolbar" aria-label="Filter by tag">
+        <div ref={pills} className={`pills${allTags ? ' open' : ''}`} role="group" aria-label="Filter by tag">
           <button className="pill" aria-pressed={!tag} onClick={() => update({ tag: '' })}>
             All <span className="n">{writings.length}</span>
           </button>
-          {tags.map(([t, n]) => (
+          {tags.filter(([t], i) => allTags || i < TOP_TAGS || t === tag).map(([t, n]) => (
             <button key={t} className="pill" aria-pressed={tag === t} onClick={() => pickTag(t)}>
               #{t} <span className="n">{n}</span>
             </button>
           ))}
+          {tags.length > TOP_TAGS && (
+            <button className="pill more" aria-expanded={allTags} onClick={toggleTags}>{allTags ? 'Fewer tags' : 'All tags'}</button>
+          )}
         </div>
       </div>
 
@@ -68,8 +82,8 @@ export default function Writings() {
       ) : (
         <>
           {!filtering && first && <WritingCard post={first} featured onTag={pickTag} />}
-          <div className="writing-grid">
-            {(filtering ? shown : rest).map((w) => <WritingCard key={w.route} post={w} onTag={pickTag} />)}
+          <div className="writing-rows">
+            {(filtering ? shown : rest).map((w) => <WritingCard key={w.route} post={w} row />)}
           </div>
         </>
       )}

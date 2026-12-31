@@ -11,28 +11,22 @@ accent: "#c4a1ff"
 
 One GPU can hold the notes of a few hundred conversations, or of a few dozen. The hardware is the same in both cases. The difference is only in how the notes are stored.
 
-[Part 1](llm-inference-1-prefill-and-decode.md) showed that decode is limited by memory traffic. So a GPU earns its keep only when it decodes many sequences in one step, as a **batch**. [Part 2](llm-inference-2-kv-cache.md) showed what limits the batch. Every sequence keeps a **KV cache**, and it grows with every token. Storing it as one reserved slab wastes most of the memory. The vLLM paper measured older systems using only 20.4% to 38.2% of their KV memory for real tokens.
+[Part 1](llm-inference-1-prefill-and-decode.md) showed that decode is limited by memory traffic. So a GPU earns its keep only when it decodes many sequences in one step. [Part 2](llm-inference-2-kv-cache.md) showed what limits that batch. Every sequence keeps a KV cache, which grows with every token, and storing it as one reserved slab wastes most of the memory. The vLLM paper measured older systems using only 20.4% to 38.2% of their KV memory for real tokens.
 
-This part shows how vLLM fixes that, one idea at a time. The first idea is about 60 years old, and it comes from the operating system on your laptop.
+vLLM fixes that with an idea that is about 60 years old. It comes from the operating system on your laptop.
 
 > [!TIP] The whole idea in one minute
-> The serving engine vLLM cuts the KV cache into small **blocks** of 16 tokens. It hands them out one at a time, like an operating system hands out pages of memory. A small table per request records where its blocks are. That one change removes almost all the waste from Part 2. It also lets requests share blocks and reuse the blocks of an earlier prompt. And it lets the scheduler add and remove requests at every step.
+> The serving engine vLLM cuts the KV cache into small **blocks** of 16 tokens. It hands them out one at a time, like an operating system hands out pages of memory. A small table per request records where its blocks are. That one change removes almost all the waste from Part 2. It also lets requests share blocks, and reuse the blocks of an earlier prompt. With blocks, the scheduler can add and remove requests at every step.
 
 ## A lesson from operating systems
 
 Your laptop runs dozens of programs at once. Each one asks for memory while it runs, and none of them knows in advance how much it will need. A browser tab can use 50 MB or 2 GB. This is the same problem that Part 2 ended with: something grows, nobody knows how far, and the memory is shared.
 
-Operating systems solved it in the 1960s with **virtual memory** and **paging**. Before the mechanism, an analogy.
+Operating systems solved it in the 1960s with **paging**. Think of a report in a ring binder, with loose pages and a contents page at the front. The pages do not need to sit in order. Page 1 of the report can be the 5th sheet, and page 2 can be the 2nd. The contents page tells you where each one is.
 
-Think of a ring binder with loose pages and a contents page at the front. The report's pages do not need to sit next to each other in the binder. Page 1 of the report can be the 5th sheet, and page 2 can be the 2nd. The contents page tells you where each one is. When the report gets longer, you take any blank sheet, write on it, and add one line to the contents page. You never had to set aside 200 blank sheets on the first day.
+When the report gets longer, you take any blank sheet, write on it, and add one line to the contents page. You never had to set aside 200 blank sheets on the first day.
 
-That is paging. Memory is cut into small pieces of one fixed size, called **pages**. Each program sees its own pages in a neat order: page 0, page 1, page 2. In the real memory chips, each page can sit anywhere. A **page table**, one per program, records where each page really is.
-
-> [!DEFINITION] Physical memory and virtual memory
-> **Physical memory** is the real memory chips (RAM, or the GPU's own memory) with real addresses. **Virtual memory** is the neat, private view that the operating system gives each program. The program uses its own addresses, and the system translates them to physical ones.
-
-> [!DEFINITION] Page, frame and page table
-> A **page** is a fixed-size piece of a program's memory, often 4 KiB. A **frame** is a page-sized slot in physical memory. The **page table** is a small list per program: for each page, which frame holds it.
+That is paging. A program's memory is cut into small pieces of one fixed size, often 4 KiB, called **pages**. The program sees its own pages in a neat order: page 0, page 1, page 2. The real memory chips are cut into slots of the same size, called **frames**, and a page can sit in any of them. A **page table**, one per program, records which frame holds each page. The neat private view that each program gets is called **virtual memory**.
 
 {{FIG:os_pages|Program A sees four pages in order. Its page table says where each one really is: frames 5, 2, 8 and 0, mixed in with the pages of program B. The program never notices.}}
 
@@ -40,11 +34,11 @@ Now the important part: what happens when a program needs more memory. It asks, 
 
 {{FIG:os_grow|Step 1: program A holds four pages, and frames 3, 7 and 9 are free. Step 2: A needs more, so the operating system gives it frame 3 as page 4 and adds one row to A's page table.}}
 
-Look at the three kinds of waste from Part 2 with this picture in mind. A program never holds memory for data it might write later, because it gets a page only when it writes. Its last page can be partly empty, but that is at most one page. And because every page and every frame is the same size, any free frame fits any request, so small useless gaps cannot form. Keep these three facts in mind. The rest of this section moves them, one to one, onto the GPU.
+Two facts follow. A program never holds memory for data that it might write later. And because every page and every frame has the same size, any free frame fits any request.
 
 ## The same idea for the KV cache
 
-In 2023 a team at UC Berkeley noticed that the KV cache has the same shape of problem. They applied paging to it and called the result **PagedAttention**. They built a serving engine around it and called it **vLLM**.
+In 2023 a team at UC Berkeley noticed that the KV cache has the same problem. They applied paging to it, called the result **PagedAttention**, and built a serving engine around it: **vLLM**.
 
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §4.2 · page 5
 > [![The paragraph that compares vLLM's memory manager to virtual memory, with analogous to the virtual memory, fixed-sized pages, needs not to be fully reserved in advance and fixed-size KV blocks, like pages in virtual memory highlighted](/img/writings/llm-inference/p3-vm-idea.png)](/img/writings/llm-inference/p3-vm-idea.png)
@@ -57,17 +51,19 @@ In 2023 a team at UC Berkeley noticed that the KV cache has the same shape of pr
 >
 > The sentence that matters most is the one about reserving. Older serving systems reserved a slab for the longest possible answer when a request arrived. The new design reserves nothing ahead. It hands out one block at a time, like an operating system hands out pages.
 
-The KV cache is cut into **blocks**. One block holds the keys and values of a fixed number of tokens: 16 by default. Each request sees its own blocks in order, called **logical blocks**. Block 0 has tokens 1 to 16, block 1 has tokens 17 to 32, and so on. In GPU memory, each one is stored in a **physical block** that can be anywhere. A **block table**, one per request, records which physical block holds each logical one.
+{{SK:s3_table|In short: paging on a laptop and paging on a GPU are one idea with new names. The program sees its pages in order, and a small table says where each one really is.}}
 
 > [!DEFINITION] KV block
 > A fixed-size piece of the KV cache that holds the keys and values of 16 tokens (vLLM's default). For Llama 3.1 8B, at 128 KiB per token from Part 2, one block across all 32 layers is 2 MiB.
+
+Each request sees its own blocks in order, called **logical blocks**. Block 0 has tokens 1 to 16, block 1 has tokens 17 to 32, and so on. In GPU memory, each one is stored in a **physical block** that can be anywhere.
 
 > [!DEFINITION] Block table
 > A small list per request. Entry $$i$$ gives the number of the physical block that holds the request's logical block $$i$$. It is the page table of the KV cache.
 
 {{FIG:kv_blocks|Request A has 37 tokens in three logical blocks, and request B has 20 tokens in two. Their block tables, [7, 1, 3] and [2, 6], point at physical blocks scattered in GPU memory. Physical blocks 0, 4 and 5 are free for anyone.}}
 
-At startup, vLLM measures how much GPU memory is left after the model's weights and working memory. It cuts all of that into physical blocks and puts them in a **free pool**. Take the simulation further down: Llama 3.1 8B on one 80 GB GPU. Its KV memory budget is 51.94 GB, or 24,766 blocks of 16 tokens.
+At startup, vLLM measures how much GPU memory is left after the model's weights and working memory. It cuts all of that into physical blocks and puts them in a **free pool**. In the simulation further down, Llama 3.1 8B runs on one 80 GB GPU. Its budget for the KV cache is 51.94 GB, or 24,766 blocks.
 
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §4 · page 5
 > [![Figure 4 of the paper: a scheduler, a KV cache manager with block tables, CPU and GPU block allocators, and workers that each hold a model shard and a cache engine](/img/writings/llm-inference/p3-figure4.png)](/img/writings/llm-inference/p3-figure4.png)
@@ -80,9 +76,11 @@ At startup, vLLM measures how much GPU memory is left after the model's weights 
 >
 > The workers on the right are GPUs. They do the arithmetic, and they store the blocks, but they do not decide anything. In each step they get a list of tokens and the block tables, and they read and write the blocks those tables name. All the bookkeeping is in one place, on the left.
 
+{{SCENE:paging|The same requests in the same small memory. With one slab for each request, booked space stays empty and new requests wait. With pages, a request takes one block at a time, from any free place.}}
+
 ## One request, token by token
 
-Now follow one request from its first token. Say the prompt is 30 tokens. Prefill (Part 1) computes the keys and values of all 30 at once. They need room for 30 tokens, so the request gets two blocks from the free pool, say blocks 7 and 1. The first holds tokens 1 to 16. The second holds tokens 17 to 30 and has 2 empty slots.
+Follow one request with a prompt of 30 tokens. Prefill computes the keys and values of all 30 at once. So the request gets two blocks from the free pool, say blocks 7 and 1. The first holds tokens 1 to 16. The second holds tokens 17 to 30 and has 2 empty slots.
 
 Decode then adds one token per step. Token 31 goes into an empty slot of block 1, and token 32 fills it. Token 33 has no room, so the request gets one more block from the pool, block 3, and one more entry in its block table. Nothing else moves. Tokens 34 to 48 fill block 3, and token 49 gets block 12.
 
@@ -115,7 +113,7 @@ The paper walks through the same steps with a block size of 4, so that the pictu
 >
 > The block table has two columns: which physical block, and how many of its slots are filled. The second column is how the kernel knows where the real tokens end in a partly filled block.
 
-Two requests at once look the same. Each has its own block table, and their blocks mix in the same physical pool.
+With two requests, each has its own block table, and their blocks mix in the same physical pool.
 
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §4.3 · page 6
 > [![Figure 7 of the paper: request A and request B with their logical blocks, both mapped into one set of physical blocks](/img/writings/llm-inference/p3-figure7.png)](/img/writings/llm-inference/p3-figure7.png)
@@ -130,10 +128,7 @@ Two requests at once look the same. Each has its own block table, and their bloc
 
 ## Attention, block by block
 
-There is one catch. Attention (Part 2) compares the new token's query with the key of **every** earlier token, then mixes their values. A normal attention kernel expects those keys and values in one unbroken array. With paging, they are in pieces.
-
-> [!DEFINITION] Kernel
-> A function that runs on the GPU, on thousands of cores at once. "The attention kernel" is the GPU code that computes attention for every sequence in a batch.
+There is one catch. Attention compares the new token's query with the key of **every** earlier token, then mixes their values. The GPU code that does this, the attention kernel, normally expects those keys and values in one unbroken array. With paging, they are in pieces.
 
 So vLLM wrote its own attention kernel, which reads the cache through the block table. For each logical block in order, it looks up the physical block number, reads that block's keys, and computes the scores of those 16 tokens. When all blocks are done, it applies the softmax over all the scores together and mixes the values in the same way.
 
@@ -174,32 +169,21 @@ Method 1 (blocks through the table) vs Method 2 (PyTorch on one contiguous array
 block lookups for this token: 3; contiguous reads: 1
 ```
 
-The difference is 0.00000015, which is rounding noise in 32-bit numbers. The last line is the cost we come back to below: three lookups instead of one read.
+The difference is 0.00000015, which is rounding noise in 32-bit numbers. The last line is the cost: three lookups instead of one read. We come back to it [below](#the-price-of-paging).
 
-## The three wastes, one at a time
+## What paging does to the three wastes
 
-Now we can return to the three kinds of waste from Part 2 and look at each one with blocks. We use one running example. A request has 37 tokens so far. Its answer will end when it reaches 300 tokens, but nobody knows that yet. An older system reserves a slab of 2,048 slots for it, the model's maximum.
+[Part 2](llm-inference-2-kv-cache.md) named three ways a slab wastes memory: reserved slots, internal fragmentation and external fragmentation. Paging limits the first two to one block, and it removes the third.
 
-### Waste 1: reserved slots
+### Reserved slots and internal fragmentation: at most one block
 
-**The problem.** A slot that is reserved now, for a token that will be written later, is empty until then. Other requests cannot use it in the meantime. In our example the slab has 2,048 slots and holds 37 tokens. The answer will reach 300 tokens, so 263 of the empty slots are **reserved slots**: they will be used, but not yet. Some of them stay empty for hundreds of steps.
+Take a request that has 37 tokens now and will end at 300, which nobody knows yet. An older system books a slab of 2,048 slots for it. Of the 2,011 empty slots, 263 are reserved for tokens still to come. The other 1,748 will never hold a token.
 
-**With blocks.** vLLM gives the request 3 blocks, 48 slots, for its 37 tokens. 11 slots are empty, and the next 11 tokens fill them. The 4th block comes only at token 49. At any moment, a request holds at most one block that is not full.
+vLLM gives the same request 3 blocks, 48 slots. Only 11 slots are empty, and the next 11 tokens fill them. The 4th block comes at token 49. For Llama 3.1 8B, the slab takes 256 MiB right now, and the three blocks take 6 MiB.
 
 {{FIG:waste_reserved|Reserved slots. Top: the slab holds 37 tokens, 263 slots kept for tokens still to come, and 1,748 slots the answer will never reach. Middle: the same request with blocks, drawn on the same scale. Bottom: those 48 slots zoomed in, with 11 empty slots for the next 11 tokens.}}
 
-In bytes, for Llama 3.1 8B, the difference right now is 256 MiB for the slab against 6 MiB for three blocks.
-
-### Waste 2: internal fragmentation
-
-**The problem.** When the answer ends, any slot it never reached was wasted for the whole life of the request. This is **internal fragmentation**: waste inside a request's own reservation. In our example the answer ends at 300 tokens, so 1,748 of the 2,048 slots were never used. Only 14.6% of the slab ever held data.
-
-> [!DEFINITION] Fragmentation
-> Free memory that cannot be used well. **Internal** fragmentation is unused space inside a piece of memory that someone holds. **External** fragmentation is free space between the pieces, in gaps too small to be useful.
-
-**With blocks.** The request ends with 19 blocks, 304 slots, for 300 tokens. Only the last block has empty slots: 4 of them. The worst case is 15 empty slots, if a request ends with one token in its last block. That is a fixed limit, no matter how long the answer is.
-
-{{FIG:waste_internal|Internal fragmentation. A finished 300-token answer used 14.6% of its 2,048-slot slab. With 16-token blocks it holds 19 blocks, and only the last one has empty slots: 4 of 16.}}
+When the answer ends at 300 tokens, the request holds 19 blocks, or 304 slots, and 4 of them are empty. The worst case is 15 empty slots, if the last block holds a single token. That limit does not grow with the length of the answer.
 
 ```text
 == 3. One request of 37 tokens: a 2,048-slot reservation vs 16-token blocks
@@ -209,8 +193,6 @@ if the request will end at 300 tokens: of the 2,011 empty slots now, 263 are res
 at the end, contiguous: 1,748 slots never used (14.6% used); paged: 19 blocks = 304 slots, 4 never used (98.7% used)
 ```
 
-The paper states this limit in one sentence.
-
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §4.3 · page 6
 > [![The paragraph after Figure 6, with physical block is only allocated when all previous blocks, limits all the memory wastes for a request within one block, and its KV blocks can be freed highlighted](/img/writings/llm-inference/p3-one-block.png)](/img/writings/llm-inference/p3-one-block.png)
 >
@@ -218,17 +200,15 @@ The paper states this limit in one sentence.
 >
 > **What it means:**
 >
-> This one rule removes the first two wastes together. No slot is held for the far future, because new blocks come only when needed. No large tail is left empty at the end, because the request never had one.
+> One rule limits both wastes. No slot is held for the far future, because a new block comes only when it is needed. No long tail is left empty at the end, because the request never had one.
 >
-> The last clause matters for the scheduler. A finished request's blocks go straight back to the free pool, and they are useful at once, because any block fits any request. That is the third waste.
+> The last clause matters for the scheduler. A finished request's blocks go straight back to the free pool, and any other request can use them at once.
 
-### Waste 3: external fragmentation
+### External fragmentation: gone
 
-**The problem.** Older systems needed each request's slab in one piece. Over time, as requests of different sizes arrive and finish, the free memory breaks up into gaps between slabs. A new request can fail to fit even when the total free memory is large enough.
+Here is a tiny memory of 16 slots. Earlier requests have finished, and A, B and C are still running. The 7 free slots sit in gaps of 2, 3 and 2. Request D needs 6 slots. As one slab it does not fit, because no gap is big enough.
 
-Here is a tiny memory of 16 slots. Three requests, A, B and C, are still running, and 7 slots are free, in gaps of 2, 3 and 2. Request D needs 6 slots in one piece, and no gap is big enough.
-
-**With blocks.** Cut the same memory into blocks of 2 slots. D needs 3 blocks, and there are 3 free blocks: 2, 5 and 7. They are not next to each other, but that does not matter, because D's block table records where they are. Every block has the same size, so a free block always fits.
+Now cut the same memory into blocks of 2 slots. D needs 3 blocks, and blocks 2, 5 and 7 are free. They are not next to each other, but D's block table records where they are. Every block has the same size, so a free block always fits.
 
 {{FIG:waste_external|External fragmentation. Top: seven free slots, but no gap holds the six slots that request D needs in one piece. Bottom: with blocks of two slots, D takes the free blocks 2, 5 and 7, and its block table records them.}}
 
@@ -239,35 +219,24 @@ a new request needs 6 slots in one piece: fits contiguously? False
 with blocks of 2 slots: free blocks 3, the request needs 3: fits? True
 ```
 
-Look again at the bottom of the figure. B has 3 tokens, so its second block holds one token and one empty slot. That empty slot is internal fragmentation, limited to one block, as above. Paging does not make waste zero. It moves all of it into the last block of each request, where it is small and bounded.
+B has 3 tokens, so its second block holds one token and one empty slot. Paging does not make waste zero. It moves all of it into the last block of each request, where it is small and bounded.
 
-### All three together
+### How many more requests fit
 
-To see the effect at the scale of a real server, I simulated 200,000 requests. The server is one 80 GB GPU with Llama 3.1 8B (128 KiB of cache per token, from Part 2). Prompt and answer lengths came from wide, realistic spreads, and each request was caught at a random moment in its life. The question: of the memory each policy sets aside, how much holds tokens, and how many requests fit at once?
+To see the effect at the scale of a real server, I simulated 200,000 requests. The server is one 80 GB GPU with Llama 3.1 8B. Prompt and answer lengths came from wide, realistic spreads, and each request was caught at a random moment in its life. The question: of the memory each policy sets aside, how much holds tokens, and how many requests fit at once?
 
 {{FIG:sim_policies|Share of KV memory that holds real tokens under four allocation policies, and how many requests fit at once in the same memory. Simulated with Llama 3.1 8B's cache size on an 80 GB GPU.}}
 
 | Allocation policy | Memory holding real tokens | Requests that fit |
 |---|---|---|
-| reserve the model's maximum length (8,192 tokens) | 11.6% | 48 |
+| reserve a maximum length of 8,192 tokens | 11.6% | 48 |
 | reserve prompt + the request's `max_tokens` | 33.7% | 141 |
 | reserve the exact final length (impossible: needs the future) | 83.5% | 349 |
 | **paged, 16-token blocks** | **99.2%** | **415** |
 
-Paging beats even the "oracle" that magically knows every answer's length. The oracle still has to reserve the space for tokens that it has not written yet: waste 1. My simulation also leaves out external fragmentation, so the three slab policies look better here than they would on a real server. With blocks, the last block of a request had 7.5 empty slots on average, out of 16.
+Paging beats even an oracle that knows every answer's length. The oracle still has to hold space for tokens that it has not written yet. My simulation also leaves out external fragmentation, so the three slab policies look better here than they would on a real server. With blocks, the last block of a request had 7.5 empty slots on average, out of 16.
 
-The real system agrees. The paper measured the memory of real serving runs.
-
-> [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §1 · page 2
-> [![Figure 2 of the paper: stacked bars of KV cache usage for three Orca variants and vLLM, split into token states, reservation, internal fragmentation and external fragmentation](/img/papers/vllm/p1-figure2.png)](/img/papers/vllm/p1-figure2.png)
->
-> **What it says:** Figure 2 shows the "average percentage of memory wastes in different LLM serving systems". The green part, token states, is 20.4% to 38.2% for three versions of the older system Orca and 96.3% for vLLM.
->
-> **What it means:**
->
-> The colours are the three wastes of this section. Orange is "reservation", waste 1. Red is internal fragmentation, waste 2. Grey is external fragmentation and other overhead, waste 3. In the vLLM bar, all three shrink to a thin line at the top.
->
-> The three Orca bars differ in how much they reserve per request. Max reserves the model's maximum of 2,048 tokens. Pow2 reserves up to twice the real output length. Oracle knows the exact length in advance. Even with perfect knowledge, Orca (Oracle) keeps 25.2% as reservation and loses 36.6% to fragmentation.
+The real system agrees. [Part 2](llm-inference-2-kv-cache.md) showed the paper's own runs of three versions of the older system Orca. Real tokens filled 20.4% to 38.2% of their KV memory. In vLLM they filled 96.3%.
 
 More useful memory means more requests per step, which means larger batches. Across their tests, the authors report **2 to 4 times** the throughput of the best systems of the time, "with the same level of latency".
 
@@ -284,13 +253,11 @@ A smaller block wastes less in the last block, but the kernel then does more loo
 >
 > Think of buying eggs. Boxes of one egg are flexible but slow to carry. Boxes of 200 are fast to carry, but you rarely need exactly 200, so many are left over. A box of a dozen or so is a good middle.
 >
-> For short requests the trade is sharp. In the paper's Alpaca test, where many requests are shorter than a large block, sizes above 32 got much slower. A block of 128 tokens for a 40-token answer is mostly empty, which is waste 2 again.
+> For short requests the trade is sharp. In the paper's Alpaca test, where many requests are shorter than a large block, sizes above 32 got much slower. A block of 128 tokens for a 40-token answer is mostly empty.
 
 ## The price of paging
 
-Nothing is free. The block table adds a step to every read of the cache. This section shows what that step costs, and why vLLM pays it.
-
-Start with an analogy. You read a bound book straight through, page after page. Now the same book is in loose pages, spread over several rooms, with an index on the front door: "pages 1 to 16 in room 7, pages 17 to 32 in room 1". To read it, you check the index, walk to room 7, read, come back, check again, walk to room 1. The words are the same. The reading takes longer because of the index and the walking.
+The block table adds a step to every read of the cache. You read a bound book straight through, page after page. Now the same book is in loose pages, spread over several rooms, with an index on the front door: "pages 1 to 16 in room 7, pages 17 to 32 in room 1". You check the index, walk to room 7, read, come back, and check again. The words are the same, but the index and the walking take time.
 
 A GPU reads memory fastest in long, regular sweeps. With one contiguous array, the kernel knows the start address and the length, and its thousands of threads read straight through. With blocks, it must first read the block table, compute where each block starts, and treat the last, partly filled block in a different way. In one batch, every request also has a different length and a different table.
 
@@ -310,14 +277,11 @@ The paper measured this cost directly. It compared the attention kernel of vLLM 
 >
 > The paper names three sources of the gap. "Accessing the block table" is the index on the front door. "Extra branches" are the checks a GPU thread must make, such as "is this the last block, and how full is it?". Branches are costly on a GPU, because threads that run in step must wait for each other when they take different paths. "Variable sequence lengths" means each request in the batch has a different number of blocks.
 >
-> The right chart, Figure 18b, is the block size study from the section above.
-
-> [!DEFINITION] FasterTransformer
-> An NVIDIA library of fast GPU kernels for transformer models, widely used for serving before vLLM. It stores each sequence's KV cache in one contiguous array.
+> The right chart, Figure 18b, is the block size study from above.
 
 So attention is slower. Why is the whole system still much faster? There are two reasons.
 
-**First, attention is only part of a step.** A decode step also runs the large matrix multiplications of every layer, which read all the model's weights (Part 1). Paging does not touch that work. If attention were, for example, a quarter of a step, a 26% slower attention would make the step about 6.5% slower. That share is an assumption for the arithmetic only. The real share depends on the model, the batch and the context length.
+**First, attention is only part of a step.** A decode step also runs the large matrix multiplications of every layer, which read all the model's weights. Paging does not touch that work. If attention were, for example, a quarter of a step, a 26% slower attention would make the step about 6.5% slower. That share is an assumption for the arithmetic only. The real share depends on the model, the batch and the context length.
 
 **Second, paging buys a much larger batch.** In our simulation the same GPU fits 415 requests instead of 48 when it reserves the maximum length. Part 1 measured what batch size is worth. Going from 1 to 128 sequences gave 44 times more tokens per second, for a step only about 3 times slower. A small tax on one part of each step buys many more sequences in that step.
 
@@ -340,11 +304,9 @@ Today vLLM runs attention through several kernel libraries, and all of them read
 
 ## Sharing blocks
 
-Blocks bring a second gift. Two requests can point at **the same physical block**. Nothing in the block table forbids it.
+Two block tables can point at **the same physical block**. This helps when requests start with the same tokens. Some requests ask for several answers to one prompt: "give me three versions of this email" (called parallel sampling). Beam search, used in translation, keeps several candidate answers and extends the best ones. In both cases, the keys and values of the common start are the same, so they need to be stored only once.
 
-Where does this help? Some requests ask for several answers to one prompt: "give me three versions of this email" (called parallel sampling). Beam search, used in translation, keeps several candidate answers and extends the best ones. In both cases, many sequences start with the same tokens. Their keys and values are the same too, so they need to be stored only once.
-
-The analogy is two students sharing one textbook. That works well while both only read it. When one student wants to write notes in the margin of page 12, they photocopy page 12 and write on the copy. The rest of the book stays shared. Operating systems do exactly this when a program splits into two (called a fork), and the name of the trick is **copy-on-write**.
+Two students can share one textbook while both only read it. When one student wants to write notes in the margin of page 12, they photocopy page 12 and write on the copy. The rest of the book stays shared. Operating systems do exactly this when a program splits into two (called a fork), and the name of the trick is **copy-on-write**.
 
 > [!DEFINITION] Reference count
 > A number kept with each physical block: how many block tables point at it. A block goes back to the free pool only when its count reaches 0.
@@ -352,7 +314,7 @@ The analogy is two students sharing one textbook. That works well while both onl
 > [!DEFINITION] Copy-on-write
 > Share a block until someone wants to change it. Then copy that one block, give the copy to the writer, and keep sharing the rest.
 
-Here is the trick on a small example: two samples of one 20-token prompt. The prompt fills block 7 and 4 slots of block 1. Both samples point at both blocks, so each block has a reference count of 2. Then each sample writes its own token 21 into block 1.
+Take two samples of one 20-token prompt. The prompt fills block 7 and 4 slots of block 1. Both samples point at both blocks, so each block has a reference count of 2. Then each sample writes its own token 21 into block 1.
 
 {{FIG:cow|Copy-on-write in three steps. 1: both samples share blocks 7 and 1. 2: sample 1 wants to write into block 1, which is shared, so vLLM copies it to block 3 and sample 1 writes there. 3: block 1 now has one user, so sample 2 writes into it directly.}}
 
@@ -378,9 +340,7 @@ now: tables {'sample 1': [7, 3], 'sample 2': [7, 1]}, ref counts {7: 2, 1: 1, 3:
 
 ## Prefix caching: reuse across time
 
-Sharing among the requests running right now is good. Sharing **across time** is better. Many requests to one service start with the same long text: a system prompt with instructions, or the same document with a different question. If a thousand users send requests that start with the same 2,000-token system prompt, why compute its keys and values a thousand times?
-
-The analogy is a coffee shop that sells one drink 500 times a morning. It does not grind fresh beans for each cup from zero. It keeps ground coffee ready, and only the last steps happen per order.
+Blocks can also be shared **across time**. Many requests to one service start with the same long text: a system prompt with instructions, or one document with a different question each time. If a thousand users send requests that start with the same 2,000-token system prompt, why compute its keys and values a thousand times? A coffee shop does not grind fresh beans for each cup. It keeps ground coffee ready, and only the last steps happen per order.
 
 The paper describes the idea for a prefix that the service provider declares in advance.
 
@@ -395,10 +355,7 @@ The paper describes the idea for a prefix that the service provider declares in 
 >
 > The paper's version needs the provider to declare the shared prefixes. Today vLLM finds them by itself, with no declaration, through **automatic prefix caching**.
 
-How does vLLM find a match without being told? It gives every **full** block a name: a hash of the 16 tokens in the block and of the name of the block before it. Each name includes the name before it. So a block's name stands for the whole text from the start to the end of that block. Two requests that start with the same 32 tokens get the same first two names.
-
-> [!DEFINITION] Hash
-> A function that turns any input into a short fixed-size code, such as `9266d336`. The same input always gives the same code, and different inputs almost always give different codes.
+How does vLLM find a match without being told? It gives every **full** block a name, a short code such as `9266d336`. The name is a hash of the 16 tokens in the block and of the name of the block before it. So a block's name stands for the whole text from the start to the end of that block. Two requests that start with the same 32 tokens get the same first two names, and different texts almost always get different names.
 
 When a request arrives, vLLM computes the names of its full blocks, in order, and looks each one up in a table of cached blocks. It reuses every block it finds until the first miss. Prefill then runs only for the tokens after that point.
 
@@ -411,7 +368,7 @@ request 2: 49 tokens, full-block hashes ['9266d336', 'e9d16e46', '3953b78c'], re
 request 3: 50 tokens, full-block hashes ['5b33b966', '255d9ee6', '9925b8e7'], reused from cache 0 blocks = 0 tokens, prefill 50 tokens
 ```
 
-Request 3 shows why the name must include the block before it. Its second block has the same 16 tokens as request 1's second block. But their keys and values are different. In a transformer, the keys and values of a token depend on every token before it (Part 2). Reusing that block would give wrong answers, and the chained name prevents it.
+Request 3 shows why the name must include the block before it. Its second block has the same 16 tokens as request 1's second block. But their keys and values are different. In a transformer, the keys and values of a token depend on every token before it. Reusing that block would give wrong answers, and the chained name prevents it.
 
 How much does it save? I measured a 2,048-token shared system prompt followed by a 64-token question:
 
@@ -422,25 +379,26 @@ How much does it save? I measured a 2,048-token shared system prompt followed by
 
 That is **7 times faster**, and the next token is identical: the largest difference in any output score between the two runs was exactly 0.0. The saved prefill is not an approximation. It is the same arithmetic, done once instead of twice.
 
+{{SK:s3_prefix|In short: the common start is read once, and later requests point at its blocks. In our test, that cut the wait for the first token from 98.3 ms to 14.2 ms.}}
+
 What happens to cached blocks when memory gets tight? When a request finishes, its blocks go to the free pool but keep their names and contents. If a new request matches them, they come back out of the pool. If the pool needs a block, it takes the one used least recently. So the cache costs no memory that anyone else needs.
 
 > [!NOTE] Which version
-> In vLLM v0.32.0 (October 2026), automatic prefix caching is **on by default** (`enable_prefix_caching = True` in the cache configuration). In the current docs, each block's hash has three inputs. They are the parent block's hash, the block's tokens, and extra values such as a LoRA adapter ID. A LoRA adapter is a small set of extra weights that changes the model's behaviour for one kind of task. Only full blocks are cached, so the last partial block of a prompt is always computed again.
+> In vLLM v0.32.0 (October 2026), automatic prefix caching is **on by default** (`enable_prefix_caching = True` in the cache configuration). In the current docs, each block's hash has three inputs. They are the parent block's hash, the block's tokens, and extra values such as the ID of a [LoRA adapter](llm-inference-6-serving-in-production.md#8-many-fine-tunes-one-base-model-multi-lora-serving). Only full blocks are cached, so the last partial block of a prompt is always computed again.
 
 ## Continuous batching
 
-So far the topic was memory. The next ideas are about time: who runs in each step.
+So far the topic was memory. The next ideas are about time: who runs in each **step**, one forward pass that gives every sequence in the batch one new token.
 
-Batching (Part 1) helps only while the batch stays full. The simple way to batch is **static**: gather 64 requests, run them together until all are finished, then take the next 64. But answers have very different lengths. A request that ends after 20 tokens leaves its slot empty while the batch waits for one that runs to 2,000.
+Batching helps only while the batch stays full. The simple way to batch is **static**: gather 64 requests, run them together until all are finished, then take the next 64. But answers have very different lengths. A request that ends after 20 tokens leaves its slot empty while the batch waits for one that runs to 2,000.
 
-The analogy is a bus that leaves only when every passenger from the last trip has got off at the final stop. Most seats ride empty for most of the trip. A better bus lets someone off at every stop and lets the next person in the queue get on.
-
-> [!DEFINITION] Step (iteration)
-> One forward pass of the model over the current batch. In decode, every sequence in the batch gets one new token per step.
+Think of a bus that takes on new passengers only after its last passenger has got off. Most seats ride empty for most of the trip. A better bus lets people off at every stop, and the next person in the queue takes the free seat.
 
 {{FIG:static_cont|Static batching keeps a slot idle until the slowest request in its batch finishes. Continuous batching gives a freed slot to the next waiting request at once.}}
 
 **Continuous batching** decides who is in the batch **at every step**. It was introduced by the Orca system (Yu et al., OSDI 2022), under the name *iteration-level scheduling*. When a request finishes, its slot goes to the next one in line at the next step.
+
+{{SK:s3_bus|In short: the batch is a bus, and each step is a stop. A finished request gets off at once, and a waiting request takes its seat at the next step.}}
 
 > [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §2.3 · page 3
 > [![The paragraph on fine-grained batching, with the iteration level, completed requests are removed from the batch and new ones are added, waiting for a single iteration and eliminate the need to pad highlighted](/img/papers/vllm/p2-fine-batching.png)](/img/papers/vllm/p2-fine-batching.png)
@@ -462,21 +420,17 @@ I simulated 4,096 requests with realistic answer lengths, served through 64 slot
 
 Same requests, same slots, **4.6 times fewer steps**. The exact ratio depends on how uneven the answer lengths are, but the direction is always the same. Orca reported a **36.9x** throughput gain over NVIDIA FasterTransformer on GPT-3 175B "at the same level of latency."
 
-Continuous batching and paging need each other. Requests that join and leave at every step would shred a memory made of slabs. Every arrival needs a new slab, and every departure leaves a gap of a different size. With blocks, a finished request returns its blocks to the pool, and the next one takes whichever blocks it needs.
+Continuous batching needs paging. In a memory made of slabs, requests that join and leave at every step would leave gaps of every size. With blocks, a finished request returns its blocks to the pool, and the next one takes whichever blocks it needs.
 
 In vLLM's current engine, called V1, the batch for each step is one long row of tokens. Every scheduled token from every request sits end to end, and position numbers and the block tables keep each request's tokens apart. There is no padding and no fixed slot count. V1 became the default engine in v0.8 (2025), and since v0.11 it is the only one.
 
 ## Chunked prefill
 
-Continuous batching lets a new request join at the next step. But what if the new request's prefill is huge?
+Continuous batching lets a new request join at the next step. But the prefill of a long prompt is one large step. Say 16 users are reading streamed answers, and a new user sends an 8,192-token document. Without care, that prefill runs as one step, and **every streaming user freezes** until it is done. From their side, the text stops.
 
-Prefill and decode behave in opposite ways (Part 1). A decode step is short and comes again and again. The prefill of a long prompt is one large step. Say 16 users are reading streamed answers, and a new user sends an 8,192-token document. Without care, that prefill runs as one step, and **every streaming user freezes** until it is done. From their side, the text stops.
-
-The analogy is a supermarket with one till. A customer with a full trolley arrives behind ten people with one item each. A fair till serves a few of the trolley's items, then one of the quick customers, then a few more items. The trolley takes a little longer, but nobody else waits a long time.
+Picture a supermarket with one till. A customer with a full trolley arrives among ten people with one item each. A fair till serves a few of the trolley's items, then one of the quick customers, then a few more items. The trolley takes a little longer, but nobody else waits a long time.
 
 **Chunked prefill** cuts the long prompt into slices and adds one slice to each step, next to the normal decodes. We can estimate the effect from step costs measured in Part 1. Sixteen decodes took 12.8 ms, a 512-token prefill 27.4 ms, and an 8,192-token prefill 450.5 ms.
-
-{{FIG:chunked|Top: the 8,192-token prefill runs in one step and all 16 streaming users wait. Bottom: chunked prefill cuts it into 512-token slices that run alongside the ongoing decodes.}}
 
 | | Longest pause for streaming users | Long prompt's first token |
 |---|---|---|
@@ -486,6 +440,8 @@ The analogy is a supermarket with one till. A customer with a full trolley arriv
 These are estimates built by adding measured step costs, not a measured mixed batch. Later slices cost a little more than the first, because they attend to the slices before them. So the real chunked numbers would be a little higher. The trade they show is the real one.
 
 The streaming users' worst pause drops from almost half a second to 40 ms. The price is that the long prompt's first token arrives later, because its prefill is now spread over 16 steps.
+
+{{SK:s3_chunks|In short: a long prompt gives way in small slices, so the text of the other 16 users keeps coming. The times are estimates from measured step costs.}}
 
 > [!PAPER] Agrawal et al. (2024), Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve · §1 · page 2
 > [![Sarathi-Serve's two key ideas, with chunked-prefills, stall-free and without pausing ongoing decodes highlighted](/img/writings/llm-inference/p3-sarathi-chunk.png)](/img/writings/llm-inference/p3-sarathi-chunk.png)
@@ -518,7 +474,7 @@ Paging makes memory go much further, but a GPU can still fill up. Many long answ
 >
 > The plan has two rules. The request that arrived last gives way first, so that early requests always make progress. And a request gives up all its blocks at once, never some of them, because attention needs every block of a sequence in every step.
 
-Which request gives way? The one that arrived last. What happens to its blocks? There are two options.
+There are two ways to take the blocks back.
 
 - **Swap**: copy the blocks to CPU memory, and copy them back when the request runs again. This is the operating system's classic method, which moves pages to disk.
 - **Recompute**: drop the blocks. When the request runs again, join its prompt **and** the tokens it already wrote into one new prompt. Then run one prefill over all of it.
@@ -532,7 +488,7 @@ Which request gives way? The one that arrived last. What happens to its blocks? 
 >
 > **What it means:**
 >
-> Recomputation sounds wasteful: throw away work, then do it again. But look at which work. Writing those tokens took many slow decode steps. Rebuilding their keys and values takes one prefill. Part 1 showed that prefill handles many tokens in one pass, at a far lower cost per token.
+> Recomputation sounds wasteful: throw away work, then do it again. But look at which work. Writing those tokens took many slow decode steps. Rebuilding their keys and values takes one prefill, which handles many tokens in one pass.
 >
 > Swapping has its own cost. The link between CPU and GPU memory is much slower than the GPU's own memory, and many small blocks make many small transfers.
 
@@ -549,19 +505,17 @@ The paper compared the two.
 >
 > At the default size of 16, the two are about equal in the paper's test. Later engines chose recomputation, which needs no CPU memory and no copies.
 
-In vLLM V1 the default is **recompute**. The docs say it "has lower overhead in the V1 architecture". Preemption is a warning sign in production. If logs show it often, the server is short of KV memory, and the knobs in the next sections help.
+In vLLM V1 the default is **recompute**. The docs say it "has lower overhead in the V1 architecture". Preemption is a warning sign in production. If the logs show it often, the server is short of KV memory, and the [knobs below](#the-knobs-that-matter) help.
 
 ## The whole engine, in one loop
 
-Every idea so far fits into one short loop that runs every few milliseconds.
-
-{{FIG:engine_loop|vLLM's engine loop: schedule this step's work, run one forward pass over all of it, append the new tokens and free finished requests, repeat.}}
+Every idea so far fits into one short loop that runs once per step.
 
 1. **Schedule.** Decide what runs in this step. First come the running requests that need their next token, then chunks of waiting prompts, within the token budget. Each new token needs a slot in a block. If the pool is empty, preempt the newest request. Look up each new prompt's full blocks by name, to skip work that the prefix cache already holds.
 2. **Forward pass.** Lay every scheduled token end to end in one batch, with each request's block table, and run the model once. The attention kernel reads and writes blocks through the tables.
 3. **Post-process.** Append each sampled token to its request. Return the blocks of finished requests to the free pool, with their names kept for the prefix cache. Then loop.
 
-Each line uses an idea that this part built: blocks and tables (paging), continuous batching, chunked prefill, preemption and prefix caching.
+{{SK:s3_loop|In short: every step plans a mix of short decodes and prompt slices, runs the model once, and gives freed blocks to the next request.}}
 
 ## The knobs that matter
 
@@ -581,7 +535,7 @@ Engine arguments change between releases, so check them against the version you 
 
 ## Running vLLM for the first time
 
-Everything on this page happens inside one command. On a machine with an NVIDIA GPU and vLLM installed, this starts a server for Llama 3.1 8B:
+All of this happens inside one command. On a machine with an NVIDIA GPU and vLLM installed, this starts a server for Llama 3.1 8B:
 
 ```bash
 vllm serve meta-llama/Llama-3.1-8B-Instruct
@@ -607,12 +561,9 @@ GPU KV cache size: %s tokens, Maximum concurrency for %s tokens per request: %.2
 
 The first line is the memory that became KV blocks. The second line turns it into tokens. "Maximum concurrency" is how many requests of the full `--max-model-len` could have their whole cache in memory at the same time. Real requests are usually shorter, so more of them fit.
 
-> [!DEFINITION] Concurrency
-> The number of requests that are in progress at the same moment. In vLLM's log, it is the number of requests of the longest allowed length that fit in the KV cache together.
-
 ### Computing those lines yourself
 
-You can work out both lines before you start the server, with the formula from Part 2 and the blocks from this page. We have no NVIDIA GPU for this series, so the numbers below are **computed, not measured**. They follow vLLM v0.32.0's own formulas, for Llama 3.1 8B on one 80 GB H100.
+You can work out both lines before you start the server, with the [size formula of Part 2](llm-inference-2-kv-cache.md#what-exactly-is-stored) and the blocks above. We have no NVIDIA GPU for this series, so the numbers below are **computed, not measured**. They follow vLLM v0.32.0's own formulas, for Llama 3.1 8B on one 80 GB H100.
 
 1. **What vLLM may use.** The total memory times `--gpu-memory-utilization`: 80 GB × 0.92 = 73.60 GB.
 2. **What is left for the cache.** Take away the weights, 16.06 GB, and the working memory. vLLM measures the working memory in a test run at startup. We assume 4 GB, as in the simulation above. That leaves 53.54 GB, which the log shows as 49.86 GiB.
@@ -637,10 +588,7 @@ The real numbers will differ a little. Your driver reports its own total memory,
 
 ### Watching the ideas at work: the metrics
 
-A running server shows the ideas of this page as numbers. It publishes them at `http://localhost:8000/metrics`, in the text format of Prometheus, a common monitoring tool. These are the names in vLLM v0.32.0. Prometheus adds `_total` to the names of counters.
-
-> [!DEFINITION] Metric, gauge, counter and histogram
-> A **metric** is a number that a server publishes about itself. A **gauge** shows a value now, such as memory in use. A **counter** only goes up, such as the total number of preemptions. A **histogram** counts how many values fell in each range, such as how many first tokens took under 0.1 s.
+A running server shows the ideas of this page as numbers. It publishes them at `http://localhost:8000/metrics`, in the text format of Prometheus, a common monitoring tool. The names below are from vLLM v0.32.0. A **counter** only goes up, and Prometheus adds `_total` to its name. A **histogram** counts how many values fell in each range, such as how many first tokens took under 0.1 s.
 
 | Metric | What it shows | Healthy | A warning sign |
 |---|---|---|---|
@@ -652,24 +600,21 @@ A running server shows the ideas of this page as numbers. It publishes them at `
 | `vllm:time_to_first_token_seconds` | TTFT, as a histogram | within your target | a long tail: queueing or long prefills |
 | `vllm:inter_token_latency_seconds` | the time between tokens (TPOT), as a histogram | steady | spikes: long prefills in the same steps, or a batch that is too large |
 
-The server also prints a short summary to its log every 10 seconds by default. It shows the prompt and generation throughput, the running and waiting requests and the KV cache usage. When there are preemptions or prefix cache hits, it shows those too. A later page in this series covers monitoring in depth.
+The server also prints a short summary to its log every 10 seconds by default. It shows the prompt and generation throughput, the running and waiting requests and the KV cache usage. When there are preemptions or prefix cache hits, it shows those too. [Part 6](llm-inference-6-serving-in-production.md#10-what-breaks-in-production) turns these metrics into a dashboard and alerts.
 
 ## Beyond one GPU
 
-A model too large for one GPU is split across several. The most common split is **tensor parallelism**: every layer's matrices are cut into parts, and each GPU computes its part. For attention, each GPU takes some of the heads.
-
-> [!DEFINITION] Tensor parallelism
-> Running one model on several GPUs by splitting each layer's weights among them. Every GPU works on every token, on its share of each layer, and the GPUs exchange partial results in every layer.
+A model too large for one GPU is split across several. The most common split is [tensor parallelism](llm-inference-7-beyond-one-gpu.md#3-tensor-parallelism-split-every-layer): every GPU computes its own part of every layer. For attention, each GPU takes some of the heads.
 
 How do blocks work then? Every GPU processes the same tokens, so every GPU needs the same block positions. The scheduler keeps **one** block table per request and sends it to all GPUs with each step. Block 7 means the same thing on every GPU. Each GPU stores only the keys and values of its own heads in its copy of block 7.
 
 {{FIG:tp_blocks|Tensor parallelism on two GPUs. The scheduler keeps one block table per request. Both GPUs use the same block numbers, and each stores the keys and values of its own four KV heads.}}
 
-Two more ideas build on what this part showed. [Part 7](llm-inference-7-beyond-one-gpu.md) covers both in depth.
+Two more ideas build on this engine.
 
-**Separate GPUs for prefill and decode.** Chunked prefill lets the two phases share a GPU politely. The stronger option is to put them on different GPUs. Some GPUs only prefill, others only decode, and the KV cache moves from one to the other. DistServe (Zhong et al., OSDI 2024) showed that this can serve up to 7.4x more requests. Or it can meet 12.6x tighter latency targets, because each phase gets GPUs sized for its own limit.
+**Separate GPUs for prefill and decode.** Chunked prefill lets the two phases share one GPU. The stronger option is to put them on different GPUs and to move the KV cache from one to the other. DistServe (Zhong et al., OSDI 2024) showed that this can serve up to 7.4x more requests, or meet 12.6x tighter latency targets. [Part 7](llm-inference-7-beyond-one-gpu.md#7-disaggregated-prefill-and-decode) covers it in depth.
 
-**Speculative decoding.** Part 1 measured that processing 16 tokens costs about the same as processing one (10.8 ms against 10.0 ms). Speculative decoding uses that. A cheap helper guesses the next few tokens, and the big model checks them all in one pass, up to the first wrong guess. The output is the same as if the big model wrote every token itself. [Part 4](llm-inference-4-speculative-decoding.md) builds it from scratch and measures it.
+**Speculative decoding.** Part 1 measured that processing 16 tokens costs about the same as processing one (10.8 ms against 10.0 ms). So a cheap helper can guess the next few tokens, and the big model checks them all in one pass. [Part 4](llm-inference-4-speculative-decoding.md) builds it from scratch and measures it.
 
 ## The series so far, on one page
 
@@ -684,7 +629,7 @@ Two more ideas build on what this part showed. [Part 7](llm-inference-7-beyond-o
 | continuous batching | slots idle behind the slowest request | refill slots every step | 4.6x fewer steps |
 | chunked prefill | long prompts freeze streaming users | slice prompts into each step | worst pause 463 ms to 40 ms |
 
-Every one of these ideas goes back to two facts from Part 1. Decode is limited by memory, not by arithmetic. And a GPU is productive only when it decodes many sequences at once. The whole design of vLLM fits as many sequences as possible into memory, and keeps every step full.
+Every one of these ideas goes back to one fact from Part 1: decode is limited by memory. So a GPU is productive only when it decodes many sequences at once. The whole design of vLLM fits as many sequences as possible into memory, and keeps every step full.
 
 > [!TAKEAWAYS]
 > - vLLM stores the KV cache in **blocks** of 16 tokens. A request gets a new block only when its last one is full, like a program gets pages from an operating system.

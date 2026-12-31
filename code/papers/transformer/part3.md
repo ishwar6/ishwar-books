@@ -25,6 +25,8 @@ Attention is the one step in the Transformer where a word gets information from 
 >
 > The important word is "sum". Attention does not pick one book. It takes a little from every book, and a lot from the books that match. Because the mix is smooth, the network can learn the weights with gradient descent.
 
+{{FIG:sk3_library|In short: a query is a question, a key is the label on a book, and a value is the content of the book.}}
+
 > [!DEFINITION] Query, key and value
 > Three vectors that the network makes from each token with three learned matrices. The **query** asks "what am I looking for?". The **key** says "this is what I contain". The **value** is "this is what I give if you pick me". A token can have a key that is quite different from its value.
 
@@ -109,6 +111,8 @@ output row 1: [7.18, 2.82]
 ```
 
 Look at the third row of scores: 1.414 three times. The query $$(1, 1)$$ matches all three keys equally, so it gets one third of each value. Attention can share its focus when nothing stands out.
+
+{{FIG:sk3_steps|In short: Equation 1 as four small steps. On the right are the numbers of the first query of the example above.}}
 
 ### Method 1: Equation 1 from scratch, every matrix printed
 
@@ -510,6 +514,8 @@ The heads do not agree, which is the point. Head 1 puts 0.75 of its weight on "t
 ## The three uses of attention {§3.2.3}
 
 The same multi-head block appears three times in the model. Only the source of the queries, keys and values changes.
+
+{{FIG:sk3_uses|In short: one block, three uses. Only the side that asks and the side that answers change.}}
 
 > [!PAPER] · §3.2.3
 > [![The start of Section 3.2.3 and its first bullet, with queries come from the previous decoder layer, memory keys and values come from the output of the encoder and attend over all positions in the input sequence highlighted](/img/papers/transformer/p3-uses-1.png)](/img/papers/transformer/p3-uses-1.png)

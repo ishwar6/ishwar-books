@@ -9,11 +9,11 @@ motif: code
 accent: "#8bd17c"
 ---
 
-Seven parts of this series took an inference engine apart. Most of their numbers came from small models on an Apple GPU and from simulators, because the subject was the ideas inside the engine. This part does the opposite. It runs the real thing: vLLM {{R:R['vllm_version']}}, serving a real model on a real NVIDIA GPU, the way a production team would run it.
+Seven parts of this series took an inference engine apart. Most of their numbers came from small models on an Apple GPU and from simulators. This part runs the real thing: vLLM {{R:R['vllm_version']}}, serving a real model on a real NVIDIA GPU, the way a production team would run it.
 
-The GPU is a free one. Google Colab gives anyone with a Google account an NVIDIA **T4** for a few hours at a time. It is an old card, from 2018. That turns out to be useful: its limits make every effect in this part easy to see.
+The GPU is a free one. Google Colab gives anyone with a Google account an NVIDIA **T4** for a few hours at a time. It is an old card, from 2018, and its limits make every effect easy to see.
 
-Here is the result that matters most. With one user, the server wrote about **{{R:n0(B('conc_1','output_throughput'))}} tokens per second**. With 8 users at the same time, it wrote about **{{R:n0(B('conc_8','output_throughput'))}}**, {{R:about(B('conc_8','output_throughput')/B('conc_1','output_throughput'))}} as much, and each user's stream slowed only a little. With 128 users it wrote about **{{R:n0(B('conc_128','output_throughput'))}}**, {{R:about(B('conc_128','output_throughput')/B('conc_1','output_throughput'))}} as much. But now each user got only about {{R:n0(1000/B('conc_128','median_tpot_ms'))}} tokens per second. Where between those two points you run your server is most of what this part is about.
+Here is the result that matters most. With one user, the server wrote about **{{R:n0(B('conc_1','output_throughput'))}} tokens per second**. With 8 users at the same time, it wrote about **{{R:n0(B('conc_8','output_throughput'))}}**, {{R:about(B('conc_8','output_throughput')/B('conc_1','output_throughput'))}} as much, and each user's stream slowed only a little. With 128 users it wrote about **{{R:n0(B('conc_128','output_throughput'))}}**, {{R:about(B('conc_128','output_throughput')/B('conc_1','output_throughput'))}} as much. But now each user got only about {{R:n0(1000/B('conc_128','median_tpot_ms'))}} tokens per second. The main choice in serving is where between those two points you run.
 
 > [!TIP] The whole idea in one minute
 > You start one vLLM server on a free GPU and treat it like a production service. You read its startup log to learn how much memory went to the KV cache, and you check that number by hand. You add users until throughput stops growing. You raise the arrival rate until latency breaks. You switch prefix caching off and on, shrink the KV cache until requests get preempted, and kill the server under load. Every result comes from one notebook that you can run yourself, for free, in about an hour.
@@ -23,11 +23,11 @@ Here is the result that matters most. With one user, the server wrote about **{{
 
 Every number on this page comes from one full run of that notebook, on 10 November 2026. The run served {{R:R['model']}} in float16 on a Colab **{{R:R['gpu']['name']}}** ({{R:R['gpu']['memory_gib']}} GiB), with vLLM {{R:R['vllm_version']}}. Your numbers will differ by a few percent. The shapes will not.
 
-The page follows the notebook's 11 steps. Each step asks one question, shows what we saw, and ends with what it means for a real server.
+{{SK:s8_path|In short: one Colab machine holds both sides. The notebook plays the users, the vLLM server does the work on the T4, and the answer comes back one token at a time.}}
 
 ## 1. What Colab gives you, and what it does not
 
-Colab is a notebook service. You get a Linux machine with a GPU for a few hours, and you run code in cells. It is meant for experiments, not for serving users. That is fine here. We want to **learn** how a serving engine behaves, and for that one GPU and one model are enough.
+Colab gives you a Linux machine with a GPU for a few hours, and you run code in the cells of a notebook. It is meant for experiments, not for serving users. To learn how a serving engine behaves, one GPU and one model are enough.
 
 Three facts about the GPU decide most of what follows.
 
@@ -40,16 +40,9 @@ Three facts about the GPU decide most of what follows.
 | FP8 | no | yes | weights only, slower path |
 | Attention kernel in vLLM | Triton | FlashAttention | FlashAttention |
 
-> [!DEFINITION] Compute capability
-> NVIDIA's version number for a GPU generation. Software checks it to decide which features and kernels it may use. Many of vLLM's fastest kernels need 8.0 or newer.
+**Compute capability** is NVIDIA's version number for a GPU generation. Software checks it to decide which features it may use, and many of vLLM's fastest kernels need 8.0 or newer.
 
-> [!DEFINITION] Kernel
-> One program that runs on the GPU, such as "multiply these two matrices" or "compute attention for this batch". An inference engine is mostly a choice of kernels and an order to run them in.
-
-The T4 has no hardware for **bfloat16**, the 16-bit number format most models are trained in. So we run the model in **float16**, the older 16-bit format, and we tell the server so with `--dtype half`.
-
-> [!DEFINITION] float16 and bfloat16
-> Two ways to store a number in 16 bits. The float16 format keeps more digits of precision but has a smaller range. The bfloat16 format keeps the range of a 32-bit number, with fewer digits. Most new models are trained in bfloat16.
+The T4 has no hardware for **bfloat16**, the 16-bit number format that most new models are trained in. So we run the model in **float16**, the older 16-bit format, and we tell the server so with `--dtype half`. The float16 format keeps more digits but has a smaller range.
 
 What Colab cannot give you matters as much. There is no Docker, so you cannot run vLLM's official container image. There is one GPU, so there is no tensor parallelism. The server is reachable only from inside the notebook machine. And the session ends after some hours, or sooner if you leave it idle. A later section lists what that leaves out.
 
@@ -77,17 +70,11 @@ Three settings on that line matter in production:
 - `--gpu-memory-utilization 0.85` lets vLLM take 85% of the GPU's memory. The default is 0.92. We leave a little more room for Colab.
 - `--api-key` makes every request to `/v1` carry a key. Without it, anyone who can reach the port can use your GPU.
 
-The notebook runs this command in the background, writes its log to a file and waits until `GET /health` answers.
-
-> [!DEFINITION] Health check
-> A URL that answers "200 OK" when the server is ready to serve. Load balancers call it every few seconds and stop sending traffic to a server that does not answer.
+The notebook runs this command in the background, writes its log to a file and waits until `GET /health` answers. Load balancers call the same URL every few seconds, and they stop sending traffic to a server that does not answer.
 
 ### Where the startup time goes
 
-The first start took **{{R:s(S('default','ready_s'))}}**, about five minutes, from the command to the first healthy answer. That is a **cold start**.
-
-> [!DEFINITION] Cold start and warm start
-> A **cold start** begins on a machine that has never seen the model: it must download the weights and build every cache. A **warm start** finds the weights on disk and the compiled kernels in a cache.
+The first start took **{{R:s(S('default','ready_s'))}}**, about five minutes, from the command to the first healthy answer. That is a **cold start**: the machine has never seen the model, so it must download the weights and build every cache. A **warm start** finds the weights and the compiled kernels on disk.
 
 Later in the notebook, the server restarts four more times on the same machine. Those warm starts took between {{R:s(min(x_['ready_s'] for x_ in R['starts'][1:]))}} and {{R:s(max(x_['ready_s'] for x_ in R['starts'][1:]))}}. The log shows where the difference comes from:
 
@@ -95,11 +82,8 @@ Later in the notebook, the server restarts four more times on the same machine. 
 |---|---|---|---|
 | Load the weights | Download about 3 GB (cold start only), then copy them into GPU memory | {{R:s(S('default','weights_gib_and_load_s')[1])}} | {{R:s(S('no_prefix_cache','weights_gib_and_load_s')[1])}} |
 | `torch.compile` | Fuse the model's operations into faster kernels; the result is cached on disk | {{R:s(S('default','torch_compile_s'))}} | {{R:s(S('no_prefix_cache','torch_compile_s'))}} |
-| Engine start | Compile, measure memory, make the KV cache, record CUDA graphs | {{R:s(S('default','init_engine_s'))}} | {{R:s(S('no_prefix_cache','init_engine_s'))}} |
+| Engine start | Compile, measure memory, make the KV cache, record [CUDA graphs](llm-inference-1-prefill-and-decode.md) | {{R:s(S('default','init_engine_s'))}} | {{R:s(S('no_prefix_cache','init_engine_s'))}} |
 | From command to healthy | All of the above, plus starting Python and the HTTP server | **{{R:s(S('default','ready_s'))}}** | **{{R:s(S('no_prefix_cache','ready_s'))}}** |
-
-> [!DEFINITION] CUDA graph
-> A recording of a fixed sequence of GPU work. Replaying it costs one launch from the CPU instead of hundreds. For small decode steps, where each kernel runs for microseconds, the launch cost would otherwise be a large share of the step.
 
 Most of the cold start was the download. The same "Model loading" line said {{R:s(S('default','weights_gib_and_load_s')[1])}} on the cold start and {{R:s(S('no_prefix_cache','weights_gib_and_load_s')[1])}} on the warm one. The compile step fell from {{R:s(S('default','torch_compile_s'))}} to under a second, because its result came from the cache.
 
@@ -116,15 +100,17 @@ Most of the startup log is noise. These lines are not:
 
 Read them from the top.
 
-**The attention backend** is `{{R:S('default','attention_backend')}}`. vLLM picks the fastest attention kernel your GPU supports. FlashAttention and FlashInfer need compute capability 8.0. So on a T4, vLLM falls back to a kernel written in **Triton**, a language for writing GPU kernels in Python. The Triton kernel works. But on this older GPU it is slower at prefill than a native kernel. That is one reason the TTFT numbers below are higher than on an L4.
+**The attention backend** is `{{R:S('default','attention_backend')}}`. vLLM picks the fastest attention kernel your GPU supports. FlashAttention and FlashInfer need compute capability 8.0. So on a T4, vLLM falls back to a kernel written in **Triton**, a language for writing GPU kernels in Python. The Triton kernel works. But on this older GPU it is slower at prefill than a native kernel. That is one reason why first tokens take longer here than on an L4.
 
 **The weights** took **{{R:R['starts'][0]['weights_gib_and_load_s'][0]}} GiB**.
 
 **The KV cache** got **{{R:R['starts'][0]['kv_cache_memory_gib']}} GiB**, which holds **{{R:n0(S('default','kv_cache_tokens'))}} tokens**. The same line turns that into a capacity: {{R:n2(S('default','max_concurrency')[1])}} requests of the full 4,096 tokens could keep their caches in memory at once.
 
-That last number is the one to remember. It is the server's memory budget for conversations. Sections 4 to 8 are about how it gets spent.
+That is the server's memory budget for conversations, and Sections 4 to 8 show how it gets spent.
 
-{{FIG:memory|Where the GPU's memory went. vLLM takes the share set by --gpu-memory-utilization, loads the weights, keeps working memory for the largest batch, and gives everything left to the KV cache.}}
+The rest is working memory for the largest batch, plus the CUDA graphs: {{R:n2(R['gpu']['memory_gib']*R['gpu_memory_utilization']-R['starts'][0]['weights_gib_and_load_s'][0]-R['starts'][0]['kv_cache_memory_gib'])}} GiB. The last {{R:n2(R['gpu']['memory_gib']*(1-R['gpu_memory_utilization']))}} GiB lie outside the 85% that vLLM may use.
+
+{{SK:s8_memory|In short: the weights and the working memory take their share first. Everything left inside the 85% becomes the KV cache.}}
 
 ## 3. The first requests
 
@@ -145,17 +131,11 @@ The model answered:
 
 > {{R:R.get('first_answer','(see the notebook output)')}}
 
-That compatibility is a big part of why vLLM is easy to put into production. Your application, your SDKs and your tools stay the same. Only the address changes.
+The API is the same, so your application, your SDKs and your tools stay as they are. Only the address changes.
 
 ### One user, timed
 
-With `stream=True`, the server sends each token as soon as it exists. The notebook times two things on the client side.
-
-> [!DEFINITION] Time to first token (TTFT)
-> From sending the request to receiving the first token. It covers the time in the queue and the **prefill**, the step that reads the whole prompt and writes the first token.
-
-> [!DEFINITION] Time per output token (TPOT)
-> The average gap between later tokens. Each one is a **decode** step, which writes one token per request.
+With `stream=True`, the server sends each token as soon as it exists. The notebook times two things on the client side, the two numbers of [Part 1](llm-inference-1-prefill-and-decode.md#two-phases-reading-and-writing). **TTFT**, the time to first token, covers the queue and the prefill of the prompt. **TPOT**, the time per output token, is the average gap between later tokens, one decode step each.
 
 For a short prompt and a 256-token answer, three runs gave:
 
@@ -167,7 +147,7 @@ So one conversation gets its first token in about {{R:n0(sum(x_['ttft_ms'] for x
 
 ### Why decode is slow: a quick check
 
-[Part 1](llm-inference-1-prefill-and-decode.md) explained why the two numbers differ so much. Prefill handles all the prompt tokens in one pass. Decode writes one token per step, and every step must still read all {{R:R['starts'][0]['weights_gib_and_load_s'][0]}} GiB of weights from memory.
+Prefill handles all the prompt tokens in one pass. Decode writes one token per step, and every step must still read all {{R:R['starts'][0]['weights_gib_and_load_s'][0]}} GiB of weights from memory.
 
 The T4 reads memory at most at 320 GB/s. Reading the weights once at that speed takes:
 
@@ -179,12 +159,7 @@ Read it left to right: one decode step can never be shorter than the time to rea
 
 **The question:** can we predict the KV cache size from the model's shape?
 
-The log said the KV cache holds {{R:n0(S('default','kv_cache_tokens'))}} tokens. Predicting that number yourself is the best way to make sure you know what it means.
-
-> [!DEFINITION] KV cache
-> For every token it has seen, each layer of the model keeps a **key** vector and a **value** vector. Later tokens look back at them without computing them again. That store is the KV cache. [Part 2](llm-inference-2-kv-cache.md) builds it from zero.
-
-Think of the cache as a notebook that each layer keeps, with one line per token. The size of a line depends on how many key and value heads the layer has, and how long each head's vector is.
+The log said the KV cache holds {{R:n0(S('default','kv_cache_tokens'))}} tokens. The cache keeps one key and one value vector for every token, in every layer, and [Part 2](llm-inference-2-kv-cache.md#what-exactly-is-stored) gives the size formula:
 
 $$\text{bytes per token} = 2 \times L \times H_{kv} \times d_{\text{head}} \times b$$
 
@@ -198,10 +173,9 @@ Divide the cache memory by that:
 
 $$\frac{{{R:R['kv_math']['kv_cache_memory_gib']}} \text{ GiB} \times 2^{30}}{{{R:n0(R['kv_math']['bytes_per_token'])}} \text{ bytes}} \approx {{R:n0(kv_pred())}} \text{ tokens}$$
 
-The log said {{R:n0(R['kv_math']['log_tokens'])}}. The two differ by only {{R:n0(abs(kv_pred()-R['kv_math']['log_tokens']))}} tokens. The small gap is rounding: the log prints the memory with only two decimals. Turn it around and {{R:n0(R['kv_math']['log_tokens'])}} tokens at {{R:n0(R['kv_math']['bytes_per_token'])}} bytes each is {{R:f"{R['kv_math']['log_tokens']*R['kv_math']['bytes_per_token']/2**30:.4f}"}} GiB, which the log rounds to {{R:R['kv_math']['kv_cache_memory_gib']}}. The engine stores the cache in fixed-size **blocks** of 16 tokens, the pages of [Part 3](llm-inference-3-vllm.md). So the token count is always a whole number of blocks.
+The log said {{R:n0(R['kv_math']['log_tokens'])}}. The two differ by only {{R:n0(abs(kv_pred()-R['kv_math']['log_tokens']))}} tokens. The small gap is rounding: the log prints the memory with only two decimals. Turn it around and {{R:n0(R['kv_math']['log_tokens'])}} tokens at {{R:n0(R['kv_math']['bytes_per_token'])}} bytes each is {{R:f"{R['kv_math']['log_tokens']*R['kv_math']['bytes_per_token']/2**30:.4f}"}} GiB, which the log rounds to {{R:R['kv_math']['kv_cache_memory_gib']}}. The engine stores the cache in [blocks of 16 tokens](llm-inference-3-vllm.md#the-same-idea-for-the-kv-cache), so the token count is always a whole number of blocks.
 
-> [!DEFINITION] Grouped-query attention (GQA)
-> A model design where several query heads share one key/value head. This model has {{R:R['kv_math']['heads']}} query heads and only {{R:R['kv_math']['kv_heads']}} KV heads. So its cache is {{R:R['kv_math']['heads']//R['kv_math']['kv_heads']}} times smaller than with one KV head per query head.
+This model has {{R:R['kv_math']['heads']}} query heads and only {{R:R['kv_math']['kv_heads']}} key/value heads, a design called [grouped-query attention](llm-inference-2-kv-cache.md). So its cache is {{R:R['kv_math']['heads']//R['kv_math']['kv_heads']}} times smaller than with one KV head per query head.
 
 ### Sizing the KV cache for your traffic
 
@@ -209,7 +183,7 @@ The same arithmetic tells you whether a server has enough room. Multiply the req
 
 $$\text{tokens needed} = \text{requests at once} \times (\text{prompt tokens} + \text{output tokens})$$
 
-The requests in Sections 5 and 6 have 512 prompt tokens and 128 output tokens, 640 in all. The cache holds about **{{R:n0(R['kv_math']['log_tokens']/640)}}** of them at once. That is more than vLLM will ever run together. The scheduler also caps the number of requests in one batch, and Section 6 shows that cap at work. So on this GPU, with this model, memory is not the first limit. Section 8 makes it the limit on purpose.
+The requests in Sections 5 and 6 have 512 prompt tokens and 128 output tokens, 640 in all. The cache holds about **{{R:n0(R['kv_math']['log_tokens']/640)}}** of them at once. That is more than vLLM will ever run together, because the scheduler also caps the number of requests in one batch. Section 6 shows that cap at work. So on this GPU, with this model, memory is not the first limit. Section 8 makes it the limit on purpose.
 
 > [!TIP] In production
 > Do this sum before you choose a GPU. Use the longest prompts and answers you allow, not the average. If the answer is close to the log's KV cache size, expect preemption (Section 8) at busy times.
@@ -218,7 +192,7 @@ The requests in Sections 5 and 6 have 512 prompt tokens and 128 output tokens, 6
 
 **The question:** what happens when many users share the GPU?
 
-This is the most important experiment in the notebook. We send identical requests: 512 random prompt tokens and exactly 128 output tokens. We keep a fixed number of them **in flight** at the same time: 1, then 2, 4, 8 and so on up to 128. As soon as one finishes, the next one starts. The tool is `vllm bench serve`, the load generator that ships with vLLM:
+We send identical requests: 512 random prompt tokens and exactly 128 output tokens. We keep a fixed number of them **in flight** at the same time: 1, then 2, 4, 8 and so on up to 128. As soon as one finishes, the next one starts. This is a [closed loop](llm-inference-6-serving-in-production.md): a slow server gets fewer requests. The tool is `vllm bench serve`, the load generator that ships with vLLM:
 
 ```bash
 vllm bench serve --backend openai --base-url http://localhost:8000 --model Qwen/Qwen2.5-1.5B-Instruct \
@@ -227,13 +201,7 @@ vllm bench serve --backend openai --base-url http://localhost:8000 --model Qwen/
   --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 --save-result
 ```
 
-> [!DEFINITION] Closed loop
-> A load test where a fixed number of simulated users each wait for their answer before they send the next request. The load adapts to the server's speed: a slow server gets fewer requests.
-
-> [!DEFINITION] p50 and p99
-> Percentiles. The **p50** (median) is the value that half of the requests beat. The **p99** is the value that 99 requests in 100 beat, so it shows the slowest 1%. Users remember the slow ones, so production targets are usually set on p99.
-
-`--ignore-eos` makes every answer exactly 128 tokens long, so every run does the same work. The random prompts are random token IDs. Their text is noise, but their cost to the GPU is real.
+`--ignore-eos` makes every answer exactly 128 tokens long, so every run does the same work. The random prompts are random token IDs. Their text is noise, but their cost to the GPU is real. In the tables, half of the requests beat the **p50**, and 99 in 100 beat the **p99** ([Part 6](llm-inference-6-serving-in-production.md#1-what-fast-means)).
 
 {{FIG:batching|Top: output tokens per second for the whole server. Bottom: milliseconds per token for each user. Both against the number of requests in flight, on a log scale.}}
 
@@ -245,26 +213,15 @@ Read the table in two halves.
 
 **The top half is the free lunch.** From 1 to 8 requests in flight, the server's output grew {{R:about(B('conc_8','output_throughput')/B('conc_1','output_throughput'))}}. Each user's time per token grew only from {{R:n1(B('conc_1','median_tpot_ms'))}} to {{R:n1(B('conc_8','median_tpot_ms'))}} ms.
 
-[Part 1](llm-inference-1-prefill-and-decode.md) promised this. A decode step reads all the weights once, whether it writes a token for one request or for eight. The extra arithmetic for eight tokens is small next to that read. So eight requests per step cost little more than one.
-
-> [!DEFINITION] Continuous batching
-> The engine decides which requests are in the batch at every step. A finished request leaves at once, and a waiting one joins at the next step. [Part 3](llm-inference-3-vllm.md) explains how vLLM does it.
-
-> [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §2.3 · page 3
-> [![The paragraph on fine-grained batching, with the iteration level, completed requests are removed from the batch and new ones are added, waiting for a single iteration and eliminate the need to pad highlighted](/img/papers/vllm/p2-fine-batching.png)](/img/papers/vllm/p2-fine-batching.png)
->
-> **Context:** the vLLM paper's background section, on how serving systems batch requests.
->
-> **What it says:** batching "at the iteration level" removes finished requests and adds new ones after every step, so a new request waits "a single iteration".
->
-> **Why it matters:** this is the mechanism behind the table. Because the batch is rebuilt at every step, the next request fills a freed slot at once, and the GPU stays close to the batch size in the first column.
+[Part 1](llm-inference-1-prefill-and-decode.md) explained why. A decode step reads all the weights once, whether it writes a token for one request or for eight. The extra arithmetic for eight tokens is small next to that read. And with [continuous batching](llm-inference-3-vllm.md#continuous-batching), the next request takes a freed place at the next step, so the batch stays full.
 
 **The bottom half is the bill.** From 8 to 128 in flight, throughput grew only {{R:about(B('conc_128','output_throughput')/B('conc_8','output_throughput'))}}. Each user's time per token grew from {{R:n1(B('conc_8','median_tpot_ms'))}} to {{R:n1(B('conc_128','median_tpot_ms'))}} ms, so each stream fell to about {{R:n0(1000/B('conc_128','median_tpot_ms'))}} tokens per second. That is slower than many people read. The TTFT p99 grew from {{R:ms(B('conc_8','p99_ttft_ms'))}} to {{R:ms(B('conc_128','p99_ttft_ms'))}}.
 
-Two things end the lunch. As the batch grows, the arithmetic and the KV cache reads grow with it, until they, not the weight read, set the step time. And every new request must be prefilled: 512 prompt tokens, in the same steps as everyone else's decodes. With more requests in flight, more prefills crowd into those steps. New requests wait longer for their first token, and every running stream stutters while a prefill runs.
+Two things end the lunch. As the batch grows, the arithmetic and the KV cache reads grow with it, until they, not the weight read, set the step time. And every new request must be prefilled: 512 prompt tokens, in the same steps as everyone else's decodes. With more requests in flight, more prefills crowd into those steps.
 
-> [!DEFINITION] Chunked prefill
-> Splitting a long prompt's prefill into pieces, so that each step mixes a bounded amount of prefill work with the decodes of running requests. It keeps streams smooth while new requests start. vLLM does this by default.
+New requests wait longer for their first token, and every running stream slows down while a prefill runs. By default vLLM uses [chunked prefill](llm-inference-3-vllm.md#chunked-prefill), which limits the prefill work in each step. That softens the effect, but the work remains.
+
+{{SK:s8_lunch|In short: from 1 to 8 users, the server writes much more and each stream stays fast. From 8 to 128, the server gains little and each stream becomes slow.}}
 
 > [!TIP] In production
 > Choose the operating point from your targets, not from the biggest throughput number. A chat product needs a per-user speed (say 20 tokens per second, faster than reading) and a TTFT limit. The right concurrency is the highest one that still meets both. {{R:per_user_claim()}} At 8 in flight, the TTFT p99 was {{R:n0(B('conc_8','p99_ttft_ms'))}} ms, just over the line.
@@ -273,26 +230,11 @@ Two things end the lunch. As the batch grows, the arithmetic and the KV cache re
 
 **The question:** how much traffic can the server take before users notice?
 
-Real users do not wait for each other. They arrive at random times, whether the server keeps up or not.
-
-> [!DEFINITION] Open loop
-> A load test where requests arrive on a schedule, no matter how fast the server answers. Here they arrive at random times with a fixed average rate, a **Poisson process**. This is how real traffic behaves. [Part 6](llm-inference-6-serving-in-production.md) shows why a closed loop can hide a slow server.
+Real users do not wait for each other. They arrive at random times, whether the server keeps up or not. A load test that copies this is an **open loop**: requests arrive at random times with a fixed average rate. [Part 6](llm-inference-6-serving-in-production.md) shows why a closed loop can hide a slow server.
 
 The notebook takes the best request rate from Section 5, **{{R:n2(R['capacity_req_s'])}} requests per second**, as the server's capacity. Then it sends about a minute of traffic at 25%, 50%, 75%, 90%, 100% and 120% of that rate.
 
-It also measures **goodput** against a latency target. We chose one that suits a chat product: TTFT under 1 second and TPOT under 100 ms, for each request.
-
-> [!DEFINITION] SLO and goodput
-> A **service level objective (SLO)** is a latency target, such as "first token within 1 second". **Goodput** is the number of requests per second that meet it. A server can have high throughput and low goodput, if it finishes everything but late.
-
-> [!PAPER] Zhong et al., DistServe · Section 1 · page 2
-> [![DistServe: an effective LLM serving system should balance these needs and maximize per-GPU goodput, defined as the maximum request rate that can be served adhering to the SLO attainment goal (say, 90%) for each GPU provisioned; higher per-GPU goodput directly translates into lower cost per query](/img/serving/paper-distserve-goodput.png)](/img/serving/paper-distserve-goodput.png)
->
-> **Context:** the introduction of DistServe, a paper on serving prefill and decode on separate GPUs.
->
-> **What it says:** a serving system should maximize per-GPU **goodput**, "the maximum request rate that can be served adhering to the SLO attainment goal".
->
-> **Why it matters:** throughput counts every finished request. Goodput counts only the ones that were fast enough to be useful. The `--goodput` option of `vllm bench serve` measures exactly this, so the notebook can report it directly.
+It also measures [goodput](llm-inference-6-serving-in-production.md#1-what-fast-means): the requests per second that meet a latency target, the **SLO**. The DistServe paper argues that a serving system should maximize this number. Our target suits a chat product: TTFT under 1 second and TPOT under 100 ms, for each request. The `--goodput` option of `vllm bench serve` counts them.
 
 | Offered load | Arrival rate, req/s | Served, req/s | Goodput, req/s | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 |
 |---|---|---|---|---|---|---|---|
@@ -300,15 +242,15 @@ It also measures **goodput** against a latency target. We chose one that suits a
 
 {{FIG:goodput|For each load: how many requests per second arrived, how many the server finished, and how many met the SLO (TTFT under 1 s and TPOT under 100 ms).}}
 
-Read the goodput column from the top. Up to 75% load, every request met the SLO. At 90%, about {{R:n0(100*(1-R['bench']['rate_0.9']['request_goodput']/R['bench']['rate_0.9']['request_throughput']))}}% of them missed it. At 100%, goodput fell to {{R:n2(R['bench']['rate_1.0']['request_goodput'])}} requests per second. At 120%, it was {{R:n2(R['bench']['rate_1.2']['request_goodput'])}}: the server still finished {{R:n2(R['bench']['rate_1.2']['request_throughput'])}} requests per second, and not one of them was fast enough.
+Read the goodput column from the top. Up to 75% load, every finished request met the SLO. At 90%, about {{R:n0(100*(1-R['bench']['rate_0.9']['request_goodput']/R['bench']['rate_0.9']['request_throughput']))}}% of them missed it. At 100%, goodput fell to {{R:n2(R['bench']['rate_1.0']['request_goodput'])}} requests per second. At 120%, it was {{R:n2(R['bench']['rate_1.2']['request_goodput'])}}: the server still finished {{R:n2(R['bench']['rate_1.2']['request_throughput'])}} requests per second, and not one of them was fast enough.
 
 So the useful capacity of this server is not {{R:n2(R['capacity_req_s'])}} requests per second. It is about {{R:n2(R['bench']['rate_0.75']['request_goodput'])}}, the goodput at 75% load.
 
-Now look at which target broke. At 100% load, the TTFT p50 was still {{R:ms(R['bench']['rate_1.0']['median_ttft_ms'])}}, well under 1 second. The TPOT p50 was {{R:n0(R['bench']['rate_1.0']['median_tpot_ms'])}} ms, far over 100. **The streams broke before the first tokens did.**
+Now look at which target broke. At 100% load, the TTFT p50 was still {{R:ms(R['bench']['rate_1.0']['median_ttft_ms'])}}, well under 1 second. The TPOT p50 was {{R:n0(R['bench']['rate_1.0']['median_tpot_ms'])}} ms, far over 100. For the median request, **the streams broke before the first token did.**
 
 {{FIG:knee|TTFT p50 and p99 against the offered load, as a share of the capacity measured in Section 5. The vertical axis is logarithmic.}}
 
-TTFT did break too, one step later. At 120%, the TTFT p99 was {{R:ms(R['bench']['rate_1.2']['p99_ttft_ms'])}}. Above capacity, more requests arrive each second than leave, so the backlog grows for as long as the overload lasts.
+The median TTFT broke one step later. At 120% it was {{R:ms(R['bench']['rate_1.2']['median_ttft_ms'])}}, and the p99 was {{R:ms(R['bench']['rate_1.2']['p99_ttft_ms'])}}. Above capacity, more requests arrive each second than leave, so the backlog grows for as long as the overload lasts.
 
 ### Inside the server during the overload
 
@@ -316,31 +258,27 @@ During the 120% run, the notebook read `/metrics` every half second. It recorded
 
 {{FIG:timeline|Requests running and waiting inside the server, and the share of the KV cache in use, during the run at 120% of capacity. The first {{R:n0(next(p['t'] for p in R['overload_timeline'] if p['running']>0))}} seconds are the load tool starting up.}}
 
-The picture is not the one most people expect. The `running` line climbed for about 45 seconds, then flattened at **{{R:n0(max(p['running'] for p in R['overload_timeline']))}}**. Until then, the `waiting` line stayed short: about {{R:n0(__import__('statistics').mean(p['waiting'] for p in R['overload_timeline'] if p['running'] > 0 and p['running'] < max(q['running'] for q in R['overload_timeline']) - 6 and p['t'] < 65))}} on average. Its peak, **{{R:n0(max(p['waiting'] for p in R['overload_timeline']))}}**, came only after the batch was full. The KV cache never passed **{{R:pct(max(p['kv_usage'] for p in R['overload_timeline']))}}** full.
+The `running` line climbed for about 45 seconds, then flattened at **{{R:n0(max(p['running'] for p in R['overload_timeline']))}}**. Until then, the `waiting` line stayed short: about {{R:n0(__import__('statistics').mean(p['waiting'] for p in R['overload_timeline'] if p['running'] > 0 and p['running'] < max(q['running'] for q in R['overload_timeline']) - 6 and p['t'] < 65))}} on average. Its peak, **{{R:n0(max(p['waiting'] for p in R['overload_timeline']))}}**, came only after the batch was full. The KV cache never passed **{{R:pct(max(p['kv_usage'] for p in R['overload_timeline']))}}** full.
 
-Here is why. vLLM admits a new request whenever there is memory for it. So in an overload, the backlog does not sit in the queue at first. It sits inside the batch.
+vLLM admits a new request whenever there is memory for it. So in an overload, the backlog does not sit in the queue at first. It sits inside the batch.
 
-The batch grows, every step gets longer, and every user's stream slows down. That is the TPOT column above. Only when the batch hits the scheduler's cap does the queue really grow. In this run that cap was {{R:n0(max(p['running'] for p in R['overload_timeline']))}} requests, which matches vLLM's `--max-num-seqs` limit.
+The batch grows, every step gets longer, and every user's stream slows down. That is the TPOT column above. Only when the batch hits the scheduler's cap does the queue really grow. That cap is `--max-num-seqs`, the most requests vLLM will run in one batch, even if the KV cache has room for more. In this run it was {{R:n0(max(p['running'] for p in R['overload_timeline']))}} requests.
+
+{{SK:s8_overload|In short: past capacity, new requests are let in at once, so the batch grows and every stream slows down. The queue stays short until the batch is full. The times are medians.}}
 
 That also checks the sizing sum from Section 4. {{R:n0(max(p['running'] for p in R['overload_timeline']))}} requests of at most 640 tokens need at most {{R:n0(max(p['running'] for p in R['overload_timeline'])*640)}} tokens, about half of the {{R:n0(S('default','kv_cache_tokens'))}} in the cache. The gauge showed {{R:pct(max(p['kv_usage'] for p in R['overload_timeline']))}}.
-
-> [!DEFINITION] `--max-num-seqs`
-> The most requests vLLM will run in one batch. When it is reached, new requests wait in the queue even if the KV cache has room.
 
 > [!WARNING] On vLLM, overload shows up as slow streams first
 > A waiting queue near zero does not mean the server is fine. Here the queue stayed small while TPOT went past the SLO. Watch three things together: `vllm:num_requests_running` against your `--max-num-seqs`, the time between tokens (`vllm:inter_token_latency_seconds`), and `vllm:num_requests_waiting`. Alert on TPOT p99 and TTFT p99, not on GPU use.
 
 > [!TIP] In production
-> Keep each server below the knee. Here goodput held up to 75% of the closed-loop capacity and fell apart above 90%. Add replicas before you reach that point, not after. Some products would rather make users wait for the first token than give everyone a slow stream. For them, lower `--max-num-seqs`: the backlog then moves from the batch to the queue. [Part 6](llm-inference-6-serving-in-production.md) explains the queueing maths behind the knee.
+> Keep each server below the knee. Here goodput held up to 75% of the closed-loop capacity and fell apart above 90%. Add replicas before you reach that point, not after. Some products would rather make users wait for the first token than give everyone a slow stream. For them, lower `--max-num-seqs`: the backlog then moves from the batch to the queue. [Part 6](llm-inference-6-serving-in-production.md#3-queueing-maths-why-latency-explodes-near-full-load) explains the queueing maths behind the knee.
 
 ## 7. Prefix caching: pay for the shared prompt once
 
 **The question:** how much does reusing a shared start of the prompt save?
 
-Many products send the same long start with every request: a system prompt, tool definitions, a document. If the server keeps the KV cache of that start, later requests can skip its prefill and compute only what is new.
-
-> [!DEFINITION] Prefix caching
-> Keeping the KV cache of earlier prompts and reusing it when a new prompt starts with the same tokens. vLLM finds matches in whole blocks. It names each block by a hash of its tokens and of every token before them. [Part 5](llm-inference-5-sglang-vs-vllm.md) covers how vLLM and SGLang do it.
+Many products send the same long start with every request: a system prompt, tool definitions, a document. With [prefix caching](llm-inference-3-vllm.md#prefix-caching-reuse-across-time), the server keeps the KV blocks of that start, and later requests compute only what is new. [Part 5](llm-inference-5-sglang-vs-vllm.md) compares how vLLM and SGLang find them.
 
 The workload: every request starts with the same 2,048 random tokens and adds 128 tokens of its own. It asks for 64 output tokens, with 8 requests in flight. We run it on a normal server, where prefix caching is on by default. Then we restart with `--no-enable-prefix-caching` and run it again.
 
@@ -368,19 +306,9 @@ Why so large? Without the cache, every request prefills about 2,176 tokens. With
 
 Section 4 showed that this server has room for hundreds of requests. Production servers often do not. Bigger models, longer prompts and longer answers fill the cache quickly.
 
-vLLM starts a request when there is room for its prompt. As the answer grows, the request needs new blocks. When a running request needs a block and none is free, the scheduler must take memory from someone.
+vLLM starts a request when there is room for its prompt. As the answer grows, the request needs new blocks. When a running request needs a block and none is free, the scheduler [preempts](llm-inference-3-vllm.md#when-memory-runs-out-anyway) another one. That request drops its whole KV cache. Later it rebuilds the cache with one prefill over its prompt and the tokens it has written so far.
 
-> [!DEFINITION] Preemption
-> Stopping a running request to free its memory, and resuming it later. In vLLM's current engine, the preempted request drops its whole KV cache. Later it rebuilds the cache with one prefill over its prompt and the tokens it has written so far.
-
-> [!PAPER] Kwon et al. (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention · §4.5 · page 8
-> [![The start of section 4.5, with output lengths are not known a priori and can run out of the GPU's physical blocks highlighted](/img/writings/llm-inference/p3-preempt.png)](/img/writings/llm-inference/p3-preempt.png)
->
-> **Context:** the vLLM paper's section on scheduling when memory runs out.
->
-> **What it says:** because "output lengths are not known a priori", a server that admits requests without reserving room for their whole answer "can run out of the GPU's physical blocks".
->
-> **Why it matters:** admitting requests without a full reservation is what lets paged memory fit so many of them. It is a bet that they will not all grow long at the same time. The experiment below makes the bet lose on purpose, to see what losing costs.
+Admitting requests without a full reservation is a bet that they will not all grow long at the same time. This experiment makes the bet lose on purpose.
 
 The notebook restarts the server with `--kv-cache-memory-bytes` set to fit only **{{R:n0(S('small_kv','kv_cache_tokens'))}} tokens**. Then it sends 32 requests at a time, each with 512 prompt tokens and 512 output tokens. Together they would need 32,768 tokens of cache, more than five times what there is. The same job also runs on a normal server, for comparison.
 
@@ -394,6 +322,8 @@ The small server ran out of room {{R:n0(B('preempt_small_kv','preemptions'))}} t
 The bigger effect is on waiting. The cache has room for only about {{R:n0(S('small_kv','kv_cache_tokens')/1024)}} requests of 1,024 tokens at once. So most of the 32 requests in flight sit in the queue. The median TTFT went from about {{R:s(B('preempt_baseline','median_ttft_ms')/1000)}} to about {{R:s(B('preempt_small_kv','median_ttft_ms')/1000)}}.
 
 Now look at the TPOT column. The small server's streams were *faster*: {{R:n1(B('preempt_small_kv','median_tpot_ms'))}} ms per token against {{R:n1(B('preempt_baseline','median_tpot_ms'))}}. Only a few requests ran at a time, so each step was short. A dashboard that showed only TPOT would say this server was healthier. Its users waited more than half a minute for a first word.
+
+{{SK:s8_preempt|In short: with too little KV memory, a few requests run fast and the rest wait. Look at the wait for the first token, not only at the speed of the stream. The times are medians.}}
 
 > [!WARNING] A rising preemption counter is an alarm
 > `vllm:num_preemptions_total` should stay flat. If it rises, the KV cache is too small for the traffic. The fixes, cheapest first:
@@ -416,10 +346,7 @@ Production skill is knowing what a failure looks like before it happens at 3 a.m
 |---|---|---|
 {{R:fail_rows()}}
 
-These are good failures. The server rejects the bad request at once, says why, and keeps serving everyone else. A client should treat any 4xx status as "my request is wrong": fix it, do not retry it.
-
-> [!DEFINITION] Status code
-> The three-digit number at the start of every HTTP answer. 200 means success. 4xx means the request was wrong (400 a bad request, 401 a missing or wrong key). 5xx means the server failed.
+These are good failures. The server rejects the bad request at once, says why, and keeps serving everyone else. A client should treat any 4xx status as "my request is wrong": fix it, do not retry it. A 5xx means that the server failed.
 
 Two of these protect the server. The 4,096-token limit from `--max-model-len` stops one huge prompt from taking the KV cache from everyone. The API key stops strangers from using your GPU. Note that `/health` and `/metrics` stay open without the key, so keep the port itself private.
 
@@ -434,20 +361,14 @@ The notebook started a load test with 32 requests in flight in a background thre
 | Time until all of them had failed | {{R:s(B('killed_mid_run','duration'))}} |
 | `/health` after the kill | {{R:R['failures']['killed_mid_run']['health_after']}} (no answer at all) |
 
-One honest note about this run. The load tool spent more than 15 seconds starting up, so the kill came before its first request. The server log confirms that no request from the test ever reached it. So this drill measured a server that was already gone, not one that died halfway through an answer. Every one of the {{R:n0(R['failures']['killed_mid_run'].get('failed', 0))}} requests failed within {{R:s(B('killed_mid_run','duration'))}}, with a connection error.
+The load tool spent more than 15 seconds starting up, so the kill came before its first request. The server log confirms that no request from the test ever reached it. So this drill measured a server that was already gone, not one that died halfway through an answer. Every one of the {{R:n0(R['failures']['killed_mid_run'].get('failed', 0))}} requests failed within {{R:s(B('killed_mid_run','duration'))}}, with a connection error.
 
 That fast failure is the better case. When a server dies in the middle of an answer, the requests in flight are lost too. Their KV caches lived in the GPU memory of a process that no longer exists, so nothing inside vLLM can save them. The client sees a stream that stops partway.
 
-That is why production setups never rely on one server. They run several **replicas** behind a load balancer that calls `/health` and stops routing to a dead one. Clients retry failed requests with **exponential backoff** and **jitter**: they wait a little, then longer, with a random part added. Then a thousand clients do not all retry at the same moment.
-
-> [!DEFINITION] Replica
-> One copy of the server, with its own GPU and its own copy of the model. Several replicas behind a load balancer let one fail without taking the service down.
-
-> [!DEFINITION] Exponential backoff with jitter
-> A retry rule: wait about 1 second before the first retry, 2 before the second, 4 before the third, and so on. Add a random amount each time. It gives a failing service room to recover instead of hitting it with every retry at once.
+That is why production setups never rely on one server. They run several copies of the server, called [replicas](llm-inference-6-serving-in-production.md#7-routing-across-replicas), each with its own GPU. A load balancer calls `/health` and stops routing to a dead one. Clients retry failed requests with **exponential backoff** and **jitter**. They wait about 1 second before the first retry, 2 before the second, 4 before the third, with a random part added each time. Then a thousand clients do not all retry at the same moment.
 
 > [!WARNING] Retries can keep a server down
-> A server that comes back after a crash meets every client's retry at once, plus the new traffic. Without backoff, that burst can push it straight past capacity again. And remember the cold start from Section 2: a replacement server here needed more than a minute even when warm. [Part 6](llm-inference-6-serving-in-production.md) simulates this retry storm.
+> A server that comes back after a crash meets every client's retry at once, plus the new traffic. Without backoff, that burst can push it straight past capacity again. And remember the cold start from Section 2: a replacement server here needed more than a minute even when warm. [Part 6](llm-inference-6-serving-in-production.md#10-what-breaks-in-production) simulates this retry storm.
 
 ## 10. FP8 weights: skipped on the T4
 
@@ -455,7 +376,7 @@ That is why production setups never rely on one server. They run several **repli
 
 **FP8** stores each weight in 8 bits instead of 16. vLLM can convert the weights while it loads them (`--quantization fp8`). The weights then take half the memory, so the KV cache grows, and each decode step reads half the bytes.
 
-The notebook skips this step on the T4. FP8 needs a GPU with compute capability 8.0 or newer, and the T4 is {{R:R['gpu']['compute_capability']}}. On an L4 the step runs, and on an A100 it runs on a slower path that saves memory but may not save time. We have no measured FP8 numbers for this page, so it shows none. [Part 6](llm-inference-6-serving-in-production.md) measures quantization on a real model.
+The notebook skips this step on the T4. FP8 needs a GPU with compute capability 8.0 or newer, and the T4 is {{R:R['gpu']['compute_capability']}}. On an L4 the step runs, and on an A100 it runs on a slower path that saves memory but may not save time. We have no measured FP8 numbers for this page, so it shows none. [Part 6](llm-inference-6-serving-in-production.md#6-quantization-a-cost-lever-with-a-quality-price) measures quantization on a real model.
 
 ## 11. Save everything, and run it yourself
 
@@ -470,8 +391,6 @@ The last step writes `vllm_colab_results.json`, with every number above plus the
 Then change one thing and run it again. Try `Qwen/Qwen2.5-0.5B-Instruct` and `Qwen/Qwen2.5-3B-Instruct`, and see how the KV cache budget and the knee move. Try an L4: the attention backend changes, and step 10 runs.
 
 ## Running vLLM in production: what this run teaches
-
-Every lesson above, in one place.
 
 **The settings that matter.**
 
@@ -490,22 +409,12 @@ Every lesson above, in one place.
 | Metric | What it tells you | The warning sign in this run |
 |---|---|---|
 | `vllm:num_requests_running` | Requests in the batch now | Stuck at the `--max-num-seqs` cap ({{R:n0(max(p['running'] for p in R['overload_timeline']))}}) |
-| `vllm:num_requests_waiting` | Requests in the queue | Above zero once the batch was full |
+| `vllm:num_requests_waiting` | Requests in the queue | Highest once the batch was full |
 | `vllm:kv_cache_usage_perc` | Share of KV blocks in use | Near 100% together with preemptions |
 | `vllm:num_preemptions_total` | Requests stopped to free memory | Any steady rise ({{R:n0(B('preempt_small_kv','preemptions'))}} in one small-cache run) |
 | `vllm:prefix_cache_hits_total` ÷ `vllm:prefix_cache_queries_total` | Share of prompt tokens reused | Near zero when you expected reuse |
 | `vllm:time_to_first_token_seconds` | TTFT, as a histogram | p99 over your SLO |
 | `vllm:inter_token_latency_seconds` | The gaps between tokens | p99 over your SLO: on vLLM this breaks first |
-
-**How to size the KV cache.** Multiply the requests you expect at once by their longest prompt plus answer, and compare with the log's "GPU KV cache size" line. Check the result on the running server: the KV gauge should match the sum.
-
-**Where latency breaks.** Measure capacity with a closed loop. Then find the knee with an open loop and an SLO, and plan with goodput, not throughput. Here the closed loop said {{R:n2(R['capacity_req_s'])}} requests per second, and the SLO said about {{R:n2(R['bench']['rate_0.75']['request_goodput'])}}.
-
-**When prefix caching pays.** When many requests share a long start. Measure the hit rate, and put the fixed parts of the prompt first.
-
-**What preemption looks like.** A rising preemption counter, a full KV cache, long waits for the first token, and streams that look fine.
-
-**How it fails.** Bad requests fail cleanly with a 4xx. A dead server fails everything, fast. Run replicas behind health checks, and retry with backoff.
 
 ## All the results in one table
 
@@ -515,7 +424,7 @@ Every lesson above, in one place.
 
 ## What Colab cannot teach
 
-Everything above ran on one GPU, in one notebook, for free. That covered the engine: its memory budget, batching, the latency knee, caching, preemption and failure. It did not cover the system around the engine. Those parts need a rented GPU machine or a cluster:
+Everything above is about the engine. The system around it needs a rented GPU machine or a cluster:
 
 | Topic | Why Colab cannot do it | What to try |
 |---|---|---|
@@ -526,7 +435,7 @@ Everything above ran on one GPU, in one notebook, for free. That covered the eng
 | Autoscaling and cold starts | No orchestration | Scale replicas on load, and watch the cold start from Section 2 decide how fast it reacts |
 | Real traffic | Random tokens with fixed lengths | Replay real prompts with their real lengths and arrival times |
 
-The workflow from this part carries over unchanged:
+The workflow carries over unchanged:
 
 1. Start the server and read the startup log.
 2. Check the KV cache size against your traffic.
@@ -566,7 +475,7 @@ The workflow from this part carries over unchanged:
 > - A cold start took {{R:s(S('default','ready_s'))}}, a warm one {{R:s(S('no_prefix_cache','ready_s'))}}. Keep weights on local disk and keep the compile cache.
 > - The KV cache size follows from the model's shape: {{R:n0(R['kv_math']['bytes_per_token'])}} bytes per token here, and the arithmetic matched the log to within its rounding.
 > - Batching is the free lunch at first: {{R:about(B('conc_8','output_throughput')/B('conc_1','output_throughput'))}} the output at 8 requests in flight for slightly slower streams. At 128 in flight, {{R:about(B('conc_128','output_throughput')/B('conc_1','output_throughput'))}} the output cost each user {{R:about(B('conc_128','median_tpot_ms')/B('conc_1','median_tpot_ms'))}} slower tokens.
-> - Plan with goodput against an SLO. Every request met the SLO up to 75% of the closed-loop capacity. Goodput then fell to {{R:n2(R['bench']['rate_1.0']['request_goodput'])}} requests per second at 100% and {{R:n2(R['bench']['rate_1.2']['request_goodput'])}} at 120%.
+> - Plan with goodput against an SLO. Every finished request met the SLO up to 75% of the closed-loop capacity. Goodput then fell to {{R:n2(R['bench']['rate_1.0']['request_goodput'])}} requests per second at 100% and {{R:n2(R['bench']['rate_1.2']['request_goodput'])}} at 120%.
 > - On vLLM, overload first grows the batch and slows every stream; the queue grows only when the batch reaches `--max-num-seqs`.
 > - Prefix caching cut the median TTFT {{R:about(B('prefix_off','median_ttft_ms')/B('prefix_on','median_ttft_ms'))}} for prompts with a shared 2,048-token start, with a {{R:pct(B('prefix_on','prefix_cache_hit_rate'))}} hit rate.
 > - A KV cache that is too small causes preemption. Here it caused {{R:n0(B('preempt_small_kv','preemptions'))}} preemptions, less than half the throughput, and a median first token after {{R:s(B('preempt_small_kv','median_ttft_ms')/1000)}}. TPOT looked fine.

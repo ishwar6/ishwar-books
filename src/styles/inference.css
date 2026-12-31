@@ -1,0 +1,42 @@
+/* The Inference section: one ordered list of articles, grouped in stages. */
+.inf-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 56px; align-items: center; padding-top: 56px; }
+.inf-head h1 { margin: 0 0 16px; font-size: clamp(38px, 5vw, 58px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; color: var(--text-strong); text-wrap: balance; }
+.inf-head p { margin: 0 0 26px; font-size: 19px; line-height: 1.6; color: var(--text); max-width: 32em; }
+.inf-head .btn { min-height: 48px; padding-inline: 20px; font-size: 16px; }
+.inf-head .inf-size { margin: 16px 0 0; font-size: 15px; color: var(--muted); }
+.inf-map.prose { max-width: none; font-size: 18px; }
+.inf-map .fig.sketch { margin: 0; max-width: none; }
+.inf-stage { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px 56px; margin-top: 56px; padding-top: 36px; border-top: 1px solid var(--border-soft); }
+.inf-about h2 { margin: 0 0 10px; font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 800; color: var(--text-strong); }
+.inf-about p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); }
+.inf-parts, .inf-more ul { margin: 0; padding: 0; list-style: none; }
+.inf-parts a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; margin: 0 -16px; padding: 16px; border-radius: 14px; color: var(--text); transition: background 0.15s; }
+.inf-parts a:hover { background: var(--surface); }
+.inf-n { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--h2) 14%, transparent); color: var(--h2); font-size: 20px; font-weight: 800; }
+.inf-text { display: grid; gap: 5px; }
+.inf-text strong { font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; color: var(--text-strong); text-wrap: pretty; }
+.inf-text span { font-size: 16.5px; line-height: 1.55; color: var(--muted); }
+.inf-min { padding-top: 4px; font-size: 15px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inf-stage .inf-parts { margin-top: -14px; }
+.inf-more { margin: 10px 0 0 62px; }
+.inf-more h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--text); }
+.inf-more ul { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.inf-more a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--h2); }
+.inf-more a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1060px) {
+  .inf-head { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 36px; }
+  .inf-map { max-width: 600px !important; }
+  .inf-stage { grid-template-columns: minmax(0, 1fr); margin-top: 40px; padding-top: 28px; }
+  .inf-about p { max-width: 36em; }
+}
+@media (max-width: 640px) {
+  .inf-head { padding-top: 26px; }
+  .inf-head p { font-size: 17px; margin-bottom: 20px; }
+  .inf-head .btn { width: 100%; justify-content: center; }
+  .inf-parts a { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 14px; padding: 14px 12px; margin: 0 -12px; }
+  .inf-n { width: 36px; height: 36px; border-radius: 10px; font-size: 17px; }
+  .inf-text strong { font-size: 18px; }
+  .inf-min { grid-column: 2; padding: 0; }
+  .inf-more { margin-left: 0; }
+  .inf-more ul { display: grid; }
+}

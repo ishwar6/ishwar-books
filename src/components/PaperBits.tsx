@@ -1,11 +1,19 @@
 import { Link } from 'react-router-dom'
-import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { PageMeta, Paper } from '../lib/content'
 import { Arrow } from './icons'
-import { DemoButton, Play } from './DemoPromo'
+import { DemoButton } from './DemoPromo'
 
 const arxivAbs = (id: string) => `https://arxiv.org/abs/${id}`
 const arxivPdf = (id: string) => `https://arxiv.org/pdf/${id}`
+
+/** "8 parts + background": the unnumbered Background page is not one of the parts. */
+const partCount = (paper: Paper) => {
+  const n = paper.parts.filter((p) => p.partNumber != null).length
+  return `${n} ${n === 1 ? 'part' : 'parts'}${n < paper.parts.length ? ' + background' : ''}`
+}
+/** Part 1, even when a Background page sorts before it. */
+export const firstPart = (paper: Paper): PageMeta | undefined => paper.parts.find((p) => p.partNumber === 1) ?? paper.parts[0]
 
 export const accentStyle = (paper: Paper) => ({ '--paper': paper.accent } as CSSProperties)
 
@@ -36,7 +44,7 @@ export function PaperSheet({ paper, compact = false, part }: { paper: Paper; com
         {paper.arxiv && <a href={arxivPdf(paper.arxiv)} target="_blank" rel="noreferrer">PDF <Arrow /></a>}
         {paper.url && <a href={paper.url} target="_blank" rel="noreferrer">Paper <Arrow /></a>}
         {paper.code && <a href={paper.code} target="_blank" rel="noreferrer">Original code <Arrow /></a>}
-        {!compact && <span className="paper-time">{paper.parts.length} {paper.parts.length === 1 ? 'part' : 'parts'} · about {paper.minutes} min of reading</span>}
+        {!compact && <span className="paper-time">{partCount(paper)} · about {paper.minutes} min of reading</span>}
       </div>
       {!compact && paper.learn.length > 0 && (
         <div className="paper-learn">
@@ -49,10 +57,16 @@ export function PaperSheet({ paper, compact = false, part }: { paper: Paper; com
 }
 
 /** Part 1..N of a paper, with the current part highlighted. */
-export function PartNav({ paper, current }: { paper: Paper; current?: string }) {
+export function PartNav({ paper, current }: { paper: Paper;  current?: string }) {
+  const list = useRef<HTMLOListElement>(null)
+  // on phones the parts are one row that slides sideways: start at the current one
+  useLayoutEffect(() => {
+    const ol = list.current, on = ol?.querySelector<HTMLElement>('.current')
+    if (ol && on) ol.scrollLeft = on.offsetLeft - ol.offsetLeft - 18
+  }, [current])
   return (
-    <nav className="part-nav" aria-label={`Parts of the ${paper.short} breakdown`}>
-      <ol>
+    <nav className={`part-nav${current ? ' in-page' : ''}`} aria-label={`Parts of the ${paper.short} breakdown`}>
+      <ol ref={list}>
         {paper.parts.map((p) => {
           const on = p.slug === current
           const body = (
@@ -74,7 +88,7 @@ export function PartNav({ paper, current }: { paper: Paper; current?: string }) 
 }
 
 export function PaperCard({ paper }: { paper: Paper }) {
-  const first = paper.parts[0] as PageMeta | undefined
+  const first = firstPart(paper)
   return (
     <article className="paper-card" style={accentStyle(paper)}>
       <div className="paper-card-sheet" aria-hidden="true">
@@ -85,16 +99,14 @@ export function PaperCard({ paper }: { paper: Paper }) {
       <div className="paper-card-body">
         <div className="paper-cite">{[paper.venue, paper.arxiv && `arXiv:${paper.arxiv}`].filter(Boolean).join(' · ')}</div>
         <h3><Link to={`/${paper.route}`}>{paper.title}</Link></h3>
-        {paper.reader && <span className="reader-badge"><SideBySide /> Side-by-side reader</span>}
-        {paper.demo && <span className="reader-badge"><Play /> Interactive demo</span>}
         <div className="paper-authors">{authorLine(paper.authors)}</div>
         <p>{paper.description}</p>
         <div className="paper-card-foot">
-          <span>{paper.parts.length} {paper.parts.length === 1 ? 'part' : 'parts'} · {paper.minutes} min of reading</span>
+          <span>{partCount(paper)} · {paper.minutes} min of reading</span>
           <span className="paper-card-actions">
-            {paper.demo && <DemoButton paper={paper} />}
-            {paper.reader && <Link to={`/${paper.route}/read`} className="btn reader-btn"><SideBySide /> Read side by side</Link>}
             {first && <Link to={`/${first.route}`} className="btn primary">Start with Part 1</Link>}
+            {paper.reader && <Link to={`/${paper.route}/read`} className="btn"><SideBySide /> Side by side</Link>}
+            {paper.demo && <DemoButton paper={paper} label="Demo" />}
           </span>
         </div>
       </div>
@@ -128,12 +140,12 @@ export function ReaderPromo({ paper, compact = false }: { paper: Paper; compact?
       </div>
       <div className="rp-text">
         <span className="rp-kicker"><SideBySide /> New: read side by side</span>
-        <h2>The real paper on the left, its explanation on the right</h2>
+        <h2>Read the real paper with my notes beside it</h2>
         <p>
           The {paper.short} paper opens with its key lines highlighted and numbered. As you scroll, the explanation of each
           highlighted passage moves into view beside it. Click a passage to see its explanation, or a number to find it in the paper.
         </p>
-        <Link to={`/${paper.route}/read`} className="btn reader-btn big"><SideBySide /> Read {paper.short} side by side</Link>
+        <Link to={`/${paper.route}/read`} className="btn reader-btn big"><SideBySide /> Read the paper side by side</Link>
       </div>
     </section>
   )

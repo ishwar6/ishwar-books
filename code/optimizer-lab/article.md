@@ -40,6 +40,10 @@ The target was not chosen for convenience. I tuned AdamW first, took the loss of
 
 One finding from the first day shaped everything that follows. About 7% of the stories in the official validation file were exact copies of training stories. I removed them, and I set half of the remaining file aside as a sealed test set.
 
+Here is one of the races from later in this log, drawn from its real measurements. The green sheet is the target. A run wins when its curve cuts through the sheet first.
+
+{{SCENE:race|A real race on the 17.4M model, seed 33: tuned AdamW against the best recipe of this log, which the sections below build up part by part. Both start from a loss of 9.06, and the picture shows the part below 3.}}
+
 ### A laptop is a poor stopwatch
 
 Time is hard to measure on a laptop. The same AdamW run took 665 seconds once and 820 seconds another time. The machine warms up, the battery state changes, and other programs take their share.
@@ -70,6 +74,10 @@ $$
 Here $$g_t$$ is the gradient of one weight at step $$t$$. The first line keeps two running averages. $$m_t$$ is the average gradient, and $$v_t$$ is the average squared gradient. The second line moves the weight $$w$$ by the learning rate $$\eta$$ times their ratio. The term $$\lambda w$$ is weight decay, which pulls every weight slowly towards zero. The full method also corrects both averages for their start at zero, which I leave out here.
 
 Take a weight whose gradient is 0.5 at every step. Then $$m$$ settles at 0.5 and $$v$$ at 0.25, so the ratio is $$0.5 / \sqrt{0.25} = 1$$. Now take a weight whose gradient is always 0.001. Its ratio is $$0.001 / \sqrt{0.000001} = 1$$ as well. Both weights move by $$\eta$$ per step. The size of the gradient has dropped out, and only its steadiness matters.
+
+Two weights are enough to see it. In the valley below, one weight is steep and the other is almost flat. At the same distance from the lowest point, the slope of the second is 200 times smaller. Gradient descent steps in proportion to the slope, so it jumps from wall to wall and hardly moves along the floor. AdamW moves both weights by about the same amount, so it walks straight down.
+
+{{SCENE:adamw|A toy loss with two weights. Both walkers start at the same point and take 60 steps. Watch the dots: gradient descent takes long steps across the valley and tiny ones along it. AdamW takes steps of about the same length in both.}}
 
 In my runs, AdamW used $$\beta_1 = 0.9$$, $$\beta_2 = 0.95$$ and $$\lambda = 0.1$$. Its best learning rate fell as the model grew: 0.003, 0.002 and 0.001 at the three sizes.
 
@@ -103,6 +111,10 @@ It pushes 15 times harder along the first direction than along the second. Its d
 {{FIG:ortho|Orthogonalization by hand. The momentum matrix pushes along three directions with strengths 3, 1 and 0.2. Muon keeps the directions and makes every strength 1, so rare directions learn as fast as common ones.}}
 
 Computing $$U$$ and $$V$$ exactly is slow. Muon instead applies a fixed polynomial to the matrix five times, a method called Newton-Schulz iteration. I checked what that produces on random matrices: the stretch factors land between 0.68 and 1.13, not exactly at 1. That is close enough to work.
+
+The scene below runs those five steps on a 3 × 3 matrix. Think of the matrix as a machine that takes in a ball of vectors and gives back a stretched one. The long, flat shape is the momentum. Each step rounds it out, and the three coloured directions never turn.
+
+{{SCENE:muon|The hand example again, with stretches 3, 1 and 0.2 along three tilted directions. The five steps bring every stretch close to 1. The wire shape keeps the outline of the momentum they started from.}}
 
 Muon only handles matrices. In all my runs it updates the hidden weight matrices. AdamW still updates the rest: the table of word-piece vectors (the embeddings) and the small LayerNorm gains. That second, quiet learning rate matters later.
 
@@ -138,6 +150,8 @@ At a high learning rate the weights jitter around a good point. The average of t
 > A second copy of the weights that follows the first one slowly. After each step, $$A \leftarrow d\,A + (1-d)\,W$$, where $$W$$ is the trained weights and $$d$$ is close to 1. The average is only scored. It never feeds back into training, so it cannot disturb the run.
 
 By hand, with $$d = 0.9$$: the average is 2.0 and the weight jumps to 3.0, so the average moves to $$0.9 \times 2.0 + 0.1 \times 3.0 = 2.1$$. The weight moved by 1 and the average by 0.1.
+
+{{SCENE:average|A toy bowl. The weights take steps of fixed length with noisy gradients, so they never settle at the bottom. Their average can. With d = 0.9 it still shakes. With d = 0.99 it is calm but takes longer to arrive.}}
 
 With $$d = 0.99$$ the averaged weights reached the target with 7% fewer tokens than the raw weights, on three seeds. The cost in time is close to zero. From here on, both sides of every comparison are scored on their averaged weights, AdamW included.
 
@@ -213,6 +227,10 @@ $$
 $$x$$ is one input vector to the layer, and $$C$$ averages $$x x^{\top}$$ over a batch. So $$C$$ records how much input energy lies along each direction. $$c$$ is the mean of its diagonal, which scales $$C$$ to an average of 1. $$\lambda = 0.1$$ keeps the inverse from blowing up in empty directions. $$\mathrm{orth}$$ is the same orthogonalization as before, now applied to the momentum times $$P$$. This form is the published Newton-Muon step.
 
 By hand, with two input directions where the first carries four times the energy: $$C/c = \mathrm{diag}(1.6,\ 0.4)$$. Then $$P = \mathrm{diag}(1/1.7,\ 1/0.5) = \mathrm{diag}(0.59,\ 2.0)$$. The busy direction is turned down and the quiet one is turned up before the step is evened out.
+
+The smallest layer that has the problem shows why this helps. Give a layer one output and a squared error. Its gradient is then the change you want times $$C$$. So the gradient leans towards the busy inputs, whether or not the change is needed there. With one output, Muon can only fix the length of the step, so the lean stays. Multiplying by $$P$$ takes almost all of it out, since $$P$$ is close to the inverse of $$C/c$$.
+
+{{SCENE:inputs|A toy layer with three inputs and one output. The cloud is its inputs, stretched along one busy direction. Muon leans towards the cloud, and the data-aware step turns back to the change that is wanted. With even inputs the two steps are the same.}}
 
 I screened two forms of this step and a control on one seed of the 17.4M model. The control used a matrix $$P$$ rotated at random, so it had the right strengths in the wrong directions. The base needed 8.52M tokens. The Newton form above needed 8.04M. A second form, which applies $$P$$ on both sides of the orthogonalization, needed 8.86M, and the rotated control needed 9.02M. Only the Newton form went forward.
 

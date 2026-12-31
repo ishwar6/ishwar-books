@@ -45,6 +45,8 @@ The first good answer was the **recurrent neural network** (RNN). An RNN reads t
 >
 > The vector $$c$$ is what the encoder gives to the decoder. In the oldest models, $$c$$ was the last hidden state, $$h_T$$. Keep this in mind, because it becomes the main problem below.
 
+{{FIG:skb_rnn|In short: an RNN keeps one note and rewrites it at each word. The red arrows are the waits, and they are the reason it is slow.}}
+
 **The equation of an RNN.** The function $$f$$ in its most basic form is one matrix for the new token, one matrix for the old state, and a squashing function:
 
 $$
@@ -190,6 +192,8 @@ $$i_t$$ is the **input gate**: how much of the new content $$\tilde{c}_t$$ to wr
 The key is the first term. Along the cell line, the signal is multiplied only by $$f_t$$, with no squashing function. If the forget gate learns to stay near 1, the signal survives. Compare the numbers: $$0.5^{50} \approx 10^{-15}$$, but $$0.95^{50} = 0.077$$. A forget gate of 0.95 keeps about 8% of the signal after 50 steps.
 
 Our chart shows both sides. With the default start, the forget gate is near 0.5, and the LSTM forgets almost as fast as the RNN. When we add 3 to the forget bias, the gate starts near 0.95, and the signal stays near 2 for all 50 steps. Training can learn this open gate. So an LSTM *can* remember long, but it does not do it for free.
+
+{{FIG:skb_lstm|In short: the memory line runs straight through the cell. Three gates decide what to erase, what to add and what to show.}}
 
 ### The LSTM cell in code
 
@@ -567,6 +571,8 @@ What this run cannot show: these are untrained layers, with no decoder and no tr
 Now you can read the Transformer paper as an answer. It keeps the **encoder and decoder** of sequence to sequence, and the **next-word loss** of the decoder. It keeps **attention** from the 2015 paper, with the dot-product score that Luong's paper tested. And it keeps the goal of ConvS2S: **all positions at once** in training.
 
 It drops the recurrence completely. There is no $$h_{t-1}$$ in any equation. Inside one sentence, words find each other with attention too. Each word of the input attends to the other words of the input, and this is **self-attention**.
+
+{{FIG:skb_keep|In short: the ideas of the older models that stay in the Transformer, the ones that go, and the one that is new.}}
 
 The title says it directly: attention is all you need. [Part 1](part-1-the-big-idea.md) starts there.
 

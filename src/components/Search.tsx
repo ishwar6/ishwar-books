@@ -51,23 +51,33 @@ function SearchDialog({ book, onClose }: { book?: (typeof books)[number]; onClos
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
+  const [found, setFound] = useState('')          // the question that `hits` answers
+  const openFirst = useRef(false)                 // Enter came before the answer
   const navigate = useNavigate()
   const bookTitle = useMemo(() => Object.fromEntries(books.map((b) => [b.slug, b.title])), [])
 
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
     input.current?.focus()
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = '' }
+    return () => { document.body.style.overflow = ''; before?.focus({ preventScroll: true }) }
   }, [])
+
+  const asked = `${scope} ${query.trim()}`
+  const go = (h: SearchHit) => {
+    onClose()
+    navigate(`/${h.r}${h.a ? `#${h.a}` : ''}`)
+  }
 
   useEffect(() => {
     const q = query.trim()
     if (q.length < 2) { setHits([]); return }
     let live = true
+    openFirst.current = false
     setLoading(true)
     const t = setTimeout(() => {
       search(q, scope === 'book' ? book?.slug : undefined)
-        .then((h) => { if (live) { setHits(h); setActive(0) } })
+        .then((h) => { if (!live) return; if (openFirst.current && h[0]) go(h[0]); else { setHits(h); setActive(0); setFound(asked) } })
         .catch(() => live && setHits([]))
         .finally(() => live && setLoading(false))
     }, 80)
@@ -78,17 +88,16 @@ function SearchDialog({ book, onClose }: { book?: (typeof books)[number]; onClos
     list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  const go = (h: SearchHit) => {
-    onClose()
-    navigate(`/${h.r}${h.a ? `#${h.a}` : ''}`)
-  }
-
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter' && hits[active]) go(hits[active])
-    else if (e.key === 'Tab' && book) { e.preventDefault(); setScope((s) => (s === 'book' ? 'site' : 'book')) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); input.current?.focus(); setActive((a) => Math.min(a + 1, hits.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); input.current?.focus(); setActive((a) => Math.max(a - 1, 0)) }
+    else if (e.key === 'Enter' && e.target === input.current) { if (found !== asked) openFirst.current = true; else if (hits[active]) go(hits[active]) }
+    else if (e.key === 'Tab' && !e.shiftKey && book && e.target === input.current) { e.preventDefault(); setScope((s) => (s === 'book' ? 'site' : 'book')) }
+    else if (e.key === 'Tab') {   // stay inside the dialog
+      const all = [...e.currentTarget.querySelectorAll<HTMLElement>('input, button')], first = all[0], last = all[all.length - 1]
+      if (e.target === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus() }
+    }
   }
 
   return (

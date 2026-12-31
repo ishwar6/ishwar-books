@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { books, competitions, papers, videos, writings } from './content'
 import { applyHead, loadHead, type HeadNode } from './seo-head'
 
-const routes = new Set(['', 'writings', 'competitions', 'books', 'papers', 'videos', 'demos', 'map', 'about',
+const routes = new Set(['', 'writings', 'inference', 'competitions', 'books', 'papers', 'videos', 'demos', 'map', 'about',
   ...writings.map((p) => p.route), ...videos.map((p) => p.route),
   ...books.flatMap((b) => [`books/${b.slug}`, ...b.chapters.map((c) => c.route)]),
   ...competitions.flatMap((c) => [c.route, ...c.entries.map((entry) => entry.route)]),
@@ -48,10 +48,17 @@ export function useTheme(): [Theme, () => void] {
     return THEMES.includes(t) ? t : 'dark'
   })
   useEffect(() => {
+    const was = document.documentElement.dataset.theme
     document.documentElement.dataset.theme = theme
     try { localStorage.setItem('theme', theme) } catch { /* storage unavailable */ }
-    window.dispatchEvent(new Event('themechange'))
+    if (was !== theme) window.dispatchEvent(new Event('themechange'))
   }, [theme])
+  // the header and the paper reader each have the control: a change in one shows in the other
+  useEffect(() => {
+    const sync = () => setTheme(document.documentElement.dataset.theme as Theme)
+    window.addEventListener('themechange', sync)
+    return () => window.removeEventListener('themechange', sync)
+  }, [])
   return [theme, () => setTheme((t) => THEMES[(THEMES.indexOf(t) + 1) % THEMES.length])]
 }
 
@@ -64,9 +71,16 @@ export function useFontSize(): [FontSize, (f: FontSize) => void] {
     return FONT_SIZES.includes(f) ? f : 'normal'
   })
   useEffect(() => {
+    const was = document.documentElement.dataset.font
     document.documentElement.dataset.font = size
     try { localStorage.setItem('font', size) } catch { /* storage unavailable */ }
+    if (was !== size) window.dispatchEvent(new Event('fontchange'))
   }, [size])
+  useEffect(() => {
+    const sync = () => setSize(document.documentElement.dataset.font as FontSize)
+    window.addEventListener('fontchange', sync)
+    return () => window.removeEventListener('fontchange', sync)
+  }, [])
   return [size, setSize]
 }
 

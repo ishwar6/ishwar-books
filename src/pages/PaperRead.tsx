@@ -1,34 +1,35 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKey, type PointerEvent as ReactPointer } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { loadPage, papers, type Paper } from '../lib/content'
-import { useTitle } from '../lib/hooks'
+import { useFontSize, useTheme, useTitle } from '../lib/hooks'
+import { FontSizeControl } from '../components/Layout'
 import { accentStyle } from '../components/PaperBits'
+import { Arrow, Chevron } from '../components/icons'
 import Prose from '../components/Prose'
+import PdfPage, { type Box, type ReaderMap, type Region } from '../components/reader/PdfPage'
+import { Glide } from '../components/reader/glide'
 import NotFound from './NotFound'
 import '../styles/reader.css'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 const BASE = import.meta.env.BASE_URL
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+const NARROW = '(max-width: 900px)'
 
-/** The map written by code/papers/<paper>/reader.py: page sizes in PDF points, and where each box of the articles is. */
-type Region = { page: number; clip: number[]; hl: number[][] }
-type Box = { n: number; id: string; part: string; regions: Region[] }
-type ReaderMap = { pdf: string; pages: [number, number][]; boxes: Box[] }
 type Side = 'paper' | 'notes'
-
-const LINE = 0.28          // the "reading line": this fraction of a pane's height, from its top
-const pct = (v: number, of: number) => `${(100 * v) / of}%`
-/** One box in scroll coordinates: its span in the notes, and its passages in the paper (x: centre, 0..1 of the page).
+type Passage = { top: number; bot: number; left: number; x: number; order: number }
+/** One box in scroll coordinates: its span in the notes, and its passages in the paper (x: centre, 0..1 of the page;
+ *  order: place in reading order, the left column of a page before the right one).
  *  part: the index of its part. aside: the box quotes a passage out of the paper's order (a footnote, an appendix,
- *  a figure already shown), so the panes do not follow it; its number tag still shows it. */
-type Spot = { n: number; top: number; bot: number; part: number; aside: boolean; regs: { top: number; bot: number; x: number }[] }
+ *  a figure already shown), so scrolling does not send the paper there; the box shows its own picture of the passage. */
+type Spot = { n: number; el: HTMLElement; top: number; bot: number; part: number; aside: boolean; regs: Passage[] }
 
 /** The boxes of one part that follow the paper's order: the longest run whose passages go down the paper.
  *  The others are asides. Returns the box numbers on the run. */
 function inOrder(list: Spot[]) {
-  const pos = list.map((s) => s.regs[0]?.top ?? -1)
+  const pos = list.map((s) => s.regs[0]?.order ?? -1)
   const len = pos.map(() => 1), prev = pos.map(() => -1)
   for (let i = 0; i < pos.length; i++) {
     if (pos[i] < 0) continue
@@ -40,65 +41,37 @@ function inOrder(list: Spot[]) {
   return keep
 }
 
-/** One page of the PDF: a box of the right shape at once, the drawing when it comes near the screen. */
-function PdfPage({ doc, index, size, boxes, active, onPick }: {
-  doc: pdfjs.PDFDocumentProxy | null; index: number; size: [number, number]; boxes: { box: Box; r: Region }[]
-  active: number; onPick: (n: number) => void
-}) {
-  const wrap = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [near, setNear] = useState(false)
-  const [width, setWidth] = useState(0)
+/** Where the eye reads: a line at this fraction of the pane. Near both ends it moves to the edge, so that the first
+ *  and the last passage are reached too. */
+function readingLine(el: HTMLElement, at: number) {
+  const h = el.clientHeight, before = el.scrollTop, after = el.scrollHeight - h - el.scrollTop
+  return before + Math.min(before, h * at) + Math.max(0, h * (1 - at) - after)
+}
 
-  useEffect(() => {
-    const el = wrap.current!
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '150% 0px' })
-    io.observe(el)
-    const ro = new ResizeObserver(() => setWidth(Math.round(el.clientWidth)))
-    ro.observe(el)
-    return () => { io.disconnect(); ro.disconnect() }
-  }, [])
+const store = {
+  get<T extends object>(key: string, fallback: T): T { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) ?? '{}') } } catch { return fallback } },
+  set(key: string, value: object) { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage unavailable */ } },
+}
+const VIEW = { split: 0.47, stack: 0.38, zoom: 1, dark: false, brief: false }
+const clampZoom = (z: number) => Math.min(3, Math.max(0.6, Math.round(z * 100) / 100))
 
-  useEffect(() => {
-    if (!doc || !near || !width) return
-    let task: pdfjs.RenderTask | null = null
-    let live = true
-    doc.getPage(index + 1).then((page) => {
-      if (!live) return
-      const scale = (width / size[0]) * Math.min(window.devicePixelRatio || 1, 2.5)
-      const vp = page.getViewport({ scale })
-      const c = canvas.current!
-      c.width = Math.floor(vp.width)
-      c.height = Math.floor(vp.height)
-      task = page.render({ canvas: c, viewport: vp })
-      task.promise.catch(() => {})
-    })
-    return () => { live = false; task?.cancel() }
-  }, [doc, near, width, index, size])
-
-  const [w, h] = size
+function Zoom({ zoom, set }: { zoom: number; set: (z: number) => void }) {
   return (
-    <div ref={wrap} className="pr-page" style={{ aspectRatio: `${w} / ${h}` }} data-page={index}>
-      <canvas ref={canvas} aria-label={`Page ${index + 1} of the paper`} />
-      {boxes.map(({ box, r }, k) => (
-        <button
-          key={`${box.n}-${k}`}
-          type="button"
-          className={`pr-region${box.n === active ? ' on' : ''}`}
-          style={{ left: pct(r.clip[0], w), top: pct(r.clip[1], h), width: pct(r.clip[2] - r.clip[0], w), height: pct(r.clip[3] - r.clip[1], h) }}
-          onClick={() => onPick(box.n)}
-          aria-label={`Explanation ${box.n}`}
-          data-n={box.n}
-        >
-          {box.n === active && r.hl.map((q, i) => (
-            <span key={i} className="pr-hl" style={{
-              left: pct(q[0] - r.clip[0], r.clip[2] - r.clip[0]), top: pct(q[1] - r.clip[1], r.clip[3] - r.clip[1]),
-              width: pct(q[2] - q[0], r.clip[2] - r.clip[0]), height: pct(q[3] - q[1], r.clip[3] - r.clip[1]),
-            }} />
-          ))}
-        </button>
-      ))}
-      <span className="pr-pno">{index + 1}</span>
+    <span className="pr-zoom" role="group" aria-label="Paper size">
+      <button type="button" onClick={() => set(zoom - 0.1)} disabled={zoom <= 0.6} aria-label="Smaller paper">−</button>
+      <button type="button" onClick={() => set(1)} aria-label="Fit the paper to its pane">{Math.round(zoom * 100)}%</button>
+      <button type="button" onClick={() => set(zoom + 0.1)} disabled={zoom >= 3} aria-label="Larger paper">+</button>
+    </span>
+  )
+}
+
+function Choice({ label, options, value, set }: { label: string; options: [string, string]; value: boolean; set: (on: boolean) => void }) {
+  return (
+    <div className="pr-row">
+      <span>{label}</span>
+      <span className="pr-choice" role="group" aria-label={label}>
+        {options.map((o, i) => <button key={o} type="button" aria-pressed={value === !!i} onClick={() => set(!!i)}>{o}</button>)}
+      </span>
     </div>
   )
 }
@@ -109,44 +82,77 @@ function Reader({ paper }: { paper: Paper }) {
   const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null)
   const [html, setHtml] = useState<(string | null)[]>([])
   const [failed, setFailed] = useState(false)
-  const [active, setActive] = useState(0)
-  const [zoom, setZoom] = useState(1)
-  const [split, setSplit] = useState(0.5)
-  const [top, setTop] = useState(64)
-  const [later, setLater] = useState(0)     // the page at the reading line, when no part explains it yet
+  const [active, setActiveState] = useState(0)
+  const [view, setView] = useState(() => store.get('reader', VIEW))
+  const [panel, setPanel] = useState(false)
+  const [resumed, setResumed] = useState(false)
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  const [paneWidth, setPaneWidth] = useState(0)
+  const [theme, nextTheme] = useTheme()
+  const [size, setSize] = useFontSize()
   const paperPane = useRef<HTMLDivElement>(null)
   const notesPane = useRef<HTMLDivElement>(null)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const driver = useRef<Side>('paper')
-    const spots = useRef<Spot[]>([])
-  const pointerX = useRef(0.25)
-  const moved = useRef(false)    // nothing follows until the reader moves a pane
-  const activeRef = useRef(0)
-  activeRef.current = active
-  const [asides, setAsides] = useState('')
+  const panelBox = useRef<HTMLDivElement>(null)
   const parts = useMemo(() => paper.parts.filter((p) => p.partNumber), [paper])
+  const saveKey = `read:${paper.slug}`
 
-  // the reader fills the window under the site header; the page itself does not scroll
+  /** What moves the panes, kept outside React: it changes on every frame. */
+  const live = useRef({
+    spots: [] as Spot[],
+    lead: null as Side | null,       // the pane under the reader's hand; the other one follows
+    pin: 0,                          // the box that both panes must show until the reader moves one (a link, a resume, Next)
+    title: '',                       // the same for the start of a part, whose title stays at the top of the notes
+    active: 0,
+    pointerX: 0.25,                  // two columns: the reader looks at the column under the pointer
+    from: 0,                         // the box at the reading line when the paper was taken: it does not count as a move
+    wait: 0, url: 0,                 // timers: the notes follow a paper scroll, and the address follows the passage
+    aimP: null as { n: number; share: number } | null,       // where each pane is going, to aim again when the sizes change on the way
+    aimN: null as { n: number } | { part: string } | null,
+    paper: null as Glide | null, notes: null as Glide | null,
+    anchorP: null as { page: number; at: number; left: number } | null,
+    anchorN: null as { el: Element; at: number } | null,
+    started: false,
+  }).current
+
+  /** The passage being read. The browser remembers it at once; the address follows when the reading rests.
+   *  part: the start of this part was opened, so the address keeps ?part= until the reader moves on. */
+  const setActive = useCallback((n: number, part = '') => {
+    live.active = n
+    setActiveState(n)
+    store.set(saveKey, { n })
+    clearTimeout(live.url)
+    live.url = window.setTimeout(() => {
+      const url = new URL(location.href)
+      url.searchParams.delete(part ? 'at' : 'part')
+      url.searchParams.set(part ? 'part' : 'at', part || String(n))
+      history.replaceState(history.state, '', url)
+    }, 400)
+  }, [live, saveKey])
+  const update = (part: Partial<typeof VIEW>) => setView((v) => ({ ...v, ...part }))
+  useEffect(() => store.set('reader', view), [view])
+
+  // the reader fills the window; the page itself does not scroll
   useLayoutEffect(() => {
-    const header = document.querySelector<HTMLElement>('.site-header')
-    const measure = () => setTop(header ? header.getBoundingClientRect().height : 64)
-    measure()
-    window.addEventListener('resize', measure)
     document.documentElement.classList.add('pr-lock')
-    return () => { window.removeEventListener('resize', measure); document.documentElement.classList.remove('pr-lock') }
-  }, [])
+    live.paper = new Glide(paperPane.current!)
+    live.notes = new Glide(notesPane.current!)
+    const mq = window.matchMedia(NARROW), onNarrow = () => setNarrow(mq.matches)
+    mq.addEventListener('change', onNarrow)
+    notesPane.current!.focus({ preventScroll: true })      // the arrow keys and Space scroll at once
+    return () => { document.documentElement.classList.remove('pr-lock'); mq.removeEventListener('change', onNarrow); live.paper?.stop(); live.notes?.stop(); clearTimeout(live.wait); clearTimeout(live.url) }
+  }, [live])
 
   useEffect(() => {
-    let live = true
-    fetch(`${BASE}${paper.reader}`).then((r) => r.json() as Promise<ReaderMap>).then((m) => {
-      if (!live) return
-      setMap(m)
-      const task = pdfjs.getDocument({ url: `${BASE}${m.pdf.replace(/^\//, '')}` })
-      task.promise.then((d) => live && setDoc(d)).catch(() => live && setFailed(true))
-    }).catch(() => live && setFailed(true))
-    Promise.all(parts.map((p) => loadPage(p.route).then((r) => r.html).catch(() => null))).then((h) => live && setHtml(h))
-    return () => { live = false }
+    let on = true
+    const mapUrl = `${BASE}${paper.reader}`
+    const task = pdfjs.getDocument({ url: mapUrl.replace(/\.json$/, '.pdf'), verbosity: pdfjs.VerbosityLevel.ERRORS })       // the map and the paper have the same name
+    task.promise.then((d) => on && setDoc(d)).catch(() => on && setFailed(true))
+    fetch(mapUrl).then((r) => r.json() as Promise<ReaderMap>).then((m) => on && setMap(m)).catch(() => on && setFailed(true))
+    Promise.all(parts.map((p) => loadPage(p.route).then((r) => r.html).catch(() => null))).then((h) => on && setHtml(h))
+    return () => { on = false; task.destroy() }
   }, [paper, parts])
+
+  const retry = (i: number) => { loadPage(parts[i].route).then((r) => setHtml((h) => h.map((x, k) => (k === i ? r.html : x)))).catch(() => { /* the button stays */ }) }
 
   const byN = useMemo(() => new Map((map?.boxes ?? []).map((b) => [b.n, b])), [map])
   const onPage = useMemo(() => {
@@ -154,106 +160,159 @@ function Reader({ paper }: { paper: Paper }) {
     for (const box of map?.boxes ?? []) for (const r of box.regions) out[r.page]?.push({ box, r })
     return out
   }, [map])
-  const onPageRef = useRef(onPage)
-  onPageRef.current = onPage
+  const cut = useMemo<[number, number]>(() => map?.view ?? [0, map?.pages[0]?.[0] ?? 612], [map])
+
+  // 100% shows the printed width of the page. On a phone it shows one text column, and the pane moves between the columns.
+  const printed = cut[1] - cut[0]
+  const fit = narrow && map?.col && paneWidth ? Math.max(1, Math.min(printed / map.col, (1.6 * printed) / paneWidth)) : 1
+  const width = view.zoom * fit
 
   /** Where each box is in both panes, in scroll coordinates. */
   const measure = useCallback(() => {
     const P = paperPane.current, N = notesPane.current
     if (!P || !N || !map) return
-    const pTop = P.getBoundingClientRect().top - P.scrollTop
-    const nTop = N.getBoundingClientRect().top - N.scrollTop
+    const pr = P.getBoundingClientRect(), nr = N.getBoundingClientRect()
+    const pages = [...P.querySelectorAll<HTMLElement>('[data-page]')].map((el) => el.getBoundingClientRect())
     const list: Spot[] = []
     for (const el of N.querySelectorAll<HTMLElement>('[data-box]')) {
       const box = byN.get(Number(el.dataset.box))
       if (!box) continue
-      // follow only the passages next to the first one; a footnote or appendix far away would make the paper jump
-      const regs = box.regions.filter((r) => Math.abs(r.page - box.regions[0].page) <= 1).flatMap((r) => {
-        const page = P.querySelector<HTMLElement>(`[data-page="${r.page}"]`)
-        if (!page) return []
-        const pr = page.getBoundingClientRect(), [w, h] = map.pages[r.page]
-        return [{ top: pr.top + (r.clip[1] / h) * pr.height - pTop, bot: pr.top + (r.clip[3] / h) * pr.height - pTop, x: (r.clip[0] + r.clip[2]) / 2 / w }]
+      // only the passages next to the first one; a footnote or appendix far away would make the paper jump
+      const regs = box.regions.filter((r) => Math.abs(r.page - box.regions[0].page) <= 1 && pages[r.page]).map((r) => {
+        const page = pages[r.page], [w, h] = map.pages[r.page]
+        const y = (v: number) => page.top - pr.top + P.scrollTop + (v / h) * page.height
+        const ink = Math.min(r.clip[2], ...r.hl.map((q) => q[0]).filter((x) => x >= r.clip[0] - 2))      // some marks lie in the other column
+        const unit = page.width / (cut[1] - cut[0]), spare = P.clientWidth - (r.clip[2] - r.clip[0]) * unit       // the whole passage fits: show its left edge
+        const from = spare >= 0 || ink >= r.clip[2] ? r.clip[0] : ink
+        const right = r.clip[2] - r.clip[0] < 0.55 * w && r.clip[0] > 0.45 * w
+        return { top: y(r.clip[1]), bot: y(r.clip[3]), order: 2 * r.page + (right ? 1 : 0) + r.clip[1] / h, x: (r.clip[0] + r.clip[2]) / 2 / w, left: page.left - pr.left + P.scrollLeft + (from - cut[0]) * unit - (spare >= 0 ? Math.min(14, spare / 2) : 14) }
       })
       const er = el.getBoundingClientRect()
-      const part = parts.findIndex((p) => p.slug === box.part)
-      list.push({ n: box.n, top: er.top - nTop, bot: er.bottom - nTop, part, aside: false, regs })
+      list.push({ n: box.n, el, top: er.top - nr.top + N.scrollTop, bot: er.bottom - nr.top + N.scrollTop, part: parts.findIndex((p) => p.slug === box.part), aside: false, regs })
     }
     for (let p = 0; p < parts.length; p++) {
-      const mine = list.filter((s) => s.part === p)
-      const keep = inOrder(mine)
-      for (const s of mine) s.aside = s.regs.length > 0 && !keep.has(s.n)
+      const mine = list.filter((s) => s.part === p), keep = inOrder(mine)
+      for (const s of mine) { s.aside = s.regs.length > 0 && !keep.has(s.n); s.el.classList.toggle('pr-aside', s.aside) }
     }
-    spots.current = list
-    setAsides(list.filter((s) => s.aside).map((s) => s.n).join(','))
-  }, [map, byN, parts])
+    live.spots = list
+  }, [map, byN, parts, cut, live])
 
-  /** Move a pane: small steps at once (it follows the hand), large jumps smoothly. */
-  const put = (el: HTMLElement, top: number) => {
-    const d = Math.abs(el.scrollTop - top)
-    if (d < 2) return
-    el.scrollTo({ top, behavior: d > 0.6 * el.clientHeight ? 'smooth' : 'instant' })
-  }
+  /** Bring a passage into the middle of the paper pane. A passage that is already easy to see does not move. */
+  const showPassage = useCallback((s: Spot, share = 0, instant = false) => {
+    const P = paperPane.current, r = s.regs[Math.min(s.regs.length - 1, Math.floor(share * s.regs.length))]
+    if (!P || !r) return
+    live.aimP = { n: s.n, share }
+    const H = P.clientHeight, tall = r.bot - r.top, at = live.paper!.top
+    const seen = r.top >= at + 0.08 * H && r.bot <= at + 0.7 * H
+    const top = seen ? at : tall < 0.8 * H ? r.top - Math.max(20, (H - tall) * 0.3) : r.top - 20
+    const room = P.scrollWidth - P.clientWidth
+    live.paper!.to(top, room > 4 ? (r.left < 0.2 * P.clientWidth && room < 0.2 * P.clientWidth ? 0 : r.left) : 0, instant)
+  }, [live])
 
-  /** The pane that the reader moves leads; the other pane shows the same place. While the reading line goes
-   *  through a highlighted passage of the paper, its explanation goes by at the same pace (and the reverse).
-   *  Between passages the other pane stays still, so the reader can look at it. */
+  const showNotes = useCallback((s: Spot, instant = false) => {
+    const N = notesPane.current
+    if (!N) return
+    live.aimN = { n: s.n }
+    live.notes!.to(s.top - Math.max(14, 0.18 * N.clientHeight - (s.bot - s.top) / 2), 0, instant)
+  }, [live])
+
+  /** The start of a part in the notes. */
+  const showTitle = useCallback((slug: string, instant = false) => {
+    const N = notesPane.current, sec = N?.querySelector<HTMLElement>(`[data-part="${slug}"]`)
+    if (!N || !sec) return
+    live.aimN = { part: slug }
+    live.notes!.to(sec.getBoundingClientRect().top - N.getBoundingClientRect().top + N.scrollTop, 0, instant)
+  }, [live])
+
+  /** The passage at the reading line of the paper. */
+  const atLine = useCallback((): Spot | undefined => {
+    const P = paperPane.current
+    if (!P) return
+    const line = readingLine(P, 0.35), v0 = P.scrollTop, v1 = v0 + P.clientHeight
+    const cur = live.spots.find((s) => s.n === live.active)?.part ?? -1
+    // Two parts may explain the same page. Stay with the part being read while it has a passage at the line or on both
+    // sides of it; past its last passage on screen, the part of the next lines takes over.
+    const mine = live.spots.flatMap((s) => (s.part === cur && !s.aside ? s.regs : [])).filter((r) => r.bot >= v0 && r.top <= v1)
+    const below = mine.some((r) => r.bot >= line), above = mine.some((r) => r.top <= line)
+    const ok = (s: Spot) => !mine.length || s.part === cur || (!below && s.part > cur) || (!above && s.part < cur)
+    const hits = live.spots.flatMap((s) => (s.aside || !ok(s) ? [] : s.regs.map((r) => ({ s, r })))).filter(({ r }) => r.top <= line && line <= r.bot)
+    // two columns can both cross the line: take the one under the pointer, else the part nearest the one being read
+    const far = (s: Spot) => (cur < 0 ? s.part : s.part >= cur ? 2 * (s.part - cur) : 2 * (cur - s.part) + 1)
+    hits.sort((a, b) => Math.abs(a.r.x - live.pointerX) - Math.abs(b.r.x - live.pointerX) || far(a.s) - far(b.s) || a.s.n - b.s.n)
+    return hits[0]?.s
+  }, [live])
+
+  /** The pane that the reader moves leads. The other one stays still while the reader is inside one passage, and glides
+   *  once to the next: an explanation is many times longer than its passage, so an equal pace would race past. */
   const follow = useCallback((from: Side) => {
     const P = paperPane.current, N = notesPane.current
     if (!P || !N) return
     if (from === 'paper') {
-      const line = P.scrollTop + LINE * P.clientHeight
-      let hits = spots.current.flatMap((s) => (s.aside ? [] : s.regs.map((r, k) => ({ s, r, k })))).filter(({ r }) => r.top <= line && line <= r.bot)
-      // stay with the part being read while it still has a passage on screen; the paper's later pages bring the next part
-      const cur = spots.current.find((s) => s.n === activeRef.current)?.part ?? -1
-      const view0 = P.scrollTop, view1 = P.scrollTop + P.clientHeight
-      const curOnScreen = cur >= 0 && spots.current.some((s) => s.part === cur && !s.aside && s.regs.some((r) => r.bot >= view0 && r.top <= view1))
-      if (curOnScreen) {
-        hits = hits.filter((h) => h.s.part === cur)
-        if (!hits.length) { setLater(0); return }
-      }
-      if (!hits.length) {
-        // a page that no part explains yet: say so, and leave the notes where they are
-        const lineY = P.getBoundingClientRect().top + LINE * P.clientHeight
-        const page = [...P.querySelectorAll<HTMLElement>('[data-page]')].find((el) => el.getBoundingClientRect().bottom >= lineY)
-        const i = Number(page?.dataset.page ?? -1)
-        setLater(i >= 0 && !spots.current.some((s) => s.regs.length) ? 0 : i >= 0 && !(onPageRef.current[i]?.length) ? i + 1 : 0)
-        return
-      }
-      setLater(0)
-      // two columns can both cross the line: take the one under the pointer, else the first in reading order
-      // then the part nearest the one being read (the next one first)
-      const far = (s: Spot) => (cur < 0 ? s.part : s.part >= cur ? 2 * (s.part - cur) : 2 * (cur - s.part) + 1)
-      hits.sort((a, b) => Math.abs(a.r.x - pointerX.current) - Math.abs(b.r.x - pointerX.current) || far(a.s) - far(b.s) || a.s.n - b.s.n)
-      const { s, r, k } = hits[0]
-      const share = 1 / s.regs.length
-      const f = (k + (line - r.top) / Math.max(1, r.bot - r.top)) * share
-      put(N, s.top + f * (s.bot - s.top) - LINE * N.clientHeight)
+      const s = atLine()
+      if (!s || s.n === live.from) return
+      live.from = 0
+      if (s.n === live.active) return
       setActive(s.n)
+      clearTimeout(live.wait)       // a fast scroll passes many passages: the notes move when it slows down
+      live.wait = window.setTimeout(() => { const now = live.spots.find((x) => x.n === s.n); if (now && live.lead === 'paper') showNotes(now) }, 130)
     } else {
-      const line = N.scrollTop + LINE * N.clientHeight
-      let last = 0
-      let lastPart = -1
-      for (const s of spots.current) {
-        if (s.top > line) break
-        last = s.n
-        lastPart = s.part
-        // an aside quotes another place in the paper: the paper stays, the number tag can show it
-        if (line > s.bot || !s.regs.length || s.aside) continue
-        const f = ((line - s.top) / Math.max(1, s.bot - s.top)) * s.regs.length
-        const k = Math.min(s.regs.length - 1, Math.floor(f)), r = s.regs[k]
-        put(P, r.top + (f - k) * (r.bot - r.top) - LINE * P.clientHeight)
-      }
-      // at the start of a part, before its first box: name that part's first box, not the last box of the part before
-      const nTop = N.getBoundingClientRect().top - N.scrollTop
+      const line = readingLine(N, 0.18)
+      let cur: Spot | undefined
+      for (const s of live.spots) { if (s.top > line) break; cur = s }
+      // at the start of a part, before its first box: that part's first box, not the last box of the part before
+      const y = N.getBoundingClientRect().top - N.scrollTop
       let partAt = -1
-      N.querySelectorAll<HTMLElement>('[data-part]').forEach((sec, i) => { if (sec.getBoundingClientRect().top - nTop <= line) partAt = i })
-      if (partAt >= 0 && partAt !== lastPart) last = spots.current.find((s) => s.part === partAt)?.n ?? last
-      setActive(last)
-      setLater(0)
+      N.querySelectorAll<HTMLElement>('[data-part]').forEach((sec, i) => { if (sec.getBoundingClientRect().top - y <= line) partAt = i })
+      if (partAt >= 0 && partAt !== cur?.part) cur = live.spots.find((s) => s.part === partAt) ?? cur
+      if (!cur) return
+      if (!cur.aside && cur.regs.length) showPassage(cur, Math.min(0.999, Math.max(0, (line - cur.top) / Math.max(1, cur.bot - cur.top))))
+      if (cur.n !== live.active) setActive(cur.n)
     }
-  }, [])
+  }, [live, atLine, setActive, showNotes, showPassage])
 
-  // the notes: mark each box of this paper with its number, and hide its screenshot (the paper is on the left)
+  /** Remember what is at the reading line, so that a new width, text size or loaded picture does not lose the place. */
+  const remember = useCallback(() => {
+    const P = paperPane.current, N = notesPane.current
+    if (!P || !N) return
+    const pr = P.getBoundingClientRect(), nr = N.getBoundingClientRect(), py = pr.top + 0.35 * pr.height, ny = nr.top + 0.18 * nr.height
+    for (const el of P.querySelectorAll<HTMLElement>('[data-page]')) {
+      const r = el.getBoundingClientRect()
+      if (r.bottom >= py) { live.anchorP = { page: Number(el.dataset.page), at: (py - r.top) / r.height, left: (P.clientWidth / 2 - (r.left - pr.left)) / r.width }; break }
+    }
+    const el = document.elementsFromPoint(nr.left + nr.width / 2, ny).find((e) => N.contains(e) && e !== N && !e.matches('.pr-notes-in, .pr-part, .prose'))
+    if (el) { const r = el.getBoundingClientRect(); live.anchorN = { el, at: (ny - r.top) / Math.max(1, r.height) } }
+  }, [live])
+
+  const settle = useCallback(() => {
+    const P = paperPane.current, N = notesPane.current
+    if (!P || !N) return
+    measure()
+    const pinned = live.pin ? live.spots.find((s) => s.n === live.pin) : undefined
+    if (pinned) {        // still on its way, or just arrived: aim again at the measured place
+      showPassage(pinned, 0, !live.paper!.moving)
+      showNotes(pinned, !live.notes!.moving)
+      return
+    }
+    const { anchorP: a, anchorN: b, aimP, aimN } = live
+    if (live.title) {
+      const s = live.spots.find((x) => x.n === aimP?.n)
+      if (s) showPassage(s, 0, !live.paper!.moving)
+      showTitle(live.title, !live.notes!.moving)
+      return
+    }
+    if (live.paper!.moving && aimP) { const to = live.spots.find((s) => s.n === aimP.n); if (to) showPassage(to, aimP.share) }
+    if (live.notes!.moving && aimN) { if ('part' in aimN) showTitle(aimN.part); else { const to = live.spots.find((s) => s.n === aimN.n); if (to) showNotes(to) } }
+    if (a && !live.paper!.moving) {
+      const r = P.querySelector(`[data-page="${a.page}"]`)?.getBoundingClientRect(), pr = P.getBoundingClientRect()
+      if (r) P.scrollTo({ top: P.scrollTop + r.top + a.at * r.height - pr.top - 0.35 * pr.height, left: P.scrollLeft + (r.left - pr.left) + a.left * r.width - P.clientWidth / 2, behavior: 'instant' })
+    }
+    if (b?.el.isConnected && !live.notes!.moving && live.started) {
+      const r = b.el.getBoundingClientRect(), nr = N.getBoundingClientRect()
+      if (r.height) N.scrollTop += r.top + b.at * r.height - nr.top - 0.18 * nr.height
+    }
+  }, [live, measure, showNotes, showPassage, showTitle])
+
+  // the notes: give each box of this paper its number, and mark what the short notes leave out
   useEffect(() => {
     const N = notesPane.current
     if (!N || !map || !html.length) return
@@ -270,139 +329,220 @@ function Reader({ paper }: { paper: Paper }) {
         tag.type = 'button'
         tag.className = 'pr-tag'
         tag.dataset.go = String(box.n)
-        tag.innerHTML = `<b>${box.n}</b><span>page ${box.regions[0].page + 1}</span>`
-        tag.title = 'Show this place in the paper'
+        tag.innerHTML = `<b>${box.n}</b><span>Page ${box.regions[0].page + 1}</span>`
+        tag.title = 'Show this passage in the paper'
         aside.querySelector('.pp-head')?.prepend(tag)
+        for (const pill of aside.querySelectorAll('.pp-pill')) if (/^page \d+$/i.test(pill.textContent ?? '')) pill.remove()     // the tag says it
+      }
+      // short notes: the boxes, the summary sketches, and the headings that have one of these under them
+      let used = false
+      for (const el of [...(sec.querySelector('.prose')?.children ?? [])].reverse()) {
+        const box = el.matches('.pr-box') || !!el.querySelector('.pr-box'), head = /^H[1-6]$/.test(el.tagName)
+        const keep = box || el.matches('.sketch')
+        el.classList.toggle('pr-extra', !(keep || (head && used)))
+        if (keep) used = true
+        else if (head) used = false
       }
     }
-    measure()
-  }, [map, html, measure])
+    settle()
+  }, [map, html, settle])
 
-  // keep the curve right when pages, pictures or maths change size
+  // pictures, maths, a new width or text size change the heights: keep the place, before the change is painted
   useEffect(() => {
     const P = paperPane.current, N = notesPane.current
     if (!P || !N) return
-    let t = 0
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { measure(); if (moved.current) follow(driver.current) }) })
-    ro.observe(P.firstElementChild!)
-    ro.observe(N.firstElementChild!)
-    return () => { ro.disconnect(); cancelAnimationFrame(t) }
-  }, [measure, follow, map])
+    const ro = new ResizeObserver(() => { setPaneWidth(P.clientWidth); settle() })
+    for (const el of [P, N, P.firstElementChild!, N.firstElementChild!]) ro.observe(el)
+    return () => ro.disconnect()
+  }, [settle])
 
-  const onScroll = (side: Side) => () => { if (driver.current === side) follow(side) }
-  const lead = (side: Side) => () => { driver.current = side; moved.current = true }
-
-  /** Show box n: the pane that was not clicked scrolls to it. */
-  const go = useCallback((n: number, pane: Side) => {
-    const s = spots.current.find((x) => x.n === n)
-    const el = pane === 'paper' ? paperPane.current : notesPane.current
-    if (!s || !el) return
-    driver.current = pane === 'paper' ? 'notes' : 'paper'      // the clicked pane leads, so the move does not echo back
-    const top = pane === 'paper' ? (s.regs[0]?.top ?? 0) - 24 : s.top - 12
-    el.scrollTo({ top: top - (pane === 'paper' ? LINE * el.clientHeight - 24 : LINE * el.clientHeight - 12), behavior: 'smooth' })
+  /** Show box n in both panes, or only in the one that was not clicked. */
+  const go = useCallback((n: number, only?: Side, instant = false) => {
+    const s = live.spots.find((x) => x.n === n)
+    if (!s) return
+    clearTimeout(live.wait)
+    live.lead = null                 // both panes move by themselves now, so nothing may echo
+    live.started = true
+    live.pin = only ? 0 : n
+    live.title = ''
     setActive(n)
-  }, [])
+    setResumed(false)
+    if (only !== 'notes') showPassage(s, 0, instant)
+    if (only !== 'paper') showNotes(s, instant)
+  }, [live, setActive, showNotes, showPassage])
+  /** A click on a passage. If more than one part explains it: the part being read, else the nearest. */
+  const pick = useCallback((ns: number[]) => {
+    const part = (n: number) => live.spots.find((s) => s.n === n)?.part ?? 0, cur = part(live.active)
+    if (ns.includes(live.active)) return go(live.active, 'notes')
+    go([...ns].sort((a, b) => Math.abs(part(a) - cur) - Math.abs(part(b) - cur))[0], 'notes')
+  }, [go, live])
+  const total = map?.boxes.length ?? 0
+  const step = useCallback((d: number) => { 
+    const ns = live.spots.map((s) => s.n).filter((n) => (n - live.active) * d > 0)       // a part that did not load has no passages here
+    if (ns.length) go(d > 0 ? Math.min(...ns) : Math.max(...ns))
+  }, [go, live])
 
-  // a click on a number tag in the notes shows that place in the paper
-  useEffect(() => {
-    const N = notesPane.current
-    if (!N) return
-    const onClick = (e: MouseEvent) => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')
-      if (t) go(Number(t.dataset.go), 'paper')
-    }
-    N.addEventListener('click', onClick)
-    return () => N.removeEventListener('click', onClick)
-  }, [go])
+  /** Open the notes at the start of a part, and the paper at the first passage that the part explains. */
+  const showPart = useCallback((slug: string, instant = false) => {
+    const mine = live.spots.filter((x) => parts[x.part]?.slug === slug), s = mine.find((x) => !x.aside && x.regs.length) ?? mine[0]
+    clearTimeout(live.wait)
+    live.lead = null
+    live.pin = 0
+    live.title = slug
+    live.started = true
+    setResumed(false)
+    if (s) { setActive(s.n, slug); showPassage(s, 0, instant) }
+    showTitle(slug, instant)
+  }, [live, parts, setActive, showPassage, showTitle])
 
-  /** Open the notes at a part, and the paper at the first passage that the part explains. */
-  const showPart = (slug: string, behavior: ScrollBehavior) => {
-    const N = notesPane.current, P = paperPane.current
-    const sec = N?.querySelector<HTMLElement>(`[data-part="${slug}"]`)
-    if (!N || !P || !sec) return
-    driver.current = 'notes'
-    N.scrollTo({ top: sec.offsetTop - 8, behavior })
-    const idx = parts.findIndex((p) => p.slug === slug)
-    const s = spots.current.find((x) => x.part === idx && !x.aside && x.regs.length) ?? spots.current.find((x) => x.part === idx)
-    if (s?.regs[0]) P.scrollTo({ top: s.regs[0].top - 40, behavior })
-    if (s) setActive(s.n)
-  }
-
-  // ?part=part-2-the-task opens the notes at that part
+  // open at ?at=24 (a passage), at ?part=part-2-the-task, or where the reader stopped the last time
   const opened = useRef(false)
   useEffect(() => {
-    const want = params.get('part')
-    if (opened.current || !want || !html.length || !spots.current.length) return
-    const sec = notesPane.current?.querySelector<HTMLElement>(`[data-part="${want}"]`)
-    if (!sec) return
+    if (opened.current || !html.length || !live.spots.length || !paneWidth) return
     opened.current = true
-    showPart(want, 'instant')
-  }, [params, html, map])
+    const at = Number(params.get('at')), part = params.get('part'), last = store.get(saveKey, { n: 0 }).n
+    if (byN.has(at)) go(at, undefined, true)
+    else if (part) showPart(part, true)
+    else if (last > 1 && byN.has(last)) { go(last, undefined, true); setResumed(true) }
+  }, [params, html, map, paneWidth, byN, go, showPart, saveKey, live])
 
-  // drag the bar between the panes
-  const drag = (e: React.PointerEvent) => {
-    const root = rootRef.current
-    if (!root) return
-    e.preventDefault()
-    const box = root.getBoundingClientRect()
-    const move = (ev: PointerEvent) => setSplit(Math.min(0.72, Math.max(0.28, (ev.clientX - box.left) / box.width)))
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
+  const lead = (side: Side) => () => {
+    live[side]?.stop()
+    live.pin = 0
+    live.title = ''
+    if (live.lead === side) return
+    clearTimeout(live.wait)
+    live.lead = side
+    live.started = true
+    live.from = side === 'paper' ? atLine()?.n ?? 0 : 0
+    remember()
+  }
+  const frames = useRef<Record<Side, number>>({ paper: 0, notes: 0 })
+  const onScroll = (side: Side) => () => {
+    if (frames.current[side]) return
+    frames.current[side] = requestAnimationFrame(() => {
+      frames.current[side] = 0
+      if (live.lead === side) follow(side)
+      if (!live.pin && !live.title) remember()
+    })
   }
 
-  const jump = (slug: string) => showPart(slug, 'smooth')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setPanel(false); return }
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, select, textarea, [role=dialog], [role=separator], .pp-lightbox')) return
+      const d = e.key === 'j' || e.key === 'ArrowRight' ? 1 : e.key === 'k' || e.key === 'ArrowLeft' ? -1 : 0
+      const P = paperPane.current
+      if (d && e.key.startsWith('Arrow') && P?.contains(e.target as Node) && P.scrollWidth > P.clientWidth + 4) { lead('paper')(); return }      // a zoomed page moves sideways
+      if (d) { e.preventDefault(); step(d) }
+    }
+    const onDown = (e: PointerEvent) => { if (!panelBox.current?.contains(e.target as Node)) setPanel(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [step, live])
+
+  const setZoom = useCallback((z: number) => setView((v) => ({ ...v, zoom: clampZoom(z) })), [])
+  useEffect(() => {
+    // a pinch on the trackpad arrives as a wheel with ctrl: it sizes the paper, not the whole page
+    const P = paperPane.current!
+    const onWheel = (e: WheelEvent) => { if (e.ctrlKey) { e.preventDefault(); live.pin = 0; live.title = ''; remember(); setView((v) => ({ ...v, zoom: clampZoom(v.zoom * Math.exp(-e.deltaY / 120)) })) } }
+    P.addEventListener('wheel', onWheel, { passive: false })
+    // a click on a number in the notes shows that passage in the paper
+    const N = notesPane.current!
+    const onClick = (e: MouseEvent) => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (t) go(Number(t.dataset.go), 'paper') }
+    N.addEventListener('click', onClick)
+    return () => { P.removeEventListener('wheel', onWheel); N.removeEventListener('click', onClick) }
+  }, [go, live, remember])
 
   useEffect(() => {
     const N = notesPane.current
     N?.querySelector('.pr-box.on')?.classList.remove('on')
     N?.querySelector(`[data-box="${active}"]`)?.classList.add('on')
-  }, [active])
+  }, [active, html, map])
 
-  const activeBox = byN.get(active)
+  // the bar between the panes: drag it, use the arrow keys, or double-click for the normal place
+  const key = narrow ? 'stack' : 'split'
+  const setSplit = (v: number) => update({ [key]: Math.min(0.72, Math.max(narrow ? 0.18 : 0.28, v)) })
+  const drag = (e: ReactPointer<HTMLDivElement>) => {
+    const root = e.currentTarget.parentElement!.getBoundingClientRect(), bar = e.currentTarget
+    bar.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent) => setSplit(narrow ? (ev.clientY - root.top) / root.height : (ev.clientX - root.left) / root.width)
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('lostpointercapture', up) }
+    bar.addEventListener('pointermove', move)
+    bar.addEventListener('lostpointercapture', up)
+  }
+  const nudge = (e: ReactKey) => {
+    const d = { ArrowLeft: -0.03, ArrowUp: -0.03, ArrowRight: 0.03, ArrowDown: 0.03 }[e.key]
+    if (d) { e.preventDefault(); e.stopPropagation(); setSplit(view[key] + d) }
+  }
+
+  const box = byN.get(active)
+  const partAt = box?.part ?? parts[0]?.slug
+  const pane = (side: Side) => ({ onScroll: onScroll(side), onWheel: lead(side), onTouchStart: lead(side), onPointerDown: lead(side), onKeyDown: (e: ReactKey) => { if (SCROLL_KEYS.has(e.key)) lead(side)() }, tabIndex: 0, role: 'region' })
   return (
-    <div ref={rootRef} className="pr-root paper-theme" style={{ ...accentStyle(paper), top, ['--split' as string]: `${split * 100}%` }}>
+    <div className={`pr-root paper-theme${view.dark ? ' dark-page' : ''}${view.brief ? ' brief' : ''}`} style={{ ...accentStyle(paper), '--split': `${view.split * 100}%`, '--stack': `${view.stack * 100}%` } as CSSProperties}>
+      <h1 className="sr-only">{paper.short}, read beside the paper</h1>
       <div className="pr-bar">
-        <Link to={`/${paper.route}`} className="pr-back">← {paper.short}, explained</Link>
-        <select className="pr-jump" aria-label="Go to a part" value="" onChange={(e) => jump(e.target.value)}>
-          <option value="" disabled>Go to a part</option>
+        <Link to={`/${paper.route}`} className="pr-back" aria-label={`Back to ${paper.short}`}><Chevron /><span>{paper.short}</span></Link>
+        <select className="pr-jump" aria-label="Part" value={partAt} onChange={(e) => showPart(e.target.value)}>
           {parts.map((p) => <option key={p.slug} value={p.slug}>{p.partLabel}: {p.title}</option>)}
         </select>
-        <span className="pr-where">{later ? <>Page {later}: a later part explains it</> : activeBox ? <>Box <b>{activeBox.n}</b> of {map?.boxes.length} · page {activeBox.regions[0].page + 1}{asides.split(',').includes(String(activeBox.n)) && <>: click its number to see it</>}</> : 'Scroll the paper or the notes'}</span>
-        <span className="pr-zoom" role="group" aria-label="Paper size">
-          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} aria-label="Smaller paper">−</button>
-          <button type="button" onClick={() => setZoom(1)} aria-label="Fit the paper to the pane">{Math.round(zoom * 100)}%</button>
-          <button type="button" onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)))} aria-label="Larger paper">+</button>
-        </span>
-        {map && <a className="pr-dl" href={`${BASE}${map.pdf.replace(/^\//, '')}`} target="_blank" rel="noreferrer">Annotated PDF</a>}
+        <div className="pr-step" role="group" aria-label="Passages">
+          <button type="button" onClick={() => step(-1)} disabled={active <= 1} aria-keyshortcuts="k ArrowLeft"><Chevron />Previous</button>
+          <span aria-live="polite">{active ? <><b>{active}</b> of {total}</> : total ? `${total} passages` : ''}</span>
+          <button type="button" onClick={() => step(1)} disabled={!total || active >= total} aria-keyshortcuts="j ArrowRight">Next<Chevron /></button>
+        </div>
+        <Zoom zoom={view.zoom} set={setZoom} />
+        <div className="pr-view" ref={panelBox}>
+          <button type="button" className="pr-view-btn" aria-expanded={panel} aria-controls="pr-panel" onClick={() => setPanel((o) => !o)}>View</button>
+          {panel && (
+            <div className="pr-panel" id="pr-panel">
+              <Choice label="Notes" options={['Full', 'Short']} value={view.brief} set={(brief) => { live.pin = live.active; live.title = ''; update({ brief }) }} />
+              <Choice label="Paper" options={['White', 'Dark']} value={view.dark} set={(dark) => update({ dark })} />
+              <div className="pr-row pr-only-narrow"><span>Paper size</span><Zoom zoom={view.zoom} set={setZoom} /></div>
+              <div className="pr-row"><span>Text size</span><FontSizeControl size={size} setSize={setSize} /></div>
+              <div className="pr-row"><span>Theme</span><button type="button" className="pr-theme" onClick={nextTheme}>{{ dark: 'Dark', dim: 'Dim', light: 'Light' }[theme]}</button></div>
+              <p className="pr-keys"><kbd>J</kbd> next passage, <kbd>K</kbd> previous</p>
+              {map && <a className="pr-dl" href={`${BASE}${map.pdf.replace(/^\//, '')}`} target="_blank" rel="noreferrer">Open the annotated PDF <Arrow /></a>}
+            </div>
+          )}
+        </div>
+        <div className="pr-progress" aria-hidden="true">
+          {parts.map((p) => {
+            const mine = map?.boxes.filter((b) => b.part === p.slug) ?? []
+            return <i key={p.slug} style={{ flexGrow: mine.length || 1 }}><u style={{ transform: `scaleX(${mine.length ? Math.min(1, Math.max(0, (active - mine[0].n + 1) / mine.length)) : 0})` }} /></i>
+          })}
+        </div>
       </div>
       <div className="pr-split">
-        <div ref={paperPane} className="pr-paper" onScroll={onScroll('paper')} onWheel={lead('paper')} onTouchStart={lead('paper')} onPointerDown={lead('paper')} onKeyDown={lead('paper')}
-          onPointerMove={(e) => { const r = e.currentTarget.querySelector('.pr-pages')!.getBoundingClientRect(); pointerX.current = (e.clientX - r.left) / r.width }}
-          tabIndex={0} aria-label="The paper">
-          <div className="pr-pages" style={{ width: `${zoom * 100}%` }}>
-            {failed && <div className="pr-msg">The paper could not be loaded. Try refreshing the page.</div>}
-            {map?.pages.map((size, i) => (
-              <PdfPage key={i} doc={doc} index={i} size={size} boxes={onPage[i]} active={active} onPick={(n) => go(n, 'notes')} />
-            ))}
+        <div ref={paperPane} className="pr-paper" {...pane('paper')} aria-label="The paper"
+          onPointerMove={(e) => { const r = e.currentTarget.querySelector('.pr-page')?.getBoundingClientRect(); if (r) live.pointerX = (cut[0] + ((e.clientX - r.left) / r.width) * printed) / (map?.pages[0][0] ?? 612) }}>
+          <div className="pr-pages" style={{ width: `${width * 100}%` }}>
+            {failed && <div className="pr-msg">The paper could not be loaded. Refresh the page to try again.</div>}
+            {map?.pages.map((s, i) => <PdfPage key={i} doc={doc} index={i} size={s} view={cut} boxes={onPage[i]} active={active} onPick={pick} />)}
           </div>
         </div>
-        <div className="pr-handle" onPointerDown={drag} role="separator" aria-orientation="vertical" aria-label="Drag to resize the panes" />
-        <div ref={notesPane} className="pr-notes" onScroll={onScroll('notes')} onWheel={lead('notes')} onTouchStart={lead('notes')} onPointerDown={lead('notes')} onKeyDown={lead('notes')}
-          tabIndex={0} aria-label="The explanation">
+        <div className="pr-handle" onPointerDown={drag} onKeyDown={nudge} onDoubleClick={() => update({ [key]: VIEW[key] })} tabIndex={0}
+          role="separator" aria-orientation={narrow ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(view[key] * 100)} aria-valuemin={narrow ? 18 : 28} aria-valuemax={72} aria-label="Size of the paper" />
+        <div ref={notesPane} className="pr-notes" {...pane('notes')} aria-label="The explanation">
           <div className="pr-notes-in">
             {parts.map((p, i) => (
               <section key={p.slug} data-part={p.slug} className="pr-part">
-                <div className="pr-part-head">
-                  <span className="pr-part-label">{p.partLabel}</span>
-                  <Link to={`/${p.route}`} className="pr-part-title">{p.title}</Link>
-                </div>
-                {html[i] ? <Prose html={html[i]!} /> : html.length ? <div className="pr-msg">This part could not be loaded.</div> : <div className="skeleton" />}
+                <h2 className="pr-part-title"><Link to={`/${p.route}`}>{p.partLabel}: {p.title}</Link></h2>
+                {html[i] ? <Prose html={html[i]!} /> : html.length ? <div className="pr-msg">This part could not be loaded. <button type="button" className="btn" onClick={() => retry(i)}>Try again</button></div> : <div className="skeleton" />}
               </section>
             ))}
           </div>
         </div>
       </div>
+      {resumed && (
+        <div className="pr-resumed" role="status">
+          You are back at passage {active}.
+          <button type="button" onClick={() => go(1)}>Start again</button>
+          <button type="button" onClick={() => setResumed(false)}>Stay here</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -412,5 +552,5 @@ export default function PaperRead() {
   const paper = papers.find((p) => p.slug === slug)
   useTitle(paper ? `${paper.short}, read beside the paper` : undefined, paper ? `Read the ${paper.short} paper with its explanation beside it.` : undefined)
   if (!paper?.reader) return <NotFound />
-  return <Reader paper={paper} />
+  return <Reader key={paper.slug} paper={paper} />
 }

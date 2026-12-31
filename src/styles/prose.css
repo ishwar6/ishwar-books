@@ -20,7 +20,7 @@
   letter-spacing: -0.015em;
   line-height: 1.25;
   position: relative;
-  scroll-margin-top: 88px;
+  scroll-margin-top: 0;
 }
 .prose h1 { font-size: 2.1em; color: var(--text-strong); margin: 2em 0 0.6em; }
 .prose h2 {
@@ -388,7 +388,7 @@
   background: color-mix(in srgb, var(--why) 9%, transparent); border: 1px solid color-mix(in srgb, var(--why) 28%, transparent);
 }
 .prose .pp-why .pp-label { color: var(--why); }
-.prose .pp-explain > * + * { margin-top: 14px; }
+.prose .pp-note.pp-explain > :not(.pp-label) + * { margin-top: 14px; }   /* .pp-note p sets 0: this has to be stronger */
 .prose .pp-explain ul, .prose .pp-explain ol { margin-bottom: 0; padding-left: 1.2em; }
 .prose .pp-explain li { margin: 8px 0; line-height: 1.75; }
 .prose .pp-explain li > p { margin: 0; }
@@ -424,3 +424,24 @@
 .prose .fig.photo img { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .prose .fig.photo.tall img { max-height: 560px; width: auto; }
 .prose .fig.photo .credit { display: block; margin-top: 0.3em; font-size: 0.9em; color: var(--faint); }
+
+/* Whiteboard sketches (code/papers/sketch.mjs): hand-drawn summary figures, readable on a phone without a scroll. */
+.prose .fig.sketch { max-width: 680px; margin-inline: auto; }
+.prose .fig.sketch svg { min-width: 0; width: 100%; height: auto; display: block; }
+@media (max-width: 640px) { .prose .fig.sketch { margin-inline: -14px; overflow: visible; } .prose .fig.sketch figcaption { padding-inline: 14px; } }
+.sketch {
+  --sk-0: var(--muted); --sk-1: #6ea8fe; --sk-2: #ff9f5a; --sk-3: #4fd1a1; --sk-4: #b79bff; --sk-bad: #ff7b7b;
+  --sk-fill: 0.13;
+}
+:root[data-theme='light'] .sketch { --sk-1: #1f63c4; --sk-2: #b8500f; --sk-3: #0c7a53; --sk-4: #6a45c9; --sk-bad: #c22f2f; --sk-fill: 0.09; }
+.sketch path[class^='sk-l'] { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sketch path.sk-thick { stroke-width: 2.8; }
+.sketch path.sk-hatch { stroke-width: 1; opacity: 0.3; }
+.sketch path.sk-dash { stroke-dasharray: 7 7; }
+.sk-l0 { stroke: var(--sk-0); } .sk-l1 { stroke: var(--sk-1); } .sk-l2 { stroke: var(--sk-2); } .sk-l3 { stroke: var(--sk-3); } .sk-l4 { stroke: var(--sk-4); } .sk-lbad { stroke: var(--sk-bad); }
+[class^='sk-f'] { fill-opacity: var(--sk-fill); }
+.sk-f0 { fill: var(--sk-0); fill-opacity: 0.05; } .sk-f1 { fill: var(--sk-1); } .sk-f2 { fill: var(--sk-2); } .sk-f3 { fill: var(--sk-3); } .sk-f4 { fill: var(--sk-4); } .sk-fbad { fill: var(--sk-bad); }
+/* Handwriting that is already on the reader's device; without one, the plain font of the site. */
+.prose .sketch .sk-t { fill: var(--text-strong); font-family: 'Chalkboard SE', 'Bradley Hand', 'Segoe Print', 'Ink Free', 'Comic Neue', 'Comic Sans MS', var(--font-sans, sans-serif); font-weight: 400; }
+.prose .sketch .sk-b { font-weight: 700; }
+.prose .sketch .sk-cq { fill: var(--muted); } .prose .sketch .sk-c1 { fill: var(--sk-1); } .prose .sketch .sk-c2 { fill: var(--sk-2); } .prose .sketch .sk-c3 { fill: var(--sk-3); } .prose .sketch .sk-c4 { fill: var(--sk-4); } .prose .sketch .sk-cbad { fill: var(--sk-bad); }

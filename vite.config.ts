@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [react()],
+  // prepared at start: found later, they would make the dev server drop copies that open pages still use
+  optimizeDeps: { include: ['pdfjs-dist', 'three'] },
   // mermaid's diagram engines are large but only load on pages that contain a diagram
   build: { chunkSizeWarningLimit: 1600 },
 })

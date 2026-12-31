@@ -77,6 +77,8 @@ The `▁` sign marks the start of a word. The tokenizer adds `</s>`, an "end of 
 >
 > Notice what is missing. There is no loop and no arrow from one word to the next word. Each yellow "Add & Norm" box has a second arrow that goes around the block below it. These two facts are the whole story of this part.
 
+{{FIG:sk2_map|In short: Figure 1 again, with plain names. Read each side from the bottom up.}}
+
 > [!PAPER] · §3
 > [![The sentence under Figure 1, with stacked self-attention and point-wise, fully connected layers and left and right halves of Figure 1 highlighted](/img/papers/transformer/p2-overall.png)](/img/papers/transformer/p2-overall.png)
 >
@@ -290,6 +292,8 @@ From `<pad>`, the model predicted `▁Die`. From `<pad> ▁Die`, it predicted `�
 >
 > "Two convolutions with kernel size 1" is the same idea in the words of image models. A convolution of size 1 looks at one position at a time. It is a second name for "the same small network at each position".
 
+{{FIG:sk2_ffn|In short: each word goes from 512 numbers to 2048 and back to 512, alone. In the wide middle, the ReLU sets negative numbers to 0.}}
+
 > [!DEFINITION] Linear transformation
 > A multiplication by a matrix of learned weights, plus a learned vector called the **bias**: $$xW + b$$. It turns a vector of one size into a vector of another size. Each number of the output is a weighted sum of all the numbers of the input.
 
@@ -486,6 +490,8 @@ The score of a token is the dot product of the decoder vector with that token's 
 > Attention compares every token with every token, but it does not know which token came first. To attention, a sentence is a bag of words. "Dog bites man" and "man bites dog" would look the same. A recurrent model knows the order because it reads word after word. A convolution knows it because it looks at neighbours. The Transformer has neither, so it must get the order from outside.
 >
 > The solution is a label of position. For each position (0, 1, 2 and so on), the model has a vector of 512 numbers. It adds this vector to the embedding of the token in that position. The token "cat" in position 1 then has a different input vector than "cat" in position 7.
+
+{{FIG:sk2_input|In short: the word vector says what, the position vector says where. The model adds the two.}}
 
 Our script tests the bag-of-words claim. It takes encoder layer 1 and swaps the first and fourth tokens ("The" and "on"). Without positions, the layer gives exactly the same vectors, only in the swapped order. With positions, the outputs change:
 

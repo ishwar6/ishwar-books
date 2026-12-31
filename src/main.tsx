@@ -10,6 +10,7 @@ import './styles/competitions.css'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Writings from './pages/Writings'
+import Inference from './pages/Inference'
 import Post from './pages/Post'
 import Competitions from './pages/Competitions'
 import Competition from './pages/Competition'
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="inference" element={<Inference />} />
           <Route path="writings" element={<Writings />} />
           <Route path="writings/:slug" element={<Post />} />
           <Route path="competitions" element={<Competitions />} />

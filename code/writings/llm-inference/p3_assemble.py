@@ -6,6 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'code', 'papers', 'bert'))
 from assemble import ste_report, EM_DASH, BANNED
+sys.path.insert(0, os.path.join(ROOT, 'code', 'inference'))
+from series import add
 
 BANNED_PHRASES = ['plain English', 'simple words', 'in simple terms', "let's dive", 'simply put', 'In this part we will']
 F = json.load(open(os.path.join(HERE, 'results', 'p3_figs.json')))
@@ -19,7 +21,7 @@ def rep(m):
     return f'<figure class="fig">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
 
 
-s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, s)
+s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, add(s, 3))
 assert '{{' not in s, 'unreplaced figure placeholder'
 assert EM_DASH not in s, 'em dash found'
 for w in BANNED + BANNED_PHRASES:
