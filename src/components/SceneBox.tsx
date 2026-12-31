@@ -29,29 +29,50 @@ export function Scene<S>({ load, label, first, legend, children }: { load: () =>
   const host = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null)
   const [playing, setPlaying] = useState(() => !prefersStill())
   const [now, setNow] = useState<S | null>(null)
+  const [again, setAgain] = useState(0)
+  const paused = useRef(false), result = useRef(false), next = useRef<(c: OptimControls) => void>(undefined)
+  useEffect(() => { paused.current = !playing }, [playing])
   const { controls, state } = useScene<OptimControls>(host, async () => {
     const create = await load()
-    return () => create(host.current!, { labels: labels.current!, still: prefersStill(), first, onStatus: setNow })
-  }, useFar(host))
-  useEffect(() => { controls.current?.setPlaying(playing) }, [playing, state, controls])
-  const act: Act = (f) => {
+    return () => {
+      result.current = paused.current && !prefersStill()   // a paused scene that comes back shows its result
+      return create(host.current!, { labels: labels.current!, still: prefersStill() || paused.current, first, onStatus: setNow })
+    }
+  }, `${useFar(host)} ${again}`)
+  useEffect(() => {
     if (!controls.current) return
-    f(controls.current)
-    if (!prefersStill()) setPlaying(true)
+    next.current?.(controls.current)
+    next.current = undefined
+    controls.current.setPlaying(playing)
+  }, [playing, state, controls])
+  /** Plays, and first does `f` to the scene. A scene that only shows its result is made again. */
+  const play = (f?: (c: OptimControls) => void) => {
+    if (!controls.current) return
+    if (!prefersStill()) {
+      setPlaying(true)
+      if (result.current) {
+        result.current = paused.current = false
+        next.current = f
+        setAgain(again + 1)
+        return
+      }
+    }
+    f?.(controls.current)
   }
+  const act: Act = (f) => play(f), ready = state === 'live' || (state === 'waiting' && again > 0)
   return (
     <div className="opt-scene">
       {legend && <p className="race-legend">{state === 'failed' ? <>&nbsp;</> : legend(now)}</p>}
       <div className="lab-stage opt-stage" ref={host}>
         <div className="tg-labels" ref={labels} role="img" aria-label={label} />
         {state === 'failed' && <p className="lab-failed">Your browser cannot show 3D here. The text around this picture explains the same idea.</p>}
-        {state === 'live' && (
-          <button className="scene-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause the animation' : 'Play the animation'} title={playing ? 'Pause' : 'Play'}>
+        {ready && (
+          <button className="scene-btn" onClick={() => (playing ? setPlaying(false) : prefersStill() ? setPlaying(true) : play())} aria-label={playing ? 'Pause the animation' : 'Play the animation'} title={playing ? 'Pause' : 'Play'}>
             {playing ? <Pause /> : <Play />}
           </button>
         )}
       </div>
-      {children && <div className="opt-panel">{children(now, act, state === 'live')}</div>}
+      {children && <div className="opt-panel">{children(now, act, ready)}</div>}
     </div>
   )
 }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { TopicControls } from '../three/topicScene'
 import { START, VIEW, edges, groups, paths, positions, project, radius, topicHref, topics } from '../three/topicLayout'
-import { inHours, timeOf } from './map/plan'
+import { inHours, planForPath, timeOf } from './map/plan'
+import { useKnown } from './map/useKnown'
 import { prefersStill, useScene } from './useScene'
 import { Pause, Play } from './icons'
 
@@ -27,6 +28,7 @@ export default function LearnPaths() {
   const [at, setAt] = useState(paths[0].stops[0])
   const [playing, setPlaying] = useState(() => !prefersStill())
   const navigate = useNavigate()
+  const [known] = useKnown()   // topics that the reader has marked on the map
   const { controls, state } = useScene<TopicControls>(host, async () => {
     const { createTopicScene } = await import('../three/topicScene')
     return () => createTopicScene(host.current!, { labels: labels.current!, start: START, playing: !prefersStill(), onFocus: setAt, onOpen: (i) => navigate(topicHref(topics[i])) })
@@ -38,6 +40,7 @@ export default function LearnPaths() {
   useEffect(() => { chosen.current = at }, [at])
   useEffect(() => { controls.current?.route(stops, chosen.current) }, [stops, state, controls])
 
+  const minutes = timeOf(planForPath(paths[path].topics, known).steps).minutes
   const topic = topics[at], stop = stops.indexOf(at)
   const go = (i: number) => { setAt(i); controls.current?.focus(i) }
   const choose = (n: number) => { setPath(n); go(paths[n].stops[0]) }
@@ -55,7 +58,7 @@ export default function LearnPaths() {
           <p>{topic.blurb}</p>
           <div className="lab-actions">
             <Link className="btn primary" to={topicHref(topic)}>{stop < 0 ? 'Read this topic' : `Read stop ${stop + 1}`}</Link>
-            {stop < 0 ? <button className="btn" onClick={() => go(stops[0])}>Back to the path</button> : <Link className="btn" to={`/map?path=${paths[path].id}`}>Open the plan, {inHours(timeOf(stops.map((i) => topics[i])).minutes)}</Link>}
+            {stop < 0 ? <button className="btn" onClick={() => go(stops[0])}>Back to the path</button> : <Link className="btn" to={`/map?path=${paths[path].id}`}>Open the plan{minutes > 0 && `, ${inHours(minutes)}`}</Link>}
           </div>
         </div>
       </div>

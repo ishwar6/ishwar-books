@@ -18,7 +18,9 @@ export function tag(text: string, className = '') {
 }
 export function pin(el: HTMLElement, stage: Stage, local: Vector3, dx = 0, dy = 0) {
   const p = stage.toScreen(local.clone().applyMatrix4(stage.root.matrixWorld)), half = el.offsetWidth / 2 + 6
-  el.style.transform = `translate(-50%, -50%) translate(${Math.min(stage.width - half, Math.max(half, p.x + dx))}px, ${Math.min(stage.height - 14, Math.max(14, p.y + dy))}px)`
+  const x = Math.min(stage.width - half, Math.max(half, p.x + dx)), y = Math.min(stage.height - 14, Math.max(14, p.y + dy))
+  el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`
+  return { x, y, half }
 }
 export const paint = (el: HTMLElement, c: Color) => el.style.setProperty('--c', `#${c.getHexString()}`)
 

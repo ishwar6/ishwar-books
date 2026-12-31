@@ -96,7 +96,7 @@ export default function Prose({ html }: { html: string }) {
         window.dispatchEvent(new CustomEvent('video-seek', { detail: Number(a.getAttribute('data-video-time') ?? href.slice(3)) }))
       } else if (href.startsWith('#')) {
         e.preventDefault()
-        history.replaceState(null, '', href)
+        history.replaceState(history.state, '', href)
         document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView({ behavior: 'smooth' })
       } else if (href.startsWith(BASE)) {
         e.preventDefault()

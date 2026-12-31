@@ -1,47 +1,11 @@
-import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import { site } from '../data/site'
 import { books, competitions, papers, videos, writings } from '../lib/content'
 import { useFontSize, useTheme, type FontSize } from '../lib/hooks'
+import ScrollPlace from './ScrollPlace'
 import Search from './Search'
 import { Close, Dim, GitHub, Mail, Menu, Moon, Sun, X, YouTube } from './icons'
-
-const spots = new Map<string, number>()   // where the reader was on each page of the history
-
-/** A new page starts at its top or at its heading. Back and forward return to where the reader was. */
-function ScrollToTop() {
-  const { pathname, hash, key } = useLocation(), kind = useNavigationType()
-  const back = useRef<number>(undefined)
-  back.current = kind === 'POP' ? spots.get(key) : undefined
-  useLayoutEffect(() => {
-    const note = () => { spots.set(key, window.scrollY) }
-    window.addEventListener('scroll', note, { passive: true })
-    return () => window.removeEventListener('scroll', note)
-  }, [key])
-  useEffect(() => {
-    const spot = back.current
-    if (spot !== undefined) {
-      let tries = 0, timer = 0
-      const tick = () => {
-        // the page may still be loading, so wait until it is long enough
-        if (document.documentElement.scrollHeight - window.innerHeight >= spot || tries++ > 60) window.scrollTo(0, spot)
-        else timer = window.setTimeout(tick, 50)
-      }
-      tick()
-      return () => clearTimeout(timer)
-    }
-    if (!hash) { window.scrollTo(0, 0); return }
-    const id = decodeURIComponent(hash.slice(1))
-    let tries = 0
-    const tick = () => {
-      const el = document.getElementById(id)
-      if (el) el.scrollIntoView()                       // page content is fetched, so the heading may appear a moment later
-      else if (tries++ < 60) setTimeout(tick, 50)
-    }
-    tick()
-  }, [pathname, hash])
-  return null
-}
 
 const THEME_LABEL = { dark: 'Dark', dim: 'Dim', light: 'Light' } as const
 
@@ -82,7 +46,7 @@ export default function Layout() {
   const reading = /^\/(writings|books|videos|papers|competitions)\/[^/]+/.test(pathname)
   return (
     <>
-      <ScrollToTop />
+      <ScrollPlace />
       <a href="#main" className="skip-link">Skip to content</a>
       <header
         className="site-header"

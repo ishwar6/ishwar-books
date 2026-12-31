@@ -92,9 +92,11 @@ export function createPhasesScene(host: HTMLElement, o: OptimOptions<PhasesStatu
     busy = notes.move(k, 24) || busy
     root.rotation.set(stage.pitch, stage.yaw, 0)
     root.updateMatrixWorld()
-    pin(names[0], stage, new Vector3(START, -0.52, 0), -8, 38)
+    const a = pin(names[0], stage, new Vector3(START, -0.52, 0), -8, 38)
     pin(names[1], stage, new Vector3(plateX(12), 0.62, 0), 0, -18)
-    pin(names[3], stage, new Vector3(plateX(12), -0.74, 0.75), 0, 16)
+    const b = pin(names[3], stage, new Vector3(plateX(12), -0.74, 0.75), 0, 16)
+    // on a narrow screen one name stands above the other
+    if (Math.abs(a.y - b.y) < 34 && Math.abs(a.x - b.x) < a.half + b.half) names[0].style.transform = `translate(-50%, -50%) translate(${a.x}px, ${Math.max(14, b.y - 34)}px)`
     pin(names[2], stage, new Vector3(1.36, 0.1, 0), 0, -20)
     return busy
   }

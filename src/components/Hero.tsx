@@ -55,7 +55,7 @@ export default function Hero() {
         </p>
         <div className="hero-actions">
           <a className="btn primary" href={`mailto:${site.email}`}><Mail /> Email me</a>
-          <a className="btn" href="#work">See my work</a>
+          <Link className="btn" to="#work">See my work</Link>
           <span className="hero-social">
             <a href={site.links.github} target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub"><GitHub /></a>
             <a href={site.links.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" title="YouTube"><YouTube /></a>

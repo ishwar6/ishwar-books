@@ -10,10 +10,10 @@ export function useScene<C extends SceneControls>(host: RefObject<HTMLElement | 
   useEffect(() => {
     const el = host.current
     if (!el) return
-    let alive = true, idle = 0
+    let alive = true, idle = 0, gone = false
     // the browser may take the 3D context away and give it back
-    const lost = () => { el.classList.remove('is-live'); setState('failed') }
-    const back = () => { el.classList.add('is-live'); setState('live') }
+    const lost = () => { gone = true; el.classList.remove('is-live'); setState('failed') }
+    const back = () => { gone = false; el.classList.add('is-live'); setState('live') }
     el.addEventListener('scenelost', lost)
     el.addEventListener('sceneback', back)
     const begin = () => {
@@ -21,7 +21,7 @@ export function useScene<C extends SceneControls>(host: RefObject<HTMLElement | 
         if (!alive) return
         controls.current = create()
         setState('live')
-        requestAnimationFrame(() => alive && el.classList.add('is-live'))
+        requestAnimationFrame(() => alive && !gone && el.classList.add('is-live'))
       }).catch(() => { if (alive) setState('failed') })
     }
     // the words on the page come first: wait for a quiet moment
