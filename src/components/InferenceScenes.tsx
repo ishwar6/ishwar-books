@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import type { BatchStatus } from '../three/infer/batchScene'
 import type { CacheStatus } from '../three/infer/cacheScene'
 import type { PagingStatus } from '../three/infer/pagingScene'
+import type { ChipStatus } from '../three/infer/chipScene'
+import type { PhasesStatus } from '../three/infer/phasesScene'
 import type { SplitStatus } from '../three/infer/splitScene'
-import { CUTS, RATE, REQUESTS, STEP_MS, kvBytes, type Cut } from '../three/infer/numbers'
+import { CUTS, FILLS, LLAMA_GB, PROMPT, RATE, READ_ALL_MS, READ_MS, REQUESTS, STEP_MS, WRITE_MS, kvBytes, type Cut } from '../three/infer/numbers'
 import { Key, Modes, Scene } from './SceneBox'
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-US')
@@ -109,7 +111,57 @@ function Split() {
   )
 }
 
-const SCENES: Record<string, () => ReactNode> = { batch: Batch, cache: Cache, paging: Paging, split: Split }
+function Phases() {
+  return (
+    <Scene<PhasesStatus> load={async () => (await import('../three/infer/phasesScene')).createPhasesScene} label="A sheet of 512 tokens passes through 24 layers in one step and becomes the first word. Then single tokens pass through the same layers, one step for each word.">
+      {(now, act, ready) => {
+        const read = (now?.phase ?? 'read') === 'read', n = now?.written ?? 0
+        return (
+          <>
+            <h4>Read at once, write one by one</h4>
+            <Modes label="Phase" options={[['read', 'Read'], ['write', 'Write']]} on={now?.phase ?? 'read'} pick={(m) => act((c) => c.choose(m))} ready={ready} />
+            <table>
+              <tbody>
+                <tr><th>Tokens in one step</th><td>{read ? PROMPT : 1}</td></tr>
+                <tr><th>Time for one step</th><td>{(read ? READ_MS : WRITE_MS).toFixed(1)} ms</td></tr>
+                <tr><th>Time for each token</th><td className={read ? 'good' : ''}>{read ? (READ_MS / PROMPT).toFixed(2) : WRITE_MS.toFixed(1)} ms</td></tr>
+              </tbody>
+            </table>
+            <p className="opt-result">{!now || n === 0 ? <>&nbsp;</> : read || n === 1 ? <>Word 1 after <b>{READ_MS}</b> ms</> : <>{n - 1} more {n === 2 ? 'word' : 'words'} in <b>{((n - 1) * WRITE_MS).toFixed(0)}</b> ms</>}</p>
+            <p className="opt-note">Step times measured on our small model with a 512-token prompt, played 100 times slower.</p>
+          </>
+        )
+      }}
+    </Scene>
+  )
+}
+
+function Chip() {
+  return (
+    <Scene<ChipStatus> load={async () => (await import('../three/infer/chipScene')).createChipScene} label="A large cube of memory with the weights of a model as a layer inside it. Beside it, a tiny cube for the L2 cache and 132 specks for the processor units. In every step the whole layer passes through them.">
+      {(now, act, ready) => {
+        const step = (now?.view ?? 'step') === 'step', part = (now?.fills ?? 0) / FILLS
+        return (
+          <>
+            <h4>One model, one tiny chip</h4>
+            <Modes label="What to show" options={[['step', 'One step'], ['sizes', 'Only the sizes']]} on={now?.view ?? 'step'} pick={(m) => act((c) => c.choose(m))} ready={ready} />
+            <table>
+              <tbody>
+                <tr><th>HBM</th><td>80 GB</td></tr>
+                <tr><th>L2 cache</th><td>50 MB</td></tr>
+                <tr><th>All 132 SMs</th><td>68 MB</td></tr>
+              </tbody>
+            </table>
+            <p className="opt-result">{step ? <><b>{(part * LLAMA_GB).toFixed(1)}</b> of {LLAMA_GB} GB read in {(part * READ_ALL_MS).toFixed(1)} ms</> : <>The weights are <b>{FILLS}</b> times larger than the memory on the chip</>}</p>
+            <p className="opt-note">Volumes to scale, sizes from the table above. The time is the least possible at 3.35 TB/s, played 1,000 times slower.</p>
+          </>
+        )
+      }}
+    </Scene>
+  )
+}
+
+const SCENES: Record<string, () => ReactNode> = { phases: Phases, batch: Batch, chip: Chip, cache: Cache, paging: Paging, split: Split }
 
 /** Puts each scene into its placeholder in the article. */
 export default function InferenceScenes({ boxes }: { boxes: HTMLElement[] }) {

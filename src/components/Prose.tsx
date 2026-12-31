@@ -5,7 +5,7 @@ const BASE = import.meta.env.BASE_URL
 // three.js: load it only on a page that has a scene, and only the scenes of that subject
 const OptimizerScenes = lazy(() => import('./OptimizerScenes'))
 const InferenceScenes = lazy(() => import('./InferenceScenes'))
-const INFERENCE = ['batch', 'cache', 'paging', 'split']
+const INFERENCE = ['phases', 'batch', 'chip', 'cache', 'paging', 'split']
 
 async function renderMermaid(root: HTMLElement) {
   const nodes = [...root.querySelectorAll<HTMLElement>('.mermaid')]

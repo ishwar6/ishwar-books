@@ -61,3 +61,14 @@ export const CUTS: Record<Cut, { gpus: number; busy: number; holds: string; talk
   pp: { gpus: 4, busy: 1, holds: '2 whole layers', talks: 3 },
   both: { gpus: 8, busy: 4, holds: 'a quarter of 4 layers', talks: 2 * STACK + 1 },
 }
+
+// ---- Part 1: reading at once, writing one by one ----
+/** One prefill of 512 tokens and one decode step, measured on Qwen2.5-0.5B with its 24 layers. */
+export const PROMPT = 512, READ_MS = 27.4, WRITE_MS = STEP_MS[1], MODEL_LAYERS = 24
+
+// ---- Part 1: the memories of an H100, in GB, and Llama 3.1 8B in it ----
+export const H100 = { hbm: 80, l2: 0.05, sms: 132, onSm: 0.000512, bandwidth: 3350 }
+export const LLAMA_GB = 16.1
+/** Registers, shared memory and L2 together (34 + 34 + 50 MB in the article): the weights fill them this many times. */
+export const FILLS = Math.round(LLAMA_GB / 0.118)
+export const READ_ALL_MS = (LLAMA_GB / H100.bandwidth) * 1000
