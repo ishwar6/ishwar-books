@@ -240,7 +240,8 @@ node returned, keyed by node name. `updates` is what you use for progress UIs an
 
 **Q: What is `recursion_limit`?**
 The maximum number of steps (super-steps) a single invoke may execute before LangGraph
-raises `GraphRecursionError`; default 25. It is a safety net against infinite cycles, not a
+raises `GraphRecursionError`. The default was 25 for a long time and is about 10,000 in newer Python
+versions, so set it yourself. It is a safety net against infinite cycles, not a
 substitute for explicit termination logic in your state (Chapter 16).
 
 ## Key takeaways

@@ -736,7 +736,7 @@ Our reading is that the reset has a purpose. It makes the agent confirm right af
 >
 > **What it means:**
 >
-> The gain is not spread evenly. On 82 of the 89 tasks, the snapshot changes nothing. On 7 tasks it flips the result. Those are the tasks where the first question is "what is even installed here?", and a wrong guess sends the agent down a long dead end.
+> The gain is not spread evenly. The harness gains on 7 of the 89 tasks. Those are the tasks where the first question is "what is even installed here?", and a wrong guess sends the agent down a long dead end.
 >
 > This also explains why the bootstrap helps Haiku 4.5 more than Opus 4.6. A strong model recovers from a wrong first guess within a turn or two. A weaker model is more likely to keep going down the wrong path until it runs out of turns.
 
@@ -755,7 +755,7 @@ For TerminalBench-2 we ran no agent at all. Each run needs paid API calls to Opu
 > - On MATH, 491 of 5,000 test problems had a near copy in the training half. Decontamination is not optional.
 > - Our keyword router got 77.6% of clean MATH test problems to the right route. All three of our retrievers pick examples of the same subject about 62% of the time. The policy changes which neighbours, not where they come from.
 > - On TerminalBench-2 there is no held-out set; search and score use the same 89 tasks. The discovered harness reached 76.4% with Opus 4.6 (Terminus-KIRA: 74.7%) and 37.6% with Haiku 4.5, first among Haiku 4.5 agents.
-> - The winning change is about 80 lines: one shell command that takes a snapshot of the sandbox before the first turn. It changed the result on 7 of 89 tasks, all of them tasks that need unusual tools.
+> - The winning change is about 80 lines: one shell command that takes a snapshot of the sandbox before the first turn. It gains on 7 of 89 tasks, all of them tasks that need unusual tools.
 > - The proposer found it after six regressions, by reasoning that changes to the prompt and the loop were risky and an additive change was not.
 
 ## The paper and the code

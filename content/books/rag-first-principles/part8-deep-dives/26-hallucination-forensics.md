@@ -100,12 +100,12 @@ and a stale FAQ. Re-run it a few times and watch the row move.
 Look at what it actually said: `Every full-time
 employee receives 24 days of PTO per calendar year.[2]`, with no mention that chunk [1] says 20.
 The model silently arbitrated a contradiction between two company documents and presented the
-winner as undisputed fact. Faithfulness is 1.00 (the claim *is* supported by chunk [2]),
+winner as undisputed fact. On the runs where nothing fires, faithfulness is 1.00 (the claim *is* supported by chunk [2]),
 citation accuracy is 1.00 (chunk [2] really does say it), correctness is "correct" (it matches
 the reference). **It got the right answer for an undisclosed reason, and if the ranking had put
 the FAQ first it would have said 20 with identical confidence.** [Chapter 11
 §11.3](../part4-quality/11-hallucination.md) called this "correct by luck"; this is the
-measurement showing no standard metric detects it. Detecting it needs a *conflict* check: which
+measurement showing no standard metric detects it reliably. Detecting it needs a *conflict* check: which
 is why the triage script in 26.6 has one as a first-class stage.
 
 **2. Faithfulness cannot see source quality.** `stale_document` scored faithfulness 1.00 and
@@ -209,7 +209,7 @@ definition, how it is computed, and how the metric itself fails.
 | **Answer correctness** | does the answer match the ground truth | judge vs reference: correct / partial / wrong | needs a reference → offline only; sensitive to paraphrase (see the "6 months" vs "26 weeks" disagreement in 26.5) |
 | **Completeness** | fraction of the reference's facts present | judge enumerates reference facts, checks each | punishes concision on questions with verbose references |
 | **Context relevance** | fraction of the *retrieved context* that is actually used or useful | judge each chunk against the question | conflates "unused" with "useless"; a chunk can be necessary and unquoted |
-| **Citation accuracy** | of the sentences that cite `[n]`, how many are supported by chunk *n* | judge per cited sentence | unstable on long contexts (26.5 measures 0.60 stability); says nothing about uncited claims |
+| **Citation accuracy** | of the sentences that cite `[n]`, how many are supported by chunk *n* | judge per cited sentence | depends on the sentence splitter (26.5: the same citation went from 2 of 5 right to 5 of 5 after a fix); says nothing about uncited claims |
 | **Citation coverage** | fraction of *claims* carrying any citation | count claims with `[n]` ÷ total claims | **distinct from accuracy**: an answer with one perfect citation and four uncited claims scores accuracy 1.00 and coverage 0.20 |
 | **Semantic similarity** | cosine between answer and reference embeddings | one embedding call each | fluent paraphrase scores high; "24 days" vs "20 days" scores ~0.98. Never use it alone for factual QA |
 | **Correct-abstention rate** | on unanswerable questions, did it refuse | regex on the fixed refusal phrase | requires a fixed refusal phrase to be cheap |
@@ -317,15 +317,15 @@ that rewards padding. The lesson is about rubric design rather than about the mo
 ```
   6 months, roughly. [1]                                 True  False   ← disagreement
   raw agreement: 11/12 = 0.92
-  Cohen's kappa: 0.83   (substantial)
+  Cohen's kappa: 0.83   (almost perfect)
   judge too lenient (said correct, human said wrong): 0
   judge too strict  (said wrong, human said correct): 1
 ```
 
 Kappa = (observed agreement − chance agreement) / (1 − chance agreement). It matters because raw
 agreement flatters: a judge that always answers "correct" agrees 70% of the time with a
-70%-correct set while knowing nothing, and scores kappa 0. Above 0.8 is conventionally
-"substantial".
+70%-correct set while knowing nothing, and scores kappa 0. On the usual scale, 0.6 to 0.8 is
+"substantial" and above 0.8 is "almost perfect".
 
 The single disagreement is instructive rather than embarrassing: the human accepted "6 months,
 roughly" for a reference of "26 weeks"; the judge marked it wrong. Both are defensible: and
@@ -511,7 +511,7 @@ perfect citation and four uncited claims scores 1.00 accuracy and 0.20 coverage.
 
 **Q: How do you validate an LLM judge?**
 Hand-label 30–50 answers and compute Cohen's kappa, which corrects agreement for chance; above
-0.8 is substantial. Then repeat one *known-correct* input N times and score its **accuracy**,
+0.6 is substantial, above 0.8 almost perfect. Then repeat one *known-correct* input N times and score its **accuracy**,
 not its agreement with itself: a judge that is wrong every time is perfectly self-consistent.
 Test position and verbosity bias explicitly. And when a judge looks unreliable, print the exact
 string your metric handed it before you blame the model: mine was being asked to verify a bare
@@ -558,7 +558,7 @@ believing the average.
   context → context cleanliness → refusal → faithfulness → citations → correctness, and stop at
   the first failure.
 - Measured across eight injected pathologies, **no single detector catches everything**, and the
-  worst failure (a model silently arbitrating contradictory sources) passed every one.
+  worst failure (a model silently arbitrating contradictory sources) passes every one on some runs.
 - Faithfulness measures consistency with the context, never truth. A stale document yields
   faithfulness 1.00 with an accurate citation and a wrong answer; only correctness catches it,
   and correctness is offline-only.

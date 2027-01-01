@@ -78,7 +78,8 @@ client = get_qdrant_client()
 
 In embedded mode this also means **one client object per process**: a second `QdrantClient(path=...)` in the same script raises `already accessed by another instance`. Create the client once and pass it to every function that needs it (`build_handbook_index(..., client=client)`).
 
-Embedded mode runs the same Rust engine in your process, with two caveats you will hit:
+Embedded mode is a small Python version of the engine that runs in your process. It compares the query
+with every vector, so it is for learning and tests, not for speed. Two caveats you will hit:
 **payload indexes are ignored** (filters still work, just by scanning) and **two processes
 cannot open the same path**. The server has neither limitation.
 

@@ -22,14 +22,14 @@
    "Q": 0.9,
    "P": 0.6,
    "n": 7,
-   "score": 1.748528137423857
+   "score": 1.125
   },
   {
    "name": "B: good reward, built on once",
    "Q": 0.8,
    "P": 0.5,
    "n": 1,
-   "score": 1.918033988749895
+   "score": 1.55
   },
   {
    "name": "C: weak reward, never built on",

@@ -8,7 +8,7 @@
 
 ## 10.1 Why evaluation is the whole job
 
-Every chapter so far ended with "measure it". Here is why: a RAG system has at least eight knobs (chunk size, overlap, k, embedding model, hybrid on/off, re-ranker, prompt, LLM) and every knob interacts with every other. Turning one by feel is guessing. The only way to make progress is a **fixed set of questions with known answers** and a **script that prints the same table every time**. That is what this chapter builds. In the interview transcript the candidate said "recall@K, precision@K, faithfulness, correctness, golden dataset": the right words. This chapter is what those words mean and how you would defend them.
+Every chapter so far ended with "measure it". Here is why: a RAG system has at least eight knobs (chunk size, overlap, k, embedding model, hybrid on/off, re-ranker, prompt, LLM) and every knob interacts with every other. Turning one by feel is guessing. The only way to make progress is a **fixed set of questions with known answers** and a **script that prints the same table every time**. That is what this chapter builds. Recall@K, precision@K, faithfulness, correctness, golden dataset: these are the right words. This chapter is what those words mean and how you would defend them.
 
 RAG evaluation splits cleanly in two, and you must measure both:
 
@@ -85,7 +85,7 @@ retrieved (ranked): ['B', 'A', 'D', 'C', 'E']   relevant: ['A', 'C']   k=5
 > set. The generator can still misread the evidence, use only part of it, be derailed by a
 > conflicting chunk, or ignore it and answer from memory. Retrieval recall is an **upper bound**
 > on answer quality, not a measure of it. §10.6 shows the gap in our own numbers: recall 0.94–1.00,
-> correct rate 0.79–0.83. Closing that gap is what the generation metrics in §10.4 are for.
+> correct rate 0.83–0.86. Closing that gap is what the generation metrics in §10.4 are for.
 > [Chapter 21](../part8-deep-dives/21-retrieval-metrics-deep.md) decomposes the gap question by
 > question and shows how to tell a real improvement from noise.
 
@@ -127,7 +127,7 @@ That middle case is the most important line in this chapter: **the correctness j
 | **wrong-abstention rate** | on answerable questions: did it refuse? | the price of strict grounding; watch it *with* faithfulness |
 | **keyword hit** | golden keywords present in the answer (no LLM) | free smoke alarm; run on every commit |
 
-Judge design rules that keep these honest: binary or small-scale rubrics (yes/no per claim beats "rate 1–10"); one job per call; the judge never sees what it does not need (the faithfulness judge does not see the question or the reference); a *different* prompt from the generator. Known biases: **position** (first option preferred (randomise), **verbosity** (longer answers rated higher) rubric on facts, not length), **self-preference** (a model likes its own style (use a different model for judging when it matters), and **calibration drift**) label 30–50 answers by hand once and check the judge agrees ≥ 90%; re-check when you change the judge model.
+Judge design rules that keep these honest: binary or small-scale rubrics (yes/no per claim beats "rate 1–10"); one job per call; the judge never sees what it does not need (the faithfulness judge does not see the question or the reference); a *different* prompt from the generator. Known biases: **position** (the first option is preferred, so randomise the order), **verbosity** (longer answers are rated higher, so write the rubric on facts, not length), **self-preference** (a model likes its own style, so use a different model for judging when it matters), and **calibration drift** (label 30–50 answers by hand once and check the judge agrees ≥ 90%; re-check when you change the judge model).
 
 ## 10.5 The harness
 

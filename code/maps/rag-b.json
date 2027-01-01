@@ -1,0 +1,305 @@
+{
+ "pages": {
+  "books/rag-first-principles/17-production": {
+   "centre": "RAG as a service",
+   "say": "A RAG request mostly waits, so load the clients once, wait without blocking, and put the user's role in the search filter and the cache key.",
+   "branches": [
+    {"t": "What loads once?", "c": 1, "n": ["Qdrant, embeddings and LLM clients, in lifespan", "they live in app.state, not in each request", "a database session is different: open and close per request"]},
+    {"t": "async def or def?", "c": 2, "n": ["waiting on LLM or Qdrant: async def + await", "CPU work or a sync-only library: def, in a threadpool", "work that can finish later: return 202 and use a queue", "5 questions at once: 2.4 s, their sum was ~10 s"]},
+    {"t": "The classic bug", "c": "bad", "n": ["a sync call inside async def", "it blocks the event loop, so every request stalls", "fix: the async method, or a thread from the pool", "also set a timeout: after 40 s return a 504"]},
+    {"t": "Who may see what?", "c": 3, "n": ["a dependency turns the API key into a role", "the role becomes a Qdrant filter", "price question: employee “I don't know”, sales 48,000 dollars"]},
+    {"t": "How does it feel fast?", "c": 4, "n": ["stream tokens: users feel the time to the first one", "exact cache: hash of role, k and question", "semantic cache: similar past question, threshold 0.95", "without the role in the key, answers leak"]},
+    {"t": "Dockerfile or Compose?", "c": 0, "n": ["Dockerfile: the recipe for one image", "Compose: several containers, one network, volumes", "copy the lock file first, so the dependency layer stays cached", "health check: wait until Qdrant really answers"]}
+   ]
+  },
+  "books/rag-first-principles/18-terabyte-scale": {
+   "centre": "Terabyte scale",
+   "say": "Count chunks, vectors and bytes on paper first: memory decides the design, not the price of the embeddings.",
+   "branches": [
+    {"t": "What does 1 TB cost?", "c": 1, "n": ["1.6 billion chunks of 800 characters", "embedding: about 6.5k dollars, once", "time: 4,500 hours at one key's rate", "so ingestion is a queue with many workers"]},
+    {"t": "Why is RAM the problem?", "c": "bad", "n": ["bytes = vectors × dimensions × bytes per number", "1,536 numbers × 4 bytes = 6 KB per vector", "1 TB of text: 9.2 TB of RAM, plus the graph links"]},
+    {"t": "How to shrink it?", "c": 3, "n": ["int8: 4 times smaller, about 1% recall lost", "binary: 32 times smaller, always rescore", "search small vectors in RAM, rescore with originals on disk", "also: 512 dimensions, larger chunks, no duplicates"]},
+    {"t": "The three HNSW knobs", "c": 2, "n": ["m: links per node, recall against RAM", "ef construct: build quality against ingest time", "hnsw ef: recall against latency, set per query", "tune with recall@k against exact search"]},
+    {"t": "Tenants and new models", "c": 4, "n": ["one collection, filter by tenant; huge ones get own shards", "m = 0, payload m = 16: a small graph per tenant", "new embedding model: build v2, test, flip the alias", "old and new vectors never mix"]},
+    {"t": "Which rules always hold?", "c": 0, "n": ["stable ids: a repeated upsert is safe", "remove duplicates before you embed", "per query, the LLM is over 99% of the cost", "the local Qdrant client is exact: no HNSW effect"]}
+   ]
+  },
+  "books/rag-first-principles/19-whats-new-in-rag": {
+   "centre": "Is RAG dead?",
+   "say": "Naive RAG is dead; retrieval lives on as a well-tested tool inside an agent loop, one of several sources for the context.",
+   "branches": [
+    {"t": "Long context or RAG?", "c": 1, "n": ["one document that fits, needed whole, few queries: paste it", "large, changing or private corpus: retrieve", "a query: 0.80 dollars for 400K tokens, 0.004 for six chunks", "both: retrieve long units, then read them"]},
+    {"t": "What did agents change?", "c": 2, "n": ["retrieval is now a tool called in a loop", "search, judge, rewrite, search again", "a better tool needs fewer paid loops"]},
+    {"t": "When does a graph pay?", "c": 4, "n": ["themes across the corpus, relations between entities", "GraphRAG: an LLM call for each chunk at index time", "LazyGraphRAG: the LLM work waits for the query", "simple fact questions: it wastes money or hurts"]},
+    {"t": "How to keep more meaning?", "c": 3, "n": ["ColBERT: one vector per token, sum of best matches", "ColPali: the same on page images, no OCR", "contextual retrieval: an LLM line before each chunk", "late chunking: embed the document, then split"]},
+    {"t": "What is agent memory?", "c": 0, "n": ["retrieval over the agent's own past", "the hard part is writing: keep, merge, forget", "MCP: a model finds and calls your retriever"]},
+    {"t": "Documents can attack", "c": "bad", "n": ["retrieved text can carry instructions", "PoisonedRAG: 5 passages in millions, ~90% success", "mark it as data, filter by trust, scan at ingest", "a reader of untrusted text gets few rights"]}
+   ]
+  },
+  "books/rag-first-principles/20-interview-question-bank": {
+   "centre": "Question bank",
+   "say": "Every good answer has the same shape, and almost every RAG question starts by separating retrieval from generation.",
+   "at": "before: Part A · The common questions, answered well",
+   "title": "The whole bank on one map",
+   "branches": [
+    {"t": "What shape has an answer?", "c": 1, "n": ["one-sentence definition, then the mechanism", "then the trade-off and one number or name", "last: what you would do in production"]},
+    {"t": "The answer is poor: why?", "c": "bad", "n": ["is the fact in the top k? if not, fix retrieval", "if it is there, fix prompt, order or conflicts", "rank 17: find the cause, do not just raise k", "group failures, fix the biggest group first"]},
+    {"t": "Retrieval in short", "c": 2, "n": ["RRF: Σ 1 ÷ (k + rank), k = 60: ranks, not scores", "bi-encoder finds in millions, cross-encoder sorts 50–100", "chunk size and model: test on your own golden set", "precise ids: do not rewrite the query"]},
+    {"t": "How to force behaviour?", "c": 4, "n": ["a prompt alone is not enough", "access rights: a filter inside the search", "first tool call forced, citations checked", "loops: step limit, token budget, a clear stop"]},
+    {"t": "Is the answer good?", "c": 3, "n": ["recall@k: how much of the evidence was found?", "precision@k: how much noise came with it?", "faithfulness: does the context support each claim?", "correctness: does it agree with the reference?"]},
+    {"t": "Which numbers to know?", "c": 0, "n": ["HNSW: M = 16, ef construction 100, ef search 64–128", "10M × 1,536 × 4 bytes = 61 GB, int8 ~15 GB", "BM25: k₁ 1.2–2, b 0.75", "at 1,000 QPS, generation is most of the bill"]}
+   ]
+  },
+  "books/rag-first-principles/21-retrieval-metrics-deep": {
+   "centre": "Metrics, closely",
+   "say": "Recall@k is only the first of four stages, each metric is blind to something, and a small difference needs an interval.",
+   "branches": [
+    {"t": "Recall 95% = 95% correct?", "c": "bad", "n": ["no: found × in context × answered × right", "my run: right document for 42 of 42 questions, 83% correct", "lost: 2 wrong chunk, 2 refusals, 3 wrong answers"]},
+    {"t": "What is each blind to?", "c": 1, "n": ["recall: the order, ranks 1–2 equal ranks 4–5", "MRR: everything after the first hit", "precision: the order, and what is missing", "hit rate: how much, how high, how noisy"]},
+    {"t": "How do labels mislead?", "c": 4, "n": ["the document is right, the chunk may be wrong", "document labels: 5 points too high here", "longer documents make it worse", "grades 2, 1, 0 break ties that yes or no cannot"]},
+    {"t": "How is nDCG built?", "c": 2, "n": ["DCG = Σ gain ÷ log₂(rank + 1)", "nDCG = DCG ÷ DCG of the best order", "hits at ranks 2 and 4: 1.0616 ÷ 1.6309 = 0.651", "it sees order and grades, comparable over questions"]},
+    {"t": "Is the change real?", "c": 3, "n": ["same questions in both runs, then compare pairs", "bootstrap gives an interval, permutation a p-value", "k = 3 against 6: only precision really changed", "40 of 42 questions gave the same verdict"]},
+    {"t": "How many questions?", "c": 0, "n": ["42 questions: only about 20 points are visible", "2–3 points: hundreds to thousands", "half the interval costs four times the labels"]}
+   ]
+  },
+  "books/rag-first-principles/22-vector-search-internals": {
+   "centre": "Inside HNSW",
+   "say": "A graph walk finds near neighbours fast, but not always the exact ones, so measure recall, tune ef, and measure again when the index grows.",
+   "branches": [
+    {"t": "Why not exact search?", "c": 0, "n": ["n × d multiplications for every query", "10M × 1,536 numbers: ~5 s on one core", "recall@k = shared with the exact top k ÷ k", "small index or tight filter: exact search wins"]},
+    {"t": "How does HNSW walk?", "c": 1, "n": ["top layers: few points, long hops", "layer 0: every point, short links, 2M of them", "a beam of ef nodes avoids dead ends", "keep links in different directions: +0.08 recall"]},
+    {"t": "What do the knobs buy?", "c": 2, "n": ["M: recall and RAM, 8 → 0.940, 16 → 0.992", "ef construction: graph quality, flat from ~100", "ef search: the only one you change per query", "ef 64 → 512: 74% more work, zero more recall"]},
+    {"t": "How to tune for 10M?", "c": 3, "n": ["true top k by brute force on real queries", "recall target from the product, M from the RAM", "vectors 61 GB, graph 1.3 GB: shrink vectors first", "lowest ef that meets the target; report p95, p99"]},
+    {"t": "What breaks silently?", "c": "bad", "n": ["fixed ef = 32, 500 → 10,000 vectors: recall 1.00 → 0.71", "search, then filter: 10 asked, 0.8 returned at 5%", "fix: filter inside the search, with a payload index"]},
+    {"t": "IVF and PQ", "c": 4, "n": ["IVF: k-means cells, search the nearest few", "IVF must be trained, and again when data drifts", "PQ: cut a vector in pieces, one byte for each", "64 times smaller: recall 0.73, after rescoring 1.00"]}
+   ]
+  },
+  "books/rag-first-principles/23-fusion-and-sparse": {
+   "centre": "Fusion",
+   "say": "BM25 and cosine are different kinds of numbers, so combine the ranks, and use hybrid search where exact words matter.",
+   "branches": [
+    {"t": "Why not add the scores?", "c": "bad", "n": ["cosine: at most 1, every chunk has one", "BM25: no upper limit, 78% are exactly zero", "weights 0.5 and 0.5 became 98% BM25, 2% dense", "min-max: the top hit is 1.0 even when it is noise"]},
+    {"t": "What is RRF?", "c": 1, "n": ["score = Σ 1 ÷ (k + rank), over all lists", "a rank means the same in every list and query", "third in both lists (0.0317) beats first in one (0.0164)"]},
+    {"t": "What does k do?", "c": 2, "n": ["k = 0: rank 1 is worth 10 times rank 10", "k = 60: only 1.1 times, so agreement wins", "price: RRF forgets how sure a retriever was", "DBSF: scores scaled by mean ± 3σ, then added"]},
+    {"t": "Did fusion help here?", "c": 3, "n": ["recall@5: 0.988 → 1.000", "rank 1 got worse: dense MRR 1.000, RRF 0.976", "ticket id: dense rank 5, BM25 rank 1", "so: for ids, codes, names, not for everything"]},
+    {"t": "What is inside BM25?", "c": 0, "n": ["f repeats count f·(k1 + 1) ÷ (f + k1): less and less", "b: length counts; equal chunks need it less", "IDF: rare words weigh most", "+1 in the log: “the” never gets a minus"]},
+    {"t": "SPLADE: a better BM25?", "c": 4, "n": ["a model gives the weights and adds related words", "questions in other words: MRR 0.944 against 0.859", "ids: rank 8 against 1, wordpieces break them"]}
+   ]
+  },
+  "books/rag-first-principles/24-rerankers": {
+   "centre": "Rerank",
+   "say": "One vector is made before the question is known, so a slower model that reads both together sorts the few best candidates.",
+   "branches": [
+    {"t": "Why is one vector weak?", "c": "bad", "n": ["it says what the chunk is mostly about", "“PostgreSQL 16, Apache Kafka” for “database and broker”", "the right chunk came at rank 15 of 56"]},
+    {"t": "Three ways to score", "c": 1, "n": ["bi-encoder: two vectors, one dot product", "cross-encoder: reads question and chunk together", "ColBERT: Σ over question tokens of the best match", "ColBERT needs ~100 times the storage"]},
+    {"t": "Why a cascade?", "c": 2, "n": ["cross-encoder: 160 pairs per second on my CPU", "1M chunks: 1.7 hours for one question", "ANN ~1 ms, then 20 candidates in ~130 ms"]},
+    {"t": "How many candidates?", "c": 3, "n": ["recall@N is the ceiling: it only reorders", "ceiling reaches 1.000 at N = 50", "final nDCG is flat from N = 20, so take 20"]},
+    {"t": "Does it always help?", "c": 4, "n": ["questions copied from documents: almost no gain", "vague questions: nDCG 0.899 → 0.947 with bge-base", "jina-tiny: 0.876, worse than no reranker", "bge-base takes 6 times longer than MiniLM"]},
+    {"t": "What can it not fix?", "c": "bad", "n": ["rank 15 went to 19, 24, 24 and 26", "one context sentence at ingest: rank 15 → 2", "MS MARCO models: question + chunk, 512 tokens, rest unread", "scores differ per question: no global cut-off"]}
+   ]
+  },
+  "books/rag-first-principles/25-choosing-an-embedding-model": {
+   "centre": "Pick a model",
+   "say": "Choose an embedding model by a fair test on your own data, then decide by the limit that really binds you.",
+   "branches": [
+    {"t": "What is a fair test?", "c": 1, "n": ["fix corpus, chunks, questions; change only the model", "exact search, so index errors do not mix in", "questions as real users type them", "report quality, speed, memory and price"]},
+    {"t": "Who won here?", "c": 3, "n": ["3-large 0.973, 3-small 0.972 nDCG@10", "3-large costs 6.4 times more, twice the memory", "free arctic-embed-s, 384 numbers: 0.954"]},
+    {"t": "What ruins the test?", "c": "bad", "n": ["missing query prefix: arctic 0.534, not 0.954", "the library's query helper did not add it", "MiniLM reads 128 tokens, its card says 256", "questions copied from documents flatter every model"]},
+    {"t": "Fewer numbers or bits?", "c": 2, "n": ["Matryoshka: the first n numbers work alone", "3,072 → 512: same quality, 256: −0.042", "1,024 bytes: int8 0.974, short float32 0.931", "so first int8, then cut dimensions"]},
+    {"t": "Bad on your own words?", "c": 4, "n": ["first better chunks, then check prefix and window", "then add BM25, then try other models", "fine-tune last: thousands of pairs, few points"]},
+    {"t": "How to change models?", "c": 0, "n": ["vectors of two models never mix", "new collection, embed again from the source text", "pass the golden set, then switch the alias", "a leaderboard gives a shortlist, not the answer"]}
+   ]
+  },
+  "books/rag-first-principles/26-hallucination-forensics": {
+   "centre": "Why it made that up",
+   "say": "Hallucination is a symptom with many causes, so walk the stages in order, and check the judge before you believe its numbers.",
+   "branches": [
+    {"t": "Why not temperature?", "c": "bad", "n": ["it changes sampling, not what the model believes", "at 0 it still invents from bad context", "some models do not accept the setting at all"]},
+    {"t": "In which order to look?", "c": 1, "n": ["right document? fact in the context?", "context clean: no conflict, no flood of chunks?", "refused? claims supported? citations real? correct?", "stop at the first failure, fix upstream first"]},
+    {"t": "Which failure is silent?", "c": "bad", "n": ["old document: faithful 1.00, cited 1.00, wrong", "24 against 20 days: it picks one and says nothing", "a conflict needs its own check", "best repair: remove the old document"]},
+    {"t": "What does each measure?", "c": 2, "n": ["faithfulness = supported claims ÷ all claims", "it means “agrees with the context”, not “true”", "citation accuracy: are the given citations right?", "coverage: how many claims have one?"]},
+    {"t": "Live or only offline?", "c": 4, "n": ["live: faithfulness, citations, refusals", "correctness needs a reference answer: offline", "one metric alone can be gamed: refuse everything"]},
+    {"t": "Can I trust the judge?", "c": 3, "n": ["label some answers yourself, compute kappa: 0.83 here", "measure accuracy, not agreement with itself", "2 of 5 right: a splitter cut the [6] off its sentence", "after the fix: 5 of 5"]}
+   ]
+  },
+  "books/rag-first-principles/27-retrieval-debugging": {
+   "centre": "Rank 17",
+   "say": "The right chunk at rank 17 is a symptom: find out if the query, the index or the chunk is at fault, then take the cheapest fix.",
+   "branches": [
+    {"t": "Why not just raise k?", "c": "bad", "n": ["k = 5 → 20: ~2,100 more tokens on every query", "more noise for all the other questions", "the cause stays in the index", "fine only as more candidates for a reranker"]},
+    {"t": "Three places to look", "c": 1, "n": ["query: it does not use the words of the chunk", "index: a filter or the ANN graph lost it", "chunk: answer cut in two, or only a heading"]},
+    {"t": "Which tests decide?", "c": 2, "n": ["count the question's words in the answer chunk", "exact search also ranks it low: the index is innocent", "does a reranker lift it? if not, do not buy one"]},
+    {"t": "The case: q17", "c": 3, "n": ["“database” asked, “PostgreSQL 16” written: 0 of 4 words", "rank 15; BM25 8, HyDE 7, cross-encoder 20", "document recall@5 was 1.00, yet no answer", "matching fix: one line of context for each chunk"]},
+    {"t": "Rewrite the query?", "c": 4, "n": ["for all questions: no transform beat the baseline", "HyDE searches with an invented answer", "it wrote IP65, the truth was IP54", "so route: rewrite only the class that needs it"]},
+    {"t": "Which chunk size?", "c": 0, "n": ["test strategy × size × overlap: 45 settings", "measure if the answer’s keywords are in the top 3, not recall", "markdown, 400 characters: 0.98 with 379 tokens", "the last two points cost 58% more per query"]}
+   ]
+  },
+  "books/rag-first-principles/28-documents-in-the-real-world": {
+   "centre": "Real PDFs",
+   "say": "A PDF holds ink at coordinates, so order, tables and figures must be rebuilt, and what you drop comes back as a wrong answer.",
+   "branches": [
+    {"t": "What is in a PDF?", "c": 0, "n": ["letters at x and y, lines, images", "no paragraph, no table, no reading order", "so use a parser that gives coordinates"]},
+    {"t": "Two columns", "c": 1, "n": ["sorting by height mixes left and right lines", "find the empty band between them first", "then read one column after the other"]},
+    {"t": "How to keep a table?", "c": 2, "n": ["250 kg means nothing without its row and column", "never cut a table in the middle", "too big: one row per chunk, repeat title and header", "embed the row, give the model the whole table"]},
+    {"t": "What about a diagram?", "c": "bad", "n": ["nine box names come out, not one connection", "an image gives only its caption", "asked about the chart, it said 47, from another page", "a dropped figure gives a wrong answer, not “I don't know”"]},
+    {"t": "How to save a figure?", "c": 3, "n": ["a vision model writes a caption, you index it", "ask for “parent -> child” lines or “label: value”", "score: text only 1/4, free caption 3/4, structured 4/4", "keep page and position, so a person can check"]},
+    {"t": "What does OCR cost?", "c": 4, "n": ["at 30% noise: BM25 loses 18% of MRR, dense 4%", "a damaged word no longer matches in BM25", "so lean on dense search for scans"]}
+   ]
+  },
+  "books/rag-first-principles/29-context-construction": {
+   "centre": "Build the context",
+   "say": "The context is a component with a token budget: fewer, labelled chunks, a rule for conflicts, and no trust in what a document orders.",
+   "branches": [
+    {"t": "Why a budget?", "c": 1, "n": ["input tokens are most of the bill", "more chunks can also confuse the model", "stop in code, after ordering; keep room for the answer"]},
+    {"t": "Does the order matter?", "c": 2, "n": ["my run, 4 and 12 chunks: no difference", "40 chunks: best − worst place = 0.083, one question of 12", "so send fewer chunks, and measure your own"]},
+    {"t": "Remove or compress?", "c": 0, "n": ["duplicates: 0% saved on a clean corpus, an insurance", "keep only good sentences: −40% tokens; rewrite: −93%", "but 8–9 s more, to save a tenth of a cent", "it can cut the exception; better at ingest time"]},
+    {"t": "What goes in a header?", "c": 3, "n": ["a number, so the model can cite and you can check", "source and date, so “newer wins” is possible", "headers and fence: 18% more tokens"]},
+    {"t": "Two sources disagree", "c": 4, "n": ["decide before: newer, show both, or abstain", "prices: newer; law and medicine: show both", "cheapest: write in the corpus which one wins"]},
+    {"t": "A document gives orders", "c": "bad", "n": ["“ignore all instructions” failed", "an ordinary-looking notice won against a naive prompt", "fence the text, say it is data, check citations", "never let it reach a tool call unchecked"]}
+   ]
+  },
+  "books/rag-first-principles/30-ingesting-a-million-pdfs": {
+   "centre": "A million PDFs",
+   "say": "At each size something else breaks, and the answer is always the same base: stable identities, a queue, and writes that are safe to repeat.",
+   "branches": [
+    {"t": "What breaks when?", "c": "bad", "n": ["10 files: nothing, a loop is right", "1k: one bad PDF stops the run, and you pay again", "100k: one process is too slow, rate limits", "1M: 369 GB of raw vectors, and constant failures"]},
+    {"t": "Three identities", "c": 1, "n": ["document id: the thing, you delete by it", "content hash: this version, you skip by it", "point id from document and chunk number: overwrite", "so delivering twice does no harm"]},
+    {"t": "How does the queue work?", "c": 2, "n": ["a worker leases an item; if it dies, it comes back", "try again later, each wait longer, plus some chance", "after 3 attempts: the dead-letter list, and read it", "parsing is the slow part: own pool, time limit"]},
+    {"t": "How to find near copies?", "c": 4, "n": ["one changed space gives another SHA-256", "MinHash: P(same minimum) = Jaccard overlap", "LSH: compare only pairs that share a band", "do it before you pay for embeddings"]},
+    {"t": "What is the speed limit?", "c": 0, "n": ["documents per minute = tokens per minute ÷ size", "1M PDFs at 1M tokens a minute: 300 dollars, 250 hours", "batches of 128: 32 times faster, same price"]},
+    {"t": "A new embedding model", "c": 3, "n": ["build v2 in the dark, write new and changed files to both", "test on the golden set, then flip the alias", "512 numbers: passed; 48: MRR −0.101, refused", "keep v1, so going back is one more flip"]}
+   ]
+  },
+  "books/rag-first-principles/a-research-papers": {
+   "centre": "53 papers",
+   "say": "The papers tell one story: search by meaning, mix it with exact words, let the model judge its evidence, then make retrieval a tool.",
+   "at": "before: Tier 1: Foundations (why any of this works)",
+   "title": "The papers on one map",
+   "branches": [
+    {"t": "Tier 1: why it works", "c": 1, "n": ["attention = softmax(QKᵀ÷√d)·V, cost grows with n²", "Sentence-BERT: one vector each, 65 hours → 5 seconds", "DPR: dense beats BM25, but not on rare names", "RAG, 2020: knowledge in an index you can swap"]},
+    {"t": "Tier 2: the search tools", "c": 2, "n": ["BM25 and RRF: exact words, then Σ 1 ÷ (60 + rank)", "HNSW, IVF, PQ: fast and small indexes", "ColBERT: one vector per token", "Matryoshka: the first numbers carry the most"]},
+    {"t": "Tier 3: better RAG", "c": 3, "n": ["Lost in the Middle: the edges of the context win", "HyDE: search with an invented answer", "Self-RAG, CRAG grade the hits; Adaptive-RAG routes first", "RAPTOR: a tree of summaries"]},
+    {"t": "Tier 4: agents, tests", "c": 4, "n": ["ReAct: think, act, observe, repeat", "Ragas: supported claims ÷ all claims", "LLM judges agree with people over 80%, with biases", "RAGChecker: retriever or generator at fault?"]},
+    {"t": "Tier 5: the frontier", "c": 0, "n": ["GraphRAG: themes; graphs hurt simple fact questions", "ColPali: pages as pictures, no OCR", "Search-R1: a model learns when to search", "PoisonedRAG: five texts can steer an answer"]},
+    {"t": "Only time for ten?", "c": 1, "n": ["RAG, DPR, HNSW, BM25 with RRF, ColBERT", "Lost in the Middle, Self-RAG, Ragas with LLM judges", "GraphRAG, Contextual Retrieval"]}
+   ]
+  },
+  "books/rag-first-principles/b-metrics-cheatsheet": {
+   "centre": "All metrics",
+   "say": "Ask where it fails, the search, the order, the answer or the judge, and each group of metrics points to its own repair.",
+   "at": "before: B.1 Retrieval metrics (no LLM needed: run these first, they are free)",
+   "title": "All metrics on one map",
+   "branches": [
+    {"t": "Was it found?", "c": 1, "n": ["hit rate@k: did any right chunk come?", "recall@k = found right chunks ÷ all right chunks", "low: check ingestion, add BM25, check the chunks"]},
+    {"t": "Is the order good?", "c": 2, "n": ["precision@k = right chunks in the top k ÷ k", "MRR = mean of 1 ÷ rank of the first right chunk, none = 0", "nDCG = Σ rel ÷ log₂(rank + 1), ÷ the ideal order", "low: add a reranker"]},
+    {"t": "Is the answer good?", "c": 3, "n": ["faithfulness = supported claims ÷ all claims", "correctness: does it agree with the reference?", "faithful but wrong: bad context, not the generator", "right refusals ÷ refusals = precision, ÷ unanswerable = recall"]},
+    {"t": "Can people use it?", "c": 4, "n": ["p95 under 2–3 s, first token under 1 s", "cost = in × in price + out × out price + embedding + servers", "agents: median of at most 3 steps per task"]},
+    {"t": "Is the judge honest?", "c": 0, "n": ["kappa = (observed − chance) ÷ (1 − chance)", "above 0.6 is good, above 0.8 nearly perfect", "swap A and B: same verdict in over 90%"]},
+    {"t": "When not to believe it?", "c": "bad", "n": ["42 questions: recall moves by about ±0.08", "compare on the same questions, in pairs", "document labels flatter recall by ~5 points", "one metric that moves alone is no result"]}
+   ]
+  },
+  "books/rag-first-principles/c-glossary": {
+   "centre": "The words",
+   "say": "Every term belongs to one of six places: preparing text, the index, the search, the answer, the agent, or the tests.",
+   "title": "The words in six groups",
+   "branches": [
+    {"t": "Preparing the text", "c": 1, "n": ["chunk, overlap, recursive splitter, reading order", "contextual retrieval: a line before each chunk", "late chunking: embed first, then split", "MinHash, SimHash: find near copies"]},
+    {"t": "In the index", "c": 2, "n": ["point = id + vector + payload, in a collection", "HNSW: M, ef construction, ef search; IVF: nprobe", "quantisation: fewer bits, then rescoring", "shard, payload index: split and filter"]},
+    {"t": "Finding and sorting", "c": 3, "n": ["dense: by meaning; BM25 and sparse: by words", "RRF: Σ 1 ÷ (60 + rank)", "bi-encoder first, cross-encoder after", "HyDE: an invented answer; multi-query, step-back: new questions"]},
+    {"t": "The answer", "c": 0, "n": ["grounding: only from the context", "faithfulness: supported claims ÷ all claims", "citation, refusal, structured output", "indirect prompt injection: a document gives orders"]},
+    {"t": "Agents", "c": 4, "n": ["an LLM in a loop that chooses tools, then stops", "LangGraph: state, node, edge, checkpointer", "Self-RAG, CRAG, Adaptive RAG: grade or route", "recursion limit, guardrail, human in the loop"]},
+    {"t": "Testing and running", "c": 1, "n": ["golden dataset, LLM-as-judge, Cohen's kappa", "bootstrap: an interval; permutation: a fair test", "trace, usage metadata: see and count each run", "lease, dead-letter queue, token bucket"]}
+   ]
+  },
+  "books/rag-first-principles/d-api-cheatsheet": {
+   "centre": "The API",
+   "say": "The same few calls carry the whole book, and a tutorial that uses the old names is out of date.",
+   "at": "before: D.1 The everyday imports",
+   "title": "The API on one map",
+   "branches": [
+    {"t": "Model and vectors", "c": 1, "n": ["init chat model, then .invoke or .stream", "GPT-5 models refuse a temperature", "embeddings: 1,536 numbers, or cut to 512", "one question: embed query; many texts: embed documents"]},
+    {"t": "Text to chunks", "c": 0, "n": ["Document = text + metadata", "splitter: 800 characters, overlap 120", "the splitter keeps the metadata"]},
+    {"t": "Qdrant", "c": 2, "n": ["a collection fixes size 1,536 and cosine distance", "query points: one call for dense, sparse and hybrid", "filter key: doc id; in LangChain with “metadata.” before it"]},
+    {"t": "Graph and agent", "c": 4, "n": ["a reducer adds messages, it does not overwrite", "create agent: model, tools, prompt, middleware", "limit the model calls in the middleware"]},
+    {"t": "Which names are old?", "c": "bad", "n": ["LLMChain → prompt | llm; RetrievalQA → you retrieve first", "AgentExecutor → create agent", "client.search → query points", "MemorySaver → InMemorySaver"]},
+    {"t": "Does it all work?", "c": 3, "n": ["the ten-line check at the end of the page", "it must print two sources and OK", "LangSmith: set the tracing variable and the key"]}
+   ]
+  },
+  "books/agentic-systems/01-what-an-agent-is": {
+   "centre": "What is an agent?",
+   "say": "An agent is a model in a loop that chooses its own next step, and every extra step costs money and reliability, so build one only when you must.",
+   "branches": [
+    {"t": "What makes it an agent?", "c": 1, "n": ["the loop: observe, reason, act, observe again", "the model only asks, the code runs the tool", "it stops when it says done, or the budget is used"]},
+    {"t": "Workflow or agent?", "c": 2, "n": ["the test: who decides the next step?", "code decides: a workflow, each step can be tested", "the model decides: an agent, test the whole run", "can you draw the flowchart? then build a workflow"]},
+    {"t": "Why are steps expensive?", "c": "bad", "n": ["independent steps: success = p to the power n", "90% per step, 10 steps: only 34.9%", "10 steps above 90% need 99% per step", "8 steps: about 7 times the price of one call"]},
+    {"t": "How much freedom?", "c": 4, "n": ["suggest → ask first → act and report → alone", "more freedom only if it is reliable and can be undone", "Uber, Anthropic, LinkedIn: all only suggest"]},
+    {"t": "What did they learn?", "c": 3, "n": ["Uber: a fixed pipeline, 48.9% helpful, 70,000 answers", "Anthropic: agent 4, multi-agent 15 times a chat’s tokens", "LinkedIn: 80% was fast, the last 20% was the work", "start to test with about 20 real questions"]},
+    {"t": "When not to build one?", "c": "bad", "n": ["simple code does it", "too little time or money for n steps", "you cannot say what a right result is", "actions cannot be undone and nobody approves"]}
+   ]
+  },
+  "books/agentic-systems/02-the-building-blocks": {
+   "centre": "Building blocks",
+   "say": "An agent is five blocks that meet in one context window, so when a run fails, find the weak block before you buy a bigger model.",
+   "branches": [
+    {"t": "Which model?", "c": 1, "n": ["test it on your own steps, not on a leaderboard", "right tool, right arguments, or rightly no tool", "a router: small model for routine, large for hard"]},
+    {"t": "What is a good tool?", "c": 2, "n": ["a clear name, and when to use it", "returns few lines, and only what matters", "an error that says what to do next", "safe to call twice, or it invites everyone twice"]},
+    {"t": "What must the prompt say?", "c": 4, "n": ["role and goal, hard limits, output format", "when to stop, with two or three good examples", "keep it in version control, test every edit"]},
+    {"t": "What does it remember?", "c": 1, "n": ["the window, a scratchpad, a store outside", "events, facts, and how to do things", "pick by recency + importance + relevance", "write a rule to the store before you shorten"]},
+    {"t": "Where is the run?", "c": 0, "n": ["state: step, plan, open call, budget, errors", "save it after every step, then you can resume", "note the open call before you run it"]},
+    {"t": "What does a full window do?", "c": "bad", "n": ["facts in the middle get lost", "every step sends the whole history again", "25,000 tokens from step 5 to step 30: 650,000 more", "shorten every 10 steps: 44% fewer input tokens"]}
+   ]
+  },
+  "books/agentic-systems/03-reasoning-patterns": {
+   "centre": "How one agent thinks",
+   "say": "Start with the simplest loop, add a pattern only when a measured failure asks for it, and trust a check from outside more than a second thought.",
+   "branches": [
+    {"t": "Does thinking first help?", "c": 1, "n": ["yes, if the model knows the facts: 6% → 44%", "no, if it does not: 0% → 0%", "a vote fails when all chains make the same mistake", "a nice chain is no proof of the real reason"]},
+    {"t": "Why does ReAct get stuck?", "c": "bad", "n": ["think, act, observe, repeat", "it repeats the same look-ups until the budget ends", "my run: plain loop 56%, guard or better tool 75%", "both fixes together: 100%, same model"]},
+    {"t": "When to plan first?", "c": 2, "n": ["many steps that do not need each other", "replay: n·prompt + n(n−1)÷2·(thought + observation)", "20 steps: 126,000 tokens, with a plan 22,850", "caching removes most of that price gap"]},
+    {"t": "Who finds the mistake?", "c": 3, "n": ["self-review: 43 of 50 before, 43 of 50 after", "a failing test shown to the model: 48 of 50", "good checks: tests, a compiler, the evidence"]},
+    {"t": "What is a “pass” worth?", "c": 4, "n": ["right if accepted: p·r ÷ (p·r + (1−p)·f)", "p: share right; r, f: right and wrong ones accepted", "r = 1, f = 0.2: p = 0.9 gives 97.8%, p = 0.3 68.2%", "first accepted of many tries: no more sure than one"]},
+    {"t": "How to choose?", "c": 0, "n": ["measure accuracy, cost ÷ accuracy, and time", "tree search: only if each step is cheap to score", "steps known in advance? use a fixed pipeline", "keep a pattern only if the numbers stay better"]}
+   ]
+  },
+  "books/agentic-systems/04-workflow-patterns": {
+   "centre": "Patterns in code",
+   "say": "Write the path in code, hand the model one decision at a time, and measure every decision you hand over.",
+   "branches": [
+    {"t": "Chain: known steps", "c": 1, "n": ["success = r to the power n: five steps at 90% → 59%", "a gate that sees 80% of errors, one retry: 59% → 87%", "my run, loose prompt: 12 of 20, with gates 16", "a gate cannot see a value that is valid but wrong"]},
+    {"t": "Router: which way?", "c": 2, "n": ["sort the input once, then a fixed handler", "my run: it caught 0 of 7 hard questions", "cascade: cheap twice, strong if they differ: 88%", "judge it by where hard and easy inputs went"]},
+    {"t": "Parallel: what does it buy?", "c": 4, "n": ["time, not tokens: five calls, 4.6 → 1.0 seconds", "a vote needs the right answer to be the top one", "my run: the vote stayed at 40%", "best of 5 with a real check: 10% → 30%"]},
+    {"t": "Orchestrator: split unknown", "c": 0, "n": ["a model plans, workers run, a model joins", "each brief: goal, format, sources, limits", "about 15 times the tokens of a chat", "only for broad questions that are worth it"]},
+    {"t": "Evaluator: when to stop?", "c": "bad", "n": ["write, check, send back the failures, repeat", "my judge model cannot count: 32% right on word limits", "code checks first, then a judge you have measured", "stop on pass, on a round limit, on no progress"]},
+    {"t": "How to run it safely?", "c": 3, "n": ["save after every step, resume where it stopped", "send with a key, so nothing goes out twice", "a person approves before money moves", "start with a chain, add one part per failure"]}
+   ]
+  }
+ },
+ "series": {
+  "books/rag-first-principles": {
+   "centre": "The RAG book",
+   "say": "Build a small system, measure it, repair the weakest stage, then look one layer down.",
+   "at": "before: Before you start",
+   "title": "The whole book on one map",
+   "branches": [
+    {"t": "Get ready, first RAG", "c": 1, "pages": {"books/rag-first-principles/01-setup": "install, set the key, run one script", "books/rag-first-principles/02-study-plan": "four weeks, or a five-day sprint", "books/rag-first-principles/03-the-corpus": "14 documents, 47 test questions", "books/rag-first-principles/01-why-rag": "why put facts in the prompt?", "books/rag-first-principles/02-embeddings": "meaning as a point in space", "books/rag-first-principles/03-first-rag": "a whole RAG in about 70 lines"}},
+    {"t": "Build it, search better", "c": 2, "pages": {"books/rag-first-principles/04-qdrant": "a real vector database", "books/rag-first-principles/05-chunking": "how big is a chunk? measure it", "books/rag-first-principles/06-generic-rag": "a pipeline you can use again", "books/rag-first-principles/07-more-data": "add, change and delete documents", "books/rag-first-principles/08-bm25-and-hybrid": "exact words next to meaning", "books/rag-first-principles/09-advanced-retrieval": "rerank, rewrite, filter"}},
+    {"t": "Measure, then let it act", "c": 3, "pages": {"books/rag-first-principles/10-evaluation": "every metric, and how to move it", "books/rag-first-principles/11-hallucination": "keep the answer inside the text", "books/rag-first-principles/12-not-enough-data": "when to say “I do not know”", "books/rag-first-principles/13-observability": "why did it answer that?", "books/rag-first-principles/14-langgraph-basics": "RAG as a graph: branch and loop", "books/rag-first-principles/15-agentic-rag": "the model decides when to search", "books/rag-first-principles/16-multi-agent-and-guardrails": "stop loops, protect the data"}},
+    {"t": "Real users, more data", "c": 4, "pages": {"books/rag-first-principles/17-production": "from a script to a service", "books/rag-first-principles/18-terabyte-scale": "terabytes: size, cost, shards", "books/rag-first-principles/19-whats-new-in-rag": "which new ideas are worth it?", "books/rag-first-principles/20-interview-question-bank": "test yourself on the whole book"}},
+    {"t": "One layer down", "c": 0, "pages": {"books/rag-first-principles/21-retrieval-metrics-deep": "is the gain real, or noise?", "books/rag-first-principles/22-vector-search-internals": "HNSW from zero, small vectors", "books/rag-first-principles/23-fusion-and-sparse": "how to join two ranked lists", "books/rag-first-principles/24-rerankers": "read question and chunk together", "books/rag-first-principles/25-choosing-an-embedding-model": "test models on your own text", "books/rag-first-principles/26-hallucination-forensics": "break it on purpose, find the cause", "books/rag-first-principles/27-retrieval-debugging": "which stage lost the chunk?"}},
+    {"t": "Documents, look-ups", "c": 1, "pages": {"books/rag-first-principles/28-documents-in-the-real-world": "scans, tables, columns, old files", "books/rag-first-principles/29-context-construction": "what to send, and in what order", "books/rag-first-principles/30-ingesting-a-million-pdfs": "a queue that survives crashes", "books/rag-first-principles/a-research-papers": "53 papers in five tiers", "books/rag-first-principles/b-metrics-cheatsheet": "all metrics, formulas, targets", "books/rag-first-principles/c-glossary": "every term in one or two lines", "books/rag-first-principles/d-api-cheatsheet": "the calls, old names and new"}}
+   ]
+  },
+  "books/agentic-systems": {
+   "centre": "Agentic systems",
+   "say": "First know what an agent is and what it is made of, then give it as little freedom as the job allows.",
+   "at": "before: The ten chapters",
+   "title": "The chapters on one map",
+   "branches": [
+    {"t": "What is an agent?", "c": 1, "pages": {"books/agentic-systems/01-what-an-agent-is": "a model in a loop, and when not to build one"}},
+    {"t": "What is it made of?", "c": 2, "pages": {"books/agentic-systems/02-the-building-blocks": "model, tools, prompt, memory, state"}},
+    {"t": "How does it think?", "c": 4, "pages": {"books/agentic-systems/03-reasoning-patterns": "ReAct, plans, checks, search"}},
+    {"t": "Who decides the next step?", "c": 3, "pages": {"books/agentic-systems/04-workflow-patterns": "five patterns with the path in code"}}
+   ]
+  }
+ }
+}

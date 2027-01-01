@@ -1,6 +1,6 @@
 # Study Plan
 
-Three versions. Pick one and put it in your calendar.
+Two versions. Pick one and put it in your calendar.
 
 - **[The 4-week plan](#the-4-week-plan)**: ~10–12 h/week. The main path; finishes the book with exercises.
 - **[The 5-day interview sprint](#the-5-day-interview-sprint)**: you have an interview soon.

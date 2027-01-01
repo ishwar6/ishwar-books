@@ -1,0 +1,317 @@
+{
+ "pages": {
+  "writings/deepseek-6-v4-and-v4-1": {
+   "centre": "V4: a million tokens",
+   "say": "V4 stores one entry for a group of tokens, not one for each token, so a token of context costs V4-Flash 3,514 bytes, against 48,068 in V3.2.",
+   "branches": [
+    { "t": "Why is the cache the wall?", "c": "bad", "n": ["every token leaves numbers in every layer that stores", "bytes = 2 × layers × KV heads × head length × bytes per number", "67B model of 2023: 389,120 bytes per token; V3: 70,272", "V3's design at 1M tokens: 73.7 GB for one conversation"] },
+    { "t": "What did V3.2 not solve?", "c": 0, "n": ["it reads only the best 2,048 tokens", "but it still stores every token: 48,068 bytes", "so V4 must store fewer entries, not only read fewer"] },
+    { "t": "CSA: sharp, but partial", "c": 1, "n": ["4 tokens → 1 entry, a learned weighted mix", "it also mixes in the 4 tokens before, so no phrase is cut", "an indexer picks the best 512 (Flash) or 1,024 (Pro) entries"] },
+    { "t": "HCA: blurry, but complete", "c": 4, "n": ["128 tokens → 1 entry: 8,192 entries for 1M tokens", "so few that a query reads them all, with no indexer", "CSA and HCA layers alternate", "both also read the last 128 tokens exactly"] },
+    { "t": "How do we count V4-Flash?", "c": 3, "n": ["bytes per token = Σ (entry + indexer key) ÷ tokens per entry", "entry: 448 content + 128 position + 8 scales = 584 bytes", "21 CSA layers × (584 + 68) ÷ 4 = 3,423", "20 HCA layers × 584 ÷ 128 = 91; total 3,514 bytes"] },
+    { "t": "Two small repairs", "c": 2, "n": ["sink: an extra term below the line, so a head can stay silent", "one entry is key and value, so RoPE turns the values too", "turn the output back by −i: only the distance is left"] }
+   ]
+  },
+  "writings/deepseek-one-cache-for-many-layers": {
+   "centre": "V4.1 Flash",
+   "say": "V4.1-Flash stores context in only 4 of its 40 layers, in 4-bit numbers, and the other layers read those entries: 890 bytes per token.",
+   "branches": [
+    { "t": "Three kinds of layer (CSA2)", "c": 1, "n": ["Full: builds and stores the cache, picks the entries", "Reindex: reads that cache, makes its own choice", "Reuse: copies the cache and the choice", "only Full layers add bytes: layers 2, 8, 14 and 20"] },
+    { "t": "How do we get 890 bytes?", "c": 3, "n": ["FP4 entry: 256 + 32 scales = 288 bytes, plus a key of 68", "3 encoder layers, 2 tokens per entry: 356 ÷ 2 = 178 each", "1 decoder layer, 1 token per entry: 356", "3 × 178 + 356 = 890; at 1M tokens 0.93 GB"] },
+    { "t": "Why is reading a prompt half the work?", "c": 2, "n": ["decoder cache = output of the last encoder layer × a matrix", "so a prompt token runs 20 layers, not 40", "only the last 128 tokens also run the decoder", "8B weights active in prefill, 16B in decode"] },
+    { "t": "389,120 → 890 bytes: which levers?", "c": 0, "n": ["67B → V3.2: a smaller entry (MLA, then FP8)", "V3.2 → V4-Flash: one entry for many tokens", "V4-Flash → V4.1-Flash: fewer layers store, fewer bits", "together 437 times less"] },
+    { "t": "Engram: look it up", "c": 4, "n": ["hash the last 2, 3 and 4 tokens → rows of learned vectors", "gate = sigmoid(±√|s|), s = h · k ÷ √d: shut if they clash", "reads 48 rows per token out of 196.6B parameters", "rows depend only on the tokens, so CPU memory can hold them"] },
+    { "t": "What to watch", "c": "bad", "n": ["890 counts only the cache that grows with the text", "40 windows of 128 tokens come on top: 2.7 MB in all", "Engram and the two halves are in V4.1 only, not in V4"] }
+   ]
+  },
+  "writings/deepseek-mhc-and-four-bit-weights": {
+   "centre": "mHC and 4-bit weights",
+   "say": "V4 keeps four residual streams stable with a mixing matrix whose rows and columns sum to 1, and stores its experts in 4 bits.",
+   "branches": [
+    { "t": "Four streams, not one", "c": 1, "n": ["plain bypass: x + F(x), the input passes unchanged", "hyper-connections: X′ = B X + C F(A X)", "B mixes the 4 streams, A reads from them, C writes to them"] },
+    { "t": "Why does free mixing explode?", "c": "bad", "n": ["the old state is multiplied by the product of all B", "row sum 1.2: after 40 layers × 1,470", "27B model: gain up to 3,000, loss jump near step 12,000"] },
+    { "t": "The fix: mHC", "c": 3, "n": ["every row and every column of B sums to 1, no entry below 0", "a product of such matrices is again such a matrix", "so the bypass never makes a signal longer"] },
+    { "t": "Sinkhorn-Knopp", "c": 2, "n": ["take exp of each entry, so all are positive", "divide each column by its sum, then each row; 20 rounds", "[[1, 3], [1, 1]] → 0.366 and 0.634", "not exact: the paper's gain is about 1.6, not 1"] },
+    { "t": "Experts in FP4", "c": 4, "n": ["4 bits + 8 ÷ 32 for the scale = 4.25 bits per weight", "trained with its own rounding errors", "V4-Flash files: 159.6 GB; in BF16 568 GB"] },
+    { "t": "Muon and DSpark", "c": 0, "n": ["Muon: ten times s → a s + b s³ + c s⁵, strengths go near 1", "DSpark drafts 5 tokens, with a confidence for each", "accepted on average = a₁ + a₂ + …, a = product of confidences", "V4-Flash writes 60 to 85% faster for a user than with MTP-1"] }
+   ]
+  },
+  "writings/deepseek-7-running-deepseek": {
+   "centre": "Does it fit?",
+   "say": "Weights plus the cache of your longest conversation must stay within about 90% of the machine's memory.",
+   "branches": [
+    { "t": "Part 1: the weights", "c": 1, "n": ["bytes = parameters × bits ÷ 8", "all experts must be stored, even if a token uses few", "V3: 1,342.3 GB in BF16, 688.6 in FP8, 404.9 at 4 bits"] },
+    { "t": "What do file names hide?", "c": "bad", "n": ["a \"4-bit\" file is 4.83 bits on V3, not 4: scales, and some finer parts", "real bits = 8 × file size ÷ parameters", "the \"131 GB\" R1 file is 131 GiB = 140.2 GB"] },
+    { "t": "Part 2: the KV cache", "c": 2, "n": ["cache = bytes per token × tokens of the conversation", "V3: (512 + 64) × 61 layers × 2 bytes = 70,272", "32K tokens: 2.30 GB; each new user adds their own cache", "the 8B Llama distill needs 131,072, more than V3"] },
+    { "t": "The fit test", "c": 3, "n": ["weights + cache ≤ 0.9 × memory of the machine", "the 10% is our own rule: buffers and the system", "V3 at 4 bits: 404.9 + 2.3 = 407.2 ≤ 460.8, a 512 GB Mac"] },
+    { "t": "What fits where?", "c": 0, "n": ["16 GB laptop: R1 distill 7B or 8B at 4 bits", "128 GB: V4-Flash at 2 bits", "8 H100 = 640 GB: V4.1-Flash, but not V3 in FP8", "8 H200 = 1,128 GB: V3, R1 or V4-Pro"] },
+    { "t": "Which trap is the costliest?", "c": "bad", "n": ["R1 files of January 2025 have no MLA data", "their cache for 32K tokens: 163.7 GB, not 2.30", "to fit says nothing about speed"] }
+   ]
+  },
+  "writings/deepseek-speed-and-home-tools": {
+   "centre": "Speed at home",
+   "say": "A model stores all its weights but reads only the active ones, so bandwidth and active size set the writing speed.",
+   "branches": [
+    { "t": "Stored or read?", "c": 1, "n": ["V3 stores 671B weights, and 97.4% are routed experts", "one token reads 8 of 256 experts per layer: 37B in all", "stored size decides if it fits, read size how fast it is"] },
+    { "t": "The speed ceiling", "c": 3, "n": ["tokens per second ≤ bandwidth ÷ bytes read per token", "V3 at 4 bits: 819 ÷ 22.7 = 36.0 on an M3 Ultra", "dense 70B: 41.9 GB per token, so 19.5", "reported for R1 on that Mac: 17 to 18"] },
+    { "t": "Where can experts live?", "c": 4, "n": ["GPU: attention, shared expert, KV cache", "RAM: most routed experts", "SSD: Engram tables and cold experts", "each miss on the SSD costs a long wait"] },
+    { "t": "The tools", "c": 0, "n": ["llama.cpp: GGUF files, splits a model over GPU and RAM", "KTransformers: experts on the CPU, the rest on one GPU", "its V3 report: 12.21 tokens/s, all 8 experts", "Ollama: R1 distills with one command"] },
+    { "t": "Best balance at home", "c": 2, "n": ["V4-Flash at 2 bits on a 128 GB machine", "13B active weights, against 37B for V3", "ds4 reports 39.35 tokens/s on an M5 Max"] },
+    { "t": "Limits", "c": "bad", "n": ["long prompts on a Mac: 12,384 tokens took 211 s to read", "the old big cache is read too: ceiling 36.0 → 9.7", "6 experts for 8 changes the model, so compare like with like"] }
+   ]
+  },
+  "writings/deepseek-gpu-recipes-and-open-libraries": {
+   "centre": "One GPU node",
+   "say": "Eight large GPUs hold the model: each has a copy of the small attention part, and the experts are spread over all of them.",
+   "branches": [
+    { "t": "How is one model split?", "c": 1, "n": ["TP slices each matrix, DP copies, EP spreads experts", "attention is small: copy it on every GPU", "experts are 97% of the weights: spread them", "per GPU: copied part + (file − copied part) ÷ GPUs"] },
+    { "t": "Which GPUs hold what?", "c": 0, "n": ["V3 (688.6 GB): 8 H200, 8 MI300X or two nodes of 8 H100", "V4-Pro: 8 H200 with FP4 weights, or newer GPUs", "V4.1-Flash (510.3 GB): 8 H200 or one GB200 NVL4 tray", "8 H100 too, with its n-gram tables in host memory"] },
+    { "t": "How much do guesses help?", "c": 3, "n": ["tokens per step = 1 + a + a² + …, a = chance to be accepted", "V3: one guess, accepted 85 to 90% of the time", "1.8 times faster for one user, less on a full server", "V4's official files use DSpark, not MTP"] },
+    { "t": "The open libraries", "c": 4, "n": ["FlashMLA: attention; DeepGEMM: matrix products", "DeepEP: sends tokens to experts and back", "EPLB: which experts to copy; 3FS: files and disk cache"] },
+    { "t": "What does a wide spread cost?", "c": 2, "n": ["8 → 256 GPUs: dispatch 77 → 194 µs", "the biggest step is leaving one server", "MegaMoE overlaps send, compute and return: 1.50 to 1.73 times"] },
+    { "t": "Huawei and old kernels", "c": "bad", "n": ["2024: Ascend is a target; Oct 2026: DeepInfer runs on it", "which chips serve the public API is not known", "FlashMLA dropped Hopper, V3, V3.2 and V4.0 in Sept 2026"] }
+   ]
+  },
+  "writings/deepseek-serving-at-scale": {
+   "centre": "Serving at scale",
+   "say": "Some machines read prompts, others write answers, old notes wait on disk, and the wire between GPUs sets the speed limit.",
+   "branches": [
+    { "t": "Why two kinds of machine?", "c": 1, "n": ["a long prompt pauses everybody's writing on a shared GPU", "prefill unit: 32 GPUs, 9 routed experts on each", "decode unit: 144 GPUs, 2 routed experts on each"] },
+    { "t": "Why spare experts?", "c": 4, "n": ["256 experts + 32 copies of the busiest = 288 slots", "the slowest GPU sets the pace of a step", "goal: no single GPU gets far more tokens than the others"] },
+    { "t": "What sets the speed limit?", "c": "bad", "n": ["one trip = (1 + 2) bytes × tokens × experts × d ÷ wire speed", "32 tokens, 9 experts, d = 7,000, 50 GB/s: 120.96 µs", "2 micro-batches × 61 layers: 14.76 ms, 67 tokens/s", "users got 20 to 22 tokens per second"] },
+    { "t": "One day in February 2025", "c": 0, "n": ["608B tokens in, 168B out, 226.75 nodes on average", "56.3% of the input came from the cache on disk", "one node writes about 700 conversations at once"] },
+    { "t": "What is the 545%?", "c": 3, "n": ["(revenue − cost) ÷ cost: 562,027 against 87,072 dollars", "over revenue it is 84.5%", "assumes R1 prices for all tokens and 2 dollars per GPU-hour", "DeepSeek: real revenue was \"substantially lower\""] },
+    { "t": "The cache on disk in V4.1", "c": 2, "n": ["1/8 of V4's: global part ÷ 4, and no window on disk", "made to keep a conversation for over 72 hours", "window gone? read the last 128 tokens again"] }
+   ]
+  },
+  "writings/deepseek-8-the-specialised-models": {
+   "centre": "Code, maths, GRPO",
+   "say": "Code and maths answers can be checked by a program, and that gave DeepSeek GRPO and a first measure of what it adds.",
+   "branches": [
+    { "t": "Why side models?", "c": 0, "n": ["one skill, one change: a cleaner experiment", "tests and known answers make good rewards", "ideas that worked moved into the main models"] },
+    { "t": "Coder", "c": 1, "n": ["sort the files of a repository by their imports", "fill-in-the-middle on 50% of samples keeps both skills", "Coder-V2: a V2 checkpoint + 6T tokens, then merged in V2.5"] },
+    { "t": "How do you mine maths?", "c": 4, "n": ["a small classifier scores every page of the web crawl", "over 10% of a site's pages found: a maths site, look again", "4 rounds: 120B tokens"] },
+    { "t": "GRPO", "c": 2, "n": ["PPO needs a second network that predicts the score", "GRPO: the group's mean reward instead; a judge is still needed", "advantage = (reward − group mean) ÷ spread", "(1, 0, 0, 1) → +1, −1, −1, +1; if all are equal: 0"] },
+    { "t": "What did RL add?", "c": 3, "n": ["Pass@K: at least one of K is right = 1 − (1 − p)ᴷ", "Maj@K: the most common answer is right", "RL raised Maj@K, not Pass@K; authors: steadier, not more able"] },
+    { "t": "When does a vote hurt?", "c": "bad", "n": ["a vote makes the favourite stronger, right or wrong", "Maj@3: p = 0.6 → 0.648, p = 0.4 → 0.352", "my toy: sharper answers lose the long shots"] }
+   ]
+  },
+  "writings/deepseek-proofs-and-provers": {
+   "centre": "Who judges a proof?",
+   "say": "A judge that is hard to fool makes a strong reward: a program for formal proofs, a checked verifier for proofs in words.",
+   "branches": [
+    { "t": "Lean as the judge", "c": 1, "n": ["a small kernel checks every step", "sorry = a hole: accepted with a warning", "reward 1 only with no error and no sorry, else 0"] },
+    { "t": "Prover-V2: plan, then fill", "c": 2, "n": ["V3 writes a proof plan with holes", "a 7B prover proves each hole as its own theorem", "Lean checks the whole; it becomes training data", "88.9% of miniF2F-test, with 8,192 tries per problem"] },
+    { "t": "Which branch does the search try?", "c": 0, "n": ["score = average reward + √(2 ln all visits ÷ its visits)", "few visits → large bonus; old visits fade (0.99)", "a visit pays 1 if it finds a new proof state"] },
+    { "t": "Math-V2: proofs in words", "c": 4, "n": ["a verifier gives 0, 0.5 or 1, paid for matching the expert", "× a score for its reasons, so an invented fault pays 0", "writer: 0.76 for the proof + 0.24 for an honest self-check", "118 of 120 on Putnam 2024, with heavy search"] },
+    { "t": "GRM: no fixed answer", "c": 3, "n": ["writes principles, then a critique, then a score", "add the scores of many judgements, do not count wins", "67.9 with one sample, 71.0 with 32, 72.8 with the best 16"] },
+    { "t": "Traps", "c": "bad", "n": ["RL found a Lean bug that hid a sorry: reward hacking", "always read a score with its number of tries", "Prover-V1.5: 51.6% at 128 tries, 60.2% at 102,400", "PutnamBench: cite 47, not 49; two statements were wrong"] }
+   ]
+  },
+  "writings/deepseek-vision-and-ocr-models": {
+   "centre": "Images as tokens",
+   "say": "An image is a budget of tokens: VL2 spends more to keep detail, and DeepSeek-OCR spends very few to store a page of text.",
+   "branches": [
+    { "t": "VL2: tiles", "c": 1, "n": ["tiles of 384 pixels, at most 9, + 1 small whole image", "27 × 27 vectors → 14 × 14 = 196 tokens per tile", "tokens = 210 + 1 + 14r × (14c + 1)", "screenshot 1920 × 1080: 4 × 2 tiles, 1,807 tokens"] },
+    { "t": "OCR: a page as a picture", "c": 2, "n": ["SAM sees all patches, mostly in small windows", "a squeeze leaves 1 token for 16 patches", "then CLIP looks at everything, on few tokens", "tokens = (side ÷ 16)² ÷ 16: 64, 100, 256 or 400"] },
+    { "t": "How right is the text?", "c": 3, "n": ["compression = text tokens ÷ vision tokens", "under 10 times: precision about 97%", "at 19.7 times: 59.1%; words left out are not counted"] },
+    { "t": "Janus: two encoders", "c": 4, "n": ["understanding wants meaning: SigLIP", "drawing wants layout: 576 codes from a fixed list", "one shared transformer in the middle"] },
+    { "t": "ESFT: train few experts", "c": 0, "n": ["share of an expert = its tokens ÷ (tokens × K)", "train only the top experts, freeze the rest", "against training all: task 49.4 and 51.0, general 61.5 and 58.8"] },
+    { "t": "Limits, and what moved on", "c": "bad", "n": ["97% precision is not a page without mistakes", "newspapers hold 4,000 to 5,000 text tokens: cut into tiles", "V4.1 reads images, but with a new encoder from scratch"] }
+   ]
+  },
+  "writings/deepseek-9-deepinfer": {
+   "centre": "The open engine",
+   "say": "DeepInfer serves one model, so it fixes everything around it: pure steps chosen by a vote, 890 bytes per token, and copies of busy experts.",
+   "branches": [
+    { "t": "What is released?", "c": 0, "n": ["DeepInfer: the engine, for DeepSeek-V4.1-Flash only", "an offline Python library, no web server", "runs on Blackwell GPUs or Huawei Ascend 950"] },
+    { "t": "Why do the GPUs vote?", "c": 1, "n": ["an expert layer waits for every GPU of the group", "so a step is all prefill or all decode, never mixed", "every 70 decode steps: prefill if all have a prompt", "every 100: one vote is enough; a rank with a full cache says no"] },
+    { "t": "Pool 1: shared blocks", "c": 3, "n": ["bytes per token = Σ (main + index entry) ÷ tokens per entry", "3 layers × (288 + 68) ÷ 2, plus 1 layer × 356 = 890", "131,072 tokens: 1,024 blocks, 111.4 MiB"] },
+    { "t": "Pool 2: one fixed slot", "c": 4, "n": ["a ring for the last tokens of each layer, same size always", "128 places for the window + 16 to undo wrong guesses", "43 rings: about 3.3 MiB for each running sequence"] },
+    { "t": "How are busy experts shared?", "c": 2, "n": ["balance = busiest GPU ÷ average GPU, 1.00 is perfect", "spare slots hold copies of the busiest experts", "each copy goes where it raises the peak least", "toy: 2.00 → 1.07; DeepSeek reports 1.045 to 1.090"] },
+    { "t": "Limits", "c": "bad", "n": ["a new prompt may wait up to 100 decode steps, or longer", "memory full: the longest answers end early", "not released: front end, KV store, balancers, KV transfer"] }
+   ]
+  },
+  "writings/deepseek-deepinfer-deeper-and-compared": {
+   "centre": "Around the engine",
+   "say": "Check only the guesses that pay, hide the CPU work, keep the prefix cache outside; for an online service, take vLLM or SGLang.",
+   "branches": [
+    { "t": "Which guesses pay?", "c": 2, "n": ["a guess lives only if all guesses before it do: multiply", "expected tokens = requests + Σ chances", "choose the size with the most expected tokens per second"] },
+    { "t": "The toy, and DeepSeek", "c": 3, "n": ["20 guesses: check the 12 best, 13.69 tokens in 12.0 ms", "checking all 20 is 15% worse", "DeepSeek: −1.5% at light load, +11.0% at heavy load"] },
+    { "t": "Hide the CPU work", "c": 1, "n": ["CPU work of one step runs during the next GPU step", "it plans before the accepted count is known", "a small GPU kernel then corrects the lengths"] },
+    { "t": "Where is the prefix cache?", "c": 4, "n": ["not in the engine: a separate store on SSDs", "any machine can then serve any request", "window missing after a hit? run a short tail again"] },
+    { "t": "Read the charts with care", "c": "bad", "n": ["27,700 tokens/s per SM100 GPU, 256 requests per rank", "75% accepted guesses is an assumption", "all requests of a rank share one prefix"] },
+    { "t": "Which engine?", "c": 0, "n": ["online service: vLLM or SGLang", "large offline V4.1-Flash jobs on SM100 or Ascend: DeepInfer", "DeepInfer can repeat results: fixed seed and two settings", "to learn engine design: read DeepInfer"] }
+   ]
+  },
+  "writings/deepseek-late-2026-releases": {
+   "centre": "Sept to Dec 2026",
+   "say": "One new model generation, two retrained updates of it, a cheaper and wider API, and a model that calls tools in parallel.",
+   "branches": [
+    { "t": "Three models, one shape", "c": 1, "n": ["10 Sept: V4.1-Flash, the one new generation", "17 Oct: -1017, trained again with self-feedback", "14 Dec: -1214, parallel tools and computer use", "same config file: higher scores do not come from a new shape"] },
+    { "t": "Why did the price fall?", "c": 2, "n": ["agents send the same context again at every step", "a cache hit costs 1/50 of a miss", "peak, 1M tokens: 0.30 dollars in, 1.20 out, 0.006 for a hit", "change an early line, and the text after it is a miss"] },
+    { "t": "What did the API gain?", "c": 4, "n": ["17 Oct: search and fetch", "13 Nov: server-side search, files, links, speech", "none of these tools come with the open weights"] },
+    { "t": "Why call tools in parallel?", "c": 3, "n": ["time = trips × (start + tool) + calls × write", "6 file reads: 42 s one by one, 12 s in one turn", "saved = (calls − 1) × (start + tool)", "only if no call needs the result of another"] },
+    { "t": "How good is -1214?", "c": 0, "n": ["Terminal-Bench 4.1: 39.2 → 61.1, measured by DeepSeek", "DeepSeek: still behind the leading closed models", "weights open (MIT), training method not published"] },
+    { "t": "What did not come?", "c": "bad", "n": ["no V4.1-Pro, no V5, no new R model", "V4-Pro was to end on 14 Sept, but it stayed", "trained on NVIDIA and Ascend chips: no split given"] }
+   ]
+  },
+  "writings/deepseek-late-2026-kernels-chips-and-sandboxes": {
+   "centre": "Under the models",
+   "say": "A bar that only rises finds the best scores in one read, the kernels now run on Huawei chips, and agents train in millions of sandboxes.",
+   "branches": [
+    { "t": "DeepSelect: a rising bar", "c": 1, "n": ["read each score once, block by block", "keep only numbers above the bar", "buffer full → keep the best k, bar = the smallest of them", "best 2 of 12 scores: the bar rises to 5, then to 8"] },
+    { "t": "How much work is left?", "c": 3, "n": ["mean work ≤ (1 + k ÷ B₂) × (k + B + B₂) × (1 + ½ + … + 1/m)", "m = number of blocks, so it grows like a logarithm", "1M scores, k = 512: bound 28,655, my run 10,815 (1.08%)"] },
+    { "t": "Why a random block order?", "c": "bad", "n": ["rising scores: every number beats the bar", "250,000 sorted scores: 374,416 in file order", "random block order: about 10,000"] },
+    { "t": "64 heads → 1", "c": 2, "n": ["without the ReLU, the sum moves inside the dot product", "one folded query, one product per key", "finds 77.1% of the true top 512; a shortlist 98.9%", "third party, for prefill only"] },
+    { "t": "Huawei Ascend", "c": 0, "n": ["30 Sept: a partner for each NVIDIA kernel library", "attention prefill at 98.5% of the chip's peak", "FlashMLA dropped the H100 family and V3 to V4.0"] },
+    { "t": "DSec: sandboxes for agents", "c": 4, "n": ["about 3 million a day on around 160 machines", "most wait for the model, so many fit on one machine", "memory is the harder limit, not the processor", "described in a paper, not released"] }
+   ]
+  },
+  "writings/deepseek-10-the-maths-from-zero": {
+   "centre": "Scores and shares",
+   "say": "Multiply in pairs and add: that gives almost every score in a model, and softmax turns the scores into shares that add up to 1.",
+   "branches": [
+    { "t": "Dot product", "c": 1, "n": ["multiply place by place, then add", "(1, 2) · (3, 1) = 3 + 2 = 5", "= length of one arrow × shadow of the other on it", "same way: positive; right angle: 0; opposite: negative"] },
+    { "t": "Matrix × vector", "c": 4, "n": ["one dot product for each row", "m rows, n columns: m × n numbers, m × n multiply-adds", "fewer rows than columns make the vector shorter", "columns that sum to 1 keep the total (mHC)"] },
+    { "t": "Softmax", "c": 3, "n": ["share = exp(score) ÷ sum of all exp(scores)", "(2, 1, 0) → (0.665, 0.245, 0.090)", "only differences count: a gap of 1 = a factor of 2.718"] },
+    { "t": "Why the exponential?", "c": 0, "n": ["scores can be negative, exp(score) never is", "adding in the exponent = multiplying outside", "take the largest score away first, so nothing overflows"] },
+    { "t": "Temperature", "c": 2, "n": ["divide every score by T before the softmax", "T = 2, flatter: 0.506, 0.307, 0.186", "T = 0.5, sharper: 0.867, 0.117, 0.016"] },
+    { "t": "Sigmoid", "c": 0, "n": ["1 ÷ (1 + exp(−x)): 0 → 0.5, 2 → 0.881", "one score alone becomes a number from 0 to 1", "V3's router: one good expert does not lower another"] }
+   ]
+  },
+  "writings/deepseek-the-maths-of-one-training-step": {
+   "centre": "One training step",
+   "say": "The loss is minus the log of the right token's share, and each step moves every weight a little against its slope.",
+   "branches": [
+    { "t": "The loss", "c": 1, "n": ["loss = −ln(share of the right token)", "share 0.665 → 0.408; share 0.090 → 2.408", "pure guessing among 129,280 tokens: 11.77"] },
+    { "t": "Why a logarithm?", "c": 0, "n": ["ln undoes e to a power", "the log of a product is a sum of logs", "so the losses add up to −ln(chance of the whole text)"] },
+    { "t": "Four slope rules", "c": 4, "n": ["slope = change of the output ÷ small change of the input", "x² → 2x; e to the x → itself; ln x → 1/x", "a function inside a function: multiply the slopes"] },
+    { "t": "The step", "c": 2, "n": ["w ← w − learning rate × slope", "bowl (w − 3)²: from 5 to 4.6, value 4 → 2.56", "trap: rate 1.1 → w = 0.6, value 5.76, worse than the start"] },
+    { "t": "The slope of the loss", "c": 3, "n": ["for a score: share − 1 if right, share − 0 if wrong", "shares (0.665, 0.245, 0.090) → −0.335, 0.245, 0.090", "for a weight: that × the number it was multiplied by", "backpropagation: carry the slopes back, layer by layer"] },
+    { "t": "AdamW, used for V3", "c": 0, "n": ["step ≈ rate × mean slope ÷ usual size of the slope", "so a small steady slope moves as fast as a large one", "plus a small pull of each weight toward 0", "rate: 2.2 × 10⁻⁴ → 2.2 × 10⁻⁵ along a cosine"] }
+   ]
+  },
+  "writings/deepseek-the-maths-of-the-model": {
+   "centre": "Maths of the model",
+   "say": "Attention mixes values by shares, low rank stores a short latent, and a gate lets each token use 8 of 256 experts.",
+   "branches": [
+    { "t": "Attention", "c": 1, "n": ["share = softmax(q · k ÷ √d), output = Σ share × value", "scores 2, 1, 0 → output (0.755, 0.335)", "pairs = L (L + 1) ÷ 2: double the text, 4 times the work"] },
+    { "t": "Why ÷ √d?", "c": 0, "n": ["d random steps of ±1 end about √d from the start", "128 numbers: typical score 11.3, one token takes all", "and then the slope is almost 0, so it cannot learn"] },
+    { "t": "Low rank", "c": 4, "n": ["big matrix = tall thin one × wide thin one", "r × (m + n) numbers, not m × n", "everything passes through r numbers: the latent"] },
+    { "t": "MLA", "c": 3, "n": ["store the latent and a position key, not keys and values", "(512 + 64) × 61 layers × 2 bytes = 70,272 per token", "full keys and values: 71.11 times more", "move the matrix to the query: no key is rebuilt"] },
+    { "t": "The gate", "c": 2, "n": ["fit = sigmoid(token · expert)", "first 4 of 8 groups, then the 8 best experts inside them", "divide by their sum: total 1 (the code then multiplies by 2.5)", "fits 0.90 and 0.60 → gates 0.6 and 0.4"] },
+    { "t": "Busy and idle experts", "c": "bad", "n": ["a few good experts would get most of the work", "bias −0.001 if too busy, +0.001 if too idle, until near the end", "the bias changes the choice, not the gate"] }
+   ]
+  },
+  "writings/deepseek-the-maths-of-saving-work": {
+   "centre": "Saving work",
+   "say": "A second guess teaches more from each text, fewer bits save memory, and top-k attention reads only the tokens that score best.",
+   "branches": [
+    { "t": "A second guess (MTP)", "c": 1, "n": ["an extra module sees the true next token, guesses the one after", "loss = main + 0.3 × second, later 0.1", "0.693 + 0.3 × 1.386 = 1.109"] },
+    { "t": "How wrong is rounding?", "c": 2, "n": ["error ≤ half a step", "FP8: 8 steps per doubling, so error ≤ 1/16 (not near 0)", "1.1 → 1.125; 300 → 288"] },
+    { "t": "The scale of a group", "c": "bad", "n": ["scale = 448 ÷ largest size in the group", "one huge number ruins it: 0.01 is 0.4% → 12.8% wrong", "so V3 keeps its groups small"] },
+    { "t": "Four bits", "c": 0, "n": ["sizes: 0, 0.5, 1, 1.5, 2, 3, 4, 6, with a sign", "32 values share a scale: 4 + 8 ÷ 32 = 4.25 bits", "V4-Flash experts: 147.2 GB"] },
+    { "t": "Top-k attention", "c": 3, "n": ["cheap score = Σ weight × ReLU(small q · small k)", "read only the best 2,048 tokens", "pairs, if L > k: k (k + 1) ÷ 2 + (L − k) × k, no L²", "one new token at 128K: 13.4 times cheaper"] },
+    { "t": "What does it not save?", "c": 4, "n": ["the scorer still looks at every pair", "a query before place 8,704: plain attention is cheaper", "V3.2 stores all tokens; V4 stores one entry per m tokens"] }
+   ]
+  },
+  "writings/deepseek-the-maths-of-learning-to-reason": {
+   "centre": "Learn from a reward",
+   "say": "Push up the answers above the average of their group and push down those below it: one reward for each answer is enough to train.",
+   "branches": [
+    { "t": "What should grow?", "c": 1, "n": ["expected reward = Σ chance of an answer × its reward", "shares (0.665, 0.245, 0.090), only answer 2 right: 0.245", "a checker has no slope, so use the slope of the chances"] },
+    { "t": "The policy gradient", "c": 4, "n": ["slope = mean of reward × slope of ln(chance of the answer)", "like training on its own answers, each push × its reward", "all tokens of an answer get the same reward, lucky ones too"] },
+    { "t": "The baseline", "c": 0, "n": ["take a fixed number away from every reward", "the average push stays the same; a good one cuts noise", "answers below it are now pushed down", "a group mean holds the answer itself: push × (G − 1) ÷ G"] },
+    { "t": "The advantage (GRPO)", "c": 3, "n": ["(reward − group mean) ÷ group std", "÷ std: the same step size for every kind of reward", "rewards 2, 1, 1, 0 → +1.414, 0, 0, −1.414", "one right among 16: +3.873, each wrong one −0.258"] },
+    { "t": "One round by hand", "c": 2, "n": ["push = sum of the advantages of its draws ÷ group size", "draws 1, 2, 1, 3: right answers go from 24.5% to 39.6%"] },
+    { "t": "When is a group silent?", "c": "bad", "n": ["all right or all wrong: every advantage is 0", "chance = p to the G + (1 − p) to the G", "right once in 100 tries: 85% of groups of 16 are silent"] }
+   ]
+  },
+  "writings/deepseek-the-maths-of-the-grpo-objective": {
+   "centre": "The GRPO line",
+   "say": "GRPO multiplies each advantage by a ratio, stops the credit with a clip, and charges for the distance from a reference model.",
+   "branches": [
+    { "t": "The ratio", "c": 1, "n": ["new chance of a token ÷ old chance", "0.33 ÷ 0.30 = 1.1", "lets answers of the older model train the new one"] },
+    { "t": "The clip", "c": 2, "n": ["min(ratio × A, clipped ratio × A); ε = 0.2: 0.8 to 1.2", "good token: no more credit above 1.2", "bad token that became more likely: full price", "not a wall: it only takes the credit away"] },
+    { "t": "The KL term", "c": 4, "n": ["x − ln x − 1, with x = reference ÷ trained model", "0 when they agree, above 0 when they differ", "mean over the model's own samples = KL, but not its slope", "V3.2 repairs the slope: multiply by the ratio"] },
+    { "t": "All together", "c": 3, "n": ["mean over tokens, then over the answers of the group", "clipped products: (1.626 + 0 + 0 − 1.131) ÷ 4 = 0.124", "minus 0.04 × KL: 0.123"] },
+    { "t": "Pass@K", "c": 0, "n": ["is at least one of K answers right?", "1 − (1 − p) to the K; p = 0.3, K = 4: 0.7599"] },
+    { "t": "Majority vote", "c": 0, "n": ["makes the favourite answer stronger, right or wrong", "of three: 0.6 → 0.648, but 0.4 → 0.352", "two possible answers: helps only if p is above one half"] }
+   ]
+  },
+  "writings/deepseek-every-main-equation": {
+   "at": "before: The size of a model",
+   "title": "Find an equation",
+   "centre": "The list",
+   "say": "The list follows the order of the series; each entry says why it matters and links to the page that derives it.",
+   "branches": [
+    { "t": "Size, and inside V3", "c": 1, "n": ["stored weights, active weights, the bill for a call", "experts: score, top 8, output, the bias", "memory: the latent, bytes per token, the moved matrix", "the second guess (MTP), and the 671 billion added up"] },
+    { "t": "Training V3", "c": 2, "n": ["price of the run, and compute ≈ 6 × N × D", "YaRN: slowed speeds for long texts", "the bubbles of a pipeline, and DualPipe", "FP8: value of a byte, scale and round, sums of pieces"] },
+    { "t": "Learning to reason", "c": 3, "n": ["policy gradient with a baseline", "the advantage of an answer in its group", "the GRPO objective, the clip and the KL estimate"] },
+    { "t": "Sparse attention", "c": 4, "n": ["pairs in a prompt: L (L + 1) ÷ 2", "indexer score, top-k attention, the KL loss", "cost of a new token, and cache bytes read", "keys read by NSA, the top-k bound, folded heads"] },
+    { "t": "A million tokens: V4", "c": 1, "n": ["bytes per token: heads, then one entry for m tokens", "residual streams, their constraint, the Sinkhorn loop", "average number of accepted draft tokens"] },
+    { "t": "Serving and side models", "c": 0, "n": ["does it fit, how fast can it write, the 545%", "expert balance, and when to check a guess", "Pass@K, Maj@K, the reward of the proof writer", "vision tokens: an image in VL2, a page in OCR"] }
+   ]
+  }
+ },
+ "series": {
+  "deepseek": {
+   "centre": "DeepSeek",
+   "branches": [
+    { "t": "The lab and V3", "c": 1, "pages": {
+     "writings/deepseek-1-every-model-and-what-is-open": "seven steps, and what open means",
+     "writings/deepseek-every-release-in-order": "each release, with its paper and size",
+     "writings/deepseek-open-code-data-and-api": "what is released, what is not, prices",
+     "writings/deepseek-2-the-v3-architecture": "671B stored, 37B used for each token",
+     "writings/deepseek-keeping-the-experts-busy": "one small bias shares the work fairly",
+     "writings/deepseek-mla-multi-token-prediction-and-the-count": "MLA: 70,272 bytes for each token",
+     "writings/deepseek-multi-token-prediction-and-the-count": "guess two tokens ahead, and count 671B"
+    } },
+    { "t": "Training and reasoning", "c": 2, "pages": {
+     "writings/deepseek-3-training-v3": "what the $5.576M covers",
+     "writings/deepseek-dualpipe-and-the-training-cluster": "2,048 GPUs, and how to hide network time",
+     "writings/deepseek-fp8-training": "numbers of one byte, in small groups",
+     "writings/deepseek-fp8-sums-and-mixed-precision": "add them safely: FP32 every 128 products",
+     "writings/deepseek-4-r1-and-reasoning-by-rl": "a score, a group of answers, a push",
+     "writings/deepseek-the-grpo-objective-r1-zero-and-r1": "GRPO: the clip and the leash",
+     "writings/deepseek-r1-zero-and-the-four-stages-of-r1": "R1-Zero: 15.6% to 77.9% on AIME, then R1",
+     "writings/deepseek-distilling-r1-its-cost-and-what-came-after": "small copies, the cost, then V3.2 and V4"
+    } },
+    { "t": "Long context", "c": 3, "pages": {
+     "writings/deepseek-5-sparse-attention-and-v3-2": "a small scorer in front of attention",
+     "writings/deepseek-what-sparse-attention-saves": "read the best 2,048, and count the saving",
+     "writings/deepseek-sparse-attention-measured-and-trained": "measured cost, and how the scorer learns",
+     "writings/deepseek-nsa-the-parent-of-sparse-attention": "NSA: the design that came first",
+     "writings/deepseek-6-v4-and-v4-1": "V4: from 389,120 to 3,514 bytes a token",
+     "writings/deepseek-one-cache-for-many-layers": "V4.1: one cache, 890 bytes a token",
+     "writings/deepseek-mhc-and-four-bit-weights": "stable streams, 4-bit experts, drafts"
+    } },
+    { "t": "Run it, and side models", "c": 4, "pages": {
+     "writings/deepseek-7-running-deepseek": "does it fit in your memory?",
+     "writings/deepseek-speed-and-home-tools": "how fast at home, and with which tool",
+     "writings/deepseek-gpu-recipes-and-open-libraries": "which GPUs, and the open kernels",
+     "writings/deepseek-serving-at-scale": "how DeepSeek serves it, and the 545%",
+     "writings/deepseek-8-the-specialised-models": "models for code and maths",
+     "writings/deepseek-proofs-and-provers": "who checks a proof?",
+     "writings/deepseek-vision-and-ocr-models": "an image, and a page, as tokens"
+    } },
+    { "t": "The engine and news", "c": 0, "pages": {
+     "writings/deepseek-9-deepinfer": "DeepInfer: scheduler, cache, busy experts",
+     "writings/deepseek-deepinfer-deeper-and-compared": "which guesses to check, which engine to use",
+     "writings/deepseek-late-2026-releases": "September to December 2026, by date",
+     "writings/deepseek-late-2026-kernels-chips-and-sandboxes": "top-k kernel, Huawei chips, sandboxes"
+    } },
+    { "t": "The maths, from zero", "c": 1, "pages": {
+     "writings/deepseek-10-the-maths-from-zero": "dot product, matrix, softmax",
+     "writings/deepseek-the-maths-of-one-training-step": "the loss, the slope, one step",
+     "writings/deepseek-the-maths-of-the-model": "attention, low rank, the expert gate",
+     "writings/deepseek-the-maths-of-saving-work": "second guess, few bits, fewer pairs",
+     "writings/deepseek-the-maths-of-learning-to-reason": "from a reward to a push",
+     "writings/deepseek-the-maths-of-the-grpo-objective": "ratio, clip, KL: the whole line",
+     "writings/deepseek-every-main-equation": "every main equation, in one list"
+    } }
+   ]
+  }
+ }
+}

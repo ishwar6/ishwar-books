@@ -59,7 +59,7 @@ The paper shows the connections as a diagram. Each dot is a head, and a line joi
 >
 > **What it means:**
 >
-> Think of a company chart where most lines are missing. Sixteen people work alone, and only one person reports to a few others. That one line is where the interesting work happens.
+> Think of a company chart where most lines are missing. Most people work alone, and only one person reports to a few others. That one line is where the interesting work happens.
 >
 > A thick line means that the layer-1 head's key reads from the subspace where the layer-0 head writes. Part 5 explains the score behind the line widths. The paper later found a bug in this exact diagram; we come back to it in the correction section.
 

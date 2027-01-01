@@ -21,7 +21,7 @@ Six ways a RAG answer goes wrong even with a good retriever:
 | 5 | **False presupposition** | "What is the payload of the Atlas A3?" → model invents an A3 | question asserts something untrue |
 | 6 | **Arithmetic / synthesis** | facts are correct, the combination is wrong (forgot the 15% discount) | multi-hop reasoning slip |
 
-Notice that only #2 is "the prompt". Half of hallucination prevention is retrieval quality (Chapters 8–9) and half is checking the *output* (this chapter). The interview transcript's answer ("keep K at a proper number, have evals") touches #4 and nothing else.
+Notice that only #2 is "the prompt". Half of hallucination prevention is retrieval quality (Chapters 8–9) and half is checking the *output* (this chapter). The common answer ("keep K at a proper number, have evals") touches #4 and nothing else.
 
 Also notice what *modern* models do: in our runs, even the naive prompt refused to invent an Atlas A3 or a head of marketing. Frontier models hallucinate less on blatant "not in context" cases than models from two years ago. The failures that remain are the subtle ones (conflicts, arithmetic, partial answers, confident paraphrase of a *nearby* fact) and those are exactly what the defences below target.
 
@@ -193,7 +193,7 @@ What to *log* (Chapter 13): the retrieval scores, the dropped sentences, the gat
 
 ## 11.6 The interview answer
 
-The transcript question was "in case of hallucinations, how do you prevent it?" and the answer given was about evals and a sensible K. A strong answer, in about 45 seconds:
+The question is "in case of hallucinations, how do you prevent it?", and a common answer is only about evals and a sensible K. A strong answer, in about 45 seconds:
 
 > "I split it into retrieval-side and generation-side. Retrieval-side: most hallucinations start with the right passage not being in the context, so I invest in recall (hybrid search, re-ranking, sensible chunking) and I measure recall@k on a golden set. Generation-side: a grounding prompt that forbids outside knowledge and gives a fixed refusal phrase; document dates in the context so the model can prefer newer sources and flag conflicts; and citations per sentence returned as structured output. Then I *verify*: a second model checks each cited sentence against its chunk and I drop unsupported sentences; a faithfulness score below threshold triggers a retry with more context or an abstention. For questions with a false premise I instruct the model to challenge the premise. I track faithfulness and wrong-abstention rate together, because you can trivially get zero hallucinations by refusing everything: the goal is the trade-off, not one number."
 

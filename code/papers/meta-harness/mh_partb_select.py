@@ -1,7 +1,7 @@
 """Background page, part 2: how optimizers choose what to try next. No model runs; it reads results/partb_traces.jsonl.
 1. GEPA-style Pareto selection over our three harnesses: keep every candidate that is the best on at least one question
    and not dominated. Method 1 GEPA's pool rule; Method 2 the definition of Pareto dominance; check they agree.
-2. The PUCT score that TTT-Discover uses to pick which earlier solution to build on: Q(s) + c * P(s) * sqrt(1 + T / (1 + n(s))).
+2. The PUCT score that TTT-Discover uses to pick which earlier solution to build on: Q(s) + c * P(s) * sqrt(1 + T) / (1 + n(s)).
 3. An OPRO-style meta-prompt: past (prompt, score) pairs sorted from low to high, from our own three harnesses.
 Writes results/partb_select_stdout.txt and results/partb_select.json."""
 import json, math, os
@@ -60,7 +60,7 @@ R['pareto'] = dict(unique={h: len(v) for h, v in unique.items()}, method1=m1, me
 # ---------------------------------------------------------------- 2. PUCT
 def puct(Q, P, n, T, c=1.0):
     """TTT-Discover's reuse rule: exploit a high reward Q, trust a high prior P, explore what was rarely expanded."""
-    return Q + c * P * math.sqrt(1 + T / (1 + n))
+    return Q + c * P * math.sqrt(1 + T) / (1 + n)
 
 
 log('')
@@ -70,7 +70,7 @@ cands = [('A: best reward, built on 7 times', 0.90, 0.6, 7), ('B: good reward, b
 R['puct'] = []
 for name, Q, P, n in cands:
     s = puct(Q, P, n, T=8)
-    log(f'  {name:34} Q={Q:.2f} P={P:.1f} n={n}   score = {Q:.2f} + {P:.1f} * sqrt(1 + 8/{1 + n}) = {s:.3f}')
+    log(f'  {name:34} Q={Q:.2f} P={P:.1f} n={n}   score = {Q:.2f} + {P:.1f} * sqrt(1 + 8) / {1 + n} = {s:.3f}')
     R['puct'].append(dict(name=name, Q=Q, P=P, n=n, score=s))
 log(f'  picked: {max(R["puct"], key=lambda d: d["score"])["name"]}')
 

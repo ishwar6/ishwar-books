@@ -465,7 +465,7 @@ The 2023 paper worked on a one-layer model. The open question was whether the me
 >
 > The numbers show the same shape as our toy run, at a far larger size. Millions of possible features, a few hundred on at once, and a copy that is good but not perfect.
 >
-> The 65% is a warning as much as a result. A third of what happens in the stream is not explained by any feature. Whatever the model does in that part stays dark. The 2025 paper calls this "dark matter".
+> The 65% is a warning as much as a result. Up to a third of what happens in the stream is not explained by any feature. Whatever the model does in that part stays dark. The 2025 paper calls this "dark matter".
 
 The features turned out to be strikingly specific, and they could be used to steer the model.
 

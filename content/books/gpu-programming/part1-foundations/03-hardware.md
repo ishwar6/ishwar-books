@@ -311,10 +311,10 @@ You will need these for occupancy math in Chapter 11, so bookmark it.
 
 Things to notice, because they're all interview-relevant:
 
-- **Registers per SM never changed.** 64 K since Kepler. But max threads/SM doubled on some parts:
-so the *registers available per thread at full occupancy* went **down**. On a T4: 64K/1024 = 64
-  registers/thread at full occupancy. On an H100: 64K/2048 = **32**. Modern GPUs make register
-  pressure a harder constraint than old ones.
+- **Registers per SM are the same in every column: 64 K.** Max threads/SM is not, so the *registers
+  available per thread at full occupancy* differ. On a T4: 64K/1024 = 64 registers/thread. On an
+  H100: 64K/2048 = **32**. A kernel that fills a T4 without a spill can run out of registers per
+  thread on an H100.
 - **Shared memory per SM grew 3.5×** (64 KB → 228 KB) while registers didn't. Hopper wants you to
   keep working sets in shared memory, not registers. That shapes modern kernel design.
 - **Consumer Blackwell (12.x) is not a small datacenter Blackwell.** Unified L1+shared is 128 KB
@@ -345,8 +345,8 @@ before you optimize anything, ever.
 - **"Local memory" is DRAM.** Spills and dynamically-indexed local arrays are silent 10× regressions.
 - Since Volta, matmul is a hardware instruction; since Hopper, data movement is asynchronous and
   hardware-managed; since Blackwell, tensor operands live in dedicated TMEM.
-- Registers/SM has been flat at 64 K while threads/SM doubled: register pressure got *harder*, not
-  easier.
+- Registers/SM is 64 K on all of these chips, but an H100 SM holds twice the threads of a T4 SM: at full
+  occupancy each thread gets half the registers.
 
 ---
 
@@ -433,10 +433,10 @@ hack to stop the compiler eliding reads; it is **not sufficient** on Volta+. The
 </details>
 
 <details>
-<summary><b>Q4. Registers per SM has been 64 K since Kepler while threads per SM doubled. What does that imply for how you write kernels today?</b></summary>
+<summary><b>Q4. A T4 and an H100 both have 64 K registers per SM, but the H100 holds twice the threads. What does that imply for how you write kernels?</b></summary>
 
-Register budget per thread at full occupancy fell: 64 registers/thread on a T4 (64K/1024) vs 32 on
-an H100 (64K/2048). So the constraint tightened exactly as kernels got more complex.
+The register budget per thread at full occupancy is half as large: 64 registers/thread on a T4
+(64K/1024) vs 32 on an H100 (64K/2048).
 
 Practically: you can no longer assume "keep everything in registers" scales. Modern kernels are
 designed around the *shared memory* budget, which grew 3.5× (64 KB → 228 KB per SM), and around

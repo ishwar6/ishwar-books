@@ -23,9 +23,9 @@ increase in the cost of your product to fix one ticket.
 
 **You lower precision on every other query.** Chapter 10's eval table measured exactly
 this trade: k=3 → k=6 raised document recall from 0.94 to 0.98 but dropped precision from
-0.74 to 0.54 and (the part people miss) dropped the *correct answer rate* from 0.83 to
-0.79. More context made answers worse, because the model had more plausible-but-wrong
-material to blend.
+0.74 to 0.54, and (the part people miss) the *correct answer rate* did not move: 0.857
+both times. Twice the context bought no better answers, only a bigger bill and more
+irrelevant material for the model to read past.
 
 **You may not even fix it.** Rank 17 in a candidate list is not the same as rank 17 in the
 context. If the failure is that the answer is split across two chunks, or that a filter
@@ -523,8 +523,8 @@ were on the table and four were eliminated by measurement rather than by argumen
 "I'd find out why before I changed anything, because rank 17 has at least a dozen causes
 and they need different fixes. Raising k from 5 to 20 is the tempting move and it's usually
 wrong: it triples my input tokens on every query forever, and in our own eval going from
-k=3 to k=6 raised recall but dropped the correct-answer rate from 0.83 to 0.79, because the
-model had more wrong material to blend.
+k=3 to k=6 raised recall a little, cut precision from 0.74 to 0.54, and left the correct-answer
+rate exactly where it was, at 0.857.
 
 So I run three checks first. Is it a *query* problem: does the question share any
 vocabulary with the chunk? On one of our questions, zero of four content words appeared in
@@ -615,8 +615,8 @@ behind a re-ranker.
 
 **Q: Why is raising k a bad default fix?**
 It charges every future query for one query's bug: k=5→20 roughly triples input tokens, and
-input tokens dominate RAG cost. It lowers precision, which measurably lowered our correct
-answer rate (0.83 → 0.79 going k=3 → k=6). And it does not fix whole classes of failure
+input tokens dominate RAG cost. It lowers precision (0.74 → 0.54 going k=3 → k=6), and our
+correct answer rate did not improve at all (0.857 both times). And it does not fix whole classes of failure
 (split answers, filters, unreachable chunks) it just hides them.
 
 **Q: How do you tell a ranking problem from an index problem?**

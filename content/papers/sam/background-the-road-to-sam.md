@@ -64,7 +64,7 @@ $$
 \text{confidence} = \Pr(\text{object}) \times \text{IoU}(\text{predicted box}, \text{true box})
 $$
 
-You know IoU from Part 1: the overlap divided by the total area. So a box with no object gets 0. A box on an object, but in the wrong place, gets a low IoU and a low confidence.
+IoU is the overlap of two areas divided by the total area they cover. So a box with no object gets 0. A box on an object, but in the wrong place, gets a low IoU and a low confidence.
 
 One more detail shows how carefully YOLO was designed.
 
@@ -144,7 +144,7 @@ Read it in three pieces.
 - **Focal loss and dice loss, in a ratio of 20 to 1.** The focal loss is the pixel cross-entropy of FCN with one change: it multiplies the penalty by $$(1 - p)^2$$. An easy pixel with $$p = 0.9$$ costs 0.105 in cross-entropy, but only 0.001 in focal loss. A hard pixel with $$p = 0.3$$ keeps most of its penalty: 0.59 in place of 1.20. So the training spends its effort on the hard pixels, usually at the edges.
 
   The dice loss looks at the whole mask: $$L_{\text{dice}} = 1 - \frac{2 |M \cap Y|}{|M| + |Y|}$$. It is a close relative of IoU. For the two ear masks of Part 1, the dice score is $$\frac{2 \times 424}{427 + 470} = 0.945$$ and the IoU is 0.896.
-- **The squared error of the score.** $$\widehat{\text{IoU}}$$ is the score that SAM predicts for its mask, and $$\text{IoU}(M, Y)$$ is the real IoU. The square of the difference teaches SAM to estimate the quality of its own masks. These are the scores that you saw in Part 1.
+- **The squared error of the score.** $$\widehat{\text{IoU}}$$ is the score that SAM predicts for its mask, and $$\text{IoU}(M, Y)$$ is the real IoU. The square of the difference teaches SAM to estimate the quality of its own masks. Part 1 shows these scores on a real photo.
 
 Part 3 reads this loss in the words of the paper.
 

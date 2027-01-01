@@ -577,7 +577,7 @@ The appendix has no text, only three figures. Each shows the attention of one he
 >
 > Read the figure as two copies of the same sentence, one above the other. A line goes from a word on top to a word below when the top word looks at the bottom word. The thicker the line, the larger the attention weight. All the thick lines from "making" end on "more" and "difficult".
 >
-> The point is the grammar. "Making ... more difficult" is one phrase, cut apart by four words. To translate "making", the model must know what is being made, and how. An RNN would have to carry "making" through four steps to meet "difficult". Here, one head connects the two words in one step, at any distance.
+> The point is the grammar. "Making ... more difficult" is one phrase, cut apart by five words. To translate "making", the model must know what is being made, and how. An RNN would have to carry "making" through seven steps to meet "difficult". Here, one head connects the two words in one step, at any distance.
 
 We gave the same sentence to the released Marian model and printed where "making" looks in each head of encoder layer 5:
 
@@ -595,7 +595,7 @@ We gave the same sentence to the released Marian model and printed where "making
 
 {{FIG:p6_making|Attention from the word "making" in the 8 heads of encoder layer 5 of the released Marian model. Darker cells mean more weight. Head 3 puts 0.71 on "difficult" and 0.29 on "more"; head 6 puts 0.69 on "difficult". Head 7 looks only at "making" itself.}}
 
-The result is close to Figure 3. Head 3 puts all its weight on "difficult" (0.71) and "more" (0.29), five and six tokens away. Head 6 does almost the same. This is a different model, trained by other people on other data, and it found the same link. Other heads do other things. Head 7 looks only at the word itself, and heads 2 and 8 spread their weight or rest on the end token.
+The result is close to Figure 3. Head 3 puts all its weight on "difficult" (0.71) and "more" (0.29), six and seven tokens away. Head 6 does almost the same. This is a different model, trained by other people on other data, and it found the same link. Other heads do other things. Head 7 looks only at the word itself, and heads 2 and 8 spread their weight or rest on the end token.
 
 ### The heatmaps in code
 
@@ -696,7 +696,7 @@ Here our model does not repeat the paper. Head 3 puts 0.88 on "application", the
 >
 > Compare the two pictures. In the red head, most words send one strong line to a word close by, often the next word or the one before. It works like a reader who checks the neighbours of each word. In the green head, many lines cross the sentence and gather on a few words, such as "missing" and "application". That head collects information from far away.
 >
-> No one told the heads to split the work in this way. The training only asked for good translations. The division of labour came from the training itself, as Part 3 suggested when it explained why multi-head attention helps. Our Marian heads show the same variety. One head looks only at the word itself, one jumps five words ahead, and one rests on the end token.
+> No one told the heads to split the work in this way. The training only asked for good translations. The division of labour came from the training itself, as Part 3 suggested when it explained why multi-head attention helps. Our Marian heads show the same variety. One head looks only at the word itself, one jumps six or seven words ahead, and one rests on the end token.
 
 > [!DEFINITION] Anaphora
 > A word that points back to an earlier word for its meaning, like "its", "she" or "this". The earlier word is the **antecedent**. In "The Law ... its application", "its" is the anaphor and "Law" is the antecedent.

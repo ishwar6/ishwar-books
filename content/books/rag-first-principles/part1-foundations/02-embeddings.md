@@ -81,7 +81,7 @@ def rank(query_vec, doc_vecs, k=3):
     return [(int(i), sims[i]) for i in order]
 ```
 
-This eight-line function **is** vector search. A vector database is this loop, made fast
+This four-line function **is** vector search. A vector database is this loop, made fast
 for millions of rows and given filters and persistence (Chapter 4). Everything you learn
 about it here transfers.
 

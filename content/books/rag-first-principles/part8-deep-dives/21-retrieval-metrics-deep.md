@@ -209,7 +209,7 @@ items much more aggressively. Say which you use.)
   weight  1.00  0.63  0.50  0.43  0.39  0.29
 ```
 
-Rank 1 is worth 1.00; rank 5 is worth 0.43. That ratio *is* the modelling assumption: you are
+Rank 1 is worth 1.00; rank 5 is worth 0.39. That ratio *is* the modelling assumption: you are
 asserting that a user (or a generator) gets less value from later results. For RAG the
 assumption is well founded: the model reads the context in order and attends unevenly to the
 middle.

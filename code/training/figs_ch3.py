@@ -264,7 +264,7 @@ def mmlu_results():
         b.append(f'<line class="grid" x1="{x_of(v):.1f}" y1="{top - 8}" x2="{x_of(v):.1f}" y2="{bot}"/>')
         b.append(text(x_of(v), top - 12, lab, 't-muted', 'middle'))
     b += xaxis(x_of, bot, [0.15, 0.2, 0.3, 0.4, 0.5, 0.6], lambda t: f'{100 * t:.0f}%')
-    return svg(W, bot + 30, 'Accuracy of the base and Instruct models on 400 MMLU questions under six scoring methods, each with a 95% bootstrap interval, with chance (25%) and the reported 47.5% marked.', b)
+    return svg(W, bot + 30, 'Accuracy of the base and Instruct models on 400 MMLU questions under seven scoring methods, each with a 95% bootstrap interval, with chance (25%) and the reported 47.5% marked.', b)
 
 
 # ---------------------------------------------------------------- 8. moving the right answer

@@ -373,7 +373,7 @@ The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under 
 > - V3.2 and V3.2-Speciale (December 2025) keep the V3.2-Exp architecture. Speciale's very long reasoning is the kind of decode that DSA makes cheap.
 > - DeepSeek's API moved on to V4 on 24 April 2026, and V4 still uses DSA.
 
-**Next:** [V4 and V4.1](deepseek-6-v4-and-v4-1.md). DSA left the cache as large as before and the indexer still reading every token. V4 compresses the cache itself with hybrid compressed and sparse attention, and reaches a million tokens of context.
+**Next:** [V4 and V4.1](deepseek-6-v4-and-v4-1.md). DSA did not make the cache itself smaller, and the indexer still reads every token. V4 compresses the cache itself with hybrid compressed and sparse attention, and reaches a million tokens of context.
 
 ## References
 

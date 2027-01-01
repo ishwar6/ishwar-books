@@ -14,7 +14,6 @@ It is bad at **exact tokens**. An embedding model compresses a chunk into 1,536 
 
 This is the oldest problem in information retrieval, and it has a 30-year-old answer: keyword scoring. The standard formula is **BM25** (Best Match 25, Robertson & Walker, 1994). Every search engine you have used ran some variant of it. In RAG it is the "sparse" half of **hybrid search**.
 
-(The interview transcript calls it "PM25". It is BM25.)
 
 ## 8.2 From TF-IDF to BM25
 

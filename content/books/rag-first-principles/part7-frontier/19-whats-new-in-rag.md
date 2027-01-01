@@ -554,5 +554,4 @@ reranking, evaluation, grounding, budgets and security.
 
 → [Chapter 20: The Interview Question Bank](20-interview-question-bank.md)
 
-Chapter 20 turns everything in the book into interview answers, including the questions
-from the transcript that prompted it.
+Chapter 20 turns everything in the book into interview answers.

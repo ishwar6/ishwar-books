@@ -597,9 +597,9 @@ The strongest hand-built harness in the paper's text-classification test is ACE.
 > The Meta-Harness paper does not use the training part. It uses only TTT-Discover's rule for choosing which earlier solution to build on next, shown below.
 
 > [!PAPER] Yuksekgonul et al. (2026), TTT-Discover · §3.2
-> [![The PUCT rule of TTT-Discover: each state s is scored by Q(s) plus c times P(s) times the square root of 1 plus T over 1 plus n(s)](/img/papers/meta-harness/pb-ttt-puct.png)](/img/papers/meta-harness/pb-ttt-puct.png)
+> [![The PUCT rule of TTT-Discover: each state s is scored by Q(s) plus c times P(s) times the square root of 1 plus T, divided by 1 plus n(s)](/img/papers/meta-harness/pb-ttt-puct.png)](/img/papers/meta-harness/pb-ttt-puct.png)
 >
-> **What it says:** Each earlier solution $$s$$ is scored by $$Q(s) + c \cdot P(s) \cdot \sqrt{1 + T/(1 + n(s))}$$. $$Q(s)$$ is the best reward reached from $$s$$, $$P(s)$$ grows with $$s$$'s rank by reward, $$n(s)$$ counts how often $$s$$ was expanded, $$T$$ is the total number of expansions, and $$c$$ is the exploration coefficient.
+> **What it says:** Each earlier solution $$s$$ is scored by $$Q(s) + c \cdot P(s) \cdot \sqrt{1 + T} / (1 + n(s))$$. $$Q(s)$$ is the best reward reached from $$s$$, $$P(s)$$ grows with $$s$$'s rank by reward, $$n(s)$$ counts how often $$s$$ was expanded, $$T$$ is the total number of expansions, and $$c$$ is the exploration coefficient.
 >
 > **What it means:**
 >
@@ -612,18 +612,18 @@ Here is the rule in four lines of Python, on three made-up solutions after 8 exp
 ```python
 def puct(Q, P, n, T, c=1.0):
     """TTT-Discover's reuse rule: exploit a high reward Q, trust a high prior P, explore what was rarely expanded."""
-    return Q + c * P * math.sqrt(1 + T / (1 + n))
+    return Q + c * P * math.sqrt(1 + T) / (1 + n)
 ```
 
 ```text
 == 2. The PUCT score: which earlier solution to build on next (c = 1, T = 8 expansions so far)
-  A: best reward, built on 7 times   Q=0.90 P=0.6 n=7   score = 0.90 + 0.6 * sqrt(1 + 8/8) = 1.749
-  B: good reward, built on once      Q=0.80 P=0.5 n=1   score = 0.80 + 0.5 * sqrt(1 + 8/2) = 1.918
-  C: weak reward, never built on     Q=0.40 P=0.2 n=0   score = 0.40 + 0.2 * sqrt(1 + 8/1) = 1.000
+  A: best reward, built on 7 times   Q=0.90 P=0.6 n=7   score = 0.90 + 0.6 * sqrt(1 + 8) / 8 = 1.125
+  B: good reward, built on once      Q=0.80 P=0.5 n=1   score = 0.80 + 0.5 * sqrt(1 + 8) / 2 = 1.550
+  C: weak reward, never built on     Q=0.40 P=0.2 n=0   score = 0.40 + 0.2 * sqrt(1 + 8) / 1 = 1.000
   picked: B: good reward, built on once
 ```
 
-Solution A has the best reward, 0.90, but it was built on 7 times already, so its bonus is small: $$\sqrt{1 + 8/8} = 1.414$$. Solution B has a lower reward, 0.80, but it was built on only once: $$\sqrt{1 + 8/2} = 2.236$$. B wins with 1.918 against 1.749. Solution C was never built on, but its reward and rank are so low that it scores only 1.000.
+Solution A has the best reward, 0.90, but it was built on 7 times already, so its bonus is small: $$0.6 \times \sqrt{1 + 8} / 8 = 0.225$$. Solution B has a lower reward, 0.80, but it was built on only once: $$0.5 \times \sqrt{1 + 8} / 2 = 0.75$$. B wins with 1.55 against 1.125. Solution C was never built on, but its reward and rank are so low that it scores only 1.000.
 
 So PUCT does not always build on the best solution so far. It spreads the search a little, which helps when the best solution is a dead end. Note what PUCT reads: rewards, ranks and counts. It never reads a trace.
 

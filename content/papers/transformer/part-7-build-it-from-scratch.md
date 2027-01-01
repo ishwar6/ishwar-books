@@ -85,7 +85,7 @@ The table starts with a standard deviation of 0.0441, which is close to $$1/\sqr
 >
 > Attention alone does not know the order of the tokens. If you shuffle the input, each token gets the same output, only shuffled. So the model adds a fixed vector to each token, and the vector is different for each position.
 >
-> Think of a row of clocks that run at different speeds. The first hand turns once every 6.3 positions, and the last hand needs about 63,000 positions for one turn. Read all the hands together and you know the position. The even columns hold the sines and the odd columns hold the cosines. [Part 2](part-2-the-architecture.md) shows why a shift by $$k$$ positions is a rotation of each pair of columns.
+> Think of a row of clocks that run at different speeds. The first hand turns once every 6.3 positions, and the last hand needs about 61,000 positions for one turn. Read all the hands together and you know the position. The even columns hold the sines and the odd columns hold the cosines. [Part 2](part-2-the-architecture.md) shows why a shift by $$k$$ positions is a rotation of each pair of columns.
 
 The code computes the table once. Note the `layout` option. The paper puts the sine and the cosine of each frequency side by side. Marian, the released model we load later, puts all the sines first and all the cosines after them.
 
@@ -969,7 +969,7 @@ The date task is far easier than translation. It has fixed lengths and one corre
 > - With the weights of opus-mt-en-de, our model matches MarianMTModel: encoder outputs to $$1.9 \times 10^{-6}$$, logits to $$2.7 \times 10^{-5}$$, and 5 of 5 identical translations.
 > - Training uses teacher forcing: the target shifted right is the decoder input, and the causal mask lets one pass train every position.
 > - A model of 930,944 parameters learns to turn `1965-05-10` into `10 May 1965` in 4 minutes on a CPU, with 100% on 2,000 held-out dates.
-- Its loss stops at 0.684, just above the floor of 0.680 that label smoothing sets.
+> - Its loss stops at 0.684, just above the floor of 0.680 that label smoothing sets.
 > - In the trained model, one cross-attention head looks at the exact digit it copies 99.4% of the time. Another finds the month digits 100% of the time.
 
 ## The paper and the code

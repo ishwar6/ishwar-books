@@ -1,0 +1,228 @@
+{
+ "pages": {
+  "books/rag-first-principles/01-setup": { "centre": "Setup", "say": "Install with uv, put one key in .env, run the first script, and give Qdrant one process at a time.", "at": "before: 1. Install dependencies", "title": "The setup on one map",
+   "branches": [
+    {"t": "What do I install?", "c": 1, "n": ["cd code/rag, then uv sync", "Python 3.12, because some 3.14 wheels are missing", "uv sync also installs ragbook"]},
+    {"t": "Which settings?", "c": 2, "n": ["no .env yet? copy .env.example, add your OpenAI key", "chat: gpt-5.4-mini, 1M tokens: 0.75 dollars in, 4.50 out", "embeddings: the small model, 0.02 dollars for 1M", "no temperature: the GPT-5 family rejects it"]},
+    {"t": "Does it work?", "c": 3, "n": ["run the Chapter 3 script, your first RAG", "three questions, answered with cited sources", "always uv run python, from the repo root"]},
+    {"t": "Which Qdrant mode?", "c": 4, "n": ["on disk: the default, to read the book", "memory: tests, embeds again on every run", "server: Chapter 17 and later, payload indexes"]},
+    {"t": "What goes wrong?", "c": "bad", "n": ["“already accessed”: two clients on one folder", "no module ragbook: you ran bare python", "“key is not set”: look at .env again"]}
+   ] },
+  "books/rag-first-principles/02-study-plan": { "centre": "Study plan", "say": "Read a chapter, run its script, and write down every number with the reason why it moved.", "at": "before: Before day 1", "title": "The plan on one map",
+   "branches": [
+    {"t": "What makes it stick?", "c": 2, "n": ["reading without running teaches only words", "keep notes.md: config, numbers, why they moved", "first read common.py, index.py and the handbook"]},
+    {"t": "Week 1: foundations", "c": 1, "n": ["Chapters 1 to 7", "make: your own chunking table, with reasons", "check: draw both loops from memory"]},
+    {"t": "Week 2: retrieval and tests", "c": 1, "n": ["Chapters 8 to 10", "make: one table of metrics and cost, 3 configs", "check: define every metric, and how to raise it"]},
+    {"t": "Week 3: quality and agents", "c": 4, "n": ["Chapters 11 to 16", "break the gate and the agent loop on purpose", "make: one page, agentic against single pass"]},
+    {"t": "Week 4: production, scale", "c": 4, "n": ["Chapters 17 to 20, and the papers", "make: a design for 10M documents, 1,000 QPS", "check: the sums for 1 GB, 10 GB and 1 TB"]},
+    {"t": "Only five days?", "c": 3, "n": ["about 4 hours a day", "read, run the main script once, answer aloud", "order: basics, retrieval, quality, agents, scale"]}
+   ] },
+  "books/rag-first-principles/03-the-corpus": { "centre": "The corpus", "say": "A small invented handbook with planted traps, and 47 questions with known answers, so every answer can be checked.", "at": "before: `handbook/`: the corpus", "title": "The corpus on one map",
+   "branches": [
+    {"t": "What is the handbook?", "c": 1, "n": ["14 documents, about 5,200 words", "Lumora Robotics, an invented robot company", "Atlas: robots, Beacon: fleet software, Compass: analytics"]},
+    {"t": "Which traps are planted?", "c": "bad", "n": ["conflict: the FAQ says 20 PTO days, the policy 24", "the same fact in two documents (API rate limit)", "some answers need two facts combined"]},
+    {"t": "What is in the golden set?", "c": 3, "n": ["47 questions: 42 answerable, 5 not", "each has an answer, sources, keywords and tags", "u01 to u05: the right answer is “I don't know”", "u03 asks about a robot that does not exist"]},
+    {"t": "When is a chunk relevant?", "c": 2, "n": ["when its document is in the question's sources", "so relevance is by document: coarse but cheap"]},
+    {"t": "What can I delete?", "c": 0, "n": ["gutenberg: public books, used as noise", "generated: handbook pages written by a model", "Chapter 7 makes both again"]}
+   ] },
+  "books/rag-first-principles/01-why-rag": { "centre": "Why RAG?", "say": "Do not ask the model to remember your documents: find the few right passages and let it read them.",
+   "branches": [
+    {"t": "What limits an LLM alone?", "c": "bad", "n": ["its weights are stale after training", "they do not reliably hold your private data", "it can invent: no step checks a claim", "its context is finite, and every token costs"]},
+    {"t": "What is the idea?", "c": 1, "n": ["two sources: weights, and the text in the prompt", "RAG fetches the right text at question time", "the model reads it, it need not remember it"]},
+    {"t": "RAG or something else?", "c": 4, "n": ["fine-tuning changes how a model behaves", "RAG changes what it knows right now", "long context: you pay for everything each time", "1M tokens ≈ a couple of thousand pages"]},
+    {"t": "Which two pipelines?", "c": 2, "n": ["ingest: parse → chunk → embed → store", "query: embed → search → rerank → prompt → LLM", "the same embedding model on both sides"]},
+    {"t": "What does RAG give?", "c": 3, "n": ["current facts and a small context", "sources, so each claim can be checked", "search filtered by a user's permissions"]},
+    {"t": "Where can it still fail?", "c": "bad", "n": ["retrieval: the right text never arrived", "generation: it arrived, the model misused it", "look at the chunks first to know which", "no golden set, no proof that it got better"]}
+   ] },
+  "books/rag-first-principles/02-embeddings": { "centre": "Meaning as points", "say": "An embedding turns a text into a direction, and texts with a similar meaning point in similar directions.",
+   "branches": [
+    {"t": "What is an embedding?", "c": 1, "n": ["a text becomes a list of 1,536 numbers", "similar meaning = nearby points", "one dimension alone means nothing we can name"]},
+    {"t": "How do we compare two?", "c": 2, "n": ["cos(a, b) = a · b ÷ (|a| · |b|)", "length 1: cosine = dot product", "|a − b|² = 2 − 2 · cos: the same ranking", "PTO and carry-over 0.382, PTO and payload 0.082"]},
+    {"t": "What is vector search?", "c": 3, "n": ["compare the query with all, sort, keep the top k", "“holiday” finds “vacation” and “PTO”", "“lift” finds “payload”: 0.649"]},
+    {"t": "Where is it fuzzy?", "c": "bad", "n": ["near the topic is not yet the answer", "carry-over 0.420 beat the right sentence, 0.406", "the bare number 90: all scores low, nearly tied", "fixes: keyword search and a reranker"]},
+    {"t": "Two rules", "c": 4, "n": ["one model for documents and queries", "a new model: embed the whole corpus again", "some models want a prefix for query and passage", "never copy a threshold: measure your own"]},
+    {"t": "What does it cost?", "c": 0, "n": ["1 token ≈ 4 characters, 1 GB ≈ 250M tokens", "embed 1 GB once: about 5 dollars, small model", "its vectors: about 3 GB, more than the text", "256 numbers, not 1,536: ⅙ the storage, 11 of 12 hits stay"]}
+   ] },
+  "books/rag-first-principles/03-first-rag": { "centre": "First RAG", "say": "About 70 lines make a complete RAG, and the first runs already show what a right answer can hide.",
+   "branches": [
+    {"t": "How does text get in?", "c": 1, "n": ["14 documents → 55 chunks", "at most 800 characters, 120 repeated", "each chunk keeps its source, so we can cite it", "one vector per chunk, stored with the text"]},
+    {"t": "How is a question answered?", "c": 2, "n": ["embed it, take the 4 nearest chunks", "number them [1] to [4] in the prompt", "prompt | llm: one feeds the other"]},
+    {"t": "What must the prompt say?", "c": 4, "n": ["use only the context: not your memory", "not there? say “I don't know”", "cite [1]: each claim can be checked"]},
+    {"t": "What went well?", "c": 3, "n": ["API limit: 600 a minute per key, two sources agree", "head of marketing: “I don't know”", "758 tokens in, 16 out: context is the cost"]},
+    {"t": "What went wrong quietly?", "c": "bad", "n": ["search always returns k results", "0.619 for a chunk without the answer", "policy said 24 days, FAQ 20: it told nobody", "right today, perhaps wrong with another k"]},
+    {"t": "What is still your job?", "c": 0, "n": ["LangChain: containers, splitter, store, pipe", "you: chunk size, k, prompt, thresholds", "print the chunks, always"]}
+   ] },
+  "books/rag-first-principles/04-qdrant": { "centre": "Qdrant", "say": "A vector database finds near vectors fast, filters them by their metadata, and keeps them on disk.",
+   "branches": [
+    {"t": "Why not numpy?", "c": "bad", "n": ["a full scan: 10M vectors are 60 GB", "no metadata, so you filter too late", "nothing is saved, no reading while writing"]},
+    {"t": "How does HNSW search?", "c": 1, "n": ["a graph: each vector links to m near ones", "hop to the neighbour closest to the query", "top layers far jumps, low layers precise", "about log n steps, not n"]},
+    {"t": "Which knobs?", "c": 2, "n": ["m: links per node, more recall, more RAM", "ef construct: a better graph, slower to build", "ef per query: looks at more candidates, slower", "defaults find about 95–99% of the true top k"]},
+    {"t": "What is stored?", "c": 4, "n": ["a point = id + vector + payload (JSON)", "id made from the place: again = overwrite", "filters on the payload: AND, OR, NOT", "threshold 0.45: “pancakes” gives 0 results"]},
+    {"t": "What does LangChain decide?", "c": 3, "n": ["payload = the text + a “metadata” part", "so a filter needs the prefix “metadata.”, or finds 0", "make client and collection yourself, then wrap", "MMR: relevant, but different from each other"]},
+    {"t": "Two traps", "c": "bad", "n": ["relevance = (cosine + 1) ÷ 2", "so a threshold of 0.5 is cosine 0", "embedded mode: one process, no payload index"]}
+   ] },
+  "books/rag-first-principles/05-chunking": { "centre": "Chunking", "say": "No chunk size is right for everyone, so cut the same documents in six ways and measure.",
+   "branches": [
+    {"t": "Why does size matter?", "c": 1, "n": ["a chunk is one vector, one result, one prompt part", "too small: “It costs 4,200 dollars”, but what does?", "too big: a blurry vector and a higher bill"]},
+    {"t": "Which ways to cut?", "c": 2, "n": ["recursive: headings, paragraphs, lines, words", "by tokens: when the budget is strict", "by headings: the path goes into metadata", "semantic: cut where two neighbour sentences differ most"]},
+    {"t": "What do we measure?", "c": 4, "n": ["hit@5: the right document is in the top 5", "hit@1: it is first", "answer@3: all answer keywords are in the top 3"]},
+    {"t": "Who won here?", "c": 3, "n": ["200 tokens: answer@3 0.98", "recursive 800 characters: 0.95, but 300: 0.86", "semantic: 0.81, with tiny pieces", "hit@5 is 1.00 for all: too easy a test"]},
+    {"t": "What breaks an answer?", "c": "bad", "n": ["a table cut in the middle loses its header", "a fact split over two chunks needs both", "overlap of 10–20% protects the border"]},
+    {"t": "Where to start?", "c": 0, "n": ["headings first, then at most 300–800 tokens", "keep tables whole, one FAQ pair per chunk", "parse PDFs well: most problems are there", "then measure on your own questions"]}
+   ] },
+  "books/rag-first-principles/06-generic-rag": { "centre": "Reusable pipeline", "say": "Turn the script into parts: an ingest you can repeat, a retriever with knobs, and an answer with a receipt.",
+   "branches": [
+    {"t": "Why two paths?", "c": 1, "n": ["write: runs when documents change", "read: retrieve and generate, per question", "they fail apart, so test them apart"]},
+    {"t": "How to ingest twice safely?", "c": 2, "n": ["id = uuid5(document :: chunk number)", "same id: overwrite, no second copy", "two runs on disk: 56 points, not 112", "every document gets a source, an id and a title"]},
+    {"t": "Which knobs to retrieve?", "c": 4, "n": ["k: the caller knows the budget", "filter in the database, not after the fetch", "threshold: only after you calibrate it"]},
+    {"t": "What does answer() return?", "c": 3, "n": ["answer, sources, tokens and cost", "721 tokens in, 24 out: 0.000649 dollars", "input is 83% of the cost", "ten thousand questions a day: 6.50 dollars"]},
+    {"t": "Did the conflict clause work?", "c": "bad", "n": ["prompt: “if two items disagree, say so”", "it read 24 and 20, chose 24, said nothing", "one sentence is a suggestion, no guarantee"]},
+    {"t": "Framework or you?", "c": 0, "n": ["framework: containers, adapters, pipes", "you: ids, metadata, k, prompt, tests", "the policies are the product"]}
+   ] },
+  "books/rag-first-principles/07-more-data": { "centre": "More data", "say": "Embed only what changed, and watch what else enters the top k, because text on the same topic pollutes the context.",
+   "branches": [
+    {"t": "Where to get data?", "c": 1, "n": ["download: three novels, pure noise", "let a model write documents with Q&A pairs", "real corpora are big, off-topic and changing"]},
+    {"t": "What if a model wrote it?", "c": "bad", "n": ["it contradicts the real policy", "good for tests, dangerous in production", "mark it: kind = generated, then filter"]},
+    {"t": "How to add only changes?", "c": 2, "n": ["id = hash of source + text", "new = wanted − manifest: embed", "gone = manifest − wanted: delete", "second run: 0 chunks to embed"]},
+    {"t": "How fast, how much?", "c": 4, "n": ["64–256 texts per call, wait longer on each retry", "941 chunks: 18.6 s, about 0.003 dollars", "1 → 10 GB of text: 5 → 50 dollars, vectors 3 → 30 GB", "query time grows only like log n"]},
+    {"t": "What did noise change?", "c": 3, "n": ["56 → 997 points: hit@5 and hit@1 stay 1.00", "but 15% of the top 5 places were noise", "30 of these 32 places held generated text", "so near-misses on the topic do the harm"]},
+    {"t": "In production", "c": 0, "n": ["queue → parse → chunk → diff → embed → store", "a new model: new collection, then swap the alias", "watch how old the newest indexed document is"]}
+   ] },
+  "books/rag-first-principles/08-bm25-and-hybrid": { "centre": "Hybrid search", "say": "Embeddings find the meaning, BM25 finds the exact word, and a fusion of their ranks gives you both.",
+   "branches": [
+    {"t": "What do embeddings miss?", "c": "bad", "n": ["rare exact words: ids, commands, versions, names", "“BEACON-4187”: dense search only sees “Beacon”", "BM25 misses the opposite: other words, same meaning"]},
+    {"t": "How does BM25 score?", "c": 1, "n": ["sum over the query words: rarity × repeats", "IDF(t) = ln((N − nₜ + 0.5) ÷ (nₜ + 0.5) + 1)", "repeats: tf · (k1 + 1) ÷ (tf + k1 · (1 − b + b · d ÷ avg))"]},
+    {"t": "What do the knobs do?", "c": 2, "n": ["k1 = 1.5: how fast repeats stop helping", "b = 0.75: how much a long chunk (d > avg) loses", "the tokenizer decides if an id can be found"]},
+    {"t": "How to join two lists?", "c": 4, "n": ["never add the scores: different scales", "RRF: sum of 1 ÷ (60 + rank)", "3rd in both 0.0317 beats 1st in one 0.0164"]},
+    {"t": "How does Qdrant do it?", "c": 0, "n": ["a dense and a sparse vector on each point", "prefetch 20 + 20, then fuse on the server", "one request instead of two"]},
+    {"t": "What did we measure?", "c": 3, "n": ["right document first: dense 1.00, BM25 0.74", "hybrid 0.95 to 0.98: it can hurt a little", "easy corpus: measure on your own questions", "Qdrant's BM25 cut the id in two and missed it"]}
+   ] },
+  "books/rag-first-principles/09-advanced-retrieval": { "centre": "Better retrieval", "say": "Search wide and cheap, read narrow and carefully, and choose each extra step by the failure that you see.",
+   "branches": [
+    {"t": "What is the funnel?", "c": 1, "n": ["rewrite → search wide → re-rank → few to the LLM", "20–50 candidates in, 3–8 chunks out", "each stage repairs the one before"]},
+    {"t": "Why re-rank?", "c": 2, "n": ["bi-encoder: embeds question and chunk apart, so fast", "cross-encoder: reads question and chunk together", "one model call per candidate, so only for 20–50", "no gain here: dense already had MRR 1.000"]},
+    {"t": "How to repair a question?", "c": 4, "n": ["vague: ask it in 3 more ways, fuse the lists", "HyDE: search with an invented answer", "step-back: search for the general rule", "two facts: one search for each part"]},
+    {"t": "Small or big chunks?", "c": 3, "n": ["search small: 200 characters, a sharp vector", "read big: the parent of 800, with its header", "or write one line of context before each chunk"]},
+    {"t": "What can metadata do?", "c": 0, "n": ["say what similarity cannot: team, date, tenant", "filter during the search, not after it", "near tie: the newer document first", "MMR: fewer near copies in the top k"]},
+    {"t": "What can still go wrong?", "c": "bad", "n": ["120 robots: no part asked about the discount", "so it said 26,400 dollars a month, not 22,440", "each step adds time: add it for a symptom"]}
+   ] },
+  "books/rag-first-principles/10-evaluation": { "centre": "Evaluate RAG", "say": "Measure the search and the answer apart, on fixed questions, and read the rows before you believe the average.",
+   "branches": [
+    {"t": "What do I need first?", "c": 1, "n": ["40–100 real questions with known answers", "10–15% that have no answer", "bad search or bad answer? measure both halves"]},
+    {"t": "Is the right text found?", "c": 2, "n": ["recall = relevant documents found ÷ all relevant ones", "precision = relevant chunks in the top k ÷ k", "MRR: mean of 1 ÷ rank of the first hit", "nDCG = Σ gain ÷ log₂(rank + 1), then ÷ the best order's sum"]},
+    {"t": "Is the answer good?", "c": 4, "n": ["faithfulness = supported claims ÷ all claims", "correctness: compare with a reference answer", "an invented fact passed as “correct”: use both", "refusals: wanted ones and wrong ones"]},
+    {"t": "What did four runs show?", "c": 3, "n": ["k 3 → 6: recall 0.94 → 0.98, tokens × 1.8", "the correct rate stayed 0.857", "re-ranking: no measurable gain here", "a judge moves ±0.02–0.05 between runs"]},
+    {"t": "What did the average hide?", "c": "bad", "n": ["q17: right document, wrong chunk, recall 1", "q23: right chunks, and it still refused", "q42: the second fact was not found", "the citation score was low: a bug in the metric"]},
+    {"t": "What to repair first?", "c": 0, "n": ["1. recall, 2. prompt, 3. k and chunks, 4. model", "a new model first is the expensive mistake", "run the same table on every change"]}
+   ] },
+  "books/rag-first-principles/11-hallucination": { "centre": "Stop inventing", "say": "Good retrieval gives the model the facts, but only rules, checked citations and gates keep the answer to them.",
+   "branches": [
+    {"t": "Why does it still invent?", "c": "bad", "n": ["the right chunk is missing", "two chunks disagree, or there are too many", "the question assumes something false", "the facts are right, the sum is wrong"]},
+    {"t": "What must the prompt say?", "c": 1, "n": ["only the context, one fixed refusal phrase", "name a false assumption, show a conflict", "put the year of each source in the context"]},
+    {"t": "How to check citations?", "c": 2, "n": ["each sentence comes with its chunk numbers", "a second call sees only sentence and evidence", "not supported: drop it and flag it"]},
+    {"t": "Which gates?", "c": 4, "n": ["before: best score below 0.35, refuse for free", "after: faithfulness too low, retry with 2 × k", "still too low: refuse", "three samples that disagree: a warning, 4 × cost"]},
+    {"t": "What did we see?", "c": 3, "n": ["all three prompts said 24 days", "only the third told of the FAQ's 20 (most runs)", "right by luck is not safe"]},
+    {"t": "What can a gate not do?", "c": "bad", "n": ["Atlas A3 does not exist, but scores 0.64", "invented share = 1 − faithfulness; refuse all: 0, no use", "so report wrong refusals next to faithfulness"]}
+   ] },
+  "books/rag-first-principles/12-not-enough-data": { "centre": "No answer in the data", "say": "Similarity shows that the topic is near, not that the answer is there, so a model must read before it answers.",
+   "branches": [
+    {"t": "Why not trust the score?", "c": "bad", "n": ["it measures the topic, not the answer", "answerable questions: 0.38 to 0.74", "no answer: 0.48, 0.58, 0.62, 0.64, and 0.15"]},
+    {"t": "What is a threshold for?", "c": 1, "n": ["it only finds questions off the topic", "set it low: about 0.30–0.35 for this model", "0.50 would refuse 12 of 42 good questions"]},
+    {"t": "Which signal works?", "c": 3, "n": ["one small call: “is this enough to answer?”", "it also names what is missing", "it flagged 11 of 11 questions without an answer", "also: re-ranker all 0, or samples that disagree"]},
+    {"t": "Where does a question go?", "c": 2, "n": ["off the topic: refuse at once", "enough context: answer", "unclear: ask once; else another source or a person", "my run: the judge missed both unclear questions"]},
+    {"t": "How to refuse well?", "c": 4, "n": ["say what the handbook does cover", "name a person or a channel", "“not covered” is honest, “there is none” is not"]},
+    {"t": "What to do with the gaps?", "c": 0, "n": ["log each refusal and what was missing", "weekly list: which document to write next", "no documents yet: collect questions first"]}
+   ] },
+  "books/rag-first-principles/13-observability": { "centre": "See every request", "say": "Write down the inputs of every decision, and “why did it answer that?” becomes a search in a log.",
+   "branches": [
+    {"t": "What goes in the log?", "c": 1, "n": ["one JSON line for each request", "request id, question, chunk ids with scores", "tokens, time of each step, the answer", "never the API key; be careful with personal data"]},
+    {"t": "Logs, traces, metrics?", "c": 4, "n": ["log: flat, search it with grep", "trace: a tree of steps, with the exact prompt", "metrics: p95, cost per day, refusals"]},
+    {"t": "Where does the time go?", "c": 2, "n": ["my run, p50: embed 512 ms, search 1 ms", "generate 727 ms, total 1,342 ms", "cache question vectors, stream the answer", "run judges after the reply"]},
+    {"t": "Where does the money go?", "c": 3, "n": ["736 tokens in, 24 out: 0.00066 dollars a question", "input tokens grow with k × chunk size", "a cheap model for rewrites and judges"]},
+    {"t": "What should wake me up?", "c": "bad", "n": ["more refusals, or a lower mean score", "service up and fast, but the index is empty: nonsense", "faithfulness on live samples goes down"]},
+    {"t": "The answer is wrong: now?", "c": 0, "n": ["find the request id, look at the chunks first", "not there: search problem, about 80% of cases", "there: run the exact prompt again, alone"]}
+   ] },
+  "books/rag-first-principles/14-langgraph-basics": { "centre": "RAG as a graph", "say": "A graph keeps the facts in one state, lets nodes do the work, and lets edges decide what happens next.",
+   "branches": [
+    {"t": "Why a graph?", "c": "bad", "n": ["you want to branch, loop, pause or remember", "by hand, you end up with a poor workflow engine", "plain LangChain is enough for a straight line"]},
+    {"t": "Which four parts?", "c": 1, "n": ["state: one dict that all nodes share", "node: a function, state in, small update out", "edge: what runs next; a conditional one chooses", "reducer: how an update joins the old value"]},
+    {"t": "What is the common bug?", "c": "bad", "n": ["no reducer on a list: each node wipes it", "the message reducer appends, the default overwrites"]},
+    {"t": "Where is the memory?", "c": 4, "n": ["in the checkpointer, not in the model", "a snapshot after each node, saved by thread id", "a new thread remembers nothing"]},
+    {"t": "How does RAG become a graph?", "c": 2, "n": ["retrieve → grade → generate, or rewrite and retry", "question stays, only the search query changes", "a counter in the state stops the loop"]},
+    {"t": "What did one rewrite do?", "c": 3, "n": ["sloppy Wi-Fi question: score 0.433 → 0.471", "the clean question never entered the loop", "a choice made at run time: the start of an agent"]}
+   ] },
+  "books/rag-first-principles/15-agentic-rag": { "centre": "Agentic RAG", "say": "The model decides if and what to search, the graph checks the result, and counters keep the cost in hand.",
+   "branches": [
+    {"t": "What is different?", "c": 1, "n": ["plain RAG: always one search, raw question", "agent: if, what and how often to search", "a greeting needs no search at all"]},
+    {"t": "How does the graph run?", "c": 2, "n": ["a tool call → retrieve, no tool call → end", "grade yes → answer, no → rewrite, up to a limit", "the grade is “yes” or “no”, nothing else", "the tool's docstring tells the model when to use it"]},
+    {"t": "Own graph or ready agent?", "c": 4, "n": ["ready agent: calls tools until done, with limits", "own graph: grade and rewrite, a flow you can test", "start with the ready agent"]},
+    {"t": "Which patterns have names?", "c": 0, "n": ["Self-RAG: do I need it, is my answer supported?", "CRAG: grade the chunks, bad ones → web search", "Adaptive: simple or hard question, then the path"]},
+    {"t": "What does it cost?", "c": "bad", "n": ["about 2–3 times more, and 1–3 s longer", "one rewrite adds 3 calls", "it can loop, search too much, obey a chunk"]},
+    {"t": "When is it worth it?", "c": 3, "n": ["answers that need several documents or tools", "send only the hard questions to the agent", "first repair retrieval: often that is the problem"]}
+   ] },
+  "books/rag-first-principles/16-multi-agent-and-guardrails": { "centre": "Guard rails", "say": "The agents propose, and plain code decides: when to stop, when to search, and who may see what.",
+   "branches": [
+    {"t": "Why do agents loop?", "c": "bad", "n": ["nobody owns the end, each finds “one more gap”", "every lap adds text: tokens grow with laps²", "my run: “sufficient” on lap 1, it went on to lap 4"]},
+    {"t": "How to stop them?", "c": 3, "n": ["a done flag, set by the one who uses the result", "limits in the state: turns, tokens, last 4 findings only", "code refuses a repeated search", "fixed run: 1 turn, 930 tokens"]},
+    {"t": "How to force a search first?", "c": 1, "n": ["strongest: make retrieval a fixed node", "or the API forces the first tool call", "reject an answer without a search", "a prompt alone is not a rule"]},
+    {"t": "Who may see what?", "c": 2, "n": ["put the allowed roles on every chunk", "filter inside the search, by verified identity", "a chunk never fetched cannot leak", "remove personal data before you embed"]},
+    {"t": "What if one agent fails?", "c": 4, "n": ["timeout or rate limit: wait, retry, other model", "bad output: check the schema, go around it", "a retried tool must not act twice"]},
+    {"t": "MCP or REST?", "c": 0, "n": ["REST: a developer wires one service by hand", "MCP: the client finds tools, the model chooses", "an MCP server often calls REST inside"]}
+   ] },
+  "books/gpu-programming/01-cpu-parallelism": { "centre": "CPU parallel", "say": "A CPU already works in parallel in four ways, and a GPU keeps some, drops one, and moves waiting into hardware.",
+   "branches": [
+    {"t": "One core, many instructions", "c": 1, "n": ["a dependent chain: one step per latency", "work in flight = latency × throughput", "3 cycles × 4 pipes: 12–16 chains fill a core", "sum in 4 parts: 2.75 → 10.42 GFLOP/s"]},
+    {"t": "What can look-ahead not hide?", "c": "bad", "n": ["out-of-order: run what is ready, retire in order", "a DRAM miss: 113 ns, about 520 cycles", "Intel's 512-entry window is full after about 100 cycles", "GPUs drop it and switch to another warp"]},
+    {"t": "SIMD: who writes it?", "c": 2, "n": ["one instruction, 4 lanes of FP32 on Neon", "4 lanes × 4 sums: 15.8 times faster in L1", "“vectorized” can still be a chain: only 1.6 times", "allow a new order: omp simd reduction"]},
+    {"t": "Why do 18 cores give 2.7×?", "c": "bad", "n": ["a sum is limited by memory: 236.6 GB/s", "Amdahl: 1 ÷ ((1 − p) + p ÷ N)", "8 atomic counters in one cache line: 31.6 × slower"]},
+    {"t": "Concurrent or parallel?", "c": 4, "n": ["concurrent: many tasks wait at the same time", "10,000 waits of 100 ms on one thread: 108.5 ms", "parallel: more work per second, by pipes, lanes, cores", "async on one thread: 1.04 × for real work"]},
+    {"t": "What is a GPU, then?", "c": 3, "n": ["green threads in hardware: a switch costs 0", "registers stay on the chip, so room is the price", "peak = cores × lanes × pipes × 2 × clock", "reachable = min(peak, intensity × bandwidth)"]}
+   ] },
+  "books/gpu-programming/02-why-gpus": { "centre": "Why GPUs?", "say": "A GPU is fast when you give it many independent tasks, and most kernels are then limited by the bytes they move.",
+   "branches": [
+    {"t": "Which two bets?", "c": 1, "n": ["CPU: finish one stream as early as possible", "GPU: finish many streams, hide the waiting", "too few threads: it can be slower than a CPU"]},
+    {"t": "What is the balance?", "c": 2, "n": ["balance = peak FLOP/s ÷ bandwidth", "T4: 8.1 TFLOP/s ÷ 320 GB/s ≈ 25 FLOP per byte", "H100 tensor cores: about 295", "kernel below it: memory bound, above: compute bound"]},
+    {"t": "How intense is my kernel?", "c": 4, "n": ["AI = useful FLOPs ÷ bytes to and from DRAM", "vector add: 1 ÷ 12 ≈ 0.083", "matmul: 0.25 naive, N ÷ 6 with full reuse", "attention: d ÷ 5, FlashAttention: S ÷ 4"]},
+    {"t": "What is my ceiling?", "c": 3, "n": ["roofline: min(peak, AI × bandwidth)", "vector add, T4: 26 GFLOP/s, and that is perfect", "at the ceiling, still slow? change the algorithm", "LLM decoding, batch 1: AI only 0.5, memory bound"]},
+    {"t": "Why so many threads?", "c": 0, "n": ["bytes in flight = bandwidth × latency", "T4: 320 GB/s × 400 ns = 128 KB", "that is 32,000 loads of 4 bytes, all waiting"]},
+    {"t": "When not to use one?", "c": "bad", "n": ["fewer than about 10,000 independent items", "each step needs the one before", "1 GB over PCIe: 31 ms, to read it on an H100: 0.3 ms"]}
+   ] },
+  "books/gpu-programming/03-hardware": { "centre": "Inside a GPU", "say": "The SM is the machine you program: it keeps many warps ready, and you must feed it from a slow and distant DRAM.",
+   "branches": [
+    {"t": "What is an SM?", "c": 1, "n": ["a block lives on one SM until it ends", "4 parts, each issues at most 1 instruction a cycle", "T4: 40 SMs × 1,024 threads, H100: 132 × 2,048"]},
+    {"t": "Why is a switch free?", "c": 3, "n": ["all waiting warps keep their registers on the chip", "64 K registers per SM, for all threads", "all slots full: 64 a thread on T4, 32 on H100"]},
+    {"t": "How far is the data?", "c": 2, "n": ["register about 1 cycle, shared memory 20–30", "L2 200–300, DRAM 400–800", "so copy a tile once, then use it many times"]},
+    {"t": "What does a load cost?", "c": 4, "n": ["the number of 32-byte sectors a warp touches", "32 floats in a row, aligned: 4 sectors, all useful", "one float in every 32: 32 sectors, 12.5% useful"]},
+    {"t": "Which traps?", "c": "bad", "n": ["“local” memory is DRAM: spills can cost 10 ×", "an if that splits a warp: it pays for both paths", "since Volta: lanes may drift, so sync the warp yourself"]},
+    {"t": "What changed over time?", "c": 0, "n": ["Volta 2017: a small matmul is one instruction", "Hopper 2022: TMA copies tiles by itself", "Blackwell: one thread starts the matmul, TMEM", "goal: fetch tile k + 1 while tile k multiplies"]}
+   ] },
+  "books/gpu-programming/04-programming-model": { "centre": "The CUDA model", "say": "You write the work of one thread, and blocks that never wait for each other let it run on any size of GPU.",
+   "branches": [
+    {"t": "Which levels are there?", "c": 1, "n": ["grid → block → warp (32) → thread", "a block stays on one SM and shares its memory", "blocks are independent: the same code scales"]},
+    {"t": "Which element is mine?", "c": 2, "n": ["i = blockIdx.x · blockDim.x + threadIdx.x", "always the guard: if (i < n)", "x runs along neighbours in memory, or up to 8 × slower", "start with 256 threads, a multiple of 32"]},
+    {"t": "When do I need a barrier?", "c": 4, "n": ["after writing shared memory, before reading", "in a tile loop also after reading: so two", "every thread of the block must reach it"]},
+    {"t": "What is not promised?", "c": "bad", "n": ["the order of blocks, or that all run at once", "to spin for another block: deadlock", "the same sum: (a + b) + c ≠ a + (b + c)", "order of writes, without a fence"]},
+    {"t": "How to sync the whole grid?", "c": 3, "n": ["end the kernel, start the next: a few µs", "or a cooperative launch, if the grid fits", "a cluster syncs only its own blocks, up to 8 (Hopper)"]},
+    {"t": "What does the code hide?", "c": "bad", "n": ["a launch returns at once: errors come late", "SIMT: you write one thread, hardware runs 32", "if the 32 disagree at an if, all pay for both paths"]}
+   ] },
+  "books/gpu-programming/05-toolchain": { "centre": "The toolchain", "say": "Compile for your chip, catch each error where it happens, and time the kernel instead of its launch.",
+   "branches": [
+    {"t": "What does nvcc make?", "c": 1, "n": [".cu → PTX → SASS", "PTX: virtual, the driver can compile it later", "SASS: the real code, so read this one", "“compute” 75 = PTX, “sm” 75 = SASS: ship both"]},
+    {"t": "Which flags, always?", "c": 2, "n": ["-O3, -arch for your chip, -lineinfo, -Xptxas -v", "-G turns optimization off: never time with it", "fast math: quicker, less exact, only if you checked"]},
+    {"t": "What to read in a build?", "c": 4, "n": ["spills in a hot loop go to DRAM: 2–10 × slower", "65,536 ÷ registers a thread: upper bound of threads per SM", "62 registers: T4 full, H100 about 51%"]},
+    {"t": "Why does the error lie?", "c": "bad", "n": ["a launch returns at once, the fault shows later", "check every call, and sync while you debug", "a race gives no error, only wrong answers"]},
+    {"t": "Wrong 1% of the time?", "c": 3, "n": ["first guess: a missing barrier", "compute-sanitizer --tool racecheck finds it", "always compare with a CPU result"]},
+    {"t": "How to time a kernel?", "c": 0, "n": ["CUDA events: the GPU writes the time itself", "warm up, repeat 100 times, sync, use the result", "a host clock alone sees about 5 µs of launch", "nsys: which kernel? ncu: why is it slow?"]}
+   ] }
+ },
+ "series": {
+  "books/gpu-programming": { "centre": "GPU kernels", "say": "Predict how fast a kernel can go, measure how fast it goes, and find the bottleneck between the two.",
+   "branches": [
+    {"t": "Where do we start?", "c": 1, "pages": {"books/gpu-programming/01-cpu-parallelism": "a CPU is parallel in four ways, and a GPU is green threads in hardware"}},
+    {"t": "Will it be fast?", "c": 2, "pages": {"books/gpu-programming/02-why-gpus": "count FLOPs per byte, and the roofline gives the ceiling before you write code"}},
+    {"t": "What is the machine?", "c": 4, "pages": {"books/gpu-programming/03-hardware": "many warps wait on one SM, and DRAM is about 500 cycles away"}},
+    {"t": "What do I write?", "c": 0, "pages": {"books/gpu-programming/04-programming-model": "the work of one thread, in blocks that do not wait for each other"}},
+    {"t": "How do I trust it?", "c": 3, "pages": {"books/gpu-programming/05-toolchain": "compile for your chip, catch errors early, time it with events"}}
+   ] }
+ }
+}

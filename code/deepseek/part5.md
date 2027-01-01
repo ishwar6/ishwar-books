@@ -568,7 +568,7 @@ The bracket on the right is $$P_k(L)$$ again, with its $$k$$ terms put together:
 
 This count charges the sparse pass at every position. If V3.2 could choose the cheaper pass for each query, the masked one up to 6,963, a prompt would win from 12,597 tokens. The paper does not say how the switch is made.
 
-{{SK:d5_line|In short: by our count, V3.2 changes from the masked pass to the sparse pass near 6,963 tokens. From 8,704 tokens on, a token costs less than on V3.1-Terminus. Up to 2,048 tokens there is nothing to select.}}
+{{SK:d5_line|In short: by our count, V3.2 changes from the masked pass to the sparse pass near 6,963 tokens. After 8,704 tokens, a token costs less than on V3.1-Terminus. Up to 2,048 tokens there is nothing to select.}}
 
 {{FIG:prefill_flops|Attention compute for a whole prompt of DeepSeek-V3 (our calculator). Dense MHA-mode prefill grows with the square of the length. DSA starts more expensive and wins from 16,315 tokens on. At 128K it is 3.3 times cheaper.}}
 
@@ -647,7 +647,7 @@ The corner points tell a story. Each curve has only two to four corner points, s
 
 The decode line of V3.2 has a fourth stored point near 104,000 tokens. It lies on the straight line between its neighbours, so it is not a real bend.
 
-For a token at position 128K, our count gives 13.4 times for decode. For prefill it gives $$40{,}960 \times 131{,}072 / 1{,}358{,}954{,}496 = 3.95$$ times. (The 3.3 above was for a whole prompt, not for its last token.) The measured 8.6 and 3.6 are for the whole model, with the experts and all overheads. So the two pairs of numbers do not have to agree.
+For a token at position 128K, our count gives 13.4 times for decode. For prefill it gives $$40{,}960 \times 131{,}072 / 1{,}358{,}954{,}496 = 3.95$$ times. (The 3.3 times on the page before is for a whole prompt, not for its last token.) The measured 8.6 and 3.6 are for the whole model, with the experts and all overheads. So the two pairs of numbers do not have to agree.
 
 {{FIG:fig3_ratio|How many times cheaper a token is on V3.2 than on V3.1-Terminus, by its position, read from the vector data of the paper's Figure 3. Prefill crosses 1x near 10,600 tokens; decode gains much more at long positions.}}
 
@@ -1207,7 +1207,7 @@ The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under 
 > - V3.2 and V3.2-Speciale (December 2025) keep the V3.2-Exp architecture. Speciale's very long reasoning is the kind of decode that DSA makes cheap.
 > - DeepSeek's API moved on to V4 on 24 April 2026, and V4 still uses DSA.
 
-**Next:** [V4 and V4.1](deepseek-6-v4-and-v4-1.md). DSA left the cache as large as before and the indexer still reading every token. V4 compresses the cache itself with hybrid compressed and sparse attention, and reaches a million tokens of context.
+**Next:** [V4 and V4.1](deepseek-6-v4-and-v4-1.md). DSA did not make the cache itself smaller, and the indexer still reads every token. V4 compresses the cache itself with hybrid compressed and sparse attention, and reaches a million tokens of context.
 
 ## References
 

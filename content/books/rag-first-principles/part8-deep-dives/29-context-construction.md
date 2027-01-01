@@ -26,9 +26,9 @@ chunks helped.
 not free, and it is on the critical path before the user sees anything.
 
 **Accuracy.** This is the one people do not believe until they measure it. Chapter 10's eval
-table: k=3 → k=6 raised document recall from 0.94 to 0.98 and *lowered* the correct answer
-rate from 0.83 to 0.79. More evidence, worse answers, because the model blends plausible
-neighbouring facts.
+table: k=3 → k=6 raised document recall from 0.94 to 0.98 and left the correct answer rate
+at 0.857 both times. Twice the evidence, no better answers, and precision fell from 0.74 to
+0.54.
 
 **Attention.** §29.2 measures what position costs on this stack and finds it below the noise
 floor at any k we tested: which is an argument for a small context, not for clever ordering.
@@ -411,7 +411,7 @@ Its responsibilities, in execution order:
     ranked chunks
          │
          ▼  dedup            drop redundant evidence (§29.3)
-         ▼  order            relevance | sandwich | source (§29.2)
+         ▼  order            relevance | sandwich | chronological (§29.2)
          ▼  annotate         [n] + source + effective date (§29.5)
          ▼  budget           stop before exceeding the token budget (§29.1)
          ▼  fence            wrap as untrusted data (§29.7)
@@ -430,9 +430,9 @@ would silently discard your best evidence when a long chunk arrives early.
 > **"How do you construct the context you send to the model?"**
 
 "Deliberately, as a component with a token budget: not a `join` at the call site. The
-budget matters because input tokens dominate RAG cost and because more context measurably
-hurt us: going from k=3 to k=6 raised our recall but dropped the correct answer rate from
-0.83 to 0.79.
+budget matters because input tokens dominate RAG cost and because more context did not
+help us: going from k=3 to k=6 raised our recall a little but left the correct answer rate
+at 0.857.
 
 The assembler deduplicates, orders, annotates each chunk with a number and its source and
 effective date, enforces a hard token budget, and fences everything as untrusted data. The

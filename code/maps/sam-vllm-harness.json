@@ -1,0 +1,294 @@
+{
+ "pages": {
+  "papers/sam/background-the-road-to-sam": {
+   "centre": "The road to SAM",
+   "say": "One road taught computers to cut out objects from a fixed list, the other taught models to follow a prompt, and SAM joins the two.",
+   "branches": [
+    {"t":"Which question did each model answer?","c":1,"n":["FCN (2015): a class for every pixel, 21 classes","YOLO (2016): boxes and names in one pass, 45 pictures a second","Mask R-CNN (2017): a mask for each object, class + box + mask loss"]},
+    {"t":"What was the common limit?","c":"bad","n":["a fixed list: no “ear”, no “collar”","a new object type: new pictures, new masks, new training","FCN also joins two cats into one region"]},
+    {"t":"What did the second road bring?","c":4,"n":["GPT-3: the prompt conditions the answer, weights stay fixed","CLIP: match a picture with any caption, so no list","but CLIP gives one answer for the whole picture, no pixels"]},
+    {"t":"What does SAM take from each?","c":3,"n":["the mask from the first road, the prompt from the second","class-agnostic: the pixels of a thing, never its name","question: which pixels belong to what I show you?"]},
+    {"t":"What is in SAM's loss?","c":2,"n":["20 × focal + dice, only for the best of 3 masks","focal: pixel penalty × (1 − p)², so hard pixels count most","dice = 1 − 2 × overlap ÷ (size of M + size of Y)","plus (predicted IoU − real IoU)²"]},
+    {"t":"YOLO or SAM on our cat photo?","c":0,"n":["YOLO11n-seg: 10 ms, 2.9 million weights, names, 80 types","SAM ViT-H: 2,948 ms a picture, then about 6 ms a prompt","SAM: cleaner edges, but someone must show it the object","together: YOLO finds and names, SAM cuts"]}
+   ]
+  },
+  "papers/sam/part-1-the-big-idea": {
+   "centre": "Segment Anything",
+   "say": "One model gives a mask for any object you point at, because a task, a model and a dataset were built to help each other.",
+   "branches": [
+    {"t":"What is the promise?","c":1,"n":["a click, box, rough mask or text goes in, a valid mask comes out","no fixed list of objects, and no names","new pictures and new jobs with no more training (zero-shot)"]},
+    {"t":"Why three things at once?","c":2,"n":["the task needs a model that learned from very many masks","nobody puts masks on the web, so people must make them","people need a fast model as their tool","so SAM helps to label, and the labels train SAM"]},
+    {"t":"How do we compare two masks?","c":4,"n":["a mask is a grid of 1 (object) and 0 (not)","IoU = pixels in both ÷ pixels in at least one","our two ear masks: 424 ÷ 473 = 0.896","two careful people agree at 0.85 to 0.91"]},
+    {"t":"What did one click on an ear give?","c":3,"n":["three masks: ear 427, ear 470, whole cat 49,520 pixels","valid = right for at least one sensible meaning","each score is SAM's own guess of its IoU","the score helps to choose, but it can be wrong"]},
+    {"t":"Why is a click fast?","c":1,"n":["big image encoder: once for each picture, 99.4% of the weights","small decoder: once for each prompt","time per prompt = encoder time ÷ k + decoder time","my laptop: 3,087 ms for 1 prompt, 48 ms each for 100"]},
+    {"t":"What is SA-1B, and the limits?","c":"bad","n":["1.1 billion masks on 11 million pictures, all drawn by SAM","about 400 times more masks than any dataset before","a new picture is not real-time, only the prompt step is","model: Apache 2.0, data: research only"]}
+   ]
+  },
+  "papers/sam/part-2-the-task": {
+   "centre": "The task",
+   "say": "Return a valid mask for any prompt: this one task is both the training job and the way to use the model later.",
+   "branches": [
+    {"t":"Which task is like “next word”?","c":1,"n":["prompt in, valid mask out","prompt: points, a box, a rough mask, text","one task for training and for every later use"]},
+    {"t":"When is a mask valid?","c":3,"n":["it matches at least one thing the prompt can mean","largest IoU with those things ≥ τ (we use 0.5)","head click: head 0.739 and cat 0.996 are valid","cat + 86,200 pixels of blanket and sofa: 0.401, not valid"]},
+    {"t":"Why three masks, not one?","c":2,"n":["one output learns the average: smallest loss at p = q","half say cat, half say tail: p = 0.5, a blur","three outputs: whole, part, subpart","train only the one with the smallest loss, rank by predicted IoU"]},
+    {"t":"How to remove the doubt?","c":4,"n":["a second point picks the level: + whole cat, − only the tail","a box tells the size: three almost equal masks"]},
+    {"t":"How does the training game go?","c":1,"n":["11 rounds: first prompt, 8 corrections, 2 without a new point","next point: a random pixel where the mask is wrong","chance of a + point = missed ÷ (missed + extra)","our game: IoU 0.027 → 0.972 with one more point"]},
+    {"t":"How does it do new jobs, and where not?","c":"bad","n":["a detector gives boxes, SAM gives masks","box noise as in training: IoU 0.995 with the clean-box mask","20% noise, no limit: 0.514","jobs that need class names need a partner model"]}
+   ]
+  },
+  "papers/sam/part-3-the-model": {
+   "centre": "The model",
+   "say": "A heavy encoder writes a summary of the picture once, and a tiny decoder asks it one cheap question for each click.",
+   "branches": [
+    {"t":"What does the image encoder do?","c":1,"n":["ViT-H/16: 1024 × 1024 pixels → 4,096 tokens, 32 blocks","28 blocks look inside windows of 14 × 14 tokens","only blocks 8, 16, 24, 32 see the whole picture","neck: 1,280 → 256 numbers for each of 64 × 64 cells"]},
+    {"t":"How does a click become numbers?","c":4,"n":["where + what kind: position code + learned type vector","code = sin and cos of 2π · c · G, with 128 fixed random patterns","a box = two labelled corner points","a mask: small convolutions, then added to the image grid"]},
+    {"t":"How does the decoder think?","c":2,"n":["5 output tokens: 3 masks, 1 mask for many prompts, 1 for scores","with the prompt tokens: talk, read the image, pass an MLP","then the image reads the tokens: two-way","two such layers, then the grid grows 4× to 256 × 256"]},
+    {"t":"How is a mask drawn?","c":3,"n":["the mask token becomes 32 numbers w, each pixel has 32 numbers f","score at a pixel = w · f, above 0 means inside","cat's body: ear token −22.51, cat token +4.14"]},
+    {"t":"What is the loss?","c":2,"n":["min over 3 masks of (20 × focal + dice) + (score − IoU)²","focal = −α (1 − p)² log p, p = chance of the right answer","dice grades the overlap, so small objects count","only the best mask learns, so no blur of ear and cat"]},
+    {"t":"Why is this split worth it?","c":0,"n":["encoder 5.96 TFLOPs, one prompt 0.06% of that","11 training rounds reuse one image embedding","decoder 4.06 million weights, encoder 637 million"]}
+   ]
+  },
+  "papers/sam/part-4-data-engine-and-sa-1b": {
+   "centre": "Data engine",
+   "say": "SAM first helped people to draw masks, then clicked everywhere by itself, and three filters kept only the good masks.",
+   "branches": [
+    {"t":"Why three stages?","c":1,"n":["the web has no masks; by hand at 14 s each: 488 years","1: people click with SAM, new masks retrain it: 4.3M, 34 → 14 s","2: SAM fills in the sure ones, people add the hard, 5.9M","3: SAM alone, 1.1 billion masks on 11M pictures"]},
+    {"t":"How does SAM work alone?","c":2,"n":["a 32 × 32 net of points, three masks for each point","1,024 points give 3,072 candidates","20 zoomed crops find the small objects","our car photo: 70 masks, with crops 101"]},
+    {"t":"Which masks stay?","c":3,"n":["sure: predicted IoU above 0.88","stable: cut at +1 ÷ cut at −1 is at least 0.95","not the whole picture: under 95% of it","NMS: keep the best, delete boxes that overlap above 0.7"]},
+    {"t":"What did our cat photo show?","c":4,"n":["3,072 → 2,507 sure → 2,127 stable → 30 after NMS","one mask: predicted IoU 0.916, but stability 0.024","563 net points lie on the one blanket","same 30 as the library; cleaning small bits leaves 23"]},
+    {"t":"Are the masks good?","c":3,"n":["released: only automatic masks, 99.1% of all","a professional corrects: 94% keep an IoU above 0.90","two people agree at only 0.85 to 0.91","but people who edit a mask tend to keep it"]},
+    {"t":"Is the data fair?","c":"bad","n":["North America: 7.7% of SA-1B, 48.3% of COCO","low income countries: still only 0.9%","one click on clothing: masculine 81.0, feminine 76.3 mIoU","three clicks: 92.3 and 90.7"]}
+   ]
+  },
+  "papers/sam/part-5-zero-shot-experiments": {
+   "centre": "Five tests",
+   "say": "SAM does new jobs with new prompts and frozen weights (only text needed training); it often loses on the score and wins with people.",
+   "branches": [
+    {"t":"One click: how good?","c":1,"n":["click at the point farthest from the mask's edge","mIoU = average of IoU over objects, then over 23 datasets","beats RITM, the best older click model, on 16 of 23","with the best of its 3 masks: on all 23"]},
+    {"t":"Why is the score unfair?","c":"bad","n":["a valid mask of another object counts as an error","our 40 objects: top mask 0.601, best of three 0.789","reference masks have habits, and trained models copy them","people rate SAM above RITM on all 7 datasets they judged"]},
+    {"t":"Edges","c":2,"n":["16 × 16 points, 768 masks, then the slope at their outlines","F = 2PR ÷ (P + R), ODS = best F with one threshold","SAM 0.768, Sobel 0.539, trained EDETR 0.840","finds nearly all edges, but more than people drew"]},
+    {"t":"Object proposals","c":4,"n":["question: was any object missed?","AR = recall, averaged over IoU 0.50 to 0.95","SAM 59.3, detector trained on LVIS 63.0","SAM wins on rare objects: 65.8 against 58.3"]},
+    {"t":"Boxes and text","c":3,"n":["a detector gives boxes, SAM cuts: AP 46.5 against 51.0 on COCO","from perfect LVIS boxes, people prefer SAM: 8.1 against 7.9","text: train with CLIP picture vectors, ask with text vectors","text is only a first proof, never released"]},
+    {"t":"Which part mattered?","c":0,"n":["automatic masks alone: only about 0.5 mIoU lower","1M pictures almost as good as 11M, 0.1M far worse","ViT-H gains little over ViT-L","one output in place of three: worse everywhere in proposals"]}
+   ]
+  },
+  "papers/sam/part-6-impact-and-summary": {
+   "centre": "After SAM",
+   "say": "SAM looks once and draws on a 256 × 256 grid, so thin parts and sharp edges fail, and five later papers each fix one limit.",
+   "branches": [
+    {"t":"What did SAM leave behind?","c":1,"n":["a task, a model and a dataset that feed each other","the prompt is a socket: any program with a point can use it","most skill comes from 1.1 billion labelled masks, after an MAE start"]},
+    {"t":"Why do thin parts fail?","c":"bad","n":["one grid cell covers 4 × 4 of 1024 × 1024 pixels","our drawn wheel: spokes of 1 to 2 pixels mostly vanish","6 pixels or more: the whole wheel becomes a disc","IoU hides it: 0.835 with no spoke found"]},
+    {"t":"What else goes wrong?","c":"bad","n":["stray islands in 34% to 82% of our raw masks","edge teeth up to 4 pixels: a straight line","no names, and special tools win in their own field","heavy encoder: not real-time for video or phones"]},
+    {"t":"Who fixed speed and video?","c":3,"n":["SAM 2: memory for video frames; on pictures 6× faster than SAM","MobileSAM: a small encoder copies ViT-H's embedding","its encoder: 5.78M weights, 8 ms, SAM's 632M, 452 ms"]},
+    {"t":"Who fixed edges, medicine, words?","c":4,"n":["HQ-SAM: one more output token + early features","44K very exact masks were enough","MedSAM: fine-tuned on 1.57 million medical masks","SAM 3: a short phrase finds every matching object"]}
+   ]
+  },
+  "papers/vllm/background-the-kv-cache-and-paging": {
+   "centre": "KV cache and paging",
+   "say": "A model keeps the keys and values of all earlier tokens, and an operating system already knows how to store such growing data: in pages.",
+   "branches": [
+    {"t":"What does one step of writing do?","c":1,"n":["new token's query meets the keys of all earlier tokens","weight = softmax(q · k ÷ √d)","output = Σ weight × value","example: weights 0.401, 0.198, 0.401 → (0.802, 0.599)"]},
+    {"t":"Why can we keep keys and values?","c":3,"n":["a token never reads later tokens (causal mask)","so its key and value never change","each step computes only the new token's query, key, value"]},
+    {"t":"How big is the cache?","c":2,"n":["bytes per token = 2 × hidden size × layers × 2","OPT-13B: 800 KB a token, 1.68 GB for 2,048 tokens","it grows each step, and nobody knows where it ends"]},
+    {"t":"Why is one long piece bad?","c":"bad","n":["16 slots free, 12 wanted, refused: gaps of 6 and 10","external: free gaps that are too small","internal: given to a request but never filled","our long trace: 81.6% full, with blocks 91.9%"]},
+    {"t":"How does paging work?","c":4,"n":["memory in equal pages, each can sit anywhere","page = address ÷ page size, the rest is the offset","a page table gives the real place","given on first touch, so less than one page is wasted"]},
+    {"t":"What does vLLM copy from it?","c":3,"n":["page = block, byte = token, process = request","block table for each request","shared blocks, copied only when one owner writes","new: an attention kernel that reads through the table"]}
+   ]
+  },
+  "papers/vllm/part-1-the-big-idea": {
+   "centre": "vLLM",
+   "say": "A GPU that serves many chats runs out of memory first, and most of its cache memory was booked but empty; small blocks fill it.",
+   "branches": [
+    {"t":"Why serve many at once?","c":1,"n":["each step reads all the weights, for 1 request or for 64","one request alone: the GPU waits for data (memory-bound)","my run: 64 requests take 2.2× the time, so 29× the tokens/s"]},
+    {"t":"What limits the batch?","c":2,"n":["every running request keeps its own KV cache on the GPU","40 GB card: 26 GB weights, about 12 GB for caches","800 KB a token: only 7 requests that book 2,048 tokens"]},
+    {"t":"Where did the memory go?","c":"bad","n":["one chunk for each request, sized for the longest answer","reserved: for later tokens","internal: never filled; external: gaps between chunks","only 20.4% to 38.2% held real tokens"]},
+    {"t":"What is the fix?","c":3,"n":["cut each cache into small blocks of equal size","on demand: nothing is booked ahead","equal size: every free block fits","a block table for each request says where they are"]},
+    {"t":"What more do blocks give?","c":4,"n":["answers to one prompt share its blocks","copy a block only when a shared one must change","out of memory: pause a request, resume it later"]},
+    {"t":"What is the result?","c":3,"n":["96.3% of the cache memory holds real tokens","2 to 4 times the throughput at the same latency","the answers stay exactly the same"]}
+   ]
+  },
+  "papers/vllm/part-2-why-memory-is-the-bottleneck": {
+   "centre": "Memory is the limit",
+   "say": "Writing one token at a time leaves the GPU idle, batching cures that, and then the KV caches fill the memory.",
+   "branches": [
+    {"t":"Why is writing slow, reading fast?","c":1,"n":["P(text) = product of P(token given all earlier tokens)","prompt is known: all tokens in one pass","answer is unknown: one pass for each token"]},
+    {"t":"Why does one token waste the GPU?","c":2,"n":["the big matrix is read for one single vector","work per byte read ≈ n tokens in the pass, while n is small","my laptop: 1 token 0.196 ms, 64 tokens 0.233 ms","so many requests must share each step"]},
+    {"t":"How to batch well?","c":3,"n":["old: fixed batch, all wait for the longest answer","Orca: after every step, finished leave and waiting join","my simulation: mean wait 927 steps → 0.2"]},
+    {"t":"Why is memory the next wall?","c":"bad","n":["OPT-13B: 800 KB a token, 1.68 GB a full request","80 GB card: only 32 full requests","A100 → H100: more than 2× the speed, same 80 GB"]},
+    {"t":"What makes it harder?","c":4,"n":["4 answers keep 4 equal copies of the prompt's cache","beams share, and the shared part changes each step","one question: answers from 2 to 200 tokens"]},
+    {"t":"Three kinds of waste (Figure 3)","c":"bad","n":["reserved: booked for tokens that come later","internal: inside the chunk, never filled","external: gaps between chunks","closing the gaps means copying the cache: too slow"]}
+   ]
+  },
+  "papers/vllm/part-3-pagedattention": {
+   "centre": "Blocks and tables",
+   "say": "Cut the cache into equal blocks that sit anywhere, keep a table of their places, and attention still gives the same answer.",
+   "branches": [
+    {"t":"Why not one long row?","c":"bad","n":["an ordinary kernel finds key t by start + t × size","so the chunk must be one piece, booked for the longest answer","24 slots: three requests fit, 10 slots empty","blocks of 4: all four requests fit"]},
+    {"t":"How is a token found?","c":1,"n":["token 9, blocks of 4: 9 = 2 × 4 + 1","block table: logical block 2 is physical block 3","slot = 3 × 4 + 1 = 13","same steps as page, offset and page table"]},
+    {"t":"How can attention read blocks?","c":2,"n":["each block: scores q · k ÷ √d and a sum of exponentials","one addition joins the sums: the shared denominator","output = sum over blocks of weights × values","softmax inside one block alone would be wrong"]},
+    {"t":"Is the answer the same?","c":3,"n":["only the grouping of a sum changes, not the sum","OPT-125M, 12 layers: difference at most 7.7 × 10⁻⁷","blocks of 1, 4, 16 in random order: same 48 tokens"]},
+    {"t":"When is a block given and freed?","c":4,"n":["a new block only when the last one is full","“fathers” fills a slot, “brought” needs a new block","request ends: its blocks go to the free list","equal size, so any free block fits anyone"]},
+    {"t":"How much is wasted?","c":3,"n":["waste = B × ⌈L ÷ B⌉ − L, at most B − 1 slots","Alpaca, blocks of 16: 91.1% full, chunks of 2,048: 3.7%","small blocks waste less, large blocks read faster","vLLM's default: 16 tokens"]}
+   ]
+  },
+  "papers/vllm/part-4-sharing-scheduling-and-many-gpus": {
+   "centre": "Sharing blocks",
+   "say": "A count on each block makes sharing safe, a simple queue rule handles full memory, and one block table serves every GPU.",
+   "branches": [
+    {"t":"What makes sharing safe?","c":1,"n":["reference count: how many tables point at this block","count 0: free it; count 1: write in place","count above 1: copy the block, then write"]},
+    {"t":"Who shares what?","c":3,"n":["samples: the prompt; only its half-full last block is copied","beams: also parts of the answer, changes every step","many users: one system prompt, computed once","my beam run: 14 blocks in place of 32"]},
+    {"t":"Which three calls are enough?","c":4,"n":["fork: a new sequence points at the parent's blocks","append: store one token, copy first if shared","free: drop a sequence, counts go down"]},
+    {"t":"What if memory is full?","c":"bad","n":["first come, first served; the latest request is stopped","all its blocks go, because each step reads all of them","no new requests until the stopped ones are back"]},
+    {"t":"How does a request come back?","c":2,"n":["swap: copy blocks to CPU memory and back","time ≈ bytes ÷ bandwidth + blocks × start cost","recompute: prompt + answer in one pass","my run: 9.5 ms, token by token 1,342.8 ms"]},
+    {"t":"How do many GPUs work as one?","c":1,"n":["each GPU holds some heads of every layer","output = h₀W₀ + h₁W₁: an all-reduce adds the parts","same tokens on every GPU, so one block table for all","the scheduler decides before the step, GPUs only compute"]}
+   ]
+  },
+  "papers/vllm/part-5-the-experiments": {
+   "centre": "vLLM tested",
+   "say": "At the same latency vLLM takes more requests per second, because more requests fit in the same memory; the arithmetic is not faster.",
+   "branches": [
+    {"t":"How is a server tested?","c":1,"n":["real lengths: ShareGPT is long chats, Alpaca short tasks","arrivals: random (Poisson), more per second each run","normalized latency = mean of (finish − arrive) ÷ answer tokens","6 s in the system, 100 answer tokens: 0.06 s/token"]},
+    {"t":"How do you read the plot?","c":4,"n":["flat floor, then a knee, then a wall","at the knee the batch is full and a queue starts","fix a latency and divide the two request rates","the position of the bend is the result, not the height"]},
+    {"t":"Who is vLLM compared with?","c":0,"n":["FasterTransformer: the batch waits for its longest request","Orca (Max) books 2,048 slots per request","Orca (Pow2) books up to 2 × the real answer","Orca (Oracle) knows the length: impossible in practice"]},
+    {"t":"How much better, and why?","c":3,"n":["ShareGPT: 1.7× to 2.7× the rate of Orca (Oracle)","requests at once: vLLM 30.42, Oracle 13.62, Max 7.00","15.7K slots ÷ 2,048 = only 7 requests for Orca (Max)","my simulator, requests at once: 37.54, Oracle 14.91, Max 7.00"]},
+    {"t":"What does sharing add?","c":2,"n":["Alpaca memory saved: samples 6.1–9.8%, beams 37.6–55.2%","shared prefix of 341 tokens: 3.58× Orca (Oracle)","the longer the shared part, the bigger the win"]},
+    {"t":"What does it cost, and when not?","c":"bad","n":["the attention kernel is 20% to 26% slower","blocks: small ones read slowly, large ones waste; 16 is used","swap or recompute: the winner depends on the hardware","little gain when arithmetic is the limit, not memory"]}
+   ]
+  },
+  "papers/vllm/part-6-build-it-from-scratch": {
+   "centre": "Small vLLM",
+   "say": "About 500 lines of Python rebuild the core of vLLM, write the same tokens as the library, and serve 3.4 times faster than fixed chunks.",
+   "branches": [
+    {"t":"Who does what?","c":1,"n":["scheduler: who runs in this step","block manager: free list, counts and block tables","cache: one big tensor, booked once, cut into blocks","model and attention: only arithmetic on given slots"]},
+    {"t":"How does a token find its slot?","c":4,"n":["slot = table[p // B] × B + p mod B","p = 8, B = 4, table [2, 3, 5]: 5 × 4 + 0 = 20","last block full: pop one number from the free list"]},
+    {"t":"What is one engine step?","c":2,"n":["schedule → copy blocks → run the model → sample → free","tokens of all requests form one list","only attention needs to know whose token is whose"]},
+    {"t":"Is it correct?","c":3,"n":["block by block against PyTorch: at most 4.2 × 10⁻⁷ apart","same blocks moved elsewhere: difference exactly 0","8 prompts together: 384 of 384 tokens identical","7 pauses, each cache rebuilt in one pass: same outputs"]},
+    {"t":"Is it faster?","c":3,"n":["64 requests, same 2,048 slots for both runs","chunks of 512: 4 at once, 494 steps, 76 tokens/s","blocks of 16: up to 63 at once, 128 steps, 259 tokens/s","booked slots that held a token: 87.3% against 10.2%"]},
+    {"t":"What is not shown?","c":"bad","n":["no swapping, beam search, shared prefixes or many GPUs","OPT-125M on a laptop CPU, all requests at time 0","trust the step counts and ratios, not the seconds"]}
+   ]
+  },
+  "papers/meta-harness/background-what-a-harness-is": {
+   "centre": "Harness",
+   "say": "A harness is the code around a frozen model: it decides what the model sees, and that alone can move the score a lot.",
+   "branches": [
+    {"t":"What is a harness?","c":1,"n":["one call: answer y ~ p(· | prompt), and nothing more","build the prompt from the task and a state","call the model, then update the state","the model never changes, only what it reads"]},
+    {"t":"How much can it change?","c":3,"n":["my run: 0.5B model, 60 bank questions, 6 intents","no examples 41.7%, six fixed 51.7%, six similar 83.3%","only 2 more tokens: the right context, not more context"]},
+    {"t":"What is an agent?","c":2,"n":["a loop: thought, action, observation (ReAct)","the model only writes a request; the harness runs the tool","my run: one looser parsing rule, 0 of 3 to 3 of 3"]},
+    {"t":"Who improved prompts before?","c":4,"n":["OPRO: sees old prompts and their scores","TextGrad: written criticism of the latest version","GEPA: reads traces, one candidate at a time","ACE: a harness made by people, notes grow as a playbook"]},
+    {"t":"Who improved code before?","c":2,"n":["AlphaEvolve: one function, one clean score","TTT-Discover picks by reward + bonus for rarely tried","Best-of-N: independent tries, the control test"]},
+    {"t":"What did they all miss?","c":"bad","n":["a harness has memory: one bad early choice hurts later","one score cannot show where the damage started","they saw 2,000 to 26,000 tokens per evaluation","Meta-Harness: up to 10,000,000, so it must search"]}
+   ]
+  },
+  "papers/meta-harness/part-1-the-big-idea": {
+   "centre": "The big idea",
+   "say": "Let a coding agent read the code, scores and full traces of every earlier harness, and write a better harness; the model stays frozen.",
+   "branches": [
+    {"t":"Why care about the harness?","c":1,"n":["same model, two coding agents: 12% and 2%, a 6× gap","but that is 6 tasks against 1, of 50","it decides what to store, retrieve and show"]},
+    {"t":"Can a laptop show it?","c":3,"n":["my run: one 1.5B model, 60 cases, 22 diseases","bare question 0%, list of labels 43.3%","softer answer reader 51.7%, 5 similar cases 76.7%"]},
+    {"t":"What was wrong with older optimizers?","c":"bad","n":["they forget old tries, or see one score or a summary","at most 100 to 30,000 tokens per step","a wrong label stored at case 12 can fail at case 80"]},
+    {"t":"What is the new idea?","c":2,"n":["a folder per old harness: code, score and full traces","a coding agent searches it with grep and cat","it opens about 82 files per round (median)"]},
+    {"t":"Why are traces worth it?","c":4,"n":["my run: traces are 1,173 times longer than the score","they showed 5 right answers that the reader rejected","fixing that reader: 26 to 31 right"]},
+    {"t":"What did it win?","c":3,"n":["text: +7.7 points over ACE, 4× less context","math: +4.7 points on average over five models","terminal tasks, Haiku 4.5: 37.6%, first place"]}
+   ]
+  },
+  "papers/meta-harness/part-2-the-method": {
+   "centre": "Search loop",
+   "say": "An agent reads a folder with every earlier attempt, writes new harness code, a fixed program scores it, and the folder grows.",
+   "branches": [
+    {"t":"What is the goal?","c":1,"n":["H* = the harness with the best average reward","average over tasks and over random runs","the model M is fixed; only the harness H changes","0.9 and 0.5 give 0.70; 0.7 and 0.8 give 0.75 and win"]},
+    {"t":"What if there are two goals?","c":4,"n":["for example accuracy and context cost","A beats B: no worse on both, better on one","keep all that nobody beats: the Pareto frontier"]},
+    {"t":"What is one round?","c":2,"n":["the agent reads any files it wants","it writes k new harnesses, each one Python file","a cheap check drops broken files in seconds","score on the search set, store code, scores and traces"]},
+    {"t":"What is left out on purpose?","c":0,"n":["no rule for which parent to change","no summary: nothing is thrown away","files read: 41% code, 40% traces, 6% scores"]},
+    {"t":"How do you keep it honest?","c":"bad","n":["the agent never sees the test set","only the final frontier runs on the test set","a search score is not accuracy on new tasks","my run: 0.583 on hard search reviews, 0.938 on test"]},
+    {"t":"What makes it work in practice?","c":3,"n":["skill text: say what to deliver, not how to think","a small search set that is hard for the baseline","scoring stays outside the agent","a typical run: about 60 harnesses in 20 rounds"]}
+   ]
+  },
+  "papers/meta-harness/part-3-text-classification": {
+   "centre": "Sorting texts",
+   "say": "On three text tasks the search found better ways to choose examples: more accurate than the best hand-made harness, with less text.",
+   "branches": [
+    {"t":"What is the task?","c":1,"n":["labeled examples arrive one by one into a memory","then a frozen 120B model labels new texts","the harness picks what to store and what to show"]},
+    {"t":"What did it win?","c":3,"n":["average 48.6%, ACE 40.9%, no examples 27.4%","extra context: 11.4K tokens, ACE 50.8K","nine new datasets: 73.1%, ACE 70.2%","not on every dataset: best on 6 of 9"]},
+    {"t":"What must the proposer see?","c":4,"n":["code + scores: best 41.3","code + scores + summaries: best 38.7","with full traces: median 50.0, best 56.7","a summary drops the detail that explains the failure"]},
+    {"t":"How does Draft Verification work?","c":2,"n":["call 1: 5 similar cases give a draft label","call 2: 5 cases with that label, 5 with other labels","keep or change the draft; the cheapest good harness"]},
+    {"t":"What is in Label-Primed Query?","c":2,"n":["one long call, the most accurate harness","all labels, then the closest example for each label","then pairs that look alike but have different labels"]},
+    {"t":"Did it hold on a small model?","c":"bad","n":["my run, 1.5B model: 40.6% without examples","Draft Verification 86.8%, Label-Primed 79.7%","but 5 nearest cases voting, no model: 89.6%","the second call never fixed a draft: 210 of 212 kept"]}
+   ]
+  },
+  "papers/meta-harness/part-4-math-and-terminalbench": {
+   "centre": "Maths and terminal",
+   "say": "The same search found a rule for which solved problems to show in maths, and one small addition that helps a terminal agent.",
+   "branches": [
+    {"t":"Why look up solved problems?","c":1,"n":["the model can copy a method, not an answer","535,356 solved problems, near copies of tests removed","three random examples hurt: 34.1% falls to 32.2%"]},
+    {"t":"How does BM25 score a text?","c":4,"n":["a rare word counts more: idf = ln((N − n + 0.5) ÷ (n + 0.5))","more hits help less and less; short texts count more","“remainder” once: 1.0145; “prime” three times: 0.5044"]},
+    {"t":"What did the search find for maths?","c":2,"n":["keywords send a problem to one of four recipes","counting: no repeats, harder first; number theory: named methods","geometry: 1 hard example + 2 raw matches","the rest: 1 example if it clearly wins, more if several are close"]},
+    {"t":"Did it help in maths?","c":3,"n":["200 new olympiad-level problems, 5 models, 4 not in the search","none 34.1%, BM25 37.5%, found harness 38.8%","all five models improved","my run, 1.5B model: 13 of 24, no retrieval 14"]},
+    {"t":"What did it find for the terminal?","c":3,"n":["one command looks around before the first turn","folder, files, languages and memory go into the prompt","about 80 lines; it only adds, so little can break","Opus 4.6: 76.4% (was 74.7%), Haiku 4.5: 37.6%"]},
+    {"t":"What is the weak point?","c":"bad","n":["the same 89 tasks for the search and the final score","so 76.4% is a search score, not a test score","gains came on only 7 of 89 tasks"]}
+   ]
+  },
+  "papers/meta-harness/part-5-limits-and-what-came-after": {
+   "centre": "Limits",
+   "at": "before: The paper and the code",
+   "say": "On average, the best of many tries looks better than it is, so a harness search needs fresh tasks, equal budgets and a check against luck.",
+   "branches": [
+    {"t":"Why is the winner's score too high?","c":"bad","n":["40 equal harnesses, all truly 40%, 100 examples","on average the best shows 50.7%: 10.7 points of pure luck","P(best ≥ k) = 1 − F(k − 1)ᴺ","more candidates: worse; more examples: better"]},
+    {"t":"How big is the noise?","c":4,"n":["standard error = √(p(1 − p) ÷ n)","64.4% on 89 tasks: 5.08 points, one task is 1.12","so a drop of 1.1 points proves nothing"]},
+    {"t":"Where can you trust the paper?","c":3,"n":["texts and maths: tested on data the search never saw","terminal: searched and scored on the same 89 tasks","bad rules in code can be seen, but someone must read"]},
+    {"t":"What does a search cost?","c":2,"n":["about 60 harnesses, each run on the whole search set","plus a strong agent that reads a lot; no price given","only one proposer was tested"]},
+    {"t":"What did later papers change?","c":1,"n":["AHE: every edit must predict what it fixes and breaks","Self-Harness: one split must improve, none may get worse","RHI: compare only with the last harness, one run a step","Harness-Zero: train the gains into the weights"]},
+    {"t":"Did the gains survive a fair test?","c":"bad","n":["AHE (explorer off): 45 tasks to search, 10 to choose, 34 to test","unseen terminal tasks: 63.2% before and after","plain repeated tries did as well or better","changes made for one single task did help in long games"]}
+   ]
+  },
+  "papers/meta-harness/part-6-build-it-from-scratch": {
+   "centre": "Small loop",
+   "say": "The whole loop is short Python; what it can find depends on the proposer, and the best search score is not the best test score.",
+   "branches": [
+    {"t":"What are the pieces?","c":1,"n":["a harness = one file with update() and predict()","a check throws out broken files in milliseconds","an evaluator saves every prompt and reply","one folder per candidate; the test set stays outside"]},
+    {"t":"What was the task?","c":0,"n":["10 kinds of bank question, frozen 0.5B model","60 examples in memory, 50 to search, 100 to test"]},
+    {"t":"What did fixed rules find?","c":3,"n":["8 random examples 42%, 8 similar ones 54%","all 60 examples: only 26%, the model gets lost","a second checking call 56%; best search score 58%"]},
+    {"t":"Did the winner hold on the test?","c":"bad","n":["the winner: 58% on search, 50% on test","the one behind it: 56% on search, 55% on test","58 or 56 is one message of 50: it can be luck"]},
+    {"t":"Can a 1.5B model propose?","c":2,"n":["10 proposals: 2 crashed, 3 copies, 5 ran","best: 48% on search, 46% on test","its gain came from a bug: one example ten times"]},
+    {"t":"What do traces show that scores hide?","c":4,"n":["one edit changed the code but not a single prompt","a second call repaired a wrong first answer","the loop is short; the proposer does the real work"]}
+   ]
+  }
+ },
+ "series": {
+  "papers/sam": {
+   "centre": "SAM",
+   "say": "Give one model a click or a box and it cuts out the object, because the model itself helped to label a billion masks. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {"t":"Before SAM","c":0,"pages":{"papers/sam/background-the-road-to-sam":"boxes, masks, and why a new type of object needed new labels"}},
+    {"t":"The idea","c":1,"pages":{"papers/sam/part-1-the-big-idea":"one model, any object, no new training","papers/sam/part-2-the-task":"a click or box in, a valid mask out"}},
+    {"t":"The model","c":2,"pages":{"papers/sam/part-3-the-model":"heavy image encoder once, light decoder per click"}},
+    {"t":"The data","c":4,"pages":{"papers/sam/part-4-data-engine-and-sa-1b":"the model helps to label, then learns from the labels"}},
+    {"t":"Does it work?","c":3,"pages":{"papers/sam/part-5-zero-shot-experiments":"new tasks without training, and where it fails","papers/sam/part-6-impact-and-summary":"what came after, and the paper on one page"}}
+   ]
+  },
+  "papers/vllm": {
+   "centre": "vLLM",
+   "say": "Store the cache in small blocks, like the pages of an operating system, and the same GPU serves more people. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {"t":"Before vLLM","c":0,"pages":{"papers/vllm/background-the-kv-cache-and-paging":"why a model keeps a cache, and how paging works"}},
+    {"t":"The problem","c":"bad","pages":{"papers/vllm/part-1-the-big-idea":"most cache memory is booked but empty","papers/vllm/part-2-why-memory-is-the-bottleneck":"memory sets how many requests run at once"}},
+    {"t":"The idea","c":1,"pages":{"papers/vllm/part-3-pagedattention":"small blocks anywhere, a table, the same answer","papers/vllm/part-4-sharing-scheduling-and-many-gpus":"share blocks, pause requests, use many GPUs"}},
+    {"t":"Does it work?","c":3,"pages":{"papers/vllm/part-5-the-experiments":"more requests per second at the same latency"}},
+    {"t":"Build it","c":4,"pages":{"papers/vllm/part-6-build-it-from-scratch":"about 500 lines that match the library"}}
+   ]
+  },
+  "papers/meta-harness": {
+   "centre": "Meta-Harness",
+   "say": "A coding agent can search every earlier attempt in full and writes better code around a model that never changes. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {"t":"Before the paper","c":0,"pages":{"papers/meta-harness/background-what-a-harness-is":"the code around a model, and earlier optimizers"}},
+    {"t":"The idea","c":1,"pages":{"papers/meta-harness/part-1-the-big-idea":"an agent writes the harness from full records","papers/meta-harness/part-2-the-method":"read the folder, write code, score, store, repeat"}},
+    {"t":"What it found","c":3,"pages":{"papers/meta-harness/part-3-text-classification":"better examples in the prompt, with less text","papers/meta-harness/part-4-math-and-terminalbench":"which solved problems to show; look around first"}},
+    {"t":"The limits","c":"bad","pages":{"papers/meta-harness/part-5-limits-and-what-came-after":"luck in the best score, and five later papers"}},
+    {"t":"Build it","c":4,"pages":{"papers/meta-harness/part-6-build-it-from-scratch":"the whole loop on a laptop, tested honestly"}}
+   ]
+  }
+ }
+}

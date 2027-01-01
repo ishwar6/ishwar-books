@@ -9,7 +9,7 @@ import { Sketch } from '../papers/sketch.mjs'
 const here = (p) => new URL(p, import.meta.url)
 const SIZE = 19.5, LINE = 25, COL = 234, MID = [248, 352]
 // width of a character in the handwriting font, as a share of the font size (measured from Chalkboard SE, rounded up)
-const wide = (s, bold) => [...s].reduce((w, ch) => w + (/[il.,:;'|!]/.test(ch) ? 0.3 : /[mwMW%]/.test(ch) ? 0.84 : /[A-Z0-9=+×−√]/.test(ch) ? 0.63 : ch === ' ' ? 0.3 : 0.53), 0) * SIZE * (bold ? 1.07 : 1)
+const wide = (s, bold) => [...s].reduce((w, ch) => w + (/[il.,:;'|!]/.test(ch) ? 0.3 : /[→←↔½W]/.test(ch) ? 1 : /[mwM%×−]/.test(ch) ? 0.84 : /[√#&]/.test(ch) ? 0.78 : /[πσθεµ_]/.test(ch) ? 0.67 : /[A-Z0-9=+]/.test(ch) ? 0.63 : ch === ' ' ? 0.3 : 0.53), 0) * SIZE * (bold ? 1.07 : 1)
 export function wrap(text, room, bold) {
   const out = ['']
   for (const word of text.split(' ')) {
@@ -59,27 +59,22 @@ export function mindmap(slug, { centre, branches, say }) {
 }
 
 
-/** The whole section: one branch for each stage, one line for each page, and every line is a link. Once for wide screens, once for phones. */
-function whole() {
-  const { centre, stages: colours, leaves } = JSON.parse(fs.readFileSync(here('./map_all.json'), 'utf8'))
-  const section = JSON.parse(fs.readFileSync(here('../../src/data/attention.json'), 'utf8')), esc = (t) => t.replace(/&/g, '&amp;')
-  let n = 0
-  const stages = section.stages.filter((s) => s.parts.some((p) => leaves[p.slug])).map((s, i) => ({ title: s.title, c: colours[i], parts: s.parts.map((p) => {
-    if (!leaves[p.slug]) throw new Error(`map_all.json has no line for ${p.slug}`)
-    return { slug: p.slug, n: ++n, text: leaves[p.slug] }
-  }) }))
-  if (n !== Object.keys(leaves).length) throw new Error('map_all.json has a line for a page that is not in the section')
+/** A whole section or series: one branch for each stage, one line for each page, and every line is a link. Once for wide screens, once for phones.
+ *  stages: [{ title, c, parts: [{ to: '/writings/...', n: 1, text }] }], 4 to 6 of them. */
+export function bigMap({ centre, label, stages, say = 'Every page of the section in one line. Tap a line to open its page.' }) {
+  if (stages.length < 4 || stages.length > 6) throw new Error(`${centre}: 4 to 6 branches, not ${stages.length}`)
   const draw = (W, col, cols, cls) => {
     const s = new Sketch(100, ''), gap = (W - col * cols) / (cols - 1), rows = [], groups = []
     const sized = stages.map((st) => ({ ...st, parts: st.parts.map((p) => ({ ...p, lines: wrap(p.text, col - 52) })) })).map((st) => ({ ...st, h: 42 + 10 + st.parts.reduce((h, p) => h + p.lines.length * LINE + 10, 0) }))
     for (let i = 0; i < sized.length; i += cols) rows.push(sized.slice(i, i + cols))
-    const wideMap = cols === 3, top = wideMap ? 0 : 66
+    const wideMap = cls === 'mm-wide', top = wideMap ? 0 : 66
     let y = top, mid = 0
     rows.forEach((row, r) => {
       const H = Math.max(...row.map((b) => b.h))
       if (wideMap && r === 1) { mid = y + 24; y += 126 }
       row.forEach((b, k) => {
-        const x = k * (col + gap), up = wideMap && r === 0, by = up ? y + H - b.h : y
+        // a short last row stands in the middle
+        const x = k * (col + gap) + (wideMap ? (cols - row.length) * (col + gap) / 2 : 0), up = wideMap && r === 0, by = up ? y + H - b.h : y
         b.x = x; b.y = by; b.up = up
         s.out.length = 0
         s.box(x + 1, by + 1, col - 2, 40, b.c, ['*' + b.title], { size: wideMap ? 21 : SIZE, r: 10 })
@@ -90,7 +85,7 @@ function whole() {
           p.lines.forEach((l, i) => s.text(x + 42, at + 17 + i * LINE, l, { size: SIZE, anchor: 'start' }))
           const h = p.lines.length * LINE + 10, hit = `<rect class="mm-row" x="${x}" y="${(at - 4).toFixed(1)}" width="${col}" height="${h}" rx="8"/>`
           at += h
-          return `<a href="/writings/${p.slug}">${hit}${s.out.splice(0).join('')}</a>`
+          return `<a href="${p.to}">${hit}${s.out.splice(0).join('')}</a>`
         }).join('')
         groups.push(`<g class="mm-b"><rect class="mm-hit" x="${x}" y="${by.toFixed(1)}" width="${col}" height="${b.h}" rx="10"/>${head}<g class="mm-n">${links}</g></g>`)
       })
@@ -112,9 +107,23 @@ function whole() {
     }
     if (wideMap) s.box(cx - 110, mid, 220, 50, 0, ['*' + centre], { size: 25, r: 16 })
     else s.box(cx - 90, 2, 180, 46, 0, ['*' + centre], { size: 24, r: 16 })
-    return `<svg class="${cls}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Mind map of the Attention section: ${n} pages in ${stages.length} stages">${s.out.join('')}${groups.join('')}</svg>`.replace(/&(?!amp;|lt;|quot;)/g, '&amp;')
+    return `<svg class="${cls}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${label}">${s.out.join('')}${groups.join('')}</svg>`.replace(/&(?!amp;|lt;|quot;)/g, '&amp;')
   }
-  const html = `<figure class="fig sketch mm mm-all">${draw(1200, 384, 3, 'mm-wide')}${draw(600, 288, 2, 'mm-tall')}<figcaption>Every page of the section in one line. Tap a line to open its page.</figcaption></figure>`
+  const cols = stages.length === 4 ? 2 : 3
+  return `<figure class="fig sketch mm mm-all">${draw(cols * 408 - 24, 384, cols, 'mm-wide')}${draw(600, 288, 2, 'mm-tall')}<figcaption>${say}</figcaption></figure>`
+}
+
+/** The big map of the Attention section, from map_all.json. */
+function whole() {
+  const { centre, stages: colours, leaves } = JSON.parse(fs.readFileSync(here('./map_all.json'), 'utf8'))
+  const section = JSON.parse(fs.readFileSync(here('../../src/data/attention.json'), 'utf8'))
+  let n = 0
+  const stages = section.stages.filter((s) => s.parts.some((p) => leaves[p.slug])).map((s, i) => ({ title: s.title, c: colours[i], parts: s.parts.map((p) => {
+    if (!leaves[p.slug]) throw new Error(`map_all.json has no line for ${p.slug}`)
+    return { to: `/writings/${p.slug}`, n: ++n, text: leaves[p.slug] }
+  }) }))
+  if (n !== Object.keys(leaves).length) throw new Error('map_all.json has a line for a page that is not in the section')
+  const html = bigMap({ centre, stages, label: `Mind map of the Attention section: ${n} pages in ${stages.length} stages` })
   fs.writeFileSync(here('../../src/data/attention-map.json'), JSON.stringify({ html }) + '\n')
 }
 

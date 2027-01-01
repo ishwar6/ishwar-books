@@ -423,7 +423,7 @@ Six parts ago, we started with a photo, a click and three masks. Here is the pap
 
 **The model** ([Part 3](part-3-the-model.md)). A heavy ViT-H encoder reads the picture once and writes a 256 × 64 × 64 embedding. A light prompt encoder and mask decoder read that embedding for each click, fast enough for a person to click and see. The split into "once per picture" and "once per click" is the economic idea of the whole design.
 
-**The data engine and the dataset** ([Part 4](part-4-data-engine-and-sa-1b.md)). No dataset of the right size existed, so the team built one with the model in the loop. Annotators first clicked with SAM's help, then corrected SAM's automatic masks, and at the end SAM made masks alone. The result, SA-1B, has 11 million photos and 1.1 billion masks.
+**The data engine and the dataset** ([Part 4](part-4-data-engine-and-sa-1b.md)). No dataset of the right size existed, so the team built one with the model in the loop. Annotators first clicked with SAM's help. Then SAM filled in the masks it was sure of, and people added the missing objects. At the end SAM made masks alone. The result, SA-1B, has 11 million photos and 1.1 billion masks.
 
 **The experiments** ([Part 5](part-5-zero-shot-experiments.md)). With no extra training, SAM was tested on 23 datasets and on other tasks: edges, object proposals, instance segmentation and text. It does not win every score, but people rate its masks highly, and one model covers all the tasks through prompts.
 

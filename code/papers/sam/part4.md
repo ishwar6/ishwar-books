@@ -588,7 +588,7 @@ The pictures have no GPS tags, so how does the team know the country? Appendix C
 >
 > The 28 million masks of Africa are the size argument. A small share of a huge dataset is still large: 28 million masks are 10 times all the masks of Open Images.
 
-{{FIG:p4_table1|The share of images from each region, from Table 1. COCO and Open Images draw almost half of their pictures from North America. SA-1B draws half from Europe and a third from Asia and Oceania. Africa and Latin America stay under 5% in all three.}}
+{{FIG:p4_table1|The share of images from each region, from Table 1. COCO and Open Images draw almost half of their pictures from North America. SA-1B draws half from Europe and a third from Asia and Oceania. Africa stays under 5% in all three, and Latin America at 5% or less.}}
 
 The paper does not print the masks per image of each group, only the range "94-108". We can compute it from the table:
 

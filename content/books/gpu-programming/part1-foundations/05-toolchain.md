@@ -137,7 +137,7 @@ nvcc -O3 -arch=sm_75 -lineinfo -Xptxas -v prog.cu -o prog
 | `-arch=sm_XX` | CUDA 13's default *is* `sm_75` (T4), which happens to be right for Colab. On any other GPU, set it. |
 | `-lineinfo` | maps SASS back to source lines so the profiler can show you *which line* stalls. Negligible cost. **Always on.** |
 | `-Xptxas -v` | prints registers/thread, shared memory/block, and **spills**. Read this every build. |
-| `-use_fast_math` | ⚠️ opt-in. Enables `--ffast-math`-style reassociation, flushes denormals, and swaps `sin/exp/div` for lower-precision intrinsics. Big speedups, real accuracy loss. Never set it without checking your tolerance. |
+| `-use_fast_math` | ⚠️ opt-in. Flushes denormals, allows `a*b+c` to become one FMA, and swaps division, `sqrt`, `sin` and `exp` for faster, less exact versions. Big speedups, real accuracy loss. Never set it without checking your tolerance. |
 | `-G` | full device debug info for `cuda-gdb`. **Disables optimization**: a `-G` build can be 10× slower. Never benchmark with it. |
 | `-Xptxas -dlcm=ca` / `-dlcm=cg` | force L1 caching on / off for global loads. Occasionally worth trying. |
 | `--maxrregcount=N` | cap registers per thread. Blunt instrument; prefer `__launch_bounds__` (Ch. 11). |
@@ -593,7 +593,7 @@ bytes outside the hot loop are noise.
 <details>
 <summary><b>Q5. What does `-use_fast_math` do and when would you use it?</b></summary>
 
-It bundles several precision-for-speed trades: it enables contraction and reassociation, denormals
+It bundles several precision-for-speed trades: it allows contraction (`a*b+c` becomes one FMA), denormals
 are flushed to zero, `1/x` and `sqrt` become fast approximate instructions rather than
 IEEE-correctly-rounded, and transcendentals like `sin`, `exp`, `log` are replaced with hardware SFU
 intrinsics (`__sinf`, `__expf`) that have a few ULP of error instead of sub-ULP.
@@ -603,7 +603,7 @@ far below your noise floor, and where the transcendentals are actually hot. The 
 transcendental-heavy kernels are substantial.
 
 When not to: anything with an accuracy requirement you have to defend: scientific simulation,
-iterative solvers where reassociation changes convergence, or a kernel you're validating bit-wise
+iterative solvers where a less exact division changes convergence, or a kernel you're validating bit-wise
 against a reference. It's also a blunt instrument: it applies to the whole compilation unit. The
 better practice is usually to leave it off and opt in per-call-site with the explicit intrinsics
 (`__expf` instead of `expf`, `__fdividef` instead of `/`), so the precision trade is visible in the

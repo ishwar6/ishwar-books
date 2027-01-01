@@ -371,7 +371,7 @@ nDCG points, not miracles, and budget for maintaining the model as your corpus d
 > whose heading matches the topic can outrank a chunk that actually contains the answer. I have
 > a case in my own corpus: the chunk naming PostgreSQL and Kafka ranks 15th for "which database
 > and message broker does Beacon use", because it never uses the words "database" or "message
-> broker", while the document's title chunk does. A cross-encoder reads the query and the chunk
+> broker", while the title chunk is about Beacon's architecture in general. A cross-encoder reads the query and the chunk
 > together with full attention, so it scores "does this answer *this* question" instead of
 > "same topic". I can't run that over a million chunks: I measured 160 pairs a second, so a
 > million chunks would be about 1.7 hours for one query: so the pattern is a cascade: ANN

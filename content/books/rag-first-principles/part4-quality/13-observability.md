@@ -1,8 +1,6 @@
 # Chapter 13 · Observability: Logging, Tracing, Cost and Latency
 
-> *(The outline said "dogging"; we read it as logging/debugging/observability: the practice of being able to see what your RAG system did on any request.)*
->
-> **Goal:** by the end of this chapter every request your RAG system serves leaves a structured record you can grep (query, retrieved chunk ids with scores, tokens, per-step latency, answer) and you can turn on LangSmith tracing with two environment variables. You know where the milliseconds and dollars go, what to alert on, and the three debugging recipes that resolve most "the bot said something weird" tickets.
+> **Goal:** by the end of this chapter every request your RAG system serves leaves a structured record you can grep (query, retrieved chunk ids with scores, tokens, per-step latency, answer) and you can turn on LangSmith tracing with three environment variables. You know where the milliseconds and dollars go, what to alert on, and the three debugging recipes that resolve most "the bot said something weird" tickets.
 >
 > Files: [`code/ch13/traced_rag.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/rag/code/ch13/traced_rag.py), [`code/ch13/cost_and_latency.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/rag/code/ch13/cost_and_latency.py)
 
@@ -199,7 +197,7 @@ Sample 1–5% of requests and run reference-free judges asynchronously: faithful
 ## Key takeaways
 
 - Record the inputs to every decision: retrieved ids + scores, tokens, per-step timings, answer, request id. One JSON line per request answers most "why" questions with `grep`.
-- Tracing (LangSmith et al.) is two env vars with LangChain; `@traceable` groups your own steps and is a no-op when off.
+- Tracing (LangSmith et al.) is three env vars with LangChain; `@traceable` groups your own steps and is a no-op when off.
 - Vector search is ~1 ms; the two model calls are the latency and the cost. Cache query embeddings, stream generation, keep the synchronous path short.
 - Cost ∝ input tokens ∝ k × chunk size; cheap model tiers for everything except (maybe) the final answer.
 - Alert on refusal rate, retrieval-score drift and sampled faithfulness: the RAG-specific failures APM cannot see.

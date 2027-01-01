@@ -1,12 +1,10 @@
 # Chapter 20 · The Interview Question Bank
 
 > **Goal:** you can answer every RAG, agent, evaluation and deployment question you are
-> likely to be asked (including all the ones from the Capgemini Invent interview that
-> started this book) with a strong, concrete, structured answer. Part A is that transcript,
-> answered the way a strong candidate answers. Part B is the deeper bank (Google/Meta-style).
-> Part C is one system-design question worked end to end. **Part D is the second interview**:
-> the one that went below the API layer into retrieval mechanics, where the honest answers are
-> harder; each Part D answer links to the Part 8 chapter that derives and measures it.
+> likely to be asked, with a strong, concrete, structured answer. Part A holds the common
+> questions, answered the way a strong candidate answers. Part B is the deeper bank (Google/Meta-style).
+> Part C is one system-design question worked end to end. **Part D goes below the API layer**
+> into retrieval mechanics, where the honest answers are harder; each Part D answer links to the Part 8 chapter that derives and measures it.
 >
 > How to use it: read a question, answer out loud for 60–90 seconds, then compare. Where an
 > answer says "Chapter N", that chapter has the code.
@@ -16,7 +14,7 @@ trade-off → a number or name → what you would do in production.** Most answe
 
 ---
 
-## Part A · The transcript, answered well
+## Part A · The common questions, answered well
 
 ### A1. Explain the end-to-end RAG pipeline.
 
@@ -601,11 +599,10 @@ the money goes.
 
 ---
 
-## Part D · The second transcript: below the API layer
+## Part D · Below the API layer
 
-A later interview for the same kind of role went one layer deeper. Where Part A asked *what you
-built*, these asked *why it works and how you measured it*: and that is where most candidates,
-including strong ones, come apart. Each answer below is the 30–60 second spoken version; the
+These questions go one layer deeper. Part A asks *what you built*; these ask *why it works and how
+you measured it*, and that is where most candidates, including strong ones, come apart. Each answer below is the 30–60 second spoken version; the
 chapter link is where the mechanism is derived and measured.
 
 ### D1. Your Recall@5 is 95%. Does that mean the system answers 95% of questions correctly?
@@ -616,7 +613,7 @@ set. It says nothing about what the generator did with it. The model can use onl
 evidence, be derailed by a second chunk that contradicts the first, lose the fact in the middle of
 a long context, or ignore the context and answer from parametric memory. Retrieval recall is an
 upper bound on answer quality. In our own harness, recall runs 0.94–1.00 while answer correctness
-runs 0.79–0.83, and that gap is precisely what faithfulness, correctness and citation metrics
+runs 0.83–0.86, and that gap is precisely what faithfulness, correctness and citation metrics
 exist to measure. → [Chapter 21](../part8-deep-dives/21-retrieval-metrics-deep.md)
 
 ### D2. What do `M`, `ef_construction` and `ef_search` control in HNSW?
@@ -798,7 +795,7 @@ a first retrieval attempt. → [Chapter 27 §27.4](../part8-deep-dives/27-retrie
 
 ### D16. You made a change and recall went up two points. How do you know it is real?
 
-On a golden set of fifty questions, two points is one and a half questions, which is inside the
+On a golden set of fifty questions, two points is one question, which is inside the
 noise band. I would report a confidence interval rather than a point estimate: bootstrap the
 per-question scores to get a 95% interval, and use a paired test across the *same* questions rather
 than comparing two independent means, since pairing removes question difficulty as a confound. For

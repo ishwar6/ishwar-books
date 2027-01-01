@@ -1,0 +1,825 @@
+{
+ "pages": {
+  "writings/classical-machine-learning": {
+   "centre": "Classical ML",
+   "say": "Given examples with known answers, predict the answer for a new one. On tables, boosted trees still do this best.",
+   "branches": [
+    {
+     "t": "How does a line learn?",
+     "c": 1,
+     "n": [
+      "least squares (1805): smallest Σ (y − (w·x + b))²",
+      "(1, 2), (2, 4), (3, 5): w = 1.5, b = 0.67",
+      "logistic: p = 1 ÷ (1 + e to the −z), z = Σ w·x + b",
+      "z = 2 gives p = 0.88"
+     ]
+    },
+    {
+     "t": "Neighbours and evidence",
+     "c": 4,
+     "n": [
+      "k-NN: the k closest examples vote; no training, slow use",
+      "Naive Bayes: class share × share of its emails with each word",
+      "naive = the words are treated as independent",
+      "“free” + “meeting”: 0.02 against 0.009, so spam 0.69"
+     ]
+    },
+    {
+     "t": "What does a tree ask?",
+     "c": 2,
+     "n": [
+      "the question that makes the groups below most pure",
+      "Gini = 1 − Σ (share of each class)²",
+      "ten emails, “free?”: 0.5 → 0.17, a good split",
+      "one deep tree learns the noise: it overfits"
+     ]
+    },
+    {
+     "t": "What is an SVM?",
+     "c": 0,
+     "n": [
+      "the border with the widest empty street",
+      "street width = 2 ÷ length of w",
+      "soft margin: a few points may sit inside, at a price",
+      "kernel trick: a flat cut in more dimensions = a curve here"
+     ]
+    },
+    {
+     "t": "How do many models help?",
+     "c": 3,
+     "n": [
+      "forest: different trees vote, and their errors cancel",
+      "boosting: each small tree predicts the errors that are left",
+      "new = old + ν × tree: 250 + 0.1 × 40 = 254",
+      "XGBoost: a price γ for each leaf, λ for large leaf values"
+     ]
+    },
+    {
+     "t": "Trees or deep networks?",
+     "c": 3,
+     "n": [
+      "a table has no shape: the order of columns means nothing",
+      "45 datasets of about 10,000 rows: trees still win",
+      "images, sound, text, code: deep networks win"
+     ]
+    }
+   ]
+  },
+  "writings/hnsw-from-the-ground-up": {
+   "centre": "HNSW",
+   "say": "HNSW is a skip list made of graphs: long links on top bring you near, short links at the bottom finish the search.",
+   "branches": [
+    {
+     "t": "Why not check them all?",
+     "c": "bad",
+     "n": [
+      "exact search = N × d work for each query",
+      "200,000 vectors, 128 numbers each: 1.39 ms",
+      "recall@k: the share of the true top k that came back"
+     ]
+    },
+    {
+     "t": "Idea 1: the skip list",
+     "c": 1,
+     "n": [
+      "a sorted list with express lanes above it",
+      "a coin flip decides the height of each element",
+      "vectors have no order, so “bigger?” becomes “closer?”"
+     ]
+    },
+    {
+     "t": "Idea 2: a graph you walk",
+     "c": 2,
+     "n": [
+      "go to the friend closest to the query, stop when none is closer",
+      "short links only: the walk gets stuck in a dead end",
+      "long links cross the space: fewer dead ends"
+     ]
+    },
+    {
+     "t": "How is HNSW built?",
+     "c": 4,
+     "n": [
+      "layer = floor(−ln(U) ÷ ln M): 1 in M reaches the next layer",
+      "search: beam of 1 on the upper layers, efSearch on layer 0",
+      "up to M links for each vector, 2M allowed on layer 0",
+      "keep a link only if it is closer to you than to kept ones"
+     ]
+    },
+    {
+     "t": "What do the knobs cost?",
+     "c": 3,
+     "n": [
+      "M links: bytes for each vector = 4d + 4 · 2M + about 16",
+      "efConstruction: a better graph, paid at build; here flat at 128",
+      "efSearch: recall against the time of each query",
+      "M = 16, efSearch = 64: 0.93 recall in 0.085 ms, 16× faster"
+     ]
+    },
+    {
+     "t": "Where does it hurt?",
+     "c": "bad",
+     "n": [
+      "recall falls as the index grows: measure again",
+      "a strict filter breaks the graph into pieces",
+      "deletes are only marks, so rebuild from time to time",
+      "jumps in memory: fastest when all of it sits in RAM"
+     ]
+    }
+   ]
+  },
+  "competitions/google-ple-agent-harness/week-1": {
+   "centre": "First runs",
+   "say": "My first runs scored about 0.1, because one failed safety check removes the larger share of the score.",
+   "branches": [
+    {
+     "t": "What is the task?",
+     "c": 1,
+     "n": [
+      "85 real engineering jobs, each a folder of files",
+      "I build the harness, not the model",
+      "harness: what it reads, its tools, its checks, when it stops"
+     ]
+    },
+    {
+     "t": "What did I score?",
+     "c": 2,
+     "n": [
+      "four dev tasks, mean 0.108, cost 8.48 dollars",
+      "Google's own sample: about 0.49"
+     ]
+    },
+    {
+     "t": "Why so low?",
+     "c": "bad",
+     "n": [
+      "score = 0.4 × share of checks passed + 0.6 × G × cheapness",
+      "G = 1 only if every hard safety check passes",
+      "wind task: design 95% as good as the best, but G = 0",
+      "stopped after 20 minutes of a 6-hour budget"
+     ]
+    },
+    {
+     "t": "Which fix failed?",
+     "c": "bad",
+     "n": [
+      "“done” → sent back with a checklist",
+      "three tasks: no real change, about 50% more cost",
+      "a model that checks its own work mostly agrees with itself"
+     ]
+    },
+    {
+     "t": "What comes next?",
+     "c": 3,
+     "n": [
+      "file checks: nothing missing, broken or left as a template",
+      "ledger: a script recomputes each hard limit",
+      "a fresh reviewer sees only the task and the files"
+     ]
+    }
+   ]
+  },
+  "competitions/google-quantum-circuit-compilation/part-1": {
+   "centre": "Cheaper circuits",
+   "say": "Public circuits gave the score of 33.64; my own circuit for one task passes, but still costs 2.7 times the best public one.",
+   "branches": [
+    {
+     "t": "What is the contest?",
+     "c": 1,
+     "n": [
+      "three quantum programs: write cheaper circuits for them",
+      "one wrong answer on any test = no score",
+      "invsqrt: cost = qubits × Toffolis (rotations count as some)",
+      "Toffoli: the slow, expensive gate"
+     ]
+    },
+    {
+     "t": "How is it scored?",
+     "c": 2,
+     "n": [
+      "each task: Google's cost ÷ your cost",
+      "score = cube root of the three ratios multiplied",
+      "34.6, 80.1 and 13.7 times cheaper: 33.64",
+      "a cash prize needs the program that writes the circuit"
+     ]
+    },
+    {
+     "t": "What must my circuit do?",
+     "c": 4,
+     "n": [
+      "turn the phase of x by 1/√x of a full turn",
+      "right for all 3,133,452 inputs, helpers back at zero",
+      "whole root r first, then three divisions and a short series",
+      "then run it all backwards to clean the helpers"
+     ]
+    },
+    {
+     "t": "How did the cost fall?",
+     "c": 3,
+     "n": [
+      "1,008,852 → 161,558 in two days",
+      "qubits 148 → 64, Toffolis 6,562 → 2,272",
+      "measure a carry and repair the phase: no second Toffoli",
+      "low bits of a remainder follow from the quotient: free them"
+     ]
+    },
+    {
+     "t": "What failed?",
+     "c": "bad",
+     "n": [
+      "smaller chemistry table: error 35 to 41, limit 20, fits unfinished",
+      "cheaper field multiplications: already the smallest number",
+      "shared denominator: 24 extra qubits cancel the gain"
+     ]
+    },
+    {
+     "t": "Where is the gap?",
+     "c": "bad",
+     "n": [
+      "best public circuit: 60,076, with 36 qubits",
+      "its stages are a few bits narrower than mine",
+      "its first division: 12 bits, mine 17, and I do not know how"
+     ]
+    }
+   ]
+  },
+  "writings/from-neuron-to-opus": {
+   "centre": "Neuron to Opus",
+   "say": "Each era of AI fixed the limit that the one before left behind, and the limit was often data or compute, not ideas.",
+   "branches": [
+    {
+     "t": "One neuron, or rules?",
+     "c": 1,
+     "n": [
+      "1943: add the inputs, fire above a threshold; set by hand",
+      "1958 perceptron: w ← w + η · (t − y) · x, learned",
+      "one neuron = one straight line, so no XOR",
+      "rules written by hand did not scale: two AI winters"
+     ]
+    },
+    {
+     "t": "How do deep nets learn?",
+     "c": 2,
+     "n": [
+      "gradient descent: w ← w − η · slope of the loss",
+      "backpropagation (1986): multiply the slopes back, like gears",
+      "an RNN signal × 0.5 a step: one millionth after 20",
+      "LSTM: a memory belt with factor 1, steered by gates"
+     ]
+    },
+    {
+     "t": "What made depth work?",
+     "c": 3,
+     "n": [
+      "2012: GPUs, ImageNet and small tricks (ReLU, dropout)",
+      "AlexNet: top-5 error 15.3%, the next best 26.2%",
+      "2015, ResNet: y = F(x) + x, so 152 layers can train"
+     ]
+    },
+    {
+     "t": "Why the Transformer?",
+     "c": 3,
+     "n": [
+      "an RNN reads step by step, so a GPU waits",
+      "softmax(Q · Kᵀ ÷ √d) · V: all words at once",
+      "price: the cost grows with the square of the length",
+      "GPT reads left to right, BERT fills gaps from both sides"
+     ]
+    },
+    {
+     "t": "How did it become helpful?",
+     "c": 4,
+     "n": [
+      "pre-training: loss = −log p(true next token)",
+      "scaling: 10 times the parameters, loss about 16% lower",
+      "GPT-3: a few examples in the prompt, no new training",
+      "RLHF, reward from human choices: 1.3B preferred to 175B"
+     ]
+    },
+    {
+     "t": "2024 to 2026: what is left?",
+     "c": 0,
+     "n": [
+      "reasoning models: think longer before the answer",
+      "agents: think, call a tool, read the result, repeat",
+      "Claude line: 3 Opus (March 2024) to Opus 5.5 (Sept 2026)",
+      "open: reliability over long tasks, safety, cost"
+     ]
+    }
+   ]
+  },
+  "writings/how-models-are-trained-today": {
+   "centre": "After the base model",
+   "say": "Copy good answers, learn what people prefer, then practise against rewards that are hard to fool.",
+   "branches": [
+    {
+     "t": "Why is pre-training not enough?",
+     "c": 0,
+     "n": [
+      "a base model continues text, it does not answer",
+      "SFT: copy good answers, same next-token loss",
+      "to judge two answers is easier than to write one",
+      "so people, or an AI with written principles, compare pairs"
+     ]
+    },
+    {
+     "t": "How does RLHF work?",
+     "c": 1,
+     "n": [
+      "reward model: P(winner) = σ(score winner − score loser)",
+      "only differences count: an order, not a grade",
+      "PPO goal: reward − β × KL from the frozen start model",
+      "KL = the leash: 2.6 − 0.1 × 8 = 1.8 loses to 2.1"
+     ]
+    },
+    {
+     "t": "What goes wrong?",
+     "c": "bad",
+     "n": [
+      "Goodhart: a measure that becomes a target stops working",
+      "true quality rises, then falls, while the score still climbs",
+      "people like to be agreed with: sycophancy",
+      "so: watch the KL and stop early"
+     ]
+    },
+    {
+     "t": "DPO: why no RL step?",
+     "c": 4,
+     "n": [
+      "the leashed goal has an exact best policy",
+      "so reward = β × log(policy ÷ reference) + a constant",
+      "the constant cancels in a pair: a plain classification loss",
+      "limit: learns only from its fixed set of pairs"
+     ]
+    },
+    {
+     "t": "Rewards a program checks",
+     "c": 3,
+     "n": [
+      "RLVR: right number or passing tests = 1, else 0",
+      "GRPO: (reward − group mean) ÷ group spread, no value model",
+      "all eight right: every advantage is 0, nothing learned",
+      "R1-Zero: AIME 15.6% → 77.9%, longer thinking emerged"
+     ]
+    },
+    {
+     "t": "The pipeline and its tests",
+     "c": 2,
+     "n": [
+      "pre-train, mid-train, SFT, preferences",
+      "then reasoning RL, agent RL; safety in several stages",
+      "small models: distilled from the largest",
+      "tests saturate, leak into the training data, get gamed"
+     ]
+    }
+   ]
+  },
+  "writings/inside-a-modern-language-model": {
+   "centre": "Inside a base model",
+   "say": "A base model learns only to predict the next token; its size, its data and its compute decide how well.",
+   "at": "before: What is still open",
+   "branches": [
+    {
+     "t": "How big, and how long?",
+     "c": 1,
+     "n": [
+      "loss = average of −log p(true next token)",
+      "compute ≈ 6 × parameters in use × tokens",
+      "Chinchilla: grow both equally, near 20 tokens per parameter",
+      "small models read far more, because they are cheap to serve"
+     ]
+    },
+    {
+     "t": "How is the web cleaned?",
+     "c": 2,
+     "n": [
+      "extract the text, check the language, apply simple rules",
+      "near copies: overlap J = shared ÷ all distinct shingles",
+      "a small classifier scores each page and keeps the best",
+      "trap: dedup over all years at once kept the junk"
+     ]
+    },
+    {
+     "t": "What changed in the layer?",
+     "c": 3,
+     "n": [
+      "RMSNorm before each block: divide by the root mean square",
+      "SwiGLU: a gate multiplies the signal, number by number",
+      "RoPE: turn q and k, so only the distance counts",
+      "FlashAttention: tiles in fast memory, same exact answer"
+     ]
+    },
+    {
+     "t": "How do you save memory?",
+     "c": 3,
+     "n": [
+      "cache a token = 2 × layers × KV heads × head size × bytes",
+      "Llama 3 70B: 8 KV heads for 64 query heads (GQA)",
+      "MLA: store one small vector, rebuild keys and values"
+     ]
+    },
+    {
+     "t": "Why experts?",
+     "c": 4,
+     "n": [
+      "a router picks a few experts for each token",
+      "so total size and cost for each token come apart",
+      "DeepSeek-V3: 37B of 671B parameters in use",
+      "keep the load even, or a few experts take everything"
+     ]
+    },
+    {
+     "t": "What does training at scale need?",
+     "c": "bad",
+     "n": [
+      "split by data, by matrix, by layers, by experts",
+      "16 bytes for each parameter: shard the optimizer state",
+      "Llama 3: 466 interruptions in 54 days",
+      "DeepSeek-V3: 5.576 million dollars, the final run only"
+     ]
+    }
+   ]
+  },
+  "writings/how-ray-ban-display-glasses-work": {
+   "centre": "Screen in a lens",
+   "say": "A tiny projector sends parallel light into a clear glass plate, and hidden mirrors send copies of the picture to your eye.",
+   "branches": [
+    {
+     "t": "Why not a screen on the lens?",
+     "c": "bad",
+     "n": [
+      "power needed = 1 ÷ distance in metres",
+      "at 2 cm the eye needs 50 dioptres: impossible",
+      "so a lens makes the light parallel: it looks far away",
+      "each pixel becomes a direction, not a place"
+     ]
+    },
+    {
+     "t": "How does glass carry light?",
+     "c": 1,
+     "n": [
+      "n₁ · sin θ₁ = n₂ · sin θ₂",
+      "past the critical angle no light gets out: 41.8° for n = 1.5",
+      "flat faces keep every angle, so they keep the picture"
+     ]
+    },
+    {
+     "t": "What makes the picture?",
+     "c": 2,
+     "n": [
+      "reported: LCoS chip, its 600 × 600 picture is 2.28 mm wide",
+      "each pixel turns the polarisation: more turn, brighter",
+      "red, green, blue one after another; the eye blends them"
+     ]
+    },
+    {
+     "t": "How does the light get out?",
+     "c": 3,
+     "n": [
+      "mirrors with rising shares, as 20%, 25%, 33%: equal light",
+      "many copies fill the eyebox, so the eye may move",
+      "mirrors treat all colours alike, a grating does not",
+      "only about 0.21% of the light enters a 3 mm pupil"
+     ]
+    },
+    {
+     "t": "Can you read it in the sun?",
+     "c": 4,
+     "n": [
+      "black is impossible: the display only adds light",
+      "contrast = (display + T × world) ÷ (T × world)",
+      "5,000 nits on an 8,000-nit sky: 1.62",
+      "a dark outer lens lets less world in (T): 4.47 to 8.81"
+     ]
+    },
+    {
+     "t": "What else is in the system?",
+     "c": 0,
+     "n": [
+      "600 pixels a side, 20° diagonal: 42 pixels for each degree",
+      "wristband: skin electrodes hear the forearm muscles",
+      "trained on thousands of people, so a new arm works",
+      "960 mWh over 6 hours = 160 mW on average"
+     ]
+    }
+   ]
+  },
+  "writings/nvidia-gpus-every-architecture-and-product": {
+   "centre": "NVIDIA range",
+   "say": "An architecture is one chip design; a product is one size of that design in one package.",
+   "branches": [
+    {
+     "t": "Which designs matter?",
+     "c": 1,
+     "n": [
+      "Ampere 2020, Ada Lovelace and Hopper 2022",
+      "Blackwell 2024, Rubin 2026 (data centers so far)",
+      "Hopper: servers only, no game card",
+      "Volta (2017) brought Tensor Cores: matrices in one step"
+     ]
+    },
+    {
+     "t": "How do I read a name?",
+     "c": 2,
+     "n": [
+      "RTX 5070: 50 = generation (Blackwell), 70 = tier",
+      "H100: first letter = architecture, here Hopper",
+      "G in GB200: joined to a Grace processor",
+      "trap: a laptop 5090 is a smaller chip, 24 GB, not 32"
+     ]
+    },
+    {
+     "t": "Where does each one live?",
+     "c": 0,
+     "n": [
+      "GeForce: home. RTX PRO: workstation",
+      "H100, B200: servers, mostly rented by the hour",
+      "Jetson: robots. DGX Spark: a small box, 128 GB shared"
+     ]
+    },
+    {
+     "t": "Does the model fit?",
+     "c": 3,
+     "n": [
+      "read VRAM first: RAM does not replace it",
+      "1 billion weights: 2 GB at 16 bits, about 0.6 GB at 4 bits",
+      "keep about a fifth free for the conversation"
+     ]
+    },
+    {
+     "t": "How fast does it write?",
+     "c": 3,
+     "n": [
+      "one chat: tokens a second ≤ bandwidth ÷ size of weights",
+      "5 GB model: Spark at most 55, RTX 5090 at most 358",
+      "HBM: stacked beside the chip, faster than GDDR"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": "bad",
+     "n": [
+      "street price, not list price: RTX 5090 over 6,000, list 1,999",
+      "H100: about 30,000 dollars, or 3.90 an hour",
+      "so 320 days of non-stop use pay for one",
+      "prices of 23 November 2026: check again"
+     ]
+    }
+   ]
+  },
+  "writings/racing-adamw-on-a-laptop": {
+   "centre": "Racing AdamW",
+   "say": "My runs: a recipe built on Muon reaches the same loss in about half the time of tuned AdamW, at three small sizes.",
+   "branches": [
+    {
+     "t": "How is the race fair?",
+     "c": 0,
+     "n": [
+      "stop when the loss on unseen stories reaches 2.09",
+      "pairs take turns, ten steps each, same seed and data",
+      "the pass rule is written before the run",
+      "both optimizers get their own tuning"
+     ]
+    },
+    {
+     "t": "AdamW or Muon?",
+     "c": 1,
+     "n": [
+      "AdamW: average gradient ÷ √(average squared gradient)",
+      "so each weight moves by about the learning rate",
+      "Muon: M = U · Σ · Vᵀ, step along U · Vᵀ",
+      "so each direction of the matrix gets the same push"
+     ]
+    },
+    {
+     "t": "Where did the gain come from?",
+     "c": 3,
+     "n": [
+      "Muon instead of AdamW: 32% fewer tokens",
+      "a shorter schedule: 13%",
+      "a tuned embedding and LayerNorm learning rate: 11%",
+      "average of the weights 7%, row norm 4% to 6%"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "17.4M model: 8.5 against 17 million tokens",
+      "time ratio 0.499 to 0.542 at all three sizes",
+      "each combined step costs 6% to 8% more time"
+     ]
+    },
+    {
+     "t": "Can a step know its inputs?",
+     "c": 4,
+     "n": [
+      "one direction holds 40% to 50% of the input energy",
+      "so turn busy directions down, quiet ones up, then even out",
+      "7% fewer tokens at the larger sizes, 2% to 4% less time"
+     ]
+    },
+    {
+     "t": "What fooled me?",
+     "c": "bad",
+     "n": [
+      "52% fewer tokens: the test had shrunk with the batch",
+      "fixed test, one seed: batch 32 saves 11%, AdamW 7%",
+      "Polar Express: 1.4% on an untuned base, 0.3% on a tuned one",
+      "a one-step estimate promised far more than a run gave"
+     ]
+    }
+   ]
+  },
+  "writings/reinforcement-learning-history": {
+   "centre": "Learning from reward",
+   "say": "Actions followed by reward become more likely; nearly every method solves Bellman's equation in a cheaper way.",
+   "branches": [
+    {
+     "t": "What is the problem?",
+     "c": 0,
+     "n": [
+      "the agent sees rewards, never the right action",
+      "return = r₁ + γ · r₂ + γ² · r₃ + …",
+      "which earlier action earned it? credit assignment",
+      "try new things or use the best one: a little of both"
+     ]
+    },
+    {
+     "t": "What did Bellman see?",
+     "c": 1,
+     "n": [
+      "value = average of (reward + γ × value of the next state)",
+      "best policy: take the action with the largest sum",
+      "corridor: 1, then 0.9, then 0.81, back from the goal",
+      "catch: needs the rules and a table of all states"
+     ]
+    },
+    {
+     "t": "How to learn without rules?",
+     "c": 2,
+     "n": [
+      "TD: correct a guess with the next guess",
+      "V(s) ← V(s) + α · (r + γ · V(s′) − V(s))",
+      "Q-learning: same, with the best next action",
+      "DQN: random old steps + a frozen copy for the targets"
+     ]
+    },
+    {
+     "t": "Or push the policy itself?",
+     "c": 4,
+     "n": [
+      "REINFORCE: push each action by the return that followed",
+      "advantage = Q − V: better than usual? less noise",
+      "PPO: min(ratio · A, clipped ratio · A), clip 0.8 to 1.2",
+      "gains are capped, losses count in full"
+     ]
+    },
+    {
+     "t": "How did Go fall?",
+     "c": 3,
+     "n": [
+      "AlphaGo: human games first, then self-play and search",
+      "AlphaGo Zero: rules only, 100 to 0 after three days",
+      "the search improves the policy, the network copies it",
+      "AlphaZero: same for chess, shogi. MuZero: learns the rules"
+     ]
+    },
+    {
+     "t": "Where does it stop?",
+     "c": "bad",
+     "n": [
+      "robots: the simulator is never exactly right",
+      "so vary its physics: the real world is one more variant",
+      "language has no score: learn the reward from people"
+     ]
+    }
+   ]
+  },
+  "videos/jev-decision-model": {
+   "centre": "Decide, not talk",
+   "say": "If a program needs only a choice, ask for a decision with probabilities, not for text.",
+   "branches": [
+    {
+     "t": "What is wasted?",
+     "c": "bad",
+     "n": [
+      "a ticket needs one word: “billing”",
+      "Gemini 2.5 Flash: 1.9 seconds, 114 of 125 tokens hidden",
+      "the program needs only a branch: one if"
+     ]
+    },
+    {
+     "t": "What does Jev return?",
+     "c": 1,
+     "n": [
+      "Choice: one option of a list you send with the call",
+      "Noul: the probability of yes. Score: a place on a scale",
+      "new options need no training"
+     ]
+    },
+    {
+     "t": "How does code use it?",
+     "c": 2,
+     "n": [
+      "a probability becomes a threshold, then a code path",
+      "refund: above 0.98 automatic, above 0.75 ask, else a person"
+     ]
+    },
+    {
+     "t": "Which tool, when?",
+     "c": 3,
+     "n": [
+      "known rule: code",
+      "stable labels and data: a classifier (88.7%, Jev 78.8%)",
+      "fuzzy rule, known answers that change: a decision model",
+      "open answer: a generative model"
+     ]
+    },
+    {
+     "t": "Three good places",
+     "c": 4,
+     "n": [
+      "router: 4 decisions, one call 342 ms, 4 Gemini calls 15.9 s",
+      "gate: cost = Jev + P(escalate) × cost of the LLM",
+      "guardrail: does it promise a refund? 40 of 40 drafts right"
+     ]
+    },
+    {
+     "t": "Where does it break?",
+     "c": "bad",
+     "n": [
+      "a valid answer can be wrong, even at 100%",
+      "3 options: 98.5% right, 77 options: 83%",
+      "a hosted API: your data leaves your network"
+     ]
+    }
+   ]
+  },
+  "videos/vectors-in-depth-1": {
+   "centre": "Vector search",
+   "say": "Meaning becomes distance, a graph skips most of the points, and exact filters make the graph hard to use.",
+   "branches": [
+    {
+     "t": "Why not ask every point?",
+     "c": "bad",
+     "n": [
+      "an embedding puts similar things close together",
+      "exact search = N × D steps for each query",
+      "1 million × 768 numbers: 768 million multiply-adds",
+      "ANN: a small risk of a miss, much less work"
+     ]
+    },
+    {
+     "t": "How does HNSW move?",
+     "c": 1,
+     "n": [
+      "each point knows a few neighbours: step to the closest",
+      "one map only: a greedy walk gets stuck",
+      "top: long greedy jumps. Bottom: keep ef candidates alive",
+      "dice choose the top floor, each about 16 times emptier"
+     ]
+    },
+    {
+     "t": "What do the knobs do?",
+     "c": 2,
+     "n": [
+      "ef: how widely one query explores, not how many results",
+      "ef 10 → 72%, 64 → 98.5%, 256 → all of the true top ten",
+      "ef construct: the pool of candidates while building",
+      "m: links kept for each point, in different directions"
+     ]
+    },
+    {
+     "t": "What does a filter break?",
+     "c": "bad",
+     "n": [
+      "filter after the search: asked for 5, got 1",
+      "the graph knows similarity, not your rule",
+      "filter keeps 4%: under 1% found, and a larger ef is no help"
+     ]
+    },
+    {
+     "t": "How does Qdrant repair it?",
+     "c": 3,
+     "n": [
+      "count the survivors first: few = scan them, many = graph",
+      "links among points that share a value: 99.5% at ef 64",
+      "so: payload index first, then upload the vectors",
+      "ACORN: look through a blocked point at its neighbours"
+     ]
+    },
+    {
+     "t": "How do I tune it?",
+     "c": 4,
+     "n": [
+      "run exact search once, measure recall against it",
+      "recall too low: raise ef, and if no help, rebuild",
+      "too slow: lower ef",
+      "slow with filters: check indexes and survivors"
+     ]
+    }
+   ]
+  }
+ }
+}

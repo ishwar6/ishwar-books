@@ -28,6 +28,7 @@ import { visit, SKIP } from 'unist-util-visit'
 import { toString } from 'hast-util-to-string'
 import { contentDates, latestDate } from './lib/content-dates.mjs'
 import { topicPositions } from './topic-positions.mjs'
+import { loadMaps, pageMap, place, seriesMap } from './lib/page-maps.mjs'
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const CONTENT = path.join(ROOT, 'content')
@@ -190,6 +191,17 @@ for (const dir of competitionDirs) {
 
 const byFile = new Map(pages.map((p) => [path.resolve(p.file), p]))
 const byName = new Map(pages.map((p) => [path.basename(p.file, '.md').toLowerCase(), p]))
+
+// ---------- mind maps (code/maps): one on every page, and one for a whole series on its front page ----------
+const maps = loadMaps(), byRoute = new Map(pages.map((p) => [p.route, p]))
+for (const [route, map] of Object.entries(maps.pages)) {
+  const page = byRoute.get(route)
+  if (page) page.body = place(page.body, pageMap(route, map), map)   // a draft is not in a production build
+}
+for (const [key, map] of Object.entries(maps.series)) {
+  const page = byRoute.get(key)
+  if (page) page.body = place(page.body, seriesMap(key, map, byRoute), { title: 'Every part on one map', ...map })
+}
 
 // ---------- plugins ----------
 /** GitHub / Obsidian callouts:  > [!TIP] Optional title */
@@ -641,5 +653,7 @@ fs.writeFileSync(path.join(OUT_PUBLIC, 'search.json'), JSON.stringify(search))
 const videos = pages.filter((p) => p.collection === 'videos').map((p) => p.meta)
   .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (a.seriesPart ?? 0) - (b.seriesPart ?? 0))
 fs.writeFileSync(path.join(ROOT, 'src', 'generated', 'topic-positions.json'), JSON.stringify(topicPositions(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'graph.json'), 'utf8')))))
+// the front pages of the sections are React pages, so they read their map from a file
+for (const key of ['inference', 'deepseek']) fs.writeFileSync(path.join(ROOT, 'src', 'generated', `map-${key}.json`), JSON.stringify({ html: maps.series[key] ? seriesMap(key, maps.series[key], byRoute) : '' }))
 fs.writeFileSync(OUT_MANIFEST, JSON.stringify({ writings, books: bookList, videos, papers: paperList, competitions: competitionList }, null, 2))
 console.log(`content: rendered ${rendered} pages, ${search.length} search sections (${writings.length} writings, ${bookList.length} books, ${videos.length} videos, ${paperList.length} papers, ${competitionList.length} competitions)`)

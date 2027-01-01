@@ -1,0 +1,125 @@
+{
+ "pages": {
+  "books/how-models-are-trained/01-from-next-word-to-assistant": {
+   "centre": "From next word to reply",
+   "say": "Pretraining gives the model its knowledge; post-training mostly teaches it to take its turn, to choose a style and to stop.",
+   "branches": [
+    { "t": "What does a model compute?", "c": 1, "n": ["one probability for every possible next token", "softmax: e to the score ÷ sum of all e to the score", "after \"The capital of France is\": Paris only 0.316"] },
+    { "t": "How do we score a text?", "c": 1, "n": ["chain rule: multiply the next-token probabilities", "loss = −average of log P(right token)", "perplexity = e to the loss", "\"… France is Paris.\": loss 2.559, perplexity 12.9"] },
+    { "t": "Which stages, in order?", "c": 2, "n": ["pretraining: trillions of tokens; mid-training: billions", "SFT: the same loss, on the answer only", "preference tuning: a reward model and RL, or DPO", "RLVR: reward 1 if a program finds the answer right"] },
+    { "t": "Why does a base model go on?", "c": "bad", "n": ["it never learned the end-of-turn token", "the chat template marks turns with special tokens", "SFT hides the prompt from the loss: label −100", "8 examples only: it copied a training answer to a new question"] },
+    { "t": "How much does it change?", "c": 3, "n": ["my run: 86.7% of tokens are the base model's first choice", "only 2.8% are outside its top three; they carry 48% of the KL", "end of turn: always shifted; digits: never", "cost: the RLHF of InstructGPT, about 1.6% of pretraining"] },
+    { "t": "What does this not prove?", "c": "bad", "n": ["the base model only follows the other model's path", "a few tokens can matter a lot: stop, refuse", "easy prompts, one small pair of models", "RL for reasoning can change much more"] }
+   ]
+  },
+  "books/how-models-are-trained/02-how-it-started": {
+   "centre": "How it started",
+   "say": "Each method fixed a problem of the one before, and the question was always the same: where does the training signal come from?",
+   "branches": [
+    { "t": "Why is a base model not enough?", "c": "bad", "n": ["GPT-1: fine-tune for each task; GPT-3: examples in the prompt", "the goal was to continue web text, not to help", "two fixes: show good answers, or let people judge"] },
+    { "t": "How do choices become scores?", "c": 1, "n": ["Christiano 2017: about 900 clicks teach a backflip", "P(A beats B) = sigmoid(score A − score B)", "only the gap counts: 1.2 against 0.4 gives 0.690", "loss = −log of that probability for the winner"] },
+    { "t": "RLHF, then RLAIF", "c": 2, "n": ["InstructGPT: SFT, then a reward model, then PPO", "goal: reward − β × log(new model ÷ SFT model)", "1.3B with RLHF was preferred to the 175B GPT-3", "RLAIF: a model compares the answers, by written principles"] },
+    { "t": "Why the leash?", "c": "bad", "n": ["the reward is right only near its training data", "my toy, β = 0.1: reward score +2.50, true quality −3.00", "so every method pulls back to its starting model"] },
+    { "t": "DPO: no reward model", "c": 4, "n": ["hidden reward = β × log(new model ÷ reference)", "put it in the preference formula: no RL, 2 models, not 4", "loss = −log σ(hidden reward of chosen − of rejected)", "my run: answers that open with 'In short:' 0 of 8 → 8 of 8"] },
+    { "t": "Rewards a program can check", "c": 3, "n": ["GRPO: advantage = (reward − group mean) ÷ group std", "all right or all wrong: advantage 0, nothing learned", "R1-Zero, AIME 2024: 15.6% → 71.0%, no SFT", "longer thinking came by itself"] }
+   ]
+  },
+  "books/how-models-are-trained/03-how-we-measure-a-model": {
+   "centre": "How to measure",
+   "say": "A score belongs to a model and a procedure: change the prompt, the reading rule or the judge, and the number changes.",
+   "branches": [
+    { "t": "What is a score?", "c": 1, "n": ["data + protocol + metric", "same model, same 400 MMLU questions: 32.5% to 49.0%", "ways to read: letter, option text, or written answer", "Goodhart: a measure that becomes a target stops working"] },
+    { "t": "Loss and perplexity", "c": 2, "n": ["perplexity = e to the loss; good for one model's checkpoints", "bits per byte = loss ÷ ln 2 × tokens ÷ bytes", "other tokenizer: compare bits per byte, not perplexity", "base wins on Wikipedia, Instruct on chat answers"] },
+    { "t": "How sure are we?", "c": 3, "n": ["p ± 1.96 × √(p(1 − p) ÷ n)", "at 50% right: 400 questions ±4.9 points, 100: ±9.8", "bootstrap: draw the results again, with replacement", "two models: resample the same questions for both"] },
+    { "t": "Code: pass@k", "c": 4, "n": ["chance that at least one of k tries passes the tests", "1 − (ways to pick k wrong) ÷ (ways to pick any k)", "10 samples, 3 right: pass@5 = 0.917", "my run, 0.5B base: pass@1 20.0%, pass@10 41.5%"] },
+    { "t": "Did the test leak?", "c": "bad", "n": ["check: 13 words in a row also in the training data", "finds copies (10 of 10), misses paraphrases (0 of 10)", "probe: give the first half, does it write the next 8 words?", "GSM8K: training questions 91%, test questions 1%"] },
+    { "t": "Who is the judge?", "c": "bad", "n": ["people: votes → ratings, fit all at once (Bradley-Terry)", "model judge: likes a position, long answers and itself", "so judge both orders, and control the length", "reward model: push too hard and true quality falls"] }
+   ]
+  },
+  "books/how-models-are-trained/04-pretraining": {
+   "centre": "How to pretrain",
+   "say": "The loss is the same simple one as before; the hard parts are the data, the compute and the choice of size.",
+   "branches": [
+    { "t": "Where does the text come from?", "c": 1, "n": ["web crawl → English → quality rules → no copies → classifier", "my sample: 3,964 raw pages; 291 left; 11 pass the classifier", "copies make the model memorize: find them with MinHash", "similarity = shared word groups ÷ distinct groups in both"] },
+    { "t": "How does text become tokens?", "c": 4, "n": ["BPE: merge the most frequent pair, then repeat", "the vocabulary copies the language of its text", "a blind guess has loss ln(vocabulary): ln 4096 = 8.318"] },
+    { "t": "What does a run cost?", "c": 2, "n": ["compute = 6 × parameters × tokens (2 forward, 4 backward)", "time = compute ÷ (GPUs × peak speed × real share)", "Llama 3 405B: 3.8×10²⁵ FLOPs, 16,384 GPUs"] },
+    { "t": "How big, how much data?", "c": 3, "n": ["loss = E + A ÷ Nᵅ + B ÷ Dᵝ: N parameters, D tokens", "Chinchilla: grow both, about 20 tokens per parameter", "70B on 1.4T tokens beat 280B on 300B", "more tokens on purpose: a small model is cheap to use"] },
+    { "t": "What keeps the run stable?", "c": 2, "n": ["learning rate: short warm-up, then a slow cosine fall", "big batch: one window's gradient is mostly noise", "bf16 for the matrix work, fp32 for the weights", "in bf16, 1 + 0.0001 stays 1: small steps get lost"] },
+    { "t": "What can a base model do?", "c": "bad", "n": ["my run: 12.3M parameters, 8 minutes, loss 8.37 → 2.07", "Qwen 0.5B, symbol of gold: a blank 0.37, Au only 0.07", "made-up labels: 0% with no examples, 100% with four", "it has knowledge, not yet the behaviour"] }
+   ]
+  },
+  "books/how-models-are-trained/05-supervised-fine-tuning": {
+   "centre": "SFT",
+   "say": "Supervised fine-tuning keeps the next-token loss and changes three things: the data, the format, and which tokens count.",
+   "branches": [
+    { "t": "What changes, what stays?", "c": 1, "n": ["the same model and the same next-token loss", "data: a prompt and a good answer", "format: a chat template marks who speaks", "only the reply tokens count in the loss"] },
+    { "t": "Which tokens count?", "c": 2, "n": ["loss = −(1 ÷ reply tokens) × Σ log P(reply token)", "prompt tokens get label −100: no loss", "the end token counts too: this is how it learns to stop", "one example: 1.805 with the mask, 5.670 without"] },
+    { "t": "Which data?", "c": 4, "n": ["InstructGPT: about 13,000 answers written by people", "Alpaca: 52K examples written by a model", "LIMA: 1,000 chosen with care can be enough", "what is in the data matters more than how much"] },
+    { "t": "LoRA: train a small part", "c": 1, "n": ["h = W₀x + (α ÷ r) · B · A · x, and W₀ is frozen", "B starts at zero: at first nothing changes", "cost: r × (inputs + outputs); here 1.78% of the model", "QLoRA: the frozen weights in 4 bits"] },
+    { "t": "Did it work?", "c": 3, "n": ["my run, 1,000 examples: loss on new ones 1.532 → 1.318", "replies that end: 6 of 12 → 12 of 12", "tests passed: 4 → 6 of 12", "little is forgotten: Wikipedia perplexity 16.65 → 16.87"] },
+    { "t": "What can go wrong?", "c": "bad", "n": ["plain LoRA did not learn to stop: the end token's row is frozen", "train the rows of the two turn tokens too: 12 of 12 stop", "it only copies good answers: no \"this one is better\"", "it never sees its own mistakes: that needs feedback"] }
+   ]
+  },
+  "books/how-models-are-trained/06-reinforcement-learning-basics": {
+   "centre": "RL for text",
+   "say": "The model writes its own answers, a reward judges them, and the tokens of good answers become more probable.",
+   "branches": [
+    { "t": "Why not only SFT?", "c": "bad", "n": ["to judge an answer is easier than to write one", "a copy is at most as good as its source", "in SFT the model never sees its own mistakes"] },
+    { "t": "RL words, for text", "c": 1, "n": ["state: the prompt and the tokens so far", "action: the next token; policy: the model", "episode: one reply; the reward comes at the end"] },
+    { "t": "Policy gradient", "c": 2, "n": ["∇J = average over replies of reward × Σ ∇ log P(token)", "trick: ∇p = p × ∇ log p", "like SFT on its own samples, weighted by the reward", "no gradient through the reward: any score will do"] },
+    { "t": "How to cut the noise?", "c": 4, "n": ["use (reward − baseline) × ∇ log P(token)", "same average, if the baseline does not depend on the token", "toy: variance 33.0 → 1.37 with the mean reward", "RLOO: baseline = mean of the other replies to the prompt"] },
+    { "t": "Which token was good?", "c": 1, "n": ["critic V: expected reward from here; advantage A = Q − V", "δ = r + γV(next) − V(now); for text γ = 1", "GAE: A = δ + γλ × A(next), from the end backwards", "λ = 0 trusts the critic, λ = 1 trusts the samples"] },
+    { "t": "Why a KL penalty?", "c": "bad", "n": ["GPT-2, happy reviews, no penalty: one phrase in a loop", "reward +5.69, but 80 nats away from the start", "fix: r − β × (log P new − log P reference)", "β = 0.05: reward +5.08, 13.7 nats, varied text"] }
+   ]
+  },
+  "books/how-models-are-trained/07-reward-models": {
+   "centre": "Reward model",
+   "say": "People, or a stronger model, judge some pairs once; a reward model learns these choices and can then score any number of new answers.",
+   "branches": [
+    { "t": "Why learn a reward?", "c": 1, "n": ["no rule can say \"this is a good answer\"", "people cannot score every sample of a training run", "compare two answers: a judge's moving scale cancels out"] },
+    { "t": "How do choices become a score?", "c": 2, "n": ["P(A beats B) = σ(score A − score B)", "loss = −log σ(score of winner − score of loser)", "scores 1.3 and 0.4: P = 0.7109, loss 0.3412", "only the gap counts: normalise before you use it"] },
+    { "t": "What is the network?", "c": 4, "n": ["a language model with a new head: one number out", "read at the last token, which has seen everything", "start from the chat model, train for one epoch"] },
+    { "t": "How good is ours?", "c": 3, "n": ["my run: 3,200 pairs labelled by GPT-4, 69.5% right on new ones", "clear pairs 80%, close pairs 55%", "it says 95% sure, and is right 87% of the time"] },
+    { "t": "What if we push hard?", "c": "bad", "n": ["it likes length, and hardly punishes a repeated answer", "best of 32: it claims +1.19 sd, a stronger judge says +0.73", "trained on 400 pairs: it claims +1.21 sd, the judge says +0.43", "push further: true quality peaks, then falls (Gao et al.)"] },
+    { "t": "What helps?", "c": 3, "n": ["KL penalty: stay where the reward was trained", "several reward models: if they disagree, be careful", "margin: mostly a larger scale, not more accuracy", "process reward: multiply P(right) over all the steps"] }
+   ]
+  },
+  "books/how-models-are-trained/08-rlhf-with-ppo": {
+   "centre": "RLHF with PPO",
+   "say": "PPO uses each batch of replies several times, and stops pushing a token once it has moved far enough.",
+   "branches": [
+    { "t": "What is wrong with REINFORCE?", "c": "bad", "n": ["each batch of replies is used once, and replies are costly", "nothing limits the size of a step", "all tokens of a reply share about the same credit"] },
+    { "t": "Ratio and clip", "c": 1, "n": ["r = new probability of the token ÷ old probability", "objective = min(r × A, clip(r, 0.8, 1.2) × A)", "A = 1.5, r = 1.3: min(1.95, 1.80), so gradient 0", "moved the wrong way: the full gradient stays"] },
+    { "t": "Which four models?", "c": 2, "n": ["trained: policy (clip objective), value model (squared error)", "frozen: the reference and the reward model", "the value model starts as a copy of the reward model", "7B, full tuning: 252 GB before activations, 2.25 × SFT"] },
+    { "t": "One round of the loop", "c": 4, "n": ["replies → score → token rewards → advantage A (GAE) → update", "token reward = −β × (log P old − log P reference)", "the last token also gets the normalised score", "a reply that never ends scores −1"] },
+    { "t": "What did our run learn?", "c": 3, "n": ["my run: 20 rounds of 32 replies, one seed", "mostly to finish: share of ended replies 0.79 → 0.90", "gold judge: no clear change, all within the noise", "no penalty: 5.65 nats away, not 3.20, and no better"] },
+    { "t": "What must we watch?", "c": "bad", "n": ["a rising reward alone proves nothing", "log KL, length, share finished, entropy, clip fraction", "ask a second judge, and read the replies", "the penalty sets how far, not how good"] }
+   ]
+  },
+  "books/designing-data-intensive-applications/01-trade-offs-in-data-systems-architecture": {
+   "centre": "Data system choices",
+   "say": "Every architecture choice removes one problem and creates another, so choose the problems you can live with.",
+   "branches": [
+    { "t": "Why two kinds of system?", "c": 1, "n": ["OLTP: find or change a few records, in milliseconds", "OLAP: scan and add up millions of rows", "one big report can slow down the live checkout"] },
+    { "t": "Where do analysts work?", "c": 2, "n": ["warehouse: a copy of many systems, made for analysis", "ETL transforms before loading, ELT after", "lake: files of any kind, raw and cheap", "price: late copies, and a swamp if nobody owns them"] },
+    { "t": "Which copy is the truth?", "c": 3, "n": ["system of record: the copy with authority", "derived: cache, search index, warehouse, features", "test: if it is lost, can we build it again?"] },
+    { "t": "Cloud or run it yourself?", "c": 4, "n": ["cloud: quick to grow, less work by hand", "price: you depend on the provider; large scale can cost more", "storage apart from compute: each grows alone", "but the network is now in the storage path"] },
+    { "t": "One machine or many?", "c": "bad", "n": ["first ask: can one machine do it?", "many: for size, speed, uptime, distance or teams", "price: some parts fail while others go on", "no reply: did the order happen? a retry may double it"] },
+    { "t": "What does the law ask?", "c": 2, "n": ["delete a user: check every copy, backup and ML dataset", "so you must know where each copy came from", "how long, in which country, who may see it"] }
+   ]
+  }
+ },
+ "series": {
+  "books/how-models-are-trained": {
+   "centre": "Model training",
+   "say": "Pretraining gives knowledge, fine-tuning gives the form of an answer, and feedback teaches which answer is better.",
+   "branches": [
+    { "t": "The big picture", "c": 1, "pages": { "books/how-models-are-trained/01-from-next-word-to-assistant": "the stages from next word to a reply that stops", "books/how-models-are-trained/02-how-it-started": "2017 to today: where the training signal comes from" } },
+    { "t": "Did it get better?", "c": 4, "pages": { "books/how-models-are-trained/03-how-we-measure-a-model": "a score belongs to a model and a procedure" } },
+    { "t": "Knowledge, then form", "c": 2, "pages": { "books/how-models-are-trained/04-pretraining": "data, compute, size, and a small GPT from zero", "books/how-models-are-trained/05-supervised-fine-tuning": "same loss, but only the reply tokens count" } },
+    { "t": "Learn from a reward", "c": 3, "pages": { "books/how-models-are-trained/06-reinforcement-learning-basics": "make the tokens of good replies more probable", "books/how-models-are-trained/07-reward-models": "turn people's choices into one number" } },
+    { "t": "The full loop", "c": 1, "pages": { "books/how-models-are-trained/08-rlhf-with-ppo": "four models, small steps, and a reward that can mislead" } }
+   ]
+  }
+ }
+}

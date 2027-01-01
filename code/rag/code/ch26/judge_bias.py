@@ -220,7 +220,7 @@ def cohens_kappa(a: list[bool], b: list[bool]) -> float:
 
     Raw agreement is misleading when one label dominates: a judge that always says
     'correct' agrees 70% of the time with a 70%-correct set while knowing nothing.
-    kappa scores that judge 0. Above 0.8 is usually called substantial agreement."""
+    kappa scores that judge 0. 0.6 to 0.8 is usually called substantial agreement, above 0.8 almost perfect."""
     n = len(a)
     po = sum(x == y for x, y in zip(a, b)) / n
     pa_true, pb_true = sum(a) / n, sum(b) / n
@@ -247,7 +247,7 @@ def human_agreement() -> None:
     fn = sum(1 for h, v in zip(human, judge) if h and not v)
     print(f"\n  raw agreement: {agree}/{n} = {agree / n:.2f}")
     print(f"  Cohen's kappa: {k:.2f}   "
-          f"({'substantial' if k >= 0.8 else 'moderate' if k >= 0.6 else 'weak - do not ship this judge'})")
+          f"({'almost perfect' if k > 0.8 else 'substantial' if k > 0.6 else 'weak - do not ship this judge'})")
     print(f"  judge too lenient (said correct, human said wrong): {fp}")
     print(f"  judge too strict  (said wrong, human said correct): {fn}")
     print("\n  Which direction the judge errs decides what it is safe to use for. A lenient")
