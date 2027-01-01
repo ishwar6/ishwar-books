@@ -1,0 +1,9 @@
+by hand: four amino acids, 0.5, 1.5, 3.0 and 9.0 angstroms away
+share within 1, 2, 4, 8: 25.0 50.0 75.0 75.0  GDT = 56.25
+
+protein                       measured   pairs    <=1    <=2    <=4    <=8     GDT    RMSD
+carbonic anhydrase 2           2CBA      258   99.6   99.6   99.6  100.0    99.7    0.53
+calmodulin, open               1CLL      144   43.1   53.5   58.3   78.5    58.3    6.45
+calmodulin, holding a peptide  1CDL      142   44.4   49.3   52.8   56.3    50.7   11.45
+
+GDT from 0 to 100. RMSD in angstroms after one placement of the whole chain.

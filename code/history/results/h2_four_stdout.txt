@@ -1,0 +1,8 @@
+teacher: 1,500 games, 600 looks ahead for each move, 43,463 positions
+network: names the teacher's move 39.8 % of the time, names the winner 61.8 % (positions of new games)
+
+200 games for each pair, each side starts half of them. A draw counts as half a win.
+
+search alone, 50 looks         against network alone, no search     43.8 %
+network + search, 50 looks     against network alone, no search     92.8 %
+network + search, 50 looks     against search alone, 50 looks       84.0 %

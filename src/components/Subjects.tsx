@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { HeadsStatus } from '../three/attn/headsScene'
 import type { PhasesStatus } from '../three/infer/phasesScene'
-import { seriesOf, type PageMeta } from '../lib/content'
-import { partsOf, sectionOf, sections, type Section } from '../lib/sections'
-import { Arrow, Titled } from './icons'
+import deepseekSketch from '../data/deepseek-sketch.json'
+import historySketch from '../data/history-sketch.json'
+import { partsOf, sections, type Section } from '../lib/sections'
+import { Titled } from './icons'
 import { Scene } from './SceneBox'
 
 const HEAD = { first: 'This head rests on the first word', before: 'This head looks one word back', who: 'This head links “it” to “cat”' }
 
-const reading = (parts: PageMeta[]) => Math.round(parts.reduce((sum, p) => sum + p.minutes, 0) / 60)
 const short = (title: string) => title.replace(/^.*, Part \d+: /, '').replace(/: .*$/, '')
 
 function Subject({ section, text, children }: { section: Section; text: string; children: ReactNode }) {
@@ -33,12 +33,7 @@ function Subject({ section, text, children }: { section: Section; text: string; 
   )
 }
 
-const SERIES = [
-  { name: 'DeepSeek, From the Ground Up', title: 'DeepSeek', text: 'The models, their training, and how to run them.' },
-  { name: 'How AI Got Here', title: 'How AI got here', text: 'From one neuron to the models of today.' },
-]
-
-/** The subjects with a page of their own, each with one real scene from its articles, then the other series. */
+/** The subjects with a page of their own, each with a real scene or a drawing from its articles. */
 export default function Subjects() {
   return (
     <>
@@ -51,18 +46,12 @@ export default function Subjects() {
           <Scene<HeadsStatus> load={async () => (await import('../three/attn/headsScene')).createHeadsScene} first="who" label="Towers show how much each word of a sentence looks at each earlier word. Three attention heads of a real model take turns: one rests on the first word, one looks one word back, and in one the word it gives most of its attention to cat."
             legend={(now) => HEAD[now?.head ?? 'who']} />
         </Subject>
-      </div>
-      <div className="series-rows">
-        {SERIES.map((s) => {
-          const parts = seriesOf(s.name)
-          return parts[0] && (
-            <Link key={s.name} to={sectionOf(s.name)?.path ?? `/${parts[0].route}`} className="work-row">
-              <h3>{s.title}</h3>
-              <p>{s.text} {parts.length} parts, about {reading(parts)} hours.</p>
-              <Arrow />
-            </Link>
-          )
-        })}
+        <Subject section={sections.deepseek} text="One lab from the inside: how its models are built, trained, taught to reason and served.">
+          <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: deepseekSketch.svg }} /></div>
+        </Subject>
+        <Subject section={sections.history} text="From one drawn brain cell to the models of today: who had each idea, and what was stuck before it.">
+          <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: historySketch.svg }} /></div>
+        </Subject>
       </div>
     </>
   )

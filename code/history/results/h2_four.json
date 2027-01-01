@@ -1,0 +1,14 @@
+{
+ "games": 1500,
+ "positions": 43463,
+ "acc": 39.82056677341461,
+ "value": 61.75972819328308,
+ "teach": 600,
+ "sims": 50,
+ "n": 200,
+ "duels": {
+  "search v network": 43.75,
+  "both v network": 92.75,
+  "both v search": 84.0
+ }
+}

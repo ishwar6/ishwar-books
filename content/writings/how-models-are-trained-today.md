@@ -4,16 +4,16 @@ description: "How chat and reasoning models are taught after pre-training: human
 date: 2026-10-22
 tags: [history, llm, reinforcement-learning]
 series: "How AI Got Here"
-series_part: 4
+series_part: 22
 motif: graph
 accent: "#c4a1ff"
 ---
 
 You give a model a hard maths problem. It writes a few lines, stops, and writes "Wait, wait. Wait." Then it goes back and checks its own work. Nobody typed that line into its training data as an example to copy. The model found that checking earned more reward, so checking became a habit.
 
-That line comes from DeepSeek-R1-Zero, released in January 2025. After pre-training, it was trained with reinforcement learning and almost nothing else. During that training, its score on the AIME 2024 maths competition rose from 15.6% to 77.9%. The reward was simple: 1 if the final answer was right, 0 if it was not.
+That line comes from DeepSeek-R1-Zero, released in January 2025. After pre-training, it was trained with reinforcement learning and almost nothing else. During that training, its score on the AIME 2024 maths competition rose from 15.6% to 77.9%, as the later journal version of the paper reports. The first version, in January 2025, gave 71.0%. The reward was simple: 1 if the final answer was right, 0 if it was not.
 
-This is Part 4 of How AI Got Here. [Part 1](from-neuron-to-opus.md) told the story of neural networks and gave a short account of RLHF; [Part 2](classical-machine-learning.md) covered classical machine learning. [Part 3](reinforcement-learning-history.md) followed reinforcement learning from Thorndike's cats to PPO and AlphaZero. This part shows how those methods became the way language models are trained, from 2017 to October 2026. [Part 5](inside-a-modern-language-model.md) then opens the base model itself.
+The [main story](from-neuron-to-opus.md) of this series follows neural networks. [Another thread](reinforcement-learning-history.md) follows reinforcement learning from Thorndike's cats to PPO and AlphaZero. This page shows how those methods became the way language models are trained, from 2017 to October 2026. [The next page](inside-a-modern-language-model.md) then opens the base model itself.
 
 > [!TIP] The whole idea in one minute
 > Pre-training makes a model that continues text. **Post-training** turns it into an assistant. First, people's choices between two answers trained a **reward model**, and PPO pushed the language model toward high reward without drifting too far: **RLHF**. Then AI feedback and written principles replaced some human labels, and **DPO** removed the RL step for preferences.
@@ -84,7 +84,7 @@ $$
 
 $$x$$ is the prompt, $$y_w$$ is the answer people preferred (the winner) and $$y_l$$ is the other one (the loser). The symbol $$\succ$$ means "is preferred to". $$r_\phi(x, y)$$ is the reward model's score for an answer, with parameters $$\phi$$ (phi). The sigmoid $$\sigma$$ turns any number into a probability between 0 and 1.
 
-Training makes the observed choices as likely as possible, which gives the loss that Part 1 showed briefly:
+Training makes the observed choices as likely as possible, which gives this loss:
 
 $$
 \mathcal{L}_{\text{RM}}(\phi) = - \mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}} \Big[ \log \sigma\big( r_\phi(x, y_w) - r_\phi(x, y_l) \big) \Big]
@@ -105,7 +105,7 @@ Only differences matter. If you add 10 to every score, the loss does not change.
 
 ### Three stages
 
-In March 2022, Long Ouyang and colleagues at OpenAI published InstructGPT, which Part 1 described. Their recipe had three stages, and the paper gave the sizes of the data. About 13,000 prompts with written answers went into SFT. People ranked answers for 33,000 prompts to train the reward model. A further 31,000 prompts, with no labels at all, were used for the RL stage.
+In March 2022, Long Ouyang and colleagues at OpenAI published InstructGPT, which [the main story](history-scale-and-chatgpt.md) describes. Their recipe had three stages, and the paper gave the sizes of the data. About 13,000 prompts with written answers went into SFT. People ranked answers for 33,000 prompts to train the reward model. A further 31,000 prompts, with no labels at all, were used for the RL stage.
 
 <figure class="fig"><svg viewBox="0 0 720 336" role="img" aria-label="The three stages of RLHF: supervised fine-tuning, a reward model trained on ranked answers, and PPO training against the reward model with a KL penalty."><text class="t-title" x="10" y="22">Classic RLHF in three stages</text><rect class="box-1" x="20" y="50" width="210" height="70" rx="6"/><text class="t-note" x="125" y="81" text-anchor="middle">1. Supervised fine-tuning</text><text class="t-muted" x="125" y="98" text-anchor="middle">copy answers people wrote</text><rect class="box-2" x="255" y="50" width="210" height="70" rx="6"/><text class="t-note" x="360" y="81" text-anchor="middle">2. Reward model</text><text class="t-muted" x="360" y="98" text-anchor="middle">learn which answer people prefer</text><rect class="box-3" x="490" y="50" width="210" height="70" rx="6"/><text class="t-note" x="595" y="81" text-anchor="middle">3. RL with PPO</text><text class="t-muted" x="595" y="98" text-anchor="middle">raise the reward, stay close</text><polyline class="edge" points="230,85 255,85"/><polygon class="arrow" points="255.0,85.0 247.0,89.0 247.0,81.0"/><polyline class="edge" points="465,85 490,85"/><polygon class="arrow" points="490.0,85.0 482.0,89.0 482.0,81.0"/><rect class="box" x="20" y="160" width="210" height="60" rx="6"/><text class="t-note" x="125" y="186" text-anchor="middle">data: prompt + good answer</text><text class="t-muted" x="125" y="203" text-anchor="middle">InstructGPT: about 13k prompts</text><rect class="box" x="255" y="160" width="210" height="60" rx="6"/><text class="t-note" x="360" y="186" text-anchor="middle">data: prompt + ranked answers</text><text class="t-muted" x="360" y="203" text-anchor="middle">InstructGPT: 33k prompts</text><rect class="box" x="490" y="160" width="210" height="60" rx="6"/><text class="t-note" x="595" y="186" text-anchor="middle">data: prompts only</text><text class="t-muted" x="595" y="203" text-anchor="middle">InstructGPT: 31k prompts</text><line class="edge-dim" x1="125" y1="120" x2="125" y2="160"/><line class="edge-dim" x1="360" y1="120" x2="360" y2="160"/><line class="edge-dim" x1="595" y1="120" x2="595" y2="160"/><rect class="box-on" x="255" y="260" width="445" height="54" rx="6"/><text class="t-note" x="477.5" y="291.5" text-anchor="middle">score = r(x, y) − β · log( π(y | x) / π_SFT(y | x) )</text><polyline class="edge-on" points="360,220 360,260"/><polygon class="arrow-on" points="360.0,260.0 356.0,252.0 364.0,252.0"/><polyline class="edge-on" points="595,260 595,220"/><polygon class="arrow-on" points="595.0,220.0 599.0,228.0 591.0,228.0"/><text class="t-muted" x="20" y="280">The SFT model is also the</text><text class="t-muted" x="20" y="298">reference that the KL term</text><text class="t-muted" x="20" y="316">measures distance from.</text></svg><figcaption>The InstructGPT recipe of 2022, with its dataset sizes. Stage 3 needs no new human labels: the reward model scores every answer.</figcaption></figure>
 
@@ -136,7 +136,7 @@ In April 2022, Yuntao Bai and colleagues at Anthropic published "Training a Help
 ## Goodhart's law: when the reward model is wrong
 
 > [!DEFINITION] Goodhart's law
-> "When a measure becomes a target, it ceases to be a good measure." A number that tracks quality well stops tracking it once people, or a training algorithm, optimise the number directly.
+> "When a measure becomes a target, it ceases to be a good measure." A number that tracks quality well stops tracking it once people, or a training algorithm, optimise the number directly. The idea is named after the economist Charles Goodhart. These words are by the anthropologist [Marilyn Strathern](https://gwern.net/doc/statistics/decision/1997-strathern.pdf), from 1997.
 
 A reward model is a measure, and RL makes it a target. It was trained on answers from the SFT model. As the policy moves away, it writes answers the reward model has never seen, and the scores become less reliable. The policy finds and exploits those blind spots. This is **reward hacking**.
 
@@ -193,7 +193,7 @@ Say each answer is right with probability 0.3, and a perfect judge picks a right
 
 ## 2022 to 2026: feedback from AI and from written principles
 
-Part 1 introduced **Constitutional AI**, which Anthropic published in December 2022. It has two phases. In the first, the model critiques and revises its own answers against a list of principles, and is fine-tuned on the revisions. In the second, a model compares pairs of answers against the principles, and those AI-made preferences train the reward model. This second phase is **RLAIF**, reinforcement learning from AI feedback.
+Anthropic published **Constitutional AI** in December 2022. It has two phases. In the first, the model critiques and revises its own answers against a list of principles, and is fine-tuned on the revisions. In the second, a model compares pairs of answers against the principles, and those AI-made preferences train the reward model. This second phase is **RLAIF**, reinforcement learning from AI feedback.
 
 > [!DEFINITION] RLAIF
 > Reinforcement learning from AI feedback. A language model, given instructions or principles, labels which of two answers is better. Those labels train the reward model in place of human labels.
@@ -393,7 +393,7 @@ On 20 January 2025, DeepSeek released DeepSeek-R1, with open weights and a paper
 
 R1-Zero had problems. Its reasoning was hard to read, and it often mixed English and Chinese in one chain of thought. So DeepSeek-R1 used a fuller pipeline. A small set of long, readable reasoning examples came first (a "cold start"), then reasoning RL. Then came SFT on a large set of the model's own filtered answers and general data, and a final RL stage for helpfulness and safety.
 
-The team also **distilled** R1 into smaller open models based on Qwen and Llama by fine-tuning them on R1's outputs. The paper's appendix lists the RL training cost of R1 as 147,000 H800 GPU hours. At 2 dollars per hour, that is about 294,000 US dollars. That does not include the much larger cost of pre-training the base model.
+The team also **distilled** R1 into smaller open models based on Qwen and Llama by fine-tuning them on R1's outputs. The paper's appendix lists 147,000 H800 GPU hours in total. R1-Zero took 101,000, making the SFT data 5,000, and R1 itself 41,000. At 2 dollars per hour, that is about 294,000 US dollars. That does not include the much larger cost of pre-training the base model.
 
 > [!DEFINITION] Distillation
 > Training a smaller "student" model on the outputs of a larger "teacher" model. For reasoning, the student is fine-tuned on the teacher's chains of thought.
@@ -467,7 +467,7 @@ A chat answer is one step. An agent works for many steps: it reads files, runs c
 > [!DEFINITION] RL environment (for language models)
 > A sandbox where a model acts through tools, such as a shell, a code editor or a browser. It gets a reward at the end of a task; for coding, often whether the project's tests pass.
 
-Coding is the clearest case because the reward is checkable. SWE-bench, from Carlos Jimenez and colleagues at Princeton in October 2023, has 2,294 real GitHub issues from 12 Python projects. A model must edit the code base so that the project's tests pass. In the paper, the best model, Claude 2, solved 1.96% of the issues. In August 2024, OpenAI released SWE-bench Verified, a subset of 500 issues that people had checked were solvable.
+Coding is the clearest case because the reward is checkable. SWE-bench came out in October 2023, from Carlos Jimenez and colleagues at Princeton and the University of Chicago. It has 2,294 real GitHub issues from 12 Python projects. A model must edit the code base so that the project's tests pass. In the paper, the best model, Claude 2, solved 1.96% of the issues. In August 2024, OpenAI released SWE-bench Verified, a subset of 500 issues that people had checked were solvable.
 
 Labs now build such environments at scale. Moonshot AI's Kimi K2 report of July 2025 describes "a large-scale agentic data synthesis pipeline and a joint reinforcement learning (RL) stage". There, the model "improves its capabilities through interactions with real and synthetic environments". For tasks with no checker, it adds a "self-critique rubric reward": the model judges answers against written rubrics. DeepSeek-V3.2 describes a "large-scale agentic task synthesis pipeline" for tool use. And the Gemini 2.5 report names RL environments with "multi-step actions and tool use".
 
@@ -500,7 +500,7 @@ In 2019, François Chollet published "On the Measure of Intelligence" and the **
 
 ### The arena and AI judges
 
-Fixed tests miss what users care about, such as tone, clarity and usefulness. In May 2023, a team at Berkeley's LMSYS opened **Chatbot Arena**, now called LMArena. A user asks anything, sees two anonymous answers, and votes for the better one. The 2024 paper reports over 240,000 votes at the time.
+Fixed tests miss what users care about, such as tone, clarity and usefulness. In May 2023, a team at Berkeley's LMSYS opened **Chatbot Arena**, later called LMArena and, since January 2026, Arena. A user asks anything, sees two anonymous answers, and votes for the better one. The 2024 paper reports over 240,000 votes at the time.
 
 The ranking uses the Bradley-Terry model, the same equation as the reward model at the start of this part. If two models' scores differ by 1, the one with the higher score is preferred with probability $$\sigma(1) = 0.7311$$. The arena is a reward model for whole models, fitted to the votes of the public.
 
@@ -533,11 +533,11 @@ The clearest public example is from the Allen Institute for AI, which releases i
 >
 > **What it means:**
 >
-> Read it left to right as the history of this series. Pre-training is Part 1. SFT copies, DPO prefers and RLVR checks. The bottom branch, RL-Zero, repeats R1-Zero's experiment on a model whose pre-training data is fully public, so others can test what RL really adds.
+> Read it left to right as the history of this series. Pre-training comes first. SFT copies, DPO prefers and RLVR checks. The bottom branch, RL-Zero, repeats R1-Zero's experiment on a model whose pre-training data is fully public, so others can test what RL really adds.
 
 Here are the stages, with what is public about each.
 
-**Pre-training** on trillions of tokens of text, code and images, with the next-token loss of Part 1. The Olmo 3 report lists 5.9 trillion tokens for its pre-training mix.
+**Pre-training** on trillions of tokens of text, code and images, with [the next-token loss](inside-a-modern-language-model.md). The Olmo 3 report lists 5.9 trillion tokens for its pre-training mix.
 
 **Mid-training** continues pre-training on a smaller, cleaner mix that favours maths, code, reasoning and question answering. For Olmo 3 it is 100 billion tokens. Long-context training, with longer documents, often follows.
 
@@ -585,4 +585,4 @@ The other open question is what RL really adds. Several 2025 papers found that b
 
 Key papers: [Christiano et al. 2017](https://arxiv.org/abs/1706.03741), [InstructGPT 2022](https://arxiv.org/abs/2203.02155), [Gao et al. 2022](https://arxiv.org/abs/2210.10760), [DPO 2023](https://arxiv.org/abs/2305.18290), [DeepSeekMath 2024](https://arxiv.org/abs/2402.03300), [DeepSeek-R1 2025](https://arxiv.org/abs/2501.12948), [Olmo 3 2025](https://arxiv.org/abs/2512.13961).
 
-Next: [Part 5, Inside a Modern Language Model](inside-a-modern-language-model.md), how the base model is built: its data, scale and architecture.
+Next: [Inside a Modern Language Model](inside-a-modern-language-model.md), how the base model is built: its data, scale and architecture.

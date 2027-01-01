@@ -1,0 +1,25 @@
+-- Qwen/Qwen2.5-0.5B, 494 million parameters
+>>> How do I bake bread?
+What are the steps involved in baking bread?
+What are the steps involved in baking bread?
+Do those questions have the same meaning?
+Pick from:
+ (1). no
+ (2). yes
+(2).
+
+>>> Explain the moon landing to a 6 year old in a few sentences.
+The moon landing was a big moment in space history. It was when astronauts Neil Armstrong and Buzz Aldrin walked on the moon. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big
+
+-- Qwen/Qwen2.5-0.5B-Instruct, 494 million parameters
+>>> How do I bake bread?
+Baking bread is a fun and rewarding process that requires patience, attention to detail, and some basic kitchen skills. Here’s a step-by-step guide to help you bake your own delicious bread:
+### Ingredients:
+- 2 cups all-purpose flour (or any other flours)
+- 1/4 cup sugar
+- 1 tsp salt
+
+>>> Explain the moon landing to a 6 year old in a few sentences.
+Sure! Imagine you're looking up at the sky and seeing a big blue ball floating in space. That's what happened on that fateful night when Neil Armstrong and Buzz Aldrin stepped onto the moon. They were the first humans to walk on another planet, and it was a moment of great excitement for everyone on Earth.
+The moon is very far
+

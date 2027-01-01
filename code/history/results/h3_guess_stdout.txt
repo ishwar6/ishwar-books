@@ -1,0 +1,18 @@
+-- openai-gpt: 117 million parameters
+The capital of France is ... a 10%, the 8%, in 4%, not 3%
+      true next word "Paris": probability 0.0007, loss 7.21
+The cat sat on the ... floor 11%, bed 7%, couch 6%, table 5%
+      true next word "mat": probability 0.0013, loss 6.67
+Two plus two equals ... two 16%, three 12%, four 9%, one 9%
+      true next word "four": probability 0.0920, loss 2.39
+She dropped the glass and it ... shattered 74%, smashed 3%, broke 3%, hit 2%
+      true next word "broke": probability 0.0269, loss 3.61
+-- gpt2: 124 million parameters
+The capital of France is ... the 8%, now 5%, a 5%, France 3%
+      true next word "Paris": probability 0.0322, loss 3.43
+The cat sat on the ... floor 8%, bed 7%, couch 5%, ground 5%
+      true next word "mat": probability 0.0040, loss 5.51
+Two plus two equals ... one 33%, two 11%, three 7%, four 5%
+      true next word "four": probability 0.0542, loss 2.91
+She dropped the glass and it ... was 11%, hit 8%, fell 5%, shattered 3%
+      true next word "broke": probability 0.0171, loss 4.07

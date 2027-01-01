@@ -1,0 +1,15 @@
+-- the same step, shared
+largest difference, 1 machine against 4 with a quarter of the batch: 7.1e-15
+largest difference, whole matrices against two halves added up:      7.1e-14
+-- 54 days with a stop every 2.78 hours on average; a save costs 1 minute, a restart 10 minutes
+save after      share of the time that is useful work
+   2 minutes        62.3%  #########################
+   5 minutes        77.2%  ###############################
+  10 minutes        82.9%  #################################
+  18 minutes        84.4%  ##################################
+  30 minutes        83.0%  #################################
+  60 minutes        76.8%  ###############################
+ 120 minutes        63.6%  #########################
+ 240 minutes        41.9%  #################
+Young's rule: sqrt(2 x 1 minute x 167 minutes) = 18.3 minutes
+(0 seconds)

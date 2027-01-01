@@ -1,5 +1,6 @@
 import attention from '../data/attention.json'
 import deepseek from '../data/deepseek.json'
+import history from '../data/history.json'
 import inference from '../data/inference.json'
 import { seriesOf } from './content'
 
@@ -7,10 +8,11 @@ interface Stage { title: string; text: string; parts: { slug: string; line: stri
 export interface Section { path: string; name: string; title: string; series: string; lead: string; jump?: { to: string; text: string }; stages: Stage[] }
 
 /** Subjects with a page of their own. To add an article: publish it with this `series` name, then put its slug in the data file. */
-export const sections: Record<'inference' | 'attention' | 'deepseek', Section> = {
+export const sections: Record<'inference' | 'attention' | 'deepseek' | 'history', Section> = {
   inference: { path: '/inference', name: 'Inference', ...inference },
   attention: { path: '/attention', name: 'Attention', ...attention },
   deepseek: { path: '/deepseek', name: 'DeepSeek', ...deepseek },
+  history: { path: '/history', name: 'History', ...history },
 }
 /** The address of a stage on its section page. */
 export const stageId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

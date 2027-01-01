@@ -1,0 +1,8 @@
+next letter of Wikipedia text; 6 layers, width 128, 1200 steps, 2 seeds
+version                      weights    loss, seed 0    loss, seed 1    mean
+the layer of 2017          1,189,632        1.481           1.483       1.482
++ norm before the block    1,189,888        1.508           1.510       1.509
++ RMSNorm                  1,188,224        1.507           1.520       1.513
++ SwiGLU                   1,187,456        1.454           1.472       1.463
++ RoPE                     1,187,456        1.404           1.404       1.404
+(419 seconds on the GPU of this Mac)

@@ -1,0 +1,101 @@
+{
+ "img-h7-shannon": {
+  "licence": "Public domain",
+  "artist": "Unknown photographer, Bell Telephone Laboratories",
+  "date": "circa 1956date QS:P,+1956-00-00T00:00:00Z/9,P1480,Q5727902",
+  "what": "Photographic portrait of Claude E. Shannon",
+  "page": "https://commons.wikimedia.org/wiki/File:C.E._Shannon._Tekniska_museet_43069.jpg",
+  "size": [
+   700,
+   875
+  ]
+ },
+ "img-h7-markov": {
+  "licence": "Public domain",
+  "artist": "Unknown authorUnknown author",
+  "date": "from 1870 until 1880date QS:P,+1850-00-00T00:00:00Z/7,P580,+",
+  "what": "Photo of mathematician Andrey Markov",
+  "page": "https://commons.wikimedia.org/wiki/File:AAMarkov.jpg",
+  "size": [
+   500,
+   650
+  ]
+ },
+ "img-h7-kaplan": {
+  "licence": "CC BY 2.0",
+  "artist": "TechCrunch",
+  "date": "2025-06-05 09:02:58",
+  "what": "Jared Kaplan at TC Sessions AI 2025 in Berkeley, California",
+  "page": "https://commons.wikimedia.org/wiki/File:Jared_Kaplan_2025.jpg",
+  "size": [
+   700,
+   1050
+  ]
+ },
+ "img-h7-petabox": {
+  "licence": "CC BY-SA 2.0",
+  "artist": "roens",
+  "date": "2010-02-16 18:56:24",
+  "what": "IA PetaBox. The machines are arranged 3 pairs at the bottom and two at the top, with ethernet switch & cable management between",
+  "page": "https://commons.wikimedia.org/wiki/File:IA_PetaBox_front.jpg",
+  "size": [
+   600,
+   785
+  ]
+ },
+ "img-h7-jaccard": {
+  "licence": "Public domain",
+  "artist": "Paul Jaccard",
+  "date": "1901",
+  "what": "Bulletin de la Société Vaudoise des Sciences Naturelles, vol. XXXVII, p. 547-579",
+  "page": "https://commons.wikimedia.org/wiki/File:%C3%89tude_comparative_de_la_distribution_florale_dans_une_portion_des_Alpes_et_du_Jura.pdf",
+  "size": [
+   700,
+   990
+  ]
+ },
+ "img-h7-lamport": {
+  "licence": "Copyrighted free use",
+  "artist": "Leslie Lamport",
+  "date": "Uploaded to source sometime between July 29 and August 9, 20",
+  "what": "Leslie Lamport",
+  "page": "https://commons.wikimedia.org/wiki/File:Leslie_Lamport.jpg",
+  "size": [
+   393,
+   500
+  ]
+ },
+ "img-h7-dalles": {
+  "licence": "CC BY-SA 3.0",
+  "artist": "Visitor7",
+  "date": "2011-09-11",
+  "what": "Google Data Center, The Dalles",
+  "page": "https://commons.wikimedia.org/wiki/File:Google_Data_Center,_The_Dalles.jpg",
+  "size": [
+   900,
+   600
+  ]
+ },
+ "img-h7-hinton": {
+  "licence": "CC BY-SA 4.0",
+  "artist": "Jay Dixit",
+  "date": "2024-12-08 04:15:07",
+  "what": "Geoffrey Hinton at the 2024 Nobel Lectures for Physics, Chemistry, and Economic Sciences, taking place at Stockholm University.",
+  "page": "https://commons.wikimedia.org/wiki/File:Geoffrey_Hinton_at_the_2024_Nobel_Lectures.jpg",
+  "size": [
+   800,
+   533
+  ]
+ },
+ "img-h7-dean": {
+  "licence": "CC BY-SA 4.0",
+  "artist": "Cmichel67",
+  "date": "2025-08-20 15:38:59",
+  "what": "Jeff Dean in 2025",
+  "page": "https://commons.wikimedia.org/wiki/File:Jeff_Dean_in_2025_01.jpg",
+  "size": [
+   700,
+   980
+  ]
+ }
+}

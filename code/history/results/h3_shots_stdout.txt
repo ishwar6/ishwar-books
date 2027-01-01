@@ -1,0 +1,12 @@
+-- gpt2, 124 million parameters, base model
+0 examples in the prompt:   0 of  30 right (0%)
+1 examples in the prompt:  85 of 120 right (71%)
+2 examples in the prompt:  90 of 120 right (75%)
+4 examples in the prompt:  96 of 120 right (80%)
+8 examples in the prompt:  87 of 120 right (72%)
+-- Qwen/Qwen2.5-0.5B, 494 million parameters, base model
+0 examples in the prompt:   0 of  30 right (0%)
+1 examples in the prompt: 112 of 120 right (93%)
+2 examples in the prompt: 116 of 120 right (97%)
+4 examples in the prompt: 119 of 120 right (99%)
+8 examples in the prompt: 120 of 120 right (100%)

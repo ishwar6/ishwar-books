@@ -1,0 +1,11 @@
+next-letter Transformers, 3 layers; each reads 12.3 million letters
+width   parameters   loss (nats)   perplexity
+  16        12,811       2.338        10.36
+  32        44,027       2.026         7.58
+  64       161,755       1.663         5.27
+ 128       618,395       1.472         4.36
+ 256     2,416,411       1.391         4.02
+straight line in log-log: loss = 6.04 x N^(-0.103)
+the line misses the five points by at most 5.3%
+a guess for the largest from the four smaller ones: 1.228; measured: 1.391
+(149 seconds on the GPU of this Mac)

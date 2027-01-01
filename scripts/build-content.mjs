@@ -654,6 +654,6 @@ const videos = pages.filter((p) => p.collection === 'videos').map((p) => p.meta)
   .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (a.seriesPart ?? 0) - (b.seriesPart ?? 0))
 fs.writeFileSync(path.join(ROOT, 'src', 'generated', 'topic-positions.json'), JSON.stringify(topicPositions(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'graph.json'), 'utf8')))))
 // the front pages of the sections are React pages, so they read their map from a file
-for (const key of ['inference', 'deepseek']) fs.writeFileSync(path.join(ROOT, 'src', 'generated', `map-${key}.json`), JSON.stringify({ html: maps.series[key] ? seriesMap(key, maps.series[key], byRoute) : '' }))
+for (const key of ['inference', 'deepseek', 'history']) fs.writeFileSync(path.join(ROOT, 'src', 'generated', `map-${key}.json`), JSON.stringify({ html: maps.series[key] ? seriesMap(key, maps.series[key], byRoute) : '' }))
 fs.writeFileSync(OUT_MANIFEST, JSON.stringify({ writings, books: bookList, videos, papers: paperList, competitions: competitionList }, null, 2))
 console.log(`content: rendered ${rendered} pages, ${search.length} search sections (${writings.length} writings, ${bookList.length} books, ${videos.length} videos, ${paperList.length} papers, ${competitionList.length} competitions)`)

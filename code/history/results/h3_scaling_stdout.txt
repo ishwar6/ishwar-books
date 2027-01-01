@@ -1,0 +1,14 @@
+10.9 million characters, 95 different ones; a pure guess has loss ln(95) = 4.55
+700 steps of 48 x 128 characters for every model
+
+  parameters  width  layers  test loss  seconds
+       4,895     16       1      2.534        7
+      15,839     32       1      2.470        7
+      28,543     32       2      2.450       10
+     106,143     64       2      2.264       13
+     344,735     96       3      2.003       24
+   1,252,415    160       4      1.767       48
+   3,183,455    256       4      1.664       80
+
+fitted power law: alpha = 0.070; ten times more parameters multiply the loss by 0.85
+largest distance between the line and a measured loss: 5.6%

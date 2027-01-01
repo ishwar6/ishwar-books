@@ -1,6 +1,6 @@
 ---
-title: "From One Neuron to Opus: How AI Got Here"
-description: "Eighty years of AI in one story: the first artificial neuron, the AI winters, deep learning, the Transformer, and the road to today's Claude models."
+title: "How AI Got Here: a Brain Cell Drawn as a Switch"
+description: "The start of the whole story, 1943 to 1958: a doctor and a teenager turn a brain cell into logic, Turing asks his question, and a machine learns from its own mistakes."
 date: 2026-10-21
 tags: [history, deep-learning, llm]
 series: "How AI Got Here"
@@ -9,853 +9,231 @@ motif: timeline
 accent: "#e0a96d"
 ---
 
-You type a question into a chat window. A few seconds later, a model answers in full paragraphs. It can also read your code, run a test, see that the test fails and fix the bug. None of this came from one invention. It came from a chain of about eighty years, where each step fixed a problem that the step before it left behind.
+In the winter of 1917 a teacher at Haverford College asked a new student what he wanted to do with his life. He did not know. But he had one question: "What is a number, that a man may know it, and a man, that he may know a number?" The teacher smiled. "Friend, thee will be busy as long as thee lives."
 
-This refresher walks that chain. It starts with a 1943 paper that drew a brain cell as a logic switch, and ends with Anthropic's Claude Opus 5.5 in October 2026. It gives the key equation of each big step, with small numbers you can check by hand. Where a paper changed the field, you see the page itself, with the key words marked.
+The student was Warren McCulloch, and he told this story [in a lecture in 1960](https://vordenker.de/ggphilosophy/mcculloch_what-is-a-number.pdf). His question led him to describe a brain cell as a switch. That is where our story begins.
 
-This part follows one line: neural networks, from a single artificial neuron to today's agents. A second line ran beside it: statistical methods such as regression, decision trees and boosting, which still win on many business problems. They have their own part, [Classical Machine Learning](classical-machine-learning.md). [Part 3](reinforcement-learning-history.md) follows learning from reward, and [Part 4](how-models-are-trained-today.md) shows how language models are trained today. [Part 5](inside-a-modern-language-model.md) opens the base model itself: its data, scale and architecture.
+> [!TIP] Welcome: what this series is
+> You ask a computer a question, and it answers in full sentences. This series tells how we got here, from 1943 to 2026, in the order in which it happened. It follows neural networks up to today's assistants, then goes back for classical machine learning and for learning from reward. It ends inside a modern language model. Each page takes about 15 minutes. You meet the people, try their ideas with small numbers, and see old machines rebuilt and running.
 
-> [!TIP] The whole idea in one minute
-> A machine that learns needs a **model** with knobs to turn, **data** that shows good answers, and **compute** to turn the knobs many times. Each era was stuck on one of the three. Backpropagation lacked data and speed; GPUs and ImageNet gave both, and the Transformer used that speed well. Pre-training gave knowledge, human feedback made it helpful, and tools made it an agent.
+<figure class="fig"><svg viewBox="0 0 720 360" role="img" aria-label="A timeline of seven overlapping eras of neural network AI, from the first artificial neurons in 1943 to reasoning models and agents in 2026. The later eras are much shorter than the early ones."><text class="t-title" x="10" y="22">Seven eras on one axis, 1940 to 2026</text><line class="grid" x1="250" y1="34" x2="250" y2="322"/><line class="grid" x1="354" y1="34" x2="354" y2="322"/><line class="grid" x1="458" y1="34" x2="458" y2="322"/><line class="grid" x1="562" y1="34" x2="562" y2="322"/><line class="grid" x1="666" y1="34" x2="666" y2="322"/><text class="t-note" x="10" y="52">First neurons, the perceptron</text><text class="t-tick" x="10" y="68">1943 to 1969</text><rect class="box-1" x="266.6" y="42" width="128.6" height="22" rx="4"/><text class="t-note" x="10" y="92">Rules, expert systems, winters</text><text class="t-tick" x="10" y="108">1969 to early 1990s</text><rect class="box-4" x="400.8" y="82" width="124.8" height="22" rx="4"/><text class="t-note" x="10" y="132">Backprop, CNNs, RNNs, LSTMs</text><text class="t-tick" x="10" y="148">1982 to 2006</text><rect class="box-2" x="468.4" y="122" width="124.8" height="22" rx="4"/><text class="t-note" x="10" y="172">Deep learning on GPUs</text><text class="t-tick" x="10" y="188">2006 to 2017</text><rect class="box-1" x="593.2" y="162" width="57.2" height="22" rx="4"/><text class="t-note" x="10" y="212">Transformers, pre-training</text><text class="t-tick" x="10" y="228">2017 to 2022</text><rect class="box-2" x="650.4" y="202" width="26" height="22" rx="4"/><text class="t-note" x="10" y="252">Assistants, RLHF, open models</text><text class="t-tick" x="10" y="268">2022 to 2026</text><rect class="box-3" x="676.4" y="242" width="20.8" height="22" rx="4"/><text class="t-note" x="10" y="292">Reasoning models, agents</text><text class="t-tick" x="10" y="308">2024 to 2026</text><rect class="box-4" x="686.8" y="282" width="10.4" height="22" rx="4"/><line class="axis" x1="250" y1="324" x2="700" y2="324"/><text class="t-tick" x="238" y="344">1940</text><text class="t-tick" x="342" y="344">1960</text><text class="t-tick" x="446" y="344">1980</text><text class="t-tick" x="550" y="344">2000</text><text class="t-tick" x="654" y="344">2020</text></svg><figcaption>The eras overlap, and they get shorter. This page covers the first one, up to 1958.</figcaption></figure>
 
-<figure class="fig"><svg viewBox="0 0 720 360" role="img" aria-label="A timeline of seven overlapping eras of neural network AI, from the first artificial neurons in 1943 to reasoning models and agents in 2026. The later eras are much shorter than the early ones."><text class="t-title" x="10" y="22">Seven eras on one axis, 1940 to 2026</text><line class="grid" x1="250" y1="34" x2="250" y2="322"/><line class="grid" x1="354" y1="34" x2="354" y2="322"/><line class="grid" x1="458" y1="34" x2="458" y2="322"/><line class="grid" x1="562" y1="34" x2="562" y2="322"/><line class="grid" x1="666" y1="34" x2="666" y2="322"/><text class="t-note" x="10" y="52">First neurons, the perceptron</text><text class="t-tick" x="10" y="68">1943 to 1969</text><rect class="box-1" x="266.6" y="42" width="128.6" height="22" rx="4"/><text class="t-note" x="10" y="92">Rules, expert systems, winters</text><text class="t-tick" x="10" y="108">1969 to early 1990s</text><rect class="box-4" x="400.8" y="82" width="124.8" height="22" rx="4"/><text class="t-note" x="10" y="132">Backprop, CNNs, RNNs, LSTMs</text><text class="t-tick" x="10" y="148">1982 to 2006</text><rect class="box-2" x="468.4" y="122" width="124.8" height="22" rx="4"/><text class="t-note" x="10" y="172">Deep learning on GPUs</text><text class="t-tick" x="10" y="188">2006 to 2017</text><rect class="box-1" x="593.2" y="162" width="57.2" height="22" rx="4"/><text class="t-note" x="10" y="212">Transformers, pre-training</text><text class="t-tick" x="10" y="228">2017 to 2022</text><rect class="box-2" x="650.4" y="202" width="26" height="22" rx="4"/><text class="t-note" x="10" y="252">Assistants, RLHF, open models</text><text class="t-tick" x="10" y="268">2022 to 2026</text><rect class="box-3" x="676.4" y="242" width="20.8" height="22" rx="4"/><text class="t-note" x="10" y="292">Reasoning models, agents</text><text class="t-tick" x="10" y="308">2024 to 2026</text><rect class="box-4" x="686.8" y="282" width="10.4" height="22" rx="4"/><line class="axis" x1="250" y1="324" x2="700" y2="324"/><text class="t-tick" x="238" y="344">1940</text><text class="t-tick" x="342" y="344">1960</text><text class="t-tick" x="446" y="344">1980</text><text class="t-tick" x="550" y="344">2000</text><text class="t-tick" x="654" y="344">2020</text></svg><figcaption>The eras overlap, and they get shorter. The first two lasted decades. The last three fit inside nine years.</figcaption></figure>
+> [!NOTE] One thread for the whole story
+> A machine that learns needs three things. It needs a **model** with knobs to turn, **data** or experience that shows what is good, and **compute** to turn the knobs many times. In each era, look for the one that is missing.
 
-## 1943 to 1958: a brain cell drawn as a switch
+## Before the machines: the brain is made of cells
 
-### The McCulloch-Pitts neuron
-
-A real brain cell, a **neuron**, has many thin branches that collect signals from other cells and one long fibre that sends a signal on. At the end of the 1800s, the Spanish scientist Santiago Ramón y Cajal stained brain tissue and drew these cells by hand. His drawings showed that the brain is a network of separate cells, not one continuous web.
+At the end of the 1800s, people could look at brain tissue, but they saw a tangle. The Italian doctor Camillo Golgi found a stain that colours only a few cells, and colours them completely. The Spanish scientist Santiago Ramón y Cajal used that stain, and drew what he saw by hand.
 
 <figure class="narrow"><img src="/img/writings/history/img-cajal.png" alt="Three hand-drawn columns of human cortex by Ramón y Cajal, showing many neurons with branching fibres in layers" loading="lazy" /><figcaption>Neurons in three areas of the human cortex, drawn by Santiago Ramón y Cajal and published in 1899. Public domain, via Wikimedia Commons.</figcaption></figure>
 
-Think of a light that turns on only when enough of its switches are pressed. In 1943, the neuroscientist Warren McCulloch and the logician Walter Pitts proposed that a brain cell works in a similar way. Their paper was "A Logical Calculus of the Ideas Immanent in Nervous Activity". It described a neuron as a unit that adds up its inputs and fires if the sum passes a threshold.
+The two men read the same kind of picture in opposite ways. Golgi believed in one connected web. Cajal saw separate cells that touch. They shared the Nobel Prize in Physiology or Medicine in 1906. Cajal used his lecture to defend the cells, and still left a door open:
+
+> "We cannot reject, a priori, the possibility that the inextricable forest of the brain [...] does not still possess some enigmatic system of filaments binding the neuronal whole."
+>
+> Santiago Ramón y Cajal, Nobel Prize in Physiology or Medicine 1906, [Nobel lecture](https://www.nobelprize.org/uploads/2018/06/cajal-lecture.pdf), 1906
+
+The brain cell got a name: the **neuron**. It has many thin branches that collect signals from other cells. It has one long fibre that sends a signal on.
+
+## 1943: McCulloch and Pitts
+
+### How the idea came
+
+McCulloch studied philosophy and psychology, and then became a doctor to learn how the nervous system works. In the 1920s he looked for the smallest possible event of the mind. He called it a "psychon". It should either happen or not happen, and nothing in between.
+
+Then came the link. "In 1929 it dawned on me that these events might be regarded as the all-or-none impulses of neurons," he said in the same lecture. A neuron fires or it does not. A statement in logic is true or it is false. Perhaps a net of neurons is a net of statements.
+
+For more than ten years he could not make the mathematics work. Signals that run in a circle defeated him. In Chicago he met Walter Pitts, "then in his teens, who promptly set me right in matters of theory". Their joint paper came out in 1943.
+
+<figure class="narrow"><img src="/img/writings/history/h1-pitts.jpg" alt="Two men with glasses lean over a frog that one of them holds on his open hand" loading="lazy" /><figcaption>Walter Pitts and Jerome Lettvin with a frog from their later experiments on vision. Photo uploaded by Iapx86, CC BY-SA 3.0, via Wikimedia Commons.</figcaption></figure>
+
+> [!PAPER] McCulloch and Pitts (1943), A Logical Calculus of the Ideas Immanent in Nervous Activity · page 1 of the 1990 reprint
+> [![The title and abstract of the 1943 paper, with the words all-or-none and can be treated by means of propositional logic marked](/img/writings/history/h1-mcculloch.png)](/img/writings/history/h1-mcculloch.png)
+>
+> **What it says:** because nerve activity is "all-or-none", neural events "can be treated by means of propositional logic".
+>
+> **What it means:**
+>
+> Propositional logic is the logic of AND, OR and NOT. The authors say that you can write down what a net of neurons does as a formula. They also go the other way. Give them a formula of the right kind, and they can build a net that computes it.
+
+### The switch
+
+Think of a light that turns on only when enough of its switches are pressed. That is the whole model.
 
 > [!DEFINITION] Artificial neuron
-> A small unit of computation. It takes several numbers as input, combines them into one number, and gives an output. In the 1943 version the inputs and the output are only 0 or 1.
+> A small unit of computation. It takes several numbers, combines them into one, and gives an output. In the 1943 version, inputs and output are only 0 or 1. The output is 1 when enough inputs are 1. "Enough" is a fixed number, the **threshold**.
 
-Their key result was that networks of these units can compute any logical function, such as AND, OR and NOT. This linked the brain to the new idea of a computing machine. It did not say how such a network could learn. Every connection had to be set by hand.
+<figure class="fig sketch"><svg viewBox="0 0 600 360" role="img" aria-label="Two small neurons with two inputs each. The first needs 2 signals to fire, so it computes AND. The second needs 1 signal, so it computes OR."><text class="sk-t sk-c1 sk-b" x="145" y="36" font-size="24" text-anchor="middle">A and B</text><circle class="sk-f0" cx="55" cy="110" r="26"/><path class="sk-l0" d="M46.7 85.2 C51 83, 57.6 82.6, 62.7 84.7 C67.7 86.7, 74.3 92.5, 76.9 97.4 C79.5 102.3, 79.2 108.8, 78.1 114.1 C77 119.4, 74.5 125.4, 70.5 129.2 C66.6 133, 59.8 136.8, 54.6 136.9 C49.3 137.1, 42.9 133.7, 38.8 130 C34.7 126.3, 30.7 120.3, 30 114.7 C29.3 109.1, 31.8 101.3, 34.6 96.3 C37.4 91.3, 44.6 86.6, 46.9 84.8 C49.2 83, 48.2 85, 48.5 85.5 M66.6 86.4 C71 88.8, 75.9 95.3, 77.8 100.5 C79.7 105.8, 79.3 112.5, 78 117.8 C76.6 123.1, 73.8 129.3, 69.7 132.4 C65.6 135.6, 58.7 137.6, 53.3 136.8 C47.8 136, 40.6 131.9, 37.1 127.5 C33.5 123.2, 32.5 116.4, 32 110.7 C31.5 105, 31.5 97.8, 34.2 93.4 C37 89.1, 43.3 85.6, 48.5 84.5 C53.7 83.5, 62.2 87.1, 65.3 87.4 C68.4 87.6, 67 85.5, 67 86"/><text class="sk-t sk-b" x="55" y="116.8" font-size="20" text-anchor="middle">A</text><circle class="sk-f0" cx="55" cy="220" r="26"/><path class="sk-l0" d="M67 196.5 C71.6 198.8, 75.4 205.2, 77.4 210.2 C79.5 215.3, 80.7 221.5, 79.3 226.8 C77.9 232.1, 73.6 238.7, 68.9 242 C64.2 245.4, 56.4 247.6, 51.1 246.9 C45.7 246.2, 39.8 241.9, 36.5 237.8 C33.2 233.6, 31.9 227.3, 31.5 221.8 C31.1 216.3, 31.4 209, 34.3 204.5 C37.2 200, 42.6 195.7, 48.7 195.1 C54.8 194.4, 66.4 198.7, 70.8 200.6 C75.2 202.5, 75 206.1, 74.9 206.5 M61.7 195.2 C66.5 196.5, 71.5 202.1, 74.8 206.8 C78 211.6, 81.7 218.5, 80.9 223.8 C80.1 229, 74.2 234.6, 70.1 238.3 C66 242.1, 61.3 246, 56.4 246.2 C51.5 246.4, 44.4 243.1, 40.4 239.5 C36.4 235.8, 33.6 229.9, 32.5 224.3 C31.4 218.8, 31.2 211, 33.5 206.2 C35.7 201.5, 41.2 197.7, 46.1 195.9 C50.9 194.1, 60 195.7, 62.6 195.3 C65.1 194.9, 61.7 193.4, 61.3 193.7"/><text class="sk-t sk-b" x="55" y="226.8" font-size="20" text-anchor="middle">B</text><path class="sk-l1 sk-thick" d="M84.7 118.7 C94 122, 99.3 129.8, 123.9 145.5 M85.2 118.4 C99.8 128.3, 115.6 140.2, 123.9 146.9"/><path class="sk-l1" d="M122.4 145.9 C119.9 146.3, 118 145.7, 109.3 145.5 M123.2 145.9 C120 145.3, 117.4 145.2, 109.7 145"/><path class="sk-l1" d="M123.6 145.5 C122.1 143.9, 121.6 141.6, 117.7 134.1 M123.3 146.4 C122.2 143.6, 121.1 140.7, 117.9 134.1"/><path class="sk-l1 sk-thick" d="M85.3 213.7 C90.9 206.6, 99.8 202.4, 123.5 182.6 M84.1 212.2 C94.9 205.6, 104.4 197.5, 123 184"/><path class="sk-l1" d="M122.7 184.2 C121.9 186.1, 121.2 189.4, 118.7 196.4 M122.8 183.8 C121.4 187.5, 119.8 190.3, 118.2 195.9"/><path class="sk-l1" d="M122.2 183.8 C121 183.6, 117.1 185.2, 109.6 185 M123 184.3 C118.8 184.4, 115.3 184.8, 110.4 185"/><circle class="sk-f1" cx="165" cy="165" r="46"/><path class="sk-l1" d="M146.9 123 C153.5 119.3, 163.6 120.2, 171.4 121.7 C179.3 123.1, 187.9 126.7, 193.8 131.9 C199.8 137.1, 205.2 145.1, 207.3 152.8 C209.4 160.6, 208.9 170.9, 206.6 178.5 C204.3 186, 199.5 193.2, 193.5 198.3 C187.5 203.3, 178.5 207.5, 170.6 208.7 C162.7 209.8, 153.2 208.7, 146 205.3 C138.8 201.9, 131.5 195, 127.3 188.5 C123.1 181.9, 120.8 173.9, 121 165.8 C121.3 157.6, 123.8 147, 128.8 139.7 C133.8 132.4, 146.3 125, 151 122 C155.7 118.9, 156.7 120.5, 156.9 121.4 M144.5 123.6 C151 119.7, 162.9 120.2, 170.8 121 C178.7 121.8, 186.4 123.7, 192.1 128.6 C197.8 133.4, 202.3 142.4, 205 150.2 C207.8 158, 210.2 167.6, 208.6 175.4 C207.1 183.3, 201.4 191.6, 195.6 197.1 C189.9 202.5, 181.8 206.5, 174.1 208 C166.4 209.6, 156.7 209.3, 149.6 206.3 C142.4 203.3, 135.7 196.6, 131.2 190 C126.6 183.4, 123 174.6, 122.3 166.6 C121.6 158.7, 123.1 149.2, 127.1 142.3 C131.1 135.3, 143.2 127.8, 146.2 125 C149.3 122.3, 145.2 124.9, 145.4 125.7"/><text class="sk-t sk-b" x="165" y="175.2" font-size="30" text-anchor="middle">2</text><path class="sk-l1 sk-thick" d="M214.7 166.6 C224.4 165.5, 232.9 163, 258.4 165.3 M215.7 164.2 C229.4 165.1, 244.1 166, 256.7 163.9"/><path class="sk-l1" d="M256.4 165.2 C254.2 166.2, 251.9 167.1, 245.3 171.2 M257.4 165.2 C252.8 167.3, 248.7 169.9, 245.9 172"/><path class="sk-l1" d="M257.6 164.7 C254.9 163.3, 252.5 161.9, 245.7 158.7 M256.7 164.9 C253 162.3, 248.6 159.7, 246.1 158.5"/><text class="sk-t" x="145" y="288" font-size="20" text-anchor="middle">fires when 2 or</text><text class="sk-t" x="145" y="314" font-size="20" text-anchor="middle">more inputs are on</text><text class="sk-t sk-c3 sk-b" x="445" y="36" font-size="24" text-anchor="middle">A or B</text><circle class="sk-f0" cx="355" cy="110" r="26"/><path class="sk-l0" d="M344.8 86 C349 83.4, 356.4 82.8, 361.2 84.1 C366 85.4, 370.6 89.4, 373.7 93.9 C376.8 98.5, 380.1 105.5, 379.8 111.2 C379.4 117, 375.5 124.4, 371.8 128.5 C368 132.6, 362.2 135, 357.2 135.8 C352.3 136.5, 346.4 136, 342.2 133 C337.9 130.1, 333.5 123.4, 331.8 117.9 C330 112.3, 328.8 105.5, 331.6 99.9 C334.4 94.3, 345.1 86.7, 348.7 84.1 C352.2 81.4, 352.9 83.4, 352.7 84 M344.6 87.4 C349 85.1, 355.6 84.8, 360.8 85.9 C366.1 87.1, 373 89.8, 376.1 94.4 C379.3 98.9, 380.3 107.3, 379.5 113.2 C378.8 119.1, 375.6 125.7, 371.9 129.8 C368.1 133.9, 362 137.5, 357.1 137.8 C352.1 138.1, 346.5 135.1, 342.2 131.5 C337.9 128, 332.7 121.9, 331.2 116.4 C329.7 111, 331.1 104, 333 98.8 C335 93.6, 341 87.1, 343 85.2 C345 83.3, 344.8 86.7, 345.1 87.3"/><text class="sk-t sk-b" x="355" y="116.8" font-size="20" text-anchor="middle">A</text><circle class="sk-f0" cx="355" cy="220" r="26"/><path class="sk-l0" d="M362.8 194.7 C367.5 196.3, 372.7 202.7, 375.3 207.8 C377.9 212.9, 379.2 219.7, 378.4 225.2 C377.6 230.6, 374.2 236.9, 370.3 240.4 C366.5 244, 360.6 246.2, 355.3 246.3 C349.9 246.5, 342.5 244.9, 338.4 241.1 C334.3 237.4, 331.4 229.5, 330.7 223.9 C329.9 218.2, 331.2 212.1, 333.8 207.2 C336.4 202.3, 341.1 196.5, 346.4 194.5 C351.7 192.5, 362.2 195, 365.6 195.3 C369 195.6, 366.7 195.9, 366.7 196.5 M365.6 195.3 C370.3 197.1, 377.4 203.2, 379.4 208.6 C381.5 214.1, 379.9 222.6, 378 228.1 C376.2 233.7, 373 238.9, 368.3 241.9 C363.7 245, 355.2 247, 349.9 246.4 C344.7 245.7, 339.8 242.4, 336.8 238 C333.8 233.6, 331.7 225.8, 331.7 219.9 C331.8 214, 334.4 206.6, 337.2 202.3 C340 198, 343.8 195.3, 348.6 194.2 C353.4 193.1, 362.9 195.1, 366.1 195.6 C369.4 196.1, 368.1 197.1, 368.1 197.4"/><text class="sk-t sk-b" x="355" y="226.8" font-size="20" text-anchor="middle">B</text><path class="sk-l3 sk-thick" d="M382.8 118.3 C394.2 123.9, 400.7 128.7, 422.3 146.3 M385.4 117.5 C393.3 124.4, 403.4 131.4, 422.8 145.8"/><path class="sk-l3" d="M423.3 145.7 C420 145.5, 418.5 145.4, 410.3 144.3 M423.3 146.3 C419.8 146.1, 416.4 145.5, 410.1 144.6"/><path class="sk-l3" d="M422.9 145.3 C422.2 143.1, 420.6 141.3, 418.7 134.4 M422.6 146 C421.5 142.8, 420 138.9, 418.3 133.7"/><path class="sk-l3 sk-thick" d="M383.4 213.2 C391.1 208.6, 401.2 201.4, 421.8 183.4 M384.4 211.3 C396.6 204.2, 407.9 195.8, 422 183"/><path class="sk-l3" d="M423.6 184 C421.9 186.8, 421.7 189.1, 418.1 196.7 M422.9 184.2 C421.7 188.2, 419.8 192.1, 417.8 196.3"/><path class="sk-l3" d="M423.1 183.6 C421.1 184.4, 417.6 184.9, 410.6 185.3 M423.1 184 C418.6 184.5, 413.5 184.6, 410 185.4"/><circle class="sk-f3" cx="465" cy="165" r="46"/><path class="sk-l3" d="M443 127.2 C449 122.6, 457.5 119.2, 465.4 119.3 C473.3 119.4, 483.8 122.9, 490.4 127.7 C496.9 132.5, 501.9 140.5, 504.7 148 C507.4 155.5, 508.2 164.5, 506.9 172.5 C505.6 180.5, 502 189.7, 497 195.8 C492 201.8, 484.2 206.9, 476.7 208.8 C469.2 210.8, 459.6 210, 451.9 207.5 C444.3 204.9, 435.7 199.8, 430.8 193.7 C426 187.5, 423.3 178.5, 422.6 170.6 C422 162.6, 423.1 153.5, 426.9 145.8 C430.7 138.2, 441.8 128.2, 445.6 124.7 C449.4 121.1, 449.4 123.8, 449.6 124.5 M467 121.3 C474.5 121, 483.1 124.8, 489.7 129 C496.3 133.2, 503.8 139.6, 506.6 146.5 C509.4 153.5, 508 162.8, 506.6 170.9 C505.2 179.1, 503.6 189.4, 498.3 195.6 C493 201.9, 482.7 206.5, 474.7 208.3 C466.8 210.1, 457.9 208.8, 450.7 206.6 C443.5 204.4, 436.2 200.8, 431.5 194.9 C426.9 189, 423.8 179.6, 422.7 171.1 C421.7 162.6, 421.8 151.2, 425.3 143.8 C428.7 136.4, 436.6 131, 443.3 126.8 C450 122.6, 461.8 119.6, 465.5 118.6 C469.1 117.6, 465.3 119.9, 465.2 120.6"/><text class="sk-t sk-b" x="465" y="175.2" font-size="30" text-anchor="middle">1</text><path class="sk-l3 sk-thick" d="M512.8 166.1 C524.6 163.1, 530 166.3, 556.8 166.1 M515.9 165.4 C530.9 165.3, 547.8 165.3, 557.8 165.1"/><path class="sk-l3" d="M557.3 165 C554.3 167, 552.4 168.4, 546.2 171.5 M556.7 164.9 C554.8 166.4, 552.3 167.6, 545.5 171.6"/><path class="sk-l3" d="M556.9 164.6 C554.9 163.9, 553 161.5, 545.2 159 M556.8 165.4 C554.4 163.2, 551.5 161.9, 545.7 158.1"/><text class="sk-t" x="445" y="288" font-size="20" text-anchor="middle">fires when 1 or</text><text class="sk-t" x="445" y="314" font-size="20" text-anchor="middle">more inputs are on</text><path class="sk-l0 sk-dash" d="M298.9 21.5 C299.3 82.1, 299.7 142.8, 299.5 330.1 M299.9 20.2 C302.4 100.6, 303.2 182, 300 329.5"/><text class="sk-t" x="300" y="350" font-size="20" text-anchor="middle">Same cell. Only the threshold changed.</text></svg><figcaption>With a threshold of 2, the cell fires only when both inputs are on. With a threshold of 1, either input is enough. There were also inputs that could forbid the cell to fire. Add one input that is always on, and a forbidding input gives NOT.</figcaption></figure>
 
-### Turing asks the question
+AND, OR and NOT are the parts from which every logic circuit is made. So nets of these cells can do what logic circuits do. The last lines of the theory go further. With a tape to write on, a net can compute what a Turing machine can, and nothing more. John von Neumann used the paper when he taught the theory of computing machines, McCulloch recalled.
 
-In 1950, the British mathematician Alan Turing published "Computing Machinery and Intelligence". He replaced the question "Can machines think?" with the imitation game, now called the **Turing test**. A judge chats by text with a hidden human and a hidden machine; if the judge cannot tell which is which, the machine passes.
+### What was missing
+
+Who sets the threshold, and who decides which cell connects to which? In 1943 the answer was: a person. The authors knew that real brains change with experience. They showed that learning could be imitated by a fixed net with circles in it. They gave no method by which a net could find its own connections.
+
+In 1949 the psychologist Donald Hebb offered a guess about living brains in his book [*The Organization of Behavior*](https://pure.mpg.de/rest/items/item_2346268_3/component/file_2346267/content). If cell A often helps to fire cell B, some change makes A better at firing B. Practice strengthens the link. It was an idea about biology, in words, and not yet a recipe for a machine.
+
+## 1950: Turing asks the question
+
+In 1950 the British mathematician Alan Turing published ["Computing Machinery and Intelligence"](https://courses.cs.umbc.edu/471/papers/turing.pdf). He found the question "Can machines think?" "too meaningless to deserve discussion". So he replaced it with a game.
+
+A judge exchanges typed messages with a person and a machine, and must say which is which. He called it the **imitation game**. We call it the Turing test.
 
 <figure class="narrow"><img src="/img/writings/history/img-turing.jpg" alt="A black-and-white school portrait of Alan Turing as a teenager in a suit and tie" loading="lazy" /><figcaption>A passport photo of Alan Turing at about 16, taken around 1928. Photographer possibly Arthur Reginald Chaffin. Public domain, via Wikimedia Commons.</figcaption></figure>
 
-In a section on "learning machines", Turing suggested building a "child machine" and teaching it, instead of programming an adult mind. That is the idea this whole story follows.
+He also made a forecast with numbers, which is rare and brave. Here it is next to what he needed:
 
-### Dartmouth names the field
+| Turing's forecast of 1950 | His number |
+|---|---|
+| When | in about 50 years, so around 2000 |
+| Memory of the computer | about 10⁹, which he counted in binary digits (bits) |
+| Length of the talk | 5 minutes |
+| Result | the average judge is right no more than 70% of the time |
 
-In the summer of 1956, a workshop at Dartmouth College gave the field its name. John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon wrote the proposal on 31 August 1955. It is the first known use of the term "artificial intelligence".
+10⁹ bits is 125 million bytes, or 125 MB. A phone of today has dozens of times more working memory. Memory was not the missing part.
+
+The boldest part of the paper comes near the end. Why write a program for an adult mind at all?
+
+> "Instead of trying to produce a programme to simulate the adult mind, why not rather try to produce one which simulates the child's?"
+>
+> Alan Turing, [Computing Machinery and Intelligence](https://courses.cs.umbc.edu/471/papers/turing.pdf), 1950
+
+Build a simple "child machine", he said, and then teach it. He had tried it himself with rewards and punishments. He admitted that his teaching method was "too unorthodox for the experiment to be considered really successful". The rest of this series is about that one suggestion.
+
+## 1956: a summer school names the field
+
+In the summer of 1956 a workshop at Dartmouth College gave the field its name. Four people had asked for the money a year before: John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon. Their proposal is usually given as the first use of the words "artificial intelligence".
 
 > [!PAPER] McCarthy, Minsky, Rochester and Shannon (1955), A Proposal for the Dartmouth Summer Research Project on Artificial Intelligence · page 2
 > [![The first paragraph of the Dartmouth proposal, with the conjecture that every aspect of learning or any other feature of intelligence can in principle be so precisely described that a machine can be made to simulate it highlighted](/img/writings/history/h-dartmouth.png)](/img/writings/history/h-dartmouth.png)
 >
-> **What it says:** the authors propose a 2-month, 10-man study in the summer of 1956. It rests on one conjecture. "Every aspect of learning or any other feature of intelligence" can be described so precisely "that a machine can be made to simulate it".
+> **What it says:** the authors propose a 2 month, 10 man study. It rests on a guess that "every aspect of learning or any other feature of intelligence" can be described so precisely "that a machine can be made to simulate it".
 >
 > **What it means:**
 >
-> The proposal bet that intelligence can be described precisely, and a description can run on a machine. The same page lists "neuron nets" as one topic among several. For the next thirty years, most AI research tried to write those descriptions by hand, as symbols and logic.
+> If you can describe thinking, you can program it. The same page lists "Neuron Nets" as one topic among seven. So two roads were open from the first day. On one, people write the description. On the other, the machine learns it. For about thirty years, most of the money went to the first road.
 
-### The perceptron learns its own weights
+## 1958: the perceptron learns
 
-In 1958, the psychologist Frank Rosenblatt published the perceptron. It was a McCulloch-Pitts neuron with one big change: the strength of each connection was a number that the machine could adjust by itself. Rosenblatt then built it as hardware, the **Mark I Perceptron**, with US Navy funding. It learned to tell simple shapes apart from the pixels of a camera.
+### A psychologist with a different question
 
-<figure><img src="/img/writings/history/img-mark1.png" alt="A labelled photograph of the Mark I Perceptron: a camera on a stand in front of racks of wiring, with labels for the sensory units, the association units, the response panel and the plugboard" loading="lazy" /><figcaption>The Mark I Perceptron, Figure 2 of its operator's manual (Hay and Murray, 15 February 1960, a report under a US Navy contract). The camera is the input. The racks hold the adjustable weights. Public domain, via Wikimedia Commons.</figcaption></figure>
+Frank Rosenblatt was a psychologist at the Cornell Aeronautical Laboratory in Buffalo. He did not begin with logic. He began with memory: in what form does a brain keep what it has seen?
+
+Some people thought of stored pictures. Rosenblatt took the other side. [His 1958 paper](https://homepages.math.uic.edu/~lreyzin/papers/rosenblatt58.pdf) says that what we keep "must somehow be stored as a preference for a particular response". Nothing is filed. Connections change, and the next answer comes out different.
+
+He also said why he left logic behind. Brains are wired partly by chance, and no two are the same. So he used the mathematics of probability, which can describe a system whose exact wiring nobody knows.
+
+On 7 July 1958 he and the US Office of Naval Research showed the idea to the press. An IBM 704, a computer the size of a room, got punch cards marked on the left or on the right. [After 50 trials](https://news.cornell.edu/stories/2019/09/professors-perceptron-paved-way-ai-60-years-too-soon) it had taught itself to tell them apart. That first perceptron was a program. The machine made of wires, the **Mark I Perceptron**, came after it.
+
+<figure><img src="/img/writings/history/img-mark1.png" alt="A labelled photograph of the Mark I Perceptron: a camera on a stand in front of racks of wiring, with labels for the sensory units, the association units, the response panel and the plugboard" loading="lazy" /><figcaption>The Mark I Perceptron, Figure 2 of its operators' manual of 15 February 1960. The camera on the left is its eye. Picture credited to John C. Hay and Albert E. Murray, public domain, via Wikimedia Commons.</figcaption></figure>
+
+### One neuron with knobs
 
 > [!DEFINITION] Weight and bias
-> A **weight** is a number that says how much one input matters. A large positive weight pushes the output up, a negative weight pushes it down. The **bias** is one extra number that shifts the threshold, so the neuron can fire more or less easily.
+> A **weight** is a number that says how much one input matters. A positive weight pushes the output up, and a negative weight pushes it down. The **bias** is one extra number that moves the threshold, so the neuron fires more or less easily.
 
-The perceptron works like a judge at a cooking contest who gives each dish a score for taste, look and smell. Each score gets multiplied by how much the judge cares about it. If the total passes a line, the dish wins.
+Go back to the switch with a threshold of 2. Instead of asking "are there 2 signals?", you can subtract a little less than 2 and ask "is anything left?". That is the bias. And some inputs may matter more than others. That is the weights. In Python the whole neuron is two lines:
+
+```python
+score = w1 * x1 + w2 * x2 + b
+y = int(score > 0)
+```
+
+For any number of inputs, mathematics writes it like this:
 
 $$
 y = \begin{cases} 1 & \text{if } \sum_{i} w_i x_i + b > 0 \\ 0 & \text{otherwise} \end{cases}
 $$
 
-Here $$x_i$$ is the value of input number $$i$$, and $$w_i$$ is its weight. The sum $$\sum_i w_i x_i$$ multiplies each input by its weight and adds the results. The bias $$b$$ is added to that sum. The output $$y$$ is 1 when the total is above zero and 0 when it is not.
+Here $$x_i$$ is input number $$i$$, and $$w_i$$ is its weight. The sign $$\sum_i$$ says: multiply each input by its weight, and add the results. Then add the bias $$b$$. The output $$y$$ is 1 when the total is above zero, and 0 when it is not.
 
-Take two inputs, $$w_1 = w_2 = 1$$ and $$b = -1.5$$. For the input $$(1, 1)$$ the total is $$1 + 1 - 1.5 = 0.5$$, so $$y = 1$$. For $$(1, 0)$$ the total is $$1 - 1.5 = -0.5$$, so $$y = 0$$. This perceptron computes AND: it fires only when both inputs are 1.
+Take two inputs, with $$w_1 = w_2 = 1$$ and $$b = -1.5$$. For the input $$(1, 1)$$ the total is $$1 + 1 - 1.5 = 0.5$$, so $$y = 1$$. For $$(1, 0)$$ the total is $$1 - 1.5 = -0.5$$, so $$y = 0$$.
 
-The new part was the learning rule. Show the perceptron an example with the correct answer $$t$$. If its answer $$y$$ is right, change nothing. If it is wrong, move each weight a little in the direction that would have helped.
+This perceptron computes AND. We chose the numbers by hand, as people did in 1943. They also have a shape. The places where the total is exactly 0 form a straight line. On one side the neuron says 1, on the other side 0.
+
+### The rule that turns the knobs
+
+Now comes the new part. Show the machine an example. If its answer is right, leave it alone. If it is wrong, move each weight a little in the direction that would have helped.
 
 $$
 w_i \leftarrow w_i + \eta\,(t - y)\,x_i
 $$
 
-The arrow means "replace with". The symbol $$\eta$$ (eta) is the **learning rate**, a small number that sets the size of each step. The term $$(t - y)$$ is the error: it is $$+1$$ when the perceptron said 0 but should have said 1, and $$-1$$ in the opposite case. The bias gets the same update with $$x_i$$ replaced by 1.
+The arrow means "replace with". The letter $$t$$ is the correct answer. The symbol $$\eta$$ (eta) is the **learning rate**, a small number that sets the size of a step.
 
-Start with all weights and the bias at 0, and $$\eta = 1$$. Show the input $$(1, 1)$$ with target $$t = 1$$. The total is 0, which is not above 0, so $$y = 0$$ and the error is $$+1$$. Both weights become 1 and the bias becomes 1. The next time it sees $$(1, 1)$$, the total is 3 and the answer is right.
+The error $$(t - y)$$ is $$+1$$ if the machine said 0 and should have said 1. It is $$-1$$ in the opposite case, and 0 when the answer is right. The last factor, $$x_i$$, protects inputs that were off. They had no part in the mistake, so their weights stay. The bias follows the same rule, with $$x_i$$ replaced by 1.
 
-Rosenblatt proved that if a straight line can separate the two classes, this rule always finds one in a finite number of steps. That is the perceptron convergence theorem. The press was excited, and so were the funders. The trouble was hidden in the word "if".
+Start with all weights and the bias at 0, and $$\eta = 1$$. Show $$(1, 1)$$ with the answer $$t = 1$$. The total is 0, which is not above 0, so $$y = 0$$ and the error is $$+1$$. Both weights and the bias become 1. Show $$(1, 1)$$ again: the total is 3, and the answer is right.
 
-## 1966 to the early 1990s: a chatbot, a limit and two winters
+<figure class="fig sketch"><svg viewBox="0 0 600 390" role="img" aria-label="The learning rule as a loop. Show a card, the machine answers, compare with the teacher. Right: change nothing. Wrong: push each weight that took part, then show the next card."><path class="sk-f4" d="M32 30L168 30Q180 30 180 42L180 94Q180 106 168 106L32 106Q20 106 20 94L20 42Q20 30 32 30Z"/><path class="sk-l4" d="M29.8 28.6 C61.1 31.2, 86.5 30.9, 166.3 28.6 M31.4 29.8 C78.5 31.4, 127.7 31.4, 167.9 29.2 M168 30 C175.1 28.6, 179.7 33.7, 180.5 43.7 M168.7 30.6 C178.4 29.5, 180.5 33.7, 180.7 44.2 M180 43.9 C180.7 59.9, 181.3 74.3, 179.6 96 M179.3 42.1 C178.9 56.4, 180.1 69.2, 180.4 94.9 M180 94 C178.6 101.7, 175.1 105.9, 166.7 108.2 M181.3 94.6 C178.9 100.7, 173.5 107, 165.7 103.7 M168.2 105.5 C119.4 107.8, 67.1 106.1, 34.2 107.3 M167 107 C135.5 105.4, 101.7 105.8, 33 105.8 M32 106 C25.6 107.8, 22 101.5, 18.3 92.6 M33.5 104.3 C24.5 108.1, 19 103.1, 22.3 95.2 M19.6 95.7 C22.1 75, 21.7 61.4, 20.4 43.3 M19.5 92.9 C19.2 74, 19.7 55.8, 20.3 42.6 M20 42 C20.7 35.7, 24.5 28.4, 33.3 28 M20.8 43.6 C21.5 33.3, 24.8 30.8, 33.6 31.7 M32 30 C32 30, 32 30, 32 30 M32 30 C32 30, 32 30, 32 30"/><text class="sk-t sk-b" x="100" y="74.8" font-size="20" text-anchor="middle">show a card</text><path class="sk-l0 sk-thick" d="M184.9 69.9 C191 66.9, 200.9 67.9, 221.6 69.3 M183.8 67 C198.7 67.2, 211.8 68.8, 222.4 66.9"/><path class="sk-l0" d="M221.9 68.3 C220.2 68.7, 217.2 70.8, 211.2 74.5 M222.1 68.1 C217.6 70.4, 213.6 73.3, 211.2 75"/><path class="sk-l0" d="M221.4 67.9 C219.3 67.2, 217.7 65.5, 210.1 62 M222.2 67.9 C219.4 66.2, 217.2 64.9, 210.5 61.5"/><path class="sk-f1" d="M238 30L362 30Q374 30 374 42L374 94Q374 106 362 106L238 106Q226 106 226 94L226 42Q226 30 238 30Z"/><path class="sk-l1" d="M239.6 28.5 C263.3 30.5, 289.6 30.7, 361.2 30.3 M239 31 C268 29.8, 297.3 29.5, 361.6 30.3 M362 30 C371.1 31, 374.8 34.1, 376 44 M363.7 29.7 C368 31.3, 372.6 32.7, 376.5 41.1 M375.2 41.8 C374.1 54.9, 373.2 67.2, 375.9 95.9 M375 42.8 C374.5 56.6, 374.3 71.4, 373.3 93.2 M374 94 C371.9 104, 371.7 105.8, 361.2 106.9 M374.7 95 C372.3 102.1, 371.1 108.4, 363.4 106 M360.4 104.6 C327.7 109.3, 299 108.5, 240.2 104.8 M362.9 107 C313.9 107.1, 267.3 106.1, 237.3 106.3 M238 106 C229.4 104.5, 227.9 103.7, 224 94.9 M239.7 104.6 C232.2 104.9, 223.7 102.3, 223.8 95.8 M225.9 96 C225.1 74.1, 225.1 55.1, 228 40.9 M226.2 93.2 C225.6 83.8, 225.8 72, 226.8 41.7 M226 42 C224 33.5, 230.2 31.2, 237.5 31.2 M224.1 40.8 C226.9 33.6, 229.1 31.3, 238.3 27.7 M238 30 C238 30, 238 30, 238 30 M238 30 C238 30, 238 30, 238 30"/><text class="sk-t sk-b" x="300" y="62" font-size="20" text-anchor="middle">machine</text><text class="sk-t" x="300" y="87.6" font-size="20" text-anchor="middle">answers</text><path class="sk-l0 sk-thick" d="M378.3 69.7 C383.6 68.2, 392.4 69.6, 416.5 66.6 M377.1 68.2 C388 68.8, 397.5 67.8, 416 68"/><path class="sk-l0" d="M415.7 68.2 C413.7 69, 411.8 71.3, 405.5 75.1 M415.8 67.8 C412.7 70.1, 409.4 71.4, 405 74.6"/><path class="sk-l0" d="M415.2 67.8 C414.4 66, 410.9 66, 404.4 61.1 M416 68.3 C412.3 66.1, 409.4 64.1, 405.2 61.1"/><path class="sk-f0" d="M432 30L568 30Q580 30 580 42L580 94Q580 106 568 106L432 106Q420 106 420 94L420 42Q420 30 432 30Z"/><path class="sk-l0" d="M432.9 28.3 C458.3 33.3, 486 29.6, 568.1 32.1 M432.3 30 C476.2 29.4, 518.3 28.8, 567.2 29.2 M568 30 C574.7 29, 581.9 34.5, 579.2 40 M566.3 28.7 C574.7 28.1, 581.8 31.8, 579.2 43.1 M578 44.2 C580.9 60.2, 578.4 76.6, 579.8 95.8 M580.6 41.3 C580.8 56.8, 581.3 71.4, 580.5 93.7 M580 94 C581.5 101.9, 575.9 105.7, 567.7 105.7 M580.2 95.4 C577.6 103.5, 575.7 104.6, 568.1 108.2 M569 108.1 C518.9 103.1, 471.6 103.2, 434.1 106.8 M568.7 106.9 C524.6 106.5, 481 106.4, 431.9 106.8 M432 106 C425.5 105.5, 421.8 101.6, 422.1 92.9 M434 104.9 C422.9 106.8, 421.4 101.5, 418.4 96.5 M420.3 92 C420.5 83.6, 420.8 69.6, 419.1 42.9 M420.8 93.5 C420.9 80.9, 420.7 67.3, 419.1 42.9 M420 42 C419.6 35.7, 423.9 29.7, 434.1 30 M419.8 42.3 C420.4 34, 426.5 31.8, 431 28.7 M432 30 C432 30, 432 30, 432 30 M432 30 C432 30, 432 30, 432 30"/><text class="sk-t sk-b" x="500" y="62" font-size="20" text-anchor="middle">teacher</text><text class="sk-t" x="500" y="87.6" font-size="20" text-anchor="middle">checks</text><path class="sk-lbad sk-thick" d="M539.7 111.6 C540.7 125.9, 540.9 138.6, 541.4 186.3 M540.7 109.2 C539.4 136, 539.8 162.9, 539.7 184.9"/><path class="sk-lbad" d="M539.4 186.2 C538.1 183.7, 536.7 181, 532.7 174.3 M540.4 186.2 C537.4 181.9, 534.9 177.9, 533.4 175.2"/><path class="sk-lbad" d="M540.6 185.7 C541.4 183.3, 542.6 181.1, 546.6 175.3 M539.7 185.9 C542.9 181.5, 545.3 177.2, 546.9 175.1"/><text class="sk-t sk-cbad" x="526" y="156" font-size="20" text-anchor="end">wrong</text><path class="sk-l3 sk-thick" d="M440.3 108.3 C404.1 123, 365.5 139.2, 250.9 185.5 M439.7 109 C401 125.6, 361.2 142.3, 251 186.3"/><path class="sk-l3" d="M249.7 186.5 C251.4 184.5, 252.6 181.7, 257.1 176.4 M250 186.1 C251.7 183.4, 253.8 181.3, 257.6 175.7"/><path class="sk-l3" d="M249.2 186.1 C253.1 186.6, 255.2 186.7, 262.6 188.2 M250.1 185.8 C252.9 186.2, 256.3 186.8, 262.8 188"/><text class="sk-t sk-c3" x="300" y="146" font-size="20" text-anchor="middle">right</text><path class="sk-f3" d="M72 192L268 192Q280 192 280 204L280 256Q280 268 268 268L72 268Q60 268 60 256L60 204Q60 192 72 192Z"/><path class="sk-l3" d="M72.9 191.1 C110.1 192.9, 152.3 193.3, 268.6 190.5 M72.8 192.9 C125.6 191.7, 178.7 191.1, 268.3 191.5 M268 192 C276 191.8, 279.5 194, 281.9 205.9 M269.2 193.5 C274.6 192.1, 279.8 196, 282.4 204.7 M280.2 205.9 C278.7 217.1, 281.2 231.5, 281.6 257.7 M281 204.5 C281.4 221.7, 281.1 240.9, 279.8 255.5 M280 256 C277.9 265.8, 277.1 269.8, 268.5 267.6 M279.2 255.8 C279 261.7, 275.8 270.2, 268.2 270.4 M266.9 267.4 C203.4 271.7, 143.5 270.1, 74.1 267.9 M268.8 268.8 C196.5 266.6, 126.9 266.9, 71.8 267.5 M72 268 C64.9 267.1, 61.6 265.3, 58.2 255.7 M73.3 267.4 C65.9 268.4, 57.9 262, 58.2 257.2 M62.1 257.9 C59.7 239.2, 59.6 217.6, 61.7 204 M59.2 255.5 C59.7 244.8, 60 233.8, 60.5 204.4 M60 204 C58.1 197.2, 62.3 192.2, 73.2 192.2 M58.4 203.7 C59.4 197.8, 64.7 192.1, 70 189.9 M72 192 C72 192, 72 192, 72 192 M72 192 C72 192, 72 192, 72 192"/><text class="sk-t" x="170" y="236.8" font-size="20" text-anchor="middle">change nothing</text><path class="sk-f2" d="M342 192L568 192Q580 192 580 204L580 300Q580 312 568 312L342 312Q330 312 330 300L330 204Q330 192 342 192Z"/><path class="sk-l2" d="M341.7 190.3 C387.8 189.1, 431.6 190.5, 569.6 193 M341.1 192.1 C407.9 192.9, 473.6 191.8, 568.6 191.4 M568 192 C574.3 191.3, 579.7 197.4, 577.9 202.6 M568.3 193.3 C576 193.8, 578.1 197, 577.8 204 M580.5 202 C580.9 239.5, 579.7 279.2, 580 301.7 M579.8 204.7 C578.9 232.9, 578.7 263.1, 580.6 300.7 M580 300 C580 308.1, 576.7 311.6, 568.7 313.5 M579.1 302.1 C581.4 307.3, 577.9 313.3, 570.4 313.8 M569.5 312.2 C491.9 312.5, 414.3 310.3, 343.8 312.3 M568.1 312.7 C478.1 309.6, 389.1 311, 342.9 311.7 M342 312 C335.4 313.6, 331.6 307.6, 331.4 299.2 M340 311.4 C336.3 311.6, 328.8 305.8, 329.6 298.8 M331.1 298.6 C329.4 269.3, 330.6 239.3, 332.1 204.5 M329.9 300.2 C330.7 269, 329.8 237.2, 330.1 203.1 M330 204 C328.5 197.8, 333.3 192.9, 340.6 194.1 M328.9 203 C329.2 196.6, 333 189.7, 343.5 192.6 M342 192 C342 192, 342 192, 342 192 M342 192 C342 192, 342 192, 342 192"/><text class="sk-t sk-b" x="455" y="233.2" font-size="20" text-anchor="middle">push the weights</text><text class="sk-t" x="455" y="258.8" font-size="20" text-anchor="middle">of active inputs</text><text class="sk-t" x="455" y="284.4" font-size="20" text-anchor="middle">and the bias</text><path class="sk-l0" d="M168.4 273.2 C155.3 287.6, 145.8 299.6, 108.8 339.4 M169.4 271.3 C150.3 293.3, 131.1 314.9, 109 339"/><path class="sk-l0" d="M110.6 340 C110.5 337.9, 111.8 335.2, 112.4 327.9 M109.9 340.2 C111.1 335.9, 111.6 331.5, 112.1 327.5"/><path class="sk-l0" d="M110.1 339.6 C113.2 339.3, 114.8 338.8, 122.9 336.2 M110.1 340 C114.6 338.6, 118.5 336.9, 122.4 336.3"/><path class="sk-l0" d="M329.1 287.8 C299 299.1, 270.6 312, 178.4 342.5 M330.5 289.1 C273.3 309.6, 217.3 330.6, 180.4 344.4"/><path class="sk-l0" d="M179.2 344.4 C182.1 341.4, 182.6 340.5, 188.1 334.3 M180.3 344.2 C183 340, 186.3 336, 188.5 334"/><path class="sk-l0" d="M180.3 344 C182.1 345.2, 185 345.7, 193.1 346.3 M179.7 343.9 C183.1 344.4, 185.8 344.7, 192.4 346.5"/><text class="sk-t" x="110" y="370" font-size="20" text-anchor="middle">next card</text></svg><figcaption>The whole method. Under this rule, a right answer changes nothing. All the learning comes from mistakes.</figcaption></figure>
 
-### ELIZA, an early chatbot
+<details><summary>Try it: now show (0, 0), where the answer should be 0. What happens?</summary>
 
-In 1966, Joseph Weizenbaum at MIT published **ELIZA**, a program that held a typed conversation. Its best-known script, DOCTOR, played a therapist. It matched keywords in the user's sentence and turned them into questions. "I am unhappy" might come back as "Can you explain what made you unhappy?". There was no understanding and no learning, only patterns written by hand.
+The total is the bias, which is 1. So the machine says 1, and that is wrong. Both inputs are off, so both weights stay. Only the bias falls, from 1 to 0. But now look again: has it kept everything that it knew? Each correction can disturb an earlier one.
+</details>
 
-<figure><img src="/img/writings/history/img-eliza.png" alt="A terminal screen with a conversation between ELIZA and a user, starting with Men are all alike" loading="lazy" /><figcaption>A conversation with a modern reimplementation of ELIZA (Norbert Landsteiner, 2005), using the opening lines from Weizenbaum's 1966 paper. Public domain, via Wikimedia Commons.</figcaption></figure>
+> [!WARNING] A common mix-up
+> This is the learning rule in its short modern form. The perceptron of 1958 had a layer of fixed random connections between the eye and the weights that learn. Only the last layer learned. The paper of 1958 also tried several ways to reward and correct it.
 
-People still felt understood, which disturbed Weizenbaum. ELIZA showed early that fluent text and real understanding are different things.
+### Run it: the cards of July 1958
 
-### The XOR problem
+We wrote the rule in a few lines of Python and gave it two jobs. The first is the AND table. The second copies the spirit of the public demonstration. Each card has 20 by 20 dots, with one small square mark in the left half or the right half. For the machine, a card is a list of 400 numbers: 1 for a dark dot and 0 for a white one.
 
-Draw the four inputs of a two-input function as the corners of a square. For AND, only the corner $$(1, 1)$$ is "yes", and one straight line cuts it off from the other three. Now take XOR, "one or the other, but not both". The "yes" corners are $$(1, 0)$$ and $$(0, 1)$$, which sit on opposite corners. No single straight line can separate them from $$(0, 0)$$ and $$(1, 1)$$.
+[![Terminal: the perceptron learns AND in 6 rounds. Then it learns to sort marked cards, from 48.0 to 97.7 percent right](/img/writings/history/h1_perceptron-run.png)](/img/writings/history/h1_perceptron-run.png)
 
-> [!DEFINITION] Linearly separable
-> A set of examples is linearly separable when one straight line can split them. All the "yes" examples fall on one side and all the "no" examples on the other. In more dimensions, the line becomes a flat plane.
+Look at the AND table first. The rule does not walk straight to the answer. It makes 1 mistake, then 3, then 3 again, and in round 6 it makes none. Nobody told it the weights 2 and 1 and the bias $$-2$$. They are also different from ours, and just as good.
 
-A single perceptron draws exactly one line, so it cannot learn XOR. In 1969, Marvin Minsky and Seymour Papert published the book *Perceptrons*. They proved this limit and several deeper ones with care. They knew that networks with more layers could compute XOR. The problem was that nobody had a good way to train the hidden layers in the middle.
+<figure class="fig"><svg viewBox="0 0 720 330" role="img" aria-label="Share of new cards that a perceptron sorts correctly, against the number of cards it has seen: 48% at the start, 94% after 50 cards, 98% after 100."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="grid" x1="64" y1="280.0" x2="590" y2="280.0"/><text class="t-tick" x="56.0" y="284.0" text-anchor="end">40%</text><line class="grid" x1="64" y1="196.7" x2="590" y2="196.7"/><text class="t-tick" x="56.0" y="200.7" text-anchor="end">60%</text><line class="grid" x1="64" y1="113.3" x2="590" y2="113.3"/><text class="t-tick" x="56.0" y="117.3" text-anchor="end">80%</text><line class="grid" x1="64" y1="30.0" x2="590" y2="30.0"/><text class="t-tick" x="56.0" y="34.0" text-anchor="end">100%</text><text class="t-tick" x="64.0" y="300.0" text-anchor="middle">0</text><text class="t-tick" x="169.2" y="300.0" text-anchor="middle">20</text><text class="t-tick" x="274.4" y="300.0" text-anchor="middle">40</text><text class="t-tick" x="379.6" y="300.0" text-anchor="middle">60</text><text class="t-tick" x="484.8" y="300.0" text-anchor="middle">80</text><text class="t-tick" x="590.0" y="300.0" text-anchor="middle">100</text><line class="axis" x1="64" y1="280" x2="590" y2="280"/><polyline class="l1" points="64.0,246.7 90.3,183.7 116.6,141.6 169.2,94.5 221.8,75.0 274.4,64.4 327.0,56.2 379.6,50.9 432.2,47.3 484.8,43.1 537.4,40.9 590.0,39.6"/><g class="mark"><title>right, 0: 48%</title><circle class="s1 ring" cx="64.0" cy="246.7" r="5"/></g><g class="mark"><title>right, 5: 63%</title><circle class="s1 ring" cx="90.3" cy="183.7" r="5"/></g><g class="mark"><title>right, 10: 73%</title><circle class="s1 ring" cx="116.6" cy="141.6" r="5"/></g><g class="mark"><title>right, 20: 85%</title><circle class="s1 ring" cx="169.2" cy="94.5" r="5"/></g><g class="mark"><title>right, 30: 89%</title><circle class="s1 ring" cx="221.8" cy="75.0" r="5"/></g><g class="mark"><title>right, 40: 92%</title><circle class="s1 ring" cx="274.4" cy="64.4" r="5"/></g><g class="mark"><title>right, 50: 94%</title><circle class="s1 ring" cx="327.0" cy="56.2" r="5"/></g><g class="mark"><title>right, 60: 95%</title><circle class="s1 ring" cx="379.6" cy="50.9" r="5"/></g><g class="mark"><title>right, 70: 96%</title><circle class="s1 ring" cx="432.2" cy="47.3" r="5"/></g><g class="mark"><title>right, 80: 97%</title><circle class="s1 ring" cx="484.8" cy="43.1" r="5"/></g><g class="mark"><title>right, 90: 97%</title><circle class="s1 ring" cx="537.4" cy="40.9" r="5"/></g><g class="mark"><title>right, 100: 98%</title><circle class="s1 ring" cx="590.0" cy="39.6" r="5"/></g><line class="grid" x1="596.0" y1="39.6" x2="606.0" y2="39.6"/><rect class="s1" x="610.0" y="34.6" width="10" height="10" rx="2"/><text class="t-note" x="626.0" y="43.6" text-anchor="start">right: 98%</text><text class="t-tick" x="327.0" y="320.0" text-anchor="middle">cards seen</text><text class="t-tick" x="14.0" y="18.0" text-anchor="start">% of new cards right</text></svg><figcaption>New cards that our perceptron sorts correctly, against the number of cards it has seen. It starts at chance. After 50 cards it is right 94% of the time. Mean of 200 perceptrons.</figcaption></figure>
 
-> [!DEFINITION] Hidden layer
-> A layer of neurons between the input and the output. Its values are not given by the data and not seen in the answer. The network must find useful values for them by itself.
+The three things from the start are all here. The **model** is one neuron with 400 weights. The **data** are marked cards with answers. The **compute** is many small corrections. The test uses freshly drawn cards. Only 238 different cards exist, so some of them look like a card from the training.
 
-Funding for neural network research dried up for more than a decade. The book was not the only cause, but it became the symbol of the moment the first wave stopped.
+This is our own small copy. We do not have the cards of 1958 or the exact program, so the numbers say nothing about Rosenblatt's machine. They show only that the rule is strong enough for such a job.
 
-### The first AI winter
+### A promise with an "if"
 
-Symbolic AI had its own troubles. Its programs did well in small, clean worlds and broke in the messy real one. In 1973, the Lighthill report to the British government judged that AI had not met its goals. Funding in the United Kingdom was cut hard, and the US agency DARPA also reduced its support. Such a period of falling money and interest is called an **AI winter**.
+Rosenblatt and others later proved a surprising fact about the rule. If one straight line can separate the two groups, the rule finds such a line after a finite number of corrections. This is the **perceptron convergence theorem**. A machine with a proof that it will learn was something new.
 
-### Expert systems and the second winter
+The newspapers heard something else. Rosenblatt himself wrote of "a machine capable of perceiving, recognizing and identifying its surroundings without any human training or control". *The New York Times* reported that the Navy expected the machine to walk, talk, see, write and be conscious.
 
-AI came back in the late 1970s and 1980s as **expert systems**. The idea was to interview human experts and write their knowledge as hundreds or thousands of IF-THEN rules. MYCIN, built at Stanford in the 1970s, suggested antibiotics for blood infections. XCON, used by Digital Equipment Corporation from about 1980, configured computer orders. Companies built special "Lisp machines" to run such programs.
+The trouble was hidden in the word "if". What happens when no straight line can do the job?
 
-> [!DEFINITION] Expert system
-> A program that makes decisions from a large set of rules written by people. An example rule: "IF the infection is in the blood AND the organism is rod-shaped THEN suggest drug X".
+## What came of it, and what may come next
 
-Expert systems worked in narrow areas, but every new case needed a new rule written by hand. When cheaper desktop computers made Lisp machines unnecessary, that market collapsed around 1987, and a second winter followed.
+Look inside a language model of 2026, and the sum $$\sum_i w_i x_i$$ is still there, billions of times. Three things changed: the sharp step became a smooth curve, one layer became many, and the rule for the weights became a better one. The next pages tell how.
 
-The lesson of this era is the root of everything that came after. Writing intelligence down by hand does not scale. The machine must learn the rules from examples.
+The link to the brain grew weaker. Real neurons send pulses in time, and no one has shown that they learn with the rules that we use in computers. How a brain decides which connection to change is still an open question.
 
-## 1982 to 1989: neural networks learn again
-
-### Hopfield networks and Boltzmann machines
-
-Neural networks came back through physics. In 1982, the physicist John Hopfield showed that a network of connected neurons can store patterns as stable states, like dips in a landscape. Give it a damaged or partial pattern, and the network settles into the nearest stored one. It works like recalling a whole song from its first three notes.
-
-> [!DEFINITION] Hopfield network
-> A network in which every neuron connects to every other neuron. Its weights store a set of patterns. Started from a noisy input, it updates its neurons until it settles on the closest stored pattern.
-
-<figure class="narrow"><img src="/img/writings/history/img-hopfield.png" alt="A diagram of a Hopfield network with four neurons, each feeding its output back to the inputs of all the others" loading="lazy" /><figcaption>A Hopfield network with four neurons. Every output feeds back into every other neuron. Diagram by Deditos, CC BY-SA 3.0, via Wikimedia Commons.</figcaption></figure>
-
-In 1985, David Ackley, Geoffrey Hinton and Terrence Sejnowski published the **Boltzmann machine**. It is a random version of the same idea, and it learns the patterns in its data. Both models were slow, but they brought new ideas from physics into the field.
-
-### The loss and the downhill step
-
-Training a network needs two ideas, and every later model in this story uses both.
-
-> [!DEFINITION] Loss function
-> A number that measures how wrong a model is on its data. An example is the sum of the squared differences between its answers and the true answers. Training a model means making its loss small.
-
-> [!DEFINITION] Gradient descent
-> A way to make a loss small step by step. At the current weights, find the direction in which the loss goes up the fastest (the **gradient**), and take a small step the opposite way. Repeat many times.
-
-It is like walking down a hill in thick fog. You cannot see the valley, but you can feel the slope under your feet. Each step goes downhill. In symbols, for one weight:
-
-$$
-w \leftarrow w - \eta \, \frac{\partial L}{\partial w}
-$$
-
-$$L$$ is the loss. $$\frac{\partial L}{\partial w}$$ is its **derivative**: how much the loss changes when $$w$$ changes a tiny amount. The learning rate $$\eta$$ sets the step size. If the derivative is positive, the update lowers $$w$$; if it is negative, the update raises $$w$$.
-
-> [!DEFINITION] Overfitting
-> When a model learns the noise and quirks of its training examples instead of the real pattern. It then scores well on the examples it saw and badly on new ones.
-
-### Backpropagation, 1986
-
-A network with hidden layers can compute XOR. To train it with gradient descent, you need the derivative of the loss with respect to every weight, even deep inside the network.
-
-The math for it had appeared earlier. Seppo Linnainmaa described reverse-mode automatic differentiation in his 1970 master's thesis, and Paul Werbos proposed using it for neural networks in his 1974 PhD thesis. The method spread in 1986, when David Rumelhart, Geoffrey Hinton and Ronald Williams published "Learning representations by back-propagating errors" in *Nature*. They showed that hidden layers learn useful internal features by themselves.
-
-> [!DEFINITION] Backpropagation
-> An algorithm that computes the gradient of the loss with respect to every weight in a network. It runs the network forward to get the loss, then passes the error backward, layer by layer, using the chain rule of calculus.
-
-### The chain rule, one link at a time
-
-Think of a row of gears. Say gear A turns gear B twice as fast, and gear B turns gear C three times as fast. Then A turns C six times as fast. To know how a turn of the first gear affects the last one, you multiply the ratios along the way. The chain rule says the same thing about derivatives.
-
-Take the smallest possible network. An input $$x$$ goes into a hidden value $$h = w_1 x$$. The hidden value goes into the output $$y = w_2 h$$. The loss compares the output with a target $$t$$: $$L = (y - t)^2$$. To find how the loss depends on the first weight, we multiply the local derivatives along the path:
-
-$$
-\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial h} \cdot \frac{\partial h}{\partial w_1} = 2(y - t) \cdot w_2 \cdot x
-$$
-
-Read it from left to right. $$\frac{\partial L}{\partial y} = 2(y - t)$$ says how much the loss changes when the output changes. $$\frac{\partial y}{\partial h} = w_2$$ says how much the output changes when the hidden value changes. $$\frac{\partial h}{\partial w_1} = x$$ says how much the hidden value changes when the first weight changes. Multiply the three, as with the gears.
-
-Now use numbers. Let $$x = 1$$, $$w_1 = 2$$, $$w_2 = 3$$ and $$t = 5$$. The forward pass gives $$h = 2$$, $$y = 6$$ and $$L = 1$$. The backward pass gives $$\frac{\partial L}{\partial w_1} = 2 \cdot 3 \cdot 1 = 6$$ and $$\frac{\partial L}{\partial w_2} = 2(y - t) \cdot h = 2 \cdot 2 = 4$$. With $$\eta = 0.05$$, the weights become $$w_1 = 1.7$$ and $$w_2 = 2.8$$. The new output is $$1.7 \times 2.8 = 4.76$$, and the loss drops from 1 to about 0.06.
-
-The trick is reuse. The term $$2(y - t)$$ is computed once and shared by every weight behind it, so one backward pass costs about as much as one forward pass. Every model in this story still learns this way.
-
-### What a deep network can represent
-
-Each neuron in a modern network also applies a **nonlinear** function after its weighted sum. Without one, a stack of layers collapses into a single weighted sum, and depth would add nothing. The 1980s networks used the sigmoid, an S-shaped curve.
-
-> [!DEFINITION] Activation function
-> The nonlinear function a neuron applies to its weighted sum. The sigmoid squeezes any number into the range 0 to 1. The ReLU keeps positive numbers and turns negative ones into 0.
-
-In 1989, George Cybenko, and separately Kurt Hornik, Maxwell Stinchcombe and Halbert White, proved the **universal approximation theorem**. A network with one hidden layer and enough neurons can approximate any continuous function as closely as you like. The theorem says such a network exists, not how to find it.
-
-### LeNet reads handwritten digits
-
-In 1989, Yann LeCun and colleagues at Bell Labs used backpropagation to read handwritten US zip codes. Their network did not look at the whole image at once. It slid small detectors across the image, a design called a **convolutional network**, which a later section explains. Its 1998 successor, LeNet-5, was used in systems that read the amounts on bank checks.
-
-> [!PAPER] LeCun, Bottou, Bengio and Haffner (1998), Gradient-Based Learning Applied to Document Recognition · Fig. 2 · page 7
-> [![Figure 2 of the LeNet-5 paper: a 32 by 32 input image of the letter A, then convolution and subsampling layers C1, S2, C3 and S4, then full connections C5, F6 and a 10-unit output](/img/writings/history/h-lenet.png)](/img/writings/history/h-lenet.png)
->
-> **What it says:** the "Architecture of LeNet-5, a Convolutional Neural Network, here for digits recognition". Each plane is a feature map, "a set of units whose weights are constrained to be identical".
->
-> **What it means:**
->
-> Read the figure from left to right. Convolution layers (C1, C3) find small patterns, and subsampling layers (S2, S4) shrink the maps. The last layers turn everything into ten outputs, one per digit. "Weights constrained to be identical" means one detector is reused at every position. AlexNet in 2012 kept this plan and made it much bigger.
-
-## Sequences: recurrent networks and the LSTM
-
-### A network with a memory
-
-A sentence is a sequence. To understand "the bank by the river", you need to remember "river" when you reach the end. A plain neural network takes a fixed-size input and has no memory. A **recurrent neural network** reads one item at a time and carries a summary, its hidden state, from each step to the next. Jeffrey Elman's 1990 paper "Finding Structure in Time" made this simple form widely known.
-
-> [!DEFINITION] Recurrent neural network (RNN)
-> A network that processes a sequence one step at a time. At each step, it combines the new input with its own hidden state from the previous step, and outputs an updated hidden state.
-
-It is like reading a book while keeping notes on a single index card. After each word, you rewrite the card from the old card and the new word.
-
-$$
-h_t = \tanh\big( W_h \, h_{t-1} + W_x \, x_t + b \big)
-$$
-
-$$x_t$$ is the input at step $$t$$, for example a word. $$h_{t-1}$$ is the hidden state from the step before, the old index card. $$W_h$$ and $$W_x$$ are weight matrices that the network learns, and $$b$$ is a bias. The function $$\tanh$$ squeezes every number into the range $$-1$$ to $$1$$. The result $$h_t$$ is the new hidden state. The same weights are used at every step.
-
-### The vanishing gradient
-
-To learn that "river" matters for "bank", the error at the end of the sentence must flow back through every step to the word "river". Backpropagation through time multiplies one factor per step. If that factor is smaller than 1, the product shrinks fast. Sepp Hochreiter analysed this in his 1991 thesis, and Yoshua Bengio, Patrice Simard and Paolo Frasconi showed it again in 1994.
-
-> [!DEFINITION] Vanishing gradient
-> When the gradient gets smaller and smaller as it flows back through many layers or time steps. In the end, the early ones get almost no learning signal.
-
-If each step multiplies the gradient by 0.5, then after 20 steps the factor is $$0.5^{20}$$, about one in a million. A word twenty steps back has almost no effect on learning. The same problem hurt deep networks, with layers in place of time steps.
-
-### The LSTM: a conveyor belt for memory
-
-In 1997, Sepp Hochreiter and Jürgen Schmidhuber published the **Long Short-Term Memory** network. Its idea is a separate memory track, the cell state, that runs through time like a conveyor belt. Small learned gates decide what to put on the belt, what to take off, and what to read from it. Felix Gers, Schmidhuber and Fred Cummins added the forget gate in 2000.
-
-> [!DEFINITION] LSTM
-> A recurrent network with a memory cell and three gates. The **forget gate** decides what to erase. The **input gate** decides what new information to write. The **output gate** decides what part of the memory to show at this step.
-
-Each gate is a sigmoid, so it gives a number between 0 (closed) and 1 (open) for each slot of memory. The core update of the memory is short:
-
-$$
-c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t, \qquad h_t = o_t \odot \tanh(c_t)
-$$
-
-$$c_t$$ is the memory cell at step $$t$$. $$f_t$$, $$i_t$$ and $$o_t$$ are the forget, input and output gates. $$\tilde{c}_t$$ is the new candidate content, computed from the input and the old hidden state. The symbol $$\odot$$ means multiply slot by slot. So the new memory is "the old memory, partly kept" plus "the new content, partly written".
-
-Suppose one slot of memory holds 0.8, the forget gate is 1 and the input gate is 0. The new value is $$1 \times 0.8 + 0 \times \tilde{c}_t = 0.8$$. The memory passes through unchanged, and so does the gradient along this path, with a factor of 1 per step instead of 0.5. That is how an LSTM can carry a fact across hundreds of steps.
-
-> [!PAPER] Hochreiter and Schmidhuber (1997), Long Short-Term Memory · Figure 1 · page 7
-> [![Figure 1 of the LSTM paper: a memory cell with an input gate and an output gate around a central unit with a self-connection of weight 1.0](/img/writings/history/h-lstm.png)](/img/writings/history/h-lstm.png)
->
-> **What it says:** the "Architecture of memory cell $$c_j$$ (the box) and its gate units $$in_j$$, $$out_j$$". The self-recurrent connection with weight 1.0 "builds the basis of the 'constant error carrousel' CEC". The gate units "open and close access to CEC".
->
-> **What it means:**
->
-> The circle marked 1.0 is the conveyor belt. It feeds the memory back to itself with a weight of exactly 1. So the error signal does not shrink as it flows back in time. The gates on the left and right decide when to write and when to read. The 1997 cell has no forget gate yet.
-
-LSTMs became the main tool for speech recognition and machine translation; Google's 2016 translation system used them. Their deep limit was that they read one step at a time, so a long sequence could not be processed in parallel.
-
-## The 1990s and 2000s: the quiet years
-
-Through the 1990s and most of the 2000s, neural networks were out of fashion. Deep networks trained badly, data sets were small and computers were slow.
-
-Most researchers moved to statistical methods: support vector machines, decision trees, random forests and boosting. They needed less data and worked well on tables of numbers, and they never went away. [Part 2, Classical Machine Learning](classical-machine-learning.md), tells their story.
-
-This was also the decade of a famous win for search. In May 1997, IBM's chess computer **Deep Blue** beat the world champion Garry Kasparov by 3.5 games to 2.5. It did not learn like a neural network. It searched millions of positions per second and scored them with a function that engineers and chess masters tuned.
-
-<figure class="narrow"><img src="/img/writings/history/img-deepblue.jpg" alt="A tall black computer cabinet labelled Deep Blue, on display in a museum" loading="lazy" /><figcaption>Part of Deep Blue, on display at the Computer History Museum in California. Photo: Anton Chiang, CC BY 2.0, via Wikimedia Commons.</figcaption></figure>
-
-Deep Blue could do nothing except play chess. The next wave would learn its skills from data instead.
-
-## 2006 to 2012: deep learning comes back
-
-### Three things changed at once
-
-In 2006, Geoffrey Hinton, Simon Osindero and Yee-Whye Teh trained a deep network well by first training each layer alone, without labels. The method was soon replaced, but it made "deep learning" a respectable topic again.
-
-The bigger changes came from outside AI research. The first was compute. Graphics cards do the same small math on millions of pixels at once. In 2007, NVIDIA released CUDA, which let programmers use these cards for general math, and neural network training is mostly large matrix multiplications.
-
-> [!DEFINITION] GPU
-> A graphics processing unit. It has thousands of small cores that do the same operation on many numbers in parallel. This makes it very fast at the matrix multiplications that neural networks are built from.
-
-<figure><img src="/img/writings/history/img-gtx580.jpg" alt="An NVIDIA GeForce GTX 580 graphics card with its cooler removed, showing the GF110 chip on the circuit board" loading="lazy" /><figcaption>An NVIDIA GeForce GTX 580, the gaming card AlexNet was trained on in 2012, with its cooler taken off. Photo: Fritzchens Fritz, CC0, via Wikimedia Commons.</figcaption></figure>
-
-The second change was data. In 2009, Fei-Fei Li and her colleagues presented **ImageNet** at the CVPR conference. It grew to more than 14 million images, each labelled by people through Amazon Mechanical Turk with one of thousands of categories. From 2010, the yearly ImageNet challenge (ILSVRC) asked teams to classify about 1.2 million training images into 1,000 classes.
-
-The third change was a set of small training tricks: the ReLU activation, dropout and better starting weights. Together with GPUs and ImageNet, they were enough.
-
-### Convolution: one small detector, slid everywhere
-
-A cat in the top left of a photo is still a cat in the bottom right. A plain network would need to learn "cat" separately for every position. A **convolutional neural network** (CNN) avoids this. It learns small detectors, often 3 by 3 pixels, and slides each one across the whole image. The same detector, with the same weights, is used at every position.
-
-> [!DEFINITION] Convolution
-> An operation that slides a small grid of weights, the **kernel** or filter, across an image. At each position, it multiplies the kernel by the pixels under it and adds the results to one number. The output is a map of where the pattern appears.
-
-It is like moving a small stencil over a page and writing down, at each spot, how well the page matches the stencil.
-
-$$
-(I * K)(i, j) = \sum_{m} \sum_{n} I(i + m,\, j + n) \, K(m, n)
-$$
-
-$$I$$ is the image, and $$I(i + m, j + n)$$ is the pixel at row $$i + m$$ and column $$j + n$$. $$K$$ is the kernel, and $$K(m, n)$$ is its weight at row $$m$$ and column $$n$$. The two sums run over every cell of the kernel. The result $$(I * K)(i, j)$$ is one number for position $$(i, j)$$.
-
-Take a 3 by 3 kernel whose three rows are each $$(-1, 0, 1)$$. Put it on a patch where every row is $$(0, 0, 1)$$: dark on the left, bright on the right. Each row gives $$0 \times (-1) + 0 \times 0 + 1 \times 1 = 1$$, so the output is 3. Put it on a flat patch where every pixel is 1. Each row gives $$-1 + 0 + 1 = 0$$, so the output is 0. The kernel is a vertical edge detector: it lights up only where brightness changes from left to right.
-
-The early layers of a CNN learn edge detectors like this one. Deeper layers combine them into textures, then into parts such as eyes and wheels. Backpropagation finds all of them.
-
-### AlexNet, 2012
-
-In 2012, Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton entered the ImageNet challenge with a CNN later called **AlexNet**. It had about 60 million parameters and was trained for five to six days on two NVIDIA GTX 580 GPUs. Its top-5 error was 15.3%. The second-best entry, built on features designed by hand, had 26.2%.
-
-
-> [!DEFINITION] Parameter
-> Any number inside a model that training adjusts: every weight and every bias. The count of parameters is the usual way to describe a model's size.
-
-> [!DEFINITION] Top-5 error
-> The share of test images where the correct label is not among the model's five most likely guesses.
-
-AlexNet used the ReLU activation, $$\max(0, z)$$, which does not flatten for large inputs, so its gradient does not shrink. On a smaller test, the paper reports ReLUs reached 25% training error six times faster than tanh. It also used **dropout**.
-
-> [!DEFINITION] Dropout
-> A training method that randomly turns off a share of neurons at each step. The network cannot depend on any single neuron, so it learns more robust features and overfits less.
-
-> [!PAPER] Krizhevsky, Sutskever and Hinton (2012), ImageNet Classification with Deep Convolutional Neural Networks · Figure 2 · page 5
-> [![Figure 2 of the AlexNet paper: the network drawn as two parallel stacks of boxes, five convolutional layers and three dense layers, split between two GPUs](/img/writings/history/h-alexnet-fig.png)](/img/writings/history/h-alexnet-fig.png)
->
-> **What it says:** the architecture, "explicitly showing the delineation of responsibilities between the two GPUs". One GPU runs the top half of each layer and the other runs the bottom half, and "the GPUs communicate only at certain layers".
->
-> **What it means:**
->
-> The plan is LeNet's: convolutions that shrink the image, then dense layers that decide. The difference is size. The network did not fit in the 3 GB of one card, so the authors split every layer between two GPUs.
-
-The gap of about eleven points was a shock. Within two or three years, almost every top entry in computer vision was a deep CNN. The design was LeCun's from 1989. What was new was the size of the model, the data and the GPUs.
-
-## 2013 to 2016: deeper, wider and stranger
-
-### Word vectors
-
-Computers store a word as an ID number, and the number for "cat" says nothing about "dog". In 2013, Tomas Mikolov and colleagues at Google published **word2vec**, a small network trained to predict the words near each word. Its weights give each word a list of a few hundred numbers.
-
-> [!DEFINITION] Embedding
-> A list of numbers (a vector) that represents an item such as a word. Items with similar meaning get vectors that point in similar directions.
-
-These vectors captured meaning in a way that surprised people. Words used in similar contexts ended up close together. Some relations became directions: the vector of "king", minus "man", plus "woman", landed closest to "queen".
-
-
-The limit was that each word got exactly one vector. "Bank" had the same vector in "river bank" and "bank account". Fixing that needed vectors that depend on the sentence, which came in 2018.
-
-### GANs: a forger and a detective
-
-In 2014, Ian Goodfellow and colleagues proposed **generative adversarial networks**. Two networks play a game. The generator makes fake images from random noise. The discriminator tries to tell fakes from real photos. Each one's mistakes are the other's training signal, like a forger and a detective who both get better over time.
-
-
-> [!DEFINITION] Generative model
-> A model that learns to produce new data that looks like its training data: new faces, new sentences, new music. A **discriminative** model, in contrast, only labels data that it is given.
-
-By 2019, GANs such as NVIDIA's StyleGAN made photos of faces that do not exist. They were hard to train, though, and diffusion models later replaced them for most image generation.
-
-### Better training tools
-
-Two tools from this time are in almost every model since. **Adam** (Kingma and Ba, 2014) adapts the step size of gradient descent for each weight. **Batch normalisation** (Ioffe and Szegedy, 2015) keeps the values inside a network at a stable size. Both made deep networks easier to train.
-
-### Sequence to sequence, and the first attention
-
-Machine translation turns a sentence of one length into a sentence of another. In 2014, Ilya Sutskever, Oriol Vinyals and Quoc Le published **sequence to sequence** learning. One LSTM, the encoder, reads the source sentence and squeezes it into one vector. A second LSTM, the decoder, writes the translation from that vector, one word at a time.
-
-> [!DEFINITION] Encoder and decoder
-> An **encoder** turns an input into an internal representation. A **decoder** turns that representation into an output, often one piece at a time.
-
-One vector for a whole sentence is a bottleneck. Long sentences lose detail. Also in 2014, Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio added a fix. At each step, the decoder looks back at every encoder state and takes a weighted mix of them. The weights say which source words matter for the word being written now. They called this alignment; today it is called **attention**.
-
-> [!PAPER] Bahdanau, Cho and Bengio (2014), Neural Machine Translation by Jointly Learning to Align and Translate · Abstract · page 1
-> [![The Bahdanau abstract, with fixed-length vector is a bottleneck, (soft-)search and relevant to predicting a target word highlighted](/img/writings/history/h-bahdanau.png)](/img/writings/history/h-bahdanau.png)
->
-> **What it says:** the authors "conjecture that the use of a fixed-length vector is a bottleneck". They let the model "(soft-)search" for the parts of the source sentence that are "relevant to predicting a target word".
->
-> **What it means:**
->
-> "Soft" is the important word. The model does not pick one source word; it gives every source word a weight, and the weights add up to 1. Smooth weights can be trained with backpropagation. A human translator works the same way, glancing back at the matching words while writing each new one.
-
-### ResNet: the shortcut that made depth work
-
-Around 2015, people saw something odd: past about twenty layers, adding layers made even the training error worse. The deep networks were simply harder to optimise.
-
-In December 2015, Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun at Microsoft Research published **residual networks** (ResNet). Each block of layers adds its input back to its output:
-
-$$
-y = F(x) + x
-$$
-
-$$x$$ is the input to the block. $$F(x)$$ is what the block's layers compute. $$y$$ is the output of the block. The $$+\,x$$ is the **skip connection**: a shortcut that carries the input around the layers unchanged.
-
-> [!DEFINITION] Residual connection
-> A shortcut that adds a block's input to its output. The block only has to learn a correction to its input, and gradients can flow straight back through the shortcut.
-
-> [!PAPER] He, Zhang, Ren and Sun (2015), Deep Residual Learning for Image Recognition · Figure 2 · page 2
-> [![Figure 2 of the ResNet paper: two weight layers with a ReLU between them, and an identity shortcut from the input x that is added to their output to give F(x) plus x](/img/writings/history/h-resnet.png)](/img/writings/history/h-resnet.png)
->
-> **What it says:** "Residual learning: a building block". Two weight layers compute $$\mathcal{F}(\mathbf{x})$$, and an "identity" path carries $$\mathbf{x}$$ around them, so the block outputs $$\mathcal{F}(\mathbf{x}) + \mathbf{x}$$.
->
-> **What it means:**
->
-> The curved arrow on the right is the whole idea, and it costs no parameters. However many blocks you stack, the gradient has a clean path back. The Transformer's "Add & Norm" boxes are this same shortcut.
-
-If the best thing a block can do is nothing, it only has to learn $$F(x) = 0$$, which is easy. On the way back, the gradient of $$y$$ with respect to $$x$$ is the gradient through $$F$$ plus exactly 1. So the signal does not vanish. With this change, the team trained networks with 152 layers and won the 2015 ImageNet challenge with a top-5 error of 3.57%. Every Transformer since uses residual connections.
-
-### AlphaGo, March 2016
-
-Go was the classic board game that computers could not master. The number of possible positions is far too large to search. In March 2016, DeepMind's **AlphaGo** beat Lee Sedol, one of the world's best players, by four games to one in Seoul.
-
-> [!DEFINITION] Reinforcement learning
-> Learning from rewards instead of from correct answers. An agent takes actions, gets a reward or penalty, and learns over many tries which actions lead to high rewards.
-
-AlphaGo combined three parts. Deep networks learned from human games to suggest good moves and to judge positions. Reinforcement learning then improved them by self-play. A tree search used the networks to look ahead. The same mix of learned judgement and search returned years later in reasoning models.
-
-<figure class="narrow"><img src="/img/writings/history/img-alphago.png" alt="A Go board showing the full record of game 2 between Lee Sedol, playing white, and AlphaGo, playing black, with every move numbered" loading="lazy" /><figcaption>The full record of game 2, which AlphaGo (black) won. Its move 37 surprised the professional commentators. Diagram by Wesalius, CC BY-SA 4.0, via Wikimedia Commons.</figcaption></figure>
-
-DeepMind then turned the same tools to science. In 2020, **AlphaFold 2** predicted the 3D shapes of proteins in the CASP14 assessment with accuracy close to laboratory methods. By 2022, DeepMind and EMBL's European Bioinformatics Institute had released predicted structures for over 200 million proteins.
-
-Each of these results showed the same pattern: bigger models, more data and more compute kept winning.
-
-## 2017: the Transformer
-
-### Why the RNN had to go
-
-An RNN reads word 1, then word 2, then word 3: step 100 cannot start before step 99 ends. A GPU has thousands of cores, but an RNN keeps only a few of them busy.
-
-Attention, added to RNNs in 2014, already let any word look directly at any other word. In June 2017, Ashish Vaswani and seven co-authors, most of them at Google, asked what happens if you remove the recurrence and keep only attention. Their paper was titled "Attention Is All You Need". The model it introduced was the **Transformer**.
-
-> [!DEFINITION] Transformer
-> A neural network built from stacked layers of attention and small feed-forward networks, with residual connections and normalisation. It processes all positions of a sequence in parallel instead of one at a time.
-
-> [!PAPER] Vaswani et al. (2017), Attention Is All You Need · Figure 1 · page 3
-> [![Figure 1 of the Transformer paper: an encoder stack on the left and a decoder stack on the right, each built from multi-head attention, feed-forward and Add and Norm blocks, with input and output embeddings and positional encodings at the bottom and a softmax at the top](/img/writings/history/h-transformer.png)](/img/writings/history/h-transformer.png)
->
-> **What it says:** "The Transformer - model architecture." The left stack is the encoder and the right stack is the decoder. Each is repeated N times ("Nx").
->
-> **What it means:**
->
-> Every box here is something you have met. "Multi-Head Attention" is Bahdanau's soft search, run several times in parallel. "Add & Norm" is the ResNet shortcut plus normalisation. "Feed Forward" is a small 1986-style network. "Masked" attention lets each word see only earlier words, so the model can learn to predict the next one. Most large language models since 2018 are a version of the right half of this figure.
-
-### Attention as a soft lookup
-
-Think of a library. You have a question (the **query**). Every book has a label on its spine (the **key**) and content inside (the **value**). You compare your question with every label, and you read more from the books whose labels match better. Attention does this for every word in a sentence at once.
-
-Each word's vector is turned into three vectors by three learned weight matrices: a query $$q$$, a key $$k$$ and a value $$v$$. The match between word $$a$$ and word $$b$$ is the dot product of $$a$$'s query with $$b$$'s key. The scores become weights with softmax, and the output for word $$a$$ is the weighted mix of all the values.
-
-> [!DEFINITION] Softmax
-> A function that turns a list of scores into weights that are all positive and add up to 1. Larger scores get larger weights: $$\text{softmax}(z)_j = e^{z_j} / \sum_k e^{z_k}$$.
-
-$$
-\text{Attention}(Q, K, V) = \text{softmax}\!\left( \frac{Q K^{\top}}{\sqrt{d_k}} \right) V
-$$
-
-$$Q$$ is a matrix with one query per row, one row for each word. $$K$$ holds the keys and $$V$$ the values in the same way. $$K^{\top}$$ is $$K$$ turned on its side, so $$Q K^{\top}$$ is the table of every query against every key. $$d_k$$ is the length of each key vector. Dividing by $$\sqrt{d_k}$$ keeps the scores from growing with the vector length, which would make softmax too sharp. The softmax runs along each row, and the result multiplies $$V$$.
-
-Take one query and two keys, with $$d_k = 4$$. Say the dot products are 4 and 0. Divide by $$\sqrt{4} = 2$$ to get scores 2 and 0. Softmax gives $$e^2 / (e^2 + e^0) = 7.39 / 8.39 \approx 0.88$$ and about 0.12. If the two values are 10 and 0, the output is $$0.88 \times 10 + 0.12 \times 0 = 8.8$$. The query took most of its answer from the word whose key matched.
-
-The Transformer runs several of these attention operations side by side, called **heads**, so that different heads can track different relations. The formula sees the words as an unordered set. So the model adds a **positional encoding** to each word's vector, which says where the word is. Then it stacks many such layers.
-
-### What the Transformer bought
-
-The whole computation is a few big matrix multiplications, the operation GPUs do best. On the WMT 2014 English-to-German test, the large Transformer set a new best of 28.4 BLEU after 3.5 days on eight NVIDIA P100 GPUs. Training was now limited mainly by how many GPUs you had, which opened the door to scale.
-
-> [!DEFINITION] Token
-> The unit of text a language model reads and writes. It is usually a word or a piece of a word: "unbelievable" might become "un", "believ" and "able".
-
-The price is that every token looks at every other token, so the cost of attention grows with the square of the sequence length.
-
-## 2018 to 2020: pre-training on the whole web
-
-### Learn the language first, the task second
-
-Before 2018, most language models were trained for one task, with one labelled data set, and labels are expensive. Computer vision already reused a CNN trained on ImageNet for new tasks. Language needed its own ImageNet, and the answer was raw text, which needs no labels at all.
-
-> [!DEFINITION] Pre-training and fine-tuning
-> **Pre-training** trains a large model on a huge, general data set, such as text from books and the web. **Fine-tuning** then trains the same model a little more on a small data set for one task. The knowledge from pre-training carries over.
-
-In early 2018, ULMFiT (Jeremy Howard and Sebastian Ruder) and ELMo (Matthew Peters and colleagues) showed the idea working for text. With ELMo, each word's vector depends on its sentence, so "bank" in "river bank" and "bank account" finally got different vectors.
-
-### The next-token objective
-
-The cleanest way to learn from raw text is to predict what comes next, like finishing a friend's sentence. To guess the last word of "The capital of France is", you need to know geography. Doing the task well takes a great deal of knowledge.
-
-> [!DEFINITION] Language model
-> A model that gives a probability to every possible next token, given the tokens before it. Generating text means picking a next token, adding it to the text, and repeating.
-
-In June 2018, Alec Radford and colleagues at OpenAI published the first **GPT** (Generative Pre-trained Transformer). It was a Transformer decoder with about 117 million parameters, pre-trained on the BooksCorpus collection of about 7,000 unpublished books. It was trained to minimise the next-token loss:
-
-$$
-\mathcal{L} = - \sum_{t=1}^{T} \log p_\theta \big( x_t \mid x_{<t} \big)
-$$
-
-$$x_t$$ is the token at position $$t$$, and $$x_{<t}$$ means all tokens before it. $$p_\theta(x_t \mid x_{<t})$$ is the probability the model, with parameters $$\theta$$ (theta), gives to the true next token. $$T$$ is the length of the text. The logarithm turns small probabilities into large negative numbers, and the minus sign makes the loss positive. This loss is also called the **cross-entropy** loss.
-
-Take the text "The cat sat on the" and the true next word "mat". If the model gives "mat" a probability of 0.9, the loss for this token is $$-\ln 0.9 \approx 0.11$$. If it gives 0.5, the loss is $$\ln 2 \approx 0.69$$. If it gives only 0.01, the loss is about 4.6. The loss rewards confident right guesses and punishes confident wrong ones hard.
-
-### BERT reads in both directions
-
-In October 2018, Jacob Devlin and colleagues at Google published **BERT**. GPT reads left to right, so each word sees only the words before it. BERT is a Transformer encoder that sees the whole sentence at once. It is trained by hiding about 15% of the tokens and asking the model to fill the gaps, a "masked language model". The large version had about 340 million parameters.
-
-BERT set new best scores on eleven language tasks, and within a year Google used it in Search. Small, fast encoders of the BERT type are still in wide use for classification and search.
-
-### GPT-2 and GPT-3: scale brings new behaviour
-
-In February 2019, OpenAI described **GPT-2**, with 1.5 billion parameters, trained on about 40 GB of web text. It wrote paragraphs that stayed on topic. Citing concerns about misuse, OpenAI released the full model only in November 2019.
-
-In May 2020, OpenAI published **GPT-3**, trained on about 300 billion tokens. You could give it a task in the text itself, with a few examples, and it would continue the pattern.
-
-> [!PAPER] Brown et al. (2020), Language Models are Few-Shot Learners · Abstract · page 1
-> [![The GPT-3 abstract, with 175 billion parameters, 10x more than any previous non-sparse language model and without any gradient updates or fine-tuning highlighted](/img/writings/history/h-gpt3.png)](/img/writings/history/h-gpt3.png)
->
-> **What it says:** GPT-3 has "175 billion parameters, 10x more than any previous non-sparse language model". For all tasks, it is applied "without any gradient updates or fine-tuning", with tasks and examples given "purely via text interaction with the model".
->
-> **What it means:**
->
-> A "gradient update" is one step of training, so GPT-3 was not trained for each task at all. The examples in the prompt were enough. The paper shows that this ability grows with scale, which pointed the whole field toward bigger models.
-
-> [!DEFINITION] In-context learning
-> When a model learns a task from instructions or examples placed in its input (the **prompt**), without any change to its weights. "Few-shot" means a few examples are given; "zero-shot" means none.
-
-> [!DEFINITION] Context window
-> The largest number of tokens a model can read at once, prompt and answer together. Text outside the window does not exist for the model.
-
-One model could now do many tasks if you wrote the right prompt.
-
-### Scaling laws
-
-In January 2020, Jared Kaplan and colleagues at OpenAI published "Scaling Laws for Neural Language Models". They trained many Transformers of different sizes and measured the test loss. The loss fell along smooth **power laws** as the model size, the data size and the compute grew. Some trends spanned more than seven orders of magnitude.
-
-A power law means each doubling buys the same relative gain, like a garden where every doubling of water adds the same fraction of growth. For model size, with enough data, the paper fits:
-
-$$
-L(N) = \left( \frac{N_c}{N} \right)^{\alpha_N}
-$$
-
-$$L$$ is the test loss, the next-token loss from above, measured on held-out text. $$N$$ is the number of parameters, not counting the embedding tables. $$N_c$$ is a constant from the fit, about $$8.8 \times 10^{13}$$. The exponent $$\alpha_N$$ (alpha) is about 0.076. A small exponent means slow but steady progress.
-
-
-Make the model ten times larger, and the loss is multiplied by $$10^{-0.076} \approx 0.84$$, about 16% lower. A hundred times larger gives about 0.70. A lab could now forecast the loss of a large model from small trial runs before paying for the big one.
-
-In March 2022, Jordan Hoffmann and colleagues at DeepMind revised the recipe. Their **Chinchilla** paper found that, for a fixed compute budget, models had been too large and trained on too little data. The best balance was roughly 20 training tokens per parameter. Chinchilla, with 70 billion parameters and 1.4 trillion tokens, beat DeepMind's own Gopher, which had 280 billion parameters and used about the same compute.
-
-Scaling laws turned AI into an engineering field with a budget. But they predict only the loss, and lower loss is not the same as a useful assistant.
-
-## 2020 to 2022: teaching models to follow instructions
-
-### A good predictor is not a good assistant
-
-GPT-3 predicts how text on the internet continues. Ask it "How do I bake bread?" and it may continue with three more questions, as a web page might. It also repeats the errors and bias in its training text. It was trained to imitate, not to help.
-
-### Reinforcement learning from human feedback
-
-The fix came from learning from human preferences, which Paul Christiano and colleagues showed in 2017 for games and simulated robots. In March 2022, Long Ouyang and colleagues at OpenAI applied it to GPT-3 and published **InstructGPT**.
-
-> [!DEFINITION] RLHF
-> Reinforcement learning from human feedback. People compare pairs of model answers and say which is better. A second model learns to predict those preferences, and the language model is then trained to produce answers that this second model scores highly.
-
-It works like a cooking school. First, the student cooks by copying recipes from teachers (supervised fine-tuning on human-written answers). Then judges taste pairs of dishes and say which is better. A trained "taste model" learns to copy the judges. Finally, the student cooks many dishes and adjusts toward the ones the taste model likes.
-
-The taste model is the **reward model**. It reads a prompt $$x$$ and an answer $$y$$ and gives a score $$r(x, y)$$. It is trained so that the preferred answer gets the higher score:
-
-$$
-\mathcal{L}_{\text{RM}} = - \log \sigma\big( r_\phi(x, y_w) - r_\phi(x, y_l) \big)
-$$
-
-$$y_w$$ is the answer people preferred (the winner) and $$y_l$$ is the other one (the loser). $$r_\phi$$ is the reward model with parameters $$\phi$$ (phi). $$\sigma$$ is the sigmoid, which turns the score gap into a probability that the winner is better. The loss is small when the reward model agrees with the people and large when it does not.
-
-Say the reward model gives the winner 2 and the loser 0. The gap is 2, $$\sigma(2) \approx 0.88$$, and the loss is $$-\ln 0.88 \approx 0.13$$. If it had the scores the wrong way round, the gap would be $$-2$$, $$\sigma(-2) \approx 0.12$$, and the loss would be about 2.13. Training pushes the scores toward the people's choices.
-
-In the last stage, the language model is trained with reinforcement learning, often with **PPO** (proximal policy optimisation). The goal is a high reward-model score without moving too far from the starting model, measured by a **KL divergence** penalty. Without the penalty, the model learns strange answers that score well but read badly.
-
-> [!DEFINITION] KL divergence
-> A measure of how different two probability distributions are.
-
-> [!PAPER] Ouyang et al. (2022), Training language models to follow instructions with human feedback · Abstract · page 1
-> [![The InstructGPT abstract, with does not inherently make them better at following a user's intent and outputs from the 1.3B parameter InstructGPT model are preferred to outputs from the 175B GPT-3 highlighted](/img/writings/history/h-instructgpt-abs.png)](/img/writings/history/h-instructgpt-abs.png)
->
-> **What it says:** making language models bigger "does not inherently make them better at following a user's intent". In human evaluations, "outputs from the 1.3B parameter InstructGPT model are preferred to outputs from the 175B GPT-3", despite having 100 times fewer parameters.
->
-> **What it means:**
->
-> After two years of scaling, this surprised many people. Training on what people want mattered more than a hundred times more parameters.
-
-> [!PAPER] Ouyang et al. (2022), Training language models to follow instructions with human feedback · Figure 2 · page 3
-> [![Figure 2 of the InstructGPT paper: three columns for step 1, supervised fine-tuning on demonstrations, step 2, training a reward model on ranked outputs, and step 3, optimising the policy with PPO against the reward model](/img/writings/history/h-instructgpt-fig.png)](/img/writings/history/h-instructgpt-fig.png)
->
-> **What it says:** the method has three steps. They are "(1) supervised fine-tuning (SFT), (2) reward model (RM) training, and (3) reinforcement learning via proximal policy optimization (PPO)".
->
-> **What it means:**
->
-> These are the three rooms of the cooking school. In step 1, the model copies answers that people wrote. In step 2, people rank several answers, and the reward model learns the rankings. In step 3, no person is needed: the reward model scores new answers and PPO moves the model toward higher scores.
-
-In 2023, Rafael Rafailov and colleagues at Stanford published **DPO** (direct preference optimisation). It folds the reward model and the reinforcement learning step into one loss. It raises the probability of the preferred answer and lowers that of the rejected one, relative to the starting model. Many open models use it because it is simpler and more stable. [Part 4](how-models-are-trained-today.md) tells the full story of RLHF, DPO and the reasoning models that came after.
-
-### November 2022
-
-On 30 November 2022, OpenAI released ChatGPT, a chat interface on a model fine-tuned with RLHF. It was the moment when the public met a large language model directly. Within about two months, analysts reported it as one of the fastest-growing consumer apps on record.
-
-The technology was not new that month: the Transformer was five years old and RLHF was published. What was new was a free, easy chat window on a model tuned to answer helpfully.
-
-### Constitutional AI
-
-Human feedback is slow and costly. In December 2022, Yuntao Bai and colleagues at Anthropic published **Constitutional AI**. The model gets a written list of principles, the constitution, and critiques and revises its own answers against them. Anthropic used the method to train its Claude models.
-
-> [!PAPER] Bai et al. (2022), Constitutional AI: Harmlessness from AI Feedback · Abstract · page 1
-> [![The Constitutional AI abstract, with the only human oversight is provided through a list of rules or principles and RL from AI Feedback (RLAIF) highlighted](/img/writings/history/h-cai.png)](/img/writings/history/h-cai.png)
->
-> **What it says:** the method trains a harmless assistant "without any human labels identifying harmful outputs". "The only human oversight is provided through a list of rules or principles". In the second phase, a model compares answers and the result trains a preference model, which they call "'RL from AI Feedback' (RLAIF)".
->
-> **What it means:**
->
-> In RLHF, people label which answer is better. Here, people write the principles once, and a model applies them. The labels become cheaper, and the rules become visible to anyone who reads the constitution.
-
-## Pictures from noise: diffusion and CLIP
-
-### Teaching a model to remove noise
-
-Add a little random noise to a photo, again and again, until it is pure static. Now train a network to undo one step: given a noisy image, predict the noise that was added. Then start from pure static and remove noise step by step until a new image appears.
-
-> [!DEFINITION] Diffusion model
-> A generative model that learns to reverse a gradual noising process. To generate, it starts from random noise and removes a little predicted noise at each of many steps until a clean sample remains.
-
-Jascha Sohl-Dickstein and colleagues proposed the idea in 2015. In June 2020, Jonathan Ho, Ajay Jain and Pieter Abbeel's **DDPM** made it work well for images. Diffusion trains more stably than a GAN, and by 2022 it had replaced GANs for most image generation.
-
-### Connecting words and pictures
-
-To draw "a cat in a spacesuit", a model must link text to images. In January 2021, OpenAI published **CLIP**, trained on about 400 million image-caption pairs from the web.
-
-> [!PAPER] Radford et al. (2021), Learning Transferable Visual Models From Natural Language Supervision · Figure 1 · page 2
-> [![Figure 1 of the CLIP paper: a text encoder and an image encoder whose outputs form a grid of dot products, with matching image and caption pairs on the diagonal, and a zero-shot classifier built from captions such as a photo of a dog](/img/writings/history/h-clip.png)](/img/writings/history/h-clip.png)
->
-> **What it says:** "CLIP jointly trains an image encoder and a text encoder" to predict which image goes with which caption. At test time, the class names become captions, which act as a "zero-shot" classifier.
->
-> **What it means:**
->
-> In the grid on the left, each row is an image and each column is a caption. Training pushes the blue diagonal, the true pairs, to high scores and every other cell to low scores. To classify a new photo, you score it against captions such as "a photo of a dog" and pick the best.
-
-Text-to-image models joined the two ideas: diffusion, guided at each step by a text embedding. OpenAI released DALL-E 2 in April 2022. Stability AI released **Stable Diffusion** in August 2022, with open weights. It removed noise in a small compressed space, so it ran on a gaming GPU. The same methods later produced video models.
-
-## 2023 to 2024: open weights and many senses
-
-### Open models
-
-In February 2023, Meta released **LLaMA**, models from 7 to 65 billion parameters, to researchers. The weights spread across the internet within about a week. In July 2023, Llama 2 came with a licence that allowed commercial use.
-
-> [!DEFINITION] Open weights
-> A model whose trained parameters are published, so anyone can download it, run it on their own hardware and fine-tune it. The training data and code may still be private.
-
-University labs and hobbyists could now fine-tune strong models, cheaply with **LoRA** (Edward Hu and colleagues, 2021), which trains only small added matrices. Within two years, open models from Mistral, Qwen, DeepSeek, Gemma and Llama were strong enough for many real products.
-
-### Smaller and cheaper: quantization and distillation
-
-A model with 70 billion parameters stored as 16-bit numbers needs about 140 GB of memory, more than one GPU holds. Two tricks shrink it. **Quantization** stores each weight with fewer bits, for example 8 or 4 instead of 16, and loses surprisingly little quality. **Distillation**, described by Geoffrey Hinton, Oriol Vinyals and Jeff Dean in 2015, trains a small "student" model to copy the outputs of a large "teacher". Together they are why a capable model can now run on a laptop or a phone.
-
-> [!DEFINITION] Quantization
-> Storing a model's numbers with fewer bits, such as 4-bit integers instead of 16-bit floating-point numbers. The model gets smaller and faster, at a small cost in accuracy.
-
-### Mixture of experts
-
-A dense model uses all its parameters for every token. A **mixture of experts** model sends each token to only a few of its many feed-forward blocks. Noam Shazeer and colleagues showed this for language models in 2017.
-
-DeepSeek-V3, released in December 2024, has 671 billion parameters in total but uses about 37 billion for each token. Many frontier models are now reported or confirmed to use MoE layers.
-
-### Models that see and hear
-
-Transformers do not care what their tokens are. In October 2020, Google's **Vision Transformer** (ViT) cut an image into small patches and treated each patch as a token. It matched the best CNNs.
-
-> [!DEFINITION] Multimodal model
-> A model that takes in, or produces, more than one kind of data, such as text, images, audio and video.
-
-In March 2023, OpenAI released GPT-4, which could take images as well as text. Google's Gemini, in December 2023, was multimodal from the start of training, and in May 2024 GPT-4o handled text, images and audio in one model. Reading a chart or a screenshot is now a normal feature of a frontier model.
-
-## 2024 to 2025: models that think before they answer
-
-### Chain of thought
-
-Ask a person "what is 17 times 24?" and ask for the answer at once. Many will guess. Give them paper, and they write $$17 \times 20 = 340$$, $$17 \times 4 = 68$$, $$340 + 68 = 408$$. Writing the steps down is a way to compute more.
-
-In January 2022, Jason Wei and colleagues at Google showed that a prompt with worked steps helps language models on math and logic problems. They called it **chain-of-thought** prompting. Later that year, Takeshi Kojima and colleagues found that only adding "Let's think step by step" also helped.
-
-> [!PAPER] Wei et al. (2022), Chain-of-Thought Prompting Elicits Reasoning in Large Language Models · Figure 1 · page 1
-> [![Figure 1 of the chain-of-thought paper: standard prompting gives the wrong answer 27 to an apple word problem, while chain-of-thought prompting writes out the steps and gets 9](/img/writings/history/h-cot.png)](/img/writings/history/h-cot.png)
->
-> **What it says:** chain-of-thought prompting lets large language models "tackle complex arithmetic, commonsense, and symbolic reasoning tasks". The example in the prompt shows its working, so the model shows its working too.
->
-> **What it means:**
->
-> The two sides differ only in the worked example inside the prompt. On the left, the model guesses 27. On the right, it writes "23 - 20 = 3" and "3 + 6 = 9" before it answers. Nothing about the model changed; the written steps gave it more computation to build on.
-
-> [!DEFINITION] Chain of thought
-> Intermediate reasoning steps that a model writes before its final answer.
-
-### Reasoning models and test-time compute
-
-The next step was to train a model to reason. In September 2024, OpenAI released **o1**, trained with reinforcement learning to write a long chain of thought before answering. OpenAI reported that accuracy kept rising with more training and with more thinking time at answer time.
-
-> [!DEFINITION] Test-time compute
-> The computation a model spends when it answers, as opposed to during training.
-
-> [!DEFINITION] Reasoning model
-> A language model trained, usually with reinforcement learning, to think through a problem before it answers. It writes a long chain of thought, hidden or visible, then the final answer.
-
-This opened a second way to scale: let the same model think longer. It echoes AlphaGo, which added search to learned judgement at play time.
-
-In January 2025, the Chinese lab DeepSeek released **DeepSeek-R1** with open weights and a detailed paper. It showed that reinforcement learning can teach long reasoning with rewards that a program can check, such as "do the unit tests pass?". Behaviours such as checking and revising its own work appeared during this training. Since then, most frontier models offer adjustable thinking.
-
-
-## 2022 to 2026: tools and agents
-
-### From answering to acting
-
-A language model alone can only produce text. It cannot look up today's weather or run a program. The fix was to let it call **tools**. The model writes a structured request, a program runs it, and the result goes back into the model's input.
-
-> [!DEFINITION] Tool use
-> When a model asks an outside program to do something and then reads the result. The program can search the web, run code or query a database.
-
-In October 2022, Shunyu Yao and colleagues at Princeton and Google published **ReAct** (reasoning and acting). The model alternates between a thought ("I need the population of Paris"), an action (call a search tool) and an observation (read the result). It repeats until it can answer.
-
-> [!PAPER] Yao et al. (2022), ReAct: Synergizing Reasoning and Acting in Language Models · Abstract · page 1
-> [![The ReAct abstract, with generate both reasoning traces and task-specific actions in an interleaved manner highlighted](/img/writings/history/h-react.png)](/img/writings/history/h-react.png)
->
-> **What it says:** reasoning and acting "have primarily been studied as separate topics". The paper uses language models "to generate both reasoning traces and task-specific actions in an interleaved manner". The actions let the model gather information "from external sources such as knowledge bases or environments".
->
-> **What it means:**
->
-> "Interleaved" is the key word: think, act, look, think again. The thoughts choose the actions, and the results correct the thoughts. Almost every agent today runs this loop.
-
-In February 2023, Meta's **Toolformer** paper showed that a model can learn by itself when to call tools such as a calculator. In June 2023, OpenAI added function calling to its API, and other providers followed with their own tool interfaces.
-
-### Retrieval: give the model the right page
-
-A model's knowledge stops at its training date, and it can state a wrong fact with confidence. In 2020, Patrick Lewis and colleagues at Facebook AI Research published **retrieval-augmented generation** (RAG). A search step first finds relevant passages and puts them into the prompt. It turns a closed-book exam into an open-book one.
-
-> [!DEFINITION] Retrieval-augmented generation (RAG)
-> A method that first searches a collection of documents for passages related to a question. It then gives those passages to a language model with the question, and the model answers from them.
-
-RAG became the standard way to connect a model to a company's own documents. Search is now one tool among many that an agent can call.
-
-### The agent loop
-
-An **agent** is a model running that loop toward a goal, possibly for hundreds of steps. A coding agent reads the files, edits one, runs the tests, reads the errors and edits again until the tests pass.
-
-> [!DEFINITION] Agent
-> A system in which a language model repeatedly chooses actions, uses tools and reads the results to reach a goal. It needs little or no human input between steps.
-
-In October 2023, Carlos Jimenez and colleagues at Princeton released **SWE-bench**, real issues from public Python projects on GitHub, checked by running each project's tests. Early models solved only a few percent. It and its successors became the standard way to track coding agents.
-
-In October 2024, Anthropic's **computer use** beta let Claude operate a desktop from screenshots. In November 2024, Anthropic published the **Model Context Protocol** (MCP), which OpenAI and Google later adopted. In February 2025, it previewed **Claude Code**, an agent that works in a software project from the terminal.
-
-> [!DEFINITION] Model Context Protocol (MCP)
-> An open protocol that defines how an AI application talks to outside tools and data. A tool written once as an MCP server can be used by any application that supports the protocol.
-
-By 2026, much of the work of frontier models is agentic: long coding sessions, research across many sources, office work in documents. The job has shifted from "answer this question" to "finish this task".
-
-## 2018 and 2024: the prizes
-
-In March 2019, the Association for Computing Machinery gave the 2018 **Turing Award** to Yoshua Bengio, Geoffrey Hinton and Yann LeCun. Their work made deep neural networks "a critical component of computing".
-
-<figure class="narrow"><img src="/img/writings/history/img-hinton.jpg" alt="Geoffrey Hinton smiling, in a dark suit, at a Nobel Prize event in 2024" loading="lazy" /><figcaption>Geoffrey Hinton in 2024, the year of his Nobel Prize in Physics. Photo: Arthur Petron, CC BY-SA 4.0, via Wikimedia Commons.</figcaption></figure>
-
-In October 2024, the Nobel Prizes reached AI directly. The Nobel Prize in Physics went to John Hopfield and Geoffrey Hinton "for foundational discoveries and inventions that enable machine learning with artificial neural networks". Those are the Hopfield network and the Boltzmann machine from earlier in this story. One day later, half of the Nobel Prize in Chemistry went to Demis Hassabis and John Jumper of Google DeepMind for AlphaFold's protein structure prediction. The other half went to David Baker for computational protein design.
-
-## 2021 to 2026: Claude and the Opus models
-
-### Anthropic and the first Claude
-
-Anthropic was founded in 2021 by former OpenAI researchers, including Dario Amodei and Daniela Amodei, as an AI safety and research company. Several founders had worked on GPT-2, GPT-3, the scaling-law paper and early RLHF research.
-
-The first Claude model came out on 14 March 2023, the same day as GPT-4. **Claude 2**, in July 2023, could read 100,000 tokens at once, about a short book.
-
-### Three sizes: Haiku, Sonnet and Opus
-
-On 4 March 2024, Anthropic released the **Claude 3** family in three sizes. **Haiku** is the smallest and cheapest, **Sonnet** is in the middle, and **Opus** is the largest and most capable. Claude 3 Opus was the first model to carry the Opus name.
-
-A support chatbot needs speed and a low price; a hard coding task is worth a slower, larger model.
-
-In June 2024, **Claude 3.5 Sonnet** beat Claude 3 Opus at the middle price. This pattern repeated: a new middle model often beat the previous large one.
-
-### Thinking, agents and a larger tier
-
-Three changes matter more than any single release. In February 2025, **Claude 3.7 Sonnet** added **extended thinking**. It could answer at once, or reason step by step first, with the thinking visible to the user. In May 2025, **Claude Opus 4** became the first model that Anthropic deployed under its stricter AI Safety Level 3 protections. These are part of its Responsible Scaling Policy, first published in 2023.
-
-The third change was a tier above Opus. In April 2026, Anthropic gave **Claude Mythos Preview** only to a small group of organisations, under a program called Project Glasswing. Their task was to find and fix security weaknesses in software. The public Mythos-tier series is called **Fable**. It comes with safeguards that limit its use in high-risk areas such as cybersecurity and biology.
-
-On 22 September 2026, Anthropic released **Claude Opus 5.5**, the first model of the Claude 5.5 family. Anthropic's announcement says that it performs at the level of Claude Fable 5.1 on most work. It also says it costs 40% less to run than Opus 5 on typical workloads. Thinking is always on for this model, and the user sets how much of it to use with effort levels from low to max. The table gives the rest of the line.
-
-| Date | Release | What changed |
-|---|---|---|
-| March to November 2023 | Claude, Claude 2, Claude 2.1 | First Claude; context window of 100,000, then 200,000 tokens |
-| 4 March 2024 | Claude 3 Haiku, Sonnet, Opus | Three sizes; the first Opus; image input |
-| June to October 2024 | Claude 3.5 Sonnet, 3.5 Haiku | Middle model beats the previous Opus; computer use beta |
-| November 2024 | Model Context Protocol | Open standard for tools and data |
-| 24 February 2025 | Claude 3.7 Sonnet, Claude Code preview | Extended thinking; terminal coding agent |
-| May to August 2025 | Claude Opus 4, Sonnet 4, Opus 4.1 | Long agent tasks; Claude Code generally available |
-| September to November 2025 | Sonnet 4.5, Haiku 4.5, Opus 4.5 | The 4.5 generation |
-| February to May 2026 | Opus 4.6, 4.7, 4.8; Mythos Preview | Faster releases; a tier above Opus, limited access |
-| June to July 2026 | Mythos 5, Fable 5, Sonnet 5, Opus 5 | The Claude 5 generation |
-| September to October 2026 | Fable 5.1, Mythos 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5 | The 5.5 family; Opus 5.5 on 22 September |
-
-### What is inside, as far as anyone outside can say
-
-Anthropic does not publish the size or exact design of its models. What it describes in its model cards fits this chain. The models are pre-trained to predict the next token, then fine-tuned with human feedback, Constitutional AI and reinforcement learning.
-
-Models of this kind are built on attention, residual connections, the cross-entropy loss and backpropagation. At the bottom is a weighted sum passed through a nonlinear function: the 1943 neuron and the 1958 perceptron.
-
-## The chain of fixes
-
-Looking back, each era was a fix for the limit of the one before. The diagram shows the main links.
-
-```mermaid
-flowchart TD
-  A["1943 neuron: computes logic, cannot learn"] --> B["1958 perceptron: learns weights, one line only"]
-  B --> C["1969 XOR limit: hidden layers needed, no way to train them"]
-  C --> D["1986 backpropagation: trains hidden layers"]
-  D --> E["1990s: small data, slow chips, vanishing gradients"]
-  E --> F["1997 LSTM, 2009 ImageNet, 2007 CUDA GPUs, ReLU"]
-  F --> G["2012 AlexNet: deep CNNs win"]
-  G --> H["2014 attention and 2015 ResNet: long links, deep stacks"]
-  H --> I["2017 Transformer: all positions in parallel"]
-  I --> J["2018 to 2020 pre-training and scaling laws"]
-  J --> K["2022 RLHF: from predicting text to helping"]
-  K --> L["2024 reasoning: more thinking at answer time"]
-  L --> M["2022 to 2026 tools and agents: from answers to finished tasks"]
-```
-
-The table gives the same chain with the limit that each fix left behind.
-
-| Step | What it fixed | What it left open |
-|---|---|---|
-| McCulloch-Pitts neuron (1943) | A model of computation built from neuron-like units | Every weight set by hand |
-| Perceptron (1958) | Learns its weights from examples | Only one straight line: no XOR |
-| Expert systems (1970s, 1980s) | Useful decisions in narrow areas | Rules written by hand, hard to scale |
-| Backpropagation (1986) | Trains hidden layers | Too little data and compute; deep nets hard to train |
-| Statistical learning: SVMs, trees, boosting (Part 2) | Strong results with little data, on tables | Needs features designed by hand for images, sound and text |
-| LSTM (1997) | Memory across long sequences | Reads one step at a time |
-| GPUs, ImageNet, AlexNet (2007 to 2012) | Enough compute and data for deep CNNs | Very deep networks still hard to train |
-| Attention, ResNet (2014, 2015) | Direct long-range links; 100+ layers | RNN core still sequential |
-| Transformer (2017) | Parallel training that scales with GPUs | Needs huge data; cost grows with the square of length |
-| Pre-training, scaling (2018 to 2022) | Broad knowledge from raw text; predictable gains | Imitates text instead of helping |
-| RLHF, Constitutional AI (2022) | Helpful, instruction-following assistants | Weak at multi-step reasoning |
-| Reasoning models (2024, 2025) | Better math, code and logic by thinking longer | Cannot act in the world |
-| Tools and agents (2022 to 2026) | Search, run code, finish long tasks | Reliability over long tasks, safety, cost |
-
-The last row is where the field works now. A mistake in step 5 of an agent's task can spoil step 50. Large models cost a lot of energy and money, so price and speed now appear next to scores in announcements. Safety work, from Constitutional AI to the access limits on Mythos-tier models, is part of each release.
+> [!NOTE] A thought
+> McCulloch wanted to understand people, and he helped to start an industry. Turing wanted to end an argument, and he started a longer one. I find it useful that neither was trying to build a product. A good question can be worth more than a good plan, if somebody stays busy with it for a lifetime.
 
 > [!TAKEAWAYS]
-> - Every modern model still rests on the 1943 weighted sum and threshold, made learnable in 1958 and trainable in deep stacks by backpropagation in 1986.
-> - Progress came as a chain of fixes, and the limit was often data or compute, not ideas.
-> - Deep learning won images in 2012 because GPUs, ImageNet and a few training tricks arrived together.
-> - The Transformer replaced step-by-step recurrence with attention, which runs in parallel and made scale affordable.
-> - Pre-training gave models knowledge, scaling laws made gains predictable, and human feedback made the models helpful.
-> - Reasoning models scale by thinking longer; agents use tools to finish tasks. Anthropic's Claude line, up to Claude Opus 5.5, follows this path.
+> - In 1943 McCulloch and Pitts described a brain cell as a switch with a threshold. Nets of such cells can compute logic, but a person had to set every connection.
+> - In 1950 Turing proposed to teach a simple "child machine" instead of writing an adult mind.
+> - In 1955 the Dartmouth proposal used the name "artificial intelligence", and most researchers chose to write rules by hand.
+> - In 1958 Rosenblatt's perceptron changed its own weights after each mistake.
+> - The rule has a proof behind it, but only for problems that one straight line can solve.
 
-Key papers: [McCulloch and Pitts 1943](https://doi.org/10.1007/BF02478259), [Rumelhart, Hinton and Williams 1986](https://doi.org/10.1038/323533a0), [AlexNet 2012](https://papers.nips.cc/paper/4824-imagenet-classification-with-deep-convolutional-neural-networks), [Attention Is All You Need 2017](https://arxiv.org/abs/1706.03762), [Scaling laws 2020](https://arxiv.org/abs/2001.08361), [InstructGPT 2022](https://arxiv.org/abs/2203.02155).
+## Check yourself
 
-Next: [Part 2, Classical Machine Learning](classical-machine-learning.md), the other branch of the family tree, from least squares to XGBoost.
+<details><summary>What could a perceptron of 1958 do that a neuron of 1943 could not?</summary>
+
+It could find its own weights from examples. The neuron of 1943 had to be set by a person.
+</details>
+
+<details><summary>A perceptron has weights 1 and 1 and bias −0.5. What does it compute?</summary>
+
+For (0, 0) the total is −0.5, so the output is 0. For (1, 0) and (0, 1) it is 0.5, and for (1, 1) it is 1.5, so the output is 1. That is OR.
+</details>
+
+<details><summary>The weights are 0, 0 and the bias is 0. The input is (1, 0) and the correct answer is 1. What does the rule do, with learning rate 1?</summary>
+
+The total is 0, so the output is 0 and the error is +1. The first weight becomes 1 and the bias becomes 1. The second weight stays 0, because its input was off.
+</details>
+
+<details><summary>Why did Turing prefer a child machine to an adult machine?</summary>
+
+He hoped that a child's mind has little built-in structure, so that it is easy to program. Education then does the rest of the work.
+</details>
+
+Next, the "if" comes due: [A Limit, a Chatbot and Two Winters](history-a-limit-and-two-winters.md).
+

@@ -1,0 +1,8 @@
+random play catches 30.3% of the balls
+
+caught, % of 300 test balls (average of 5 seeds, worst seed in brackets)
+game steps                 4,000        8,000       16,000       24,000
+neither                  35.9 ( 34)   45.8 ( 33)   84.3 ( 77)   93.7 ( 84)
+frozen target only       34.5 ( 30)   47.2 ( 41)   80.2 ( 74)   92.2 ( 75)
+replay only              40.4 ( 36)   56.5 ( 43)   91.1 ( 74)   99.2 ( 98)
+replay + frozen target   36.7 ( 32)   58.0 ( 43)   94.4 ( 84)   99.5 ( 99)

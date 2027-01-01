@@ -1,0 +1,21 @@
+== The same rule on two tables, all weights start at 0
+OR:
+  round 1: 1 mistakes   w1 =  0  w2 =  1  b =  1
+  round 2: 2 mistakes   w1 =  1  w2 =  1  b =  1
+  round 3: 1 mistakes   w1 =  1  w2 =  1  b =  0
+  round 4: 0 mistakes   w1 =  1  w2 =  1  b =  0
+  stopped after round 4 with 0 mistakes
+XOR:
+  round 1: 2 mistakes   w1 = -1  w2 =  0  b =  0
+  round 2: 3 mistakes   w1 = -1  w2 =  0  b =  1
+  round 3: 4 mistakes   w1 = -1  w2 =  0  b =  1
+  round 4: 4 mistakes   w1 = -1  w2 =  0  b =  1
+  round 5: 4 mistakes   w1 = -1  w2 =  0  b =  1
+  round 6: 4 mistakes   w1 = -1  w2 =  0  b =  1
+  stopped after round 1000 with 4 mistakes
+
+== How many yes/no tables can one neuron compute?
+1 inputs:     4 of      4 tables = 100.0%
+2 inputs:    14 of     16 tables = 87.5%
+3 inputs:   104 of    256 tables = 40.6%
+4 inputs: 1,882 of 65,536 tables = 2.9%

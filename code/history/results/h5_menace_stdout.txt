@@ -1,0 +1,22 @@
+positions that need a box: 304   (1st move 1, 2nd 12, 3rd 108, 4th 183)
+
+== 200 machines, each plays 300 games against a random player
+games        won   drawn    lost
+  1 to  10   63.2%   11.6%   25.1%
+ 11 to  50   64.0%   12.4%   23.6%
+ 51 to 100   66.9%   11.8%   21.3%
+101 to 200   69.9%   11.7%   18.4%
+201 to 300   72.8%   10.7%   16.5%
+machines with no beads left in the first box: 0 of 200
+
+== 200 machines, each plays 300 games against a perfect player
+games        won   drawn    lost
+  1 to  10    0.0%   27.9%   72.1%
+ 11 to  50    0.0%   30.8%   69.2%
+ 51 to 100    0.0%   39.7%   60.3%
+101 to 200    0.0%   43.0%   57.0%
+201 to 300    0.0%   43.7%   56.3%
+machines with no beads left in the first box: 110 of 200
+
+first box of machine 1 after 300 games against the random player (4 beads for each move at the start):
+   corner 6, edge 297, centre 279

@@ -1,0 +1,24 @@
+Galton's table of 1886: 928 children, heights in inches
+mean of the parents 68.31, mean of the children 68.09
+sum of (x - mean)(y - mean) = 1913.9
+sum of (x - mean)^2         = 2961.4
+slope w = 1913.9 / 2961.4 = 0.646      Galton drew 2/3 = 0.667
+constant b = 68.088 - 0.6463 * 68.308 = 23.94
+
+parents   children in the table   their real average   the line says
+   64.0                      14                65.31           65.30
+   64.5                      23                65.40           65.63
+   65.5                      66                66.71           66.27
+   66.5                      78                67.06           66.92
+   67.5                     211                67.59           67.57
+   68.5                     219                68.02           68.21
+   69.5                     183                68.71           68.86
+   70.5                      68                69.60           69.51
+   71.5                      43                70.08           70.15
+   72.5                      19                71.88           70.80
+   73.0                       4                72.95           71.12
+
+the other way round, from child to parents: slope 0.326
+so tall children also have parents who are less extreme: the pull works in both directions
+slope 0.596 in place of 0.646: squared error 4648 instead of 4640
+slope 0.696 in place of 0.646: squared error 4648 instead of 4640

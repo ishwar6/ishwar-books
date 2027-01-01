@@ -1,0 +1,14 @@
+120 points in a plane: 40 in the middle, 80 in a ring around them
+
+== plain dot product a.b
+right: 80 of 120, support vectors: 88, called +1: 0   (largest rule still broken: 2.0e-07)
+
+== kernel (a.b)^2
+right: 120 of 120, support vectors: 4, called +1: 40   (largest rule still broken: 3.3e-07)
+the border in the lifted space: -1.23 x1^2 -0.02 sqrt(2) x1 x2 -1.25 x2^2 +2.23 = 0
+margins: the support vectors 1.000 to 1.000, the nearest other point 1.044
+
+== why it works: two points, a = (1, 2) and b = (3, 1)
+kernel in the plane:          (1*3 + 2*1)^2 = 25
+lifted to three numbers:      a -> [1.    2.828 4.   ], b -> [9.    4.243 1.   ]
+dot product of the lifted:    25

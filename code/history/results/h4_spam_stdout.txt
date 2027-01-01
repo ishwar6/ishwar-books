@@ -1,0 +1,25 @@
+4601 e-mails, 1813 are spam (39.4%). Learn on 3681, test on 920.
+always say "not spam": 59.3% right on the test
+
+== 1. Logistic regression: weighted sum, then the sigmoid
+test: 94.3% right
+strongest signs of spam:     ! +0.8, remove +0.7, CAPITALS total +0.7, $ +0.6, our +0.6
+strongest signs of no spam:  george -2.4, hp -1.5, cs -1.0, 85 -0.7, meeting -0.7
+
+== 2. Nearest neighbours: copy the answer of the most similar e-mails
+k =   1: 93.0% right
+k =   5: 93.2% right
+k =  25: 91.1% right
+k = 101: 88.7% right
+k = 501: 86.2% right
+chosen without the test e-mails (five turns inside the other 3,681): k = 5   1: 93.5%, 5: 93.8%, 25: 92.6%, 101: 91.3%, 501: 87.0%
+97 test e-mails have an identical twin among the learning e-mails. Without them: k = 5 92.5%, logistic 93.9%
+distances computed for the 920 test e-mails: 3,386,520
+
+== 3. Naive Bayes: is the word there or not? multiply the evidence
+"free" is in 55% of the spam and 9% of the rest
+"remove" is in 42% of the spam and 2% of the rest
+"meeting" is in 1% of the spam and 11% of the rest
+"george" is in 1% of the spam and 28% of the rest
+test: 86.1% right
+it is more than 99% sure of 78% of the e-mails, and wrong on 7.4% of those

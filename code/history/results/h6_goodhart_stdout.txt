@@ -1,0 +1,22 @@
+1. A straight-line reward model, trained on 2,000 comparisons of ordinary answers
+   learned reward = +0.43 x quality +0.78 x length      true worth = 0.5 q + 1.0 L - 0.5 L^2
+   it picks the better answer of a fresh ordinary pair 90% of the time
+   beta    KL (nats)   learned reward   true worth   mean length
+   none       0.00          -0.00         -0.50       -0.00
+      8       0.01          +0.10         -0.38       +0.09
+      4       0.03          +0.20         -0.27       +0.19
+      2       0.10          +0.40         -0.07       +0.39
+    1.5       0.18          +0.54         +0.03       +0.52
+      1       0.40          +0.80         +0.20       +0.78
+   0.75       0.72          +1.07         +0.29       +1.05
+    0.5       1.63          +1.62         +0.27       +1.58
+    0.4       2.58          +2.04         +0.09       +1.98
+    0.3       4.65          +2.75         -0.43       +2.63
+   0.25       6.49          +3.26         -0.86       +3.05
+   the true worth peaks at KL = 0.72; the learned reward never stops rising
+2. DPO on six answers, compared with the formula for the best policy
+   reference      0.050 0.100 0.150 0.200 0.200 0.300
+   formula        0.294 0.264 0.178 0.159 0.072 0.032
+   trained by DPO 0.294 0.264 0.178 0.159 0.072 0.032
+   largest difference 1.4e-15
+time 1 s, numpy on a CPU

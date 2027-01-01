@@ -1,0 +1,10 @@
+one step alone is right in 85.0% of 4,000 cases
+
+ steps   chains still right   p to the power k   with a check
+     1          186 ( 93%)               85%      190 ( 95%)
+     2          160 ( 80%)               72%      173 ( 86%)
+     5          104 ( 52%)               44%      120 ( 60%)
+    10           41 ( 20%)               20%       58 ( 29%)
+    15           14 (  7%)                9%       29 ( 14%)
+    20            4 (  2%)                4%        9 (  4%)
+the check cost 1638 extra tries for 4,000 steps

@@ -30,8 +30,15 @@ import { SCENES as V6 } from './deepseek/v32_6'
 import { SCENES as V5 } from './deepseek/v32_5'
 import { SCENES as V4 } from './deepseek/v32_4'
 import { SCENES as V3 } from './deepseek/v32_3'
+import { SCENES as H1 } from './history/h1'
+import { SCENES as H2 } from './history/h2'
+import { SCENES as H3 } from './history/h3'
+import { SCENES as H4 } from './history/h4'
+import { SCENES as H5 } from './history/h5'
+import { SCENES as H6 } from './history/h6'
+import { SCENES as H7 } from './history/h7'
 
-const SCENES: Record<string, () => ReactNode> = { ...P1, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8, ...P9, ...P10, ...P11, ...RB, ...R1, ...R2, ...R3, ...R4, ...R5, ...R6, ...R7, ...R8, ...V3, ...V4, ...V5, ...V6, ...V7, ...V8, ...V9, ...V10, ...V11, ...Vb }
+const SCENES: Record<string, () => ReactNode> = { ...H1, ...H2, ...H3, ...H4, ...H5, ...H6, ...H7, ...P1, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8, ...P9, ...P10, ...P11, ...RB, ...R1, ...R2, ...R3, ...R4, ...R5, ...R6, ...R7, ...R8, ...V3, ...V4, ...V5, ...V6, ...V7, ...V8, ...V9, ...V10, ...V11, ...Vb }
 
 /** Puts each scene of the DeepSeek series and of the R1 paper pages into its placeholder in the article. */
 export default function DeepseekScenes({ boxes }: { boxes: HTMLElement[] }) {

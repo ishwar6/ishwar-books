@@ -1,0 +1,35 @@
+{
+ "talk": [
+  [
+   "I am unhappy.",
+   1,
+   "HOW LONG HAVE YOU BEEN UNHAPPY?"
+  ],
+  [
+   "My computer never listens to me.",
+   4,
+   "CAN YOU THINK OF A SPECIFIC EXAMPLE?"
+  ],
+  [
+   "I need some help with my work.",
+   3,
+   "WHY DO YOU NEED SOME HELP WITH YOUR WORK?"
+  ],
+  [
+   "It is about my mother.",
+   2,
+   "TELL ME MORE ABOUT YOUR FAMILY."
+  ],
+  [
+   "The sky is green.",
+   5,
+   "PLEASE GO ON."
+  ],
+  [
+   "I am a teapot made of Tuesday.",
+   1,
+   "HOW LONG HAVE YOU BEEN A TEAPOT MADE OF TUESDAY?"
+  ]
+ ],
+ "rules": 5
+}

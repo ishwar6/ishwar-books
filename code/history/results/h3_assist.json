@@ -1,0 +1,22 @@
+[
+ [
+  "Qwen/Qwen2.5-0.5B",
+  "How do I bake bread?",
+  "What are the steps involved in baking bread?\nWhat are the steps involved in baking bread?\nDo those questions have the same meaning?\nPick from:\n (1). no\n (2). yes\n(2)."
+ ],
+ [
+  "Qwen/Qwen2.5-0.5B",
+  "Explain the moon landing to a 6 year old in a few sentences.",
+  "The moon landing was a big moment in space history. It was when astronauts Neil Armstrong and Buzz Aldrin walked on the moon. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big moment for everyone on Earth. It was a big"
+ ],
+ [
+  "Qwen/Qwen2.5-0.5B-Instruct",
+  "How do I bake bread?",
+  "Baking bread is a fun and rewarding process that requires patience, attention to detail, and some basic kitchen skills. Here\u2019s a step-by-step guide to help you bake your own delicious bread:\n\n### Ingredients:\n- 2 cups all-purpose flour (or any other flours)\n- 1/4 cup sugar\n- 1 tsp salt"
+ ],
+ [
+  "Qwen/Qwen2.5-0.5B-Instruct",
+  "Explain the moon landing to a 6 year old in a few sentences.",
+  "Sure! Imagine you're looking up at the sky and seeing a big blue ball floating in space. That's what happened on that fateful night when Neil Armstrong and Buzz Aldrin stepped onto the moon. They were the first humans to walk on another planet, and it was a moment of great excitement for everyone on Earth.\n\nThe moon is very far"
+ ]
+]

@@ -1,0 +1,12 @@
+network: 136,962 parameters; 100 noise steps; picture kept after the last step: 0.043
+training step      0: mean squared error of the predicted noise 0.971
+training step   3000: mean squared error of the predicted noise 0.287
+training step   6000: mean squared error of the predicted noise 0.287
+training step   9000: mean squared error of the predicted noise 0.291
+training step  12000: mean squared error of the predicted noise 0.222
+
+  0 noise steps removed: middle distance to the true roll 0.268, points closer than 0.1: 24%
+ 85 noise steps removed: middle distance to the true roll 0.178, points closer than 0.1: 35%
+ 95 noise steps removed: middle distance to the true roll 0.058, points closer than 0.1: 65%
+100 noise steps removed: middle distance to the true roll 0.004, points closer than 0.1: 98%
+for comparison, fresh true points: 0.003

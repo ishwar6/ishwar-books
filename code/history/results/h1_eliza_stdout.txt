@@ -1,0 +1,12 @@
+you   > I am unhappy.
+eliza > HOW LONG HAVE YOU BEEN UNHAPPY?      [rule 1]
+you   > My computer never listens to me.
+eliza > CAN YOU THINK OF A SPECIFIC EXAMPLE?      [rule 4]
+you   > I need some help with my work.
+eliza > WHY DO YOU NEED SOME HELP WITH YOUR WORK?      [rule 3]
+you   > It is about my mother.
+eliza > TELL ME MORE ABOUT YOUR FAMILY.      [rule 2]
+you   > The sky is green.
+eliza > PLEASE GO ON.      [rule 5]
+you   > I am a teapot made of Tuesday.
+eliza > HOW LONG HAVE YOU BEEN A TEAPOT MADE OF TUESDAY?      [rule 1]

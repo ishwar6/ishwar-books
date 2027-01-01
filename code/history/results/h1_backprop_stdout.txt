@@ -1,0 +1,13 @@
+== Two weights
+forward : h = 2, y = 6, loss = 1
+backward: dL/dw1 = 6, dL/dw2 = 4
+new weights 1.70 and 2.80: y = 4.76, loss = 0.0576
+
+== XOR with two hidden neurons (9 weights and biases)
+backpropagation against a nudge of each weight: largest gap 4e-12
+first run that works (seed 0): loss 0.2633 -> 0.0020 -> 0.0007 -> 0.0001 after 0, 500, 1,000, 5,000 steps
+  input [0, 0]  hidden 0.03 0.03  output 0.011
+  input [0, 1]  hidden 0.94 0.00  output 0.990
+  input [1, 0]  hidden 0.00 0.94  output 0.990
+  input [1, 1]  hidden 0.03 0.03  output 0.010
+78 of 100 random starts learn XOR within 5,000 steps

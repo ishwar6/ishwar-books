@@ -253,6 +253,9 @@
 .subject .opt-scene { display: block; min-height: 0; }
 .subject .opt-stage { height: 280px; }
 .subject .scene-btn { top: 2px; bottom: auto; }
+.subject-sketch { height: 320px; padding: 18px 22px 8px; }
+.subject .subject-sketch .fig.sketch { margin: 0; width: 100%; max-width: none; height: 100%; padding: 0; border: 0; background: none; overflow: hidden; }
+.subject .subject-sketch .fig.sketch svg { display: block; width: 100%; min-width: 0; max-width: none; height: 100%; }
 .subject-text { padding: 4px 22px 16px; }
 .subject-name { display: block; }
 .subject-name h3 { margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; color: var(--text-strong); }

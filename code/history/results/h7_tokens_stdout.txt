@@ -1,0 +1,25 @@
+-- the toy of 2016: low x5, lower x2, newest x6, widest x3
+merge  1: e + s  (seen 9 times)
+merge  2: es + t  (seen 9 times)
+merge  3: est + </w>  (seen 9 times)
+merge  4: l + o  (seen 7 times)
+merge  5: lo + w  (seen 7 times)
+merge  6: n + e  (seen 6 times)
+merge  7: ne + w  (seen 6 times)
+merge  8: new + est</w>  (seen 6 times)
+merge  9: low + </w>  (seen 5 times)
+merge 10: w + i  (seen 3 times)
+a new word, "lowest" -> low | est</w>
+-- 1,000 merges on 2 million characters of Wikipedia
+309,029 words, 1,510,688 letters -> 611,038 tokens: 2.47 letters in each token
+first merges: e</w>, s</w>, th, d</w>, n</w>, er, t</w>, the</w>
+last merges:  will</w>, ject</w>, pur, inst, so
+machine -> ma | ch | ine</w>
+unhappiness -> un | ha | pp | in | ess</w>
+-- one sentence, four languages: number of tokens
+              GPT-2 (50,257)   Qwen3 (151,669)
+English            8                8
+German            13               11
+Hindi             48               28
+Tamil             85               38
+(23 seconds)

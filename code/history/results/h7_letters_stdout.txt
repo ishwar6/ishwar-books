@@ -1,0 +1,13 @@
+counted 10,947,803 letters and spaces of Wikipedia text; tested on 60,000 others
+letters seen before   bits for each letter   like a fair choice between
+   no counts at all          4.75                 27.0 signs
+          0                  4.12                 17.4 signs
+          1                  3.43                 10.8 signs
+          2                  2.88                  7.4 signs
+          3                  2.37                  5.2 signs
+          4                  2.04                  4.1 signs
+          5                  1.92                  3.8 signs
+          6                  1.89                  3.7 signs
+GPT-2, up to 1,023 tokens    1.17                  2.2 signs
+Shannon, 1951: a person who knew 100 letters: between 0.6 and 1.3 bits
+(21 seconds)

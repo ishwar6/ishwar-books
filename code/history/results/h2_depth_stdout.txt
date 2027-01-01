@@ -1,0 +1,7 @@
+CIFAR-10, 20,000 training photos, 10 passes, 1 seed. Error on the training photos in the last pass:
+
+network         20 layers    56 layers
+plain            14.9 %       54.6 %
+residual          5.0 %        1.7 %
+
+y = F(x) + x: the slope of y at x is the slope of F plus 1.

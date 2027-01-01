@@ -1,0 +1,54 @@
+{
+ "openai-community/openai-gpt": [
+  [
+   "The capital of France is",
+   "Paris",
+   0.0007420075125992298,
+   "a 10%, the 8%, in 4%, not 3%"
+  ],
+  [
+   "The cat sat on the",
+   "mat",
+   0.0012663236120715737,
+   "floor 11%, bed 7%, couch 6%, table 5%"
+  ],
+  [
+   "Two plus two equals",
+   "four",
+   0.0920090302824974,
+   "two 16%, three 12%, four 9%, one 9%"
+  ],
+  [
+   "She dropped the glass and it",
+   "broke",
+   0.026921607553958893,
+   "shattered 74%, smashed 3%, broke 3%, hit 2%"
+  ]
+ ],
+ "openai-community/gpt2": [
+  [
+   "The capital of France is",
+   "Paris",
+   0.03224354609847069,
+   "the 8%, now 5%, a 5%, France 3%"
+  ],
+  [
+   "The cat sat on the",
+   "mat",
+   0.004043784458190203,
+   "floor 8%, bed 7%, couch 5%, ground 5%"
+  ],
+  [
+   "Two plus two equals",
+   "four",
+   0.05422644689679146,
+   "one 33%, two 11%, three 7%, four 5%"
+  ],
+  [
+   "She dropped the glass and it",
+   "broke",
+   0.017051231116056442,
+   "was 11%, hit 8%, fell 5%, shattered 3%"
+  ]
+ ]
+}

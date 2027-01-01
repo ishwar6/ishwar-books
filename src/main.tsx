@@ -13,6 +13,7 @@ import Writings from './pages/Writings'
 import Attention from './pages/Attention'
 import Inference from './pages/Inference'
 import Deepseek from './pages/Deepseek'
+import History from './pages/History'
 import Post from './pages/Post'
 import Competitions from './pages/Competitions'
 import Competition from './pages/Competition'
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="inference" element={<Inference />} />
           <Route path="attention" element={<Attention />} />
           <Route path="deepseek" element={<Deepseek />} />
+          <Route path="history" element={<History />} />
           <Route path="writings" element={<Writings />} />
           <Route path="writings/:slug" element={<Post />} />
           <Route path="competitions" element={<Competitions />} />

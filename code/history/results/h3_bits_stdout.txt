@@ -1,0 +1,8 @@
+Qwen/Qwen2.5-0.5B, 20 pieces of 512 tokens
+ bits    memory    loss  right next token
+   16   0.99 GB   2.936             44.3%
+    8   0.52 GB   2.935             44.4%
+    4   0.28 GB   3.148             41.4%
+    3   0.22 GB   4.110             29.6%
+    2   0.15 GB  13.320              0.5%
+memory is calculated: bits for each weight, plus two 16-bit numbers for each block of 64

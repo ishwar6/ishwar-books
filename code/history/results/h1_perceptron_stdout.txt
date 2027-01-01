@@ -1,0 +1,17 @@
+== 1. AND, all weights start at 0, learning rate 1
+round 1: 1 mistakes   w1 =  1  w2 =  1  b =  1
+round 2: 3 mistakes   w1 =  2  w2 =  1  b =  0
+round 3: 3 mistakes   w1 =  2  w2 =  1  b = -1
+round 4: 2 mistakes   w1 =  2  w2 =  2  b = -1
+round 5: 1 mistakes   w1 =  2  w2 =  1  b = -2
+round 6: 0 mistakes   w1 =  2  w2 =  1  b = -2
+check: (0, 0) -> 0  (0, 1) -> 0  (1, 0) -> 0  (1, 1) -> 1
+
+== 2. Cards of 20 x 20 dots with one 4 x 4 mark, left half or right half
+after   0 cards: 48.0% of 1,000 new cards right
+after   5 cards: 63.1% of 1,000 new cards right
+after  10 cards: 73.2% of 1,000 new cards right
+after  25 cards: 87.2% of 1,000 new cards right
+after  50 cards: 93.7% of 1,000 new cards right
+after 100 cards: 97.7% of 1,000 new cards right
+(mean of 200 perceptrons, each with its own random cards)

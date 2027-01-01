@@ -1,0 +1,189 @@
+{
+ "tokens": 16040129,
+ "vocab": 20000,
+ "seconds": 69,
+ "near": {
+  "france": [
+   [
+    "italy",
+    0.74
+   ],
+   [
+    "spain",
+    0.73
+   ],
+   [
+    "portugal",
+    0.71
+   ],
+   [
+    "belgium",
+    0.7
+   ],
+   [
+    "netherlands",
+    0.7
+   ]
+  ],
+  "violin": [
+   [
+    "piano",
+    0.79
+   ],
+   [
+    "saxophone",
+    0.79
+   ],
+   [
+    "cello",
+    0.78
+   ],
+   [
+    "soprano",
+    0.76
+   ],
+   [
+    "viola",
+    0.75
+   ]
+  ],
+  "bank": [
+   [
+    "ubs",
+    0.7
+   ],
+   [
+    "banking",
+    0.64
+   ],
+   [
+    "suisse",
+    0.63
+   ],
+   [
+    "corporation",
+    0.6
+   ],
+   [
+    "mortgage",
+    0.59
+   ]
+  ]
+ },
+ "sums": {
+  "king-man+woman": {
+   "all": [
+    [
+     "king",
+     0.76
+    ],
+    [
+     "consort",
+     0.63
+    ],
+    [
+     "isabella",
+     0.6
+    ],
+    [
+     "queen",
+     0.59
+    ]
+   ],
+   "without": [
+    [
+     "consort",
+     0.63
+    ],
+    [
+     "isabella",
+     0.6
+    ],
+    [
+     "queen",
+     0.59
+    ],
+    [
+     "empress",
+     0.57
+    ]
+   ]
+  },
+  "paris-france+italy": {
+   "all": [
+    [
+     "paris",
+     0.78
+    ],
+    [
+     "italy",
+     0.71
+    ],
+    [
+     "vienna",
+     0.68
+    ],
+    [
+     "prague",
+     0.66
+    ]
+   ],
+   "without": [
+    [
+     "vienna",
+     0.68
+    ],
+    [
+     "prague",
+     0.66
+    ],
+    [
+     "milan",
+     0.65
+    ],
+    [
+     "venice",
+     0.61
+    ]
+   ]
+  },
+  "walking-walked+played": {
+   "all": [
+    [
+     "played",
+     0.71
+    ],
+    [
+     "playing",
+     0.66
+    ],
+    [
+     "plays",
+     0.6
+    ],
+    [
+     "play",
+     0.58
+    ]
+   ],
+   "without": [
+    [
+     "playing",
+     0.66
+    ],
+    [
+     "plays",
+     0.6
+    ],
+    [
+     "play",
+     0.58
+    ],
+    [
+     "performs",
+     0.52
+    ]
+   ]
+  }
+ }
+}

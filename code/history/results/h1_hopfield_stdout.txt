@@ -1,0 +1,21 @@
+== Three letters stored in one set of weights. Then H with 25 of 100 dots flipped
+   damaged        after settling
+   ##.#.###..     ##......##
+   .#..#....#     ##......##
+   ##.#....##     ##......##
+   ##....#.#.     ##......##
+   .#.###.###     ##########
+   ####.#..##     ##########
+   .###....##     ##......##
+   .#......##     ##......##
+   .#......#.     ##......##
+   #.......##     ##......##
+dots wrong: 25 -> 0   energy: -12.8 -> -48.7 in 25 flips, never up: True
+
+== How many random patterns fit? 100 neurons, start at a stored pattern, 100 networks each
+ 5 patterns: 100% come back perfect, 100% with fewer than 5 wrong dots,  0.0 wrong on average
+10 patterns:  96% come back perfect,  99% with fewer than 5 wrong dots,  0.1 wrong on average
+15 patterns:  68% come back perfect,  88% with fewer than 5 wrong dots,  2.5 wrong on average
+20 patterns:  40% come back perfect,  67% with fewer than 5 wrong dots,  6.2 wrong on average
+25 patterns:  19% come back perfect,  36% with fewer than 5 wrong dots, 13.1 wrong on average
+30 patterns:   1% come back perfect,  10% with fewer than 5 wrong dots, 21.4 wrong on average

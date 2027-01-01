@@ -1,0 +1,17 @@
+16,040,129 words of Wikipedia, 20,000 different words, 128 numbers for each, 144 million pairs
+
+closest words
+  france   italy 0.74  spain 0.73  portugal 0.71  belgium 0.7  netherlands 0.7
+  violin   piano 0.79  saxophone 0.79  cello 0.78  soprano 0.76  viola 0.75
+  bank     ubs 0.7  banking 0.64  suisse 0.63  corporation 0.6  mortgage 0.59
+
+arithmetic: the closest words to the result
+  king - man + woman
+     all words allowed:        king 0.76  consort 0.63  isabella 0.6  queen 0.59
+     question words removed:   consort 0.63  isabella 0.6  queen 0.59  empress 0.57
+  paris - france + italy
+     all words allowed:        paris 0.78  italy 0.71  vienna 0.68  prague 0.66
+     question words removed:   vienna 0.68  prague 0.66  milan 0.65  venice 0.61
+  walking - walked + played
+     all words allowed:        played 0.71  playing 0.66  plays 0.6  play 0.58
+     question words removed:   playing 0.66  plays 0.6  play 0.58  performs 0.52

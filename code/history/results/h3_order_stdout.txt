@@ -1,0 +1,15 @@
+-- the example of the page
+match scores 4 and 0, d_k = 4  ->  weights [0.88, 0.12]  output 8.8
+
+-- does attention know the order of the words?
+vector of "bit" in "dog bit man" and "man bit dog", without positions: largest difference 0.000
+vector of "bit" in "dog bit man" and "man bit dog", with positions: largest difference 0.085
+
+-- one layer, 16 texts, 256 numbers per word, forward and backward
+ words in the text   LSTM, loop  LSTM, built in   attention  built in / att.
+                32       9.1 ms          2.4 ms      1.1 ms               2x
+                64      17.9 ms          3.9 ms      0.9 ms               4x
+               128      33.7 ms          6.9 ms      1.8 ms               4x
+               256      71.9 ms         13.3 ms      3.7 ms               4x
+               512     137.1 ms         25.4 ms      7.9 ms               3x
+(median of 7 runs, arm64 Mac, PyTorch 2.14.1, device mps; loop = our own loop over the words)

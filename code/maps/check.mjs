@@ -14,7 +14,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content'), { recursive: true }).
   routes.set(route, { body: content, index: last === 'index.md', draft: data.draft || data.hidden, file: f })
 }
 const { pages, series } = loadMaps(only), bad = [], look = [], mine = (m) => !only || m.file === `${only}.json`
-const SECTIONS = ['inference', 'deepseek']
+const SECTIONS = ['inference', 'deepseek', 'history']
 const numbers = (t) => (t.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, ''))
 let n = 0
 for (const [route, map] of Object.entries(pages).filter(([, m]) => mine(m))) {

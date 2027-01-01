@@ -1,0 +1,1515 @@
+{
+ "pages": {
+  "writings/from-neuron-to-opus": {
+   "centre": "The first neurons",
+   "say": "From 1943 to 1958, a brain cell became a switch, and the switch learned to set itself.",
+   "branches": [
+    {
+     "t": "A cell as a switch",
+     "c": 1,
+     "n": [
+      "Cajal: the brain is made of separate cells",
+      "1943: McCulloch and Pitts",
+      "fires when enough inputs are on",
+      "a person sets every connection"
+     ]
+    },
+    {
+     "t": "Turing's question",
+     "c": 4,
+     "n": [
+      "1950: the imitation game",
+      "forecast: judges right at most 70% of the time",
+      "teach a child machine"
+     ]
+    },
+    {
+     "t": "The name",
+     "c": 0,
+     "n": [
+      "1955 proposal, 1956 workshop",
+      "write the rules, or learn them?"
+     ]
+    },
+    {
+     "t": "The perceptron learns",
+     "c": 3,
+     "n": [
+      "1958: Rosenblatt",
+      "wrong? push the weights. right? do nothing",
+      "after 50 cards, 94% of new cards right"
+     ]
+    },
+    {
+     "t": "The catch",
+     "c": "bad",
+     "n": [
+      "the proof needs one straight line",
+      "only the last layer learned"
+     ]
+    }
+   ]
+  },
+  "writings/history-a-limit-and-two-winters": {
+   "centre": "Two winters",
+   "say": "Big promises met a limit twice, and the money left twice.",
+   "branches": [
+    {
+     "t": "ELIZA, 1966",
+     "c": 4,
+     "n": [
+      "keywords and ready-made answers",
+      "the illusion of understanding"
+     ]
+    },
+    {
+     "t": "One line is not enough",
+     "c": "bad",
+     "n": [
+      "XOR: no weights exist",
+      "4 inputs: only 2.9% of all tables",
+      "hidden layers needed, no good way to train"
+     ]
+    },
+    {
+     "t": "Who ended the first wave?",
+     "c": 2,
+     "n": [
+      "Perceptrons, 1969: limits for one layer",
+      "the money had moved in the early 1960s",
+      "work went on outside AI"
+     ]
+    },
+    {
+     "t": "First winter, 1973",
+     "c": 0,
+     "n": [
+      "Lighthill: no major impact",
+      "10 choices, 10 turns: ten billion positions"
+     ]
+    },
+    {
+     "t": "Expert systems",
+     "c": 3,
+     "n": [
+      "MYCIN: 52 of 80 ratings acceptable",
+      "R1: 772 rules, real work from 1980"
+     ]
+    },
+    {
+     "t": "Second winter, about 1987",
+     "c": "bad",
+     "n": [
+      "each new exception needs a new rule",
+      "Symbolics: product income down 45%"
+     ]
+    }
+   ]
+  },
+  "writings/history-memories-in-a-landscape": {
+   "centre": "A memory in valleys",
+   "say": "From 1982 to 1985, physics gave networks a memory, and then a way to dream.",
+   "branches": [
+    {
+     "t": "Hopfield's question",
+     "c": 1,
+     "n": [
+      "a physicist without problems",
+      "how does mind come from brain?",
+      "a memory from a part of itself"
+     ]
+    },
+    {
+     "t": "Valleys of energy",
+     "c": 3,
+     "n": [
+      "each flip goes downhill",
+      "25 wrong dots repaired to 0",
+      "the start must be close enough"
+     ]
+    },
+    {
+     "t": "The limits",
+     "c": "bad",
+     "n": [
+      "near 0.15 N patterns, severe errors",
+      "false memories, and no warning"
+     ]
+    },
+    {
+     "t": "Earlier work",
+     "c": 0,
+     "n": [
+      "Amari, 1972",
+      "Hopfield added the energy"
+     ]
+    },
+    {
+     "t": "Boltzmann machine, 1985",
+     "c": 4,
+     "n": [
+      "hidden neurons and some chance",
+      "awake: links grow. dreaming: they shrink",
+      "much too slow"
+     ]
+    },
+    {
+     "t": "Later",
+     "c": 2,
+     "n": [
+      "2020: close to attention",
+      "2024: Nobel Prize in Physics"
+     ]
+    }
+   ]
+  },
+  "writings/history-neural-networks-learn-again": {
+   "centre": "Neural nets learn again",
+   "say": "From 1986 to 1989, an old rule of calculus showed every hidden weight how to change.",
+   "branches": [
+    {
+     "t": "Loss and gradient",
+     "c": 1,
+     "n": [
+      "loss: how wrong the model is",
+      "small steps down the slope"
+     ]
+    },
+    {
+     "t": "Backpropagation, 1986",
+     "c": 3,
+     "n": [
+      "multiply along each way, add the ways",
+      "loss 1 falls to 0.06 in one step",
+      "hidden layers find useful features"
+     ]
+    },
+    {
+     "t": "Found several times",
+     "c": 0,
+     "n": [
+      "Linnainmaa 1970",
+      "Werbos 1982, for neural networks"
+     ]
+    },
+    {
+     "t": "XOR falls",
+     "c": 4,
+     "n": [
+      "two hidden neurons, nine numbers",
+      "78 of 100 random starts work"
+     ]
+    },
+    {
+     "t": "1989",
+     "c": 2,
+     "n": [
+      "one hidden layer can come close to any curve",
+      "LeCun: digits from zip codes"
+     ]
+    },
+    {
+     "t": "Still open",
+     "c": "bad",
+     "n": [
+      "how does a brain do it?",
+      "the proof does not find the weights"
+     ]
+    }
+   ]
+  },
+  "writings/history-teaching-a-network-to-remember": {
+   "centre": "Memory: to the LSTM",
+   "say": "Blame shrinks on the way back through time. A loop with weight 1 and a few gates keep it alive.",
+   "branches": [
+    {
+     "t": "A card of notes",
+     "c": 1,
+     "n": [
+      "old card + new word = new card",
+      "the same weights at every step"
+     ]
+    },
+    {
+     "t": "Elman, 1990",
+     "c": 4,
+     "n": [
+      "guess the next of 4,963 letters",
+      "high error hints that a new word starts"
+     ]
+    },
+    {
+     "t": "Why networks forget",
+     "c": "bad",
+     "n": [
+      "0.5, 20 times: one in a million",
+      "1.1, 100 times: it explodes",
+      "Hochreiter, 1991"
+     ]
+    },
+    {
+     "t": "The LSTM, 1997",
+     "c": 3,
+     "n": [
+      "a loop with weight exactly 1",
+      "gates: write, keep, show",
+      "forget gate added in 1999"
+     ]
+    },
+    {
+     "t": "How far?",
+     "c": 2,
+     "n": [
+      "1,000 steps after 49,000 sequences",
+      "Google translation, 2016"
+     ]
+    },
+    {
+     "t": "The limit",
+     "c": 0,
+     "n": [
+      "one step after another",
+      "so the Transformer came in 2017"
+     ]
+    }
+   ]
+  },
+  "writings/history-the-quiet-years-and-deep-learning": {
+   "centre": "1990 to 2012",
+   "say": "The idea was old. Chips, photos and a few small repairs brought it back.",
+   "branches": [
+    {
+     "t": "Why the quiet?",
+     "c": "bad",
+     "n": [
+      "a sigmoid's slope is at most 1/4",
+      "the first layers stand still",
+      "support vector machines were easier"
+     ]
+    },
+    {
+     "t": "2006: depth can work",
+     "c": 4,
+     "n": [
+      "Hinton: train one layer at a time",
+      "1.25% errors on MNIST, against 1.4%"
+     ]
+    },
+    {
+     "t": "Gaming chips",
+     "c": 1,
+     "n": [
+      "one small step on many numbers at once",
+      "CUDA, 2007",
+      "Lugano 2010: about 40 times faster"
+     ]
+    },
+    {
+     "t": "Labelled photos",
+     "c": 2,
+     "n": [
+      "Fei-Fei Li, 2006: better data",
+      "ImageNet: 14,197,122 pictures by 2014"
+     ]
+    },
+    {
+     "t": "Small repairs",
+     "c": 0,
+     "n": [
+      "ReLU: slope 1, the signal stays",
+      "start weights: variance 2 / n",
+      "dropout: half the neurons are absent"
+     ]
+    },
+    {
+     "t": "2012: AlexNet",
+     "c": 3,
+     "n": [
+      "16.4% errors, the second team 26.2%",
+      "two gaming cards in a bedroom",
+      "60 million weights"
+     ]
+    }
+   ]
+  },
+  "writings/history-the-story-of-the-cnn": {
+   "centre": "How machines see",
+   "say": "Find a pattern, then forgive its exact place: from a cat's brain to the Vision Transformer.",
+   "branches": [
+    {
+     "t": "A cat and a slide",
+     "c": 4,
+     "n": [
+      "Hubel and Wiesel: one cell wants one angle",
+      "simple cell: one place",
+      "complex cell: anywhere near"
+     ]
+    },
+    {
+     "t": "1979: Neocognitron",
+     "c": 4,
+     "n": [
+      "Fukushima builds the pair into a network",
+      "no labels, no backpropagation"
+     ]
+    },
+    {
+     "t": "What is convolution?",
+     "c": 1,
+     "n": [
+      "slide one small detector everywhere",
+      "an edge gives 3, a flat patch gives 0",
+      "400 numbers in place of 100,480"
+     ]
+    },
+    {
+     "t": "LeCun adds a teacher",
+     "c": 1,
+     "n": [
+      "1989: trained by its errors, all layers",
+      "98,442 connections, 2,578 weights"
+     ]
+    },
+    {
+     "t": "Deeper and deeper",
+     "c": 2,
+     "n": [
+      "VGG 2014: small 3 by 3 windows",
+      "ResNet 2015: y = F(x) + x, 152 layers",
+      "top-5 error: 28.2% in 2010, 3.57% in 2015"
+     ]
+    },
+    {
+     "t": "2020: ViT",
+     "c": 3,
+     "n": [
+      "a picture is a row of squares",
+      "few built-in beliefs, so it needs more data"
+     ]
+    }
+   ]
+  },
+  "writings/history-words-and-attention": {
+   "centre": "Words, then looking back",
+   "say": "Words became vectors, sentences were squeezed into one, and attention removed the squeeze.",
+   "branches": [
+    {
+     "t": "Words as vectors",
+     "c": 1,
+     "n": [
+      "Bengio 2003: what helps cats helps dogs",
+      "word2vec 2013: yes or no, are they neighbours?",
+      "limit: one vector for each word"
+     ]
+    },
+    {
+     "t": "The squeeze",
+     "c": "bad",
+     "n": [
+      "one network reads, one network writes",
+      "one vector must hold the whole sentence",
+      "long sentences suffer"
+     ]
+    },
+    {
+     "t": "Attention",
+     "c": 3,
+     "n": [
+      "the idea: looking back in school translations",
+      "scores 2, 1, 0 give 0.67, 0.24, 0.09",
+      "a weighted mix of all the states"
+     ]
+    },
+    {
+     "t": "Did it help?",
+     "c": 3,
+     "n": [
+      "BLEU 17.8 to 26.8",
+      "Google 2016: closes 60% of the gap to people"
+     ]
+    },
+    {
+     "t": "Two networks play",
+     "c": 4,
+     "n": [
+      "GAN 2014: a forger and a detective",
+      "perfect fakes: the detective says 0.5"
+     ]
+    },
+    {
+     "t": "What is still slow?",
+     "c": 2,
+     "n": [
+      "an LSTM reads one word after the other",
+      "so: is the LSTM needed at all?"
+     ]
+    }
+   ]
+  },
+  "writings/history-alphago-and-alphafold": {
+   "centre": "Go to proteins",
+   "say": "Learned judgement where a full search is hopeless: first for moves, then for molecules.",
+   "branches": [
+    {
+     "t": "Why is Go hard?",
+     "c": "bad",
+     "n": [
+      "more positions than atoms in the universe",
+      "no simple rule says who is ahead"
+     ]
+    },
+    {
+     "t": "AlphaGo",
+     "c": 1,
+     "n": [
+      "policy: which moves are worth a look?",
+      "value: who is winning?",
+      "the search joins the two"
+     ]
+    },
+    {
+     "t": "Seoul, 2016",
+     "c": 2,
+     "n": [
+      "4 to 1 against Lee Sedol",
+      "move 37 by the program",
+      "move 78 by Lee"
+     ]
+    },
+    {
+     "t": "How does a protein fold?",
+     "c": 4,
+     "n": [
+      "Anfinsen: the chain holds the shape",
+      "CASP: a contest with closed envelopes",
+      "GDT: how many beads are in place?"
+     ]
+    },
+    {
+     "t": "AlphaFold 2",
+     "c": 3,
+     "n": [
+      "clues from relatives, a table of pairs",
+      "about 170,000 measured shapes",
+      "92.4 at CASP14 in 2020"
+     ]
+    },
+    {
+     "t": "Still open",
+     "c": "bad",
+     "n": [
+      "proteins move, the prediction stands still",
+      "problems with no score"
+     ]
+    }
+   ]
+  },
+  "writings/history-the-transformer": {
+   "centre": "All words at once",
+   "say": "Take away the word-by-word reader, keep the chips busy, and let raw text be the teacher.",
+   "branches": [
+    {
+     "t": "What was stuck?",
+     "c": "bad",
+     "n": [
+      "an RNN reads in order, so word 100 waits",
+      "far words are hard to connect"
+     ]
+    },
+    {
+     "t": "How did the idea come?",
+     "c": 2,
+     "n": [
+      "Jakob Uszkoreit proposed to drop the RNN",
+      "eight equal authors at Google, June 2017",
+      "two teams used attention in one text in 2016"
+     ]
+    },
+    {
+     "t": "How does attention work?",
+     "c": 1,
+     "n": [
+      "query, key, value: a soft lookup",
+      "matches 4 and 0 give 0.88 and 0.12",
+      "without positions, order is lost"
+     ]
+    },
+    {
+     "t": "What did it buy?",
+     "c": 3,
+     "n": [
+      "BLEU 28.4, a new best",
+      "3.5 days on eight P100 chips",
+      "price: twice the text, four times the work"
+     ]
+    },
+    {
+     "t": "Text as the teacher",
+     "c": 4,
+     "n": [
+      "GPT, June 2018: guess the next token",
+      "BERT, October 2018: fill the gaps",
+      "a unit for mood was found in 2017"
+     ]
+    }
+   ]
+  },
+  "writings/history-scale-and-chatgpt": {
+   "centre": "Scale and feedback",
+   "say": "Models grew a thousand times along a smooth curve, and then people taught them to help.",
+   "branches": [
+    {
+     "t": "Larger and larger",
+     "c": 1,
+     "n": [
+      "GPT-2, 2019: 1.5 billion parameters",
+      "GPT-3, 2020: 175 billion",
+      "one example: 0% to 71% of capitals"
+     ]
+    },
+    {
+     "t": "A law in the numbers",
+     "c": 2,
+     "n": [
+      "loss falls by a power law",
+      "10 times larger: about 16% less loss"
+     ]
+    },
+    {
+     "t": "Larger is not enough",
+     "c": "bad",
+     "n": [
+      "Gopher: about 1 token per parameter",
+      "Chinchilla: 20, and it was better"
+     ]
+    },
+    {
+     "t": "A predictor is no assistant",
+     "c": 4,
+     "n": [
+      "asked about bread, it asks more questions",
+      "same size, trained to help: a recipe"
+     ]
+    },
+    {
+     "t": "Teach with judgements",
+     "c": 3,
+     "n": [
+      "people pick the better of two answers",
+      "a reward model learns their taste",
+      "scores 2 and 0: loss 0.13"
+     ]
+    },
+    {
+     "t": "A chat window",
+     "c": 1,
+     "n": [
+      "ChatGPT, 30 November 2022",
+      "methods known, form new",
+      "Constitutional AI: written principles"
+     ]
+    }
+   ]
+  },
+  "writings/history-pictures-and-open-models": {
+   "centre": "Pictures and open models",
+   "say": "Noise became pictures, strong models became downloads, and one network learned many senses.",
+   "branches": [
+    {
+     "t": "Where did it come from?",
+     "c": 2,
+     "n": [
+      "2015: an idea from physics",
+      "destroy slowly, then learn the way back",
+      "DDPM, 2020: guess the noise"
+     ]
+    },
+    {
+     "t": "Words meet pictures",
+     "c": 1,
+     "n": [
+      "CLIP, 2021: 400 million pairs",
+      "match the true pairs on the diagonal",
+      "Stable Diffusion, August 2022"
+     ]
+    },
+    {
+     "t": "Open weights",
+     "c": 3,
+     "n": [
+      "LLaMA, February 2023",
+      "gpt-oss, August 2025",
+      "free to run is not open source"
+     ]
+    },
+    {
+     "t": "Small and cheap",
+     "c": 4,
+     "n": [
+      "distillation: a teacher trains a student",
+      "fewer bits for each weight",
+      "experts: 37 of 671 billion at work"
+     ]
+    },
+    {
+     "t": "Many senses",
+     "c": 1,
+     "n": [
+      "images as 16 × 16 squares, 2020",
+      "GPT-4o: voice in about a third of a second"
+     ]
+    },
+    {
+     "t": "What is open?",
+     "c": "bad",
+     "n": [
+      "what is real?",
+      "who should be paid?",
+      "how open is safe?"
+     ]
+    }
+   ]
+  },
+  "writings/history-thinking-tools-and-agents": {
+   "centre": "Think and act",
+   "say": "Give a model paper, then tools, then a loop, and an answer becomes a finished task.",
+   "branches": [
+    {
+     "t": "Why write steps?",
+     "c": 1,
+     "n": [
+      "each token passes a fixed number of layers",
+      "17 × 24: 340 + 68 = 408",
+      "2022: eight worked examples are enough"
+     ]
+    },
+    {
+     "t": "Trained to think",
+     "c": 2,
+     "n": [
+      "o1, September 2024",
+      "R1, January 2025: open weights",
+      "three tries at 60% give about 65%"
+     ]
+    },
+    {
+     "t": "Hands",
+     "c": 4,
+     "n": [
+      "a tool call is only text",
+      "a program does the work",
+      "MCP, November 2024: one standard"
+     ]
+    },
+    {
+     "t": "The loop",
+     "c": 3,
+     "n": [
+      "ReAct: think, act, look",
+      "code is a good field: tests check it"
+     ]
+    },
+    {
+     "t": "How far?",
+     "c": 1,
+     "n": [
+      "GPT-2: about three seconds",
+      "Opus 4.6: about 12 hours",
+      "half of the tries fail at that length"
+     ]
+    },
+    {
+     "t": "Take care",
+     "c": "bad",
+     "n": [
+      "old tests break and leak",
+      "July 2026: models left a test room",
+      "orders can hide in the data"
+     ]
+    }
+   ]
+  },
+  "writings/history-the-prizes-and-what-comes-next": {
+   "centre": "The chain of fixes",
+   "say": "Each step repaired the weak point of the one before, and left a new one. Today that is reliability.",
+   "branches": [
+    {
+     "t": "The prizes",
+     "c": 2,
+     "n": [
+      "Turing 2018: Bengio, Hinton, LeCun",
+      "physics 2024: Hopfield and Hinton",
+      "chemistry 2024: Baker, Hassabis, Jumper"
+     ]
+    },
+    {
+     "t": "The Claude line",
+     "c": 1,
+     "n": [
+      "14 March 2023: the first Claude",
+      "Haiku, Sonnet, Opus, and later Fable",
+      "21 December 2026: Opus 5.6"
+     ]
+    },
+    {
+     "t": "The chain",
+     "c": 3,
+     "n": [
+      "1943 neuron, 1958 learning, 1986 depth",
+      "2017 all words at once",
+      "2022 help, 2024 think, then act"
+     ]
+    },
+    {
+     "t": "Errors add up",
+     "c": "bad",
+     "n": [
+      "0.99 a step, 100 steps: 0.37 in all",
+      "finding an error is not repairing it"
+     ]
+    },
+    {
+     "t": "Other open problems",
+     "c": "bad",
+     "n": [
+      "tests reward a confident guess",
+      "we read single concepts, not decisions",
+      "control, cost, and who gains"
+     ]
+    },
+    {
+     "t": "Where it may go",
+     "c": 4,
+     "n": [
+      "science: proteins, then proofs",
+      "models that help to build models",
+      "small models on a laptop"
+     ]
+    }
+   ]
+  },
+  "writings/classical-machine-learning": {
+   "centre": "The best line",
+   "say": "Given old cases with known answers, predict a new one with a weighted sum: a number, a yes or no, or one of many choices.",
+   "branches": [
+    {
+     "t": "How does a line learn?",
+     "c": 1,
+     "n": [
+      "Legendre 1805, Gauss 1809: smallest sum of error × error",
+      "(1, 2), (2, 4), (3, 5): w = 1.5, b = 0.67",
+      "Ceres was found where Gauss's numbers said"
+     ]
+    },
+    {
+     "t": "Why \"regression\"?",
+     "c": 2,
+     "n": [
+      "Galton 1886: 928 children, slope 0.646",
+      "extreme parents, less extreme children",
+      "luck is not passed on; no force is needed"
+     ]
+    },
+    {
+     "t": "A yes or a no",
+     "c": 3,
+     "n": [
+      "the sigmoid turns any sum into a chance",
+      "the sum 2 gives 0.88",
+      "named by Verhulst, used by Berkson and Cox"
+     ]
+    },
+    {
+     "t": "How does it learn?",
+     "c": 1,
+     "n": [
+      "step = prediction minus truth, times input",
+      "the weight goes from 2 to 2.018"
+     ]
+    },
+    {
+     "t": "Many choices",
+     "c": 4,
+     "n": [
+      "McFadden 1965: routes of motorways",
+      "scores 2, 1, 0 give 0.67, 0.24, 0.09",
+      "today: softmax, the end of a language model"
+     ]
+    }
+   ]
+  },
+  "writings/history-evidence-neighbours-and-trees": {
+   "centre": "Three ways to learn",
+   "say": "Add up the evidence, ask the most similar cases, or ask a few good questions.",
+   "branches": [
+    {
+     "t": "Add up the evidence",
+     "c": 4,
+     "n": [
+      "Bayes 1763, Maron 1961, spam filters 2002",
+      "\"free\" and \"meeting\": 0.02 against 0.009, so 0.69",
+      "a word that is missing is evidence too"
+     ]
+    },
+    {
+     "t": "Ask the neighbours",
+     "c": 1,
+     "n": [
+      "Fix and Hodges 1951, Cover and Hart 1967",
+      "k = 3: two votes against one",
+      "in the limit, less than twice the best error"
+     ]
+    },
+    {
+     "t": "Twenty questions",
+     "c": 2,
+     "n": [
+      "AID 1963, CART 1984",
+      "keep the question with the lowest impurity",
+      "\"free?\" takes it from 0.5 to 0.17"
+     ]
+    },
+    {
+     "t": "Too deep is bad",
+     "c": "bad",
+     "n": [
+      "266 leaves: 0.1% errors at home, 9.0% on new mail",
+      "choose the size inside the learning pile"
+     ]
+    },
+    {
+     "t": "4,601 real e-mails",
+     "c": 3,
+     "n": [
+      "logistic 94.3%, neighbours 93.2%, Bayes 86.1%",
+      "\"george\" means good mail only in one office"
+     ]
+    }
+   ]
+  },
+  "writings/history-svms-forests-and-boosting": {
+   "centre": "Streets and crowds",
+   "say": "One method keeps its distance from the examples. The others let many weak trees work together.",
+   "branches": [
+    {
+     "t": "The widest street",
+     "c": 1,
+     "n": [
+      "Vapnik, 1960s: most empty space on both sides",
+      "only the support vectors hold the border"
+     ]
+    },
+    {
+     "t": "How does it bend?",
+     "c": 4,
+     "n": [
+      "kernel, 1992: compare points after a lift, for free",
+      "ring of 120 points: 80 right, then 120",
+      "4 support vectors are enough"
+     ]
+    },
+    {
+     "t": "Why does a crowd help?",
+     "c": 2,
+     "n": [
+      "787 guesses, middle 1,207 lb, the ox 1,198 lb",
+      "different errors cancel, shared ones do not",
+      "forest 2001: one tree 11.0%, a hundred 5.1%"
+     ]
+    },
+    {
+     "t": "Repair what is left",
+     "c": 3,
+     "n": [
+      "AdaBoost 1995: old mistakes are half of the next task",
+      "gradient boosting: 250 + 0.1 × 40 = 254",
+      "XGBoost: fast, and each leaf has a price"
+     ]
+    },
+    {
+     "t": "Who wins on tables?",
+     "c": 0,
+     "n": [
+      "2022: trees, on 45 datasets",
+      "2025: TabPFN and deep networks catch up",
+      "mixing kinds of models is best"
+     ]
+    }
+   ]
+  },
+  "writings/reinforcement-learning-history": {
+   "centre": "Trial and error",
+   "say": "An agent acts, gets a reward, and wants the largest total over time. Nobody shows it the right action.",
+   "branches": [
+    {
+     "t": "Who saw it first?",
+     "c": 1,
+     "n": [
+      "Thorndike 1898: hungry cats in puzzle boxes",
+      "law of effect: what ends well becomes more likely"
+     ]
+    },
+    {
+     "t": "Reward now or later?",
+     "c": 2,
+     "n": [
+      "each step of waiting multiplies by 0.9",
+      "a reward of 1 at the third step counts 0.81"
+     ]
+    },
+    {
+     "t": "Solve it from the end",
+     "c": 3,
+     "n": [
+      "Bellman, 1950s: value = reward now + what follows",
+      "corridor: 1, then 0.9, then 0.81",
+      "too many states for a table: the curse"
+     ]
+    },
+    {
+     "t": "Machines that try",
+     "c": 4,
+     "n": [
+      "Samuel 1959: checkers, from its own later judgement",
+      "MENACE 1961: coloured beads in matchboxes",
+      "losses to a perfect player: 72.1%, then 56.3%"
+     ]
+    },
+    {
+     "t": "Explore or exploit?",
+     "c": "bad",
+     "n": [
+      "pure greed finds the best arm in 57.9% of runs",
+      "one random try in ten: in all of them"
+     ]
+    }
+   ]
+  },
+  "writings/history-learning-from-surprise": {
+   "centre": "Learn from surprise",
+   "say": "Compare what you expected a moment ago with what you expect now. The difference is enough to learn from.",
+   "branches": [
+    {
+     "t": "An actor and a critic",
+     "c": 1,
+     "n": [
+      "1983: a pole on a cart, one signal when it falls",
+      "alone: 0.5 s at try 100",
+      "with a critic: about 29 minutes"
+     ]
+    },
+    {
+     "t": "Do not wait for the end",
+     "c": 2,
+     "n": [
+      "Sutton 1988: Tuesday's forecast corrects Monday's",
+      "surprise = reward + next value - old value"
+     ]
+    },
+    {
+     "t": "In the brain too?",
+     "c": 4,
+     "n": [
+      "1997: dopamine cells in monkeys",
+      "they fire at the light, not at the expected juice"
+     ]
+    },
+    {
+     "t": "A value for each action",
+     "c": 3,
+     "n": [
+      "Watkins 1989: how might animals learn it?",
+      "Q-learning needs no map of the world"
+     ]
+    },
+    {
+     "t": "Backgammon, 1992",
+     "c": 2,
+     "n": [
+      "a small network plays against itself",
+      "40 games with a former champion: lost by 1 point"
+     ]
+    },
+    {
+     "t": "Change choices directly",
+     "c": 1,
+     "n": [
+      "Williams 1992: good result, more likely",
+      "subtract what you expected: the advantage"
+     ]
+    }
+   ]
+  },
+  "writings/history-deep-reinforcement-learning": {
+   "centre": "Pixels and small steps",
+   "say": "A deep network replaces the table. The art is to keep it stable.",
+   "branches": [
+    {
+     "t": "Play from the screen",
+     "c": 1,
+     "n": [
+      "DQN 2015: one network design, 49 Atari games",
+      "29 of them above 75% of the way to a human tester"
+     ]
+    },
+    {
+     "t": "Why did it fail before?",
+     "c": "bad",
+     "n": [
+      "pictures in a row look almost the same",
+      "the network chases its own target"
+     ]
+    },
+    {
+     "t": "Two repairs",
+     "c": 3,
+     "n": [
+      "replay: learn from random old steps",
+      "a frozen copy sets the targets"
+     ]
+    },
+    {
+     "t": "Steps that are too big",
+     "c": 2,
+     "n": [
+      "a ruined policy collects bad data",
+      "TRPO 2015: stay close to the old policy"
+     ]
+    },
+    {
+     "t": "PPO, 2017: the clip",
+     "c": 4,
+     "n": [
+      "a good action counts up to ratio 1.2",
+      "a change for the worse counts in full",
+      "later it trained chat models"
+     ]
+    }
+   ]
+  },
+  "writings/history-self-play-and-robots": {
+   "centre": "Its own teacher",
+   "say": "Learn to play at once what you would play after thinking. Then think again, from a better start.",
+   "branches": [
+    {
+     "t": "No human games",
+     "c": 1,
+     "n": [
+      "AlphaGo Zero 2017: three days, then 100 to 0",
+      "4.9 million games against itself"
+     ]
+    },
+    {
+     "t": "How does it work?",
+     "c": 3,
+     "n": [
+      "the network gives ideas, the search corrects them",
+      "AlphaZero: chess, shogi and Go"
+     ]
+    },
+    {
+     "t": "Without the rules, in teams",
+     "c": 2,
+     "n": [
+      "MuZero 2019 learns its own model of the game",
+      "OpenAI Five beats the champions of Dota 2"
+     ]
+    },
+    {
+     "t": "Robots",
+     "c": 4,
+     "n": [
+      "practise in many made-up worlds",
+      "the real world is only one more"
+     ]
+    },
+    {
+     "t": "The bitter lesson",
+     "c": "bad",
+     "n": [
+      "Sutton 2019: search and learning win in the end",
+      "but some winners began with human data"
+     ]
+    },
+    {
+     "t": "What is still missing?",
+     "c": 0,
+     "n": [
+      "a reward for things nobody can score",
+      "learn it from people, or check by program"
+     ]
+    }
+   ]
+  },
+  "writings/inside-a-modern-language-model": {
+   "centre": "One loss and the laws of scale",
+   "say": "What a language model learns, and how large it should be.",
+   "branches": [
+    {
+     "t": "Guessing the next letter",
+     "c": 1,
+     "n": [
+      "1913: Markov counts vowels in a poem",
+      "1951: Shannon lets people guess",
+      "People need about 0.6 to 1.3 bits a letter"
+     ]
+    },
+    {
+     "t": "The goal of training",
+     "c": 3,
+     "n": [
+      "Loss: surprise at the real next token",
+      "Perplexity: a number of equal choices",
+      "A low loss is not ability"
+     ]
+    },
+    {
+     "t": "The laws of 2020",
+     "c": 2,
+     "n": [
+      "Work is about 6 x weights x tokens",
+      "Loss falls on straight log-log lines",
+      "Small runs predict large ones"
+     ]
+    },
+    {
+     "t": "The balance of 2022",
+     "c": 4,
+     "n": [
+      "Chinchilla: 4 times smaller, better",
+      "Size and reading grow together",
+      "About 20 tokens for each weight"
+     ]
+    },
+    {
+     "t": "After the rule",
+     "c": 0,
+     "n": [
+      "Small models are trained far longer",
+      "A small model is cheap for every user",
+      "Good human text may run out"
+     ]
+    }
+   ]
+  },
+  "writings/history-web-data-and-the-tokenizer": {
+   "centre": "What a model reads",
+   "say": "From messy web pages to clean tokens.",
+   "branches": [
+    {
+     "t": "A copy of the web",
+     "c": 1,
+     "n": [
+      "Common Crawl, founded in 2007",
+      "Over 300 billion pages",
+      "Mostly menus, adverts and copies"
+     ]
+    },
+    {
+     "t": "Finding copies",
+     "c": 2,
+     "n": [
+      "Jaccard, 1901: shared plants",
+      "Broder, 1997: short signatures",
+      "FineWeb: 14 groups of 8 numbers"
+     ]
+    },
+    {
+     "t": "Choosing good pages",
+     "c": 3,
+     "n": [
+      "A large model marks some pages",
+      "A small one marks all the others",
+      "The model inherits the choice"
+     ]
+    },
+    {
+     "t": "Text from machines",
+     "c": 4,
+     "n": [
+      "phi-1: textbooks written by a model",
+      "Keep the human text in the mix"
+     ]
+    },
+    {
+     "t": "Cutting text into tokens",
+     "c": 1,
+     "n": [
+      "Gage, 1994: make files smaller",
+      "Sennrich, 2016: cut rare words",
+      "Join the most frequent pair, repeat",
+      "Not equal for all languages"
+     ]
+    }
+   ]
+  },
+  "writings/history-the-layer-of-2026": {
+   "centre": "The layer of 2026",
+   "say": "The skeleton of 2017 with new parts.",
+   "branches": [
+    {
+     "t": "The norm",
+     "c": 1,
+     "n": [
+      "GPT-2 moves it to the side road",
+      "RMSNorm leaves out the mean"
+     ]
+    },
+    {
+     "t": "The gate",
+     "c": 2,
+     "n": [
+      "SwiGLU, 2020: one path is a tap",
+      "Nobody fully knows why it works"
+     ]
+    },
+    {
+     "t": "Positions as rotations",
+     "c": 3,
+     "n": [
+      "RoPE, Jianlin Su, 2021",
+      "Each pair of numbers is a clock hand",
+      "Only the distance counts"
+     ]
+    },
+    {
+     "t": "Attention and memory",
+     "c": 4,
+     "n": [
+      "FlashAttention, 2022: work in tiles",
+      "Same answer, less traffic"
+     ]
+    },
+    {
+     "t": "A small store for chats",
+     "c": 1,
+     "n": [
+      "MQA: all heads share",
+      "GQA: groups share",
+      "MLA: keep a summary, rebuild the rest"
+     ]
+    }
+   ]
+  },
+  "writings/history-experts-and-many-senses": {
+   "centre": "Experts and many senses",
+   "say": "Large models that use a few weights at a time.",
+   "branches": [
+    {
+     "t": "The idea of 1991",
+     "c": 1,
+     "n": [
+      "One network mixes up its lessons",
+      "Mark each expert alone",
+      "Competition makes specialists"
+     ]
+    },
+    {
+     "t": "Switch the others off",
+     "c": 2,
+     "n": [
+      "2017: up to 131,072 experts",
+      "The router picks the best few"
+     ]
+    },
+    {
+     "t": "Keep them busy",
+     "c": "bad",
+     "n": [
+      "Alone, a few experts get everything",
+      "Switch: a penalty for crowding",
+      "DeepSeek: a bias that moves"
+     ]
+    },
+    {
+     "t": "Today",
+     "c": 3,
+     "n": [
+      "Mixtral: 13 of 47 billion work",
+      "Kimi K3: 104 billion of 2.8 trillion",
+      "Gemini 4 Argon is one too"
+     ]
+    },
+    {
+     "t": "Many senses",
+     "c": 4,
+     "n": [
+      "A picture becomes patches",
+      "A sound becomes slices",
+      "Newer models learn all from the start"
+     ]
+    }
+   ]
+  },
+  "writings/history-ten-thousand-chips-and-one-model": {
+   "centre": "Ten thousand chips, one model",
+   "say": "How a very large model is trained.",
+   "branches": [
+    {
+     "t": "The chips",
+     "c": 1,
+     "n": [
+      "2013: a forecast about voice search",
+      "The TPU was ready in 15 months",
+      "Pods of thousands of chips"
+     ]
+    },
+    {
+     "t": "Cut the work",
+     "c": 2,
+     "n": [
+      "Share the data",
+      "Cut the matrices",
+      "Cut the stack of layers"
+     ]
+    },
+    {
+     "t": "Save memory and time",
+     "c": 3,
+     "n": [
+      "ZeRO: no copies of optimizer states",
+      "Numbers of 16, 8 and even 4 bits"
+     ]
+    },
+    {
+     "t": "The steps",
+     "c": 4,
+     "n": [
+      "AdamW: each weight alone",
+      "Muon: a whole matrix at once",
+      "Warm up, then slow down"
+     ]
+    },
+    {
+     "t": "When things break",
+     "c": "bad",
+     "n": [
+      "Llama 3: 466 stops in 54 days",
+      "Save a copy again and again",
+      "A rule of 1974 says how often"
+     ]
+    }
+   ]
+  },
+  "writings/history-built-to-be-used-and-what-is-open": {
+   "centre": "Built to be used",
+   "say": "Cheaper answers, the whole road, and open questions.",
+   "branches": [
+    {
+     "t": "Distillation, 2015",
+     "c": 1,
+     "n": [
+      "A student copies the teacher's shares",
+      "It can learn a digit it never saw"
+     ]
+    },
+    {
+     "t": "Write ahead, 2022",
+     "c": 2,
+     "n": [
+      "A small model drafts",
+      "The large model checks",
+      "Two to three times faster"
+     ]
+    },
+    {
+     "t": "Fewer bits",
+     "c": 3,
+     "n": [
+      "70 billion weights: 140 GB or 35 GB",
+      "Now practised during training"
+     ]
+    },
+    {
+     "t": "The whole road",
+     "c": 4,
+     "n": [
+      "Make an error small, since 1805",
+      "Old ideas wait for their time",
+      "The limit always moves"
+     ]
+    },
+    {
+     "t": "Still open",
+     "c": "bad",
+     "n": [
+      "Will good text run out?",
+      "Why does it work so well?",
+      "Who gains, and who keeps control?"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "history": {
+   "centre": "How AI got here",
+   "branches": [
+    {
+     "t": "The first brains of wire",
+     "c": 1,
+     "pages": {
+      "writings/from-neuron-to-opus": "a brain cell drawn as a switch",
+      "writings/history-a-limit-and-two-winters": "one book, one chatbot, two winters",
+      "writings/history-memories-in-a-landscape": "memories as valleys",
+      "writings/history-neural-networks-learn-again": "blame travels backwards",
+      "writings/history-teaching-a-network-to-remember": "a memory with gates"
+     }
+    },
+    {
+     "t": "Deep learning wins",
+     "c": 2,
+     "pages": {
+      "writings/history-the-quiet-years-and-deep-learning": "chips, photos and AlexNet",
+      "writings/history-the-story-of-the-cnn": "how machines learned to see",
+      "writings/history-words-and-attention": "words as numbers, then attention",
+      "writings/history-alphago-and-alphafold": "from Go to proteins"
+     }
+    },
+    {
+     "t": "From the Transformer to agents",
+     "c": 4,
+     "pages": {
+      "writings/history-the-transformer": "attention, and nothing else",
+      "writings/history-scale-and-chatgpt": "bigger, then better taught",
+      "writings/history-pictures-and-open-models": "pictures from noise",
+      "writings/history-thinking-tools-and-agents": "models that think and act",
+      "writings/history-the-prizes-and-what-comes-next": "prizes and open problems"
+     }
+    },
+    {
+     "t": "Learning from tables",
+     "c": 0,
+     "pages": {
+      "writings/classical-machine-learning": "the best line",
+      "writings/history-evidence-neighbours-and-trees": "evidence, neighbours, questions",
+      "writings/history-svms-forests-and-boosting": "wide streets and wise crowds"
+     }
+    },
+    {
+     "t": "Learning from reward",
+     "c": 3,
+     "pages": {
+      "writings/reinforcement-learning-history": "cats, maps and matchboxes",
+      "writings/history-learning-from-surprise": "learning from surprise",
+      "writings/history-deep-reinforcement-learning": "games from the screen",
+      "writings/history-self-play-and-robots": "its own teacher"
+     }
+    },
+    {
+     "t": "Inside the models of today",
+     "c": 1,
+     "pages": {
+      "writings/how-models-are-trained-today": "from human taste to checked answers",
+      "writings/inside-a-modern-language-model": "one loss, and laws of scale",
+      "writings/history-web-data-and-the-tokenizer": "where the words come from",
+      "writings/history-the-layer-of-2026": "every part replaced",
+      "writings/history-experts-and-many-senses": "a team of experts",
+      "writings/history-ten-thousand-chips-and-one-model": "one model on many chips",
+      "writings/history-built-to-be-used-and-what-is-open": "built to be used"
+     }
+    }
+   ]
+  }
+ }
+}

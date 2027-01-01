@@ -1,0 +1,14 @@
+Learn a hidden goal from choices between two clips (7 x 7 grid, 6-step clips)
+random moves: return 5.73 = 0%   planning on the true reward: 28.33 = 100%
+-- answers from the pretend person -> score of the trained agent (20 runs each)
+   5 answers: mean   41.9%   worst run  -11.7%   best run   78.9%
+  10 answers: mean   40.5%   worst run   -5.3%   best run   98.4%
+  25 answers: mean   58.2%   worst run   12.4%   best run   98.0%
+  50 answers: mean   72.7%   worst run   39.9%   best run   99.9%
+ 100 answers: mean   81.1%   worst run   46.6%   best run  100.0%
+ 200 answers: mean   94.6%   worst run   81.4%   best run  100.0%
+ 400 answers: mean   95.7%   worst run   82.5%   best run  100.0%
+ 800 answers: mean   97.4%   worst run   82.7%   best run  100.0%
+after 800 answers, learned numbers against the hidden ones: correlation 0.86
+learned number at the lamp +0.99 (hidden +1.00), in the puddle -0.60 (hidden -1.10)
+time 34 s, numpy on a CPU

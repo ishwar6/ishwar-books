@@ -1,0 +1,218 @@
+{
+  "title": "The history of AI",
+  "series": "How AI Got Here",
+  "lead": "How we got from one drawn brain cell to the models of today: who had each idea, what was stuck, and what it made possible. Most pages take 15 minutes or less. Read the first three stages as one story, or pick a thread.",
+  "stages": [
+    {
+      "title": "The first brains of wire",
+      "text": "1943 to 1997. A brain cell becomes a switch, the hope collapses twice, and networks learn to learn and to remember.",
+      "parts": [
+        {
+          "slug": "from-neuron-to-opus",
+          "line": "A doctor and a teenager turn a brain cell into logic, and a machine learns from its own mistakes."
+        },
+        {
+          "slug": "history-a-limit-and-two-winters",
+          "line": "A chatbot that understood nothing, a table one neuron can never learn, and two times the money ran out."
+        },
+        {
+          "slug": "history-memories-in-a-landscape",
+          "line": "A physicist stores memories as valleys, and a network learns by dreaming."
+        },
+        {
+          "slug": "history-neural-networks-learn-again",
+          "line": "An old rule of calculus trains the hidden layers at last."
+        },
+        {
+          "slug": "history-teaching-a-network-to-remember",
+          "line": "Why networks forget, and how the LSTM got its gates."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "Deep learning wins",
+      "text": "1990 to 2024. Gaming chips and labelled photos bring the old idea back. Machines see, translate, play Go and fold proteins.",
+      "parts": [
+        {
+          "slug": "history-the-quiet-years-and-deep-learning",
+          "line": "Why deep networks would not learn, and how a computer in a bedroom changed that."
+        },
+        {
+          "slug": "history-the-story-of-the-cnn",
+          "line": "From the brain of a cat to the Vision Transformer: how machines learned to see."
+        },
+        {
+          "slug": "history-words-and-attention",
+          "line": "Words become numbers, and a memory of school exercises leads to attention."
+        },
+        {
+          "slug": "history-alphago-and-alphafold",
+          "line": "Learned judgement plus search beats a Go champion, then predicts the shapes of proteins."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/vit",
+          "text": "The Vision Transformer paper"
+        },
+        {
+          "to": "/papers/sam/background-the-road-to-sam",
+          "text": "The road to SAM"
+        }
+      ]
+    },
+    {
+      "title": "From the Transformer to agents",
+      "text": "2017 to 2026. One design, far more text and chips, and then human teachers, tools and time to think.",
+      "parts": [
+        {
+          "slug": "history-the-transformer",
+          "line": "Eight researchers remove the word-by-word reader, and GPT and BERT learn from raw text."
+        },
+        {
+          "slug": "history-scale-and-chatgpt",
+          "line": "Models grow a thousand times, and human judges turn a text predictor into an assistant."
+        },
+        {
+          "slug": "history-pictures-and-open-models",
+          "line": "An idea from physics learns to paint, and open weights reach laptops."
+        },
+        {
+          "slug": "history-thinking-tools-and-agents",
+          "line": "Paper to think on, a calculator and a loop turn a chat model into an agent."
+        },
+        {
+          "slug": "history-the-prizes-and-what-comes-next",
+          "line": "A call from Stockholm, one family of models, and the problems that are still open."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/transformer",
+          "text": "The Transformer paper, line by line"
+        }
+      ]
+    },
+    {
+      "title": "Learning from tables",
+      "text": "1801 to today. The other half of machine learning is older than computers, and it still wins on tables of data.",
+      "parts": [
+        {
+          "slug": "classical-machine-learning",
+          "line": "A lost planet and the heights of 928 children give us the best line."
+        },
+        {
+          "slug": "history-evidence-neighbours-and-trees",
+          "line": "An essay found after a death and the game of twenty questions become ways to learn."
+        },
+        {
+          "slug": "history-svms-forests-and-boosting",
+          "line": "Wide streets and wise crowds: support vectors, random forests and XGBoost."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "Learning from reward",
+      "text": "1898 to today. A cat in a box, a machine made of matchboxes, and programs that became their own teachers.",
+      "parts": [
+        {
+          "slug": "reinforcement-learning-history",
+          "line": "Trial and error, from a hungry cat to the equation of Bellman."
+        },
+        {
+          "slug": "history-learning-from-surprise",
+          "line": "A pole on a cart and a weather forecast teach machines to learn from surprise."
+        },
+        {
+          "slug": "history-deep-reinforcement-learning",
+          "line": "One kind of network learns 49 Atari games from the screen, and PPO makes learning steady."
+        },
+        {
+          "slug": "history-self-play-and-robots",
+          "line": "AlphaZero learns from the rules alone, and robots practise in made-up worlds."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/deepseek-r1/background-the-road-to-r1",
+          "text": "The road to DeepSeek-R1"
+        }
+      ]
+    },
+    {
+      "title": "Inside the models of today",
+      "text": "1913 to 2026. How a language model is taught, and where each piece of it came from.",
+      "parts": [
+        {
+          "slug": "how-models-are-trained-today",
+          "line": "From human preferences to rewards that a program can check. One long page."
+        },
+        {
+          "slug": "inside-a-modern-language-model",
+          "line": "From counting vowels in 1913 to the laws of scale."
+        },
+        {
+          "slug": "history-web-data-and-the-tokenizer",
+          "line": "Billions of messy pages become training text, and a compression trick becomes the alphabet."
+        },
+        {
+          "slug": "history-the-layer-of-2026",
+          "line": "Who replaced each part of the 2017 Transformer, when and why."
+        },
+        {
+          "slug": "history-experts-and-many-senses",
+          "line": "Small competing networks of 1991 become the largest models of today."
+        },
+        {
+          "slug": "history-ten-thousand-chips-and-one-model",
+          "line": "How one model is cut across thousands of chips, and survives a failure every few hours."
+        },
+        {
+          "slug": "history-built-to-be-used-and-what-is-open",
+          "line": "Drafts, short numbers and students of large models, and what is still open."
+        }
+      ],
+      "more": [
+        {
+          "to": "/books/how-models-are-trained",
+          "text": "The book on how models are trained"
+        }
+      ]
+    },
+    {
+      "title": "More history on this site",
+      "text": "These pages belong to other sections. Each one tells where a single idea came from.",
+      "parts": [],
+      "more": [],
+      "pages": [
+        {
+          "to": "/writings/attention-where-it-came-from",
+          "title": "Where attention came from",
+          "line": "The story of one idea, from the Attention section."
+        },
+        {
+          "to": "/papers/transformer/background-the-road-to-the-transformer",
+          "title": "The road to the Transformer",
+          "line": "What people tried before 2017."
+        },
+        {
+          "to": "/papers/deepseek-v32/background-the-road-to-v32",
+          "title": "The road to DeepSeek-V3.2",
+          "line": "One lab, step by step, from V3 to V3.2 and after."
+        },
+        {
+          "to": "/writings/deepseek-every-release-in-order",
+          "title": "Every DeepSeek release in order",
+          "line": "Each model with its paper and its size."
+        },
+        {
+          "to": "/writings/nvidia-gpus-every-architecture-and-product",
+          "title": "Every NVIDIA GPU",
+          "line": "The chips behind the story."
+        }
+      ]
+    }
+  ]
+}
