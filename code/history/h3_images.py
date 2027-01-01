@@ -8,7 +8,6 @@ UA = {'User-Agent': 'history-article/1.0'}
 FILES = [
     ('img-p100', 'File:Nvidia@16nm@Pascal@GP100@Tesla P100@T Taiwan 1912A1 PN9G70.S6W GP100-897-A1 DSC06336-DSC06336.jpg', 1000),
     ('img-denoise', 'File:Example of Denoising Diffusion models.png', 1100),
-    ('img-kahneman', 'File:Daniel Kahneman (3283955327).jpg', 900),
     ('img-hassabis-jumper', 'File:Demis Hassabis and John Jumper at 2024 Nobel Prize Conference 3.jpg', 1000),
 ]
 

@@ -146,7 +146,7 @@ Take $$q = (1, 2, 2)$$ and $$k = (2, 2, 1)$$. The dot product is $$2 + 4 + 2 = 8
 
 Some papers write the same thing as $$q^{\top} k$$. The small T means "laid on its side". It is a habit from matrix algebra, and the number is the same.
 
-**Where it comes from.** The dot product came into textbooks with the vector algebra that J. Willard Gibbs taught at Yale in the 1880s ([the book made from his classes](https://en.wikipedia.org/wiki/Vector_Analysis)). The two rules above are school geometry, and the steps are ours.
+**Where it comes from.** The two rules above are school geometry, and the steps are ours. [The Transformer paper](https://arxiv.org/abs/1706.03762) uses the dot product to score how well two tokens match.
 
 **Why DeepSeek needs it.** A model must compare things all the time: a question with a note, a token with an expert. The dot product does that with one multiplication and one addition for each pair of numbers. So almost every score in the series is one.
 
@@ -199,7 +199,7 @@ $$
 
 The bracket is the sum of column $$j$$, and that is 1. So each input is shared out among the outputs, and nothing is lost or made. The rows do the second half of the work. A row holds no negative number and adds up to 1, so each output is a weighted mean of the inputs. A mean never lies above the largest input or below the smallest one.
 
-**Where it comes from.** Sylvester gave the matrix its name in 1850, and Cayley wrote down its algebra in 1858 ([a short history](https://mathshistory.st-andrews.ac.uk/HistTopics/Matrices_and_determinants/)). The rule for the mixing matrix is equation 6 of [the mHC paper](https://arxiv.org/abs/2512.24880), where it is called "doubly stochastic". The proof in one line above is ours.
+**Where it comes from.** The rule for the mixing matrix is equation 6 of [the mHC paper](https://arxiv.org/abs/2512.24880), where it is called "doubly stochastic". The proof in one line above is ours.
 
 ## Rung 3: softmax and sigmoid
 
@@ -278,7 +278,7 @@ A score of 0 gives $$1 / (1 + 1) = 0.5$$. For a score of 2, $$e^{-2} = 1 / 7.389
 
 It is a softmax over two items, the score $$x$$ and a fixed score of 0. The share of the first is $$e^{x} / (e^{x} + 1)$$. Divide the top and the bottom by $$e^{x}$$, and that is $$1 / (1 + e^{-x})$$.
 
-**Where it comes from.** Physicists have used this formula since Boltzmann in 1868, for the chance of each state of a gas ([history](https://en.wikipedia.org/wiki/Softmax_function)). John Bridle brought it to neural networks and called it softmax, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html). The sigmoid is older still: Verhulst used the curve from 1838 to describe [how a population grows](https://en.wikipedia.org/wiki/Logistic_function).
+**Where it comes from.** John Bridle brought this formula to neural networks and called it softmax, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html).
 
 **Why DeepSeek needs it.** Without shares there is no next token to pick and no loss to train on. Softmax makes the final shares of the 129,280 tokens in V3's vocabulary, and the weights inside attention (rung 6).
 
@@ -373,7 +373,7 @@ A loss is easier to feel after one more step. Raise $$e$$ to it: $$e^{1.135} = 3
 > [!DEFINITION] Cross-entropy loss
 > For one position: minus the natural logarithm of the share that the model gave to the token that really came next. For a text: the average of that over all positions. It is 0 only if the model gave the right token a share of 1 every time.
 
-**Where it comes from.** John Napier published the first logarithms [in 1614](https://mathshistory.st-andrews.ac.uk/Biographies/Napier/), to turn long multiplications into additions. That is still their job here. In 1948 [Shannon](https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf) made the logarithm of a probability the measure of information. Bridle's 1989 paper then joined minus the log of the right share with softmax, as the loss of a network.
+**Where it comes from.** The logarithm turns long multiplications into additions. In 1948 [Shannon](https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf) made the logarithm of a probability the measure of information. Bridle's 1989 paper then joined minus the log of the right share with softmax, as the loss of a network.
 
 **Why DeepSeek needs it.** This is the loss of pre-training on [the page on training V3](deepseek-3-training-v3.md), over 14.8 trillion tokens. Equal shares for all of V3's 129,280 tokens give the loss $$-\ln(1 / 129{,}280) = \ln 129{,}280 = 11.77$$. That is the mark of pure guessing. A new model with random weights starts near it, not exactly on it. Training pushes that number down. The same loss, used on a second prediction, is rung 9. The same logarithm of a share is what the reward multiplies in rung 12.
 
@@ -533,7 +533,7 @@ $$\sqrt{\hat v}$$ is the usual size of the slope. So the fraction is near $$\pm 
 
 By hand, the first step on the bowl, with $$w = 5$$, $$g = 4$$, $$\eta = 0.1$$ and V3's settings $$\beta_1 = 0.9$$, $$\beta_2 = 0.95$$, $$\lambda = 0.1$$. The averages are $$m = 0.4$$ and $$v = 0.05 \times 16 = 0.8$$. Repaired, they are $$\hat m = 4$$ and $$\hat v = 16$$. The fraction is $$4 / 4 = 1$$, and the new weight is $$5 - 0.1 \times (1 + 0.5) = 4.85$$. With a slope of 0.004 the fraction would be 1 again. So the size of a steady slope no longer matters, and $$\eta$$ sets the speed. Slopes that jump up and down still give smaller steps.
 
-**Where it comes from.** Newton and Leibniz built the calculus of slopes [in the 1660s and 1670s](https://mathshistory.st-andrews.ac.uk/HistTopics/The_rise_of_calculus/). Cauchy proposed the walk down the slope [in 1847](https://en.wikipedia.org/wiki/Gradient_descent). Rumelhart, Hinton and Williams made backpropagation widely known [in 1986](https://www.nature.com/articles/323533a0). The slope $$p_j - y_j$$ stands in Bridle's 1989 paper. AdamW is Algorithm 2 of [Loshchilov and Hutter (2017)](https://arxiv.org/abs/1711.05101). We write one learning rate $$\eta$$ where they write a schedule and a step size.
+**Where it comes from.** Rumelhart, Hinton and Williams made backpropagation widely known [in 1986](https://www.nature.com/articles/323533a0). The slope $$p_j - y_j$$ stands in Bridle's 1989 paper. AdamW is Algorithm 2 of [Loshchilov and Hutter (2017)](https://arxiv.org/abs/1711.05101). We write one learning rate $$\eta$$ where they write a schedule and a step size.
 
 ## What you have now
 
@@ -689,7 +689,7 @@ $$
 
 $$h_t$$ is the hidden state of token $$t$$, 7,168 numbers. $$W^{DKV}$$ (D for down) makes the latent $$c^{KV}_t$$. $$W^{UK}$$ (U for up, K for key) makes the keys $$k^{C}_t$$ from it. The raised letters are labels, not powers: KV says "for keys and values", and C says "content". The released code also puts an RMSNorm on the latent before it is stored ([rung 9](#rung-9-the-loss-of-multi-token-prediction) has the formula); the paper's lines leave it out. The two hold $$3{,}670{,}016 + 8{,}388{,}608 = 12{,}058{,}624$$ numbers, 9.74 times fewer than the direct matrix. This count is ours, from the sizes in the config file.
 
-**Where it comes from.** Eckart and Young showed in 1936 how to find the best low-rank copy of any matrix ([the theorem](https://en.wikipedia.org/wiki/Low-rank_approximation)). MLA does not copy a finished matrix. It trains the two thin ones from the start. The two lines are equations 9 and 10 of [the DeepSeek-V2 report](https://arxiv.org/abs/2405.04434), which introduced MLA, and equation 11 makes the values from the same latent.
+**Where it comes from.** MLA does not shrink a finished matrix. It trains the two thin ones from the start. The two lines are equations 9 and 10 of [the DeepSeek-V2 report](https://arxiv.org/abs/2405.04434), which introduced MLA, and equation 11 makes the values from the same latent.
 
 The saving in weights is not the main prize. The main prize is in what the model must **remember**. The keys and values of old tokens are stored, so that they are not computed again for each new token. With low rank, the model stores the latent in place of the content keys and the values.
 
@@ -1347,7 +1347,7 @@ In the toy, with $$p = 0.245$$ and $$G = 4$$, that is $$0.004 + 0.325 = 0.329$$.
 
 For a hard question the picture changes. Let the model be right once in 100 tries, $$p = 0.01$$. Then 85% of the groups of 16 are silent, and 53% of the groups of 64. So groups must be large, and questions must not be far too hard for the model. The same holds at the other end: a question that the model always gets right teaches nothing more. The most useful questions are the ones it gets right some of the time.
 
-**Where it comes from.** The formula stands in §4.1.2 of [the DeepSeekMath paper](https://arxiv.org/abs/2402.03300), which introduced GRPO in 2024; the box below shows it. The standard deviation got its name from Karl Pearson [in 1893](https://mathshistory.st-andrews.ac.uk/Biographies/Pearson/). The two short formulas for 0 and 1, the factor $$(G - 1) / G$$ and the silent group are our own steps.
+**Where it comes from.** The formula stands in §4.1.2 of [the DeepSeekMath paper](https://arxiv.org/abs/2402.03300), which introduced GRPO in 2024; the box below shows it. The two short formulas for 0 and 1, the factor $$(G - 1) / G$$ and the silent group are our own steps.
 
 **Why DeepSeek needs it.** The group mean costs nothing extra, because the answers are there already. PPO must also learn to predict the reward, to get its baseline. For language models that is often a second network, as large as the model. DeepSeekMath used groups of $$G = 64$$ answers, and R1-Zero used 16 ([the page on R1](deepseek-4-r1-and-reasoning-by-rl.md), [the specialised models](deepseek-8-the-specialised-models.md)). Every token of answer $$i$$ gets the same $$\hat{A}_i$$. That is why the full equation writes $$\hat{A}_{i,t}$$ with a token label. The R1 page also tells how V3.2 later dropped the division by the std.
 
@@ -1547,7 +1547,7 @@ That is the line from the top of the first maths page, worked to the end.
 
 **Where it comes from.** The whole line is equation 3 of [the DeepSeekMath paper](https://arxiv.org/abs/2402.03300). There the ratio is printed as a fraction inside the min; we write it as $$\rho$$. The ratio and the clip are equations 6 and 7 of [the PPO paper](https://arxiv.org/abs/1707.06347) (2017), which writes $$r_t$$ for the ratio.
 
-The KL divergence is from [Kullback and Leibler (1951)](https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence). Its short form is from [a note by John Schulman (2020)](http://joschu.net/blog/kl-approx.html), and DeepSeekMath prints it as equation 4. The corrected form is equation 7 of [the V3.2 report](https://arxiv.org/abs/2512.02556). The steps between these lines are ours.
+The KL divergence is from Kullback and Leibler (1951). Its short form is from [a note by John Schulman (2020)](http://joschu.net/blog/kl-approx.html), and DeepSeekMath prints it as equation 4. The corrected form is equation 7 of [the V3.2 report](https://arxiv.org/abs/2512.02556). The steps between these lines are ours.
 
 The R1 paper prints a second form of this rule. It takes one ratio for the whole answer, the product of the token ratios, and clips that once. For answer 1 that ratio is $$1.1 \times 1.5 = 1.65$$, and the clipped product is $$1.2 \times 1.414 = 1.697$$ in place of 1.626. The KL term changes in the same way: its quotient is also one for the whole answer. Two tokens with $$x = 0.8$$ make $$0.8 \times 0.8 = 0.64$$, and the term is $$0.64 + 0.446 - 1 = 0.086$$, not the 0.023 of the mean. The paper does not discuss the difference. In our toy the KL part is tiny because the trained model still lies close to its reference.
 
@@ -1602,7 +1602,7 @@ $$
 
 The first two factors are never negative. So the sign is the sign of $$2p - 1$$: the vote helps when $$p$$ is above one half and hurts when it is below. For $$p = 0.6$$ the gain is $$0.6 \times 0.4 \times 0.2 = 0.048$$. With more than two possible answers the limit can be lower, because the right answer only has to beat each wrong one.
 
-**Where it comes from.** Condorcet studied the vote [in 1785](https://plato.stanford.edu/entries/jury-theorems/), for juries. Wang et al. used it to pick a model's answer [in 2022](https://arxiv.org/abs/2203.11171). Pass@K and its repaired form are equation 1 of [Chen et al. (2021)](https://arxiv.org/abs/2107.03374), the paper on OpenAI's Codex model.
+**Where it comes from.** Wang et al. used the majority vote to pick a model's answer [in 2022](https://arxiv.org/abs/2203.11171). Pass@K and its repaired form are equation 1 of [Chen et al. (2021)](https://arxiv.org/abs/2107.03374), the paper on OpenAI's Codex model.
 
 **Why DeepSeek needs it.** The two numbers answer different questions, and a report that mixes them up misleads. This is the difference behind a much quoted line of the DeepSeekMath paper: "RL enhances Maj@K but not Pass@K" ([the specialised models](deepseek-8-the-specialised-models.md)). The authors' reading is that rewards made right answers the model already had come up more reliably, and did not give it new skill. The two averages support that reading but do not prove it, because gains on some questions can hide losses on others. R1-Zero's 77.9% on AIME 2024 is the mean of single tries, called pass@1. With a majority vote the paper reports 86.7% ([the page on R1](deepseek-4-r1-and-reasoning-by-rl.md)).
 
@@ -1635,9 +1635,8 @@ Every displayed equation on the six maths pages has a test in `code/deepseek/eqs
 1. Z. Shao et al. [*DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*](https://arxiv.org/abs/2402.03300). 2024. GRPO, the advantage, Maj@K and Pass@K.
 2. DeepSeek-AI. [*DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*](https://arxiv.org/abs/2501.12948). 2025. The R1 settings and the AIME figures.
 3. J. Schulman et al. [*Proximal Policy Optimization Algorithms*](https://arxiv.org/abs/1707.06347). 2017. The ratio and the clip.
-4. S. Kullback, R. Leibler. [*On Information and Sufficiency*](https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence). 1951. The link opens an overview.
-5. J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The short form of the KL term.
-6. Z. Liu et al. [*Understanding R1-Zero-Like Training: A Critical Perspective*](https://arxiv.org/abs/2503.20783). 2025. The length bias of GRPO.
-7. DeepSeek-AI. [*DeepSeek-V3.2*](https://arxiv.org/abs/2512.02556). 2025. Equation 7, the corrected KL term.
-8. M. Chen et al. [*Evaluating Large Language Models Trained on Code*](https://arxiv.org/abs/2107.03374). 2021. Equation 1, Pass@K.
-9. X. Wang et al. [*Self-Consistency Improves Chain of Thought Reasoning in Language Models*](https://arxiv.org/abs/2203.11171). 2022. The majority vote.
+4. J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The short form of the KL term.
+5. Z. Liu et al. [*Understanding R1-Zero-Like Training: A Critical Perspective*](https://arxiv.org/abs/2503.20783). 2025. The length bias of GRPO.
+6. DeepSeek-AI. [*DeepSeek-V3.2*](https://arxiv.org/abs/2512.02556). 2025. Equation 7, the corrected KL term.
+7. M. Chen et al. [*Evaluating Large Language Models Trained on Code*](https://arxiv.org/abs/2107.03374). 2021. Equation 1, Pass@K.
+8. X. Wang et al. [*Self-Consistency Improves Chain of Thought Reasoning in Language Models*](https://arxiv.org/abs/2203.11171). 2022. The majority vote.

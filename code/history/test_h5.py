@@ -53,7 +53,7 @@ if os.path.exists(os.path.join(H, 'results/h5_dqn.json')):
     for k, x in best.items(): has(f'{pc(x.mean())}%')
 if os.path.exists(os.path.join(H, 'results/h5_selfplay.json')):
     d = res('h5_selfplay'); a, c = np.array(d['net']).mean(0), np.array(d['full']).mean(0); has(f"a search with {d['sims']} simulations", *[f'{100 * x:.1f}%' for x in (a[0], a[-1], c[0], c[-1])])
-M = json.load(open(os.path.join(H, 'maps/history-h5.json')))['pages']; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); PG = re.split(r'<!--PAGE\n', T)
+ALL = json.load(open(os.path.join(H, '../maps/history.json')))['pages']; M = {k: ALL['writings/' + k] for k in ['reinforcement-learning-history'] + re.findall(r'<!--PAGE\nslug: (\S+)', T)}; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); PG = re.split(r'<!--PAGE\n', T)
 for (k, m), page in zip(M.items(), PG):
     for s in [m['centre'], m['say']] + [q for b in m['branches'] for q in [b['t']] + b['n']]:
         for v in num(s): n += 1; bad += [] if v in num(page) else [f'map {k}: {v} in "{s}"']

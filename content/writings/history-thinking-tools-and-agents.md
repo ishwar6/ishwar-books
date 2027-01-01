@@ -11,19 +11,13 @@ accent: "#e0a96d"
 
 A bat and a ball cost $1.10 together. The bat costs a dollar more than the ball. How much is the ball?
 
-Many people say ten cents, and that is wrong. Daniel Kahneman told this puzzle in the lecture for the 2002 Prize in Economic Sciences in memory of Alfred Nobel. Half of a group of Princeton students fell for it. The right answer is five cents, and a few seconds with a pencil are enough to see it.
+Many people say ten cents, and that is wrong. The right answer is five cents, and a few seconds with a pencil are enough to see it.
 
 Language models had the same weakness, and a stronger reason for it. This page tells how they got a pencil, then tools, and then work that lasts for hours.
 
 ## Two ways to answer
 
-> "The operations of System 1 are fast, automatic, effortless, associative, and difficult to control or modify. The operations of System 2 are slower, serial, effortful, and deliberately controlled"
->
-> Daniel Kahneman, [Nobel Prize lecture](https://www.nobelprize.org/uploads/2018/06/kahnemann-lecture.pdf), 2002
-
-<figure class="narrow"><img src="/img/writings/history/img-kahneman.jpg" alt="Daniel Kahneman, an older person with grey hair and glasses, speaking in front of an audience" loading="lazy" /><figcaption>Daniel Kahneman in January 2009. Photo: nrkbeta, CC BY-SA 2.0, via Wikimedia Commons.</figcaption></figure>
-
-The comparison with models is only a picture, and a model is not a mind. But it helps, because there is a mechanical reason behind it. A Transformer has a fixed number of layers, and each token passes through them once. If the model must name the answer in its first token, a hard sum gets no more layers than an easy one.
+A Transformer has a fixed number of layers, and each token passes through them once. If the model must name the answer in its first token, a hard sum gets no more layers than an easy one.
 
 The fix is to write more tokens before the answer. Each written step becomes input for the next one, so the text works like scratch paper.
 

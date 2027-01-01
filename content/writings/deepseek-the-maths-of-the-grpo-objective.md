@@ -166,7 +166,7 @@ That is the line from the top of the first maths page, worked to the end.
 
 **Where it comes from.** The whole line is equation 3 of [the DeepSeekMath paper](https://arxiv.org/abs/2402.03300). There the ratio is printed as a fraction inside the min; we write it as $$\rho$$. The ratio and the clip are equations 6 and 7 of [the PPO paper](https://arxiv.org/abs/1707.06347) (2017), which writes $$r_t$$ for the ratio.
 
-The KL divergence is from [Kullback and Leibler (1951)](https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence). Its short form is from [a note by John Schulman (2020)](http://joschu.net/blog/kl-approx.html), and DeepSeekMath prints it as equation 4. The corrected form is equation 7 of [the V3.2 report](https://arxiv.org/abs/2512.02556). The steps between these lines are ours.
+The KL divergence is from Kullback and Leibler (1951). Its short form is from [a note by John Schulman (2020)](http://joschu.net/blog/kl-approx.html), and DeepSeekMath prints it as equation 4. The corrected form is equation 7 of [the V3.2 report](https://arxiv.org/abs/2512.02556). The steps between these lines are ours.
 
 The R1 paper prints a second form of this rule. It takes one ratio for the whole answer, the product of the token ratios, and clips that once. For answer 1 that ratio is $$1.1 \times 1.5 = 1.65$$, and the clipped product is $$1.2 \times 1.414 = 1.697$$ in place of 1.626. The KL term changes in the same way: its quotient is also one for the whole answer. Two tokens with $$x = 0.8$$ make $$0.8 \times 0.8 = 0.64$$, and the term is $$0.64 + 0.446 - 1 = 0.086$$, not the 0.023 of the mean. The paper does not discuss the difference. In our toy the KL part is tiny because the trained model still lies close to its reference.
 
@@ -221,7 +221,7 @@ $$
 
 The first two factors are never negative. So the sign is the sign of $$2p - 1$$: the vote helps when $$p$$ is above one half and hurts when it is below. For $$p = 0.6$$ the gain is $$0.6 \times 0.4 \times 0.2 = 0.048$$. With more than two possible answers the limit can be lower, because the right answer only has to beat each wrong one.
 
-**Where it comes from.** Condorcet studied the vote [in 1785](https://plato.stanford.edu/entries/jury-theorems/), for juries. Wang et al. used it to pick a model's answer [in 2022](https://arxiv.org/abs/2203.11171). Pass@K and its repaired form are equation 1 of [Chen et al. (2021)](https://arxiv.org/abs/2107.03374), the paper on OpenAI's Codex model.
+**Where it comes from.** Wang et al. used the majority vote to pick a model's answer [in 2022](https://arxiv.org/abs/2203.11171). Pass@K and its repaired form are equation 1 of [Chen et al. (2021)](https://arxiv.org/abs/2107.03374), the paper on OpenAI's Codex model.
 
 **Why DeepSeek needs it.** The two numbers answer different questions, and a report that mixes them up misleads. This is the difference behind a much quoted line of the DeepSeekMath paper: "RL enhances Maj@K but not Pass@K" ([the specialised models](deepseek-8-the-specialised-models.md)). The authors' reading is that rewards made right answers the model already had come up more reliably, and did not give it new skill. The two averages support that reading but do not prove it, because gains on some questions can hide losses on others. R1-Zero's 77.9% on AIME 2024 is the mean of single tries, called pass@1. With a majority vote the paper reports 86.7% ([the page on R1](deepseek-4-r1-and-reasoning-by-rl.md)).
 
@@ -254,9 +254,8 @@ Every displayed equation on the six maths pages has a test in `code/deepseek/eqs
 1. Z. Shao et al. [*DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*](https://arxiv.org/abs/2402.03300). 2024. GRPO, the advantage, Maj@K and Pass@K.
 2. DeepSeek-AI. [*DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*](https://arxiv.org/abs/2501.12948). 2025. The R1 settings and the AIME figures.
 3. J. Schulman et al. [*Proximal Policy Optimization Algorithms*](https://arxiv.org/abs/1707.06347). 2017. The ratio and the clip.
-4. S. Kullback, R. Leibler. [*On Information and Sufficiency*](https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence). 1951. The link opens an overview.
-5. J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The short form of the KL term.
-6. Z. Liu et al. [*Understanding R1-Zero-Like Training: A Critical Perspective*](https://arxiv.org/abs/2503.20783). 2025. The length bias of GRPO.
-7. DeepSeek-AI. [*DeepSeek-V3.2*](https://arxiv.org/abs/2512.02556). 2025. Equation 7, the corrected KL term.
-8. M. Chen et al. [*Evaluating Large Language Models Trained on Code*](https://arxiv.org/abs/2107.03374). 2021. Equation 1, Pass@K.
-9. X. Wang et al. [*Self-Consistency Improves Chain of Thought Reasoning in Language Models*](https://arxiv.org/abs/2203.11171). 2022. The majority vote.
+4. J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The short form of the KL term.
+5. Z. Liu et al. [*Understanding R1-Zero-Like Training: A Critical Perspective*](https://arxiv.org/abs/2503.20783). 2025. The length bias of GRPO.
+6. DeepSeek-AI. [*DeepSeek-V3.2*](https://arxiv.org/abs/2512.02556). 2025. Equation 7, the corrected KL term.
+7. M. Chen et al. [*Evaluating Large Language Models Trained on Code*](https://arxiv.org/abs/2107.03374). 2021. Equation 1, Pass@K.
+8. X. Wang et al. [*Self-Consistency Improves Chain of Thought Reasoning in Language Models*](https://arxiv.org/abs/2203.11171). 2022. The majority vote.

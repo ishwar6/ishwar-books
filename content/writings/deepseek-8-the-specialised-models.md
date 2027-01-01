@@ -244,8 +244,6 @@ Work it by hand with $$p = 0.6$$ and $$K = 3$$. Three right answers can happen i
 
 Now change one number. With $$p = 0.4$$, Maj@3 is $$0.4^3 + 3 \times 0.4^2 \times 0.6 = 0.064 + 0.288 = 0.352$$. That is lower than one sample alone. A vote makes the favourite answer stronger, right or wrong. With 33 samples, the vote is right 87.9% of the time at $$p = 0.6$$ and only 12.1% at $$p = 0.4$$. Pass@33 is above 99.9% in both cases (`code/deepseek/part8_vote_by_hand.py`, exact arithmetic).
 
-This effect of a vote is old. It is known as Condorcet's jury theorem, from 1785.
-
 The two-answer formula is a teaching case. Real maths questions have many possible wrong answers, so the paper and our toy below count real votes. The lesson is the same: Pass@K rewards a model that is sometimes right, and Maj@K rewards a model that is usually right.
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · Figure 7 · page 21

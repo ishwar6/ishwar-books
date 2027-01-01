@@ -136,7 +136,7 @@ $$
 
 $$h_t$$ is the hidden state of token $$t$$, 7,168 numbers. $$W^{DKV}$$ (D for down) makes the latent $$c^{KV}_t$$. $$W^{UK}$$ (U for up, K for key) makes the keys $$k^{C}_t$$ from it. The raised letters are labels, not powers: KV says "for keys and values", and C says "content". The released code also puts an RMSNorm on the latent before it is stored ([rung 9](deepseek-the-maths-of-saving-work.md#rung-9-the-loss-of-multi-token-prediction) has the formula); the paper's lines leave it out. The two hold $$3{,}670{,}016 + 8{,}388{,}608 = 12{,}058{,}624$$ numbers, 9.74 times fewer than the direct matrix. This count is ours, from the sizes in the config file.
 
-**Where it comes from.** Eckart and Young showed in 1936 how to find the best low-rank copy of any matrix ([the theorem](https://en.wikipedia.org/wiki/Low-rank_approximation)). MLA does not copy a finished matrix. It trains the two thin ones from the start. The two lines are equations 9 and 10 of [the DeepSeek-V2 report](https://arxiv.org/abs/2405.04434), which introduced MLA, and equation 11 makes the values from the same latent.
+**Where it comes from.** MLA does not shrink a finished matrix. It trains the two thin ones from the start. The two lines are equations 9 and 10 of [the DeepSeek-V2 report](https://arxiv.org/abs/2405.04434), which introduced MLA, and equation 11 makes the values from the same latent.
 
 The saving in weights is not the main prize. The main prize is in what the model must **remember**. The keys and values of old tokens are stored, so that they are not computed again for each new token. With low rank, the model stores the latent in place of the content keys and the values.
 

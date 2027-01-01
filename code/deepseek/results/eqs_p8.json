@@ -34,7 +34,7 @@
    "\\text{Maj@}K = \\sum_{j > K/2} \\binom{K}{j}\\, p^{j} (1-p)^{K-j}"
   ],
   "kind": "standard",
-  "source": "Binomial distribution, Condorcet (1785); DeepSeekMath, Figure 7, measures it by counting",
+  "source": "Binomial distribution; DeepSeekMath, Figure 7, measures it by counting",
   "url": "https://arxiv.org/abs/2402.03300",
   "matters": "A vote makes the favourite answer stronger, so it helps only a model that is usually right.",
   "at": "rl-enhances-majk-but-not-passk",

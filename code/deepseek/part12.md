@@ -588,7 +588,7 @@ $$
 
 **Why it matters.** A vote makes the favourite answer stronger, so it helps only a model that is usually right.
 
-A textbook result, [Binomial distribution, Condorcet (1785); DeepSeekMath, Figure 7, measures it by counting](https://arxiv.org/abs/2402.03300). [See each step](deepseek-8-the-specialised-models.md#rl-enhances-majk-but-not-passk).
+A textbook result, [Binomial distribution; DeepSeekMath, Figure 7, measures it by counting](https://arxiv.org/abs/2402.03300). [See each step](deepseek-8-the-specialised-models.md#rl-enhances-majk-but-not-passk).
 
 ### The reward of the proof writer
 

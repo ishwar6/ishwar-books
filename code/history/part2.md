@@ -475,7 +475,6 @@ When you have few pictures or a small device. The built-in beliefs of the CNN re
 **References**
 
 - [Hubel's Nobel lecture](https://www.nobelprize.org/uploads/2018/06/hubel-lecture.pdf)
-- [the 1981 prize](https://www.nobelprize.org/prizes/medicine/1981/summary/)
 - [Fukushima 1980](https://doi.org/10.1007/BF00344251)
 - [Fukushima at the Franklin Institute](https://fi.edu/en/awards/laureates/kunihiko-fukushima)
 - [LeCun et al. 1989](https://proceedings.neurips.cc/paper_files/paper/1989/hash/53c3bce66e43be4f209556518c2fcb54-Abstract.html)

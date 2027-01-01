@@ -43,7 +43,7 @@ def _():
 
 @eq('maj-at-k', 'Maj@K with two possible answers',
     tex=r'''\text{Maj@}K = \sum_{j > K/2} \binom{K}{j}\, p^{j} (1-p)^{K-j}''',
-    kind='standard', source='Binomial distribution, Condorcet (1785); DeepSeekMath, Figure 7, measures it by counting', url=DSM,
+    kind='standard', source='Binomial distribution; DeepSeekMath, Figure 7, measures it by counting', url=DSM,
     matters='A vote makes the favourite answer stronger, so it helps only a model that is usually right.', at=VOTE, main=True)
 def _():
     f = lambda p, K: sum(math.comb(K, j) * p ** j * (1 - p) ** (K - j) for j in range(K // 2 + 1, K + 1))

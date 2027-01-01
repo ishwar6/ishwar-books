@@ -177,8 +177,7 @@ The same ticket, now as decisions: *what is it about? do they want it fixed? how
 2. Vercel, [*AI Gateway: Jev model launch*](https://vercel.com/blog/ai-gateway-jev-model-launch) (Sep 18 2026).
 3. S. Larson et al. *An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction* (CLINC150). EMNLP 2019.
 4. I. Casanueva et al. *Efficient Intent Detection with Dual Sentence Encoders* (BANKING77). NLP4ConvAI 2020.
-5. D. Kahneman. *Thinking, Fast and Slow.* 2011.
-6. Language-model baseline: Gemini 2.5 Flash. All the Jev calls in these experiments cost about nine cents in total.
+5. Language-model baseline: Gemini 2.5 Flash. All the Jev calls in these experiments cost about nine cents in total.
 
 ## Read more on this site
 

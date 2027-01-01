@@ -71,7 +71,7 @@ A loss is easier to feel after one more step. Raise $$e$$ to it: $$e^{1.135} = 3
 > [!DEFINITION] Cross-entropy loss
 > For one position: minus the natural logarithm of the share that the model gave to the token that really came next. For a text: the average of that over all positions. It is 0 only if the model gave the right token a share of 1 every time.
 
-**Where it comes from.** John Napier published the first logarithms [in 1614](https://mathshistory.st-andrews.ac.uk/Biographies/Napier/), to turn long multiplications into additions. That is still their job here. In 1948 [Shannon](https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf) made the logarithm of a probability the measure of information. Bridle's 1989 paper then joined minus the log of the right share with softmax, as the loss of a network.
+**Where it comes from.** The logarithm turns long multiplications into additions. In 1948 [Shannon](https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf) made the logarithm of a probability the measure of information. Bridle's 1989 paper then joined minus the log of the right share with softmax, as the loss of a network.
 
 **Why DeepSeek needs it.** This is the loss of pre-training on [the page on training V3](deepseek-3-training-v3.md), over 14.8 trillion tokens. Equal shares for all of V3's 129,280 tokens give the loss $$-\ln(1 / 129{,}280) = \ln 129{,}280 = 11.77$$. That is the mark of pure guessing. A new model with random weights starts near it, not exactly on it. Training pushes that number down. The same loss, used on a second prediction, is rung 9. The same logarithm of a share is what the reward multiplies in rung 12.
 
@@ -231,7 +231,7 @@ $$\sqrt{\hat v}$$ is the usual size of the slope. So the fraction is near $$\pm 
 
 By hand, the first step on the bowl, with $$w = 5$$, $$g = 4$$, $$\eta = 0.1$$ and V3's settings $$\beta_1 = 0.9$$, $$\beta_2 = 0.95$$, $$\lambda = 0.1$$. The averages are $$m = 0.4$$ and $$v = 0.05 \times 16 = 0.8$$. Repaired, they are $$\hat m = 4$$ and $$\hat v = 16$$. The fraction is $$4 / 4 = 1$$, and the new weight is $$5 - 0.1 \times (1 + 0.5) = 4.85$$. With a slope of 0.004 the fraction would be 1 again. So the size of a steady slope no longer matters, and $$\eta$$ sets the speed. Slopes that jump up and down still give smaller steps.
 
-**Where it comes from.** Newton and Leibniz built the calculus of slopes [in the 1660s and 1670s](https://mathshistory.st-andrews.ac.uk/HistTopics/The_rise_of_calculus/). Cauchy proposed the walk down the slope [in 1847](https://en.wikipedia.org/wiki/Gradient_descent). Rumelhart, Hinton and Williams made backpropagation widely known [in 1986](https://www.nature.com/articles/323533a0). The slope $$p_j - y_j$$ stands in Bridle's 1989 paper. AdamW is Algorithm 2 of [Loshchilov and Hutter (2017)](https://arxiv.org/abs/1711.05101). We write one learning rate $$\eta$$ where they write a schedule and a step size.
+**Where it comes from.** Rumelhart, Hinton and Williams made backpropagation widely known [in 1986](https://www.nature.com/articles/323533a0). The slope $$p_j - y_j$$ stands in Bridle's 1989 paper. AdamW is Algorithm 2 of [Loshchilov and Hutter (2017)](https://arxiv.org/abs/1711.05101). We write one learning rate $$\eta$$ where they write a schedule and a step size.
 
 ## What you have now
 

@@ -114,8 +114,6 @@ The slope is $$1913.9 / 2961.4 = 0.646$$, close to his $$0.667$$. Parents who ar
 
 <figure class="narrow"><img src="/img/writings/history/img-galton.jpg" alt="A black-and-white photograph of Francis Galton as a young man, seated, in a dark coat" loading="lazy" /><figcaption>Francis Galton in the 1850s. Public domain, via Wikimedia Commons.</figcaption></figure>
 
-This history has a dark side. In 1883 Galton also [coined the word "eugenics"](https://www.genome.gov/about-genomics/fact-sheets/Eugenics-and-Scientific-Racism), the idea of controlling who has children. That idea was used to justify terrible crimes. The arithmetic of the line is sound; what he wanted to do with it was not.
-
 ## 1958: from a line to a probability
 
 Will this loan be repaid? Is this e-mail spam? The answer is yes or no. A line can return 1.7 or $$-3$$, and neither is a probability.

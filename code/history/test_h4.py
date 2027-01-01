@@ -44,7 +44,7 @@ al = lambda q: .5 * math.log((1 - q) / q); has(f'$$0.5 \\times \\ln 4 = {f(al(.2
 assert abs((1 - 1 / 3681) ** 3681 - .37) < .004; has('about 37% do not come at all', 'Spam with $$p = 0.8$$ leaves 0.2')
 assert -(-2) / (1 + 1) == 1 and .5 * (4 / 2 + 4 / 2 - 0 / 3) - 1 == 1; has('$$\\tfrac{1}{2}(2 + 2 - 0) - 1 = 1$$')
 has(f'$$250 + 0.1 \\times 40 = {250 + .1 * 40:.0f}$$. Now {300 - 254} is left', f'$$-0.8 + 1 = +{-.8 + 1:.1f}$$', f'changes by $${-.8 + .5:.1f}$$')
-M = json.load(open(os.path.join(H, 'maps/history-h4.json')))['pages']; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); P = re.split(r'<!--PAGE\n', T)
+ALL = json.load(open(os.path.join(H, '../maps/history.json')))['pages']; M = {k: ALL['writings/' + k] for k in ['classical-machine-learning'] + re.findall(r'<!--PAGE\nslug: (\S+)', T)}; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); P = re.split(r'<!--PAGE\n', T)
 for (k, m), page in zip(M.items(), P):
     for s in [m['centre'], m['say']] + [q for b in m['branches'] for q in [b['t']] + b['n']]:
         for v in num(s): n += 1; bad += [] if v in num(page) else [f'map {k}: {v} in "{s}"']

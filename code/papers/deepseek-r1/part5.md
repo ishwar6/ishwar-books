@@ -486,7 +486,7 @@ The paper explains the choice in one sentence: a lower value cuts the gradient o
 
 ### What rejection sampling means
 
-The name comes from statistics. Suppose you want random points from a strange shape, but you only know how to draw points from a simple box around it. Throw points into the box at random. Keep the points that land inside the shape, and reject the rest. What you keep is a fair sample of the shape. John von Neumann described the method in [a short paper of 1951](https://mcnp.lanl.gov/pdf_files/InBook_Computing_1961_Neumann_JohnVonNeumannCollectedWorks_VariousTechniquesUsedinConnectionwithRandomDigits.pdf), and it is still a basic tool of Monte Carlo methods.
+The name comes from statistics. Suppose you want random points from a strange shape, but you only know how to draw points from a simple box around it. Throw points into the box at random. Keep the points that land inside the shape, and reject the rest. What you keep is a fair sample of the shape. 
 
 {{FIG:rk5_box|In short: throw ten points into a box. Four land inside the shape and are kept, and six are rejected. The kept points are a fair sample of the shape. For a language model, the box is the model and the shape is "good answers".}}
 

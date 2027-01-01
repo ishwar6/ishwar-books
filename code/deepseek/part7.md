@@ -172,7 +172,7 @@ $$
 S_{\text{GiB}} = \frac{S_{\text{bytes}}}{2^{30}}
 $$
 
-$$S_{\text{bytes}}$$ is the size in bytes and $$S_{\text{GiB}}$$ is the same size in gibibytes. The two units are definitions, listed by [NIST](https://physics.nist.gov/cuu/Units/binary.html). A tiny example: a file of 2,147,483,648 bytes is $$2{,}147{,}483{,}648 / 1{,}073{,}741{,}824 = 2$$ GiB, but 2.147 GB. For the real file: $$140.2 \times 10^9 / 2^{30} = 130.6$$ GiB.
+$$S_{\text{bytes}}$$ is the size in bytes and $$S_{\text{GiB}}$$ is the same size in gibibytes. The two units are definitions. A tiny example: a file of 2,147,483,648 bytes is $$2{,}147{,}483{,}648 / 1{,}073{,}741{,}824 = 2$$ GiB, but 2.147 GB. For the real file: $$140.2 \times 10^9 / 2^{30} = 130.6$$ GiB.
 
 ```text
 == 2. The GB versus GiB trap ==

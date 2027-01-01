@@ -146,7 +146,7 @@ Take $$q = (1, 2, 2)$$ and $$k = (2, 2, 1)$$. The dot product is $$2 + 4 + 2 = 8
 
 Some papers write the same thing as $$q^{\top} k$$. The small T means "laid on its side". It is a habit from matrix algebra, and the number is the same.
 
-**Where it comes from.** The dot product came into textbooks with the vector algebra that J. Willard Gibbs taught at Yale in the 1880s ([the book made from his classes](https://en.wikipedia.org/wiki/Vector_Analysis)). The two rules above are school geometry, and the steps are ours.
+**Where it comes from.** The two rules above are school geometry, and the steps are ours. [The Transformer paper](https://arxiv.org/abs/1706.03762) uses the dot product to score how well two tokens match.
 
 **Why DeepSeek needs it.** A model must compare things all the time: a question with a note, a token with an expert. The dot product does that with one multiplication and one addition for each pair of numbers. So almost every score in the series is one.
 
@@ -199,7 +199,7 @@ $$
 
 The bracket is the sum of column $$j$$, and that is 1. So each input is shared out among the outputs, and nothing is lost or made. The rows do the second half of the work. A row holds no negative number and adds up to 1, so each output is a weighted mean of the inputs. A mean never lies above the largest input or below the smallest one.
 
-**Where it comes from.** Sylvester gave the matrix its name in 1850, and Cayley wrote down its algebra in 1858 ([a short history](https://mathshistory.st-andrews.ac.uk/HistTopics/Matrices_and_determinants/)). The rule for the mixing matrix is equation 6 of [the mHC paper](https://arxiv.org/abs/2512.24880), where it is called "doubly stochastic". The proof in one line above is ours.
+**Where it comes from.** The rule for the mixing matrix is equation 6 of [the mHC paper](https://arxiv.org/abs/2512.24880), where it is called "doubly stochastic". The proof in one line above is ours.
 
 ## Rung 3: softmax and sigmoid
 
@@ -278,7 +278,7 @@ A score of 0 gives $$1 / (1 + 1) = 0.5$$. For a score of 2, $$e^{-2} = 1 / 7.389
 
 It is a softmax over two items, the score $$x$$ and a fixed score of 0. The share of the first is $$e^{x} / (e^{x} + 1)$$. Divide the top and the bottom by $$e^{x}$$, and that is $$1 / (1 + e^{-x})$$.
 
-**Where it comes from.** Physicists have used this formula since Boltzmann in 1868, for the chance of each state of a gas ([history](https://en.wikipedia.org/wiki/Softmax_function)). John Bridle brought it to neural networks and called it softmax, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html). The sigmoid is older still: Verhulst used the curve from 1838 to describe [how a population grows](https://en.wikipedia.org/wiki/Logistic_function).
+**Where it comes from.** John Bridle brought this formula to neural networks and called it softmax, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html).
 
 **Why DeepSeek needs it.** Without shares there is no next token to pick and no loss to train on. Softmax makes the final shares of the 129,280 tokens in V3's vocabulary, and the weights inside attention (rung 6).
 

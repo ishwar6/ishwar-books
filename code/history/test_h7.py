@@ -66,7 +66,7 @@ sm = lambda z, t: np.exp(np.array(z) / t) / np.exp(np.array(z) / t).sum(); a, b 
 sp = lambda a, g: (1 - a ** (g + 1)) / (1 - a); has(f'$$(1 - 0.8^5)/0.2 = {f(sp(.8, 4))}$$', f'gives {f(sp(.85, 1))} to {f(sp(.9, 1))} tokens', f'= 0.875/0.5 = {f(sp(.5, 2))}$$', f'needs {70 * 2} GB in 16 bits, {70} GB in 8 and {70 // 2} GB in 4')
 d = res('h7_distill'); M = d['mean']['60000']; has(f'The teacher gets {pc(d["teacher"])}', f'it names {pc(M["raw3"])} of the 3s', f'it names {pc(M["on3"])} of them', f'{pc(M["teacher"])} against {pc(M["labels"])} with all pictures'); assert 90 < d['weights'][0] / d['weights'][1] < 110; assert 2017 - 1991 == 26 and 2015 - 1994 == 21; has('Experts waited 26 years', 'tokens waited 21')
 
-M = json.load(open(os.path.join(H, 'maps/history-h7.json')))['pages']; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); P = re.split(r'<!--PAGE\n', T)
+ALL = json.load(open(os.path.join(H, '../maps/history.json')))['pages']; M = {k: ALL['writings/' + k] for k in ['inside-a-modern-language-model'] + re.findall(r'<!--PAGE\nslug: (\S+)', T)}; num = lambda s: set(re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', s)); P = re.split(r'<!--PAGE\n', T)
 for (k, m), page in zip(M.items(), P):
     for s in [m['centre'], m['say']] + [q for b in m['branches'] for q in [b['t']] + b['n']]:
         for v in num(s): n += 1; bad += [] if v in num(page) else [f'map {k}: {v} in "{s}"']
