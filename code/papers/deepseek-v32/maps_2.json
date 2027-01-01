@@ -25,7 +25,7 @@
     "t": "Why ReLU?",
     "c": 4,
     "n": [
-     "a \"no\" becomes silence",
+     "a bad match becomes 0",
      "without it, 64 heads work like one",
      "the paper's reason: it is fast"
     ]
@@ -34,7 +34,7 @@
     "t": "What does it cost?",
     "c": 3,
     "n": [
-     "a score: 8,192 multiplications",
+     "comparing: 8,192 multiplications",
      "a full read: 139,264, or 17 times more",
      "our timing: 2.03 ms against 10.80 ms"
     ]
@@ -44,7 +44,7 @@
     "c": 3,
     "n": [
      "best possible 64 hold 85.6%",
-     "our small indexer: 84.9%",
+     "our small one: 84.9% (layer 12)",
      "8 bits: 98% same picks"
     ]
    },

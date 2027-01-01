@@ -1,0 +1,5 @@
+penalty k   best length (search)   (formula)   chance to solve   points per 1,000 more tokens
+0.2                12,876              12,876          74.0%                     
+0.1                18,421              18,421          82.0%                 1.44
+0.05               23,966              23,966          86.0%                 0.72
+0.025              29,511              29,511          88.0%                 0.36

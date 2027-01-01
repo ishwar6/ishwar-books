@@ -1,0 +1,31 @@
+{
+ "before": {
+  "test_never_below_zero": "fail",
+  "test_plain_sum": "pass",
+  "test_coupon": "pass"
+ },
+ "after": {
+  "gold patch": {
+   "test_never_below_zero": "pass",
+   "test_plain_sum": "pass",
+   "test_coupon": "pass"
+  },
+  "bad patch": {
+   "test_never_below_zero": "pass",
+   "test_plain_sum": "pass",
+   "test_coupon": "fail"
+  }
+ },
+ "judge": {
+  "gold patch": [
+   1,
+   0,
+   true
+  ],
+  "bad patch": [
+   1,
+   1,
+   false
+  ]
+ }
+}

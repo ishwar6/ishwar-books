@@ -1,0 +1,23 @@
+true KL(new || ref), all three words added up: 0.1551
+                            samples from new   samples from old
+k3, exact average                     0.1551             0.2695
+Equation 7, exact average                  -             0.1551
+one million samples from old: k3 0.2685 (spread 0.706), Equation 7 0.1546 (spread 0.347)
+
+-- slope for each logit         teapot      cup      box
+true KL(new || ref)            +0.1270  -0.0388  -0.0882
+Equation 7                     +0.1270  -0.0388  -0.0882
+k3, samples from old           +0.3314  +0.0571  -0.3886
+k3, samples from new           +0.2000  +0.0000  -0.2000
+Eq. 7, ratio frozen            +0.2000  -0.0000  -0.2000
+true KL(ref || new)            +0.2000  +0.0000  -0.2000
+
+-- the word "box": old 0.10, reference 0.25, and the new policy falls
+  new p   weight of k3   weight of Equation 7
+   0.25         -0.000             +0.0000
+    0.1         -1.500             -0.9163
+   0.05         -4.000             -0.8047
+  0.005        -49.000             -0.1956
+ 0.0005       -499.000             -0.0311
+  5e-05      -4999.000             -0.0043
+largest size that Equation 7 can reach below the reference: 0.25 / (e x 0.1) = 0.9197

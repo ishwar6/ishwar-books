@@ -1,0 +1,6 @@
+grid lines used: 9 on the x axis, 8 on the y axis
+Summary               140:53.4  193:57.0  257:59.0  365:60.2
+Discard-75%           107:54.3  129:56.9  143:57.1  160:57.6
+Discard-all           118:51.0  183:58.5  235:61.6  278:63.5  316:64.8  350:65.9  381:66.6  404:67.3  411:67.7
+Parallel-fewest-step  87:51.5  175:58.9  262:62.3  350:64.2  437:65.3  525:66.5  612:67.2  700:67.8  787:68.1  874:68.5
+(each pair is real steps : BrowseComp score)

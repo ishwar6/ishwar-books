@@ -1,0 +1,15 @@
+-- the same numbers, added in another order
+(0.1 + 1e20) - 1e20 = 0.0     0.1 + (1e20 - 1e20) = 0.1
+
+-- a toy router: four experts, the best two are used
+nudge 0.0      experts [1, 2]  output +1.6636   with the saved choice +1.6636
+nudge 5e-05    experts [1, 2]  output +1.6636   with the saved choice +1.6636
+nudge 0.0002   experts [1, 3]  output +0.0045   with the saved choice +1.6636
+nudge 0.01     experts [1, 3]  output -0.0020   with the saved choice +1.6636
+
+-- a real model: the same weights and the same text, in 16-bit and in 32-bit numbers
+10,240 written tokens. Router choices that changed: 4.2%
+tokens with a changed choice in at least one of the 24 layers: 53.7%
+                          KL for each token   ratio off by 1.2 times   worst ratio
+32-bit, routes free                0.002257                 1.982%          2.35
+32-bit, routes kept                0.001237                 0.264%          1.98

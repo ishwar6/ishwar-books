@@ -1,0 +1,24 @@
+{
+ "part-8-thinking-with-tools": {
+  "centre": "Keep the notes",
+  "say": "V3.2 keeps its thoughts while tools answer, and clears them when the user asks something new.",
+  "branches": [
+   { "t": "What is a tool call?", "c": 1, "n": ["the model writes a request as text", "a program runs it, the result joins the text", "no memory: the whole text is read again"] },
+   { "t": "The R1 rule", "c": "bad", "n": ["clear old thoughts at every new message", "after each result: plan everything again"] },
+   { "t": "The V3.2 rule", "c": 3, "n": ["clear only when the user speaks", "calls and results always stay", "request 1.3: thoughts 1 and 2, request 2.1: none"] },
+   { "t": "What does it save?", "c": 4, "n": ["the plan is written once, not at every call", "the price: kept thoughts are read again"] },
+   { "t": "Where does it fail?", "c": 2, "n": ["tool results sent as user messages", "each one looks like a new question, and the thoughts go"] },
+   { "t": "And later?", "c": 0, "n": ["V4 with tools keeps all thoughts", "check the rule of your model"] }
+  ]
+ },
+ "v32-cold-start": {
+  "centre": "Cold start",
+  "say": "An instruction makes the new behaviour happen now and then, and practice with a score makes it common.",
+  "branches": [
+   { "t": "What was there?", "c": "bad", "n": ["pile 1: thinking, no tools", "pile 2: tools, no thinking", "wanted: both together"] },
+   { "t": "Three system prompts", "c": 1, "n": ["Table 6: reason first", "Table 7: a Python tool, strict format", "Table 8: tools inside the thinking, at most 20 runs"] },
+   { "t": "A group needs a good try", "c": 3, "n": ["chance: 1 - (1 - p)^G", "p = 1%, 16 tries: 14.9% of groups", "all fail or all good: nothing to learn"] },
+   { "t": "How practice helps", "c": 4, "n": ["a mixed group makes the good try more likely", "so the next one comes sooner", "a start at 0 never moves, a tiny start is slow"] }
+  ]
+ }
+}

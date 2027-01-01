@@ -1,0 +1,14 @@
+Qwen/Qwen2.5-0.5B-Instruct, 30 sums, 20 runs for each template, temperature 1.0
+example: Tom has 28 marbles. He gets 83 more and then loses 3. How many marbles does he have?  (108)
+
+-- boxed template
+scores of the runs: 90 90 97 83 87 87 80 93 80 90 80 83 87 93 90 90 90 90 87 83
+mean 87.5, lowest 80.0, highest 96.7, standard deviation 4.7
+answers without a marked final answer: 78 of 600
+
+-- official template
+scores of the runs: 60 63 57 63 67 57 63 67 53 70 67 60 67 53 60 67 67 60 73 50
+mean 62.2, lowest 50.0, highest 73.3, standard deviation 6.0
+answers without a marked final answer: 72 of 600
+
+same model, same questions, other template: +25.3 points for boxed

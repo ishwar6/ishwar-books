@@ -1,0 +1,31 @@
+== The filter "at least one pass in 100 tries"
+chance of one try    task is kept
+0.00%                0.0%
+0.01%                1.0%
+0.10%                9.5%
+1.00%                63.4%
+3.00%                95.2%
+5.00%                99.4%
+10.00%               100.0%
+0 passes in 100 tries still allows a true chance up to 2.95% (95% bound)
+
+== Table 5 against equal, independent tasks
+model              pass@1   pass@2: paper / formula   pass@4: paper / formula
+V3.2-Exp             12%          18% / 22.6%                 26% / 40.0%
+Sonnet 4.5           34%          47% / 56.4%                 62% / 81.0%
+Gemini 3.0 Pro       51%          65% / 76.0%                 74% / 94.2%
+GPT-5-Thinking       62%          75% / 85.6%                 82% / 97.9%
+
+== Which mixes of 50 tasks fit, if each task was tried exactly 4 times? (our assumption)
+model              never solved   solved 1 to 3 times   solved 4 of 4   mixes that fit
+V3.2-Exp                     37              10 to 13          0 to 3               15
+Sonnet 4.5                   19              22 to 27          4 to 9               36
+Gemini 3.0 Pro               13              21 to 29         8 to 16               60
+GPT-5-Thinking                9              19 to 27        14 to 22               60
+equal tasks with GPT-5-Thinking's 62%: 1 task never solved, 7 solved 4 of 4 (average)
+
+== How sure is a score from 50 tasks?
+V3.2-Exp           12% give or take 9 points (one try for each task)
+Sonnet 4.5         34% give or take 13 points (one try for each task)
+Gemini 3.0 Pro     51% give or take 14 points (one try for each task)
+GPT-5-Thinking     62% give or take 13 points (one try for each task)

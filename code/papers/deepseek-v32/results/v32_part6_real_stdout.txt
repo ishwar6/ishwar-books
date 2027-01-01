@@ -1,0 +1,26 @@
+-- old policy = 90% Instruct, 7,015 sampled tokens. True KL(new || ref) = 0.1985 for each token
+                                       k3      Equation 7
+exact average under old            0.2056       0.1985
+error of the average                +3.6%         0.0%
+error of the slope                  60.5%         0.0%
+average over the sampled tokens    0.1769       0.1766
+largest weight, all tokens           15.5         25.1
+tokens with new < ref / 10:  5 of 7,015
+    their mean weight                11.9          2.0
+    their largest weight             15.5          2.3
+largest k3 weight: old 0.0049, new 0.0022, ref 0.037
+largest Equation 7 weight: old 0.95, new 0.98, ref 2.8e-11
+
+-- old policy = 50% Instruct, 7,200 sampled tokens. True KL(new || ref) = 0.2369 for each token
+                                       k3      Equation 7
+exact average under old           23.7641       0.2369
+error of the average             +9931.4%         0.0%
+error of the slope               15989.8%         0.0%
+average over the sampled tokens    1.4312       0.1767
+largest weight, all tokens         7277.7         26.5
+tokens with new < ref / 10:  28 of 7,200
+    their mean weight               327.4          0.6
+    their largest weight           7277.7          2.4
+largest k3 weight: old 4.3e-06, new 3.4e-11, ref 2.5e-07
+largest Equation 7 weight: old 0.026, new 0.035, ref 7.9e-11
+

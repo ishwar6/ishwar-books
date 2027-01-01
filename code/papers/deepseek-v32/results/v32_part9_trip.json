@@ -1,0 +1,74 @@
+{
+ "sizes": {
+  "hotel": 20,
+  "restaurant": 30,
+  "attraction": 20
+ },
+ "cities": 5,
+ "forms": 5832000000000000000,
+ "budget": 1900,
+ "v1": 6635520000,
+ "v2": 3063398400,
+ "v3": 178128,
+ "tool_calls": 86,
+ "tried": 1,
+ "tried1700": 6,
+ "calls1700": 86,
+ "solve_ms": 1.1600830039242283,
+ "mean2": 2.145,
+ "mean3": 28204.75,
+ "check_us": 12.779539600160206,
+ "plan": [
+  {
+   "time": "2025-10-01",
+   "city": "Suzhou",
+   "hotel": "Willow Suzhou Hotel",
+   "afternoon_restaurant": "Garden Suzhou Kitchen",
+   "evening_restaurant": "Moon Suzhou Kitchen",
+   "afternoon_attraction": "Stone Suzhou Park"
+  },
+  {
+   "time": "2025-10-02",
+   "city": "Hangzhou",
+   "hotel": "Willow Hangzhou Hotel",
+   "afternoon_restaurant": "Old Hangzhou Kitchen",
+   "evening_restaurant": "Red Hangzhou Kitchen",
+   "afternoon_attraction": "Silver Hangzhou Park"
+  },
+  {
+   "time": "2025-10-03",
+   "city": "Nanjing",
+   "hotel": "Willow Nanjing Hotel",
+   "afternoon_restaurant": "Garden Nanjing Kitchen",
+   "evening_restaurant": "Old Nanjing Kitchen",
+   "afternoon_attraction": "Silver Nanjing Park"
+  }
+ ],
+ "costs": [
+  604,
+  606,
+  536
+ ],
+ "verdict": {
+  "the right plan": [],
+  "same lunch and dinner": [
+   "repeat"
+  ],
+  "hotel in another city": [
+   "wrong city",
+   "repeat"
+  ],
+  "a hotel that does not exist": [
+   "unknown place"
+  ],
+  "only two days": [
+   "format"
+  ],
+  "a list in place of a city": [
+   "format"
+  ],
+  "dearest hotel on day 1": [
+   "total budget"
+  ]
+ }
+}

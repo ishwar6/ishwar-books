@@ -1,0 +1,14 @@
+{
+ "part-5-quality-and-cost": {
+  "centre": "Good and cheap?",
+  "say": "Three tests show no big loss of quality, and the saving grows with the length of the text.",
+  "branches": [
+   { "t": "Exams", "c": 1, "n": ["13 scores: 6 up, 6 down, 1 the same", "mean change: -0.1 points", "5 of 7 thinking tests went down a little"] },
+   { "t": "What is Elo?", "c": 4, "n": ["a rating gap is a chance to win", "200 points: 76 of 100", "400 points: odds of 10 to 1"] },
+   { "t": "What does on par mean?", "c": "bad", "n": ["arena: +4.3 points, margin 11.9", "too close to tell, not equal", "AA-LCR: 65 to 69, margin 13"] },
+   { "t": "Work for one token", "c": 2, "n": ["old: 17 × t glances", "new: t + 17 × 2,048 at most", "at 131,072: 13.4 times less"] },
+   { "t": "The curves", "c": 3, "n": ["decoding bends at 2,107", "prefill bends at 6,746", "3.6× and 8.6× less"] },
+   { "t": "Cost is not price", "c": 0, "n": ["cost = rent ÷ tokens in an hour", "2 dollars, 2,229 a second: $0.25", "price: $1.68 to $0.42"] }
+  ]
+ }
+}

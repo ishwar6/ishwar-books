@@ -23,5 +23,12 @@ draw('rk1_double', 400, 'Every token reads itself and the tokens before it. Four
   s.arrow(176, 250, 276, 250, 0, { thick: true }).text(222, 232, 'double', { size: 20 })
   s.text(300, 388, 'Twice the text, almost four times the work.', { size: 21 })
 })
+draw('rk1_limit', 372, 'The same staircase of 8 tokens, but each row has at most two coloured squares. The grey squares are skipped. That leaves 15 pairs of 36.', (s) => {
+  const pick = [[0], [0, 1], [0, 2], [1, 3], [0, 4], [2, 5], [1, 6], [4, 7]]
+  for (let r = 0; r < 8; r++) for (let k = 0; k <= r; k++) { const on = pick[r].includes(k); s.box(40 + k * 36, 24 + r * 36, 31, 31, on ? 3 : 0, [], { r: 2, hatch: on, dash: !on }) }
+  s.text(466, 96, 'at most 2 in each row', { size: 21, bold: true, c: 3 })
+  s.text(466, 164, '1+2+2+2+2+2+2+2', { size: 21 }).text(466, 200, '= 15 pairs', { size: 24, bold: true, c: 3 }).text(466, 236, 'not 36', { size: 21 })
+  s.text(300, 352, 'The dashed squares are never read.', { size: 21 })
+})
 fs.writeFileSync(new URL('./results/sketches_1.json', import.meta.url), JSON.stringify(F, null, 1))
 console.log(Object.keys(F).length, 'sketches')

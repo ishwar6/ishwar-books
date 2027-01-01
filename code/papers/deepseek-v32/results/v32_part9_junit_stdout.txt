@@ -1,0 +1,18 @@
+issue: "With a big coupon, the total is below zero."
+
+test                    before    gold patch   bad patch
+test_never_below_zero   fail      pass         pass
+test_plain_sum          pass      pass         pass
+test_coupon             pass      pass         fail
+
+gold patch: F2P = 1, P2F = 0 -> keep
+bad patch: F2P = 1, P2F = 1 -> reject
+
+== JUnit XML of the run before the patch (times and host left out)
+<testsuite tests="3" failures="1" errors="0">
+  <testcase classname="test_shop" name="test_never_below_zero">
+    <failure message="assert -2 == 0" />
+  </testcase>
+  <testcase classname="test_shop" name="test_plain_sum" />
+  <testcase classname="test_shop" name="test_coupon" />
+</testsuite>

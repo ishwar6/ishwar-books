@@ -1,0 +1,14 @@
+== V3.1 -> V3.1-Terminus: 2 settings differ
+   attn_module_list_cfg              (none)                     -> []
+   quantization_config.scale_fmt     ue8m0                      -> (none)
+== V3.1-Terminus -> V3.2-Exp: 6 settings differ
+   architectures                     ['DeepseekV3ForCausalLM']  -> ['DeepseekV32ForCausalLM']
+   index_head_dim                    (none)                     -> 128
+   index_n_heads                     (none)                     -> 64
+   index_topk                        (none)                     -> 2048
+   model_type                        deepseek_v3                -> deepseek_v32
+   quantization_config.scale_fmt     (none)                     -> ue8m0
+== V3.2-Exp -> V3.2: 0 settings differ
+== V3.2 -> V3.2-Speciale: 0 settings differ
+(left out: the names of three code files, and one empty list)
+the same in all five: 61 layers, 256 experts in each expert layer, 128 main heads

@@ -13,15 +13,14 @@ def node(x, y, w, h, a, c, cls='box'):
 
 def flow():
     b = [text(20, 28, 'How one score is made', 't-title')]
-    b += node(20, 60, 150, 56, 'this token', 'it asks') + node(20, 226, 150, 56, 'an earlier token', 'it is judged')
-    b += node(226, 44, 160, 50, '64 questions', '128 numbers each', 'box-1') + node(226, 112, 160, 50, '64 weights', 'trust in each head', 'box-2')
-    b += node(226, 229, 160, 50, '1 key', '128 numbers', 'box-3')
-    b += [arrow(170, 80, 223, 70, True), arrow(170, 98, 223, 134, True), arrow(170, 254, 223, 254, True)]
-    b += node(440, 160, 120, 56, 'compare', 'dot product') + [arrow(386, 72, 470, 157, True), arrow(386, 250, 470, 219, True)]
-    b += node(590, 160, 110, 56, 'ReLU', 'below 0 is 0') + [arrow(560, 188, 587, 188, True)]
-    b += node(590, 254, 110, 56, 'one score', 'weights, added', 'box-on') + [arrow(645, 216, 645, 251, True)]
-    b += ['<path class="path" d="M386,137 C600,90 760,110 730,210 C726,240 716,262 703,276" fill="none" style="fill:none" marker-end="url(#ah-on)"/>']
-    return svg(740, 330, 'The token that asks makes 64 questions and 64 weights. An earlier token makes one key. Each question is compared with the key, '
+    b += node(20, 60, 150, 56, 'current token', '"blue" asks') + node(20, 186, 150, 56, 'earlier token', '"teapot" is judged')
+    b += node(226, 63, 160, 50, '64 questions', '128 numbers each', 'box-1') + node(226, 189, 160, 50, '1 key', '128 numbers', 'box-3')
+    b += node(226, 290, 160, 50, '64 weights', 'trust, can be negative', 'box-2')
+    b += [arrow(170, 88, 223, 88, True), arrow(170, 214, 223, 214, True), '<path class="path" d="M20,88 H8 V315 H223" fill="none" style="fill:none" marker-end="url(#ah-on)"/>']
+    b += node(440, 124, 120, 56, 'compare', '64 dot products') + [arrow(386, 88, 455, 121, True), arrow(386, 214, 455, 183, True)]
+    b += node(604, 124, 116, 56, 'ReLU', 'below 0 is 0') + [arrow(560, 152, 601, 152, True)]
+    b += node(570, 287, 150, 56, 'one score', 'times weight, add up', 'box-on') + [arrow(662, 180, 650, 284, True), arrow(386, 315, 567, 315, True)]
+    return svg(740, 360, 'The token that asks makes 64 questions and 64 weights. An earlier token makes one key. Each question is compared with the key, '
                'ReLU turns negative results into zero, and the weights add the results up into one score.', b)
 
 

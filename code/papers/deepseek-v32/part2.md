@@ -20,7 +20,7 @@ You walk into a library with a question. There are 131,072 books. You cannot rea
 >
 > **What it means:**
 >
-> They did not build a new model. They took a finished one, DeepSeek-V3.1-Terminus, added one small piece, and trained it a bit more. Like fitting a new gearbox to a good car: if the car now uses less fuel, you know why.
+> They did not build a new design. They took the base model of DeepSeek-V3.1-Terminus, added one piece, and went on training. That extra training is not small: the paper counts over 940 billion tokens.
 
 > [!PAPER] · §2.1 · page 3
 > [![DSA has two components](/img/papers/deepseek-v32/p2-two-parts.png)](/img/papers/deepseek-v32/p2-two-parts.png)
@@ -29,27 +29,37 @@ You walk into a library with a question. There are 131,072 books. You cannot rea
 >
 > **What it means:**
 >
-> The indexer looks at the spines and gives each book a mark. The selector takes the books with the best marks. This page is about the marks. Part 3 is about the taking.
+> The indexer looks at the spines and gives each book a mark. The selector takes the books with the best marks. This page is about the marks.
 
 ## Start with two questions
 
-Go back to our story from Part 1. Mira hid the silver key inside the blue teapot. Later she looks "inside the blue ...", and the model must find the next word.
+Go back to our story from Part 1. Mira hid the silver key inside the blue teapot. Then she fed the cat and watered the plants. Later she looks "inside the blue ...".
 
-Imagine that the model sends out two judges. Each judge has one simple question for every earlier word:
+The model has just read this second "blue", and it must find the next word. So "blue" is the word that asks. Which earlier words could help? In this example we treat each word as one token.
+
+Imagine two judges. The paper calls them **heads**. Each has one simple question for every earlier word:
 
 - **Judge 1** asks: can it hold things?
 - **Judge 2** asks: does it describe the key?
 
 Judge 1 matters more here, so the model trusts it with weight 2. Judge 2 gets weight 1.
 
-Now three words walk past. "teapot" pleases judge 1 a lot: 3 points. "silver" pleases judge 2: 2 points. "and" pleases nobody.
+Let us score three earlier words. Judge 1 gives "teapot" 3 points. Judge 2 gives "silver" 2 points. Neither gives "and" any points.
 
 {{FIG:rk2_votes|Each judge gives points for its own question. The model multiplies the points by its trust in that judge, and adds them up.}}
 
 The scores are 6, 2 and 0. If the model may open only one book, it opens "teapot". That is the whole idea of the lightning indexer.
 
 > [!NOTE]
-> We invented these questions so that you can follow them. A real judge's question is a list of 128 numbers that the model learned by itself. Nobody can read it like a sentence.
+> We invented these questions so that you can follow them. A real judge's question is a list of 128 numbers. The model makes it fresh for each token, with a recipe that it learned in training. Nobody can read it like a sentence.
+
+## Who makes which numbers
+
+Here is the whole machine in one picture, at the size of V3.2. Find the two judges in it: now there are 64.
+
+{{FIG:flow|The current token makes 64 questions and 64 weights. Each earlier token makes only one key. Compare, drop the negatives, multiply by the weights, add.}}
+
+Look at the earlier token. It makes **one** key, and all 64 judges look at that same key. So in each layer, the scorer needs only 128 small numbers for each earlier token. They stay in the cache, so nobody computes them twice.
 
 ## The same thing in symbols {§2.1, Equation 1}
 
@@ -60,7 +70,7 @@ The scores are 6, 2 and 0. If the model may open only one book, it opens "teapot
 >
 > **What it means:**
 >
-> The "query token" is the word that asks. The "preceding token" is an earlier word that is judged. You already know this equation. It is our two judges, written for any number of judges.
+> The "query token" is the one that asks. The "preceding token" is the one that is judged. This is our two judges again, written for any number of judges. Let us match each part to the story.
 
 $$
 I_{t,s} = \sum_{j=1}^{H^I} w^I_{t,j} \cdot \mathrm{ReLU}\big(q^I_{t,j} \cdot k^I_s\big)
@@ -70,20 +80,24 @@ Read it from the inside out:
 
 | Symbol | In our story | In V3.2 |
 |---|---|---|
+| $$t$$ | the place of "blue", which asks | the current token |
+| $$s$$ | the place of the word that is judged | any place from 1 to $$t$$ |
+| $$j$$ | which judge | 1 to 64 |
 | $$k^I_s$$ | what the earlier word says about itself | 128 numbers, the **key** |
 | $$q^I_{t,j}$$ | the question of judge $$j$$ | 128 numbers, the **query** |
 | $$q \cdot k$$ | how well the word fits the question | one number |
 | $$\mathrm{ReLU}$$ | no negative points: below 0 becomes 0 | the same |
-| $$w^I_{t,j}$$ | our trust in judge $$j$$ | one number |
+| $$w^I_{t,j}$$ | our trust in judge $$j$$ | one number, and it can be negative |
+| $$\sum$$ | add up over the judges | the same |
 | $$H^I$$ | the number of judges, 2 | 64, called **heads** |
 | $$I_{t,s}$$ | the final score of the word | one number |
 
-The small $$I$$ at the top only says "this belongs to the indexer". It is not a power.
+The small $$I$$ at the top only says "this belongs to the indexer". It is not a power. When we go from "teapot" to "silver", the questions and the weights stay the same. Only the key $$k^I_s$$ changes.
 
 > [!DEFINITION] Dot product
-> Multiply the numbers in matching places, then add. $$(1, 0) \cdot (3, -1) = 1 \times 3 + 0 \times (-1) = 3$$. It is large when two lists of numbers point the same way.
+> Multiply the numbers in matching places, then add. $$(1, 0) \cdot (3, -1) = 1 \times 3 + 0 \times (-1) = 3$$. It is large when two lists of numbers point the same way and the numbers in them are big.
 
-Now do "teapot" by hand. Its key is $$(3, -1)$$. Judge 1 asks with $$(1, 0)$$, judge 2 with $$(0, 1)$$:
+Now do "teapot" by hand. Its key is $$(3, -1)$$. Judge 1 asks with $$(1, 0)$$, judge 2 with $$(0, 1)$$, and the trust is 2 and 1:
 
 1. Judge 1: $$1 \times 3 + 0 \times (-1) = 3$$. ReLU keeps 3.
 2. Judge 2: $$0 \times 3 + 1 \times (-1) = -1$$. ReLU makes it 0.
@@ -101,7 +115,50 @@ def index_score(q, w, k, relu=True):
     return total
 ```
 
-And the fast way, for all earlier words at once:
+Call it for "teapot":
+
+```python
+q = [(1, 0), (0, 1)]
+w = [2, 1]
+print(index_score(q, w, (3, -1)))      # teapot: 6
+```
+
+### Why throw the minus signs away?
+
+Now "silver". Its key is $$(-2, 2)$$: judge 1 finds a bad match, -2, and judge 2 finds a good one, 2.
+
+| "silver" | With ReLU | Without ReLU |
+|---|---|---|
+| judge 1 | 0 | -2 |
+| judge 2 | 2 | 2 |
+| with trust 2 and 1 | $$2 \times 0 + 1 \times 2$$ | $$2 \times (-2) + 1 \times 2$$ |
+| **score** | **2** | **-2** |
+
+Judge 2 found a useful clue. Without ReLU, the bad match of judge 1 drowns it. With ReLU, a bad match counts as silence.
+
+> [!TIP] Try it yourself
+> What does "teapot" score without ReLU? Work it out, then run `index_score(q, w, (3, -1), relu=False)`.
+
+<details><summary>The answer</summary>
+
+It falls from 6 to 5. Judge 2 has a match of -1, and now it takes one point away.
+
+</details>
+
+> [!WARNING] A common mistake
+> Apply ReLU to each judge's match **before** you multiply by the trust, not to the final sum. And do not read every vote as a "yes". The trust can be negative, so a good match with a distrusted judge lowers the score.
+
+<details><summary>One step further: without ReLU, many judges do the work of one</summary>
+
+Every judge looks at the same key. So without ReLU, the questions can be added up before the comparison:
+
+$$
+\sum_j w_j\,(q_j \cdot k) = \Big(\sum_j w_j\, q_j\Big) \cdot k
+$$
+
+Our two judges become one who asks $$2 \times (1, 0) + 1 \times (0, 1) = (2, 1)$$. Try it on "silver": $$2 \times (-2) + 1 \times 2 = -2$$, the same as in the table. You would pay for 64 judges and get one. This argument is ours, not the paper's.
+
+Here is the same test in PyTorch, for all three words at once. The rows of `q @ k.T` are the judges, and the columns are the words:
 
 ```python
 fast = torch.einsum('j,js->s', w, torch.relu(q @ k.T))        # all words at once
@@ -109,21 +166,9 @@ fast = torch.einsum('j,js->s', w, torch.relu(q @ k.T))        # all words at onc
 
 [![Terminal: the scores 6, 2 and 0 by both methods, and 5, -2, -3 without the ReLU](/img/papers/deepseek-v32/v32_part2_hand-run.png)](/img/papers/deepseek-v32/v32_part2_hand-run.png)
 
-Both ways agree: 6, 2, 0.
+</details>
 
-### Why throw the minus signs away?
-
-Look at the last lines of that picture. Without ReLU, "silver" falls from 2 to -2. Judge 1 said "it cannot hold things", and that "no" drowned the "yes" of judge 2.
-
-With ReLU, a judge can say "yes" or stay silent. So a word needs to please only **one** judge to be noticed. That is what you want when you look for many different things at once.
-
-There is a second reason, and the last line shows it. Without ReLU, two judges do the same as one judge who asks $$(2, 1)$$. The algebra says why: every judge looks at the same key, so the questions can be added up before the comparison.
-
-$$
-\sum_j w_j\,(q_j \cdot k) = \Big(\sum_j w_j\, q_j\Big) \cdot k
-$$
-
-You would pay for 64 judges and get one. This argument is ours. The paper itself gives a shorter reason:
+The paper gives a shorter reason for ReLU:
 
 > [!PAPER] · §2.1 · page 3
 > [![ReLU is chosen for throughput, and the indexer can run in FP8](/img/papers/deepseek-v32/p2-relu-fp8.png)](/img/papers/deepseek-v32/p2-relu-fp8.png)
@@ -132,33 +177,25 @@ You would pay for 64 judges and get one. This argument is ours. The paper itself
 >
 > **What it means:**
 >
-> "Throughput" is how much work a chip finishes in a second. ReLU is about the cheapest step there is: compare with zero, done. FP8 means numbers of 8 bits, half the size of the usual 16. Smaller numbers move faster.
+> "Throughput" is how much work a chip finishes in a second. ReLU is about the cheapest step there is: compare with zero, done. FP8 means numbers of 8 bits, half the size of the usual 16. Smaller numbers need less memory traffic, and the right chip can work on them faster.
 >
 > A spine needs no fine print. A rough score is fine, as long as the right books come out near the top.
-
-## Where the numbers come from
-
-Each word makes its own question, its trust and its key, from the numbers that it already carries through the model.
-
-{{FIG:flow|The token that asks makes 64 questions and 64 weights. Each earlier token makes only one key. The result is one score for each earlier token.}}
-
-Notice the right-hand side of the deal. An earlier word makes **one** key, and all 64 judges look at that same key. So the model stores just 128 small numbers for each earlier word and never computes them again.
 
 > [!TIP] From DeepSeek's own code
 > The published code adds a few practical steps that the equation leaves out. It tells each question and key where its word stands in the text. It also shuffles the numbers with a fixed rotation before it rounds them to 8 bits.
 
 ## What does a score cost?
 
-DeepSeek's settings file gives the sizes, so we can count multiplications:
+DeepSeek's settings file gives the sizes, so we can count the multiplications in the big steps:
 
-- **A score:** 64 judges times 128 numbers is $$64 \times 128 = 8{,}192$$.
+- **A score:** 64 judges times 128 numbers is $$64 \times 128 = 8{,}192$$. The 64 weights add 64 more, which we leave out.
 - **A full read:** the main attention has 128 heads, and each works through 576 numbers to compare and 512 to copy. That is $$128 \times (576 + 512) = 139{,}264$$.
 
-{{FIG:rk2_price|For one earlier token, a full read costs as much as 17 scores.}}
+{{FIG:rk2_price|One full read costs as much arithmetic as 17 scores.}}
 
-So we look at every spine, and that is still cheap. Then we read 2,048 books in full.
+But scoring is not all the work. The model must also take the best tokens and read them. So let us time everything together, on a laptop.
 
-We can test this on a laptop. We used the real sizes of V3.2, with random numbers in place of the real weights. This is the work for one new word in one layer:
+We used the real sizes of V3.2, filled with random numbers. This is only the attention step, for one new token in one layer:
 
 ```python
 def score(qi, w, ki):
@@ -170,7 +207,7 @@ def score(qi, w, ki):
 
 {{FIG:speed|At 131,072 tokens, reading everything takes 10.80 ms. Scoring everything and then reading 2,048 tokens takes 2.03 ms.}}
 
-With a long text, the new way is 5.3 times faster here. With a short text it is only 1.8 times faster, because there is less to skip. A laptop is not DeepSeek's server, and this is one layer of one step. But you can see where the gain comes from.
+With a long text, the new way is 5.3 times faster here, not 17, because it still reads 2,048 tokens in full. With a shorter text it is only 1.8 times faster, because there is less to skip. A laptop is not DeepSeek's server, and this is one layer of one step. But you can see where the gain comes from.
 
 > [!PAPER] · §2.3 · page 5
 > [![The indexer still looks at every pair, but each look is cheap](/img/papers/deepseek-v32/p2-still-square.png)](/img/papers/deepseek-v32/p2-still-square.png)
@@ -179,36 +216,70 @@ With a long text, the new way is 5.3 times faster here. With a short text it is 
 >
 > **What it means:**
 >
-> The authors are honest here. The indexer still looks at every spine, for every word. So the staircase from Part 1 has not gone away. Each step of it just became 17 times smaller.
+> The authors are honest here. $$L$$ is the length of the text. Each new token makes the indexer look at all the tokens so far. A longer text has more tokens, and each has more to look at, so the total grows like $$L \times L$$.
+>
+> The staircase from Part 1 is still there. Each look on it just became about 17 times cheaper.
 
 ## Does it find the right words?
 
-Fast is useless if the marks are wrong. So we trained a small indexer on a real model, Qwen2.5-0.5B. It has 8 judges, each with 32 numbers. We trained it for 300 steps, which takes a few seconds. Part 4 explains how.
+Fast is useless if the marks are wrong. So we trained a small indexer on a real model, Qwen2.5-0.5B. It has 8 judges, each with 32 numbers, and it trained for 300 steps.
 
-Then we gave it Wikipedia texts that it had never seen. For each word it may pick 64 earlier words. We ask: how much of the model's real attention lands on those 64?
+How do we mark it? Attention gives every token a share, and the shares add up to 100%. So:
+
+1. Let the model read everything, and write down the shares.
+2. Let the indexer choose 64 tokens, and add up their shares.
+3. Compare with the best possible choice: the 64 largest shares.
+
+For example, take shares of 50%, 30% and 20%, and a budget of two. The best choice holds 80%. A choice of the first and the third holds 70%.
+
+We used Wikipedia texts that the indexer had never seen, and only tokens that had more than 512 tokens to choose from.
 
 [![Terminal: share of attention on the picked tokens in three layers](/img/papers/deepseek-v32/v32_part2_real-run.png)](/img/papers/deepseek-v32/v32_part2_real-run.png)
 
-{{FIG:picks|The indexer comes within one point of the best possible choice. Random picks hold very little.}}
+{{FIG:picks|How much attention do the 64 chosen tokens hold? In this layer, the indexer comes within one point of the best possible choice.}}
 
 Three things to take from this:
 
-1. **It works.** In layer 12, the best possible 64 words hold 85.6% of the attention. The indexer's 64 hold 84.9%.
-2. **8 bits are enough.** After rounding to 8-bit numbers, it still picks about 98% of the same words.
-3. **Be fair to the simple rule.** "The last words, plus the first one" already gets 80.1%. Most attention is close by. The indexer earns its keep on the rest: the teapot, far back in the text.
+1. **The indexer is close to the best possible choice.** In layer 12, the best 64 tokens hold 85.6% of the attention, and the indexer's 64 hold 84.9%. The gap is largest in layer 18: 1.4 points.
+2. **A simple rule is already good.** "The last tokens, plus the first one" holds 80.1%. The indexer adds about 5 points to that.
+3. **Rounding changes little.** This is a different number, so do not compare it with the others. With 8-bit numbers, about 98% of the picks stay the same.
 
 > [!WARNING] What this test does not show
 > The ReLU helped here by less than one point. Our indexer is tiny and so is the model, so this does not tell you how much ReLU matters in V3.2. We also measured attention, not the quality of the answers.
 
 > [!TAKEAWAYS]
-> - The lightning indexer gives every earlier token one score, before any real reading.
-> - The score is a sum of votes: each head compares its question with the token's key, and a weight says how much that head counts.
-> - ReLU turns a "no" into silence, so a token needs to please only one head.
-> - Without ReLU, 64 heads would do the work of one.
-> - In V3.2 a score costs 8,192 multiplications and a full read costs 139,264, which is 17 times more.
-> - In our test, a small indexer's picks held 84.9% of the attention, against 85.6% for the best possible picks.
+> - The lightning indexer gives each token so far one score, before the main reading.
+> - Each head compares its question with the token's key. ReLU turns bad matches into 0. Then the weights add up the rest.
+> - Comparing for a score costs 8,192 multiplications, and a full read costs 139,264: about 17 times more.
+> - In layer 12 of our small model, the indexer's picks held 84.9% of the attention. The best possible picks held 85.6%.
 
-Now we have a score for every earlier word. Part 3 picks the best 2,048 and shows how the main attention reads only those.
+## Check yourself
+
+<details><summary>Why can all 64 heads share one key?</summary>
+
+The key says what the token is. The heads differ in their questions, not in what they look at. One key for each token also keeps the cache small.
+
+</details>
+
+<details><summary>What happens to a bad match before the votes are added?</summary>
+
+ReLU turns it into 0, so it cannot drown a good match of another head.
+
+</details>
+
+<details><summary>Scoring is 17 times cheaper. Why was our test only 5.3 times faster?</summary>
+
+The model still has to take the best 2,048 tokens and read them in full. That part did not get cheaper.
+
+</details>
+
+<details><summary>What does 84.9% not tell you?</summary>
+
+It does not say that the answers stay good. It measures attention on a small model, in one layer.
+
+</details>
+
+Now each token has a score. Next, the model keeps the best 2,048 and reads only those. Our page on [sparse attention and V3.2](/writings/deepseek-5-sparse-attention-and-v3-2) covers that step, and how the indexer learns. This series goes on with [Part 5](part-5-quality-and-cost.md): did the model get worse, and how much cheaper is it?
 
 ## The page on one map
 

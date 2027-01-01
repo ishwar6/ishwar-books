@@ -1,0 +1,57 @@
+{
+  "pages": {},
+  "series": {
+    "papers/deepseek-v32": {
+      "centre": "DeepSeek-V3.2",
+      "at": "below: The series on one map",
+      "branches": [
+        {
+          "t": "The story",
+          "c": 0,
+          "pages": {
+            "papers/deepseek-v32/background-the-road-to-v32": "from V3 to V3.2, and after"
+          }
+        },
+        {
+          "t": "Read less",
+          "c": 1,
+          "pages": {
+            "papers/deepseek-v32/part-1-the-big-idea": "three problems, three answers",
+            "papers/deepseek-v32/part-2-the-lightning-indexer": "a cheap scorer finds the words",
+            "papers/deepseek-v32/part-5-quality-and-cost": "as good, and cheaper?"
+          }
+        },
+        {
+          "t": "Practise more",
+          "c": 2,
+          "pages": {
+            "papers/deepseek-v32/part-6-grpo-and-the-kl-fix": "learn from a group of answers",
+            "papers/deepseek-v32/v32-the-kl-fix": "a leash that pulls the right way",
+            "papers/deepseek-v32/part-7-keeping-rl-stable": "ignore old mistakes",
+            "papers/deepseek-v32/v32-keep-routing-and-mask": "same experts, same words"
+          }
+        },
+        {
+          "t": "Work with tools",
+          "c": 4,
+          "pages": {
+            "papers/deepseek-v32/part-8-thinking-with-tools": "keep the notes between calls",
+            "papers/deepseek-v32/v32-cold-start": "the first good tries",
+            "papers/deepseek-v32/part-9-practice-tasks-for-agents": "where the tasks come from",
+            "papers/deepseek-v32/v32-trip-planning-task": "hard to solve, easy to check",
+            "papers/deepseek-v32/v32-do-the-tasks-work": "does practice help elsewhere?"
+          }
+        },
+        {
+          "t": "What came out",
+          "c": 3,
+          "pages": {
+            "papers/deepseek-v32/part-10-results": "read the tables with care",
+            "papers/deepseek-v32/part-11-speciale-long-searches-and-limits": "a model that may think longer",
+            "papers/deepseek-v32/v32-long-searches-and-limits": "long searches, and the limits"
+          }
+        }
+      ]
+    }
+  }
+}

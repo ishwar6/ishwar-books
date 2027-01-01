@@ -1,0 +1,31 @@
+database: 5 cities, 20 hotels, 30 restaurants, 20 attractions
+ways to fill in the form with names from the database: 5.8e+18
+
+== The task grows harder
+version                                right plans    of all tidy plans
+1 right city, no repeats             6,635,520,000        100.00000%
+2 + the day-2 budget rules           3,063,398,400         46.16667%
+3 + whole trip at most 1,900 CNY           178,128          0.00268%
+
+== A solution that may use only the tools
+tool calls 86, whole trips tried 1, verifier says: accepted
+  2025-10-01  Suzhou    Willow Suzhou Hotel, total 604 CNY
+  2025-10-02  Hangzhou  Willow Hangzhou Hotel, total 606 CNY
+  2025-10-03  Nanjing   Willow Nanjing Hotel, total 536 CNY
+a solution that reads the database itself: NameError, name 'db' is not defined
+with a limit of 1,700 CNY: tool calls 86, whole trips tried 6, verifier says: accepted
+
+== Searching by guessing, and checking
+version 2: 2 tidy guesses on average until the verifier accepts one (200 runs)
+version 3: 28,205 tidy guesses on average until the verifier accepts one (40 runs)
+one check: 12 database look-ups, 13 microseconds
+
+== Can wrong plans fool the verifier?
+the right plan                accepted
+same lunch and dinner         repeat
+hotel in another city         wrong city, repeat
+a hotel that does not exist   unknown place
+only two days                 format
+a list in place of a city     format
+dearest hotel on day 1        total budget
+edge cases of the day-2 rules: 8 of 8 right

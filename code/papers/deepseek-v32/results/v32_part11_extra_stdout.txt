@@ -1,0 +1,13 @@
+test             points   tokens   tokens for     tokens for one right answer
+                 gained   added    each point     V3.2    Speciale   Gemini 3.0 Pro
+AIME 2025          2.9       7k       2,414       17,186    23,958       15,789
+HMMT Feb 2025      6.7       8k       1,194       20,541    27,218       16,410
+HMMT Nov 2025      4.2       7k       1,667       19,956    26,483       16,077
+IMOAnswerBench     6.2      18k       2,903       34,483    53,254       21,609
+LiveCodeBench      5.4      11k       2,037       19,208    30,440       14,333
+GPQA Diamond       3.3       9k       2,727        8,495    18,670        8,705
+HLE                5.5      14k       2,545       83,665   114,379       39,788
+Codeforces         315      35k         111   (rating points)
+Speciale writes 1.4 to 2.3 times the tokens of V3.2
+Speciale scores above Gemini 3.0 Pro on 4 of 8 tests, and writes more tokens than it on all 8
+price of one AIME answer: V3.2 $0.0067, Speciale $0.0097

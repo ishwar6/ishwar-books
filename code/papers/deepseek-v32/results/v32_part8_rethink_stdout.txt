@@ -1,0 +1,11 @@
+Qwen/Qwen3-0.6B: 8 puzzles x 3 tries, 144 s on this Mac
+turn 1 asked for a price that is needed in 21 of 24 tries; we go on with those
+thinking in turn 1, median: 254 tokens
+
+                              thoughts kept   thoughts dropped
+thinking in turn 2, median              158                300
+thinking in turn 2, mean                192                374
+next call is a missing price           5/21               7/21
+  of these replies, no call at all        14                 14
+  call made inside the thinking            5                  0
+more thinking without the old thoughts: 17 of 21 pairs

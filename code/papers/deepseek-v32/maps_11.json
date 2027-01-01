@@ -1,0 +1,26 @@
+{
+ "part-11-speciale-long-searches-and-limits": {
+  "centre": "Speciale",
+  "say": "The whole page: a cheaper meter, longer thinking, better scores, and a bigger bill.",
+  "branches": [
+   {"t": "What is it?", "c": 1, "n": ["the body of V3.2", "reasoning data only", "a smaller length penalty", "proof training"]},
+   {"t": "The penalty", "c": 2, "n": ["each token costs some reward", "smaller penalty, longer thinking"]},
+   {"t": "Table 3", "c": 3, "n": ["AIME: 93.1 to 96.0", "price: 2,414 tokens a point", "1.4 to 2.3 times the tokens"]},
+   {"t": "Four contests", "c": 4, "n": ["IMO 35 of 42, just gold", "IOI 492 of 600, tenth", "ICPC 10 of 12"]},
+   {"t": "How chosen?", "c": 1, "n": ["500 programs, 50 sent in", "the longest thinking wins", "proofs: write, mark, repair"]},
+   {"t": "Limits", "c": "bad", "n": ["IMO 6: its checks passed a false step", "no tools", "online for two weeks"]}
+  ]
+ },
+ "v32-long-searches-and-limits": {
+  "centre": "A full desk",
+  "say": "The whole page: three ways to clean up, what they bring, and what is still missing.",
+  "branches": [
+   {"t": "The problem", "c": 1, "n": ["a search fills the window", "the rule starts at 80%"]},
+   {"t": "Three rules", "c": 2, "n": ["write a summary", "drop the oldest 75%", "drop all, keep the question"]},
+   {"t": "Figure 6", "c": 3, "n": ["no rule: 51.4", "Summary: 60.2", "Discard-all: 67.6", "Parallel: 1.7 times the steps"]},
+   {"t": "Why forget?", "c": 4, "n": ["notes can carry a wrong idea", "but good notes get lost too", "our toy, not the paper's reason"]},
+   {"t": "Three limits", "c": "bad", "n": ["world knowledge", "too many tokens", "the hardest tasks"]},
+   {"t": "Later", "c": 3, "n": ["V4-Pro: facts 28.3 to 55.2", "more points for a token", "hard tasks: still open"]}
+  ]
+ }
+}

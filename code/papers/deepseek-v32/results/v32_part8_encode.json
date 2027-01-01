@@ -1,0 +1,126 @@
+{
+ "v32": [
+  {
+   "name": "1.1",
+   "tokens": 377,
+   "kept": [],
+   "dropped": [],
+   "calls": []
+  },
+  {
+   "name": "1.2",
+   "tokens": 479,
+   "kept": [
+    "1"
+   ],
+   "dropped": [],
+   "calls": [
+    "read_diary"
+   ]
+  },
+  {
+   "name": "1.3",
+   "tokens": 572,
+   "kept": [
+    "1",
+    "2"
+   ],
+   "dropped": [],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  },
+  {
+   "name": "2.1",
+   "tokens": 542,
+   "kept": [],
+   "dropped": [
+    "1",
+    "2",
+    "3"
+   ],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  }
+ ],
+ "user_messages": [
+  {
+   "name": "1.1",
+   "tokens": 377,
+   "kept": [],
+   "dropped": [],
+   "calls": []
+  },
+  {
+   "name": "1.2",
+   "tokens": 414,
+   "kept": [],
+   "dropped": [
+    "1"
+   ],
+   "calls": [
+    "read_diary"
+   ]
+  },
+  {
+   "name": "1.3",
+   "tokens": 442,
+   "kept": [],
+   "dropped": [
+    "1",
+    "2"
+   ],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  },
+  {
+   "name": "2.1",
+   "tokens": 466,
+   "kept": [],
+   "dropped": [
+    "1",
+    "2",
+    "3"
+   ],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  }
+ ],
+ "v4": [
+  {
+   "name": "1.3",
+   "tokens": 537,
+   "kept": [
+    "1",
+    "2"
+   ],
+   "dropped": [],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  },
+  {
+   "name": "2.1",
+   "tokens": 578,
+   "kept": [
+    "1",
+    "2",
+    "3"
+   ],
+   "dropped": [],
+   "calls": [
+    "read_diary",
+    "look_in"
+   ]
+  }
+ ],
+ "text21": "<\uff5cUser\uff5c>I hid my silver key on Monday. Where did I put it, and is it still there?<\uff5cAssistant\uff5c></think>\n\n<\uff5cDSML\uff5cfunction_calls>\n<\uff5cDSML\uff5cinvoke name=\"read_diary\">\n<\uff5cDSML\uff5cparameter name=\"day\" string=\"true\">Monday</\uff5cDSML\uff5cparameter>\n</\uff5cDSML\uff5cinvoke>\n</\uff5cDSML\uff5cfunction_calls><\uff5cend\u2581of\u2581sentence\uff5c>\n\n<function_results>\n<result>Hid the key in the blue teapot. Fed the cat.</result>\n</function_results>\n\n</think>\n\n<\uff5cDSML\uff5cfunction_calls>\n<\uff5cDSML\uff5cinvoke name=\"look_in\">\n<\uff5cDSML\uff5cparameter name=\"place\" string=\"true\">blue teapot</\uff5cDSML\uff5cparameter>\n</\uff5cDSML\uff5cinvoke>\n</\uff5cDSML\uff5cfunction_calls><\uff5cend\u2581of\u2581sentence\uff5c>\n\n<function_results>\n<result>one silver key</result>\n</function_results>\n\n</think>Your key is in the blue teapot.<\uff5cend\u2581of\u2581sentence\uff5c><\uff5cUser\uff5c>Thanks! Did I feed the cat that day?<\uff5cAssistant\uff5c><think>"
+}

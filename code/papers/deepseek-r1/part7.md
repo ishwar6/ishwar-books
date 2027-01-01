@@ -292,7 +292,7 @@ Over 8 problems, greedy scores 0.625 and the sampled pass@1 is 0.656. Compare th
 <!--PAGE
 slug: r1-pass-at-k-voting-and-table-4
 title: "Pass@k, Majority Vote, and Table 4"
-description: "What many tries and a vote are worth, with each formula derived and tested. Then R1's full results: where it wins, where it loses, and how to read a rating."
+description: "What many tries and a vote are worth, with each formula derived. Then R1's full results: where it wins, where it loses, and how to read a rating."
 covers: "§3, §3.1, Table 4"
 -->
 

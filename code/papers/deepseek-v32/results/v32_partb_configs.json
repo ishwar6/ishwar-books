@@ -1,0 +1,44 @@
+{
+ "V3.1 -> V3.1-Terminus": {
+  "attn_module_list_cfg": [
+   "(none)",
+   []
+  ],
+  "quantization_config.scale_fmt": [
+   "ue8m0",
+   "(none)"
+  ]
+ },
+ "V3.1-Terminus -> V3.2-Exp": {
+  "architectures": [
+   [
+    "DeepseekV3ForCausalLM"
+   ],
+   [
+    "DeepseekV32ForCausalLM"
+   ]
+  ],
+  "index_head_dim": [
+   "(none)",
+   128
+  ],
+  "index_n_heads": [
+   "(none)",
+   64
+  ],
+  "index_topk": [
+   "(none)",
+   2048
+  ],
+  "model_type": [
+   "deepseek_v3",
+   "deepseek_v32"
+  ],
+  "quantization_config.scale_fmt": [
+   "(none)",
+   "ue8m0"
+  ]
+ },
+ "V3.2-Exp -> V3.2": {},
+ "V3.2 -> V3.2-Speciale": {}
+}

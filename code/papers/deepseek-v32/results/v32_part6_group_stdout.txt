@@ -1,0 +1,17 @@
+advantages       [0.75, -0.25, -0.25, -0.25]
+answer 1: ratios [1.1, 1.5], value +0.8625
+answer 2: ratios [0.9, 0.6], value -0.2125
+answer 3: ratios [1.0, 1.0], value -0.2500
+answer 4: ratios [1.0, 1.0], value -0.2500
+reward part of Equation 5: 0.0375
+PyTorch gives             0.0375
+
+-- right answers in a group of 16: top advantage without and with the division
+ 1 of 16 right: mean only 0.9375   divided by std 3.8730   (4.13 times larger)
+ 4 of 16 right: mean only 0.7500   divided by std 1.7321   (2.31 times larger)
+ 8 of 16 right: mean only 0.5000   divided by std 1.0000   (2.00 times larger)
+15 of 16 right: mean only 0.0625   divided by std 0.2582   (4.13 times larger)
+
+-- DeepSeekMath-V2, a proof with a gap: true score 0.5 (format and self-check quality both 1)
+says "there is a gap"  reward = 0.76 x 0.5 + 0.24 x 1.0 = 0.62
+says "it is perfect"   reward = 0.76 x 0.5 + 0.24 x 0.5 = 0.50

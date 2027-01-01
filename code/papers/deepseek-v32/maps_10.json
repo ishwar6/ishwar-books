@@ -1,0 +1,14 @@
+{
+ "part-10-results": {
+  "centre": "Reading scores",
+  "say": "Before you trust a gap between two scores, ask how many tasks there were, under which conditions, and who ran the test.",
+  "branches": [
+   { "t": "Where does V3.2 stand?", "c": 1, "n": ["18 rows of Table 2 in percent", "best open score in 14", "behind the best closed model in 16"] },
+   { "t": "How many tasks?", "c": 4, "n": ["AIME: 30, MMLU-Pro: 12,032", "30 questions: margin about 9 points", "against GPT-5: 3 fair, clear gaps of 18"] },
+   { "t": "Which conditions?", "c": 2, "n": ["HLE: two prompts, 23.9 or 25.1", "memory cleaning: 51.4 to 67.6", "framework: 37.1 or 39.3"] },
+   { "t": "Who ran it?", "c": "bad", "n": ["not stated in the paper", "11 Kimi scores match its own card", "GPT-5 on SWE: 23 of 500 tasks left out"] },
+   { "t": "What does an average hide?", "c": 3, "n": ["by category: 80.4", "by task: 84.2"] },
+   { "t": "Is thinking worth it?", "c": 0, "n": ["bug fixing: about +1", "MCP-Mark: 26.5 to 38.0"] }
+  ]
+ }
+}

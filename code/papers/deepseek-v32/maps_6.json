@@ -1,0 +1,120 @@
+{
+ "part-6-grpo-and-the-kl-fix": {
+  "centre": "GRPO",
+  "say": "The whole page: compare each answer with its own group, then push it a limited distance.",
+  "branches": [
+   {
+    "t": "1. What is the advantage?",
+    "c": 3,
+    "n": [
+     "one model, four tries, four marks",
+     "mark - group mean",
+     "1, 0, 0, 0 gives +0.75 and three times -0.25",
+     "no division by the standard deviation"
+    ]
+   },
+   {
+    "t": "2. What is the ratio?",
+    "c": 2,
+    "n": [
+     "new chance ÷ old chance",
+     "0.4 to 0.6 is ratio 1.5",
+     "it corrects one token, not the whole answer"
+    ]
+   },
+   {
+    "t": "3. Why the clip?",
+    "c": "bad",
+    "n": [
+     "it stops the credit, not the ratio",
+     "right: 0.9 counts, not 1.125",
+     "wrong: -0.2 counts, not -0.15"
+    ]
+   },
+   {
+    "t": "4. What is the score?",
+    "c": 1,
+    "n": [
+     "average over tokens, then over answers",
+     "our group: 0.0375",
+     "then minus the KL fee"
+    ]
+   },
+   {
+    "t": "Who gives the marks?",
+    "c": 4,
+    "n": [
+     "a program, if it can check",
+     "a model with a rubric for writing"
+    ]
+   },
+   {
+    "t": "How is the school built?",
+    "c": 0,
+    "n": [
+     "specialists in six domains teach one student",
+     "then one mixed RL stage",
+     "Speciale: only reasoning, a smaller length fee"
+    ]
+   }
+  ]
+ },
+ "v32-the-kl-fix": {
+  "centre": "The KL fix",
+  "say": "The whole page: one ratio in front of k3 repairs both its value and its slope.",
+  "branches": [
+   {
+    "t": "1. What is the KL?",
+    "c": 1,
+    "n": [
+     "how far the new model is from a fixed reference",
+     "our three words: 0.1551"
+    ]
+   },
+   {
+    "t": "2. How is it estimated?",
+    "c": 4,
+    "n": [
+     "from the written words only",
+     "k3 = x - log x - 1",
+     "x = reference ÷ new"
+    ]
+   },
+   {
+    "t": "3. What goes wrong?",
+    "c": "bad",
+    "n": [
+     "the old model wrote the words: 0.2695",
+     "weight 1 - ref ÷ new has no limit",
+     "new chance 0.00005: weight 4,999"
+    ]
+   },
+   {
+    "t": "4. What is the repair?",
+    "c": 3,
+    "n": [
+     "multiply by new ÷ old",
+     "does the value agree? 0.1551 again",
+     "does the slope agree? yes, for every word",
+     "its weight there: 0.004"
+    ]
+   },
+   {
+    "t": "What did a real model show?",
+    "c": 2,
+    "n": [
+     "close old model: slope of k3 off by 60.5%",
+     "far old model: weight 7,278 on one token"
+    ]
+   },
+   {
+    "t": "What to watch",
+    "c": 0,
+    "n": [
+     "keep the gradient in the ratio",
+     "maths may need no KL fee at all"
+    ]
+   }
+  ]
+ }
+}

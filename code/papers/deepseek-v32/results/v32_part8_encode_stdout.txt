@@ -1,0 +1,47 @@
+DeepSeek's own test of its encoder: passed
+
+== V3.2 encoder, real function calls
+request        tokens   thoughts  dropped  tool calls seen
+1.1               377   -        -        0
+1.2               479   1        -        1
+1.3               572   1 2      -        2
+2.1               542   -        1 2 3    2
+
+== V3.2 encoder, a framework that returns each tool result as a USER message
+request        tokens   thoughts  dropped  tool calls seen
+1.1               377   -        -        0
+1.2               414   -        1        1
+1.3               442   -        1 2      2
+2.1               466   -        1 2 3    2
+
+== V4 encoder, real function calls, the same messages
+request        tokens   thoughts  dropped  tool calls seen
+1.3               537   1 2      -        2
+2.1               578   1 2 3    -        2
+
+== What the model reads at request 2.1 under V3.2, after the tool list (wide bars printed as |)
+<|User|>I hid my silver key on Monday. Where did I put it, and is it still there?<|Assistant|></think>
+
+<|DSML|function_calls>
+<|DSML|invoke name="read_diary">
+<|DSML|parameter name="day" string="true">Monday</|DSML|parameter>
+</|DSML|invoke>
+</|DSML|function_calls><|end_of_sentence|>
+
+<function_results>
+<result>Hid the key in the blue teapot. Fed the cat.</result>
+</function_results>
+
+</think>
+
+<|DSML|function_calls>
+<|DSML|invoke name="look_in">
+<|DSML|parameter name="place" string="true">blue teapot</|DSML|parameter>
+</|DSML|invoke>
+</|DSML|function_calls><|end_of_sentence|>
+
+<function_results>
+<result>one silver key</result>
+</function_results>
+
+</think>Your key is in the blue teapot.<|end_of_sentence|><|User|>Thanks! Did I feed the cat that day?<|Assistant|><think>

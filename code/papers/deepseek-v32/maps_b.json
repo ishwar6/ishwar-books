@@ -1,0 +1,14 @@
+{
+ "background-the-road-to-v32": {
+  "centre": "The road to V3.2",
+  "say": "The whole page: three faults, one road, and what others made of it.",
+  "branches": [
+   {"t": "What was wrong?", "c": "bad", "n": ["reading long text cost too much", "too little practice", "weak with tools"]},
+   {"t": "The road", "c": 1, "n": ["Dec 2024: V3, the body", "Aug and Sep 2025: V3.1, Terminus", "29 Sep: V3.2-Exp, sparse", "1 Dec: V3.2 and Speciale"]},
+   {"t": "What changed?", "c": 2, "n": ["a scorer: 64 heads, 128 numbers", "full reading: the best 2,048", "then new training"]},
+   {"t": "The price", "c": 3, "n": ["our agent's day: $4.06, then $1.48", "output fell 75%"]},
+   {"t": "Hard for engines", "c": 4, "n": ["a second cache", "reading single tokens", "a fast way to pick"]},
+   {"t": "What came after?", "c": 1, "n": ["V4: a million tokens", "four papers on the scorer", "MathArena: within about 1 point"]}
+  ]
+ }
+}
