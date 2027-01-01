@@ -9,6 +9,8 @@ motif: kv
 accent: "#5fd4b0"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/writings/llm-inference/p2-kv-cache-flow.png" title="Click to enlarge"><img src="/img/writings/llm-inference/p2-kv-cache-flow.png" width="2568" height="1674" alt="The KV cache: reuse has a cost. Top row: the keys and values of earlier tokens are kept in the KV cache, a new query reads these notes, and the next token comes out. That token is processed, its key and value are added to the cache, and the loop repeats. Middle row: the cache saves work, because old keys and values stay fixed; it has a memory bill, because it grows with the tokens and fewer chats fit beside the weights; and it has a read bill, because each step reads the notes. Bottom row: old booking in worst-case slabs leaves empty room, while better use allocates as needed, uses free pieces and makes the notes smaller. Signed Ishwar Jangid." /></a><figcaption>Top: one step of writing, again and again. Middle: what the notes save, and the two bills they bring. Bottom: how older systems wasted the room, and what helps.</figcaption></figure>
+
 A chatbot writes one token at a time, and each new token depends on everything before it. I timed one such step on a small model, 8,192 tokens into a text. If the model rereads the text, the step takes 486 milliseconds. **If it keeps notes, the step takes 12.2 milliseconds.**
 
 Those notes are called the **KV cache**. They make chatbots usable, and they are expensive. One conversation at the full length of Llama 3.1 8B needs **16 GiB** of notes, about as much memory as the model itself. And when the authors of vLLM measured three versions of an older serving system, only 20% to 38% of the memory for notes held any.

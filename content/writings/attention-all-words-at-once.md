@@ -9,6 +9,8 @@ motif: graph
 accent: "#7c9cff"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-all-words-flow.png" title="Click to enlarge"><img src="/img/attention/part1-all-words-flow.png" width="2576" height="1268" alt="Parallel attention with a causal mask as a flow chart. Position signals go into the token vectors, which make the rows of Q, K and V. Q and K go to the scores plus mask, Q K transposed over the square root of d plus M, with a staircase grid: each token sees itself and the past, and the future is hidden. A softmax on each row then mixes the values V. Out comes one context vector per token. After the rest of the model, these give the next-token guesses in parallel: one pass, many lessons." /></a><figcaption>The path of this page, from left to right. In the small grid, each row is one token, and it sees itself and the tokens before it. So one pass gives a guess at every place.</figcaption></figure>
+
 Take 200 words, write down the answer that one attention layer gives to each of them, and then shuffle the words. I tried it with random vectors, no mask and no information about position. Every word got **the same answer as before**, with a difference of $$10^{-15}$$, which is rounding. The layer did not notice that the text was in another order.
 
 A real model must know the order. And a model that learns to write must not look at words that come later. Both problems show in one equation, and this page builds it.
@@ -255,6 +257,8 @@ $$
 Here $$\text{word}_t$$ is the vector of the word at place $$t$$, and $$p_t$$ is a vector that depends only on the place. With made-up numbers, [0.8, −1.2] with the position vector [0.1, 0.5] becomes [0.9, −0.7]. The same word at another place becomes another vector.
 
 Most models today rotate the queries and the keys instead, by an angle that grows with the position. [Position before RoPE](attention-position-before-rope.md) tells how these methods grew, and [RoPE](attention-rope.md) builds the rotation. The position layer of the first transformer has [its own section in the paper series](/papers/transformer/part-2-the-architecture/).
+
+The picture at the top of this page adds the position to the token vectors, as the first transformer did. A model with RoPE has no arrow there. It turns Q and K just before the scores.
 
 ## Summary
 

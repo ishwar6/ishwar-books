@@ -9,6 +9,8 @@ motif: graph
 accent: "#7c9cff"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-many-heads-flow.png" title="Click to enlarge"><img src="/img/attention/part1-many-heads-flow.png" width="2576" height="1432" alt="Multi-head attention as a flow chart. The token vectors X go to head 1, head 2 and so on up to head h. Each head has its own Q, K and V projections and runs scaled attention. The results are concatenated, mixed by the matrix W o, and become the multi-head output. A second row shows the inside of each head: the scores Q K transposed, the division by the square root of d k, then softmax and the weights times V. A note says that scaling keeps the logits in a useful range and that QK norm further stabilises the scores." /></a><figcaption>The path of this page. The upper part shows many heads side by side, joined and mixed at the end. The lower part looks inside one head, where the division by √d keeps the scores in range.</figcaption></figure>
+
 Cut the queries and keys of a model into eight pieces, and it can ask eight questions instead of one. The number of weights stays exactly the same: 1,048,576 in one such layer of the first transformer, with one head or with eight.
 
 Then there is the small division by √d, which looks like a detail. Without it, one *random* word out of 64 took **95% of the attention** in my test, although nothing in the numbers meant anything.
@@ -263,6 +265,8 @@ With $$g = 1$$ every vector has the length $$\sqrt{d}$$. A dot product is never 
 Qwen3, Gemma 3 and OLMo 2 all do this, and their reports and their code confirm it. They differ in details. Qwen3 and Gemma 3 normalise the piece of each head. OLMo 2 normalises the whole query first and then cuts it into heads.
 
 I looked at the size of the scores on our sentence, without the sign and after the division. In Qwen2.5-0.5B, without the normalisation, the largest was **1,627**, in the first layer. In Qwen3-0.6B, which has it, the largest was **47**. In a typical layer the two are close: the median of the largest scores is 15 and 18. These are two different models, so the test shows the size of the outliers and not the effect of one change.
+
+Now look at the picture at the top of this page again. Its $$d_k$$ is our $$d_{\text{head}}$$, the count of numbers in one key of one head. Its lower row leaves out two steps. QK normalisation comes before the scores, and the mask is added just before softmax.
 
 ## Summary
 

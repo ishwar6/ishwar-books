@@ -9,6 +9,8 @@ motif: graph
 accent: "#7c9cff"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-self-attention-flow.png" title="Click to enlarge"><img src="/img/attention/part1-self-attention-flow.png" width="2576" height="762" alt="Self-attention as a flow chart. Token vectors make a query, a key and a value. Query and key go to match, mask and softmax, which gives the weights. The weights and the value go to a weighted mix of values. The result, softmax of Q K transposed over the square root of d k plus M, times V, is the context vector. M is the causal mask." /></a><figcaption>The path of this page, from left to right. Query and key decide how much each word counts, and the values are mixed in those shares. You will work out each step by hand here, except the mask, which comes on the next page.</figcaption></figure>
+
 > The cat sat on the mat because it was tired.
 
 Stop at "it". You have not read "was tired" yet. Which word would you look back at?
@@ -157,6 +159,10 @@ Do not read a share as a prediction. The 0.61 says how much "it" takes from "cat
 
 {{SK:a1_steps|In short: score, shrink, share, mix. Four small sums turn "which word do I need?" into one new vector.}}
 
+Now look at the picture at the top of this page again. It shows the same step for all the words together.
+
+Capital Q, K and V hold the queries, keys and values of all the words. The size $$d_k$$ is our $$d$$ from above. Only M is new. This **causal mask** hides the words that come later. In our example "it" is the last word, so nothing was hidden from it. The [next page](attention-all-words-at-once.md) explains the capital letters and the mask.
+
 <details>
 <summary>Why multiplying and adding measures a match</summary>
 
@@ -191,6 +197,8 @@ slug: attention-all-words-at-once
 title: "All Words at Once: Matrices, Masks and the Missing Order"
 description: "The same step for a whole text in one calculation, who may look at whom, and why attention alone cannot see the order of words."
 -->
+
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-all-words-flow.png" title="Click to enlarge"><img src="/img/attention/part1-all-words-flow.png" width="2576" height="1268" alt="Parallel attention with a causal mask as a flow chart. Position signals go into the token vectors, which make the rows of Q, K and V. Q and K go to the scores plus mask, Q K transposed over the square root of d plus M, with a staircase grid: each token sees itself and the past, and the future is hidden. A softmax on each row then mixes the values V. Out comes one context vector per token. After the rest of the model, these give the next-token guesses in parallel: one pass, many lessons." /></a><figcaption>The path of this page, from left to right. In the small grid, each row is one token, and it sees itself and the tokens before it. So one pass gives a guess at every place.</figcaption></figure>
 
 Take 200 words, write down the answer that one attention layer gives to each of them, and then shuffle the words. I tried it with random vectors, no mask and no information about position. Every word got **the same answer as before**, with a difference of $$10^{-15}$$, which is rounding. The layer did not notice that the text was in another order.
 
@@ -443,6 +451,8 @@ Here $$\text{word}_t$$ is the vector of the word at place $$t$$, and $$p_t$$ is 
 
 Most models today rotate the queries and the keys instead, by an angle that grows with the position. [Position before RoPE](attention-position-before-rope.md) tells how these methods grew, and [RoPE](attention-rope.md) builds the rotation. The position layer of the first transformer has [its own section in the paper series](/papers/transformer/part-2-the-architecture/).
 
+The picture at the top of this page adds the position to the token vectors, as the first transformer did. A model with RoPE has no arrow there. It turns Q and K just before the scores.
+
 ## Summary
 
 - For all words at once: $$\operatorname{softmax}(QK^\top/\sqrt{d} + M)\,V$$. Every row of shares adds up to 1.
@@ -470,6 +480,8 @@ slug: attention-many-heads
 title: "Many Heads, and Why the Scores Are Divided by √d"
 description: "Why one question per word is not enough, how the answers are put together, and the small division that keeps training alive."
 -->
+
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-many-heads-flow.png" title="Click to enlarge"><img src="/img/attention/part1-many-heads-flow.png" width="2576" height="1432" alt="Multi-head attention as a flow chart. The token vectors X go to head 1, head 2 and so on up to head h. Each head has its own Q, K and V projections and runs scaled attention. The results are concatenated, mixed by the matrix W o, and become the multi-head output. A second row shows the inside of each head: the scores Q K transposed, the division by the square root of d k, then softmax and the weights times V. A note says that scaling keeps the logits in a useful range and that QK norm further stabilises the scores." /></a><figcaption>The path of this page. The upper part shows many heads side by side, joined and mixed at the end. The lower part looks inside one head, where the division by √d keeps the scores in range.</figcaption></figure>
 
 Cut the queries and keys of a model into eight pieces, and it can ask eight questions instead of one. The number of weights stays exactly the same: 1,048,576 in one such layer of the first transformer, with one head or with eight.
 
@@ -732,6 +744,8 @@ Qwen3, Gemma 3 and OLMo 2 all do this, and their reports and their code confirm 
 
 I looked at the size of the scores on our sentence, without the sign and after the division. In Qwen2.5-0.5B, without the normalisation, the largest was **1,627**, in the first layer. In Qwen3-0.6B, which has it, the largest was **47**. In a typical layer the two are close: the median of the largest scores is 15 and 18. These are two different models, so the test shows the size of the outliers and not the effect of one change.
 
+Now look at the picture at the top of this page again. Its $$d_k$$ is our $$d_{\text{head}}$$, the count of numbers in one key of one head. Its lower row leaves out two steps. QK normalisation comes before the scores, and the mask is added just before softmax.
+
 ## Summary
 
 - **Several heads** run side by side on short pieces of the numbers. $$W_o$$ mixes their answers, and the layer is a sum with one separate piece from each head.
@@ -757,6 +771,8 @@ slug: attention-what-real-heads-learn
 title: "What Real Attention Heads Learn"
 description: "Inside a real model: heads that rest, copy and look things up, what happens when you remove them, and what a picture of attention does not prove."
 -->
+
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part1-real-heads-flow.png" title="Click to enlarge"><img src="/img/attention/part1-real-heads-flow.png" width="2576" height="1105" alt="What real heads learn, as a flow chart. The same context goes to three kinds of heads: one that looks at the first token, the attention sink; a copying head; and one that links or looks up an earlier token. Only the copying head goes on to a test: its output is set to zero, and the impact is compared with removing random heads. Two notes: attention maps show where a head looks, not necessarily what it contributes, and redundant heads can mask the importance of a single head." /></a><figcaption>The path of this page. Three kinds of heads read the same words, and the copying heads are put to the test: set their output to zero and see what breaks. Removing a part to test it is called ablation.</figcaption></figure>
 
 I wrote 50 random tokens, pure nonsense, and then the same 50 again. On the first copy Qwen2.5-0.5B guesses worse than blind chance. On the second copy it gives the right token a typical probability of 0.69. Then I switched off 8 of its 336 heads, and that number fell to **0.003**.
 
@@ -890,6 +906,8 @@ The last column is an average over five random choices. With 8 or 16 heads, sing
 {{SK:a1_prune|In short: the model has spare copies of this skill. It survives the loss of four heads, and it breaks down when eight are gone.}}
 
 Note the first rows. Remove the single best head, and almost nothing happens. Others look at the same place and probably step in. So "this head can go" does not mean "this head does nothing".
+
+This is the test from the picture at the top of the page. The copying heads there are the induction heads here.
 
 ### How many heads can go?
 

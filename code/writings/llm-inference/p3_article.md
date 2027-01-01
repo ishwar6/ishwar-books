@@ -9,6 +9,8 @@ motif: blocks
 accent: "#c4a1ff"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/writings/llm-inference/p3-vllm-flow.png" title="Click to enlarge"><img src="/img/writings/llm-inference/p3-vllm-flow.png" width="1570" height="1025" alt="vLLM: small blocks, busy batches. Top row, a loop: waiting requests go into the plan for each step, made of decodes and prompt slices; the model runs once for the whole batch; the new tokens are appended and finished requests leave. Their blocks are freed, the batch is refilled, and the loop repeats. Below, three levers that keep the batch full. Paged KV: a block table finds the pieces in the pool, and blocks are given out as the tokens grow. Prefix cache: two prompts that begin with the same full blocks A and B reuse them. Chunked prefill: each step runs decodes together with one slice of a prompt. The result is more room for requests and a steadier decode. Signed Ishwar Jangid." /></a><figcaption>Top: one step of the engine, again and again. Below: the three ideas that keep the batch full, each with a small example. This page builds them one by one.</figcaption></figure>
+
 When a language model writes a word, it needs stored notes about every word before it. These notes are the KV cache of [Part 2](llm-inference-2-kv-cache.md), and they sit in GPU memory. [Part 1](llm-inference-1-prefill-and-decode.md) showed that a GPU earns its keep only when it writes for many conversations in one step. So the number of caches that fit decides how well the GPU is used.
 
 The trouble is that nobody knows how long an answer will be. Older servers reserved space for the longest possible one. The vLLM paper measured such systems: only 20.4% to 38.2% of their KV memory held real tokens.

@@ -300,6 +300,9 @@
 @media (max-width: 640px) {
   .prose figure.fig { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .prose .fig svg { min-width: 600px; }
+  /* a wide drawing that is a picture: the picture scrolls, the caption stays */
+  .prose .wide-scroll .pp-zoom { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .prose .wide-scroll .pp-zoom img { max-width: none; width: 900px; }
 }
 
 .fig .s4 { fill: var(--series-4); }

@@ -9,6 +9,8 @@ motif: waves
 accent: "#e58fb1"
 ---
 
+<figure class="wide-scroll"><a class="pp-zoom" href="/img/attention/part5-position-flow.png" title="Click to enlarge"><img src="/img/attention/part5-position-flow.png" width="1579" height="947" alt="Position before RoPE: how attention gets a sense of order. Two sentences, the dog bites the man and the man bites the dog, hold the same words in a different order. With no position and no mask, the outputs permute with the inputs, so position must be put in, as a place or as a distance. Absolute methods say where the word is: waves add a sine and cosine pattern to the word vector, and a learned table adds one vector per place but has an end, in GPT-2 after place 1023. Relative methods say how far apart two words are: Shaw adds a distance vector to the key and T5 adds a bucket bias to the score, both learned, and ALiBi subtracts a fixed slope times the steps back. Signed Ishwar Jangid." /></a><figcaption>Without help, attention cannot see the order of words. On the left, two ways to mark each word's place. On the right, two ways to use the distance between words.</figcaption></figure>
+
 > The dog bites the man.
 >
 > The man bites the dog.
