@@ -1,3 +1,4 @@
+import { sections } from './sections'
 import { useEffect, useState } from 'react'
 import { site } from '../data/site'
 import { useLocation } from 'react-router-dom'
@@ -5,6 +6,7 @@ import { books, competitions, papers, videos, writings } from './content'
 import { applyHead, loadHead, type HeadNode } from './seo-head'
 
 const routes = new Set(['', 'writings', 'attention', 'inference', 'competitions', 'books', 'papers', 'videos', 'demos', 'map', 'about',
+  ...Object.values(sections).map((x) => x.path.slice(1)),
   ...writings.map((p) => p.route), ...videos.map((p) => p.route),
   ...books.flatMap((b) => [`books/${b.slug}`, ...b.chapters.map((c) => c.route)]),
   ...competitions.flatMap((c) => [c.route, ...c.entries.map((entry) => entry.route)]),
