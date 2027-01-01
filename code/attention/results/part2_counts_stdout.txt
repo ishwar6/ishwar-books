@@ -1,0 +1,33 @@
+Llama 3.1 8B         2024-07   32 query heads,  8 pairs, groups of  4, 128 numbers, 32 of 32 layers grow:  128.0 KiB per token
+Qwen3-8B             2025-04   32 query heads,  8 pairs, groups of  4, 128 numbers, 36 of 36 layers grow:  144.0 KiB per token
+Qwen3-235B-A22B      2025-04   64 query heads,  4 pairs, groups of 16, 128 numbers, 94 of 94 layers grow:  188.0 KiB per token
+GLM-4.5              2025-07   96 query heads,  8 pairs, groups of 12, 128 numbers, 92 of 92 layers grow:  368.0 KiB per token
+gpt-oss-120b         2025-08   64 query heads,  8 pairs, groups of  8, 64 numbers, 18 of 36 layers grow:   36.0 KiB per token
+Olmo 3 7B            2025-11   32 query heads, 32 pairs, groups of  1, 128 numbers, 8 of 32 layers grow:  128.0 KiB per token
+MiniMax-M2.5         2026-02   48 query heads,  8 pairs, groups of  6, 128 numbers, 62 of 62 layers grow:  248.0 KiB per token
+Qwen3.5-397B-A17B    2026-02   32 query heads,  2 pairs, groups of 16, 256 numbers, 15 of 60 layers grow:   30.0 KiB per token
+MiniMax-M3           2026-06   64 query heads,  4 pairs, groups of 16, 128 numbers, 60 of 60 layers grow:  120.0 KiB per token
+Qwen4-35B-A3B        2026-12   16 query heads,  2 pairs, groups of  8, 256 numbers, 10 of 40 layers grow:   20.0 KiB per token
+DeepSeek-V3      61 x (512 + 64) x 2 = 70272 bytes = 68.62 KiB
+Kimi K2.5        61 x (512 + 64) x 2 = 70272 bytes = 68.62 KiB
+Mistral Large 3  61 x (512 + 64) x 2 = 70272 bytes = 68.62 KiB
+GLM-5            78 x (512 + 64) x 2 = 89856 bytes = 87.75 KiB
+MLA   query squeeze            11,010,048
+MLA   queries                  37,748,736
+MLA   note                      3,670,016
+MLA   position key                458,752
+MLA   keys from the note        8,388,608
+MLA   values from the note      8,388,608
+MLA   output                  117,440,512
+MLA   sum 187,105,280; without MLA 587,202,560; ratio 3.14
+keys and values only: 20,905,984 against 293,601,280: 14.0 times fewer
+61 layers: 11,413,422,080 against 35,819,356,160
+Gemma 4 E2B: one global layer 2048 bytes, one window layer 1024 bytes per token
+  grows by 6144 bytes per token (without sharing 14336); windows 6.0 MiB (without sharing 14.0 MiB)
+  one chat of 131,072 tokens: 774 MiB against 1806 MiB, 2.33 times less
+Mistral Large 4: 71424 bytes = 69.75 KiB per token (without sharing 78.75), index keys not counted
+32 pairs (MHA)                                 64.000 GiB      1.0 times smaller
+8 pairs (GQA)                                  16.000 GiB      4.0 times smaller
+and 4 bits, with steps and lowest values        5.000 GiB     12.8 times smaller
+and one store for two layers                    2.500 GiB     25.6 times smaller
+and a quarter of the tokens                     0.625 GiB    102.4 times smaller

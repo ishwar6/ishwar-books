@@ -14,6 +14,9 @@ const short = (title: string) => title.replace(/^.*, Part \d+: /, '').replace(/:
 
 function Subject({ section, text, children }: { section: Section; text: string; children: ReactNode }) {
   const parts = partsOf(section)
+  // a long section is listed by its stages, each with its first part
+  const list = parts.length <= 10 ? parts.map((p) => ({ to: p.route, n: p.seriesPart, name: short(p.title) }))
+    : section.stages.flatMap((s) => { const p = parts.find((q) => q.slug === s.parts[0]?.slug); return p ? [{ to: p.route, n: p.seriesPart, name: s.title }] : [] })
   return (
     <article className="subject">
       {children}
@@ -22,8 +25,8 @@ function Subject({ section, text, children }: { section: Section; text: string; 
           <h3><Titled>{section.title}</Titled></h3>
           <p>{text}</p>
         </Link>
-        <ol className={parts.length > 4 ? 'two' : undefined}>
-          {parts.map((p) => <li key={p.slug}><Link to={`/${p.route}`}><i>{p.seriesPart}</i>{short(p.title)}</Link></li>)}
+        <ol className={list.length > 4 ? 'two' : undefined}>
+          {list.map((p) => <li key={p.to}><Link to={`/${p.to}`}><i>{p.n}</i>{p.name}</Link></li>)}
         </ol>
       </div>
     </article>

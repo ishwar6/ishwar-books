@@ -1,0 +1,14 @@
+Qwen/Qwen2.5-0.5B, mps: 1024 tokens read, 256 kept for each key/value head
+text  full     perplexity  11.29   extra loss +0.000 (+- 0.000)
+text  window   perplexity  14.25   extra loss +0.233 (+- 0.033)
+text  h2o      perplexity  12.61   extra loss +0.110 (+- 0.023)
+text  snapkv   perplexity  13.47   extra loss +0.177 (+- 0.022)
+text  random   perplexity 215.03   extra loss +2.947 (+- 0.179)
+fact  full, question after the cut       195 of 200 right
+fact  window, question after the cut       0 of 200 right
+fact  h2o, question after the cut         14 of 200 right
+fact  snapkv, question after the cut       1 of 200 right
+fact  random, question after the cut       0 of 200 right
+fact  h2o, question before the cut        26 of 200 right
+fact  snapkv, question before the cut    178 of 200 right
+[exited with code 0]

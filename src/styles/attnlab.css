@@ -1,0 +1,46 @@
+/* Simulators of the maths pages of the Attention section (src/components/attn/Lab.tsx). */
+.attn-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px 36px; align-content: center; padding: 24px 28px; font-size: 15px; line-height: 1.5; --red: #ff7b7b; }
+:root[data-theme='light'] .attn-lab { --red: #c22f2f; }
+.prose .attn-lab h4 { grid-column: 1 / -1; margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-strong); }
+.prose .attn-lab p { margin: 0; font-size: 15px; line-height: 1.55; }
+.lab-in { display: grid; gap: 14px; align-content: start; }
+.lab-out { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.lab-slide { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; color: var(--text); cursor: pointer; }
+.lab-slide output { font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.lab-slide input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--h2); cursor: pointer; }
+.lab-slide input:focus-visible { outline: 2px solid var(--h2); outline-offset: 2px; border-radius: 6px; }
+.lab-bar { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(56px, auto); gap: 12px; align-items: center; --k: var(--h2); }
+.lab-bar.amber { --k: var(--c-amber); } .lab-bar.green { --k: var(--h4); } .lab-bar.violet { --k: var(--h3); } .lab-bar.red { --k: var(--red); }
+.lab-bar i { height: 16px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.lab-bar u { display: block; height: 100%; background: var(--k); transform-origin: left; transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lab-bar b { text-align: right; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.lab-sum { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--border-soft); color: var(--text); font-variant-numeric: tabular-nums; }
+.lab-sum b { color: var(--h4); }
+.attn-lab .opt-modes { margin: 0; }
+.attn-lab button { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.attn-lab svg { display: block; width: 100%; height: auto; }
+@container (max-width: 640px) {
+  .attn-lab { grid-template-columns: minmax(0, 1fr); padding: 20px 18px; }
+  .attn-lab button { min-height: 44px; }
+  .lab-slide input { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .lab-bar u { transition: none; } }
+
+/* The cards of the revision page (Deck.tsx). */
+.attn-deck { display: grid; grid-template-rows: auto 1fr auto; gap: 20px; padding: 22px 28px; font-size: 15px; }
+.prose .attn-deck p { margin: 0; }
+.deck-top, .deck-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; color: var(--muted); }
+.prose :is(.deck-top, .deck-foot) p { font-size: 15px; line-height: 1.5; color: var(--muted); }
+.deck-top label { display: flex; align-items: center; gap: 10px; }
+.deck-top select { min-height: 44px; max-width: 100%; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-strong); font: inherit; font-size: 16px; }
+.deck-card { display: grid; gap: 18px; align-content: center; justify-items: center; width: 100%; max-width: 640px; margin-inline: auto; text-align: center; }
+.prose .deck-q { font-size: clamp(20px, 2.4vw, 26px); line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; color: var(--text-strong); text-wrap: balance; }
+.prose .deck-a { font-size: 18px; line-height: 1.55; color: var(--text); text-wrap: pretty; }
+.deck-a a { white-space: nowrap; }
+.deck-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 48px; }
+.attn-deck button { min-height: 48px; padding: 0 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-strong); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: border-color 0.15s; }
+.attn-deck button:hover { border-color: var(--h2); }
+.attn-deck button.is-main { border-color: transparent; background: var(--text-strong); color: var(--bg); }
+.attn-deck .deck-foot button { min-height: 44px; padding: 0 14px; background: none; font-size: 15px; color: var(--muted); }
+@container (max-width: 640px) { .attn-deck { padding: 18px; } .deck-go button { flex: 1; } }
+.attn-deck .deck-q:focus { outline: none; }

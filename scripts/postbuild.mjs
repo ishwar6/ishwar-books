@@ -65,7 +65,7 @@ const list = (items) => `<ul>${items.map(([href, title, desc]) => `<li><a href="
 const partOf = (slug) => manifest.writings.find((w) => w.slug === slug)
 const sections = [
   ['inference', 'Inference', 'LLM inference explained in order: prefill and decode, the KV cache, vLLM, speculative decoding, SGLang, production serving, many GPUs, and a server you run yourself.'],
-  ['attention', 'Attention', 'Attention explained in order: self-attention and heads, MQA, GQA and MLA, sliding windows and sparse attention, linear attention and hybrid models, with 3D scenes and sketches.'],
+  ['attention', 'Attention', 'Attention explained in order, in parts of 15 minutes or less: one look back, position, smaller caches, sparse and linear attention, and all the maths with proofs, 3D scenes and sketches.'],
   ['deepseek', 'DeepSeek', 'DeepSeek explained in order: every model, the V3 architecture and its training, R1 and reasoning by rewards, sparse attention, V4, running and serving it, and a page for the maths.'],
 ].map(([route, name, description]) => ({ ...JSON.parse(fs.readFileSync(path.join(ROOT, `src/data/${route}.json`), 'utf8')), route, name, description }))
 

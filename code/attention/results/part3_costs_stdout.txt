@@ -1,0 +1,27 @@
+a. full                         reads 131,072   quick scores       0   read 100.00% of 131,072
+a. sparse_transformer_strided   reads     724   quick scores       0   read   0.55% of 131,072
+a. longformer_window_512        reads     512   quick scores       0   read   0.39% of 131,072
+a. bigbird                      reads     512   quick scores       0   read   0.39% of 131,072
+a. routing_sqrt_n               reads     362   quick scores     362   read   0.28% of 131,072
+a. nsa                          reads   9,728   quick scores   8,192   read   7.42% of 131,072
+a. moba_4096x12                 reads  49,152   quick scores      32   read  37.50% of 131,072
+a. infllm_v2                    reads   6,144   quick scores  10,240   read   4.69% of 131,072
+a. dsa                          reads   2,048   quick scores 131,072   read   1.56% of 131,072
+a. msa                          reads   2,048   quick scores 131,072   read   1.56% of 131,072
+a. v4_csa_flash                 reads     640   quick scores  32,768   read   0.49% of 131,072
+a. v4_hca                       reads   1,152   quick scores       0   read   0.88% of 131,072
+b. n =      16: best l = 4, reads at most 8 of 16, 2.0 times fewer
+b. n =   1,024: best l = 32, reads at most 64 of 1,024, 16.0 times fewer
+b. n =  16,384: best l = 128, reads at most 256 of 16,384, 64.0 times fewer
+b. n = 131,072: best l = 362, reads at most 724 of 131,072, 181.0 times fewer
+b. 64 tokens, l = 4: a near step and then a long step reach every earlier token: True
+c. Gemma 4 31B at 262,144: global 5,120 bytes/token/layer (plain 8,192, saves 37.5%), local 16,384
+c. global layers 12.5 GiB, local layers 0.78 GiB, together 13.3 GiB; 60 global layers built like the local ones: 240 GiB
+d. Gemma 3 27B: at most 6.2 times less
+d. Gemma 4 31B: at most 6.0 times less
+d. gpt-oss-20b: at most 2.0 times less
+d. MiMo-V2-Flash: at most 5.3 times less
+d. 3 to 1: at most 4.0 times less
+e. {"x": {"xR,-xR": [5.0, -2.0, -5.0, 2.0], "bucket": 1}, "y": {"xR,-xR": [4.0, -1.0, -4.0, 1.0], "bucket": 1}, "z": {"xR,-xR": [0.0, 3.0, -0.0, -3.0], "bucket": 2}, "angle_xy": 8.130102354156005, "angle_xz": 135.0, "blocks": {"1": {"by_mean": 3.0, "keys": [1.0, 5.0], "by_max": 5.0}, "2": {"by_mean": 1.0, "keys": [2.0, 0.0], "by_max": 2.0}, "3": {"by_mean": 0.0, "keys": [6.0, -6.0], "by_max": 6.0}}}
+f. GLM-5.2: 27% of the layers run the indexer
+f. one new token at 131,072, settings of V3.2: 9.66 billion dense, 1.22 with DSA, 0.42 if one layer in four runs the indexer

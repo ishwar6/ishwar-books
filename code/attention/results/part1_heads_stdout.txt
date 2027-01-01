@@ -1,0 +1,34 @@
+
+Qwen/Qwen2.5-0.5B: 24 layers x 14 heads, 16 sequences of 2 x 50 random tokens
+   strongest induction heads: [(16, 3, 0.98), (9, 13, 0.96), (11, 12, 0.96), (16, 2, 0.95), (16, 12, 0.93), (16, 7, 0.88), (9, 8, 0.84), (11, 9, 0.82)]
+   heads above 0.5: 14, above 0.3: 20 of 336; median 0.0105
+   strongest previous-token heads: [(8, 7, 0.93), (15, 2, 0.82), (1, 9, 0.73)]
+   without the top  1: loss of copy 2   0.44 (copy 1 14.08); without  1 random other heads: 0.37
+   without the top  2: loss of copy 2   0.55 (copy 1 14.08); without  2 random other heads: 0.38
+   without the top  4: loss of copy 2   0.76 (copy 1 14.09); without  4 random other heads: 0.41
+   without the top  8: loss of copy 2   5.82 (copy 1 14.07); without  8 random other heads: 0.71
+   without the top 16: loss of copy 2   9.66 (copy 1 14.30); without 16 random other heads: 0.70
+   nothing removed: loss of copy 1 14.08, of copy 2 0.368
+   copying: boost of the attended logit, and share of places where it is among the 10 most raised: [(16, 3, 0.3, 0.08), (9, 13, 0.0, 0.0), (11, 12, -0.0, 0.0), (16, 2, 0.3, 0.06), (16, 12, 0.7, 0.6), (16, 7, 0.7, 0.59), (9, 8, -0.0, 0.0), (11, 9, 0.0, 0.0), (16, 9, 0.7, 0.67), (9, 10, 0.0, 0.0), (16, 6, 0.1, 0.0), (16, 0, 0.1, 0.05), (23, 12, -0.9, 0.0), (23, 2, -0.6, 0.0)]
+   the same heads with lists of 30: smallest score 0.50
+   the same heads with lists of 80: smallest score 0.49
+   second "cat" looks at: [(0.6162, 0, 'The'), (0.3267, 2, ' sat'), (0.0184, 8, ' was')] next: [[' sat', 0.4402163028717041], [' was', 0.1948617845773697], [' is', 0.03772088885307312]] first time p(sat) = 0.0067
+
+gpt2: 12 layers x 12 heads, 16 sequences of 2 x 50 random tokens
+   strongest induction heads: [(5, 5, 0.93), (6, 9, 0.92), (7, 10, 0.91), (5, 1, 0.91), (7, 2, 0.84), (9, 6, 0.51), (10, 1, 0.51), (10, 7, 0.49)]
+   heads above 0.5: 7, above 0.3: 15 of 144; median 0.0050
+   strongest previous-token heads: [(4, 11, 0.99), (3, 7, 0.54), (6, 8, 0.51)]
+   without the top  1: loss of copy 2   0.40 (copy 1 13.25); without  1 random other heads: 0.33
+   without the top  2: loss of copy 2   0.53 (copy 1 13.40); without  2 random other heads: 0.28
+   without the top  4: loss of copy 2   2.26 (copy 1 15.28); without  4 random other heads: 0.39
+   without the top  8: loss of copy 2   7.01 (copy 1 15.68); without  8 random other heads: 0.73
+   without the top 16: loss of copy 2  16.24 (copy 1 16.06); without 16 random other heads: 1.72
+   nothing removed: loss of copy 1 13.11, of copy 2 0.279
+   copying: boost of the attended logit, and share of places where it is among the 10 most raised: [(5, 5, 0.3, 0.02), (6, 9, 1.0, 0.79), (7, 10, 1.1, 0.89), (5, 1, 0.7, 0.39), (7, 2, 1.4, 0.96), (9, 6, 1.3, 0.66), (10, 1, 0.8, 0.35)]
+   the same heads with lists of 30: smallest score 0.56
+   the same heads with lists of 80: smallest score 0.50
+   second "cat" looks at: [(0.7845, 2, ' sat'), (0.1191, 0, 'The'), (0.0507, 9, ' tired')] next: [[' was', 0.1742880493402481], [' sat', 0.16156437993049622], [' had', 0.07240284979343414]] first time p(sat) = 0.0007
+
+Qwen/Qwen2.5-0.5B: d = 64, largest |score| after the division 1626.6; median over layers 14.8; {'longest_q': 132.4, 'longest_k': 286.0}
+Qwen/Qwen3-0.6B: d = 128, largest |score| after the division 47.2; median over layers 18.4; {'longest_q': 38.5, 'longest_k': 431.4, 'largest_gain_q': 11.8, 'largest_gain_k': 96.5}
+{'q': [3.0, 4.0], 'normal': [0.8485281467437744, 1.1313709020614624], 'ten_times': [0.8485281467437744, 1.1313709020614624]}

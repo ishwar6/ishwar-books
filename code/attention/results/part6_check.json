@@ -1,0 +1,2686 @@
+{
+ "checks": 296,
+ "failed": [],
+ "results": {
+  "dot product as a sum": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.0
+  },
+  "length of (2, 2)": {
+   "ok": true,
+   "max_diff": 0.00157287525380978,
+   "got": 2.828427
+  },
+  "length x length x cos 45": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": 2.0
+  },
+  "|a-b|^2 = |a|^2 + |b|^2 - 2 a.b": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 3.398498
+  },
+  "row (1, 2) times matrix [2 0; 0 1]": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    2.0,
+    2.0
+   ]
+  },
+  "Q K^T for the two queries": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     4.0,
+     0.0,
+     2.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     2.0,
+     0.0
+    ]
+   ]
+  },
+  "every entry of Q K^T is one dot product": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     4.0,
+     0.0,
+     2.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     2.0,
+     0.0
+    ]
+   ]
+  },
+  "scores of \"it\" after the division": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    2.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "shares of \"it\"": {
+   "ok": true,
+   "max_diff": 0.004515235699306036,
+   "got": [
+    0.610296,
+    0.082595,
+    0.224515,
+    0.082595
+   ]
+  },
+  "total before dividing": {
+   "ok": true,
+   "max_diff": 0.002662072610304378,
+   "got": 12.107338
+  },
+  "result of \"it\"": {
+   "ok": true,
+   "max_diff": 0.045152356993060305,
+   "got": [
+    6.102957,
+    2.245152
+   ]
+  },
+  "softmax adds to 1": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": null
+  },
+  "a shift of 100 changes nothing": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.610296,
+    0.082595,
+    0.224515,
+    0.082595
+   ]
+  },
+  "ratio of two shares = e^(gap)": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.718282
+  },
+  "temperature 0.5": {
+   "ok": true,
+   "max_diff": 0.004522914101312281,
+   "got": [
+    0.853267,
+    0.015628,
+    0.115477,
+    0.015628
+   ]
+  },
+  "temperature 1": {
+   "ok": true,
+   "max_diff": 0.004515235699306036,
+   "got": [
+    0.610296,
+    0.082595,
+    0.224515,
+    0.082595
+   ]
+  },
+  "temperature 4": {
+   "ok": true,
+   "max_diff": 0.0042400036303519295,
+   "got": [
+    0.33424,
+    0.202727,
+    0.260306,
+    0.202727
+   ]
+  },
+  "temperature 0.01 is the maximum": {
+   "ok": true,
+   "max_diff": 3.720075976020836e-44,
+   "got": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "temperature 1e6 is flat": {
+   "ok": true,
+   "max_diff": 3.1250010940064854e-07,
+   "got": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "entropy of (1/2, 1/2) is ln 2": {
+   "ok": true,
+   "max_diff": 0.00014718055994533685,
+   "got": 0.693147
+  },
+  "entropy of \"it\"": {
+   "ok": true,
+   "max_diff": 0.0012948974543138814,
+   "got": 1.048705
+  },
+  "effective words": {
+   "ok": true,
+   "max_diff": 0.003953147668009027,
+   "got": 2.853953
+  },
+  "largest entropy is ln n": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.386294
+  },
+  "KL by hand": {
+   "ok": true,
+   "max_diff": 0.0001589637741095662,
+   "got": 0.143841
+  },
+  "KL of equal lists": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.0
+  },
+  "perplexity by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 4.0
+  },
+  "bits per word by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.0
+  },
+  "perplexity = 2^bits": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 4.0
+  },
+  "lse of 2, 0, 1, 0": {
+   "ok": true,
+   "max_diff": 0.0038117090722384894,
+   "got": 2.493812
+  },
+  "max <= smooth max <= max + tau ln n, tau 0.1": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "max <= smooth max <= max + tau ln n, tau 1": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "max <= smooth max <= max + tau ln n, tau 3": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "gradient of lse = softmax (autograd)": {
+   "ok": true,
+   "max_diff": 2.7755575615628914e-17,
+   "got": [
+    0.610296,
+    0.082595,
+    0.224515,
+    0.082595
+   ]
+  },
+  "mean score + entropy = lse - KL": {
+   "ok": true,
+   "max_diff": 1.3322676295501878e-15,
+   "got": null
+  },
+  "so softmax gives the most": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": 2.493812
+  },
+  "best of 2,000 other lists stays below": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "two words, scores 1 and 0": {
+   "ok": true,
+   "max_diff": 5.8578630004912924e-05,
+   "got": [
+    0.731059,
+    0.268941
+   ]
+  },
+  "Jacobian, two words (autograd)": {
+   "ok": true,
+   "max_diff": 2.7755575615628914e-17,
+   "got": [
+    [
+     0.196612,
+     -0.196612
+    ],
+    [
+     -0.196612,
+     0.196612
+    ]
+   ]
+  },
+  "its four numbers": {
+   "ok": true,
+   "max_diff": 0.0003880667585181574,
+   "got": [
+    [
+     0.196612,
+     -0.196612
+    ],
+    [
+     -0.196612,
+     0.196612
+    ]
+   ]
+  },
+  "a_i (delta_ij - a_j), 7 words (autograd)": {
+   "ok": true,
+   "max_diff": 2.7755575615628914e-17,
+   "got": null
+  },
+  "slopes of the shares of \"it\" for a push on \"cat\"": {
+   "ok": true,
+   "max_diff": 0.00040709106111494475,
+   "got": [
+    0.237835,
+    -0.050407,
+    -0.137021,
+    -0.050407
+   ]
+  },
+  "rows of the Jacobian add to 0": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.0,
+    0.0
+   ]
+  },
+  "push of 0.1 moves the first share by": {
+   "ok": true,
+   "max_diff": 1.5269651127934603e-06,
+   "got": 0.019202
+  },
+  "mask by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.5,
+    0.5,
+    0.0,
+    0.0
+   ]
+  },
+  "a score of 0 does not hide": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "hide B: shares 0.4 and 0.6": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    0.4,
+    0.0,
+    0.6
+   ]
+  },
+  "masked softmax = full shares / kept total": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    0.075171,
+    0.0,
+    0.511128,
+    0.072129,
+    0.0,
+    0.057189,
+    0.0,
+    0.0,
+    0.284383
+   ]
+  },
+  "cut off a word with 90%: every other share grows 10 times": {
+   "ok": true,
+   "max_diff": 5.329070518200751e-15,
+   "got": [
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0
+   ]
+  },
+  "the 2014 score by hand": {
+   "ok": true,
+   "max_diff": 0.0016997421945262325,
+   "got": [
+    0.761594,
+    0.0,
+    0.6817,
+    0.3183,
+    0.6817,
+    0.3183
+   ]
+  },
+  "window of 3: word 7 sees words": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    5.0,
+    6.0,
+    7.0
+   ]
+  },
+  "mean and variance of -1, 1": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.0,
+    1.0
+   ]
+  },
+  "variance of one product, 2 million draws": {
+   "ok": true,
+   "max_diff": 0.0003920293581669565,
+   "got": 1.000392
+  },
+  "variance of q.k for d = 16, over d": {
+   "ok": true,
+   "max_diff": 0.003857819263322293,
+   "got": 1.003858
+  },
+  "variance of q.k for d = 64, over d": {
+   "ok": true,
+   "max_diff": 0.004746516058480643,
+   "got": 0.995253
+  },
+  "variance of q.k for d = 256, over d": {
+   "ok": true,
+   "max_diff": 0.002311547638532252,
+   "got": 0.997688
+  },
+  "all 16 cases of d = 2 with numbers -1 and 1": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.0
+  },
+  "measured spreads in the table": {
+   "ok": true,
+   "max_diff": 0.0255126953125,
+   "got": [
+    3.998591,
+    8.011229,
+    15.974487,
+    32.009052
+   ]
+  },
+  "measured top shares without the division": {
+   "ok": true,
+   "max_diff": 0.0004958190917968563,
+   "got": [
+    0.5764,
+    0.795566,
+    0.896496,
+    0.949631
+   ]
+  },
+  "measured top shares with it": {
+   "ok": true,
+   "max_diff": 0.00041894537210464267,
+   "got": [
+    0.106581,
+    0.108265,
+    0.106914,
+    0.107588
+   ]
+  },
+  "variance of q.k / sqrt(d)": {
+   "ok": true,
+   "max_diff": 0.003809398914157658,
+   "got": 1.003809
+  },
+  "slope a(1-a) at 0.5": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.25
+  },
+  "slope a(1-a) at 0.95": {
+   "ok": true,
+   "max_diff": 4.163336342344337e-17,
+   "got": 0.0475
+  },
+  "slope a(1-a) at 0.999": {
+   "ok": true,
+   "max_diff": 9.999999999990485e-07,
+   "got": 0.000999
+  },
+  "gap 1: larger share and slope": {
+   "ok": true,
+   "max_diff": 0.0003880667585181574,
+   "got": [
+    0.731059,
+    0.196612
+   ]
+  },
+  "gap 4: larger share and slope": {
+   "ok": true,
+   "max_diff": 0.0003372937867088914,
+   "got": [
+    0.982014,
+    0.017663
+   ]
+  },
+  "gap 16: larger share and slope": {
+   "ok": true,
+   "max_diff": 2.535162080263831e-09,
+   "got": [
+    1.0,
+    0.0
+   ]
+  },
+  "forward Q": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  "forward K": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "forward V": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     2.0,
+     0.0
+    ],
+    [
+     0.0,
+     4.0
+    ]
+   ]
+  },
+  "forward G": {
+   "ok": true,
+   "max_diff": 0.0001067811865474999,
+   "got": [
+    [
+     0.707107,
+     0.0
+    ],
+    [
+     0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "forward A": {
+   "ok": true,
+   "max_diff": 0.00023845067334316017,
+   "got": [
+    [
+     0.669762,
+     0.330238
+    ],
+    [
+     0.5,
+     0.5
+    ]
+   ]
+  },
+  "forward Z": {
+   "ok": true,
+   "max_diff": 0.00047690134668632034,
+   "got": [
+    [
+     1.339523,
+     1.320954
+    ],
+    [
+     1.0,
+     2.0
+    ]
+   ]
+  },
+  "forward Y": {
+   "ok": true,
+   "max_diff": 0.0004769013466860983,
+   "got": [
+    [
+     2.660477,
+     1.320954
+    ],
+    [
+     3.0,
+     2.0
+    ]
+   ]
+  },
+  "backward Z: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "backward Z: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "backward WO: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.339523,
+     1.0
+    ],
+    [
+     1.320954,
+     2.0
+    ]
+   ]
+  },
+  "backward WO: printed numbers": {
+   "ok": true,
+   "max_diff": 0.00047690134668632034,
+   "got": [
+    [
+     1.339523,
+     1.0
+    ],
+    [
+     1.320954,
+     2.0
+    ]
+   ]
+  },
+  "backward A: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     2.0,
+     4.0
+    ],
+    [
+     0.0,
+     4.0
+    ]
+   ]
+  },
+  "backward A: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     2.0,
+     4.0
+    ],
+    [
+     0.0,
+     4.0
+    ]
+   ]
+  },
+  "backward V: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     0.669762,
+     1.169762
+    ],
+    [
+     0.330238,
+     0.830238
+    ]
+   ]
+  },
+  "backward V: printed numbers": {
+   "ok": true,
+   "max_diff": 0.00023845067334316017,
+   "got": [
+    [
+     0.669762,
+     1.169762
+    ],
+    [
+     0.330238,
+     0.830238
+    ]
+   ]
+  },
+  "backward G: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -0.442362,
+     0.442362
+    ],
+    [
+     -1.0,
+     1.0
+    ]
+   ]
+  },
+  "backward G: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0003620327404260659,
+   "got": [
+    [
+     -0.442362,
+     0.442362
+    ],
+    [
+     -1.0,
+     1.0
+    ]
+   ]
+  },
+  "backward Q: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -0.312797,
+     0.312797
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "backward Q: printed numbers": {
+   "ok": true,
+   "max_diff": 0.00020280690977925175,
+   "got": [
+    [
+     -0.312797,
+     0.312797
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "backward K: page = autograd": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     -1.019904,
+     -0.707107
+    ],
+    [
+     1.019904,
+     0.707107
+    ]
+   ]
+  },
+  "backward K: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0001067811865474999,
+   "got": [
+    [
+     -1.019904,
+     -0.707107
+    ],
+    [
+     1.019904,
+     0.707107
+    ]
+   ]
+  },
+  "backward WQ: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -1.019904,
+     1.019904
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "backward WQ: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0001067811865474999,
+   "got": [
+    [
+     -1.019904,
+     1.019904
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "backward WK: page = autograd": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.019904,
+     0.707107
+    ]
+   ]
+  },
+  "backward WK: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0001067811865474999,
+   "got": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.019904,
+     0.707107
+    ]
+   ]
+  },
+  "backward WV: page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     1.0,
+     2.0
+    ],
+    [
+     0.330238,
+     0.830238
+    ]
+   ]
+  },
+  "backward WV: printed numbers": {
+   "ok": true,
+   "max_diff": 0.00023845067334316017,
+   "got": [
+    [
+     1.0,
+     2.0
+    ],
+    [
+     0.330238,
+     0.830238
+    ]
+   ]
+  },
+  "backward X: page = autograd": {
+   "ok": true,
+   "max_diff": 3.3306690738754696e-16,
+   "got": [
+    [
+     0.006822,
+     3.965117
+    ],
+    [
+     0.973274,
+     3.054786
+    ]
+   ]
+  },
+  "backward X: printed numbers": {
+   "ok": true,
+   "max_diff": 0.0002740944369070686,
+   "got": [
+    [
+     0.006822,
+     3.965117
+    ],
+    [
+     0.973274,
+     3.054786
+    ]
+   ]
+  },
+  "the loss of the example": {
+   "ok": true,
+   "max_diff": 0.0004769013466860983,
+   "got": 4.660477
+  },
+  "one step of 0.01 on all four matrices lowers it": {
+   "ok": true,
+   "max_diff": 0.0002619661930198802,
+   "got": 4.472738
+  },
+  "change = minus 0.01 x sum of squared gradients, to first order": {
+   "ok": true,
+   "max_diff": 0.0018431999622147144,
+   "got": -0.187739
+  },
+  "with the causal mask: gradient of the scores": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     1.0
+    ]
+   ]
+  },
+  "with the mask: W_Q, page = autograd": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -0.707107,
+     0.707107
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "with the mask: W_Q numbers": {
+   "ok": true,
+   "max_diff": 0.0001067811865474999,
+   "got": [
+    [
+     -0.707107,
+     0.707107
+    ],
+    [
+     -0.707107,
+     0.707107
+    ]
+   ]
+  },
+  "many heads + residual: gradient of X = Ybar + sum over heads": {
+   "ok": true,
+   "max_diff": 2.842170943040401e-14,
+   "got": null
+  },
+  "shared keys (GQA): gradients of the heads of a group add up": {
+   "ok": true,
+   "max_diff": 2.842170943040401e-14,
+   "got": null
+  },
+  "many heads: gradient of every W_Q": {
+   "ok": true,
+   "max_diff": 1.0658141036401503e-14,
+   "got": null
+  },
+  "score gradient of every row adds to 0": {
+   "ok": true,
+   "max_diff": 4.374005771243776e-15,
+   "got": [
+    0.0,
+    0.0,
+    0.0,
+    -0.0,
+    -0.0,
+    0.0
+   ]
+  },
+  "hidden cells get gradient 0": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    0.0,
+    -0.0,
+    -0.0,
+    0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  "rule for a product C = AB, left factor": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -2.668159,
+     -1.791572,
+     -1.597954,
+     -3.971397
+    ],
+    [
+     1.962787,
+     1.569722,
+     1.863253,
+     3.610928
+    ],
+    [
+     -0.187971,
+     -0.158292,
+     -0.200193,
+     -0.367616
+    ]
+   ]
+  },
+  "rule for a product C = AB, right factor": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -1.611056,
+     -3.828353
+    ],
+    [
+     0.129795,
+     -0.455069
+    ],
+    [
+     0.436376,
+     3.324369
+    ],
+    [
+     -0.290924,
+     -2.716642
+    ]
+   ]
+  },
+  "join two heads by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    5.0,
+    -1.0
+   ]
+  },
+  "add the answer": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    6.0,
+    1.0
+   ]
+  },
+  "add the answer, first page": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    7.1,
+    4.2
+   ]
+  },
+  "numbers per head": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 64.0
+  },
+  "the gate by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    3.8,
+    -0.1
+   ]
+  },
+  "gradient through the gate, output side": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    -0.085924,
+    0.105988,
+    0.049342,
+    -0.45685,
+    0.312377
+   ]
+  },
+  "gradient through the gate, gate side": {
+   "ok": true,
+   "max_diff": 2.7755575615628914e-17,
+   "got": [
+    0.023819,
+    -0.006193,
+    -0.028823,
+    0.132093,
+    -0.237622
+   ]
+  },
+  "signal of the gate by hand": {
+   "ok": true,
+   "max_diff": 1.6653345369377348e-16,
+   "got": [
+    0.19,
+    -0.095
+   ]
+  },
+  "ln x <= x - 1 on 0.001 to 20": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "KL is never below 0, 2,000 random pairs": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "sigmoid = softmax over (t, 0)": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.668188
+  },
+  "word + place by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.9,
+    -0.7
+   ]
+  },
+  "a shift of a wave pair is one fixed matrix": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": [
+    [
+     0.997495,
+     0.070737
+    ],
+    [
+     0.973848,
+     -0.227202
+    ],
+    [
+     0.863209,
+     -0.504846
+    ],
+    [
+     0.675463,
+     -0.737394
+    ],
+    [
+     0.42738,
+     -0.904072
+    ],
+    [
+     0.14112,
+     -0.989992
+    ],
+    [
+     -0.157746,
+     -0.98748
+    ],
+    [
+     -0.44252,
+     -0.896758
+    ],
+    [
+     -0.687766,
+     -0.725932
+    ]
+   ]
+  },
+  "wave pair at t = 1 and 3, step 30 degrees": {
+   "ok": true,
+   "max_diff": 0.003974596215561288,
+   "got": [
+    0.5,
+    0.866025,
+    1.0,
+    0.0
+   ]
+  },
+  "p_i . p_j = cos of the distance": {
+   "ok": true,
+   "max_diff": 2.3592239273284576e-16,
+   "got": 0.070737
+  },
+  "turn (1, 0) by 30 and 90 degrees": {
+   "ok": true,
+   "max_diff": 0.003974596215561288,
+   "got": [
+    [
+     0.866025,
+     0.5
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "a turn keeps length: R^T R = I": {
+   "ok": true,
+   "max_diff": 1.5089539797652098e-17,
+   "got": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "two turns add their angles": {
+   "ok": true,
+   "max_diff": 1.3877787807814457e-16,
+   "got": [
+    [
+     0.070737,
+     -0.997495
+    ],
+    [
+     0.997495,
+     0.070737
+    ]
+   ]
+  },
+  "R_i^T R_j = R_(j-i)": {
+   "ok": true,
+   "max_diff": 1.5265566588595902e-16,
+   "got": [
+    [
+     0.070737,
+     0.997495
+    ],
+    [
+     -0.997495,
+     0.070737
+    ]
+   ]
+  },
+  "RoPE score depends on the distance only": {
+   "ok": true,
+   "max_diff": 2.6645352591003757e-15,
+   "got": 1.843668
+  },
+  "RoPE score = q . R_(j-i) k": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": 1.843668
+  },
+  "places 1 and 3, and 7 and 9: score": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    0.5,
+    0.5
+   ]
+  },
+  "complex form: Re(q conj(k) e^(i(i-j)theta))": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": 1.843668
+  },
+  "complex number times e^(i 30 deg)": {
+   "ok": true,
+   "max_diff": 0.003974596215561288,
+   "got": [
+    0.866025,
+    0.5
+   ]
+  },
+  "real part of a conj(b) is the dot product": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": 1.804782
+  },
+  "pair 33 of 64, base 10,000: words for one round": {
+   "ok": true,
+   "max_diff": 0.3185307179586516,
+   "got": 628.318531
+  },
+  "angles for d = 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    1.0,
+    0.01
+   ]
+  },
+  "100 places apart, second pair, in degrees": {
+   "ok": true,
+   "max_diff": 0.004220486917674293,
+   "got": 57.29578
+  },
+  "RoPE on 128 numbers: only the distance counts": {
+   "ok": true,
+   "max_diff": 1.794120407794253e-13,
+   "got": -4.946727
+  },
+  "wavelengths of pair 1 and pair 64, d = 128": {
+   "ok": true,
+   "max_diff": 0.1431307767488761,
+   "got": [
+    6.283185,
+    54410.143131
+   ]
+  },
+  "base 1,000,000: longest wavelength in millions": {
+   "ok": true,
+   "max_diff": 0.0032557940483961545,
+   "got": 5.063256
+  },
+  "divided by 8: in millions": {
+   "ok": true,
+   "max_diff": 0.0060463523871661096,
+   "got": 40.506046
+  },
+  "turns of the slowest pair in 131,072 places": {
+   "ok": true,
+   "max_diff": 0.0010373974763546734,
+   "got": 2.408963
+  },
+  "position interpolation: stretch places = shrink angles": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    25.0,
+    0.25
+   ]
+  },
+  "interpolation, d = 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.25,
+    0.0025
+   ]
+  },
+  "NTK base, d = 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 160000.0
+  },
+  "NTK angles, d = 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    1.0,
+    0.0025
+   ]
+  },
+  "NTK: pair r shrinks by kappa^(2(r-1)/(d-2)), d = 64": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": null
+  },
+  "NTK: pair r shrinks by kappa^(2(r-1)/(d-2)), d = 128": {
+   "ok": true,
+   "max_diff": 5.551115123125783e-17,
+   "got": null
+  },
+  "turns inside 2,048 places": {
+   "ok": true,
+   "max_diff": 0.0006765477983208257,
+   "got": [
+    325.949323,
+    3.259493
+   ]
+  },
+  "YaRN ramp": {
+   "ok": true,
+   "max_diff": 0.00011312146703171266,
+   "got": [
+    1.0,
+    0.072887
+   ]
+  },
+  "YaRN angles": {
+   "ok": true,
+   "max_diff": 3.3484110027377258e-06,
+   "got": [
+    1.0,
+    0.003047
+   ]
+  },
+  "YaRN factor for 4 times and 8 times": {
+   "ok": true,
+   "max_diff": 0.000370563888010933,
+   "got": [
+    1.138629,
+    1.207944
+   ]
+  },
+  "d = 128, trained on 2,048: pairs kept, mixed, stretched": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    17.0,
+    24.0,
+    23.0
+   ]
+  },
+  "ALiBi = shares times e^(-mu distance), then divide": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    0.608674,
+    0.321522,
+    0.069804
+   ]
+  },
+  "ALiBi by hand: factors": {
+   "ok": true,
+   "max_diff": 0.00046934028736655975,
+   "got": [
+    1.0,
+    0.606531,
+    0.367879
+   ]
+  },
+  "ALiBi by hand: shares": {
+   "ok": true,
+   "max_diff": 0.00048039105565400586,
+   "got": [
+    0.50648,
+    0.307196,
+    0.186324
+   ]
+  },
+  "ALiBi: half after this distance": {
+   "ok": true,
+   "max_diff": 0.00370563888010933,
+   "got": 1.386294
+  },
+  "ALiBi slopes for 8 heads": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.5,
+    0.25,
+    0.125,
+    0.0625,
+    0.03125,
+    0.015625,
+    0.007812,
+    0.003906
+   ]
+  },
+  "half distance of the last head": {
+   "ok": true,
+   "max_diff": 0.4456782233459933,
+   "got": 177.445678
+  },
+  "clash: the matrix in the middle": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": -1.505843
+  },
+  "clash: R and W do not commute, largest difference": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "closed notes, no turn": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 5.0
+  },
+  "clash_gap": 6.505843394698784,
+  "two notes: scores": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    3.0,
+    5.0
+   ]
+  },
+  "two notes: shares": {
+   "ok": true,
+   "max_diff": 0.0007970779778824488,
+   "got": [
+    0.119203,
+    0.880797
+   ]
+  },
+  "two notes: mix": {
+   "ok": true,
+   "max_diff": 0.0015941559557648977,
+   "got": [
+    0.238406,
+    2.761594
+   ]
+  },
+  "two notes: open once": {
+   "ok": true,
+   "max_diff": 0.001594155955763732,
+   "got": 5.761594
+  },
+  "toy, 8 heads of 4: MHA, GQA 2, MQA": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    128.0,
+    32.0,
+    16.0
+   ]
+  },
+  "toy, 2 heads of 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 32.0
+  },
+  "KiB per token: Llama 2 7B, Llama 3.1 8B, DeepSeek-V3, Falcon 7B": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    512.0,
+    128.0,
+    68.625,
+    8.0
+   ]
+  },
+  "Llama 2 7B, 4,096 tokens, GiB": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.0
+  },
+  "DeepSeek-V3 with full keys and values": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 4997120.0
+  },
+  "times smaller, KiB": {
+   "ok": true,
+   "max_diff": 0.011111111111119953,
+   "got": [
+    71.111111,
+    4880.0
+   ]
+  },
+  "position key stored once: KiB, times": {
+   "ok": true,
+   "max_diff": 0.375,
+   "got": [
+    3911.625,
+    57.0
+   ]
+  },
+  "groups of GQA with the bytes of MLA": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.25
+  },
+  "pair of each head, 8 heads, 2 pairs": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "the mean is the closest shared matrix (gradient is 0)": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "mean of 0.2 and 0.6": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.4
+  },
+  "moving away from the mean costs g |step|^2": {
+   "ok": true,
+   "max_diff": 2.6645352591003757e-15,
+   "got": 1.8
+  },
+  "step time, 30 chats: cache GB, seconds, part cache": {
+   "ok": true,
+   "max_diff": 0.024509439999988558,
+   "got": [
+    64.424509,
+    0.02341,
+    0.821484
+   ]
+  },
+  "mixed layers, toy: stored tokens": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    36.0,
+    96.0
+   ]
+  },
+  "Gemma 3 27B at 131,072 tokens: GiB mixed, all global, ratio": {
+   "ok": true,
+   "max_diff": 0.003750000000000142,
+   "got": [
+    10.40625,
+    62.0,
+    5.957958
+   ]
+  },
+  "its limit": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 6.2
+  },
+  "Qwen3-Next: lists GiB, memories MiB": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    6.0,
+    36.0
+   ]
+  },
+  "list and memory of one layer are equal at": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 512.0
+  },
+  "window of 4,096, 131,072 bytes per token: GiB": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.5
+  },
+  "ring: token 9 of a window of 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "singular values of [3 0; 4 5], squared": {
+   "ok": true,
+   "max_diff": 1.4210854715202004e-14,
+   "got": [
+    45.0,
+    5.0
+   ]
+  },
+  "M^T M": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     25.0,
+     20.0
+    ],
+    [
+     20.0,
+     25.0
+    ]
+   ]
+  },
+  "its two directions": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     45.0,
+     45.0
+    ],
+    [
+     5.0,
+     -5.0
+    ]
+   ]
+  },
+  "best matrix of rank 1": {
+   "ok": true,
+   "max_diff": 8.881784197001252e-16,
+   "got": [
+    [
+     1.5,
+     1.5
+    ],
+    [
+     4.5,
+     4.5
+    ]
+   ]
+  },
+  "squared error = the dropped singular value squared": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 5.0
+  },
+  "part kept": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.9
+  },
+  "notes and shared row": {
+   "ok": true,
+   "max_diff": 8.881784197001252e-16,
+   "got": [
+    [
+     1.5,
+     1.5
+    ],
+    [
+     4.5,
+     4.5
+    ]
+   ]
+  },
+  "no other direction does better (20,001 tried)": {
+   "ok": true,
+   "max_diff": 8.881784197001252e-16,
+   "got": 5.0
+  },
+  "Eckart-Young on a 40 x 24 matrix, rank 7": {
+   "ok": true,
+   "max_diff": 5.684341886080802e-14,
+   "got": 402.216031
+  },
+  "squared size = sum of squared singular values": {
+   "ok": true,
+   "max_diff": 2.2737367544323206e-13,
+   "got": 974.548279
+  },
+  "rank of a product through 5 numbers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 5.0
+  },
+  "GPT-2 perplexity: full, notes of 768, 512, 256, 128, 64": {
+   "ok": true,
+   "max_diff": 0.0039106020285828436,
+   "got": [
+    40.028744,
+    40.028755,
+    42.190908,
+    48.09125,
+    75.923911,
+    100.721518
+   ]
+  },
+  "GPT-2: squared size kept, first book": {
+   "ok": true,
+   "max_diff": 0.00047076516806388025,
+   "got": [
+    0.868203,
+    0.920529,
+    0.96627,
+    0.99461
+   ]
+  },
+  "TransMLA, Table 4, 8K: speedup on three GPUs": {
+   "ok": true,
+   "max_diff": 0.01729440300215135,
+   "got": [
+    9.705012,
+    5.117294,
+    4.0162
+   ]
+  },
+  "size kept along a mixed direction": {
+   "ok": true,
+   "max_diff": 7.105427357601002e-15,
+   "got": [
+    8.6,
+    30.6
+   ]
+  },
+  "one note, two keys": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     3.0,
+     1.0
+    ],
+    [
+     2.0,
+     2.0
+    ]
+   ]
+  },
+  "absorption by hand, both sides": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    5.0,
+    5.0
+   ]
+  },
+  "the changed query": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    1.0,
+    3.0
+   ]
+  },
+  "absorption, 50 random notes": {
+   "ok": true,
+   "max_diff": 3.552713678800501e-15,
+   "got": null
+  },
+  "values: mix the notes first, open once": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    -0.064986,
+    0.009714,
+    0.278355,
+    0.454521
+   ]
+  },
+  "mix by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    1.0,
+    2.0
+   ]
+  },
+  "1 + 2 + ... + n": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    36.0,
+    136.0,
+    500500.0
+   ]
+  },
+  "for 8 and 16 words": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    36.0,
+    136.0
+   ]
+  },
+  "window: loop = formula": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    21.0,
+    45.0,
+    61920.0
+   ]
+  },
+  "window of 3 for 8 and 16 words": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    21.0,
+    45.0
+   ]
+  },
+  "pairs at 131,072: full, window of 1,024, ratio": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    8590000128.0,
+    133693952.0
+   ]
+  },
+  "ratio": {
+   "ok": true,
+   "max_diff": 0.04877547190766052,
+   "got": 64.251225
+  },
+  "work, small case": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    576.0,
+    336.0
+   ]
+  },
+  "work, d = 128, 131,072 words: trillion, billion": {
+   "ok": true,
+   "max_diff": 0.019476736000001438,
+   "got": [
+    4.398047,
+    68.719477
+   ]
+  },
+  "one layer, D = 512, in millions: 1,000 and 2,000 words": {
+   "ok": true,
+   "max_diff": 0.047999999999774445,
+   "got": [
+    1024.0,
+    1048.576,
+    4096.0,
+    2097.152
+   ]
+  },
+  "the two parts are equal at n = 2D": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1073.741824
+  },
+  "one step, 1,000 words, D = 512: millions": {
+   "ok": true,
+   "max_diff": 0.0040000000000000036,
+   "got": [
+    1.024,
+    1.048576
+   ]
+  },
+  "grid without its hidden half: pairs and matrices are equal at 4D - 1": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2146435072.0
+  },
+  "reach of 3 layers, window 3; Mistral": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    7.0,
+    131041.0
+   ]
+  },
+  "reach counted through 1 to 5 layers, window 4": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    4.0,
+    7.0,
+    10.0,
+    13.0,
+    16.0
+   ]
+  },
+  "Gemma 3 27B, comparisons in billions: mixed, all full, ratio": {
+   "ok": true,
+   "max_diff": 0.04791321600001197,
+   "got": [
+    92.852087,
+    532.580008,
+    5.735789
+   ]
+  },
+  "index scores of A, B, C": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    2.0,
+    0.5,
+    4.0
+   ]
+  },
+  "second weight negative: C": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.0
+  },
+  "target from two heads": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    0.6,
+    0.4
+   ]
+  },
+  "loss of the indexer on A and C": {
+   "ok": true,
+   "max_diff": 8.365596628379102e-05,
+   "got": 0.253916
+  },
+  "its softmax": {
+   "ok": true,
+   "max_diff": 0.0007970779778824488,
+   "got": [
+    0.119203,
+    0.880797
+   ]
+  },
+  "caught by A and C": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 0.7
+  },
+  "multiplications per pair: large, indexer, ratio": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    73728.0,
+    8192.0,
+    9.0
+   ]
+  },
+  "whole text of 131,072: dense, indexer, large (x 1e13), ratio": {
+   "ok": true,
+   "max_diff": 0.032352943718400695,
+   "got": [
+    63.332353,
+    7.036928,
+    1.963667,
+    7.036463
+   ]
+  },
+  "one new word at 131,072: billions, ratio": {
+   "ok": true,
+   "max_diff": 0.004736768000000113,
+   "got": [
+    9.663676,
+    1.224737,
+    7.890411
+   ]
+  },
+  "one new word at 1,000: millions": {
+   "ok": true,
+   "max_diff": 0.027999999999991587,
+   "got": [
+    73.728,
+    81.92
+   ]
+  },
+  "one new word: pays from the first n above": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2304.0
+  },
+  "that is": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2304.0
+  },
+  "whole text: pays from about 1.5 k": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 3072.0
+  },
+  "whole_text_breakeven": 3072,
+  "scout minus dense, whole text, 3,071 and 3,072 words": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    25165824.0,
+    -25165824.0
+   ]
+  },
+  "the gain can never pass": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 9.0
+  },
+  "prompt, dense rebuilds its keys: 1e14, gain": {
+   "ok": true,
+   "max_diff": 0.004512283605688783,
+   "got": [
+    2.111078,
+    2.345488
+   ]
+  },
+  "softmax in blocks of 4, scores up to hundreds": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.102599,
+    0.039617,
+    0.41684
+   ]
+  },
+  "blocks by hand: first block (m, l, o)": {
+   "ok": true,
+   "max_diff": 0.00033528323661280446,
+   "got": [
+    2.0,
+    1.135335,
+    10.0
+   ]
+  },
+  "second block (m, l, o)": {
+   "ok": true,
+   "max_diff": 0.00012055882855777078,
+   "got": [
+    1.0,
+    1.367879
+   ]
+  },
+  "joined: l, and the answer of \"it\"": {
+   "ok": true,
+   "max_diff": 0.004847665976246418,
+   "got": [
+    1.63855,
+    6.102957,
+    2.245152
+   ]
+  },
+  "numbers kept for each query: 2 + d_v": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 4.0
+  },
+  "grid of a 4,096-word prompt, 32 heads, 2 bytes: GiB": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 1.0
+  },
+  "one new word at 2,304: both sides, millions": {
+   "ok": true,
+   "max_diff": 0.030687999999997828,
+   "got": [
+    169.869312,
+    169.869312
+   ]
+  },
+  "scout and large together, whole text, 1e13": {
+   "ok": true,
+   "max_diff": 0.0005947023360004522,
+   "got": 9.000595
+  },
+  "phi(2), phi(-2)": {
+   "ok": true,
+   "max_diff": 0.00033528323661269344,
+   "got": [
+    3.0,
+    0.135335
+   ]
+  },
+  "softmax and linear answers": {
+   "ok": true,
+   "max_diff": 0.0031757358900144084,
+   "got": [
+    5.193176,
+    5.0
+   ]
+  },
+  "brackets with numbers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 24.0
+  },
+  "(QK^T)V = Q(K^T V)": {
+   "ok": true,
+   "max_diff": 1.4210854715202004e-14,
+   "got": null
+  },
+  "multiplications, 1,000 words, 16 and 16: millions": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    32.0,
+    0.512
+   ]
+  },
+  "memory step by step = the whole grid": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": null
+  },
+  "memory by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     12.0,
+     15.0
+    ],
+    [
+     3.0,
+     3.0
+    ]
+   ]
+  },
+  "its answer": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 4.5
+  },
+  "kernel (q.k)^2 = dot product of three features": {
+   "ok": true,
+   "max_diff": 3.552713678800501e-15,
+   "got": 25.0
+  },
+  "e^(q.k) as a mean over random features, 2 million draws": {
+   "ok": true,
+   "max_diff": 0.0011209041415460863,
+   "got": 0.98132
+  },
+  "two facts added: ask for A": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 13.0
+  },
+  "read = own fact + crosstalk": {
+   "ok": true,
+   "max_diff": 3.552713678800501e-15,
+   "got": [
+    0.501868,
+    -8.893339,
+    8.91092
+   ]
+  },
+  "mean of (k.k')^2 for random unit keys, times d": {
+   "ok": true,
+   "max_diff": 0.0011597508834487735,
+   "got": 0.99884
+  },
+  "predicted error for 16 and 64 facts, d = 64": {
+   "ok": true,
+   "max_diff": 0.0041229182759271454,
+   "got": [
+    0.484123,
+    0.992157
+   ]
+  },
+  "measured": {
+   "ok": true,
+   "max_diff": 0.0031682822079202033,
+   "got": [
+    0.49307,
+    1.003168
+   ]
+  },
+  "adding x = 1, then x = 5": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 6.0
+  },
+  "delta rule by hand, beta 1 and 0.5": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    5.0,
+    3.0
+   ]
+  },
+  "slope of half |v - Sk|^2 (autograd)": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     -1.205398,
+     2.01564,
+     -1.717929,
+     2.556183,
+     1.415294
+    ],
+    [
+     -0.303443,
+     0.507411,
+     -0.432466,
+     0.643485,
+     0.356281
+    ],
+    [
+     -0.402005,
+     0.672224,
+     -0.572936,
+     0.852498,
+     0.472006
+    ]
+   ]
+  },
+  "delta rule = S(I - beta k k^T) + beta v k^T": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     1.03403,
+     0.389965,
+     1.125599,
+     -0.073759,
+     1.267981
+    ],
+    [
+     -0.115803,
+     -0.233223,
+     -0.951668,
+     0.377817,
+     0.691292
+    ],
+    [
+     -0.867838,
+     -0.973841,
+     0.382822,
+     0.179068,
+     1.425091
+    ]
+   ]
+  },
+  "after the step the gap is (1 - beta) of the old gap": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    -0.41908,
+    0.036147,
+    -0.091974
+   ]
+  },
+  "key of length 2: correction 4 times too large": {
+   "ok": true,
+   "max_diff": 1.7763568394002505e-15,
+   "got": [
+    -8.734698,
+    -2.331819,
+    -2.957923
+   ]
+  },
+  "a key at a right angle is not touched": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    2.248165,
+    -0.920937,
+    -2.878234
+   ]
+  },
+  "I - k k^T twice = once (a projection)": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": null
+  },
+  "its eigenvalues": {
+   "ok": true,
+   "max_diff": 6.661338147750939e-16,
+   "got": [
+    0.3,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "beta = 2 is a mirror: length kept": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 2.164237
+  },
+  "correct A = 10, B = 5: answers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    9.4,
+    5.0
+   ]
+  },
+  "I - k k^T for k = (0.6, 0.8)": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-16,
+   "got": [
+    [
+     0.64,
+     -0.48
+    ],
+    [
+     -0.48,
+     0.36
+    ]
+   ]
+  },
+  "6 keys at right angles in 6 numbers: all recalled": {
+   "ok": true,
+   "max_diff": 1.1102230246251565e-15,
+   "got": [
+    [
+     -1.787453,
+     -1.39382,
+     -0.133823,
+     -1.501849,
+     2.125397,
+     0.430259
+    ],
+    [
+     1.283603,
+     -0.143596,
+     -1.813955,
+     -0.549709,
+     1.353242,
+     1.368819
+    ],
+    [
+     -0.339017,
+     -1.18461,
+     1.108624,
+     0.623923,
+     -0.150479,
+     0.558292
+    ]
+   ]
+  },
+  "4 overlapping keys in 6 numbers: exact after many rounds": {
+   "ok": true,
+   "max_diff": 4.440892098500626e-16,
+   "got": 0.0
+  },
+  "small search: the slope is 0 at the result of adding": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     -0.0,
+     -0.0,
+     0.0
+    ]
+   ]
+  },
+  "small search: the slope is 0 at the result of delta rule": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ]
+  },
+  "forget gate: loop = sum with powers": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": 11.8373
+  },
+  "0.9^10, 0.9^50, 0.999^500": {
+   "ok": true,
+   "max_diff": 0.0036210551388152767,
+   "got": [
+    0.348678,
+    0.005154,
+    0.606379
+   ]
+  },
+  "half-life for 0.9, 0.99, 0.999": {
+   "ok": true,
+   "max_diff": 0.19945082149979498,
+   "got": [
+    6.578813,
+    68.967564,
+    692.800549
+   ]
+  },
+  "sum of 1 + a + a^2 + ...": {
+   "ok": true,
+   "max_diff": 9.094947017729282e-13,
+   "got": [
+    10.0,
+    100.0,
+    1000.0
+   ]
+  },
+  "forgetting: squared leaks of older facts add to a^2 / (1 - a^2)": {
+   "ok": true,
+   "max_diff": 2.842170943040401e-14,
+   "got": 49.251256
+  },
+  "error of the newest fact, 0.99, d = 64": {
+   "ok": true,
+   "max_diff": 0.0027595088021850067,
+   "got": 0.87724
+  },
+  "measured with 300 memories of 1,000 random facts": {
+   "ok": true,
+   "max_diff": 0.003194759495331767,
+   "got": 0.883195
+  },
+  "gated step by hand": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    6.0,
+    6.0
+   ]
+  },
+  "Gated DeltaNet: forget then correct = one formula": {
+   "ok": true,
+   "max_diff": 2.220446049250313e-16,
+   "got": [
+    [
+     0.943112,
+     0.33009,
+     1.030834,
+     -0.09286,
+     1.126523
+    ],
+    [
+     -0.121083,
+     -0.181708,
+     -0.880529,
+     0.375787,
+     0.641958
+    ],
+    [
+     -0.783639,
+     -0.872134,
+     0.340856,
+     0.166642,
+     1.285617
+    ]
+   ]
+  },
+  "gate from softplus at -4 and 3": {
+   "ok": true,
+   "max_diff": 0.0025741268224332217,
+   "got": [
+    0.01815,
+    0.982014,
+    3.048587,
+    0.047426
+   ]
+  },
+  "with e^A = 1 the gate is a sigmoid": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    0.982014,
+    0.5,
+    0.047426
+   ]
+  },
+  "KDA: one gate for each channel": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    9.0,
+    1.0
+   ]
+  },
+  "KDA: then correct with key (1, 0), value 5, beta 0.5": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    7.0,
+    1.0
+   ]
+  },
+  "S Diag(a) scales columns": {
+   "ok": true,
+   "max_diff": 0.0,
+   "got": [
+    [
+     0.0,
+     0.867944,
+     1.436437,
+     1.597203,
+     6.414385
+    ],
+    [
+     0.0,
+     -0.274451,
+     -1.833059,
+     0.976598,
+     2.649375
+    ],
+    [
+     0.0,
+     -0.868941,
+     0.586831,
+     0.936298,
+     5.994989
+    ]
+   ]
+  },
+  "s' = -a s + u, solved in small steps = closed form": {
+   "ok": true,
+   "max_diff": 5.362563122446318e-07,
+   "got": 3.31872
+  },
+  "its numbers": {
+   "ok": true,
+   "max_diff": 0.0003599079287213147,
+   "got": [
+    0.67032,
+    0.65936,
+    3.31872
+   ]
+  },
+  "matrix form of the step (zero-order hold)": {
+   "ok": true,
+   "max_diff": 3.5145573951123055e-11,
+   "got": [
+    -0.026438,
+    -2.542993,
+    -0.240128
+   ]
+  },
+  "scene: shares for the scores 2, 1, 0 at 0.25, 1 and 5": {
+   "ok": true,
+   "max_diff": 0.00032932043896389293,
+   "got": [
+    [
+     0.98169,
+     0.01798,
+     0.000329
+    ],
+    [
+     0.665241,
+     0.244728,
+     0.090031
+    ],
+    [
+     0.40176,
+     0.328933,
+     0.269307
+    ]
+   ]
+  },
+  "scene: e to the entropy": {
+   "ok": true,
+   "max_diff": 0.002499838578255531,
+   "got": [
+    1.0975,
+    2.298819,
+    2.960656
+   ]
+  },
+  "scene: added waves, 2 places apart, lowest and highest score": {
+   "ok": true,
+   "max_diff": 0.002050807568877655,
+   "got": [
+    -0.232051,
+    3.232051
+   ]
+  }
+ }
+}

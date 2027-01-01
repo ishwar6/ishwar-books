@@ -1,7 +1,7 @@
 {
   "title": "Attention",
   "series": "Attention, From the Ground Up",
-  "lead": "How each word in a model decides which other words matter, and how today's models make that cheap enough for a million tokens. Read it in order. Each part starts from the cost that the one before left open.",
+  "lead": "How each word in a model decides which other words matter, and how today's models make that cheap enough for a million tokens. Each part takes 15 minutes or less and ends with a mind map. Read them in order, or go straight to the maths.",
   "stages": [
     {
       "title": "The idea",
@@ -9,7 +9,27 @@
       "parts": [
         {
           "slug": "attention-1-self-attention",
-          "line": "Questions, labels and contents: how a word finds the words it needs, and why one head is not enough."
+          "line": "Questions, labels and contents: one look back, worked out by hand."
+        },
+        {
+          "slug": "attention-all-words-at-once",
+          "line": "The same step for a whole text in one product, and the masks that hide words."
+        },
+        {
+          "slug": "attention-many-heads",
+          "line": "Why one head is not enough, and the small division that keeps training alive."
+        },
+        {
+          "slug": "attention-what-real-heads-learn",
+          "line": "Heads that look one word back, heads that copy, and what a picture of attention does not prove."
+        },
+        {
+          "slug": "attention-the-cost-and-flashattention",
+          "line": "Twice the words, four times the work, and how to skip the huge table of scores."
+        },
+        {
+          "slug": "attention-where-it-came-from",
+          "line": "From a translation model of 2014 to the Transformer."
         }
       ],
       "more": [
@@ -24,34 +44,109 @@
         {
           "to": "/papers/transformer/demo",
           "text": "Try the Transformer demo"
+        },
+        {
+          "to": "/papers/transformer-circuits/part-6-induction-heads",
+          "text": "Heads that learn to copy"
         }
       ]
     },
     {
-      "title": "Store less, look at less",
-      "text": "A long chat costs memory for every word and time for every look back. These two parts cut each cost.",
+      "title": "Which word came first",
+      "text": "Attention alone cannot tell “dog bites man” from “man bites dog”. These parts give each word a place.",
+      "parts": [
+        {
+          "slug": "attention-position-before-rope",
+          "line": "Waves, learned lists and a penalty for distance."
+        },
+        {
+          "slug": "attention-rope",
+          "line": "Turn the question and the label by an angle, and only the distance is left."
+        },
+        {
+          "slug": "attention-longer-than-trained",
+          "line": "How a model reads a text much longer than any it was trained on."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "Store less for each word",
+      "text": "A long chat costs memory for every word, and each new word reads all of it again. These parts make the store smaller.",
       "parts": [
         {
           "slug": "attention-2-mqa-gqa-mla",
-          "line": "Heads that share their notes, or compress them, so that each word leaves less behind."
+          "line": "The bill for one chat, and the idea that all heads can share one key and one value."
         },
         {
-          "slug": "attention-3-sliding-window-sparse",
-          "line": "Look only at the last words, or let the model choose which old words deserve a look."
+          "slug": "attention-gqa",
+          "line": "The dial that most open models turn to the middle."
+        },
+        {
+          "slug": "attention-mla",
+          "line": "One short note for each word, which every head reads in its own way."
+        },
+        {
+          "slug": "attention-mla-position-key",
+          "line": "Why the short note cannot hold the place of the word as well."
+        },
+        {
+          "slug": "attention-smaller-caches",
+          "line": "Layers that share one store, numbers with fewer bits, and words that are thrown away."
         }
       ],
       "more": [
         {
           "to": "/writings/llm-inference-2-kv-cache",
-          "text": "The KV cache and its bill"
+          "text": "The KV cache on a real GPU"
         },
         {
-          "to": "/writings/deepseek-2-the-v3-architecture",
+          "to": "/writings/deepseek-mla-multi-token-prediction-and-the-count",
           "text": "MLA inside DeepSeek-V3"
         },
         {
+          "to": "/writings/deepseek-one-cache-for-many-layers",
+          "text": "One cache for many layers in DeepSeek-V4.1"
+        }
+      ]
+    },
+    {
+      "title": "Look at fewer words",
+      "text": "The other half of the bill is time. A word does not need to look at everything that came before it.",
+      "parts": [
+        {
+          "slug": "attention-3-sliding-window-sparse",
+          "line": "Look only at the last words, and keep the first one or the model breaks."
+        },
+        {
+          "slug": "attention-what-a-window-reaches",
+          "line": "How layers pass news along, and a store that runs in a ring."
+        },
+        {
+          "slug": "attention-local-and-global-layers",
+          "line": "Most layers look near, and a few look at everything."
+        },
+        {
+          "slug": "attention-sparse-attention-dsa",
+          "line": "A small scout picks the 2,048 old words that deserve a look."
+        },
+        {
+          "slug": "attention-train-a-lightning-indexer",
+          "line": "Such a scout, trained on a laptop and tested on a real model."
+        },
+        {
+          "slug": "attention-the-sparse-family",
+          "line": "Every way to skip words since 2019, side by side."
+        }
+      ],
+      "more": [
+        {
           "to": "/writings/deepseek-5-sparse-attention-and-v3-2",
           "text": "Sparse attention in DeepSeek"
+        },
+        {
+          "to": "/writings/deepseek-nsa-the-parent-of-sparse-attention",
+          "text": "NSA, its parent"
         },
         {
           "to": "/writings/deepseek-6-v4-and-v4-1",
@@ -61,11 +156,35 @@
     },
     {
       "title": "A memory that never grows",
-      "text": "The newest models replace the growing list with one page of notes, and keep a few full attention layers for exact recall.",
+      "text": "Replace the growing list with one page of notes, and keep a few full layers for exact recall.",
       "parts": [
         {
           "slug": "attention-4-linear-hybrid",
-          "line": "Write, correct and forget on a page of fixed size, and why the best models mix both kinds of layer."
+          "line": "Move two brackets, and the list becomes one small table."
+        },
+        {
+          "slug": "attention-the-delta-rule",
+          "line": "Write only the correction, and let old notes fade."
+        },
+        {
+          "slug": "attention-gated-deltanet-and-kda",
+          "line": "The layer inside Qwen3-Next and Kimi Linear."
+        },
+        {
+          "slug": "attention-hybrid-models",
+          "line": "Three cheap layers, then one full layer: what it saves and what it costs."
+        },
+        {
+          "slug": "attention-state-space-models",
+          "line": "Mamba, RWKV and models that learn while they read."
+        },
+        {
+          "slug": "attention-three-small-models",
+          "line": "The same small model, trained three times with a different attention."
+        },
+        {
+          "slug": "attention-what-models-use-now",
+          "line": "The kind of attention in each main open model, from the official files."
         }
       ],
       "more": [
@@ -74,6 +193,69 @@
           "text": "Every other piece of a modern model"
         }
       ]
+    },
+    {
+      "title": "All the maths, start to end",
+      "text": "One set of symbols, from the first dot product to the newest memory. Every step has its proof and a small example by hand.",
+      "parts": [
+        {
+          "slug": "attention-maths-scores-and-softmax",
+          "line": "Dot products, matrices, softmax and its slope."
+        },
+        {
+          "slug": "attention-maths-scaling-and-gradients",
+          "line": "Why √d, and the full backward pass of one layer."
+        },
+        {
+          "slug": "attention-maths-position",
+          "line": "Waves, rotations and the stretch for longer texts."
+        },
+        {
+          "slug": "attention-maths-memory-and-compute",
+          "line": "Every byte of memory, and why a short note can be enough."
+        },
+        {
+          "slug": "attention-maths-work-and-sparse",
+          "line": "Every multiplication, when it pays to skip words, and softmax in blocks."
+        },
+        {
+          "slug": "attention-maths-linear-memory",
+          "line": "From two brackets to the delta rule and the forget gate."
+        },
+        {
+          "slug": "attention-every-equation",
+          "line": "A list to look things up: one look back, position and storage."
+        },
+        {
+          "slug": "attention-every-equation-2",
+          "line": "The rest of the list: fewer words, fixed memory and the proofs."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/deepseek-10-the-maths-from-zero",
+          "text": "The maths of DeepSeek, from zero"
+        }
+      ]
+    },
+    {
+      "title": "Revise without notes",
+      "text": "Three pages that ask you, instead of telling you again. Come back tomorrow, after a week and after three weeks.",
+      "parts": [
+        {
+          "slug": "attention-revise-on-one-map",
+          "line": "The whole section on one map, and each stage retold in a minute."
+        },
+        {
+          "slug": "attention-revise-the-maths",
+          "line": "Twelve formulas, each with a small sum to do before you look."
+        },
+        {
+          "slug": "attention-revise-with-cards",
+          "line": "Questions from every page. What you miss comes back sooner."
+        }
+      ],
+      "more": []
     },
     {
       "title": "The papers",
@@ -102,5 +284,9 @@
         }
       ]
     }
-  ]
+  ],
+  "jump": {
+    "to": "#all-the-maths-start-to-end",
+    "text": "Only the maths"
+  }
 }

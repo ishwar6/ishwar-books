@@ -84,7 +84,7 @@
  "gdn_reference": {
   "vs_recurrent": 2.9802322387695312e-08,
   "vs_chunked": 2.3096799850463867e-07,
-  "output_scale": 0.17210668408662255
+  "output_scale": 0.1721066840866225
  },
  "memory": {
   "qwen3_next": {

@@ -1,0 +1,370 @@
+{
+ "attention-3-sliding-window-sparse": {
+  "centre": "Sliding window",
+  "say": "Looking back only a little is cheap, but a model that never learned it needs its first token as a place to rest.",
+  "branches": [
+   {
+    "t": "What does it cost to read everything?",
+    "c": "bad",
+    "n": [
+     "T × (T + 1) ÷ 2 comparisons in each head",
+     "8 tokens: 36; 16: 136",
+     "128K tokens: 8.6 billion"
+    ]
+   },
+   {
+    "t": "What does a window change?",
+    "c": 1,
+    "n": [
+     "each token reads only the last W",
+     "W or more steps back: share 0",
+     "W = 1,024 at 128K tokens: 64 times fewer comparisons"
+    ]
+   },
+   {
+    "t": "What if you force it on a finished model?",
+    "c": "bad",
+    "n": [
+     "Qwen: perplexity 17.4 becomes 509",
+     "worst just after the first token leaves",
+     "first 4 + last 1,020: only 17.8"
+    ]
+   },
+   {
+    "t": "Why does the first token matter?",
+    "c": 2,
+    "n": [
+     "the shares must add up to 1",
+     "a head with nothing to find rests there",
+     "cut off a 90% token: the others go from 10% to 100%"
+    ]
+   },
+   {
+    "t": "How do you see a sink?",
+    "c": 4,
+    "n": [
+     "it gets more than 0.3 of the attention on average",
+     "66% of the heads of Qwen2.5-0.5B",
+     "one number of its vector is near 1,700",
+     "its value is short: 0.31 of a normal one"
+    ]
+   },
+   {
+    "t": "How do you give a head its rest?",
+    "c": 3,
+    "n": [
+     "keep the first tokens visible",
+     "or add one extra score to softmax, with no value (gpt-oss)",
+     "or put a gate after the attention"
+    ]
+   }
+  ]
+ },
+ "attention-what-a-window-reaches": {
+  "centre": "Reach and memory",
+  "say": "Layers on top of each other reach far beyond one window, while the cache stays as small as the window.",
+  "branches": [
+   {
+    "t": "How can it see past its window?",
+    "c": 1,
+    "n": [
+     "layer 2 reads results of layer 1",
+     "L layers: L × (W − 1) + 1",
+     "3 layers, W = 3: 7 words",
+     "Mistral 7B: about 131,000 tokens"
+    ]
+   },
+   {
+    "t": "Does it remember what it reaches?",
+    "c": "bad",
+    "n": [
+     "not well: the word arrives mixed",
+     "it cannot look at the word itself"
+    ]
+   },
+   {
+    "t": "How to reach further for the same looks?",
+    "c": 2,
+    "n": [
+     "steps 1, 2, 4: 15 words, not 7",
+     "steps 2, 2, 2 leave holes",
+     "Swin: every second layer moves its windows by half",
+     "16, 64, 144, then 256 patches"
+    ]
+   },
+   {
+    "t": "Where is token i stored?",
+    "c": 4,
+    "n": [
+     "in a ring, place i mod W",
+     "W = 4: token 9 goes to slot 1",
+     "it replaces token 5, which is too old",
+     "mixed order is fine: RoPE marked each key"
+    ]
+   },
+   {
+    "t": "What does the ring save?",
+    "c": 3,
+    "n": [
+     "without gaps, the cache stops at W tokens",
+     "Mistral 7B at 32K: 0.5 GiB, not 4",
+     "one attention step at 128K, W = 1,024: 125 times faster"
+    ]
+   },
+   {
+    "t": "How do you test a window?",
+    "c": 0,
+    "n": [
+     "one layer: change the words outside, and the output must not move",
+     "a mask alone saves no work"
+    ]
+   }
+  ]
+ },
+ "attention-local-and-global-layers": {
+  "centre": "Local and global",
+  "say": "Most layers keep a short memory, and a few keep everything, so old words can still be looked up.",
+  "branches": [
+   {
+    "t": "Why mix two kinds of layers?",
+    "c": 0,
+    "n": [
+     "local: a window, cheap, short memory",
+     "global: can look up any old word",
+     "Gemma 3: 5 local, then 1 global"
+    ]
+   },
+   {
+    "t": "How do you count the cache?",
+    "c": 1,
+    "n": [
+     "a global layer stores all n tokens",
+     "a local layer stores at most W",
+     "toy: 1 × 16 + 5 × 4 = 36, not 96"
+    ]
+   },
+   {
+    "t": "What does Gemma 3 27B save at 128K?",
+    "c": 3,
+    "n": [
+     "10 global: 10 GiB",
+     "52 local: 416 MiB",
+     "10.4 GiB instead of 62"
+    ]
+   },
+   {
+    "t": "Where does the gain stop?",
+    "c": 4,
+    "n": [
+     "the global layers still grow",
+     "never more than 62 ÷ 10 = 6.2 times",
+     "Gemma 4: one list is key and value, 37.5% less per token"
+    ]
+   },
+   {
+    "t": "Can you add windows later?",
+    "c": "bad",
+    "n": [
+     "9B model, half its layers, 128K tokens: score 75 falls to 6.5",
+     "more training repairs only a part",
+     "so train with the pattern"
+    ]
+   },
+   {
+    "t": "Why two bases for RoPE?",
+    "c": 2,
+    "n": [
+     "far words need slow turns",
+     "base 10,000: slowest pair makes a full circle in 54,000 tokens",
+     "base 1,000,000: in about 5 million",
+     "Gemma 3: 1M global, 10k local"
+    ]
+   }
+  ]
+ },
+ "attention-sparse-attention-dsa": {
+  "centre": "The scout (DSA)",
+  "say": "A cheap scout ranks all the old tokens, and the large attention reads only the best 2,048.",
+  "branches": [
+   {
+    "t": "Why not read everything?",
+    "c": 0,
+    "n": [
+     "most shares are close to zero",
+     "first 4 + last 60 tokens catch 72%",
+     "but finding the best by full scores costs the full price"
+    ]
+   },
+   {
+    "t": "How does the scout score a word?",
+    "c": 2,
+    "n": [
+     "each head: weight × ReLU(q · k), then add up",
+     "1 × 3 + 0.5 × 2 = 4",
+     "no softmax, no value: it only ranks"
+    ]
+   },
+   {
+    "t": "What does the large attention do?",
+    "c": 4,
+    "n": [
+     "reads only the best k",
+     "makes its own scores and shares",
+     "shares 0.2 and 0.3 become 0.4 and 0.6",
+     "a missed word can change the result"
+    ]
+   },
+   {
+    "t": "What does it save?",
+    "c": 3,
+    "n": [
+     "a scout score costs 9 times less",
+     "one new token at 128K: about 8 times less arithmetic",
+     "reading a whole prompt: about 2.3 times less"
+    ]
+   },
+   {
+    "t": "What does it not save?",
+    "c": "bad",
+    "n": [
+     "memory: every token stays in the cache",
+     "on short texts the scout is extra work",
+     "at 1M tokens the scout took 90% of the attention time",
+     "help: neighbour layers share one list"
+    ]
+   },
+   {
+    "t": "How does the scout learn?",
+    "c": 1,
+    "n": [
+     "stage 1: copy the shares of the frozen model",
+     "KL loss: add up p × ln(p ÷ q)",
+     "stage 2: switch on the choice and train the whole model"
+    ]
+   }
+  ]
+ },
+ "attention-train-a-lightning-indexer": {
+  "centre": "Training a scout",
+  "say": "A scout with 8% of the weights of its attention layer learns where attention looks, and the model still works with its picks.",
+  "branches": [
+   {
+    "t": "What is trained?",
+    "c": 0,
+    "n": [
+     "Qwen2.5-0.5B stays frozen",
+     "one scout for each of its 24 layers",
+     "learned on one book, tested on another"
+    ]
+   },
+   {
+    "t": "What pushes a score?",
+    "c": 2,
+    "n": [
+     "target p: mean share of 14 heads",
+     "guess q: softmax of the scores",
+     "loss: minus the sum of p × ln q",
+     "gradient = q − p: too small goes up"
+    ]
+   },
+   {
+    "t": "How does a scout die?",
+    "c": "bad",
+    "n": [
+     "all matches below 0: ReLU gives only 0",
+     "no gradient comes back",
+     "flat guess: loss stands still at ln t",
+     "LayerNorm and a gradient limit helped"
+    ]
+   },
+   {
+    "t": "Does it pick the right words?",
+    "c": 1,
+    "n": [
+     "caught = add the real shares of the picks",
+     "256 picks catch 88.7%",
+     "the last 256 tokens: 52%",
+     "best possible list: 91.3%"
+    ]
+   },
+   {
+    "t": "Does the model still work?",
+    "c": 3,
+    "n": [
+     "perplexity 17.62 with 256 tokens, 17.39 with all",
+     "needed, because a tiny share can carry a large value"
+    ]
+   },
+   {
+    "t": "What does the test not show?",
+    "c": 4,
+    "n": [
+     "speed: the code still makes the full grid",
+     "that single facts are found",
+     "one small model, only stage 1"
+    ]
+   }
+  ]
+ },
+ "attention-the-sparse-family": {
+  "centre": "The sparse family",
+  "say": "Every design answers one question: who decides which words are read?",
+  "branches": [
+   {
+    "t": "Why is √n the best stride?",
+    "c": 1,
+    "n": [
+     "near words l, far words n ÷ l",
+     "the sum is smallest at l = √n: 2√n reads",
+     "131,072 words: 724 reads",
+     "two steps still reach every word"
+    ]
+   },
+   {
+    "t": "What do random links do?",
+    "c": 2,
+    "n": [
+     "BigBird: window + global + random",
+     "1,024 words: 86 steps become 4"
+    ]
+   },
+   {
+    "t": "How do similar words meet?",
+    "c": 4,
+    "n": [
+     "Reformer: a hash gives each word a bucket",
+     "Routing Transformer: the nearest learned centre",
+     "similar words usually meet, not always"
+    ]
+   },
+   {
+    "t": "Why did they lose for years?",
+    "c": "bad",
+    "n": [
+     "holes make a GPU jump in memory",
+     "FlashAttention made exact attention fast",
+     "a simple window was as good"
+    ]
+   },
+   {
+    "t": "What is new since 2025?",
+    "c": 3,
+    "n": [
+     "NSA, MoBA: the model picks whole blocks",
+     "MoBA: q · mean key, which can hide one word",
+     "DSA: a scout scores every token",
+     "DeepSeek-V4: one note for 4 or 128 tokens"
+    ]
+   },
+   {
+    "t": "What is still open?",
+    "c": 0,
+    "n": [
+     "a word that is not chosen gives no signal",
+     "a scout of all tokens grows with the text",
+     "most designs keep every key"
+    ]
+   }
+  ]
+ }
+}

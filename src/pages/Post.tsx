@@ -15,18 +15,21 @@ export default function Post() {
   const idx = parts.findIndex((p) => p.slug === meta.slug)
   const next = idx >= 0 ? parts[idx + 1] : undefined
   const prev = idx > 0 ? parts[idx - 1] : undefined
+  // a long series shows only the stage of this article; its section page shows the whole path
+  const stage = parts.length > 10 ? section?.stages.find((s) => s.parts.some((p) => p.slug === meta.slug)) : undefined
+  const listed = stage ? parts.filter((p) => stage.parts.some((q) => q.slug === p.slug)) : parts
   const seriesBox = parts.length > 1 && (
     <nav className="series-box" aria-label="Series">
       <details open={window.matchMedia('(min-width: 641px)').matches}>
-      <summary className="series-name"><span>Part {idx + 1} of {parts.length}</span>{meta.series}</summary>
-      <ol>
-        {parts.map((p) => (
+      <summary className="series-name"><span>Part {idx + 1} of {parts.length}</span>{stage ? stage.title : meta.series}</summary>
+      <ol start={parts.indexOf(listed[0]) + 1}>
+        {listed.map((p) => (
           <li key={p.slug} className={p.slug === meta.slug ? 'current' : ''}>
             {p.slug === meta.slug ? <span>{p.title}</span> : <Link to={`/${p.route}`}>{p.title}</Link>}
           </li>
         ))}
       </ol>
-      {section && <p className="series-all"><Link to={section.path}>The whole path, with what to read beside it</Link></p>}
+      {section && <p className="series-all"><Link to={section.path}>{stage ? `All ${parts.length} parts of ${section.title}` : 'The whole path, with what to read beside it'}</Link></p>}
       </details>
     </nav>
   )

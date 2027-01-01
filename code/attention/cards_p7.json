@@ -1,0 +1,30 @@
+{
+ "attention-maths-memory-and-compute": [
+  { "q": "A model has 32 layers, 8 key/value heads, keys and values of 128 numbers, and 2 bytes for each number. How much does one word cost in the cache?", "a": "32 × 2 × 8 × 128 × 2 = 131,072 bytes, which is 128 KiB. The 2 in front counts a key and a value." },
+  { "q": "Why can a note of 768 numbers replace the 1,536 key and value numbers of GPT-2 without any loss?", "a": "One matrix makes all of them from a vector of 768 numbers, plus a constant. So they always lie in the same 768 directions." },
+  { "q": "You keep only the best few directions of a matrix. How large is the error?", "a": "The sum of the squared errors is what the dropped directions held: their squared singular values. No other matrix of that rank does better." },
+  { "q": "Why does a model with compressed notes never have to rebuild the keys?", "a": "The score is a product of three factors, so the matrix can multiply the query instead. It then works once for each new query, and not once for each stored word." }
+ ],
+ "attention-maths-work-and-sparse": [
+  { "q": "Why does reading n words make n(n + 1) ÷ 2 pairs in one head?", "a": "Word 1 looks at 1 word, word 2 at 2, and so on. Two such staircases fit into a rectangle of n × (n + 1), and one is half of it." },
+  { "q": "A scout look costs one ninth of a full look, and it chooses k words. From which length does it pay for one new word?", "a": "Solve n ÷ 9 + k < n. That gives n > k × 9 ÷ 8. For k = 2,048 both cost the same at 2,304 words, and the scout pays above that." },
+  { "q": "A scout looks at every word for one ninth of the full price. Why can it never save more than 9 times the work?", "a": "It still has to look at every earlier word. Even when the chosen words cost almost nothing, that part stays." },
+  { "q": "How can softmax be exact if the program sees only one block of scores at a time?", "a": "It keeps the largest score, the total and the mix. Before it adds a new block, it scales both to the same maximum." }
+ ],
+ "attention-maths-linear-memory": [
+  { "q": "Why can a whole text fit into one matrix only without softmax?", "a": "The softmax score does not split into a query part and a short key part. A score that does lets you add up value × key before any query comes." },
+  { "q": "A memory holds 10 for the key (1, 0). The delta rule now writes 5 for the key (0.6, 0.8) at full strength. What does the first key read after that?", "a": "9.4. The second key already read 6, so the gap is −1. The memory becomes (10, 0) − (0.6, 0.8) = (9.4, −0.8)." },
+  { "q": "What does the delta rule write, and why is the newest fact then exact?", "a": "It asks the memory first and writes only the gap. With a key of length 1 and full strength, the whole gap is closed." },
+  { "q": "What does a forget gate of 0.99 do to an old fact, and what does it do for new ones?", "a": "The old fact fades to one half after 69 words. In return, the leak into the newest fact stops growing with the length of the text." }
+ ],
+ "attention-every-equation": [
+  { "q": "Name the three steps of one look back, with their formulas.", "a": "Score: q · k ÷ √d. Share: e to each score, divided by the sum of all of them. Mix: add the values, each times its share." },
+  { "q": "Why does RoPE see only the distance between two words?", "a": "It turns the query and the key by angles that grow with their places. The dot product depends only on the difference of the two angles." },
+  { "q": "Which factors of the cache do GQA, a window and fewer bits make smaller, and what happens if you use all three?", "a": "GQA stores fewer numbers for each token, a window keeps fewer tokens, and fewer bits shrink each number. The factors multiply, so the savings multiply too." }
+ ],
+ "attention-every-equation-2": [
+  { "q": "With a window of W tokens in every layer, how far back can L layers reach?", "a": "L × (W − 1) + 1 tokens. Each layer adds W − 1 steps, because the oldest visible token has itself looked back in the layer below." },
+  { "q": "What is the difference between a sparse model and a linear one, seen as a weighted sum of values?", "a": "A sparse model keeps the list and gives most words the weight 0. A linear one uses a score that splits, so the sum fits into one matrix." },
+  { "q": "Why do Gated DeltaNet and KDA need both a correction and a forget gate?", "a": "The correction fixes only what the memory says along the new key. The gate fades everything, so old facts under other keys go too." }
+ ]
+}

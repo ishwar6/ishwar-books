@@ -1,0 +1,14 @@
+{
+ "attention-maths-scores-and-softmax": [
+  {"q": "Every score of a row rises by 5. What happens to the shares, and why?", "a": "Nothing. Each power of e gets the same factor, above and below the line, and it cancels. Only the gaps between scores count."},
+  {"q": "One word scores 2 points more than another, without a temperature. How many times larger is its share?", "a": "e × e, about 7.4 times. The ratio of two shares is e to the power of their gap, whatever the other words score."},
+  {"q": "Two words have the shares 0.731 and 0.269. The first score rises by 0.1. About how much does its share grow?", "a": "About 0.1 × 0.731 × 0.269 = 0.0197. The other share loses the same amount, because the slopes add up to 0."},
+  {"q": "Why can hiding one word with the share 0.9 upset everything else?", "a": "The mask divides the other shares by what is left, here 0.1. So each of them becomes 10 times larger."}
+ ],
+ "attention-maths-scaling-and-gradients": [
+  {"q": "Why does the spread of a dot product grow like √d and not like d?", "a": "The numbers have mean 0 and variance 1. So the products go up and down and cancel in part: the variance is d, and the spread is its root."},
+  {"q": "Why do queries and keys hardly learn when one score is far above all others?", "a": "Softmax gives one word nearly everything. Its slope a × (1 − a) is then almost 0, and every signal to queries and keys must pass through it."},
+  {"q": "Two words have the shares 0.5 and 0.5. Their values raise the loss by 0 and 4. What are the signals of their scores?", "a": "The average is 2. So 0.5 × (0 − 2) = −1 and 0.5 × (4 − 2) = 1. Training raises the first score and lowers the second."},
+  {"q": "Why does a word with the share 0 never get a push to a higher score?", "a": "The signal of a score has the share as a factor. Even a perfect value is multiplied by 0."}
+ ]
+}

@@ -1,0 +1,39 @@
+   step     0  loss 5.529
+   step   500  loss 1.583
+   step  1000  loss 1.441
+   step  1499  loss 1.398
+rope perplexity per character, for each block of 256 places: [4.084, 4.388, 5.419, 5.746, 6.842, 7.939, 8.547, 10.104] (175 s)
+   step     0  loss 5.522
+   step   500  loss 1.637
+   step  1000  loss 1.458
+   step  1499  loss 1.410
+alibi perplexity per character, for each block of 256 places: [4.174, 4.053, 4.135, 3.972, 4.001, 4.068, 4.026, 4.063] (148 s)
+   step     0  loss 5.546
+   step   500  loss 2.058
+   step  1000  loss 1.699
+   step  1499  loss 1.609
+sine perplexity per character, for each block of 256 places: [4.942, 22.53, 24.016, 24.152, 24.943, 24.169, 27.594, 28.009] (166 s)
+   step     0  loss 5.530
+   step   500  loss 2.285
+   step  1000  loss 1.976
+   step  1499  loss 1.867
+none perplexity per character, for each block of 256 places: [6.432, 8.256, 12.682, 14.655, 15.803, 16.46, 16.859, 18.25] (187 s)
+   step     0  loss 5.533
+   step   500  loss 1.983
+   step  1000  loss 1.617
+   step  1499  loss 1.552
+learned perplexity per character, for each block of 256 places: [4.652] (163 s)
+no training   none [4.084, 4.388, 5.419, 5.746, 6.842, 7.939, 8.547, 10.104]
+no training   pi [30.899, 31.303, 30.91, 29.246, 29.774, 29.498, 29.688, 29.759]
+no training   ntk [4.307, 4.159, 4.372, 4.469, 5.336, 6.361, 6.871, 7.92]
+no training   parts [6.114, 6.206, 6.475, 6.295, 6.41, 6.416, 6.657, 6.997]
+no training   yarn [6.058, 5.965, 6.14, 5.896, 5.951, 5.875, 5.97, 6.125]
+   step     0  loss 1.828
+   step    99  loss 1.425
+100 steps     none [4.147, 3.996, 4.098, 3.884, 3.958, 4.013, 3.988, 4.112] 48 s
+   step     0  loss 3.417
+   step    99  loss 2.133
+100 steps     pi [8.467, 8.257, 8.414, 8.154, 8.258, 8.406, 8.273, 8.341] 51 s
+   step     0  loss 1.787
+   step    99  loss 1.420
+100 steps     yarn [4.15, 4.003, 4.108, 3.898, 3.965, 3.995, 3.974, 4.05] 49 s

@@ -3,6 +3,8 @@
 .inf-head h1 { margin: 0 0 16px; font-size: clamp(38px, 5vw, 58px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; color: var(--text-strong); text-wrap: balance; }
 .inf-head p { margin: 0 0 26px; font-size: 19px; line-height: 1.6; color: var(--text); max-width: 32em; }
 .inf-head .btn { min-height: 48px; padding-inline: 20px; font-size: 16px; }
+.inf-go { display: flex; flex-wrap: wrap; gap: 12px; }
+.inf-stage { scroll-margin-top: 84px; }
 .inf-head .inf-size { margin: 16px 0 0; font-size: 15px; color: var(--muted); }
 .inf-map.prose { max-width: none; font-size: 18px; }
 .inf-map .fig.sketch { margin: 0; max-width: none; }
@@ -25,6 +27,9 @@
 .inf-more ul { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .inf-more a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--h2); }
 .inf-more a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.inf-whole { scroll-margin-top: 84px; margin-top: 56px; padding-top: 36px; border-top: 1px solid var(--border-soft); }
+.inf-whole h2 { margin: 0 0 20px; font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 800; color: var(--text-strong); text-align: center; }
+.inf-whole .prose { max-width: 1120px; margin-inline: auto; }
 @media (max-width: 1060px) {
   .inf-head { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 36px; }
   .inf-map { max-width: 600px !important; }

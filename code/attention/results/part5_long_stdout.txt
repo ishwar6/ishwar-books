@@ -1,0 +1,24 @@
+1. a small case: d = 8, base 10,000, trained on 256 places, stretched 4 times
+   as trained  ['1.00000', '0.10000', '0.01000', '0.00100']  slower by [1.0, 1.0, 1.0, 1.0]
+   PI          ['0.25000', '0.02500', '0.00250', '0.00025']  slower by [4.0, 4.0, 4.0, 4.0]
+   NTK-aware   ['1.00000', '0.06300', '0.00397', '0.00025']  slower by [1.0, 1.59, 2.52, 4.0]
+   by parts    ['1.00000', '0.03244', '0.00250', '0.00025']  slower by [1.0, 3.08, 4.0, 4.0]
+   turns inside 256 places [40.74, 4.07, 0.41, 0.04]  new base 63496.0
+2. real settings
+   Llama 3.1 8B             64 pairs, x8: 29 untouched, 6 between, 29 fully slowed
+   DeepSeek-V3              32 pairs, x40: 11 untouched, 12 between, 9 fully slowed; 0.1 ln s + 1 = 1.369, squared 1.874
+   Qwen2.5 (long setting)   64 pairs, x4: 24 untouched, 16 between, 24 fully slowed; 0.1 ln s + 1 = 1.139, squared 1.296
+   gpt-oss                  32 pairs, x32: 9 untouched, 9 between, 14 fully slowed; 0.1 ln s + 1 = 1.347, squared 1.813
+   DeepSeek-V4-Flash, compressed layers 32 pairs, x16: 16 untouched, 9 between, 7 fully slowed; 0.1 ln s + 1 = 1.277, squared 1.631
+   Kimi K2                  32 pairs, x32: 20 untouched, 0 between, 12 fully slowed; 0.1 ln s + 1 = 1.347, squared 1.813
+   ours against the transformers library: Llama 3.1 3.2e-07, YaRN 1.3e-07 (relative)
+   gpt-oss, ends not rounded: 1.3e-07
+   the small case with the ramp of the code: slower by [1.0, 1.6, 4.0, 4.0]
+   the ramp of the paper against the ramp of the code: speeds differ by up to 77% in the middle pairs
+   short text, 16 x 2,048 tokens, perplexity when slowed by 1, 2, 4, 8, 16: pi [12.73, 40.13, 134.87, 228.35, 281.04]
+   short text, 16 x 2,048 tokens, perplexity when slowed by 1, 2, 4, 8, 16: ntk [12.73, 12.76, 12.92, 13.16, 13.44]
+   short text, 16 x 2,048 tokens, perplexity when slowed by 1, 2, 4, 8, 16: yarn [12.73, 12.86, 13.18, 13.69, 14.37]
+   none  perplexity for each block of 8,192 places: [13.18, 7.5, 11.21, 11.56, 10.25, 13.41, 16.05, 10.88] (27 s)
+   pi    perplexity for each block of 8,192 places: [42.24, 30.37, 36.25, 42.07, 35.96, 38.73, 46.38, 48.9] (24 s)
+   yarn  perplexity for each block of 8,192 places: [13.38, 7.62, 11.27, 11.75, 10.25, 12.8, 14.92, 10.04] (26 s)
+    {'pairs': 140, 'tries': 40, 'tokens': 2600.292857142857, 'accuracy': {1: 0.925, 24: 0.8, 47: 0.725, 71: 0.7, 94: 0.675, 117: 0.925, 140: 0.85}}

@@ -1,0 +1,110 @@
+{
+ "attention-3-sliding-window-sparse": [
+  {
+   "q": "A text has 8 tokens. How many comparisons does one head make with full attention, and how many with a window of 3?",
+   "a": "Full: 8 × 9 ÷ 2 = 36. Window: a triangle of 6 for the first 3 tokens, then 5 × 3 = 15, so 21."
+  },
+  {
+   "q": "Why can a model break when a window cuts off its first token?",
+   "a": "Softmax always hands out 100%. Many heads rest on the first token when they find nothing. Without it, that share goes to words the head did not want."
+  },
+  {
+   "q": "A head gives the first token 90%. Then the token is cut off. What happens to the share of each other word, and why?",
+   "a": "The others shared 10% and must now share 100%. Each one gets ten times more."
+  },
+  {
+   "q": "How can a model rest without needing the first token?",
+   "a": "Add one extra score to softmax that belongs to no word and hands over nothing. It takes the share that the head does not need."
+  }
+ ],
+ "attention-what-a-window-reaches": [
+  {
+   "q": "Each layer sees only 3 tokens. How can the last of 3 layers depend on 7 tokens?",
+   "a": "Each layer reads results that already hold something from W − 1 = 2 tokens further back. So the reach is 3 × 2 + 1 = 7."
+  },
+  {
+   "q": "In a ring with W = 4, where does token 9 go, and why may it overwrite what is there?",
+   "a": "9 mod 4 = 1, so it goes to slot 1. Token 5 stood there. It is 4 steps old, outside the window, and nobody needs it."
+  },
+  {
+   "q": "In the ring, the words stand in the wrong order. Why does that do no harm?",
+   "a": "A sum over words is the same in any order, and RoPE already turned each key by its position before it was stored."
+  },
+  {
+   "q": "Three layers have W = 3 and steps 1, 2 and 4. What is the reach, and what goes wrong with steps 2, 2, 2?",
+   "a": "Reach: 1 + 2 × (1 + 2 + 4) = 15 words. With 2, 2, 2 the reach is 13, but every second word is never seen."
+  }
+ ],
+ "attention-local-and-global-layers": [
+  {
+   "q": "1 global and 5 local layers, a window of 4, a text of 16 tokens. How many tokens are stored?",
+   "a": "The global layer stores 16, and the local layers 5 × 4 = 20. Together 36, against 96 with only global layers."
+  },
+  {
+   "q": "62 layers, 10 of them global, and all store the same for a token. Why can the cache never shrink more than 6.2 times?",
+   "a": "The local layers stop growing, but the 10 global ones still store every token. So at least 10 ÷ 62 of the full cache is left."
+  },
+  {
+   "q": "Why not take a finished model and give half of its layers a window?",
+   "a": "Its layers learned to look anywhere. In a test with a 9B model, the score for finding facts at 128K tokens fell from 75 to 6.5."
+  },
+  {
+   "q": "Why do the global layers of Gemma 3 turn their keys more slowly than the local ones?",
+   "a": "They compare words up to 128K tokens apart. With the usual base, even the slowest pair would go around more than twice. Local layers never compare so far."
+  }
+ ],
+ "attention-sparse-attention-dsa": [
+  {
+   "q": "The scout has weights 1 and 0.5. A word has the matches 2 and −3. What is its score?",
+   "a": "ReLU turns −3 into 0. So the score is 1 × 2 + 0.5 × 0 = 2."
+  },
+  {
+   "q": "What happens to the scores of the scout after the best k words are chosen?",
+   "a": "Nothing more: they only rank. The large attention computes its own scores for the chosen words, and its shares add up to 1 over them."
+  },
+  {
+   "q": "The scout still touches every pair. Why does DSA need less arithmetic on long texts?",
+   "a": "One pair costs the scout 8,192 multiplications, and the large attention 73,728. The large attention then reads only 2,048 tokens for each new token."
+  },
+  {
+   "q": "Does DSA make the KV cache smaller?",
+   "a": "No. Any old token may be chosen later, so all stay. The scout even adds a small key for each token."
+  }
+ ],
+ "attention-train-a-lightning-indexer": [
+  {
+   "q": "A word has the target share 0.8, and the scout guesses 0.667. What is the gradient of its score, and where does the score go?",
+   "a": "Guess minus target: 0.667 − 0.8 = −0.133. Training moves against the gradient, so the score goes up."
+  },
+  {
+   "q": "The loss of a scout stands still at the mean of ln t. What may have happened?",
+   "a": "It may be dead. If all matches are below 0, ReLU gives only zeros, every word gets the same share, and no gradient comes back."
+  },
+  {
+   "q": "The scout catches 99% of the attention. Why must the model still be tested?",
+   "a": "A tiny share can carry a large value. With shares 0.99 and 0.01 and values 0 and 100, the result is 1. Without the second word it is 0."
+  },
+  {
+   "q": "The scout catches 88.7% with 256 tokens. Why is that close to the best possible?",
+   "a": "All heads of a layer share one list. Even the best list, chosen with the real shares in hand, catches only 91.3%."
+  }
+ ],
+ "attention-the-sparse-family": [
+  {
+   "q": "A word reads the last l words and every l-th word before. Why is l = √n the best choice?",
+   "a": "It reads about l + n ÷ l words. A larger l adds near words and removes far ones. The sum is smallest at √n, with 2√n reads."
+  },
+  {
+   "q": "1,024 words on a ring are linked to 6 neighbours each. What do two random links for each word change?",
+   "a": "They are shortcuts. The mean way between two words falls from about 86 steps to 4."
+  },
+  {
+   "q": "Block 3 has the keys (0, 3) and (0, −3), and the query is (1, 2). Why can MoBA miss it?",
+   "a": "MoBA scores a block by its mean key, here (0, 0), so the score is 0. The first key alone would score 6."
+  },
+  {
+   "q": "The first sparse designs saved arithmetic. Why did they lose anyway?",
+   "a": "They often saved no time, because a GPU reads long unbroken pieces best. Exact attention became faster, and a simple window did as well."
+  }
+ ]
+}

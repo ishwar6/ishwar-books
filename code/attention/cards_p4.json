@@ -1,0 +1,43 @@
+{
+ "attention-4-linear-hybrid": [
+  { "q": "Why can the brackets move only when softmax is gone?", "a": "Softmax turns the scores q · k into shares, so the scores must be made first. Without it there are only multiplications, and keys times values can come first." },
+  { "q": "After phi, the keys are (2, 1) and (1, 2), the values 3 and 6, and the query is (1, 1). What does linear attention answer?", "a": "S = 3 × (2, 1) + 6 × (1, 2) = (12, 15) and z = (3, 3). The answer is 27 ÷ 6 = 4.5." },
+  { "q": "Why does the memory of linear attention not grow with the text?", "a": "Each token adds its key times its value to the same matrix. The size of that matrix depends only on the lengths of a key and a value." },
+  { "q": "Linformer also avoids the full grid. Why does it not suit a model that writes token by token?", "a": "Each of its k rows mixes all tokens, also later ones. Its learned mixing matrices also have a fixed width, so the length has a hard limit." }
+ ],
+ "attention-the-delta-rule": [
+  { "q": "Fact A has the key (1, 0) and the value 10. Fact B has the key (0.6, 0.8) and the value 5. Both are added. What do you read for A, and why?", "a": "10 × 1 + 5 × 0.6 = 13. The keys overlap by 0.6, so a part of B leaks into the answer." },
+  { "q": "The memory says 1 for a key, and the new value is 5. What does the delta rule store with the strengths 1 and 0.5?", "a": "It writes only a part of the gap of 4. Strength 1 gives 5, and strength 0.5 gives 1 + 2 = 3." },
+  { "q": "You add 16 random facts, with random keys of 64 numbers and length 1, into one memory. How large is the typical error of a read?", "a": "√((16 − 1) ÷ 64) = 0.48, about half the size of the fact. It grows with the square root of the number of facts." },
+  { "q": "When does a forget gate help where the delta rule does not?", "a": "When the topic changes. The delta rule changes only what lies along one key; the gate fades the whole memory at once." }
+ ],
+ "attention-gated-deltanet-and-kda": [
+  { "q": "The memory holds 4 for a key, the new value is 10, and both gates are 0.5. What does Gated DeltaNet hold after the step?", "a": "Forget: 4 becomes 2. The gap is 8, and half of it is written: 2 + 4 = 6." },
+  { "q": "The delta rule reads the memory before it writes. Why can it still be trained without a loop over the tokens?", "a": "Each corrected value depends only on the ones before it. All of them form one triangle of equations, which a GPU solves with large matrix operations." },
+  { "q": "What can KDA do that one forget gate per head cannot?", "a": "It fades each channel of the key at its own speed. With gates of 0.9 and 0.1, 10 and 10 become 9 and 1, so one part keeps facts longer." }
+ ],
+ "attention-hybrid-models": [
+  { "q": "An attention layer of Qwen3-Next stores 2,048 bytes per token, and a memory layer 1 MiB. At which length are they equal?", "a": "1,048,576 ÷ 2,048 = 512 tokens. Below that the list is smaller; above it, the memory is smaller." },
+  { "q": "Why do hybrids keep a few layers with normal attention?", "a": "A matrix of fixed size blurs facts when many are stored. A list keeps every token apart, so exact details can still be found." },
+  { "q": "At 262,144 tokens one memory step is 32 times faster than attention. Why is the hybrid only 3.7 times faster?", "a": "12 of the 48 layers still read their whole list, and they now take most of the time: 76 ms in place of 280 ms, counting only the cores." },
+  { "q": "Why did MiniMax return to full attention for M2?", "a": "Its large hybrid was weak in reasoning over many steps, the usual tests had not shown this early, and linear attention was sensitive to number precision." }
+ ],
+ "attention-state-space-models": [
+  { "q": "What does Mamba gain and lose when each token chooses its own step?", "a": "It can keep the state or replace it, as the token needs. But the step is no longer fixed, so the layer is not one convolution and needs a parallel scan." },
+  { "q": "A state holds 4 and the next input is 9. What is the state with g = 0.9 and with g = 0.05?", "a": "(1 − g) × 4 + g × 9: with 0.9 it is 8.5, nearly the new input. With 0.05 it is 4.25, nearly the old state." },
+  { "q": "In which sense is Mamba-2 linear attention?", "a": "Its state is a matrix that adds value times key for each token and is read with a query. Before each write, a gate fades it." },
+  { "q": "Why can a state that turns track parity, but a gate between 0 and 1 cannot?", "a": "Parity flips at every 1. A half turn flips the sign of the state, while a fade between 0 and 1 only makes it smaller." }
+ ],
+ "attention-three-small-models": [
+  { "q": "Why do many softmax heads build an attention sink?", "a": "The shares must add up to 1, so a head with nothing to say has to put them somewhere. It parks them on the first token, which gives little." },
+  { "q": "A head gives (4, −2), and its gates are 0.95 and 0.05. What goes on, and what does this show?", "a": "(3.8, −0.1). The gate works number by number, so a head can pass one number and almost remove another." },
+  { "q": "Linear attention recalled 99.8% of 32 facts but 78.1% of 256. Which limit does this fit?", "a": "A memory of fixed size has a fixed capacity. With more facts the keys overlap more, and the facts blur. It was one run, so it is no proof." },
+  { "q": "Gated attention first scored 7.9% in recall and 99.99% in a later run. What follows?", "a": "The design can learn the task, and one run is not enough to rank two models. Repeat with another random start." }
+ ],
+ "attention-what-models-use-now": [
+  { "q": "Qwen3-Next has 12 attention layers, each with 2 key/value heads of size 256, in 16-bit numbers. How many bytes does a new token add?", "a": "12 × 2 × 2 × 256 × 2 = 24,576 bytes: layers, key and value, heads, size, bytes. Its 36 memory layers do not grow." },
+  { "q": "Does sparse reading, as in DeepSeek-V3.2, make the cache smaller?", "a": "No. Each query reads fewer tokens, so a step costs less work, but all tokens stay in the cache. MLA is what makes the entries small." },
+  { "q": "Why can the attention layers of Kimi Linear work without a position method?", "a": "Its memory layers read the tokens in order and carry that order along, so the attention layers between them do not need it." },
+  { "q": "You serve short chats only. Which attention do you choose, and why?", "a": "GQA or MLA. For short texts the list is small. In a test at 4,096 tokens, the attention step took 0.097 ms and a memory step 0.180 ms." }
+ ]
+}

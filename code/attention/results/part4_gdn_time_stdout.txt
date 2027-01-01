@@ -1,0 +1,4 @@
+triangular solve against the Qwen3-Next reference code: max |diff| = 3.1e-07
+softmax  seconds per training step: books 0.104 (1,500 steps: 3 min), recall 0.105 (3,000 steps: 5 min)
+gdn      seconds per training step: books 0.220 (1,500 steps: 6 min), recall 0.158 (3,000 steps: 8 min)
+hybrid   seconds per training step: books 0.162 (1,500 steps: 4 min), recall 0.118 (3,000 steps: 6 min)

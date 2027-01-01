@@ -1,0 +1,64 @@
+{
+ "model": "Qwen/Qwen2.5-0.5B",
+ "device": "mps",
+ "stored": 1024,
+ "kept": 256,
+ "text": {
+  "full": {
+   "perplexity": 11.29366560811981,
+   "extra_loss": 0.0,
+   "standard_error": 0.0
+  },
+  "window": {
+   "perplexity": 14.253760601218982,
+   "extra_loss": 0.23277877271175385,
+   "standard_error": 0.03273043781518936
+  },
+  "h2o": {
+   "perplexity": 12.609800441496557,
+   "extra_loss": 0.11023232340812683,
+   "standard_error": 0.023342782631516457
+  },
+  "snapkv": {
+   "perplexity": 13.473822500383015,
+   "extra_loss": 0.17650672793388367,
+   "standard_error": 0.021594339981675148
+  },
+  "random": {
+   "perplexity": 215.02511799029955,
+   "extra_loss": 2.9465126991271973,
+   "standard_error": 0.17872963845729828
+  }
+ },
+ "fact": {
+  "full, question after the cut": {
+   "right": 195,
+   "of": 200
+  },
+  "window, question after the cut": {
+   "right": 0,
+   "of": 200
+  },
+  "h2o, question after the cut": {
+   "right": 14,
+   "of": 200
+  },
+  "snapkv, question after the cut": {
+   "right": 1,
+   "of": 200
+  },
+  "random, question after the cut": {
+   "right": 0,
+   "of": 200
+  },
+  "h2o, question before the cut": {
+   "right": 26,
+   "of": 200
+  },
+  "snapkv, question before the cut": {
+   "right": 178,
+   "of": 200
+  }
+ },
+ "trials": 200
+}

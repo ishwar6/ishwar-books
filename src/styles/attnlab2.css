@@ -1,0 +1,28 @@
+/* Extras for the simulators of src/components/attn/labs2.tsx. */
+.prose .attn-lab .lab-name { font-weight: 600; color: var(--muted); font-size: 14px; }
+.attn-lab .lab-sum sub { font-size: 0.75em; line-height: 0; }
+.lab-sum p + p { margin-top: 6px; }
+.lab-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; align-items: center; }
+.lab-keys line, .lab-keys path { stroke: var(--h2); stroke-width: 4; fill: none; stroke-linecap: round; }
+.lab-keys path.angle { stroke: var(--c-amber); stroke-width: 2.5; }
+.lab-keys path.half { stroke: var(--border); stroke-width: 1.5; }
+.lab-keys text { fill: var(--text-strong); font: 700 17px var(--font-sans, sans-serif); text-anchor: middle; }
+.lab-keys .deg { fill: var(--c-amber); }
+.lab-matrix { display: inline-flex; gap: 14px; padding: 8px 12px; border: solid var(--h3); border-width: 0 2px; border-radius: 9px; font-size: 18px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.lab-ask { display: grid; grid-template-columns: 62px minmax(0, 1fr) 62px; gap: 12px; align-items: center; }
+.lab-ask i { position: relative; height: 18px; border-radius: 5px; background: var(--surface-2); }
+.lab-ask u { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--k); transition: left 0.15s, width 0.15s; }
+.lab-ask s { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text-strong); }
+.lab-ask b { text-align: right; color: var(--k); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .lab-ask u { transition: none; } }
+/* Bars that are compared with each other need tracks of the same length. */
+.lab-rows { display: grid; gap: 12px; }
+.attn-lab .lab-rows .lab-bar { grid-template-columns: 94px minmax(0, 1fr) 104px; gap: 10px; }
+@container (max-width: 460px) {
+  .attn-lab .lab-rows .lab-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
+  .attn-lab .lab-rows .lab-bar i { grid-area: 2 / 1 / 3 / 3; }
+}
+@container (max-width: 340px) {
+  .lab-two { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr); gap: 8px 12px; }
+  .lab-matrix { gap: 10px; padding: 6px 9px; font-size: 16px; }
+}

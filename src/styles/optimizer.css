@@ -19,6 +19,8 @@
 .prose .opt-panel tbody tr:last-child :is(th, td) { border-bottom: 0; }
 .prose .opt-panel td { font-size: 16px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prose .opt-panel td.good { color: var(--h4); }
+.prose .opt-panel td.bad { color: #ff7b7b; }
+:root[data-theme='light'] .prose .opt-panel td.bad { color: #c22f2f; }
 .prose .opt-panel td.opt-words { white-space: normal; font-size: 14px; }
 .opt-key { display: inline-flex; align-items: baseline; gap: 7px; color: var(--text); font-weight: 600; font-size: 14px; }
 .opt-key::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }

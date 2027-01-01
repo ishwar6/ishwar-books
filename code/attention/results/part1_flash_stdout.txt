@@ -1,0 +1,29 @@
+1. {"steps": [{"m": 2.0, "shrink_old": 0.0, "p": [1.0, 0.1353352832366127], "l": 1.1353352832366128, "o": [10.0, 0.0]}, {"m": 2.0, "shrink_old": 1.0, "p": [0.36787944117144233, 0.1353352832366127], "l": 1.638550007644668, "o": [10.0, 3.6787944117144233]}], "answer": [6.102956854136231, 2.2451523569930605], "whole": [6.102956854136233, 2.2451523569930605]}
+2. attention in blocks against the written-out version, largest difference: {64: 7.771561172376096e-16, 256: 6.661338147750939e-16}
+3. {'N': 1024, 'd': 64, 'M': 50000, 'standard': 1114112, 'flash': 85899.34592} ratio 13.0
+3. {'N': 4096, 'd': 64, 'M': 50000, 'standard': 17039360, 'flash': 1374389.53472} ratio 12.4
+3. {'N': 16384, 'd': 64, 'M': 50000, 'standard': 269484032, 'flash': 21990232.55552} ratio 12.3
+4. {'kind': 'written', 'device': 'cpu', 'n': 1024, 'back': False, 'ms': 7.092542000464164, 'extra_MB': 67.109375}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 1024, 'back': False, 'ms': 1.9080420024693012, 'extra_MB': 5.8125}
+4. {'kind': 'written', 'device': 'cpu', 'n': 2048, 'back': False, 'ms': 25.811084000451956, 'extra_MB': 264.578125}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 2048, 'back': False, 'ms': 5.646124998747837, 'extra_MB': 8.734375}
+4. {'kind': 'written', 'device': 'cpu', 'n': 4096, 'back': False, 'ms': 107.32595899753505, 'extra_MB': 1064.96875}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 4096, 'back': False, 'ms': 18.357209002715535, 'extra_MB': 12.203125}
+4. {'kind': 'written', 'device': 'cpu', 'n': 8192, 'back': False, 'ms': 331.84308400086593, 'extra_MB': 4240.859375}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 8192, 'back': False, 'ms': 73.28870800120058, 'extra_MB': 21.078125}
+4. {'kind': 'written', 'device': 'cpu', 'n': 1024, 'back': True, 'ms': 13.080083001113962, 'extra_MB': 113.5}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 1024, 'back': True, 'ms': 6.84387500223238, 'extra_MB': 28.828125}
+4. {'kind': 'written', 'device': 'cpu', 'n': 2048, 'back': True, 'ms': 49.063790997024626, 'extra_MB': 413.640625}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 2048, 'back': True, 'ms': 21.392333001131192, 'extra_MB': 44.953125}
+4. {'kind': 'written', 'device': 'cpu', 'n': 4096, 'back': True, 'ms': 199.68270899698837, 'extra_MB': 1622.34375}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 4096, 'back': True, 'ms': 75.17974999791477, 'extra_MB': 77.046875}
+4. {'kind': 'written', 'device': 'cpu', 'n': 8192, 'back': True, 'ms': 1021.937124998658, 'extra_MB': 6375.203125}
+4. {'kind': 'pytorch', 'device': 'cpu', 'n': 8192, 'back': True, 'ms': 242.67600000166567, 'extra_MB': 142.40625}
+4. {'kind': 'written', 'device': 'mps', 'n': 1024, 'back': False, 'ms': 5.65637499676086, 'extra_MB': 1.046875}
+4. {'kind': 'pytorch', 'device': 'mps', 'n': 1024, 'back': False, 'ms': 0.3485830020508729, 'extra_MB': 0.015625}
+4. {'kind': 'written', 'device': 'mps', 'n': 2048, 'back': False, 'ms': 8.4337499938556, 'extra_MB': 1.375}
+4. {'kind': 'pytorch', 'device': 'mps', 'n': 2048, 'back': False, 'ms': 1.0047079995274544, 'extra_MB': 0.015625}
+4. {'kind': 'written', 'device': 'mps', 'n': 4096, 'back': False, 'ms': 43.68070800410351, 'extra_MB': 1.421875}
+4. {'kind': 'pytorch', 'device': 'mps', 'n': 4096, 'back': False, 'ms': 3.73662499623606, 'extra_MB': 0.015625}
+4. {'kind': 'written', 'device': 'mps', 'n': 8192, 'back': False, 'ms': 167.36833300092258, 'extra_MB': 1.28125}
+4. {'kind': 'pytorch', 'device': 'mps', 'n': 8192, 'back': False, 'ms': 25.37741699779872, 'extra_MB': 0.015625}

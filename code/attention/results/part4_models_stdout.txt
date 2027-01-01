@@ -1,0 +1,31 @@
+checked against the config files: all fields agree
+GLM-4.5                     full                   376,832 B/token  fixed     0.0 MiB  context   131,072  92 full GQA layers
+Mistral Medium 3.5 128B     full                   360,448 B/token  fixed     0.0 MiB  context   262,144  88 full GQA layers
+Llama 3.3 70B               full                   327,680 B/token  fixed     0.0 MiB  context   131,072  80 full GQA layers
+Granite 4.2 30B             full                   262,144 B/token  fixed     0.0 MiB  context   131,072  64 full GQA layers
+MiniMax-M2                  full                   253,952 B/token  fixed     0.0 MiB  context   196,608  62 full GQA layers
+Qwen3-235B-A22B             full                   192,512 B/token  fixed     0.0 MiB  context    40,960  94 full GQA layers
+MiniMax-M3                  sparse                 122,880 B/token  fixed     0.0 MiB  context 1,048,576  60 GQA layers, 57 sparse (16 blocks of 128)
+Qwen3.8-2.4T-A95B           linear hybrid           94,208 B/token  fixed   276.0 MiB  context   262,144  69 Gated DeltaNet + 23 gated attention
+GLM-5                       MLA + sparse            89,856 B/token  fixed     0.0 MiB  context   202,752  78 MLA layers, DSA top 2,048
+Gemma 3 27B                 window + global         81,920 B/token  fixed   416.0 MiB  context   131,072  52 window (1,024) + 10 global
+Mistral Large 4             MLA + sparse            71,424 B/token  fixed     0.0 MiB  context 1,048,576  72 MLA layers, DSA top 2,048; 9 reuse a cache
+Kimi K2                     MLA                     70,272 B/token  fixed     0.0 MiB  context   131,072  61 MLA layers
+DeepSeek-V3.2               MLA + sparse            70,272 B/token  fixed     0.0 MiB  context   163,840  61 MLA layers, DSA top 2,048
+Olmo 3.1 32B                window + global         65,536 B/token  fixed   768.0 MiB  context    65,536  48 window (4,096) + 16 full
+Gemma 4 31B                 window + global         51,200 B/token  fixed   800.0 MiB  context   262,144  50 window (1,024) + 10 global
+MiMo-V2.5-Pro               window + global         51,200 B/token  fixed    37.5 MiB  context 1,048,576  60 window (128) + 10 full
+MiniMax-M1                  linear hybrid           40,960 B/token  fixed   140.0 MiB  context 1,000,000  70 lightning + 10 softmax
+gpt-oss-120b                window + global         36,864 B/token  fixed     4.5 MiB  context   131,072  18 window (128) + 18 full
+Qwen3.5-397B-A17B           linear hybrid           30,720 B/token  fixed    90.0 MiB  context   262,144  45 Gated DeltaNet + 15 gated attention
+Kimi K3                     linear hybrid           27,648 B/token  fixed   207.0 MiB  context 1,048,576  69 KDA + 24 gated MLA (no position)
+Qwen3-Next-80B-A3B          linear hybrid           24,576 B/token  fixed    36.0 MiB  context   262,144  36 Gated DeltaNet + 12 gated attention
+Qwen4-35B-A3B               linear + sparse         20,480 B/token  fixed    30.0 MiB  context 1,048,576  30 Gated DeltaNet + 10 sparse (QSA)
+Granite 4.0-H Small         Mamba hybrid            16,384 B/token  fixed    72.0 MiB  context   131,072  36 Mamba-2 + 4 attention
+Jamba2 Mini                 Mamba hybrid            16,384 B/token  fixed     7.0 MiB  context   262,144  28 Mamba + 4 attention
+Nemotron 3 Ultra 550B-A55B  Mamba hybrid            12,288 B/token  fixed   192.0 MiB  context   262,144  48 Mamba-2 + 12 attention (+48 MoE)
+GLM-5.3-Flash               linear + sparse         11,264 B/token  fixed    68.0 MiB  context 1,048,576  34 KDA + 11 sparse MLA (no position)
+Kimi Linear 48B             linear hybrid            8,064 B/token  fixed    20.0 MiB  context 1,048,576  20 KDA + 7 MLA (no position)
+Nemotron 3 Nano 30B-A3B     Mamba hybrid             6,144 B/token  fixed    23.0 MiB  context   262,144  23 Mamba-2 + 6 attention (+23 MoE)
+DeepSeek-V4-Flash           compressed + sparse      3,514 B/token  fixed     0.0 MiB  context 1,048,576  43 layers, entries for 4 or 128 tokens, window 128
+DeepSeek-V4.1-Flash         compressed + sparse        890 B/token  fixed     0.0 MiB  context 1,048,576  40 layers, cache kept in 4 of them

@@ -1,0 +1,168 @@
+{
+ "n": 131072,
+ "one_new_token": {
+  "full": {
+   "read": 131072,
+   "scored": 0,
+   "share_read": 1.0
+  },
+  "sparse_transformer_strided": {
+   "read": 724,
+   "scored": 0,
+   "share_read": 0.00552
+  },
+  "longformer_window_512": {
+   "read": 512,
+   "scored": 0,
+   "share_read": 0.00391
+  },
+  "bigbird": {
+   "read": 512,
+   "scored": 0,
+   "share_read": 0.00391
+  },
+  "routing_sqrt_n": {
+   "read": 362,
+   "scored": 362,
+   "share_read": 0.00276
+  },
+  "nsa": {
+   "read": 9728,
+   "scored": 8192,
+   "share_read": 0.07422
+  },
+  "moba_4096x12": {
+   "read": 49152,
+   "scored": 32,
+   "share_read": 0.375
+  },
+  "infllm_v2": {
+   "read": 6144,
+   "scored": 10240,
+   "share_read": 0.04688
+  },
+  "dsa": {
+   "read": 2048,
+   "scored": 131072,
+   "share_read": 0.01562
+  },
+  "msa": {
+   "read": 2048,
+   "scored": 131072,
+   "share_read": 0.01562
+  },
+  "v4_csa_flash": {
+   "read": 640,
+   "scored": 32768,
+   "share_read": 0.00488
+  },
+  "v4_hca": {
+   "read": 1152,
+   "scored": 0,
+   "share_read": 0.00879
+  }
+ },
+ "strided": {
+  "16": {
+   "l": 4,
+   "best_l": 4,
+   "reads": 8.0,
+   "times_fewer": 2.0
+  },
+  "1024": {
+   "l": 32,
+   "best_l": 32,
+   "reads": 64.0,
+   "times_fewer": 16.0
+  },
+  "16384": {
+   "l": 128,
+   "best_l": 128,
+   "reads": 256.0,
+   "times_fewer": 64.0
+  },
+  "131072": {
+   "l": 362,
+   "best_l": 362,
+   "reads": 724.1,
+   "times_fewer": 181.0
+  },
+  "two_steps_reach_all": true
+ },
+ "gemma4_31b": {
+  "bytes_local": 16384,
+  "bytes_global_plain": 8192,
+  "bytes_global": 5120.0,
+  "saved": 0.375,
+  "global_GiB": 12.5,
+  "local_GiB": 0.78125,
+  "all_like_local_GiB": 240.0
+ },
+ "toy": {
+  "x": {
+   "xR,-xR": [
+    5.0,
+    -2.0,
+    -5.0,
+    2.0
+   ],
+   "bucket": 1
+  },
+  "y": {
+   "xR,-xR": [
+    4.0,
+    -1.0,
+    -4.0,
+    1.0
+   ],
+   "bucket": 1
+  },
+  "z": {
+   "xR,-xR": [
+    0.0,
+    3.0,
+    -0.0,
+    -3.0
+   ],
+   "bucket": 2
+  },
+  "angle_xy": 8.130102354156005,
+  "angle_xz": 135.0,
+  "blocks": {
+   "1": {
+    "by_mean": 3.0,
+    "keys": [
+     1.0,
+     5.0
+    ],
+    "by_max": 5.0
+   },
+   "2": {
+    "by_mean": 1.0,
+    "keys": [
+     2.0,
+     0.0
+    ],
+    "by_max": 2.0
+   },
+   "3": {
+    "by_mean": 0.0,
+    "keys": [
+     6.0,
+     -6.0
+    ],
+    "by_max": 6.0
+   }
+  }
+ },
+ "glm52": {
+  "layers": 78,
+  "index_layers": 21,
+  "left": 0.2692307692307692
+ },
+ "reuse": {
+  "dsa_scores_one_token": 1224736768,
+  "with_quarter_of_the_indexers": 419430400.0,
+  "dense": 9663676416
+ }
+}

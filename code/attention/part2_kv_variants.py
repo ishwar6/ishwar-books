@@ -7,7 +7,7 @@
   5. KV cache per token for real models.
 Run: python part2_kv_variants.py   (writes results/part2.json)
 """
-import json, math, statistics, time
+import json, math, random, statistics, time
 import torch
 import torch.nn.functional as F
 
@@ -17,18 +17,18 @@ OUT = {}
 
 # ---------------------------------------------------------------- 1. GQA (with MHA and MQA as special cases)
 def gqa(q, k, v, causal=True):
-    """q: (B, Hq, T, d); k, v: (B, Hkv, T, d) with Hq a multiple of Hkv.
+    """q: (B, Hq, Tq, d); k, v: (B, Hkv, Tk, d) with Hq a multiple of Hkv.
     Each group of Hq/Hkv query heads shares one key/value head. No copy of K or V is made."""
-    B, Hq, T, d = q.shape
-    Hkv = k.shape[1]
+    B, Hq, Tq, d = q.shape
+    Hkv, Tk = k.shape[1], k.shape[2]
     g = Hq // Hkv
-    qg = q.view(B, Hkv, g, T, d)                                       # group the query heads
+    qg = q.view(B, Hkv, g, Tq, d)                                      # group the query heads
     scores = torch.einsum('bhgqd,bhkd->bhgqk', qg, k) / math.sqrt(d)
-    if causal:
-        mask = torch.triu(torch.ones(T, T, dtype=torch.bool, device=q.device), 1)
+    if causal:                                                         # queries: the last Tq tokens
+        mask = torch.triu(torch.ones(Tq, Tk, dtype=torch.bool, device=q.device), Tk - Tq + 1)
         scores = scores.masked_fill(mask, float('-inf'))
     out = torch.einsum('bhgqk,bhkd->bhgqd', torch.softmax(scores, -1), v)
-    return out.reshape(B, Hq, T, d)
+    return out.reshape(B, Hq, Tq, d)
 
 
 B, T, Hq, d = 2, 12, 8, 16
@@ -92,20 +92,22 @@ del model
 dev = 'mps' if torch.backends.mps.is_available() else ('cuda' if torch.cuda.is_available() else 'cpu')
 sync = (torch.mps.synchronize if dev == 'mps' else torch.cuda.synchronize if dev == 'cuda' else (lambda: None))
 Bd, ctx, Hq, d = 8, 4096, 32, 128
-speed = {}
-for Hkv in (32, 8, 1):
-    qd = torch.randn(Bd, Hq, 1, d, device=dev, dtype=torch.bfloat16)          # one new token per sequence
-    kc = torch.randn(Bd, Hkv, ctx, d, device=dev, dtype=torch.bfloat16)        # the cache it must read
-    vc = torch.randn(Bd, Hkv, ctx, d, device=dev, dtype=torch.bfloat16)
-    step = lambda: gqa(qd, kc, vc, causal=False)
-    for _ in range(3):
-        step(); sync()
-    ts = []
-    for _ in range(20):
-        sync(); t0 = time.perf_counter(); step(); sync(); ts.append(time.perf_counter() - t0)
-    ms = statistics.median(ts) * 1000
+speed, times = {}, {32: [], 8: [], 1: []}
+caches = {Hkv: [torch.randn(Bd, h, n, d, device=dev, dtype=torch.bfloat16) for h, n in ((Hq, 1), (Hkv, ctx), (Hkv, ctx))] for Hkv in times}
+for r in range(8):                                                             # 8 rounds, each with the three sizes in another order
+    for Hkv in random.Random(r).sample(list(times), 3):
+        qd, kc, vc = caches[Hkv]                                               # one new token per sequence, and the cache it must read
+        step = lambda: gqa(qd, kc, vc, causal=False)
+        for _ in range(5):
+            step(); sync()
+        ts = []
+        for _ in range(60):
+            sync(); t0 = time.perf_counter(); step(); sync(); ts.append(time.perf_counter() - t0)
+        times[Hkv].append(statistics.median(ts) * 1000)
+for Hkv in times:
+    ms, kc = statistics.median(times[Hkv]), caches[Hkv][1]
     mb = 2 * kc.numel() * kc.element_size() / 1e6
-    speed[Hkv] = {'ms': ms, 'kv_mb': mb}
+    speed[Hkv] = {'ms': ms, 'rounds_ms': times[Hkv], 'kv_mb': mb}
     print(f'3. {Hkv:2d} KV heads: cache read per step {mb:7.1f} MB, attention step {ms:6.2f} ms')
 OUT['decode_speed'] = {'device': dev, 'batch': Bd, 'context': ctx, 'query_heads': Hq, 'head_dim': d, 'results': speed}
 

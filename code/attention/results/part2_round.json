@@ -1,0 +1,94 @@
+{
+ "model": "Qwen/Qwen2.5-0.5B",
+ "device": "mps",
+ "context": 1024,
+ "new_tokens": 128,
+ "windows": 64,
+ "group": 32,
+ "scored": 8128,
+ "runs": {
+  "16 bits (exact)": {
+   "perplexity": 11.293664885770264,
+   "extra_nll": 0.0,
+   "standard_error": 0.0
+  },
+  "only the first token stored": {
+   "perplexity": 27.531297037851388,
+   "extra_nll": 0.8910815119743347,
+   "standard_error": 0.04322158545255661
+  },
+  "8 bits, keys per channel, values per token": {
+   "perplexity": 11.29343491296141,
+   "extra_nll": -2.0353123545646667e-05,
+   "standard_error": 6.780961120966822e-05
+  },
+  "8 bits, keys per token, values per token": {
+   "perplexity": 11.295284941233191,
+   "extra_nll": 0.00014343857765197754,
+   "standard_error": 0.0006310069584287703
+  },
+  "8 bits, keys per channel, values per channel": {
+   "perplexity": 11.292489925892278,
+   "extra_nll": -0.0001040380448102951,
+   "standard_error": 0.00010962360829580575
+  },
+  "8 bits, keys per token, values per channel": {
+   "perplexity": 11.29448188152898,
+   "extra_nll": 7.233768701553345e-05,
+   "standard_error": 0.0006216602050699294
+  },
+  "4 bits, keys per channel, values per token": {
+   "perplexity": 11.32969287114924,
+   "extra_nll": 0.003185020759701729,
+   "standard_error": 0.0012161236954852939
+  },
+  "4 bits, keys per token, values per token": {
+   "perplexity": 17.287595656283735,
+   "extra_nll": 0.425747275352478,
+   "standard_error": 0.03657836094498634
+  },
+  "4 bits, keys per channel, values per channel": {
+   "perplexity": 11.364193817429054,
+   "extra_nll": 0.006225591525435448,
+   "standard_error": 0.0016522575169801712
+  },
+  "4 bits, keys per token, values per channel": {
+   "perplexity": 17.008299651798662,
+   "extra_nll": 0.40945950150489807,
+   "standard_error": 0.03159346804022789
+  },
+  "2 bits, keys per channel, values per token": {
+   "perplexity": 13.24180455431473,
+   "extra_nll": 0.15913692116737366,
+   "standard_error": 0.008784805424511433
+  },
+  "2 bits, keys per token, values per token": {
+   "perplexity": 105.91344381047175,
+   "extra_nll": 2.238380193710327,
+   "standard_error": 0.07665055245161057
+  },
+  "2 bits, keys per channel, values per channel": {
+   "perplexity": 14.758927863327774,
+   "extra_nll": 0.267606258392334,
+   "standard_error": 0.0111305583268404
+  },
+  "2 bits, keys per token, values per channel": {
+   "perplexity": 93.4887803349212,
+   "extra_nll": 2.1135995388031006,
+   "standard_error": 0.06123917177319527
+  }
+ },
+ "spread": {
+  "keys": {
+   "largest_place_over_median": 12.09540843963623,
+   "largest_token_over_median": 1.328904628753662
+  },
+  "values": {
+   "largest_place_over_median": 3.2535412311553955,
+   "largest_token_over_median": 1.911460280418396
+  }
+ },
+ "real_bits_8": 9.0,
+ "real_bits_4": 5.0,
+ "real_bits_2": 3.0
+}

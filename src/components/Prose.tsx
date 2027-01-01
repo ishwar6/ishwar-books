@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { wireMaps } from '../lib/mindmap'
 
 const BASE = import.meta.env.BASE_URL
 // three.js: load it only on a page that has a scene, and only the scenes of that subject
@@ -56,6 +57,7 @@ export default function Prose({ html }: { html: string }) {
     if (!root) return
     renderMermaid(root)
     fitMath(root)
+    const unwireMaps = wireMaps(root)
     document.fonts.ready.then(() => { if (root.isConnected) fitMath(root) })   // the maths fonts are wider than the first guess
     const onResize = () => fitMath(root)
     window.addEventListener('resize', onResize)
@@ -105,6 +107,7 @@ export default function Prose({ html }: { html: string }) {
     }
     root.addEventListener('click', onClick)
     return () => {
+      unwireMaps()
       root.removeEventListener('click', onClick)
       window.removeEventListener('themechange', onTheme)
       window.removeEventListener('resize', onResize)

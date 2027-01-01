@@ -1,0 +1,31 @@
+{
+ "attention-2-mqa-gqa-mla": [
+  { "q": "Why may a model keep the key and the value of an old token?", "a": "The causal mask stops an old token from seeing later ones. So its key and value come out the same at every step, and computing them again is wasted work." },
+  { "q": "A model has 32 layers, 32 key/value heads, 128 numbers per key and 2 bytes per number. What does one token cost?", "a": "2 × 32 × 32 × 128 × 2 = 524,288 bytes, or 512 KiB. The first 2 counts one key and one value." },
+  { "q": "Why does a large cache make writing slow, and not only fill the memory?", "a": "Every step must read the whole cache and the weights. With many long chats most of these bytes are cache, and memory delivers only so many bytes per second." },
+  { "q": "Why does MQA keep all query heads but only one key/value pair?", "a": "A query is used once and never stored, so query heads add nothing to the cache. Keys and values stay for every later step, so the saving must come from them." }
+ ],
+ "attention-gqa": [
+  { "q": "A layer has 32 query heads and 8 key/value pairs. How large is a group, and how much smaller is the cache than with MHA?", "a": "32 ÷ 8 = 4 query heads share a pair, so the cache is 4 times smaller. Every head still asks its own question." },
+  { "q": "Why does a shared key matrix start as the average of the old ones?", "a": "The average has the smallest sum of squared changes. For 0.2 and 0.6, the start 0.4 costs 0.08, and to keep 0.2 costs 0.16." },
+  { "q": "With a cache 4 times smaller, one attention step became 2.9 times faster, not 4 times. Why?", "a": "Less is read, but the arithmetic stays the same. All query heads are still compared with every stored position." },
+  { "q": "Why is it better not to copy the shared keys for each query head?", "a": "The copies take the saved memory again while the step runs. Group the queries instead, and let each group read the one small store." }
+ ],
+ "attention-mla": [
+  { "q": "All heads read the same stored note. How can each head still have its own key?", "a": "Each head multiplies the note by its own matrix. From the note [2, 1], one head makes [3, 1] and another makes [2, 2]." },
+  { "q": "What is absorption in latent attention?", "a": "The matrix that opens the notes is used on the query instead, once. The changed query is compared with the closed notes. The scores are the same, and no key is rebuilt." },
+  { "q": "DeepSeek-V3 has 61 layers and stores 512 + 64 numbers of 2 bytes in each. What does one token cost?", "a": "61 × 576 × 2 = 70,272 bytes, or 68.6 KiB. There is no factor 2 for key and value, because one note serves both." },
+  { "q": "What does MLA pay for its small store while it writes?", "a": "More arithmetic. In DeepSeek-V3 a score multiplies 576 numbers, where a normal head would multiply 192. That is a good trade when reading memory is the limit." }
+ ],
+ "attention-mla-position-key": [
+  { "q": "Why does RoPE on the rebuilt keys break the shortcut of MLA?", "a": "The shortcut needs one changed query for all notes. A turned key has a turn that differs for every position, so the query must be changed again for each note." },
+  { "q": "How does MLA bring in the position without losing the shortcut?", "a": "The note is never turned. A small second key, shared by all heads, is turned by RoPE. Each head adds the content score and the position score." },
+  { "q": "With the shortcut, a score in DeepSeek-V3 multiplies 576 numbers. Why is it divided by √192?", "a": "The shortcut only changes the order of the work. The score is still that of a query and a key with 128 + 64 = 192 numbers." }
+ ],
+ "attention-smaller-caches": [
+  { "q": "Two layers share one store. What gets smaller, and what does not?", "a": "The memory for the chat is halved. The reading is not, because each layer still reads the shared store for itself." },
+  { "q": "Why are keys rounded in groups by place, and not by token?", "a": "Some places are large in every key. In a group by token, such a place makes the step so large that the small numbers fall to the same level and their differences are lost." },
+  { "q": "Round 1.2, 0, 0.9 and 0.4 to 2 bits as one group. What comes back for 0.9?", "a": "There are 4 levels, so the step is 1.2 ÷ 3 = 0.4. 0.9 ÷ 0.4 = 2.25 is rounded to 2, and 2 × 0.4 = 0.8." },
+  { "q": "SnapKV keeps a quarter of the tokens. When does it lose a fact?", "a": "When the question comes after the cut. The last tokens of the prompt vote for what stays. A fact that they do not ask for gets few votes, so it is usually dropped." }
+ ]
+}

@@ -1,0 +1,29 @@
+sink metric (threshold 0.3): 66.4% of 336 heads
+later queries give the first token 44.2% of their attention on average (equal shares would give 5.9%)
+input of layer  1: largest number in token 1      0.1   in a typical other token    0.1   median 0.01   places [315, 485]
+input of layer  2: largest number in token 1      2.6   in a typical other token    1.4   median 0.08   places [490, 62]
+input of layer  3: largest number in token 1      3.4   in a typical other token    3.2   median 0.11   places [62, 490]
+input of layer  4: largest number in token 1    789.4   in a typical other token    3.6   median 0.15   places [62, 570]
+input of layer  5: largest number in token 1   1680.0   in a typical other token    4.1   median 0.17   places [62, 490]
+input of layer  7: largest number in token 1   1708.9   in a typical other token    4.4   median 0.21   places [62, 490]
+input of layer 13: largest number in token 1   1713.8   in a typical other token    6.0   median 0.20   places [62, 490]
+input of layer 19: largest number in token 1   1719.4   in a typical other token   17.9   median 0.43   places [62, 490]
+input of layer 24: largest number in token 1     29.9   in a typical other token   54.4   median 1.07   places [490, 62]
+length of the key: first token / other tokens, mean of layers 5 to 24: 0.27
+length of the value: first token / other tokens, mean of layers 5 to 24: 0.31
+token 1 gives 44.2% of the attention and 19.9% of the summed length of p*v (mean of all layers)
+window 64 done 22 s
+window 256 done 32 s
+window 1024 done 43 s
+window None done 51 s
+window   64: before 22.1 | 0-64 steps after: 13221.4 (full 18.9) | 64-256 steps after: 179.9 (full 20.6) | 256-1024 steps after: 137.8 (full 18.2) | 1024-3072 steps after: 124.6 (full 17.3)
+window  256: before 19.6 | 0-64 steps after: 4360.4 (full 22.8) | 64-256 steps after: 5054.6 (full 19.6) | 256-1024 steps after: 71.4 (full 17.5) | 1024-3072 steps after: 66.3 (full 17.8)
+window 1024: before 17.9 | 0-64 steps after: 708.5 (full 16.3) | 64-256 steps after: 1108.7 (full 16.8) | 256-1024 steps after: 432.1 (full 16.9) | 1024-3072 steps after: 49.3 (full 17.8)
+window None  tokens with a number above 500: [1, 1, 1, 1] in each piece; the earliest after token 1 at [None, None, None, None]
+window 64    tokens with a number above 500: [1, 1, 1, 1] in each piece; the earliest after token 1 at [None, None, None, None]
+             counted from the first token on, in steps of the window: 0-64: 0, 64-128: 0, 128-192: 0, 192-256: 0, 256-320: 0, 320-384: 0
+window 256   tokens with a number above 500: [1, 1, 1, 1] in each piece; the earliest after token 1 at [None, None, None, None]
+             counted from the first token on, in steps of the window: 0-256: 0, 256-512: 0, 512-768: 0, 768-1024: 0, 1024-1280: 0, 1280-1536: 0
+window 1024  tokens with a number above 500: [1, 1, 1, 1] in each piece; the earliest after token 1 at [None, None, None, None]
+             counted from the first token on, in steps of the window: 0-1024: 0, 1024-2048: 0, 2048-3072: 0, 3072-4096: 0
+done in 80 s

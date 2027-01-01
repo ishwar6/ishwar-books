@@ -1,0 +1,20 @@
+Qwen/Qwen2.5-0.5B, mps, WikiText-2 test, 64 windows: 1024 stored tokens, then 128 new ones; 8128 guesses scored
+16 bits (exact)                                perplexity    11.29   extra loss +0.0000 (+- 0.0000)
+only the first token stored                    perplexity    27.53   extra loss +0.8911 (+- 0.0432)
+8 bits, keys per channel, values per token     perplexity    11.29   extra loss -0.0000 (+- 0.0001)
+8 bits, keys per token, values per token       perplexity    11.30   extra loss +0.0001 (+- 0.0006)
+8 bits, keys per channel, values per channel   perplexity    11.29   extra loss -0.0001 (+- 0.0001)
+8 bits, keys per token, values per channel     perplexity    11.29   extra loss +0.0001 (+- 0.0006)
+4 bits, keys per channel, values per token     perplexity    11.33   extra loss +0.0032 (+- 0.0012)
+4 bits, keys per token, values per token       perplexity    17.29   extra loss +0.4257 (+- 0.0366)
+4 bits, keys per channel, values per channel   perplexity    11.36   extra loss +0.0062 (+- 0.0017)
+4 bits, keys per token, values per channel     perplexity    17.01   extra loss +0.4095 (+- 0.0316)
+2 bits, keys per channel, values per token     perplexity    13.24   extra loss +0.1591 (+- 0.0088)
+2 bits, keys per token, values per token       perplexity   105.91   extra loss +2.2384 (+- 0.0767)
+2 bits, keys per channel, values per channel   perplexity    14.76   extra loss +0.2676 (+- 0.0111)
+2 bits, keys per token, values per channel     perplexity    93.49   extra loss +2.1136 (+- 0.0612)
+keys: the largest place of a vector is 12.1 times the median place; the largest token 1.3 times the median token (first token left out)
+values: the largest place of a vector is 3.3 times the median place; the largest token 1.9 times the median token (first token left out)
+8 bits in groups of 32 with two 16-bit numbers each: 9 bits per number, 1.8 times smaller than 16 bits
+4 bits in groups of 32 with two 16-bit numbers each: 5 bits per number, 3.2 times smaller than 16 bits
+2 bits in groups of 32 with two 16-bit numbers each: 3 bits per number, 5.3 times smaller than 16 bits

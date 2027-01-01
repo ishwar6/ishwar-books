@@ -1,0 +1,62 @@
+{
+ "attention-2-mqa-gqa-mla": {
+  "centre": "KV cache",
+  "say": "Old keys and values never change, so a model keeps them. Every step reads them all, so fewer key/value heads save memory and time.",
+  "branches": [
+   { "t": "Why keep keys and values?", "c": 1, "n": ["a new token asks itself and all earlier ones", "an old token never sees a later one", "so its key and value never change", "6 tokens: compute 6 pairs, not 21"] },
+   { "t": "What is thrown away?", "c": 2, "n": ["the query: used once", "so many query heads add nothing to the cache"] },
+   { "t": "How many bytes per token?", "c": 4, "n": ["2 × layers × heads × head size × bytes", "the 2: one key and one value", "Llama 2 7B: 2 × 32 × 32 × 128 × 2 = 512 KiB"] },
+   { "t": "Why is reading the real cost?", "c": "bad", "n": ["each step reads the weights and every cache", "step time ≥ bytes read ÷ bandwidth", "30 chats of 4,096 tokens: 82% of the bytes are cache"] },
+   { "t": "MQA: one pair for all", "c": 3, "n": ["all query heads share one key and one value", "toy with 8 heads: 128 → 16 bytes", "Falcon 7B: 8 KiB per token", "2019 test: 12 times faster, but quality can drop"] },
+   { "t": "Who uses one pair in 2026?", "c": 0, "n": ["small phone models and hybrid models", "MiniMax-M4: one vector is key and value"] }
+  ]
+ },
+ "attention-gqa": {
+  "centre": "Grouped query",
+  "say": "GQA is a dial between a pair for every query head and one pair for all, and most models stop at a few pairs.",
+  "branches": [
+   { "t": "What does a group share?", "c": 1, "n": ["one key head and one value head", "each head keeps its own query", "group size = query heads ÷ pairs", "groups of 4: head 6 uses pair 1"] },
+   { "t": "How many bytes per token?", "c": 4, "n": ["2 × layers × pairs × head size × bytes", "toy, 2 pairs for 8 heads: 32 bytes, not 128", "Llama 3.1 8B, 8 pairs: 128 KiB"] },
+   { "t": "What does the dial cost?", "c": "bad", "n": ["a pair per head = MHA, 1 pair = MQA", "T5-XXL scores: MHA 47.2, GQA 47.1, MQA 46.6", "GQA ran 5.4 times faster than MHA"] },
+   { "t": "How to change a finished model?", "c": 3, "n": ["start a shared matrix with the average", "0.2 and 0.6 → 0.4: least squared change", "then train more: 5% was enough for T5"] },
+   { "t": "Is a smaller cache faster?", "c": 2, "n": ["my test: cache 4 times smaller, step 2.9 times faster", "the arithmetic stays the same", "main gain: 4 times more chats fit"] },
+   { "t": "What do models choose?", "c": 0, "n": ["most on the list: 2 to 8 pairs", "Olmo 3 7B: all 32 pairs, but windows in 24 of 32 layers"] }
+  ]
+ },
+ "attention-mla": {
+  "centre": "MLA",
+  "say": "MLA stores one short note for each token, and the query changes once to fit the note, so no key has to be rebuilt while the model writes.",
+  "branches": [
+   { "t": "What is stored?", "c": 3, "n": ["one note of 512 numbers about the word", "a position key of 64 numbers", "both shared by all 128 heads"] },
+   { "t": "How does a head get its own key?", "c": 1, "n": ["key = note × a matrix of that head", "note [2, 1]: head 1 gets [3, 1], head 2 gets [2, 2]", "a second matrix gives the value", "the bet: 512 independent numbers are enough"] },
+   { "t": "How many bytes per token?", "c": 4, "n": ["layers × (note + position key) × bytes", "61 × (512 + 64) × 2 = 68.6 KiB", "full keys and values: 4,880 KiB, 71 times as much"] },
+   { "t": "Why is no key rebuilt?", "c": 2, "n": ["absorption: use the matrix on the query, once", "query [1, 2] → [1, 3]: score 5 both ways", "values: mix the notes, then open once"] },
+   { "t": "What is the price?", "c": "bad", "n": ["576 numbers in a score, not 192: 3 times more work", "GLM-5: needed a training fix to match GQA"] },
+   { "t": "Fewer weights, and who uses it?", "c": 0, "n": ["keys and values need 14 times fewer weights", "old GQA model: join its keys and values into a note, then shorten it", "used by DeepSeek-V3, Kimi K2, GLM-5"] }
+  ]
+ },
+ "attention-mla-position-key": {
+  "centre": "Position key",
+  "say": "A turn that differs for every note would break the shortcut of MLA, so the note stays unturned and a small second key carries the position.",
+  "branches": [
+   { "t": "What does RoPE do?", "c": 1, "n": ["turns pairs of numbers, by position × angle", "a score sees positions only as a distance", "30 degrees a step, 2 steps apart: cos 60 = 0.5"] },
+   { "t": "Why does it clash with MLA?", "c": "bad", "n": ["the shortcut: one changed query fits all notes", "a turned key puts a new turn in the middle", "the turn cannot move: AB is not BA", "4,096 notes would need 4,096 queries"] },
+   { "t": "How did DeepSeek split the job?", "c": 3, "n": ["the note says what, and is never turned", "a small key says where, and is turned"] },
+   { "t": "What is the score?", "c": 2, "n": ["(content part + position part) ÷ √(128 + 64)", "not √576: the shortcut does not change the score"] },
+   { "t": "One head by hand", "c": 4, "n": ["(5 + 1) ÷ √4 = 3 and (9 + 1) ÷ √4 = 5", "softmax: 0.12 and 0.88", "mix of the two notes: [0.24, 2.76]", "value matrix, used once: 5.76"] },
+   { "t": "What if you skip it?", "c": 0, "n": ["turned keys with the old shortcut: wrong by up to 6%", "a layer without RoPE needs no second key", "Mistral Large 4: 18 of its 72 layers"] }
+  ]
+ },
+ "attention-smaller-caches": {
+  "centre": "Smaller caches",
+  "say": "A cache is a product of four factors: layers, numbers, bits and tokens. Savings multiply, but the losses must be measured in hard tasks.",
+  "branches": [
+   { "t": "Which four factors?", "c": 0, "n": ["layers × numbers × bytes each × tokens", "GQA and MLA lower the numbers"] },
+   { "t": "Share between layers", "c": 1, "n": ["the next layer reads the store of the layer below", "two layers share: 10,240 → 5,120 bytes", "saves room, not reading", "Mistral Large 4: long tasks got worse"] },
+   { "t": "How does rounding work?", "c": 4, "n": ["a group shares one step and one lowest value", "step = (max − min) ÷ (levels − 1)", "2 bits, step 0.4: 0.9 → level 2 → 0.8", "groups of 32: 2 bits cost 3"] },
+   { "t": "Which numbers in one group?", "c": "bad", "n": ["keys: by place, some places are always large", "values: by token, an error stays its own", "2 bits: perplexity 13.24, or 105.91 with keys by token", "exact store: 11.29"] },
+   { "t": "Which tokens may go?", "c": 2, "n": ["H2O drops the least read, but keeps the newest", "SnapKV: the last tokens of the prompt vote", "SnapKV finds 178 of 200 facts, or 1 if the question comes later"] },
+   { "t": "What multiplies?", "c": 3, "n": ["64 GiB to 16, to 5, to 2.5, to 0.625", "pairs, bits, layers, tokens: 102 times less", "not two ideas for the same factor"] }
+  ]
+ }
+}

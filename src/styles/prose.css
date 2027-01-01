@@ -447,3 +447,29 @@
 .prose .sketch .sk-t { fill: var(--text-strong); font-family: 'Chalkboard SE', 'Bradley Hand', 'Segoe Print', 'Ink Free', 'Comic Neue', 'Comic Sans MS', var(--font-sans, sans-serif); font-weight: 400; }
 .prose .sketch .sk-b { font-weight: 700; }
 .prose .sketch .sk-cq { fill: var(--muted); } .prose .sketch .sk-c1 { fill: var(--sk-1); } .prose .sketch .sk-c2 { fill: var(--sk-2); } .prose .sketch .sk-c3 { fill: var(--sk-3); } .prose .sketch .sk-c4 { fill: var(--sk-4); } .prose .sketch .sk-cbad { fill: var(--sk-bad); }
+
+/* Mind maps (code/attention/maps.mjs). With the notes hidden, a map is a test: tap a branch to check it. */
+.mm .mm-hit { fill: transparent; }
+.mm .mm-n { transition: opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; margin: 0 0 14px; min-height: 44px; }
+.mm-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-strong); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: border-color 0.15s; }
+.mm-btn:hover { border-color: var(--h2); }
+.mm-say { font-size: 15px; color: var(--muted); }
+.mm.is-test .mm-b { cursor: pointer; }
+.mm .mm-hit { outline: none; }
+.mm.is-test .mm-b:not(.is-open) .mm-n { opacity: 0; }
+.mm.is-test .mm-b:not(.is-open) .mm-hit { stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.mm.is-test .mm-b:not(.is-open):hover .mm-hit { fill: color-mix(in srgb, var(--h2) 8%, transparent); }
+.mm.is-test .mm-hit:focus-visible { stroke: var(--h2); stroke-width: 3; stroke-dasharray: none; }
+/* the map of a whole section: wide on a desk, tall on a phone */
+.prose .mm-all.sketch { max-width: none; }
+.prose .mm-all.sketch svg.mm-tall { display: none; }
+.prose .mm-all a, .prose .mm-all a:hover { text-decoration: none; outline: none; }
+.mm-row { fill: transparent; }
+.mm-all a:hover .mm-row { fill: color-mix(in srgb, var(--h2) 12%, transparent); }
+.mm-all a:focus-visible .mm-row { stroke: var(--h2); stroke-width: 2.5; }
+.mm-all.is-test .mm-b:not(.is-open) a { visibility: hidden; }
+@media (max-width: 800px) { .prose .mm-all.sketch svg.mm-wide { display: none; } .prose .mm-all.sketch svg.mm-tall { display: block; } }
+@media (max-width: 640px) { .mm-btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .mm .mm-n { transition: none !important; } }
+@media print { .mm-bar { display: none; } }

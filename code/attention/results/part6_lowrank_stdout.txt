@@ -1,0 +1,9 @@
+GPT-2 small: 1536 numbers of keys and values for each token in each layer; directions from 16,384 tokens of one book, tested on 8,192 of another
+directions that hold 90% / 99% of the squared size, by layer: [17, 25, 3, 3, 7, 88, 90, 132, 145, 203, 204, 224] [212, 219, 88, 131, 204, 401, 434, 476, 498, 537, 513, 546]
+perplexity with everything: 40.03
+  note of   64 numbers: perplexity   100.72   part of the squared size kept 0.8682
+  note of  128 numbers: perplexity    75.92   part of the squared size kept 0.9205
+  note of  256 numbers: perplexity    48.09   part of the squared size kept 0.9663
+  note of  384 numbers: perplexity    44.30   part of the squared size kept 0.9856
+  note of  512 numbers: perplexity    42.19   part of the squared size kept 0.9946
+  note of  768 numbers: perplexity    40.03   part of the squared size kept 1.0000

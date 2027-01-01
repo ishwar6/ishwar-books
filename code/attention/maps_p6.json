@@ -1,0 +1,26 @@
+{
+ "attention-maths-scores-and-softmax": {
+  "centre": "Scores to shares",
+  "say": "Two arrows give a score, softmax turns a row of scores into shares, and only the gaps between the scores decide.",
+  "branches": [
+   {"t": "What is a score?", "c": 2, "n": ["q · k: multiply number by number, add", "= length × length × cosine", "= length of q × shadow of k", "right angle: 0, opposite: below 0"]},
+   {"t": "All words at once", "c": 1, "n": ["scores = Q × turned K ÷ √d", "one row for each query", "n words give n × n scores", "answers = shares × values"]},
+   {"t": "How do scores become shares?", "c": 3, "n": ["e to the score ÷ sum of all powers", "2, 0, 1, 0 give 0.61, 0.08, 0.22, 0.08", "only gaps count: 1 point is 2.72 times", "low temperature: winner takes all"]},
+   {"t": "How spread are they?", "c": 0, "n": ["entropy: minus the sum of a × ln a", "e to the entropy counts words", "four words look like 2.85", "KL: how badly one list fits another"]},
+   {"t": "Slope of softmax", "c": 3, "n": ["softmax = slope of the smooth maximum", "own score: a × (1 − a)", "score of another word: − a × its share", "gains and losses add up to 0"]},
+   {"t": "What does a mask do?", "c": "bad", "n": ["adds −infinity, so the share is 0", "the rest is divided by what is left", "hide a 0.9: the others grow 10 times"]}
+  ]
+ },
+ "attention-maths-scaling-and-gradients": {
+  "centre": "√d and the way back",
+  "say": "Dividing by √d keeps the slope of softmax alive, and then every score learns from value minus average.",
+  "branches": [
+   {"t": "Why divide by √d?", "c": 2, "n": ["a score is a sum of d products", "mean 0, variance 1: the spread is √d", "d = 1,024: scores spread by 32", "÷ √d brings the spread back to 1"]},
+   {"t": "What breaks without it?", "c": "bad", "n": ["one of 64 random keys gets 95%, not 11%", "slope a × (1 − a) goes to 0", "gap 1: slope 0.197, gap 4: slope 0.018", "queries and keys hardly learn"]},
+   {"t": "Rule for a product", "c": 0, "n": ["signal: slope of the loss", "C = A × B", "signal of A = signal of C × turned B", "signal of B = turned A × signal of C"]},
+   {"t": "Rule for softmax", "c": 3, "n": ["share × (value − average)", "value = how much this word raises the loss", "below average: the score goes up", "share 0: no signal"]},
+   {"t": "The whole way back", "c": 1, "n": ["output, shares, scores, then Q, K, V", "weights: turned X × signal of Q, K, V", "input: the sum of all signals", "two words by hand: loss 4.660 to 4.473"]},
+   {"t": "Masks, heads, sharing", "c": 4, "n": ["hidden word: its score gets no signal", "each head runs the steps alone", "shared keys get the sum of all signals", "a closed gate stops the signal too"]}
+  ]
+ }
+}

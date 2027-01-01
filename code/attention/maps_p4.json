@@ -1,0 +1,86 @@
+{
+ "attention-4-linear-hybrid": {
+  "centre": "Linear memory",
+  "say": "Without softmax the brackets can move, and one matrix that never grows sums up the whole past.",
+  "branches": [
+   { "t": "What grows, and why?", "c": "bad", "n": ["normal attention keeps a list", "one key and one value for every token", "softmax stands between QK and V, so each query needs all pairs"] },
+   { "t": "What replaces softmax?", "c": 2, "n": ["phi(x) = elu(x) + 1, always positive", "score = phi(q) · phi(k)", "divide by the sum of all scores", "a new rule: the model must be trained with it"] },
+   { "t": "Why may the brackets move?", "c": 1, "n": ["(QK)V = Q(KV), as with normal numbers", "phi(q) is the same in every term, so it leaves the sum"] },
+   { "t": "How is a token written and read?", "c": 3, "n": ["S = S + phi(k) times v, all pairs of numbers", "z = z + phi(k), for the division", "read: phi(q) · S ÷ (phi(q) · z)", "a fixed state: fast weights, an RNN"] },
+   { "t": "What does it save?", "c": 3, "n": ["work N · D · M, not N² · D", "1,000 tokens, sizes 16: 512,000 against 32 million", "36 layers of Qwen3-Next: 36 MiB, not 18 GiB"] },
+   { "t": "Two other ways around the grid", "c": 4, "n": ["Linformer: mix n keys into k rows; fixed length, sees the future", "Performer: estimate softmax with random directions", "error 0.49 with 16, 0.05 with 4,096"] }
+  ]
+ },
+ "attention-the-delta-rule": {
+  "centre": "Delta rule and forget gate",
+  "say": "A small memory mixes facts up, so write only the correction and let old facts fade.",
+  "branches": [
+   { "t": "Why do facts blur?", "c": "bad", "n": ["all facts are added into one matrix", "a read brings a part of every fact whose key overlaps", "A = 10, B = 5, overlap 0.6: A reads 13"] },
+   { "t": "How many facts fit?", "c": 1, "n": ["d numbers give only d directions at right angles", "random keys: relative error about √((n − 1) ÷ d)", "16 facts, 64 numbers: 0.48; 64 facts: 0.99"] },
+   { "t": "Why can adding not replace?", "c": "bad", "n": ["write x = 1, then x = 5: it reads 6", "the old value never leaves"] },
+   { "t": "Repair 1: the delta rule", "c": 3, "n": ["first read what the memory says for the key", "gap = new value − old answer", "write only a part b of the gap", "old 1, new 5: b = 1 gives 5, b = 0.5 gives 3", "the key must have length 1", "overlap still hurts: A moves from 10 to 9.4"] },
+   { "t": "Repair 2: the forget gate", "c": 2, "n": ["multiply the whole memory by a number from 0 to 1", "gate 0.9 for 10 tokens: 0.9 to the power 10 = 0.35 left", "the token sets the gate: a new topic clears"] },
+   { "t": "Why is it learning while reading?", "c": 4, "n": ["loss = ½ · (S k − v)²", "one step downhill is the delta rule", "only the memory learns, trained weights stay"] }
+  ]
+ },
+ "attention-gated-deltanet-and-kda": {
+  "centre": "Gated DeltaNet and KDA",
+  "say": "Forget a little, then correct one key; a triangle of equations trains it on a whole text at once.",
+  "branches": [
+   { "t": "One step, four moves", "c": 3, "n": ["forget: memory times gate a", "compare: new value − what it says now", "correct: add b times the gap", "read with the query"] },
+   { "t": "The step by hand", "c": 0, "n": ["memory 4, new value 10, both gates 0.5", "forget: 4 → 2", "gap 8, write half: 2 + 4 = 6"] },
+   { "t": "Where do a and b come from?", "c": 2, "n": ["both are computed from the token", "b: a sigmoid, the write strength", "a: e to a negative number, the forget gate"] },
+   { "t": "How to train without a loop?", "c": 1, "n": ["memory = sum of corrected values times keys", "each one needs only the earlier ones: a triangle", "keys A, B, A, overlap 0.6: 10, 5, 7 become 10, −1, −2.4", "one solve: 4 to 6 times faster than the loop"] },
+   { "t": "What does KDA change?", "c": 4, "n": ["Gated DeltaNet: one gate per head", "KDA: one gate per key channel", "10 and 10 fade to 9 and 1, not to 5 and 5", "long-lived facts beside a scratch pad"] },
+   { "t": "Who uses them?", "c": 0, "n": ["Gated DeltaNet: 36 of 48 layers in Qwen3-Next", "KDA: Kimi Linear, and 69 of 93 layers in Kimi K3"] }
+  ]
+ },
+ "attention-hybrid-models": {
+  "centre": "Hybrid models",
+  "say": "Most layers keep a memory of fixed size, and a few keep a list for exact recall.",
+  "branches": [
+   { "t": "Why mix two kinds of layers?", "c": 0, "n": ["a small matrix loses exact details", "a list keeps every token apart, but grows", "so: a few lists, many fixed memories"] },
+   { "t": "What is the usual ratio?", "c": 2, "n": ["3 to 1: Qwen3-Next 36 + 12, Kimi Linear 20 + 7", "7 to 1: Jamba, MiniMax-01"] },
+   { "t": "The bill for Qwen3-Next", "c": 3, "n": ["one list: 2,048 bytes per token", "one memory: 1 MiB at any length (16-bit)", "equal at 512 tokens", "262,144 tokens: 6 GiB + 36 MiB, not 24 GiB"] },
+   { "t": "When is it faster?", "c": 3, "n": ["measured: memory step 0.18 ms at any length", "attention: 0.097 ms at 4,096 tokens, 5.8 ms at 262,144", "48 layers, cores only: 3.7 times faster"] },
+   { "t": "What if all lists go?", "c": "bad", "n": ["judge film reviews: pure Mamba 48.8, attention 84.1, hybrid 90.9", "Mamba alone broke the answer format", "pure linear attention fell short in retrieval"] },
+   { "t": "Why did MiniMax go back?", "c": "bad", "n": ["weak multi-hop reasoning at a large scale", "the usual tests did not show it early", "sensitive to number precision", "M2: full attention; M3: sparse"] }
+  ]
+ },
+ "attention-state-space-models": {
+  "centre": "From S4 to Mamba",
+  "say": "Fade the state, then add the input: every model here only changes who sets the fade and the write.",
+  "branches": [
+   { "t": "From time to tokens", "c": 1, "n": ["rule in time: x' = A x + B u", "per token: fade the state, add the input", "A = −0.5, B = 1, step 1: fade 0.607, input 0.787"] },
+   { "t": "S4: what does a fixed step give?", "c": 0, "n": ["the same fade for every token", "so the layer is one convolution, fast with an FFT", "but no token can change the fade"] },
+   { "t": "Mamba: who chooses the step?", "c": 2, "n": ["each token does", "h = (1 − g) h + g x", "large step: take the token; small step: keep the state", "the convolution is gone: a parallel scan"] },
+   { "t": "Mamba-2 = attention with a fade", "c": 3, "n": ["S = a · S + v times k, read with q", "linear attention with a forget gate", "4, then 10, a = 0.5: 12", "RetNet: a fixed fade per head"] },
+   { "t": "What does Mamba-3 add?", "c": 4, "n": ["a better step, with both ends", "a state that turns: it can track parity", "several key-value pairs per token"] },
+   { "t": "Memories that correct", "c": 3, "n": ["RWKV-7: one key to remove, another to write", "TTT: each token is one step of training; the memory can be a small network", "Titans: adds momentum and a forget rate"] }
+  ]
+ },
+ "attention-three-small-models": {
+  "centre": "Three small models",
+  "say": "A gate lets a head be quiet; linear attention predicts worse and forgets when facts pile up.",
+  "branches": [
+   { "t": "Why do heads need a sink?", "c": "bad", "n": ["shares of softmax must add up to 1", "a head with nothing to say parks them on the first token"] },
+   { "t": "What does the gate do?", "c": 2, "n": ["output times a sigmoid, number by number", "(4, −2) with 0.95 and 0.05: (3.8, −0.1)", "paper: first token gets 4.8%, not 46.7%"] },
+   { "t": "What is the test?", "c": 0, "n": ["same width, data and steps", "one difference: the layer that mixes tokens", "softmax, gated, linear"] },
+   { "t": "Who predicts text best?", "c": 1, "n": ["bits per byte, lower is better", "softmax 1.994, gated 1.989: no real gap", "linear 2.267: 14% more bits", "later: hybrid 1.972, but it failed at recall"] },
+   { "t": "Who remembers facts?", "c": 3, "n": ["softmax: over 99.9% at 256 facts", "linear: 99.8% at 32, 78.1% at 256", "it fits the limit of a fixed memory"] },
+   { "t": "What can one run not tell?", "c": "bad", "n": ["gated first got 7.9% at 256 facts", "a new random start gave 99.99%", "no sink on average here, so nothing to remove"] }
+  ]
+ },
+ "attention-what-models-use-now": {
+  "centre": "What models use now",
+  "say": "From a list in every layer to a few lists beside fixed memories, with some labs going back.",
+  "branches": [
+   { "t": "How to count the bytes?", "c": 1, "n": ["list layer: key/value heads × (key + value size) × 2", "MLA layer: (512 + 64) × 2 = 1,152", "only layers that keep every token count", "Qwen3-Next: 12 × 2,048 = 24,576"] },
+   { "t": "Who still keeps every token?", "c": 2, "n": ["every layer has full attention", "192,512 to 376,832 bytes per token", "Llama 3.3, Mistral Medium 3.5, Granite 4.2"] },
+   { "t": "Windows and notes", "c": 4, "n": ["windows: only a few global layers see all", "Gemma, gpt-oss: 36,864 to 81,920 bytes", "MLA: one small note per token and layer"] },
+   { "t": "What is new?", "c": 4, "n": ["sparse: reads fewer tokens, but the cache stays", "one cache for many layers: DeepSeek-V4.1-Flash, 890 bytes", "softmax over earlier layers: Attention Residuals"] },
+   { "t": "How do hybrids mix?", "c": 3, "n": ["Qwen and Kimi: 3 memory layers to 1 attention layer", "memory layers read in order: often no position method", "MiniMax and IBM went back"] },
+   { "t": "Which one to choose?", "c": 0, "n": ["short texts: GQA or MLA", "long text, little memory: windows", "a million tokens, many users: mix in linear layers", "exact details: keep full layers"] }
+  ]
+ }
+}

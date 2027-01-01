@@ -1,0 +1,110 @@
+{
+ "attention-1-self-attention": [
+  {
+   "q": "Why does a word need three vectors and not one?",
+   "a": "It plays three parts: the query asks, the key is compared with questions, and the value is what it hands over. Separate vectors let the three differ."
+  },
+  {
+   "q": "x = [1, 2] meets a grid with the rows [2, 0] and [0, 1]. What comes out?",
+   "a": "[2, 2]. Take the first row once and the second row twice, then add: [2, 0] + [0, 2]."
+  },
+  {
+   "q": "After the division the scores are 2, 0, 1, 0. What share does the first word get?",
+   "a": "0.61. The powers of e are 7.39, 1, 2.72 and 1, together 12.11, and 7.39 ÷ 12.11 = 0.61."
+  },
+  {
+   "q": "A head gives “cat” a share of 0.61. Does the model expect “cat” as the next word?",
+   "a": "The share does not tell you. It says how much of the value of “cat” flows into the word that asks. Next-word probabilities come only at the end of the model."
+  }
+ ],
+ "attention-all-words-at-once": [
+  {
+   "q": "Why must a hidden word get minus infinity and not a score of 0?",
+   "a": "Softmax uses e to the score. A score of 0 still gives 1, so the word gets a share. Minus infinity gives exactly 0."
+  },
+  {
+   "q": "Why does one pass over 11 tokens give 10 lessons?",
+   "a": "With the causal mask each place sees only itself and the words before it. So each of the first 10 places can guess its next token without seeing it."
+  },
+  {
+   "q": "There is no mask and no position. You shuffle the words. What happens to the answers?",
+   "a": "Each word gets the same answer as before, at its new place. The same terms are only added in another order."
+  },
+  {
+   "q": "How many pairs does a causal mask allow for 6 words?",
+   "a": "21 of 36: the first word sees 1 word, the second 2, and so on, so 1 + 2 + 3 + 4 + 5 + 6."
+  }
+ ],
+ "attention-many-heads": [
+  {
+   "q": "Why do 8 heads need no more weights than one wide head?",
+   "a": "Each head works with vectors that are 8 times shorter. The number of heads cancels, and the layer keeps 4 × (length of a word's vector)² weights."
+  },
+  {
+   "q": "Why does a score of two random vectors grow with √d?",
+   "a": "It adds d independent products, each with mean 0 and variance 1. The variances add up to d, so the spread is √d."
+  },
+  {
+   "q": "What goes wrong when softmax gives one word 0.999?",
+   "a": "The slope is 0.999 × 0.001, about 0.001. A change of the scores hardly moves the shares, so queries and keys get almost no training signal."
+  },
+  {
+   "q": "What does QK normalisation add to the division by √d?",
+   "a": "The division only fits numbers with a spread of 1. Weights grow during training, so each query and key is brought to one length first."
+  }
+ ],
+ "attention-what-real-heads-learn": [
+  {
+   "q": "Why do many heads rest on the first token?",
+   "a": "Shares must add up to 1, also when a head finds nothing useful. Every word can see the first token, so the spare attention goes there."
+  },
+  {
+   "q": "The text is “A B C A B”. Where does an induction head at the second B look?",
+   "a": "At C. It finds the earlier B and looks at the token that came after it."
+  },
+  {
+   "q": "You remove the best induction head and little changes. Is the head useless?",
+   "a": "No. Other heads have the same skill. In Qwen2.5-0.5B the loss went from 0.37 to 0.44 without one head, and to 5.82 without eight."
+  },
+  {
+   "q": "Why is a map of attention no proof of a reason?",
+   "a": "Different shares can add up to the same answer. Change a word or switch off a head, and measure."
+  }
+ ],
+ "attention-the-cost-and-flashattention": [
+  {
+   "q": "A text becomes twice as long. What happens to the scores and to the KV cache?",
+   "a": "The scores become 4 times as many, because every word meets every word. The KV cache only doubles, because each word leaves one key and one value per head."
+  },
+  {
+   "q": "How can softmax work in blocks when it divides by the whole row?",
+   "a": "Keep the largest score, the sum of powers and the undivided mix for each row. Rescale them when a larger score comes, and divide once at the end."
+  },
+  {
+   "q": "FlashAttention does slightly more arithmetic. Why is it faster?",
+   "a": "The time goes into carrying the table between slow and fast memory. Blocks stay in the fast memory, so far fewer numbers travel."
+  },
+  {
+   "q": "1 layer, 2 heads of 4 numbers, 2 bytes per number. How much cache does one token need?",
+   "a": "2 × 1 × 2 × 4 × 2 = 32 bytes. The first 2 counts the key and the value."
+  }
+ ],
+ "attention-where-it-came-from": [
+  {
+   "q": "Why were old translation models bad at long sentences?",
+   "a": "They squeezed every sentence into one list of fixed size. A long sentence did not fit, and the writer never saw the words again."
+  },
+  {
+   "q": "What is the only difference between self-attention and cross-attention?",
+   "a": "Where the vectors come from. In cross-attention the queries come from one text, and the keys and values from another."
+  },
+  {
+   "q": "14 German tokens ask 12 English tokens. What size is the table, and is a causal mask needed?",
+   "a": "14 rows by 12 columns. No causal mask, because the English text is already complete."
+  },
+  {
+   "q": "Why did the dot product win over the small network for the scores?",
+   "a": "One matrix multiplication computes all scores at once, and that is much faster. The learned query and key grids do the work of a matrix in between."
+  }
+ ]
+}

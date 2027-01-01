@@ -1,0 +1,74 @@
+{
+ "attention-1-self-attention": {
+  "centre": "One look back",
+  "say": "Four small sums, score, shrink, share and mix, turn “which word do I need?” into one new vector.",
+  "branches": [
+   {"t": "What problem does it solve?", "c": 0, "n": ["old models: one list for a whole sentence", "long sentences became blurry", "now “cat” can send information into “it”"]},
+   {"t": "Which three vectors?", "c": 1, "n": ["query: what am I looking for?", "key: what am I?", "value: what do I hand over?", "x times three grids, same for all words"]},
+   {"t": "Score and shrink: how?", "c": 2, "n": ["q · k: multiply number by number, add up", "cat 4, mat 2, the others 0", "÷ √d: 4 ÷ √4 = 2"]},
+   {"t": "How do scores become shares?", "c": 1, "n": ["softmax: e to the score ÷ the sum of all", "always positive, add up to 1", "cat 7.39 ÷ 12.11: 0.61"]},
+   {"t": "What does the word get?", "c": 3, "n": ["all values, each times its share", "“it” receives 6.1 living, 2.2 flat", "new vector = old vector + answer"]},
+   {"t": "How to read a share?", "c": 4, "n": ["how much a word takes from another", "not the chance of a next word", "one Qwen2.5-0.5B head: cat gets 83%"]}
+  ]
+ },
+ "attention-all-words-at-once": {
+  "centre": "All words at once",
+  "say": "One equation answers every word together, a mask decides who sees whom, and most models add the word order to the numbers.",
+  "branches": [
+   {"t": "How do all words ask together?", "c": 2, "n": ["stack all queries as rows of Q, same for K, V", "softmax(Q · K turned ÷ √d + mask) · V", "n words: n × n scores"]},
+   {"t": "Why hide the future?", "c": 0, "n": ["each place must guess the next word", "if it sees the answer, it learns nothing"]},
+   {"t": "How is a word hidden?", "c": 1, "n": ["add minus infinity before softmax", "its share is then exactly 0", "a score of 0 still counts as 1"]},
+   {"t": "Which masks are there?", "c": 4, "n": ["none: BERT, 36 of 36 pairs", "causal: GPT, Llama, Qwen, 21 of 36", "packed, padding: hide other texts and filler", "prefix: question in full, then causal"]},
+   {"t": "Why is training fast?", "c": 3, "n": ["each row sees only its own past", "one pass over n words: n − 1 lessons", "11 tokens: 10 guesses at once"]},
+   {"t": "What can it not see?", "c": "bad", "n": ["the order: shuffled words, shuffled answers", "deep causal models get a hint from the mask", "so most models put position into the numbers"]}
+  ]
+ },
+ "attention-many-heads": {
+  "centre": "Many heads",
+  "say": "Several narrow heads ask several questions for the price of one wide head, and ÷ √d keeps softmax from picking a single winner.",
+  "branches": [
+   {"t": "Why several heads?", "c": 2, "n": ["one softmax = one average, a blur", "each head has its own three grids", "each can look for something else"]},
+   {"t": "What does Wo do?", "c": 3, "n": ["takes all answers side by side and mixes", "each head adds its own piece to the word", "lets a head write to every number"]},
+   {"t": "What do 8 heads cost?", "c": 0, "n": ["head size = 512 ÷ 8 = 64", "weights stay 4 × 512² = 1,048,576", "only the tables of shares multiply"]},
+   {"t": "Why divide by √d?", "c": 1, "n": ["a score adds up d random products", "variance d, so spread √d", "d = 1,024: a random key took 95%", "after ÷ √d it takes only 11%"]},
+   {"t": "Why is one winner bad?", "c": "bad", "n": ["slope = share × (1 − share)", "0.5 → 0.25, but 0.999 → 0.001", "queries and keys hardly learn"]},
+   {"t": "What if the weights grow?", "c": 4, "n": ["QK norm: bring q and k to one length", "score ≤ √d while the factors are 1", "Qwen3, Gemma 3, OLMo 2 use it"]}
+  ]
+ },
+ "attention-what-real-heads-learn": {
+  "centre": "What heads do",
+  "say": "Trained heads have habits such as resting, looking back and copying, and only switching a head off shows what it is for.",
+  "branches": [
+   {"t": "Which habits appear?", "c": 2, "n": ["68% of heads rest on the first word", "shares must add up to 1, so park them", "one head looks one word back: 84%", "in one head “it” gives “cat” 83%"]},
+   {"t": "How does a head copy?", "c": 3, "n": ["find the earlier copy of this word", "look at the word that followed it", "best head: 0.98 on the right place", "14 of 336 heads look there"]},
+   {"t": "How to test a head?", "c": 1, "n": ["switch it off, measure the loss", "4 copy heads off: 0.37 → 0.76", "8 off: 5.82, 16 off: 9.66", "38 of 48 pruned in a translator: −0.15 BLEU"]},
+   {"t": "Who fetches facts?", "c": 4, "n": ["retrieval heads, fewer than 5%", "20 best masked: 63.6% found, 20 random: 94.7%"]},
+   {"t": "Is a map an explanation?", "c": "bad", "n": ["a clue, not a proof", "two maps can give the same answer", "change a word or a head, then measure"]},
+   {"t": "How to cancel noise?", "c": 0, "n": ["make two maps, subtract part of one", "shared noise becomes small"]}
+  ]
+ },
+ "attention-the-cost-and-flashattention": {
+  "centre": "The bill",
+  "say": "The work grows with n², and FlashAttention leaves that as it is: it never stores the big table, and that saves slow trips to memory.",
+  "branches": [
+   {"t": "How does the work grow?", "c": "bad", "n": ["scores: n² × d multiplications", "1,000 words, d = 512: 512 million", "twice the text: 4 times the scores"]},
+   {"t": "What must be stored?", "c": 1, "n": ["KV cache: key and value of every word", "2 × layers × heads × head size × bytes", "Llama 2 7B: 512 KiB per token", "4,096 tokens: 2 GiB"]},
+   {"t": "Why is the table slow?", "c": 0, "n": ["GPU: large memory slow, small one fast", "1.5 against 19 TB per second", "the table travels there and back"]},
+   {"t": "Softmax in blocks: how?", "c": 2, "n": ["keep largest score, sum and mix", "new largest score: rescale the old sums", "divide once, at the end"]},
+   {"t": "What does it save?", "c": 3, "n": ["memory traffic, not multiplications", "8,192 tokens: 21 MiB, not 4,241", "exact answer, up to rounding"]},
+   {"t": "And in training?", "c": 4, "n": ["backwards it needs the shares again", "computes them twice, stores no table"]}
+  ]
+ },
+ "attention-where-it-came-from": {
+  "centre": "From 2014 to now",
+  "say": "Attention began as a helper that looks back at the source text, and the transformer kept it and removed the word-by-word reader.",
+  "branches": [
+   {"t": "What was the bottleneck?", "c": "bad", "n": ["a whole sentence in one fixed list", "long sentences did not fit"]},
+   {"t": "2014: what was new?", "c": 1, "n": ["keep one vector for each source word", "a small network gives the scores", "then share and mix, as today"]},
+   {"t": "2015: what got simpler?", "c": 0, "n": ["dot: only multiply and add", "general: one matrix in between", "local: look only near a guessed place"]},
+   {"t": "2017: what went away?", "c": 3, "n": ["the word-by-word reader", "attention carries all information between words", "self-attention: a text looks at itself"]},
+   {"t": "Cross-attention: who asks?", "c": 2, "n": ["queries from the text being written", "keys and values from the other text", "m ask, n answer: table m × n", "no causal mask: that text is finished"]},
+   {"t": "Where do we see it?", "c": 4, "n": ["“sie” looks at “it”: 63%", "“müde” looks at “tired”: 70%", "Whisper, Stable Diffusion, Llama 3 images"]}
+  ]
+ }
+}

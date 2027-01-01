@@ -1,4 +1,4 @@
-"""Figures for Part 3, drawn from results/part3.json and results/part3_qwen.json."""
+"""Figures for source 3, drawn from results/part3.json, part3_qwen.json, part3_sinks.json and part3_family.json."""
 import json, math, os
 from figlib import svg, text, box, arrow, bar_path, lines_chart
 
@@ -76,6 +76,58 @@ if Q:
     for x, cls, lab in ((30, 's1', f'both ({len(both)})'), (140, 's2', f'only the model ({len(top - sel)})'), (310, 's3', f'only the indexer ({len(sel - top)})')):
         b += [f'<rect class="{cls}" x="{x}" y="376" width="12" height="12" rx="2"/>', text(x + 18, 386, lab, 't-tick')]
     F['p3_pick'] = svg(Wd, 398, 'For one real query, the 64 tokens the model attends to most and the 64 tokens the trained indexer selected, over the whole text and enlarged for the last 148 positions.', b)
+
+# ---- the first token: its huge number, and what happens after it has left the window ----
+S = json.load(open('results/part3_sinks.json'))
+m = S['massive']
+xs = list(range(1, len(m) + 1))
+F['p3_massive'] = lines_chart(760, 300, 'The largest number in the vector of the first token and of a typical other token, at the input of each layer of Qwen2.5-0.5B.',
+                              xs, [('first token', [r['first_max'] for r in m], 'l4', 's4'), ('a typical other token', [r['rest_max_median'] for r in m], 'l1', 's1')],
+                              'input of layer', 'largest number in the vector', 0, 2000, [0, 500, 1000, 1500, 2000], xticks=[1, 4, 8, 12, 16, 20, 24],
+                              fmt=lambda v: f'{v:,.0f}', right=190)
+
+
+def after_exit():
+    rows = [('before', 'before'), ('0-64', 'steps 0 to 63'), ('64-256', 'steps 64 to 255'), ('256-1024', 'steps 256 to 1,023'), ('1024-3072', 'steps 1,024 and later')]
+    W, L, T0, band, x1 = 780, 330, 44, 24, 690
+    lo, hi = math.log10(10), math.log10(20000)
+    X = lambda v: L + (math.log10(v) - lo) / (hi - lo) * (x1 - L)
+    b, y = [], T0
+    for n in ('64', '256', '1024'):
+        b.append(text(20, y + 15, f'window of {int(n):,}', 't-title'))
+        for key, lab in rows:
+            v, f = EX[n][key]
+            b.append(f'<g class="mark"><title>window {int(n):,}, {lab}: perplexity {v:,.1f}, full attention {f:,.1f}</title><path class="{"s1" if key == "before" else "s4"} bar-mark" d="{bar_path(L, y, X(v) - L, 16, horizontal=True)}"/></g>')
+            b.append(f'<line class="axis" x1="{X(f):.1f}" y1="{y - 2}" x2="{X(f):.1f}" y2="{y + 18}"/>')
+            b += [text(L - 10, y + 13, lab, 't-tick', 'end'), text(X(v) + 8, y + 13, f'{v:,.0f}', 't-val')]
+            y += band
+        y += 18
+    for v in (10, 100, 1000, 10000):
+        b += [f'<line class="grid" x1="{X(v):.1f}" y1="{T0 - 8}" x2="{X(v):.1f}" y2="{y - 12}"/>', text(X(v), y + 6, f'{v:,}', 't-tick', 'middle')]
+    b += [text(20, 22, 'steps since the first token left the window', 't-note'), text(L, y + 28, 'perplexity, each grid line is 10 times more (the small upright mark: full attention on the same words)', 't-tick', 'middle')]
+    return svg(W, y + 40, 'Perplexity of Qwen2.5-0.5B with windows of 64, 256 and 1,024 tokens, before and after the first token has left the window, against full attention on the same words.', b)
+
+
+EX = {n: {'before': S['after_exit'][n]['before'], **{k: r[:2] for k, r in zip(('0-64', '64-256', '256-1024', '1024-3072'), S['after_exit'][n]['rows'])}} for n in ('64', '256', '1024')}
+F['p3_exit'] = after_exit()
+
+# ---- the family: how much of the real attention does each rule catch with 256 places? ----
+if Q:
+    C = json.load(open('results/part3_family.json'))['caught']['share']
+    rows = [('last 128 + every 16th', C['last 128 + every 16th'], 's1'), ('last 256', C['last 256'], 's1'), ('own block + 3 by mean key', C['own block + 3 by mean key'], 's3'),
+            ('first 4 + last 124 + 128 random', C['first 4 + last 124 + 128 random'], 's1'), ('first 4 + last 252', C['first 4 + last 252'], 's1'),
+            ('own block + 3 best blocks *', C['own block + 3 best blocks'], 's2'), ('trained indexer', Q['coverage']['256']['indexer'], 's3'), ('the best 256 for all heads *', C['best 256 for all heads'], 's2')]
+    L, x1, band, T0 = 270, 690, 32, 12
+    b = []
+    for i, (name, v, cls) in enumerate(rows):
+        y = T0 + i * band
+        b.append(f'<g class="mark"><title>{name}: {v * 100:.1f}%</title><path class="{cls} bar-mark" d="{bar_path(L, y, v * (x1 - L), 20, horizontal=True)}"/></g>')
+        b += [text(L - 10, y + 15, name, 't-tick', 'end'), text(L + v * (x1 - L) + 8, y + 15, f'{v * 100:.0f}%', 't-val')]
+    y = T0 + len(rows) * band
+    b.append(f'<line class="axis" x1="{L}" y1="{T0 - 4}" x2="{L}" y2="{y}"/>')
+    for x, cls, lab in ((20, 's1', 'a fixed rule'), (150, 's3', 'the model chooses'), (320, 's2', '* chosen with the answer in hand: a limit, not a method')):
+        b += [f'<rect class="{cls}" x="{x}" y="{y + 12}" width="12" height="12" rx="2"/>', text(x + 18, y + 22, lab, 't-tick')]
+    F['p3_caught'] = svg(780, y + 34, 'Share of the real attention of Qwen2.5-0.5B that lands on at most 256 tokens, for eight ways to choose them.', b)
 
 json.dump(F, open('results/figs_part3.json', 'w'))
 print(len(F), 'figures:', list(F))

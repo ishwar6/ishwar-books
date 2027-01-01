@@ -1,0 +1,12 @@
+a. sink metric of Gu et al., threshold 0.3: 66.2% of the heads (threshold for each piece, then the mean)
+b. cosine between the keys of two texts, mean of layers 5 to 22: first token 0.996, token 33 0.751; layer 1: 1.000 and 1.000
+e. full   of the attention of the next 128 queries, token 1 gets 41.0%; the strongest token after token 256 gets 1.2%, a typical one 0.4%
+e. window of the attention of the next 128 queries, token 1 gets 41.0%; the strongest token after token 256 gets 3.3%, a typical one 0.8%
+c.   64 visible tokens, of them 0, 1, 2 or 4 first ones: perplexity 132.70, 22.39, 22.40, 22.45
+c.  256 visible tokens, of them 0, 1, 2 or 4 first ones: perplexity 67.90, 18.86, 18.86, 18.83
+c. 1024 visible tokens, of them 0, 1, 2 or 4 first ones: perplexity 508.88, 17.81, 17.81, 17.80
+d. window 64    tokens 3,072 to 4,095: perplexity 147.0 (first half 176.3, second half 122.5)
+d. window 256   tokens 3,072 to 4,095: perplexity 73.2 (first half 83.7, second half 63.9)
+d. window 1024  tokens 3,072 to 4,095: perplexity 52.2 (first half 59.1, second half 46.1)
+d. window None  tokens 3,072 to 4,095: perplexity 18.0 (first half 20.4, second half 16.0)
+done in 42 s

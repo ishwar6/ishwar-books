@@ -1,0 +1,26 @@
+{
+ "attention-position-before-rope": [
+  { "q": "One layer, no positions: why does the full stop get the same answer after “dog bites man” and after “man bites dog”?", "a": "Its answer is a sum of values times shares. Shuffle the earlier words, and only the order of the terms changes, not the sum." },
+  { "q": "Why does a wave position need a sine and a cosine, and not only one of them?", "a": "Together they are a point on a circle. Then a step of 3 places is the same turn everywhere in the text, one fixed small matrix." },
+  { "q": "ALiBi has the slope ½. The best match scores 2 and stands 3 steps back, the word itself scores 1. Who wins?", "a": "The far word gets 2 − 1.5 = 0.5, and the word itself keeps 1. So the word itself wins." },
+  { "q": "How can a model with no position information still know roughly where a word stands?", "a": "The mask lets word t see only t words. With equal shares, and the value 1 only on the start token, the answer is 1 ÷ t: a clock." }
+ ],
+ "attention-rope": [
+  { "q": "Key and query both move 6 places further. Why does the RoPE score not change?", "a": "Both arrows turn by the same angle. Their lengths and the angle between them stay, and a dot product depends on nothing else." },
+  { "q": "Why does RoPE give each pair of numbers its own speed?", "a": "One pair repeats: with 30° for each place, place 12 looks like place 0. Fast pairs separate near words, slow pairs separate far ones." },
+  { "q": "Why are queries and keys turned, but not the values?", "a": "In the score two turns meet, and the absolute place cancels. A value meets no second turn, so its absolute place would stay in the answer." },
+  { "q": "Turn the pair (2, 1) by 90°. What comes out, and what stays the same?", "a": "It becomes (−1, 2). Its length stays √5, only its direction changes." }
+ ],
+ "attention-longer-than-trained": [
+  { "q": "In a text longer than in training, which pairs of RoPE cause the trouble, and why?", "a": "The slow ones. They made less than one turn in training, so greater distances bring angles the model never saw. Fast pairs went all around the circle." },
+  { "q": "What does position interpolation pay for keeping all places in the known range?", "a": "It also slows the fast pairs. With a stretch of 4, a step to the next word turns by 14° and not by 57°, so near words blur." },
+  { "q": "A pair made 4 turns in training. What does the rule of the YaRN paper, with the limits 1 and 32, do with its speed?", "a": "It mixes. 4 lies between the limits, so the share of the old speed is 3 ÷ 31, about 0.1. The rest takes the slowed speed." },
+  { "q": "A model reads 128,000 tokens without errors in its positions. Why can it still miss a fact in the text?", "a": "Reading far and using what was read are two questions. In tests, models found a fact in the middle less often than one at the beginning or the end." }
+ ],
+ "attention-maths-position": [
+  { "q": "Which two facts about turns prove that RoPE keeps only the distance?", "a": "Turning back is the transpose, and two turns add their angles. So a turn back by i and forward by j is one turn by j − i." },
+  { "q": "Take q = (2, 1) and k = (1, 3), with an angle of 60° between their turns (the query is ahead). What is the score?", "a": "5 × cos 60° + 5 × sin 60° = 2.5 + 4.33 = 6.83. The places themselves are not needed." },
+  { "q": "Why does a minus on the score, as in ALiBi, become a factor on the share?", "a": "Softmax puts the score into a power of e, and e to the (s − p) is e to the s times e to the −p. Then the row is divided by its new sum." },
+  { "q": "Why does RoPE block the shortcut of MLA?", "a": "The turn of each key stands between the query and the matrix that opens the notes. So the query would need a new change for every stored word." }
+ ]
+}

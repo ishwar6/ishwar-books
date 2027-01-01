@@ -1,0 +1,24 @@
+1. the table of sines, d = 4
+   0 ['0.0000', '1.0000', '0.0000', '1.0000']
+   1 ['0.8415', '0.5403', '0.0100', '1.0000']
+   2 ['0.9093', '-0.4161', '0.0200', '0.9998']
+   3 ['0.1411', '-0.9900', '0.0300', '0.9996']
+   4 ['-0.7568', '-0.6536', '0.0400', '0.9992']
+   5 ['-0.9589', '0.2837', '0.0500', '0.9988']
+2. a shift is a rotation: p(t+k) = M(k) p(t), the same M for every t
+   d = 512, k = 7, 4993 places: largest difference 9.0e-13
+   p(t).p(t+5): 189.5966676810297 189.59666768102963  length^2: 256.0
+3. learned position vectors
+   gpt2: table (1024, 768) = 786,432 numbers; mean cosine by distance {1: 0.997, 2: 0.997, 5: 0.995, 10: 0.987, 50: 0.818, 100: 0.471, 300: -0.483}
+   bert-base-uncased: table (512, 768) = 393,216 numbers; mean cosine by distance {1: 0.643, 2: 0.518, 5: 0.453, 10: 0.16, 50: -0.015, 100: -0.041, 300: -0.111}
+   1,025 tokens into GPT-2: IndexError: index out of range in self
+4. take the position vectors away from GPT-2
+   perplexity on 16 x 512 tokens of WikiText-103: {'normal': 41.5, 'one mean vector for every place': 1755.2, 'vectors in a random order': 1991.8, 'places moved by 1': 257.3, 'places moved by 1, but the first token keeps place 0': 41.5, 'places moved by 100': 1197.3, 'places moved by 100, but the first token keeps place 0': 51.9, 'places moved by 400': 12991.9, 'places moved by 400, but the first token keeps place 0': 73.4}
+5. ALiBi, by hand
+   slopes of 8 heads: [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125, 0.00390625]
+   slope 0.5000: scores [0.5, 0.0, 0.5, 1.0] shares [0.24, 0.14, 0.24, 0.39]
+   slope 0.0039: scores [1.988, 0.992, 0.996, 1.0] shares [0.47, 0.17, 0.18, 0.18]
+   no penalty: shares [0.48, 0.17, 0.17, 0.17]
+   factor exp(-m*gap) at gap 10, 100, 1000: {10: ['6.7e-03', '8.2e-02', '2.9e-01', '5.4e-01', '7.3e-01', '8.6e-01', '9.2e-01', '9.6e-01'], 100: ['1.9e-22', '1.4e-11', '3.7e-06', '1.9e-03', '4.4e-02', '2.1e-01', '4.6e-01', '6.8e-01'], 1000: ['7.1e-218', '2.7e-109', '5.2e-55', '7.2e-28', '2.7e-14', '1.6e-07', '4.0e-04', '2.0e-02']}
+6. the buckets of T5 (one direction, as in its decoder): 32 buckets, 128 places
+   same as the library: True  spans: {0: [0, 0], 1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], 5: [5, 5], 6: [6, 6], 7: [7, 7], 8: [8, 8], 9: [9, 9], 10: [10, 10], 11: [11, 11], 12: [12, 12], 13: [13, 13], 14: [14, 14], 15: [15, 15], 16: [16, 18], 17: [19, 20], 18: [21, 23], 19: [24, 26], 20: [27, 30], 21: [31, 34], 22: [35, 39], 23: [40, 45], 24: [46, 51], 25: [52, 58], 26: [59, 66], 27: [67, 76], 28: [77, 86], 29: [87, 98], 30: [99, 112], 31: [113, 199]}

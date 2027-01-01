@@ -20,8 +20,8 @@ def linear_attention_parallel(q, k, v):
 
 def linear_attention_recurrent(q, k, v):
     """The same thing as an RNN: a fixed-size state S (d_k x d_v) and a normaliser z (d_k)."""
-    S = torch.zeros(k.shape[-1], v.shape[-1], dtype=q.dtype)
-    z = torch.zeros(k.shape[-1], dtype=q.dtype)
+    S = q.new_zeros(k.shape[-1], v.shape[-1])                  # 64-bit numbers in the check; real code sums in 32-bit
+    z = q.new_zeros(k.shape[-1])
     out = []
     for t in range(q.shape[0]):
         S = S + torch.outer(phi(k[t]), v[t])                   # write: add this token's key-value pair
@@ -97,13 +97,15 @@ def gated_delta_rule(q, k, v, alpha, beta):
     """S_t = alpha_t * S_{t-1} (I - beta_t k_t k_t^T) + beta_t v_t k_t^T ;  o_t = S_t q_t.
     q, k: (H, T, d_k) L2-normalised; v: (H, T, d_v); alpha, beta: (H, T) in (0, 1)."""
     H, T, dk = k.shape
-    S = torch.zeros(H, v.shape[-1], dk, dtype=q.dtype)
+    S = q.new_zeros(H, v.shape[-1], dk)
     out = []
     for t in range(T):
         kt, vt = k[:, t], v[:, t]
-        S = alpha[:, t, None, None] * S                                         # 1. forget a little (gate)
-        S = S - beta[:, t, None, None] * torch.einsum('hv,hk->hvk', torch.einsum('hvk,hk->hv', S, kt) - vt, kt)   # 2. correct (delta)
-        out.append(torch.einsum('hvk,hk->hv', S, q[:, t]))                       # 3. read
+        S = alpha[:, t, None, None] * S                      # 1. forget a little (gate)
+        gap = vt - (S * kt[:, None, :]).sum(-1)              # 2. how wrong is the memory for this key?
+        write = beta[:, t, None] * gap
+        S = S + write[:, :, None] * kt[:, None, :]           # 3. correct (delta)
+        out.append((S * q[:, t, None, :]).sum(-1))           # 4. read
     return torch.stack(out, 1)
 
 

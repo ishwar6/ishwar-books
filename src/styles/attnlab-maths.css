@@ -1,0 +1,42 @@
+/* Extra styles of the simulators of the first two maths pages (src/components/attn/labs.tsx). The base is attnlab.css. */
+.attn-lab .c-amber { color: var(--c-amber); font-weight: 600; } .attn-lab .c-green { color: var(--h4); font-weight: 600; }
+/* home.css has a thin .lab-bar of its own, and it loads with every 3D scene */
+.attn-lab .lab-bar { height: auto; margin: 0; border-radius: 0; background: none; overflow: visible; }
+.attn-lab .lab-bar i { height: 16px; border-radius: 5px; background: var(--surface-2); transition: none; }
+.lab-row, .lab-field .opt-modes, .attn-lab .opt-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.attn-lab .lab-row button { flex: 1 1 auto; padding: 0 12px; }
+.attn-lab .lab-row button.go { flex-basis: 100%; border-color: var(--h4); background: color-mix(in srgb, var(--h4) 16%, transparent); color: var(--text-strong); }
+.attn-lab button:disabled { opacity: 0.5; cursor: default; }
+.lab-field { display: grid; gap: 6px; color: var(--text); }
+.lab-sum p + p { margin-top: 4px; }
+.attn-lab .lab-plane { max-width: 420px; margin: 0 auto; }
+.attn-lab svg path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.attn-lab svg .grid { stroke: var(--border); stroke-width: 1; }
+.attn-lab svg .axis { stroke: var(--faint); }
+.attn-lab svg .line { stroke: var(--c-amber); stroke-width: 1; stroke-dasharray: 2 6; }
+.attn-lab svg .arc { stroke: var(--muted); stroke-width: 2; }
+.attn-lab svg .drop { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.attn-lab svg path.q { stroke: var(--c-amber); stroke-width: 4; } .attn-lab svg path.k { stroke: var(--h2); stroke-width: 4; }
+.attn-lab svg path.tip.q { fill: var(--c-amber); stroke-width: 1; } .attn-lab svg path.tip.k { fill: var(--h2); stroke-width: 1; }
+.attn-lab svg .shadow { stroke: var(--h4); stroke-width: 11; opacity: 0.55; stroke-linecap: butt; }
+.attn-lab svg text { font-size: 19px; font-weight: 700; text-anchor: middle; } .attn-lab svg text.q { fill: var(--c-amber); } .attn-lab svg text.k { fill: var(--h2); }
+.attn-lab svg text.small { font-size: 14px; font-weight: 400; fill: var(--muted); } .attn-lab svg text.end { text-anchor: end; }
+.attn-lab svg .hand { fill: transparent; cursor: grab; touch-action: none; } .attn-lab svg .hand:hover { fill: color-mix(in srgb, var(--text) 12%, transparent); }
+.attn-lab svg path.guess { stroke: var(--c-amber); stroke-width: 2.5; } .attn-lab svg path.real { stroke: var(--h4); stroke-width: 3; }
+.attn-lab svg .dot.guess { fill: var(--c-amber); } .attn-lab svg .dot.real { fill: var(--h4); } .attn-lab svg .start { fill: var(--muted); }
+.prose .attn-lab table { width: 100%; margin: 0; font-size: 15px; line-height: 1.35; }
+.prose .attn-lab :is(th, td) { min-width: 0; padding: 7px 4px; border: 0; border-bottom: 1px solid var(--border-soft); background: none; text-align: right; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.prose .attn-lab th:first-child { text-align: left; }
+.prose .attn-lab td.c-amber { color: var(--c-amber); font-weight: 700; } .prose .attn-lab td.c-green { color: var(--h4); font-weight: 700; }
+.prose .attn-lab tr:last-child :is(th, td) { border-bottom: 0; } .prose .attn-lab thead th { font-size: 13px; color: var(--muted); }
+.prose .attn-lab .lab-head { font-size: 14px; font-weight: 600; color: var(--muted); }
+.lab-grids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; padding: 7px 8px 8px; border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; --k: var(--text-strong); }
+.lab-grid.green { --k: var(--h4); } .lab-grid.amber { --k: var(--c-amber); } .lab-grid.blue { --k: var(--h2); }
+.lab-grid.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 9%, transparent); }
+.lab-grid span { grid-column: 1 / -1; color: var(--k); font-weight: 600; font-size: 13px; }
+.lab-grid b { color: var(--text-strong); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lab-grid i { display: inline-block; width: 13px; font-style: normal; text-align: right; color: var(--muted); }
+.lab-loss { display: grid; gap: 4px; } .prose .attn-lab .lab-loss b { color: var(--h4); font-size: 19px; font-variant-numeric: tabular-nums; }
+@container (max-width: 840px) { .lab-grids { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+@container (max-width: 340px) { .lab-grid { padding: 6px 6px 7px 4px; gap: 3px 2px; font-size: 13px; } .lab-grid i { width: 11px; } }

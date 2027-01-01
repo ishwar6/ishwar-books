@@ -1,0 +1,173 @@
+{
+ "gqa": [
+  {
+   "model": "Llama 3.1 8B",
+   "released": "2024-07",
+   "query_heads": 32,
+   "pairs": 8,
+   "group": 4,
+   "head_dim": 128,
+   "layers": 32,
+   "growing_layers": 32,
+   "kib_per_token": 128.0
+  },
+  {
+   "model": "Qwen3-8B",
+   "released": "2025-04",
+   "query_heads": 32,
+   "pairs": 8,
+   "group": 4,
+   "head_dim": 128,
+   "layers": 36,
+   "growing_layers": 36,
+   "kib_per_token": 144.0
+  },
+  {
+   "model": "Qwen3-235B-A22B",
+   "released": "2025-04",
+   "query_heads": 64,
+   "pairs": 4,
+   "group": 16,
+   "head_dim": 128,
+   "layers": 94,
+   "growing_layers": 94,
+   "kib_per_token": 188.0
+  },
+  {
+   "model": "GLM-4.5",
+   "released": "2025-07",
+   "query_heads": 96,
+   "pairs": 8,
+   "group": 12,
+   "head_dim": 128,
+   "layers": 92,
+   "growing_layers": 92,
+   "kib_per_token": 368.0
+  },
+  {
+   "model": "gpt-oss-120b",
+   "released": "2025-08",
+   "query_heads": 64,
+   "pairs": 8,
+   "group": 8,
+   "head_dim": 64,
+   "layers": 36,
+   "growing_layers": 18,
+   "kib_per_token": 36.0
+  },
+  {
+   "model": "Olmo 3 7B",
+   "released": "2025-11",
+   "query_heads": 32,
+   "pairs": 32,
+   "group": 1,
+   "head_dim": 128,
+   "layers": 32,
+   "growing_layers": 8,
+   "kib_per_token": 128.0
+  },
+  {
+   "model": "MiniMax-M2.5",
+   "released": "2026-02",
+   "query_heads": 48,
+   "pairs": 8,
+   "group": 6,
+   "head_dim": 128,
+   "layers": 62,
+   "growing_layers": 62,
+   "kib_per_token": 248.0
+  },
+  {
+   "model": "Qwen3.5-397B-A17B",
+   "released": "2026-02",
+   "query_heads": 32,
+   "pairs": 2,
+   "group": 16,
+   "head_dim": 256,
+   "layers": 60,
+   "growing_layers": 15,
+   "kib_per_token": 30.0
+  },
+  {
+   "model": "MiniMax-M3",
+   "released": "2026-06",
+   "query_heads": 64,
+   "pairs": 4,
+   "group": 16,
+   "head_dim": 128,
+   "layers": 60,
+   "growing_layers": 60,
+   "kib_per_token": 120.0
+  },
+  {
+   "model": "Qwen4-35B-A3B",
+   "released": "2026-12",
+   "query_heads": 16,
+   "pairs": 2,
+   "group": 8,
+   "head_dim": 256,
+   "layers": 40,
+   "growing_layers": 10,
+   "kib_per_token": 20.0
+  }
+ ],
+ "mla": {
+  "DeepSeek-V3": 70272,
+  "Kimi K2.5": 70272,
+  "Mistral Large 3": 70272,
+  "GLM-5": 89856
+ },
+ "mla_weights": {
+  "parts": {
+   "query squeeze": 11010048,
+   "queries": 37748736,
+   "note": 3670016,
+   "position key": 458752,
+   "keys from the note": 8388608,
+   "values from the note": 8388608,
+   "output": 117440512
+  },
+  "total": 187105280,
+  "full": {
+   "queries": 176160768,
+   "keys": 176160768,
+   "values": 117440512,
+   "output": 117440512
+  },
+  "full_total": 587202560,
+  "kv": 20905984,
+  "kv_full": 293601280
+ },
+ "gemma4_e2b": {
+  "shared_mib": 774.0,
+  "unshared_mib": 1806.0,
+  "per_token": 6144,
+  "per_token_unshared": 14336
+ },
+ "mistral_large_4": {
+  "bytes": 71424,
+  "without_sharing": 80640
+ },
+ "multiply": [
+  {
+   "step": "32 pairs (MHA)",
+   "gib": 64.0
+  },
+  {
+   "step": "8 pairs (GQA)",
+   "gib": 16.0
+  },
+  {
+   "step": "and 4 bits, with steps and lowest values",
+   "gib": 5.0
+  },
+  {
+   "step": "and one store for two layers",
+   "gib": 2.5
+  },
+  {
+   "step": "and a quarter of the tokens",
+   "gib": 0.625
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "attention-maths-memory-and-compute": {
+  "centre": "Bytes and low rank",
+  "say": "A cache is a product of a few factors, and a short note can replace many numbers when they all lie in a few directions.",
+  "branches": [
+   { "t": "How many bytes is a cache?", "c": 1, "n": ["layers × numbers for each word × bytes × words kept", "Llama 2 7B: 32 × 2 × 32 × 128 × 2 = 512 KiB for each word", "a window keeps at most w words", "a linear memory: a fixed size for any text"] },
+   { "t": "Why do bytes set the speed?", "c": "bad", "n": ["each step reads the weights and the whole cache", "time ≥ bytes ÷ bytes per second", "30 long chats: 82% of the reading is cache"] },
+   { "t": "How can heads share?", "c": 1, "n": ["GQA: one key and value pair for a group", "their average is the closest single matrix", "close is not the same: train again"] },
+   { "t": "When is a short note enough?", "c": 3, "n": ["when the rows lie in few directions (low rank)", "SVD sorts the directions by what they hold", "error: all that the dropped directions held", "by hand: one direction keeps 45 of 50"] },
+   { "t": "Does it work in GPT-2?", "c": 0, "n": ["1,536 numbers come from 768, so 768 lose nothing", "512 numbers: perplexity 40.0 → 42.2", "64 keep 87% of the squared size, but perplexity is 100.7"] },
+   { "t": "Why never open the notes?", "c": 2, "n": ["the matrix moves to the query, used once", "q · (W c) = (W turned × q) · c", "DeepSeek-V3: 71 times less memory, 3 times more arithmetic"] }
+  ]
+ },
+ "attention-maths-work-and-sparse": {
+  "centre": "Work and sparse",
+  "say": "Full attention grows with the square of the text, and each design here either looks at fewer pairs or never stores them.",
+  "branches": [
+   { "t": "How many pairs has a text?", "c": 2, "n": ["1 + 2 + ... + n = n(n + 1) ÷ 2", "two staircases make a rectangle", "8 words: 36, 16 words: 136"] },
+   { "t": "What does a window save?", "c": 1, "n": ["about n × w pairs: a line, not a square", "w = 3: 8 words need 21 pairs", "reach after L layers: L(w − 1) + 1"] },
+   { "t": "What does a whole layer cost?", "c": 0, "n": ["all n² pairs: 2n²D, four matrices: 4nD²", "equal at n = 2D (half the grid: 4D)", "one new word: 2nD + 4D²"] },
+   { "t": "How does a scout choose?", "c": 3, "n": ["a cheap score for every earlier word", "full attention reads only the best k", "KL loss: copy the shares of the real heads"] },
+   { "t": "When does the scout pay?", "c": "bad", "n": ["one new word: above k × 9 ÷ 8 = 2,304", "a whole text: from 1.5 × k = 3,072", "the gain stays below 9, the price ratio"] },
+   { "t": "Softmax without the grid?", "c": 4, "n": ["keep the maximum, the total and the mix", "scale both blocks to one maximum, then add", "exact, but no fewer multiplications"] }
+  ]
+ },
+ "attention-maths-linear-memory": {
+  "centre": "Linear memory",
+  "say": "Without softmax a whole text fits into one small matrix, and correcting and forgetting keep its facts apart.",
+  "branches": [
+   { "t": "How does a text fit in one matrix?", "c": 1, "n": ["a score that splits: f(q) · f(k)", "then Q(K turned × V): no grid of all pairs", "each word adds value × key to S", "softmax blocks this: its score does not split"] },
+   { "t": "What goes wrong?", "c": "bad", "n": ["keys that overlap leak into each other", "A = 10 and B = 5: asking A gives 13", "random keys: error √((n − 1) ÷ d)"] },
+   { "t": "How does the delta rule fix it?", "c": 3, "n": ["ask first, then write only the gap", "gap = value − what S says for the key", "one step of gradient descent", "full strength, key of length 1: newest fact is exact"] },
+   { "t": "What happens to old facts?", "c": 0, "n": ["only the part of S along the new key changes", "B is exact at 5, A moves from 10 to 9.4", "keys at right angles: nothing is disturbed"] },
+   { "t": "What does a forget gate do?", "c": 2, "n": ["multiply S by a gate from 0 to 1 before each write", "half-life at a gate of 0.99: 69 words", "a continuous leak, seen after one step", "Gated DeltaNet: fade, then correct"] },
+   { "t": "What joins all designs?", "c": 4, "n": ["a weighted sum of earlier values", "with softmax: keep the list", "with a score that splits: keep one matrix"] }
+  ]
+ },
+ "attention-every-equation": {
+  "centre": "From a score to a cache",
+  "say": "One look back is score, share and mix; the rest of this page adds the order of the words and makes the store smaller.",
+  "branches": [
+   { "t": "What is one look back?", "c": 2, "n": ["score: q · k ÷ √d", "share: softmax, adds up to 1", "mix: add the values, each times its share", "mask: a score of minus infinity gives share 0"] },
+   { "t": "Why many heads?", "c": 4, "n": ["each head has its own three matrices", "the output matrix adds up their pieces", "each can look for something else", "4 × width² weights when the heads split the width"] },
+   { "t": "What does it cost?", "c": "bad", "n": ["work on the full grid: 2n² × width + 4n × width²", "store: 2 × L × h × head size × b for each token", "softmax in blocks never keeps the grid"] },
+   { "t": "How does order come in?", "c": 1, "n": ["waves: add a pattern for each place", "ALiBi: subtract a bit for each step back", "RoPE: turn q and k, only the distance counts"] },
+   { "t": "How to read longer texts?", "c": 0, "n": ["interpolation: slow every pair by s", "NTK: slow the slowest pairs most", "YaRN: decide by the turns seen in training"] },
+   { "t": "How to store less?", "c": 3, "n": ["MQA: one pair, GQA: one for each group", "MLA: a note and a position key", "fewer layers, bits or tokens: savings multiply"] }
+  ]
+ },
+ "attention-every-equation-2": {
+  "centre": "Fewer words, one matrix",
+  "say": "To look back more cheaply, a model reads fewer words or folds them all into one matrix, and a few proofs explain why it works.",
+  "branches": [
+   { "t": "What does a window change?", "c": 1, "n": ["T ≥ W: W(W + 1) ÷ 2 + (T − W)W pairs", "cache stops growing at W tokens", "reach: L × (W − 1) + 1"] },
+   { "t": "How are words chosen?", "c": 2, "n": ["a cheap score for every token, then the best k", "loss: match the shares of the real heads", "one new token: pays above 2,304 tokens"] },
+   { "t": "How does a memory work?", "c": 3, "n": ["(Q K turned) V = Q (K turned V)", "each token adds value × key to S", "reading leaks: error √((n − 1) ÷ d)"] },
+   { "t": "How to keep it clean?", "c": "bad", "n": ["delta rule: write only a part of the gap", "forget gate: fade S before each write", "Gated DeltaNet: both, KDA: a gate for each channel"] },
+   { "t": "Where do state-space models fit?", "c": 4, "n": ["a state that decays by e to the (step × A)", "Mamba: the token sets the step", "Mamba-2: linear attention with a decay"] },
+   { "t": "What is behind the proofs?", "c": 0, "n": ["random q · k has the spread √d, so divide by it", "slope of softmax: a(1 − a) for its own score", "SVD sorts directions by size", "every design: a weighted sum of values"] }
+  ]
+ }
+}

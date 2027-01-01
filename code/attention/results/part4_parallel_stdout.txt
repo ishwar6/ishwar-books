@@ -1,0 +1,8 @@
+1. three tokens: u = [10.0, -1.0, -2.4]  S = [7.0, -0.8]  A reads 7.0000, B reads 3.5600
+   product of the three (I - k k^T), from w:  [[0.0, 0.0], [0.0, 0.36]]  max |diff| to the direct product 0.0e+00
+2. loop against one triangular solve, 4 heads, 256 tokens: max |diff| = 7.5e-15
+3. forward and backward, batch 32, 4 heads,  64 tokens on mps: loop   100.7 ms, one solve   25.9 ms (4 times)
+3. forward and backward, batch 32, 4 heads, 128 tokens on mps: loop   196.6 ms, one solve   43.6 ms (5 times)
+3. forward and backward, batch 32, 4 heads, 256 tokens on mps: loop   545.5 ms, one solve   93.1 ms (6 times)
+3. forward and backward, batch 32, 4 heads, 512 tokens on mps: loop  1689.3 ms, one solve  292.9 ms (6 times)
+4. 32 keys in 64 numbers, each written 4 times; error of the newest value read back: adding 2.33, delta 0.61, gated delta 0.57

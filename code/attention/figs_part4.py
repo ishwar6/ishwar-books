@@ -88,5 +88,49 @@ if TR:
                                  'facts to remember (log scale)', 'share of lookups answered correctly', 0, 1, [0, 0.25, 0.5, 0.75, 1.0],
                                  xlog=True, xticks=ns2, fmt=lambda v: f'{v:.2f}', right=230)
 
+
+# ---- figures of the pages made after the split
+SSM = json.load(open('results/part4_ssm.json'))
+PAR = json.load(open('results/part4_parallel.json'))
+MOD = json.load(open('results/part4_models.json'))['models']
+
+pf = SSM['performer']; ms = [int(m) for m in pf]
+F['p4_performer'] = lines_chart(760, 290, 'Root-mean-square relative error of the Performer estimate of exp(q dot k) against the number of random features m, in 16 dimensions.',
+                                ms, [('Performer estimate', [pf[str(m)] for m in ms], 'l1', 's1')],
+                                'random features m (log scale)', 'typical relative error', 0, 0.6, [0, 0.2, 0.4, 0.6], xlog=True,
+                                xticks=ms, fmt=lambda v: f'{v:.3f}', right=200)
+
+tm = PAR['timing']['ms']; ts = [int(t) for t in tm]
+F['p4_parallel'] = lines_chart(760, 290, 'Time of a forward and backward pass of the gated delta rule: a loop over the tokens against one triangular solve for all of them.',
+                               ts, [('loop over tokens', [tm[str(t)]['loop'] for t in ts], 'l2', 's2'), ('one triangular solve', [tm[str(t)]['solve'] for t in ts], 'l1', 's1')],
+                               'tokens in the text (log scale)', 'milliseconds', 0, 1800, [0, 600, 1200, 1800], xlog=True,
+                               xticks=ts, fmt=lambda v: f'{v:.0f}', right=210)
+
+
+def hbars(rows, label, note, W=760, L=230, band=34, fmt=lambda v: f'{v:.2f}', hi=None, log=False, lo=1):
+    """rows: (name, value, class, hover)."""
+    hi = hi or max(v for _, v, _, _ in rows) * 1.08
+    pos = (lambda v: (math.log10(v) - math.log10(lo)) / (math.log10(hi) - math.log10(lo))) if log else (lambda v: v / hi)
+    b = []
+    for i, (name, v, cls, tip) in enumerate(rows):
+        y = 10 + i * band; bw = max(2, pos(v) * (W - L - 90))
+        b += [f'<g class="mark"><title>{tip}</title><path class="{cls} bar-mark" d="{bar_path(L, y, bw, band - 12, horizontal=True)}"/></g>',
+              text(L - 10, y + band / 2 + 1, name, 't-tick', 'end'), text(L + bw + 8, y + band / 2 + 1, fmt(v), 't-val')]
+    b.append(text(L, 10 + len(rows) * band + 16, note, 't-tick'))
+    return svg(W, 10 + len(rows) * band + 28, label, b)
+
+
+ow = PAR['overwrite']['mean_relative_error']
+F['p4_overwrite'] = hbars([('adding', ow['adding'], 's2', f"adding: {ow['adding']:.2f}"), ('delta rule', ow['delta'], 's1', f"delta rule: {ow['delta']:.2f}"),
+                           ('gated delta, α = 0.98', ow['gated delta'], 's3', f"gated delta: {ow['gated delta']:.2f}")],
+                          'Error of the newest value read back after 32 keys were each written four times into a memory of 64 numbers per value channel.',
+                          'error of the newest value (0 = perfect, 1 = as large as the value)', band=44)
+
+KIND = {'full': 's2', 'MLA': 's2', 'window + global': 's4', 'MLA + sparse': 's4', 'sparse': 's4', 'compressed + sparse': 's4',
+        'linear hybrid': 's1', 'linear + sparse': 's1', 'Mamba hybrid': 's3'}
+rows = [(m['name'], m['bytes_per_token'], KIND[m['kind']], f"{m['name']}: {m['bytes_per_token']:,} bytes per token ({m['kind']}; {m['attention']})") for m in sorted(MOD, key=lambda m: -m['bytes_per_token'])]
+F['p4_models'] = hbars(rows, 'Memory that each new token adds, in bytes, for 30 open models of 2024 to 2026, on a log scale. Orange: every layer keeps every token. Violet: windows or sparse layers. Blue: linear hybrids. Green: Mamba hybrids.',
+                       'bytes per token, log scale (DeepSeek V4: packed numbers)', band=24, log=True, lo=500, hi=600000, fmt=lambda v: f'{v:,.0f}')
+
 json.dump(F, open('results/figs_part4.json', 'w'))
 print(len(F), 'figures:', list(F))

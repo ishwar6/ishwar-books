@@ -1,0 +1,77 @@
+{
+ "stage-1": {
+  "centre": "The idea", "say": "",
+  "branches": [
+   { "t": "How does one word look back?", "c": 2, "n": ["query asks, key answers, value is handed over", "score, shrink, share, mix"] },
+   { "t": "How do all words ask at once?", "c": 1, "n": ["one product: Q times K turned", "the mask hides the future", "no order of words in it"] },
+   { "t": "Why many heads, why √d?", "c": 1, "n": ["many patterns, same price, then joined", "random scores spread by √d", "a spread of 1 keeps softmax soft"] },
+   { "t": "What do real heads do?", "c": 4, "n": ["most rest on the first word", "induction heads copy what came next", "test a claim by switching heads off"] },
+   { "t": "What does it cost?", "c": "bad", "n": ["work grows with the square of the length", "FlashAttention: in blocks, same answer, no table"] },
+   { "t": "Where is it from?", "c": 0, "n": ["2014: a helper for translation", "2017: the whole model", "cross-attention: one text asks another"] }
+  ]
+ },
+ "stage-2": {
+  "centre": "Which word came first", "say": "",
+  "branches": [
+   { "t": "Why is a position needed?", "c": "bad", "n": ["a sum has no order", "dog bites man = man bites dog"] },
+   { "t": "What came before RoPE?", "c": 4, "n": ["waves, or a learned vector for each place", "T5: a number for each range of distances", "ALiBi: a price for each step back"] },
+   { "t": "What does RoPE do?", "c": 2, "n": ["turn query and key by place × speed", "only the distance stays", "values are not turned"] },
+   { "t": "Why many speeds?", "c": 1, "n": ["fast pairs: near words", "slow pairs: far words", "one speed alone repeats itself"] },
+   { "t": "How do you read longer texts?", "c": 3, "n": ["slow pairs meet new angles", "YaRN slows those", "fast pairs stay, the middle gets a mix"] }
+  ]
+ },
+ "stage-3": {
+  "centre": "Store less", "say": "",
+  "branches": [
+   { "t": "What is the KV cache?", "c": 1, "n": ["keys and values of all old tokens", "the query is thrown away", "every step reads all of it"] },
+   { "t": "What does one token cost?", "c": "bad", "n": ["2 × layers × heads × size × bytes", "Llama 2 7B: 512 KiB"] },
+   { "t": "MQA and GQA", "c": 2, "n": ["query heads share a pair", "MQA: one pair, GQA: a few", "start from the average of the group"] },
+   { "t": "MLA", "c": 3, "n": ["one short note for all heads", "change the query, never open the note", "a turn blocks this, so position has its own key"] },
+   { "t": "Three more savings", "c": 4, "n": ["layers share a store", "4 bits for a number", "drop tokens after the question is known"] }
+  ]
+ },
+ "stage-4": {
+  "centre": "Look at fewer words", "say": "",
+  "branches": [
+   { "t": "What does a window do?", "c": 1, "n": ["hides tokens that are W or more steps back", "cache as a ring: it stops growing"] },
+   { "t": "What breaks?", "c": "bad", "n": ["the first token is a place to rest", "cut it off: perplexity 17.4 to 509", "keep 4 first tokens: 17.8"] },
+   { "t": "How far does it reach?", "c": 2, "n": ["layers × (W − 1) + 1", "but what arrives is mixed"] },
+   { "t": "Why global layers?", "c": 4, "n": ["they still see every exact word", "Gemma 3: 10 of 62 layers"] },
+   { "t": "How does DSA choose?", "c": 3, "n": ["a cheap scout ranks all tokens", "attention reads the best 2,048", "long texts: saves work, not memory"] },
+   { "t": "Who picks the words?", "c": 0, "n": ["2019: a fixed rule", "2020: random links, or buckets", "2025: the model picks blocks or tokens"] }
+  ]
+ },
+ "stage-5": {
+  "centre": "A fixed memory", "say": "",
+  "branches": [
+   { "t": "How does a list become one matrix?", "c": 1, "n": ["no softmax, so the brackets move", "each word adds value × key"] },
+   { "t": "What goes wrong?", "c": "bad", "n": ["facts mix: error √((n−1)/d)", "1, then 5, reads 6"] },
+   { "t": "How is it repaired?", "c": 3, "n": ["delta rule: write only the gap", "forget gate: fade old topics", "Gated DeltaNet: both"] },
+   { "t": "Where does Mamba fit in?", "c": 4, "n": ["each token picks its step", "Mamba-2 = add and fade", "RWKV-7, TTT, Titans: more delta rules"] },
+   { "t": "Why mix both kinds?", "c": 2, "n": ["a matrix loses exact details", "one layer in 4 or 8 keeps a list", "Qwen3-Next: 12 of 48"] },
+   { "t": "What do models use now?", "c": 0, "n": ["GQA is still common", "MLA, sparse reading, hybrids grow", "MiniMax went back to full attention"] }
+  ]
+ },
+ "stage-6": {
+  "centre": "The maths", "say": "",
+  "branches": [
+   { "t": "Softmax", "c": 1, "n": ["only the gaps count", "a gap of 1 = 2.72 times the share", "slope: a × (1 − a)"] },
+   { "t": "Why √d?", "c": 2, "n": ["d products of variance 1 add up to d", "a large gap: a tiny slope, very slow learning"] },
+   { "t": "Turns", "c": 4, "n": ["turning back = the transpose", "two turns add up", "so only the distance stays"] },
+   { "t": "Low rank", "c": 3, "n": ["the best note keeps the largest directions", "error = the sum of the dropped squares"] },
+   { "t": "Counting work", "c": 0, "n": ["pairs: n(n+1)/2", "a scout at 1/9 of the price: at most 9 times"] },
+   { "t": "The delta rule", "c": "bad", "n": ["one step down the slope of ½ gap²", "fading has a half-life"] }
+  ]
+ },
+ "chain": {
+  "centre": "Twelve formulas", "say": "",
+  "branches": [
+   { "t": "How do I look back once?", "c": 2, "n": ["1  q · k", "2  ÷ √d", "3  softmax", "4  add the values by share", "5  mask: minus infinity, before step 3"] },
+   { "t": "How does it learn?", "c": 1, "n": ["6  slope of a share: a × (1 − a)"] },
+   { "t": "How does it know the order?", "c": 4, "n": ["7  turn q and k: the distance stays"] },
+   { "t": "What does it store?", "c": "bad", "n": ["8  2 × layers × heads × size × bytes", "9  note × matrix: move the matrix to q"] },
+   { "t": "How many pairs?", "c": 0, "n": ["10  n(n+1)/2, or about n × window"] },
+   { "t": "Can the past fit on one page?", "c": 3, "n": ["11  Q(K turned × V): one matrix", "12  fade by alpha, close beta of the gap"] }
+  ]
+ }
+}

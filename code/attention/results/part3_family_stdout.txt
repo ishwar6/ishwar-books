@@ -1,0 +1,22 @@
+a. reach: {'window_3_layers_3': (7, 6), 'dilated_2_window_3_layers_3': (7, 12), 'one_plain_then_dilated_2_4': 15, 'swin_16x16_M4_fixed': [16, 16, 16, 16], 'swin_16x16_M4_shifted': [16, 64, 144, 256]}
+   Swin-T, first stage: global 2.004e+09, window 1.451e+08, ratio 13.8
+b.  1024 tokens, 6 near             mean 85.8 steps, longest 171
+b.  1024 tokens, 6 near + 2 random  mean 4.1 steps, longest 6
+b.  1024 tokens, 8 near             mean 64.4 steps, longest 128
+b.  1024 tokens, 6 near + 1 global  mean 2.0 steps, longest 2
+b.  4096 tokens, 6 near             mean 341.8 steps, longest 683
+b.  4096 tokens, 6 near + 2 random  mean 5.0 steps, longest 7
+b.  4096 tokens, 8 near             mean 256.4 steps, longest 512
+b.  4096 tokens, 6 near + 1 global  mean 2.0 steps, longest 2
+c. 16 buckets, 1 round(s): ['0 deg: 1.00', '15 deg: 0.75', '30 deg: 0.55', '45 deg: 0.37', '60 deg: 0.24', '90 deg: 0.06', '120 deg: 0.01', '180 deg: 0.00']
+c. 16 buckets, 4 round(s): ['0 deg: 1.00', '15 deg: 1.00', '30 deg: 0.96', '45 deg: 0.84', '60 deg: 0.65', '90 deg: 0.23', '120 deg: 0.03', '180 deg: 0.00']
+d. last 256                            52.0% of the attention, 256.0 tokens for each query
+d. last 128 + every 16th               50.2% of the attention, 216.5 tokens for each query
+d. first 4 + last 252                  82.0% of the attention, 256.0 tokens for each query
+d. first 4 + last 124 + 128 random     79.0% of the attention, 256.0 tokens for each query
+d. own block + 3 by mean key           59.6% of the attention, 224.5 tokens for each query
+d. own block + 3 best blocks           83.0% of the attention, 224.5 tokens for each query
+d. own block + 3 by mean key, one list  56.8% of the attention, 224.5 tokens for each query
+d. own block + 3 best blocks, one list  81.4% of the attention, 224.5 tokens for each query
+d. best 256 for all heads              91.3% of the attention, 256.0 tokens for each query
+done in 24 s

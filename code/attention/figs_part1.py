@@ -1,4 +1,4 @@
-"""Figures for Part 1, drawn from results/part1.json."""
+"""Figures for the pages of part1.md, drawn from results/part1*.json."""
 import json
 from figlib import svg, text, box, arrow, heatmap, lines_chart
 
@@ -76,6 +76,25 @@ def dot_product():
     return svg(780, 276, 'The dot product is large when two vectors point the same way, zero when they are at a right angle, and negative when they point in opposite directions.', b)
 F['p1_dot'] = dot_product()
 
+
+# ---- induction heads, FlashAttention and cross-attention: part1_heads.py, part1_flash.py, part1_cross.py
+H = json.load(open('results/part1_heads.json'))['induction']['Qwen/Qwen2.5-0.5B']
+P = H['pattern']
+F['p1_induction'] = svg(620, 500, 'The attention of one induction head on eight words that are repeated in the same order. In the second copy, every word looks at the word that followed its first copy, so the dark cells form a second diagonal.',
+                        heatmap(20, 40, P['matrix'], P['tokens'], P['tokens'], 24, mask_upper=True, label_w=80, title=f"Layer {P['layer']}, head {P['head']}: rows look at columns")
+                        + [text(490, 300, 'the second copy', 't-note'), text(490, 320, 'finds its place', 't-note'), text(490, 340, 'in the first', 't-note')])
+
+R2 = json.load(open('results/part1_flash.json'))['runs']
+get = lambda kind, back, what: [r[what] for r in R2 if r['kind'] == kind and r['device'] == 'cpu' and r['back'] == back]
+ns = [1024, 2048, 4096, 8192]
+F['p1_flash'] = lines_chart(760, 310, 'Extra memory of one attention layer, forward and backward, for 1,024 to 8,192 tokens. The written-out version grows four times with each doubling, PyTorch stays near the bottom.',
+                            ns, [('written out', [v / 1024 for v in get('written', True, 'extra_MB')], 'l2', 's2'), ('PyTorch', [v / 1024 for v in get('pytorch', True, 'extra_MB')], 'l1', 's1')],
+                            'tokens (log scale)', 'extra memory, GiB', 0, 7, [0, 1, 2, 3, 4, 5, 6, 7], xlog=True, fmt=lambda v: f'{v:.2f}' if v % 1 else f'{v:.0f}')
+
+C = json.load(open('results/part1_cross.json'))['real']
+clean = lambda w: [x.replace('\u2581', '').replace('</s>', 'end') for x in w]
+F['p1_align'] = svg(560, 510, 'Cross-attention of a translation model. Rows are the German tokens, columns the English tokens. Katze looks at cat, sie looks at it, and müde looks at tired.',
+                    heatmap(20, 36, C['layers'][4], clean(C['german']), clean(C['english']), 27, label_w=80, title='German rows look at English columns'))
 
 json.dump(F, open('results/figs_part1.json', 'w'))
 print(len(F), 'figures:', list(F))

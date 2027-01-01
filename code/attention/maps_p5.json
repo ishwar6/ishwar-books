@@ -1,0 +1,50 @@
+{
+ "attention-position-before-rope": {
+  "centre": "Who came first?",
+  "say": "Attention cannot see the order of words, so a model adds the place to the word, or the distance to the score.",
+  "branches": [
+   { "t": "Why does it need help?", "c": "bad", "n": ["attention is a sum, and a sum has no order", "one layer, last word: the same answer for both word orders", "GPT-2 with one place for all words: perplexity 41.5 → 1,755"] },
+   { "t": "Waves (2017)", "c": 1, "n": ["pairs of sine and cosine, each with its own speed", "added to the word, so word and place mix in the score", "3 places further = the same turn everywhere", "my test: breaks beyond the trained length"] },
+   { "t": "Learned vectors", "c": 0, "n": ["one trained row for each place", "GPT-2: 1,024 rows, then an error", "all places moved by 1: perplexity 41.5 → 257"] },
+   { "t": "Distance, not place", "c": 2, "n": ["Shaw: one learned vector for each distance, added to the key", "T5: one learned number for each bucket, added to the score", "near buckets are narrow, far ones wide"] },
+   { "t": "ALiBi", "c": 3, "n": ["score − slope × steps back", "slopes from ½ to 1/256, nothing is learned", "steady on a text 8 times longer", "price: a far fact fades"] },
+   { "t": "No position at all?", "c": 0, "n": ["the mask gives a hint: word 4 sees 4 words", "equal shares, value 1 only at the start: 1 ÷ t, a clock", "large model: 13.10, against 13.05 with learned vectors"] }
+  ]
+ },
+ "attention-rope": {
+  "centre": "RoPE",
+  "say": "Turn the query and the key by their places, and their score keeps only the distance between them.",
+  "branches": [
+   { "t": "What does it do?", "c": 2, "n": ["cut query and key into pairs of numbers", "turn each pair by place × its angle", "the length stays, nothing is added", "fast form: (x, y) × cosine + (−y, x) × sine"] },
+   { "t": "The example", "c": 1, "n": ["key (1, 3) at place 1, query (2, 1) at place 3", "30° for each place: score 6.83", "at places 7 and 9: 6.83 again", "swapped: −1.83"] },
+   { "t": "Why only the distance?", "c": 3, "n": ["the score turns back by one place and forward by the other", "two turns add up, so only n − m is left"] },
+   { "t": "Why many speeds?", "c": 0, "n": ["one hand repeats: at 30°, place 12 looks like place 0", "fast pairs: 6.3 places for a round, near words", "slow pairs: far words, and room for meaning", "a larger base gives more slow pairs"] },
+   { "t": "Why not turn the values?", "c": 4, "n": ["in the score two turns meet, and the place cancels", "a value meets no second turn"] },
+   { "t": "Pictures and limits", "c": "bad", "n": ["picture: time, row and column turn three groups of pairs", "text longer than in training: slow pairs meet new angles", "MLA: a turn in the middle blocks its shortcut"] }
+  ]
+ },
+ "attention-longer-than-trained": {
+  "centre": "Longer than trained",
+  "say": "A longer text brings new angles to the slow pairs, so slow those pairs down and leave the fast ones alone.",
+  "branches": [
+   { "t": "What breaks?", "c": "bad", "n": ["slow pairs reach angles never met in training", "fast pairs went all around the circle", "LLaMA 7B beyond 2,048 tokens: perplexity above 1,000"] },
+   { "t": "Interpolation", "c": 4, "n": ["all pairs slower by s = new length ÷ old length", "all places are back in the known range", "near words blur: for s = 4 a step of 57° becomes 14°"] },
+   { "t": "NTK-aware", "c": 2, "n": ["change only the base", "fastest pair stays, slowest slows by s", "middle pairs get too little"] },
+   { "t": "YaRN: count the turns", "c": 3, "n": ["more than 32 turns in training: keep", "less than 1 turn: slow down by s", "in between: mix the two speeds", "scores × (0.1 ln s + 1)²"] },
+   { "t": "Who uses what?", "c": 1, "n": ["DeepSeek-V3, Kimi K2, gpt-oss: YaRN", "Llama 3.1: its own ramp, 1 to 4 turns", "Qwen: a large base, YaRN optional", "my small model: 100 more steps did as much as YaRN"] },
+   { "t": "Does it use what it reads?", "c": "bad", "n": ["GPT-3.5, 20 documents: first place 75.8%, tenth 53.8%", "4 times more room did not help", "DroPE: train with RoPE, then remove it"] }
+  ]
+ },
+ "attention-maths-position": {
+  "centre": "Maths: position",
+  "say": "A place in the text is a turn, and when both arrows turn, only the difference of their places is left.",
+  "branches": [
+   { "t": "Why waves?", "c": 1, "n": ["sine and cosine = a point on a circle", "m places further = one fixed turn", "but waves are added: two of four terms mix word and place"] },
+   { "t": "The proof of RoPE", "c": 3, "n": ["turning back = the transpose", "two turns add their angles", "back by i, forward by j: only j − i is left", "q = k = (1, 0), 30°, 2 apart: 0.5"] },
+   { "t": "With complex numbers", "c": 0, "n": ["a pair of numbers = one complex number", "to turn = to multiply by e to the i × angle", "the score is a real part with only i − j"] },
+   { "t": "Why many hands?", "c": 2, "n": ["one hand repeats after one round", "fastest pair: 6.28 words for a round", "slowest of 64 pairs, base 10,000: 54,410 words"] },
+   { "t": "How to stretch?", "c": 3, "n": ["interpolation: every angle ÷ stretch", "NTK: new base, only the fastest pair stays", "YaRN: ramp from 1 to 32 rounds in training"] },
+   { "t": "ALiBi and MLA", "c": 4, "n": ["ALiBi: minus on the score = factor on the share, then ÷ new sum", "slope ½: factors 1, 0.607, 0.368", "MLA: the turn of each key blocks the shortcut", "so place gets its own small key"] }
+  ]
+ }
+}
