@@ -4,12 +4,12 @@ description: "Native Sparse Attention and its three branches, what DSA kept from
 date: 2026-11-10
 tags: [deepseek, sparse-attention, long-context, attention, inference]
 series: "DeepSeek, From the Ground Up"
-series_part: 15
+series_part: 19
 motif: grid
 accent: "#5fb3a1"
 ---
 
-The two pages before this one covered DeepSeek Sparse Attention (DSA): [how it works](deepseek-5-sparse-attention-and-v3-2.md) and [what it saves](deepseek-what-sparse-attention-saves.md#how-much-does-this-save). In short, a small **lightning indexer** scores every earlier token, and the 128 attention heads read only the best 2,048. DSA arrived in DeepSeek-V3.2-Exp on 29 September 2025.
+The three pages before this one covered DeepSeek Sparse Attention (DSA): [the scorer](deepseek-5-sparse-attention-and-v3-2.md), [the selection and what it saves](deepseek-what-sparse-attention-saves.md#how-much-does-this-save), and [the measured cost and the training](deepseek-sparse-attention-measured-and-trained.md#what-it-costs-the-measured-curves). In short, a small **lightning indexer** scores every earlier token, and the 128 attention heads read only the best 2,048. DSA arrived in DeepSeek-V3.2-Exp on 29 September 2025.
 
 This page goes behind that design. It starts with the research paper that came first, and then tests the idea of an indexer on a laptop. It ends with the models that shipped in December 2025 and where they are today.
 
@@ -34,7 +34,7 @@ NSA is a research paper by DeepSeek-AI and Peking University, posted on 16 Febru
 
 ### The gated sum
 
-Each branch runs its own ordinary attention over its own small set of keys and values. Then a tiny network looks at the current token and decides how much to trust each branch:
+Each branch runs its own ordinary attention over its own small set of keys and values. Then a tiny network looks at the current token and decides how much to trust each branch. This is Equation 5 of the paper, with the three branches written out:
 
 $$
 o^*_t = \sum_{c \,\in\, \{\text{cmp},\, \text{slc},\, \text{win}\}} g^c_t \cdot \mathrm{Attn}\big(q_t,\ \tilde K^c_t,\ \tilde V^c_t\big)
@@ -48,11 +48,11 @@ $$
 
 **By hand.** Let each branch output one number: compression 2.0, selection 5.0, window 1.0. Let the gates be 0.1, 0.8 and 0.5. Then $$o^* = 0.1 \times 2.0 + 0.8 \times 5.0 + 0.5 \times 1.0 = 0.2 + 4.0 + 0.5 = 4.7$$. This token trusts the selected blocks most. The paper does not publish gate values of its trained model, so there are no real numbers to put in here.
 
-The gates are numbers between 0 and 1, not a choice of one branch. So the model can blend the three views, and gradients flow through all of them during training. That last point is what "natively trainable" means.
+The gates are numbers between 0 and 1, not a choice of one branch. So the model can blend the three views, and each branch gets a gradient through its own output. The choice of blocks is still a hard cut. But the scores behind it come from the compression branch, and that branch learns. So the whole design can be trained from the start.
 
 ### Branch 1: compression
 
-Take a block of consecutive keys, feed them to a small network, and get one key that stands for the whole block. It works like a chapter summary:
+Take a block of consecutive keys, feed them to a small network, and get one key that stands for the whole block. It works like a chapter summary. This is Equation 7 of the paper:
 
 $$
 \tilde K^{\text{cmp}}_t = \Big\{\, \varphi\big(k_{id+1\,:\,id+l}\big) \;\Big|\; 0 \le i \le \Big\lfloor \frac{t - l}{d} \Big\rfloor \Big\}
@@ -61,7 +61,7 @@ $$
 - $$\varphi$$ is a small learned network (an MLP that also knows each key's place inside the block).
 - $$k_{id+1\,:\,id+l}$$ is one block: the keys from number $$id+1$$ to number $$id+l$$.
 - $$l$$ is the block length, and $$d$$ is the stride, the distance between the starts of two blocks.
-- $$i$$ counts the blocks, and the floor brackets $$\lfloor\ \rfloor$$ round down.
+- $$i$$ counts the blocks, and the floor brackets $$\lfloor\ \rfloor$$ round down. The last block must end inside the text, so $$id + l \le t$$. Solve that for $$i$$, and the limit $$(t - l)/d$$ comes out.
 
 **By hand.** Take $$t = 8$$ keys, blocks of $$l = 4$$ and a stride of $$d = 2$$. The index $$i$$ runs from 0 to $$\lfloor (8 - 4) / 2 \rfloor = 2$$. The three blocks are keys 1 to 4, keys 3 to 6 and keys 5 to 8. So 8 keys become 3 compressed keys, and the blocks overlap by half.
 
@@ -71,13 +71,21 @@ $$
 
 The compression branch does more than give a coarse view. Its attention scores already say which parts of the past matter. NSA reuses them as importance scores for **selection blocks** of 64 tokens. It then reads the top 16 blocks in full. So NSA needs no separate scorer: the scores are a by-product of the compression branch.
 
-The two kinds of blocks do not line up. Compression blocks are 32 tokens long and start every 16 tokens. Selection blocks are 64 tokens long and lie side by side. So each selection block adds up the weights of the compression blocks that overlap it. With NSA's sizes, for one head and a selection block $$j$$ away from the edges:
+The two kinds of blocks do not line up. Compression blocks are 32 tokens long and start every 16 tokens. Selection blocks are 64 tokens long and lie side by side. So each selection block adds up the weights of the compression blocks that overlap it. The paper's Equation 9 does this with a double sum:
+
+$$
+b_j = \sum_{m=0}^{l'/d - 1}\ \sum_{n=0}^{l/d - 1} p_{\,(l'/d)\,j \,-\, m \,-\, n}
+$$
+
+$$p_i$$ is the attention weight that the query gave to compressed key $$i$$, and $$b_j$$ is the importance of selection block $$j$$, for one head. Both kinds of block are counted from 1. A compression block that does not exist, at either end of the text, counts as 0. $$l' = 64$$ is the length of a selection block.
+
+To read the sum, cut the text into pieces of $$d = 16$$ tokens. A selection block has $$64 / 16 = 4$$ pieces, and $$m$$ walks over them. A compression block covers $$32 / 16 = 2$$ pieces, so each piece lies in two compression blocks, and $$n$$ walks over those. The index $$4j - m - n$$ is $$4j$$ in one case ($$m = n = 0$$) and $$4j - 4$$ in one case ($$m = 3$$, $$n = 1$$). Each number between them comes up twice:
 
 $$
 b_j = p_{4j-4} + 2\,p_{4j-3} + 2\,p_{4j-2} + 2\,p_{4j-1} + p_{4j}
 $$
 
-$$p_i$$ is the attention weight that the query gave to compressed key $$i$$, and $$b_j$$ is the importance of selection block $$j$$. In this formula both kinds of block are counted from 1. This is the paper's Equation 9, a double sum, with $$l' = 64$$, $$l = 32$$ and $$d = 16$$ put in. By hand: the five weights 0.1, 0.2, 0.3, 0.2 and 0.1 give $$0.1 + 0.4 + 0.6 + 0.4 + 0.1 = 1.6$$. The paper prints no weights of its trained model.
+So the factor 2 marks a compression block that lies fully inside, and 1 marks one that lies half inside. Check it for $$j = 2$$, the tokens 65 to 128. Compression blocks 5, 6 and 7 lie inside, and blocks 4 (tokens 49 to 80) and 8 (113 to 144) lie half inside. By hand: the five weights 0.1, 0.2, 0.3, 0.2 and 0.1 give $$0.1 + 0.4 + 0.6 + 0.4 + 0.1 = 1.6$$. The paper prints no weights of its trained model.
 
 Of the 16 blocks, three are fixed: the very first block and the two most recent ones. The other 13 go to the blocks with the largest importance.
 
@@ -94,7 +102,7 @@ Why whole blocks and not single tokens? The answer is the hardware.
 >
 > This is what "hardware-aligned" in the title means. The method is designed around how the chip moves data, not only around how many multiplications it saves. DSA, a few months later, would drop the blocks and pick single tokens. It could do that only because its latent entries are large and shared by all heads.
 
-A second hardware rule decides **who** chooses the blocks. When heads share one cache, as in GQA or MQA ([Attention, Part 2](attention-2-mqa-gqa-mla.md)), NSA adds up the importance scores of all heads in a group. So the whole group picks the same blocks. If 16 heads each picked their own 16 blocks, the group could load 256 blocks, and the saving would be gone. DSA takes this rule to the end: in V3.2, all 128 heads of a layer share one selection.
+A second hardware rule decides **who** chooses the blocks. When heads share one cache, as in GQA or MQA ([Attention, Part 2](attention-2-mqa-gqa-mla.md)), NSA adds up the importance scores of all heads in a group (Equation 10). So the whole group picks the same blocks. If 16 heads each picked their own 16 blocks, the group could load 256 blocks, and the saving would be gone. DSA takes this rule to the end: in V3.2, all 128 heads of a layer share one selection.
 
 ### Branch 3: the sliding window
 
@@ -102,7 +110,7 @@ The nearest words are the easiest signal in language, and a model learns them fi
 
 ### How many keys one query reads
 
-Add the three branches:
+Add the three branches. The paper defines $$N_t$$ as this total (Equation 6) and names the three parts in §5.2:
 
 $$
 N_t = \frac{t}{d} + n\,l' + w
@@ -125,7 +133,7 @@ $$
 N_t = \frac{65{,}536}{16} + 16 \times 64 + 512 = 4{,}096 + 1{,}024 + 512 = 5{,}632
 $$
 
-Full attention reads 65,536 keys at that position, so NSA reads 11.6 times fewer. The paper rounds the compressed keys to $$t/d$$. The exact count from the compression formula is 4,095, one fewer, and our calculator prints both.
+Full attention reads 65,536 keys at that position, so NSA reads 11.6 times fewer. The paper rounds the compressed keys to $$t/d$$. The exact count from the compression formula is 4,095, one fewer, and our calculator prints both. As $$t$$ grows, only $$t/d$$ keeps growing, so the saving comes close to $$d = 16$$ times and never passes it.
 
 > [!PAPER] Yuan et al. (2025), Native Sparse Attention · Table 4 · page 14
 > [![Table 4 of the NSA paper: full attention reads 8192, 16384, 32768 and 65536 tokens; NSA reads 2048, 2560, 3584 and 5632; expected speedup 4x, 6.4x, 9.1x, 11.6x; the caption phrase expected speedup is approximately linear with the volume of memory access is highlighted](/img/deepseek/papers/p5-nsa-table4.png)](/img/deepseek/papers/p5-nsa-table4.png)
@@ -142,7 +150,7 @@ Full attention reads 65,536 keys at that position, so NSA reads 11.6 times fewer
 
 The training kernels were timed for real, on a machine with 8 A100 GPUs. Against FlashAttention-2 written in the same language (Triton), the NSA forward pass is 2.1, 3.8, 6.3 and 9.0 times faster at 8K, 16K, 32K and 64K. The backward pass gains less: 1.1, 2.0, 3.4 and 6.0 times. The paper does not explain the gap. At 8K the backward pass is barely faster. Sparse attention pays off only at lengths where the skipped work outweighs the fixed overheads, and DSA meets the same rule.
 
-And quality? The test model was a 27-billion-parameter mixture of experts with 3 billion active parameters, trained from scratch. NSA matched or beat the same model with full attention. It scored higher on 7 of 9 general benchmarks and got perfect retrieval in a 64K needle-in-a-haystack test. On the LongBench long-context suite it averaged 0.469 against 0.437 for full attention.
+And quality? The test model was a 27-billion-parameter mixture of experts with 3 billion active parameters, trained from scratch. NSA matched or beat the same model with full attention. It scored higher on 7 of 9 general benchmarks and got perfect retrieval in a 64K needle-in-a-haystack test. On ten subsets of the LongBench long-context suite it averaged 0.469 against 0.437 for full attention. The authors left out subsets where all models scored low.
 
 These are the authors' own results on their own model. They show that native training works at that scale, not that NSA beats full attention in general.
 
@@ -164,7 +172,7 @@ These are the authors' own results on their own model. They show that native tra
 >
 > **What it means:**
 >
-> Take 32 consecutive keys, feed them to a small network, and get one key that stands for the whole block. It works like a chapter summary. The query attends to these summaries, so it sees the whole past at low resolution. With blocks of 32 starting every 16 tokens, 64K tokens become about 4,096 summary keys.
+> The "position encoding" tells the network where each key sits inside its block, so the order of the 32 keys is not lost. The values are compressed in the same way.
 
 > [!PAPER] Yuan et al. (2025), Native Sparse Attention · §3.3.3 · page 8
 > [![The sliding window paragraph, with without being shortcutted by local patterns highlighted](/img/deepseek/papers/p5-nsa-sliding.png)](/img/deepseek/papers/p5-nsa-sliding.png)
@@ -173,7 +181,7 @@ These are the authors' own results on their own model. They show that native tra
 >
 > **What it means:**
 >
-> The nearest words are the easiest signal in language, and a model learns them first. A separate window branch, with its own keys and values, keeps that easy signal away from the learning of the other two branches. It is a training trick, not a cost trick, and it shows why "trained natively" matters.
+> This is the source of the training trick above. The paper tested it in models trained from scratch with the three branches.
 
 > [!PAPER] Yuan et al. (2025), Native Sparse Attention · §4.1 · page 10
 > [![The NSA settings: compression block size 32, sliding stride 16, selected block size 64, selected block count 16 and sliding window size 512, with three phrases highlighted](/img/deepseek/papers/p5-nsa-hparams.png)](/img/deepseek/papers/p5-nsa-hparams.png)
@@ -191,9 +199,7 @@ These are the authors' own results on their own model. They show that native tra
 >
 > **What it means:**
 >
-> This is measured, on an 8-GPU A100 machine, with both kernels written in the same language (Triton). The forward pass is 2.1, 3.8, 6.3 and 9.0 times faster at 8K, 16K, 32K and 64K. The backward pass gains less: 1.1, 2.0, 3.4 and 6.0 times. The paper does not explain the gap.
->
-> At 8K the backward pass is barely faster. Sparse attention pays off only at lengths where the skipped work outweighs the fixed overheads. DSA meets the same rule.
+> These two numbers are measured, not counted. Both kernels are written in the same language, so the comparison is about the method.
 
 </details>
 
@@ -211,6 +217,8 @@ Seven months after the NSA paper, DSA appeared in DeepSeek-V3.2-Exp. It is not N
 | Tested on | 27B research model | the 671B production model |
 
 The biggest change is the last two rows. DeepSeek did not want to train a new 671B model from scratch to try sparse attention. It wanted to add sparsity to V3.1-Terminus, a model already trained with dense MLA. That decided the design. The new parts had to fit around MLA without changing it, and they had to learn in continued training.
+
+One row hides a turn. The NSA paper had already tried a separate scorer for blocks, trained with a KL loss (§6.1). On a 3B model it gave a worse training loss than NSA, and the authors warned that such an extra loss "often degrades model performance". DSA uses a separate scorer with a KL loss after all. The setting is different: single tokens, a model that is already trained, and a warm-up with dense attention. The V3.2 paper does not compare the two.
 
 ## Our experiment: a lightning indexer from scratch
 
@@ -253,7 +261,7 @@ def sparse_attention(q, c, idx):
     return torch.einsum('bhtk,btkc->bthc', a, sel)                 # (B,T,H,DC)
 ```
 
-Then the script runs a dense warm-up. That is the first of DeepSeek's two training stages, which [the page before](deepseek-what-sparse-attention-saves.md#teaching-the-indexer-two-stages-of-continued-training) explains. The main model is frozen, and only the indexer trains, with $$D_{\mathrm{KL}}(p \,\|\, \mathrm{Softmax}(I))$$, for 400 steps on fresh random sequences. It tests on a fixed batch that it never trained on. Here is the full output:
+Then the script runs a dense warm-up. That is the first of DeepSeek's two training stages, which [the page before](deepseek-sparse-attention-measured-and-trained.md#teaching-the-indexer-two-stages-of-continued-training) explains. The main model is frozen, and only the indexer trains, with $$D_{\mathrm{KL}}(p \,\|\, \mathrm{Softmax}(I))$$, for 400 steps on fresh random sequences. It tests on a fixed batch that it never trained on. Here is the full output:
 
 ```text
 Setup: 4,096 cached tokens, 32 queries per sequence, 16 heads sharing one 32-dim latent, indexer 16 heads x 16 dims, keep k = 64 (1.56%)
@@ -301,7 +309,9 @@ Multiply-adds per query token:
 
 Three more lines answer three more questions. FP8: rounding the indexer's queries and keys to 8 bits changes only 4.8% of the selected tokens. Our script rounds the numbers and then multiplies in 32 bits; it has no FP8 kernel. So this shows that a ranking survives coarse numbers, which is what lets DeepSeek run the indexer in FP8. It says nothing about speed. Method 2: PyTorch's own `scaled_dot_product_attention`, given a mask that allows only the selected tokens, gives the same output as our gather to within $$4.8 \times 10^{-6}$$. So the from-scratch sparse attention is correct. And the multiply-adds: 3.8 times fewer than dense here.
 
-Why only 3.8 times, against 13.4 for V3.2 at 128K by our count? Our toy indexer is large next to its main attention: a ratio of 4 per pair, against 17 in V3.2. Both keep the same share of the tokens, 1 in 64. So the saving is $$1 / (1/4 + 1/64) = 3.8$$ here and $$1 / (1/17 + 1/64) = 13.4$$ for V3.2.
+With the 16 weights $$w$$ for each score counted too, it would be 3.6 times.
+
+Why only 3.8 times, against 13.4 for V3.2 at 128K by our count? Our toy indexer is large next to its main attention: a ratio of 4 per pair, against 17 in V3.2. Both keep the same share of the tokens, 1 in 64. Put both into [the ratio of the two costs](deepseek-what-sparse-attention-saves.md#one-new-token): $$1 / (1/4 + 1/64) = 3.8$$ here and $$1 / (1/17 + 1/64) = 13.4$$ for V3.2.
 
 > [!WARNING] What the toy cannot show
 > Random hidden states have no meaning, so the toy shows the mechanism, not the quality of a language model. Our "main model" never trains, so there is no Stage 2. Real attention has structure that our random matrices lack, such as recent tokens and repeated names. And our hidden states needed a shared mean direction. With pure zero-mean noise, the per-query weights $$w$$ flip sign at random, and the indexer failed to learn. Real hidden states have such shared directions, but this is a property of our toy data, not a claim about DeepSeek's.
@@ -321,7 +331,7 @@ Specialist models for maths, coding, reasoning and agent tasks generate training
 >
 > A length penalty tells a model in RL training that long answers cost something. Reduce it, and the model learns to think for much longer before it answers. Speciale is the same network as V3.2, trained to think for much longer.
 >
-> Long thinking means long decode. On the AIME 2025 maths contest, Speciale used about 23,000 output tokens per problem on average, and about 77,000 on Codeforces problems. Every one of those tokens is a decode step at a growing position. That is the right side of the decode curve in Figure 3, where DSA cuts cost the most.
+> Long thinking means long decode. On the AIME 2025 maths contest, Speciale used about 23,000 output tokens per problem on average, and about 77,000 on Codeforces problems. Almost every one of those tokens needs its own decode step, at a growing position. That is the right side of the decode curve in Figure 3, where DSA cuts cost the most.
 
 The paper reports Speciale at gold-medal level in four 2025 competitions. It scored 35 of 42 points at the IMO and 492 of 600 at the IOI. It also reached gold at the Chinese Mathematical Olympiad and solved 10 of 12 problems at the ICPC World Finals. It scored 96.0 on AIME 2025.
 

@@ -4,14 +4,14 @@ description: "The parts around DeepInfer's core: DSpark's scheduled checks, CPU 
 date: 2026-11-10
 tags: [deepseek, inference, serving, vllm, sglang, moe, kv-cache, speculative-decoding]
 series: "DeepSeek, From the Ground Up"
-series_part: 27
+series_part: 31
 motif: blocks
 accent: "#3987e5"
 ---
 
-[The page before this one](deepseek-9-deepinfer.md) read the core of DeepInfer, the engine that DeepSeek uses in production and released on 20 October 2026. It showed a scheduler that votes, a KV cache of 890 bytes for each token, and experts that are copied to balance the load. This page goes around that core. It reads how the engine checks guessed tokens and where the prefix cache lives. Then it lists what DeepSeek measured, and puts the engine next to vLLM and SGLang.
+[The page before this one](deepseek-9-deepinfer.md) read the core of DeepInfer, the engine that DeepSeek uses in production and released on 20 October 2026. It showed a scheduler that votes, a KV cache of 890 bytes for each token, and experts that are copied to balance the load. This page goes around that core.
 
-The rules are the same as before. We read DeepInfer at commit `cdd32f0` of 16 December 2026, vLLM at v0.36.0 and SGLang at v1.0.1. We did not run DeepInfer, because it needs NVIDIA SM100 (Blackwell) GPUs or Huawei Ascend 950 chips. DeepInfer serves one model, DeepSeek-V4.1-Flash, and we follow one request with a context of 131,072 tokens.
+We read DeepInfer at commit `cdd32f0` of 16 December 2026, vLLM at v0.36.0 and SGLang at v1.0.1. We did not run DeepInfer, because it needs NVIDIA SM100 (Blackwell) GPUs or Huawei Ascend 950 chips. DeepInfer serves one model, DeepSeek-V4.1-Flash, and we follow one request with a context of 131,072 tokens.
 
 > [!TIP] The whole idea in one minute
 > A draft head guesses 5 tokens, and DSpark checks only as many as pay for themselves at the current load. The CPU work of a step hides behind the GPU work of the next step. The prefix cache is not in the engine: in production it is a separate store on SSDs, and that store is not released.
@@ -23,7 +23,7 @@ The rules are the same as before. We read DeepInfer at commit `cdd32f0` of 16 De
 Speculative decoding lets a small draft head guess several tokens, and the big model checks them all in one pass. The page on [speculative decoding](llm-inference-4-speculative-decoding.md) explains why the big model's output keeps the same probabilities. DeepSeek's drafter is DSpark, which [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) introduced. In DeepInfer the draft head guesses 5 tokens by default (`DEEPINFER_USE_NEXTN_DECODE=5`).
 
 > [!DEFINITION] Acceptance rate
-> The chance that the big model's check keeps a guessed token. If the big model gives the token probability $$p$$ and the draft head gave it $$q$$, the check keeps it with chance $$\min(1, p/q)$$. With $$p = 0.3$$ and $$q = 0.6$$ that is 0.5. A guess counts only if every guess before it was also kept.
+> The chance that the big model's check keeps a guessed token. If the big model gives the token probability $$p$$ and the draft head gave it $$q$$, the check keeps it with chance $$\min(1, p/q)$$. With $$p = 0.3$$ and $$q = 0.6$$ that is 0.5. Averaged over all tokens that the draft head could propose, the chance is $$\sum_x q(x) \min(1, p(x)/q(x)) = \sum_x \min(p(x), q(x))$$, the overlap of the two distributions. A guess counts only if every guess before it was also kept. After a rejection, the big model supplies a replacement, drawn in proportion to $$\max(0, p(x) - q(x))$$. That step keeps its output probabilities exact.
 
 Checking a guess is not free. Under light load, an extra token in the batch costs almost nothing. Under heavy load, it takes a place that another request could use. So the right number of tokens to check depends on both the guess's chances and the current load. DSpark adds a confidence head that predicts each guess's chance, and a scheduler that chooses the lengths.
 
@@ -46,7 +46,7 @@ $$
 a_{r,j} = \prod_{i=1}^{j} c_{r,i}
 $$
 
-$$c_{r,i}$$ is the confidence head's chance for guess $$i$$ of request $$r$$, given that the guesses before it were right. $$a_{r,j}$$ is the chance that guesses 1 to $$j$$ are all right. Take a request whose first two confidences are 0.95 and 0.93. Then $$a_1 = 0.95$$ and $$a_2 = 0.95 \times 0.93 = 0.88$$.
+$$c_{r,i}$$ is the confidence head's chance for guess $$i$$ of request $$r$$, given that the guesses before it were right. $$a_{r,j}$$ is the chance that guesses 1 to $$j$$ are all right (DSpark paper, Algorithm 1, line 2). Take a request whose first two confidences are 0.95 and 0.93. Then $$a_1 = 0.95$$ and $$a_2 = 0.95 \times 0.93 = 0.88$$.
 
 The second equation is the paper's objective. The engine wants the most expected tokens for each second.
 
@@ -54,7 +54,7 @@ $$
 \Theta(B) = \tau(B) \cdot \mathrm{SPS}(B), \qquad \tau(B) = R + \sum_{\text{chosen } (r, j)} a_{r,j}
 $$
 
-$$B$$ is the number of tokens in the verification pass. $$R$$ is the number of requests, and each request always gets its one real token. $$\tau(B)$$ is the number of tokens the engine expects to accept in this step. $$\mathrm{SPS}(B)$$ is the measured number of steps for each second for a pass of $$B$$ tokens. Adding a guess raises $$\tau$$ by its chance but can lower $$\mathrm{SPS}$$.
+$$B$$ is the number of tokens in the verification pass. $$R$$ is the number of requests, and each request always gets its one real token. $$\tau(B)$$ is the number of tokens the engine expects to accept in this step. It is a plain sum, because each guess adds one token with chance $$a_{r,j}$$ and nothing otherwise. [The page on mHC and DSpark](deepseek-mhc-and-four-bit-weights.md#dspark-and-the-official-v4-releases) derives this step by step. $$\mathrm{SPS}(B)$$ is the measured number of steps for each second for a pass of $$B$$ tokens, real and guessed. Adding a guess raises $$\tau$$ by its chance but can lower $$\mathrm{SPS}$$.
 
 Now a worked example, from our toy in `part9_toys.py`. It has four invented requests and an invented step-time curve. Two requests look like code or JSON, with high confidence. Two look like chat. Each has 5 guesses, so there are 20 guesses and 4 real tokens. These are the survival chances $$a_{r,j}$$ that come from the invented confidences:
 
@@ -68,7 +68,7 @@ Now a worked example, from our toy in `part9_toys.py`. It has four invented requ
 The pass runs as a CUDA graph.
 
 > [!DEFINITION] CUDA graph
-> A recorded sequence of GPU work that can be replayed with almost no CPU cost. It has a fixed size, so a smaller batch is padded up to the next recorded size. Our toy has graphs of 4, 8, 12, 16, 20 and 24 tokens.
+> A recorded sequence of GPU work that can be replayed with almost no CPU cost. It has a fixed size, so a smaller batch is padded up to the next recorded size and takes that size's time. Our toy has graphs of 4, 8, 12, 16, 20 and 24 tokens.
 
 ```text
 $ python part9_toys.py   (results/part9_toys_stdout.txt, the choice for each graph size)
@@ -81,7 +81,7 @@ $ python part9_toys.py   (results/part9_toys_stdout.txt, the choice for each gra
   best graph size: 16 tokens = 4 real + 12 of 20 draft tokens; 9.69 of those 12 are expected to survive
 ```
 
-Check one line by hand: $$13.69 / 12.0 = 1.141$$ expected tokens for each millisecond. The best plan checks 16 tokens. Those are the 4 real tokens and the 12 best guesses: all 5 for each of the two confident requests, and 1 for each chat request. Their chances add up to 3.92, 4.27, 0.80 and 0.70, which is 9.69, and the 4 real tokens make 13.69. Checking all 24 tokens gives $$15.08 / 15.6 = 0.967$$, which is 15% lower than the peak.
+Check one line by hand: $$13.69 / 12.0 = 1.141$$ expected tokens for each millisecond. The best plan checks 16 tokens. Those are the 4 real tokens and the 12 best guesses: all 5 for each of the two confident requests, and 1 for each chat request. Their chances, before rounding, add up to 3.92, 4.27, 0.80 and 0.70, which is 9.69, and the 4 real tokens make 13.69. Checking all 24 tokens gives $$15.08 / 15.6 = 0.967$$, which is 15% lower than the peak.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 440" role="img" aria-label="A funnel. At the top, 20 guessed tokens from 4 requests. In the middle, the 12 most likely guesses are checked. At the bottom, 9.69 of them are expected to survive."><text class="sk-t sk-b" x="300" y="30" font-size="22" text-anchor="middle">4 requests, 5 guesses each</text><path class="sk-f2" d="M40 50L560 50L470 150L130 150Z"/><path class="sk-l2" d="M39.1 49.4 C144.8 51.7, 248.1 51.5, 559.3 49.4 M39.8 49.9 C221.3 52.6, 403.7 52.6, 560 49.7 M558.6 49.7 C531.6 82.4, 503.5 114.6, 471.9 152.1 M560.1 50.4 C534.8 77.7, 511 105.8, 470.9 150.5 M469.5 148.9 C364.1 151.8, 259.6 151.9, 130.6 150.9 M469.6 150.7 C390.9 152.3, 312.3 152.4, 130.4 150.2 M128.9 147.8 C113.4 130.1, 94.6 109.3, 40.2 49.5 M129.5 151.1 C99 113.9, 67.4 79.6, 39 51"/><text class="sk-t sk-b" x="300" y="110" font-size="22" text-anchor="middle">20 guessed tokens</text><path class="sk-f1" d="M130 162L470 162L400 262L200 262Z"/><path class="sk-l1" d="M130.6 163.3 C197.6 159.6, 267.1 160.3, 469.7 162.8 M129.9 161.4 C256.5 160.3, 381.9 161.3, 470.3 161.3 M468.1 162 C444 196.6, 421.8 231.7, 401.2 260.9 M469.3 162.7 C446.1 197.1, 419.8 230.8, 400.3 261.8 M398.4 262.3 C333.2 264.6, 270.4 264.3, 200.7 260.8 M399.5 261.9 C358.8 260.9, 316.5 262.7, 200.5 261.3 M200.3 261.7 C178.4 235, 155.8 203, 128.6 162.4 M200.8 263.1 C179.3 230.4, 157.6 199.4, 130.6 163"/><text class="sk-t sk-b" x="300" y="208" font-size="22" text-anchor="middle">12 are checked</text><text class="sk-t sk-cq" x="300" y="236" font-size="19.5" text-anchor="middle">the most likely first</text><path class="sk-f3" d="M212 276L388 276Q400 276 400 288L400 334Q400 346 388 346L212 346Q200 346 200 334L200 288Q200 276 212 276Z"/><path class="sk-l3 sk-hatch" d="M203.3 278.7 C203.3 278.7, 203.3 278.7, 203.3 278.7 M203.3 278.7 C203.3 278.7, 203.3 278.7, 203.3 278.7 M202 293.2 C208.6 288.8, 210.1 284.3, 214.6 281.1 M202.8 293.7 C207.4 287.1, 212 282.6, 215.4 280 M204.7 306.6 C207.3 302.2, 215.2 295.8, 228.8 280.1 M202.4 307.2 C208.6 299.4, 216 291.7, 227.1 278.1 M203.4 320.3 C213.3 309.6, 221 300.5, 237.5 278.2 M203.7 318.7 C210.5 310.5, 219.7 300.6, 238.1 278 M201.4 334.9 C221.7 312.2, 240.6 291.4, 251.7 277.4 M203.2 333.1 C216.8 320.5, 228.8 303.3, 249.8 278.5 M206 346.5 C219.1 330.8, 229 318, 264 279.3 M204.4 344.5 C224.8 323.4, 246.1 300.7, 263.1 278.8 M218.8 345.2 C235.9 326.1, 252.9 309, 272.8 280.6 M216.5 345.3 C230.8 328.4, 245.5 310.7, 275.8 279.6 M231 344.7 C240.5 329.5, 251.9 314.5, 286.4 278.2 M228.3 345 C243.1 328.8, 255.7 314.5, 286.8 279.5 M241.6 345.9 C262.1 319.8, 281.4 294.1, 297.2 279.1 M242 345.8 C261 323.8, 279.8 299.3, 298 280 M254 344 C277.6 319.6, 297.8 297.3, 308.8 278.2 M254.1 344.1 C272.9 323, 292.3 299.9, 310.8 278.7 M262.8 346.5 C287.6 321.2, 309.8 292.7, 323.3 277.4 M263.8 344.7 C283.7 323.4, 302.6 301.6, 321.5 279 M276.1 343.8 C297.4 323.2, 316.7 299.1, 336.3 276.8 M277.1 345.8 C289.3 330.1, 303.8 312.1, 334.5 279.5 M290 343.8 C308.7 320.5, 328 299.8, 343.8 280.4 M288.3 345.7 C306.9 325.8, 322.5 304.5, 345.1 278.8 M302.3 343.1 C318.6 326.2, 334.9 304.4, 357.2 278.9 M301.4 345.3 C314.1 329.7, 329.7 313.4, 358.4 278.2 M312.2 344.3 C335.1 319.2, 357.8 294.5, 371.7 281.3 M312.3 345 C325.8 331.4, 338 316.8, 369.2 279.5 M326.8 343.3 C347.2 319.9, 367.2 294, 382.1 279.5 M324 345.4 C336.7 330.8, 349 317.9, 382.5 279.7 M334.6 346.7 C358.1 325.8, 374.7 301.6, 393.4 277.1 M337 346.1 C355.9 321.6, 376.5 299.4, 395 279.1 M349.9 343 C362.2 327.1, 376.8 312.7, 403.7 283.2 M349.2 344.2 C365.1 325.1, 382.6 308, 402.1 284.3 M360.6 345.8 C369.1 332, 382.5 321.6, 401.9 295.6 M359.6 345 C369.4 335.5, 377 325.4, 401.4 295.8 M373.3 342.8 C380.3 334.5, 391.6 324.2, 401.2 309 M371.5 345.2 C380.4 334.8, 388.2 325.8, 402.4 310.7 M385.9 344.1 C388.3 338.8, 394.7 329, 401.9 326.4 M384.4 344.6 C387.7 339.7, 393.3 334.4, 401.7 323.7"/><path class="sk-l3" d="M210.4 275.6 C245.9 280.1, 282.9 279, 385.9 278.1 M212.6 275.6 C248.9 276.6, 287 277, 387.1 276.6 M388 276 C394.4 277.5, 400.6 281.1, 401.7 288.8 M386.1 275.9 C397.7 275.6, 400.4 277.7, 402 287.9 M400.9 287.2 C397.8 299.6, 400.5 316.6, 399.1 336 M400 288.6 C399.2 303.2, 401 318.7, 400.7 334.2 M400 334 C400.3 341.2, 398.1 348, 387 345 M400.9 332.7 C400.9 340.5, 395 344.2, 387.2 346.7 M387.9 348.1 C345.1 343.9, 305.6 344, 214.2 344.3 M387.3 347 C328.2 346.1, 266.4 346, 212.3 346.2 M212 346 C202.8 346.4, 201.9 341, 199.2 335.5 M212.6 344.5 C205.8 345.7, 201.8 342.5, 201.5 333.2 M200.9 334.8 C201.2 325.6, 200 312.7, 201.6 286.4 M199.4 334.8 C201.1 320.5, 200.3 306.3, 199 289 M200 288 C202 279, 203.2 276.5, 214.2 275.3 M202.1 287.5 C201.1 280.8, 204.8 274.7, 213.9 275.9 M212 276 C212 276, 212 276, 212 276 M212 276 C212 276, 212 276, 212 276"/><text class="sk-t sk-b" x="300" y="305" font-size="20" text-anchor="middle">9.69 survive</text><text class="sk-t sk-cq" x="300" y="330.6" font-size="19.5" text-anchor="middle">expected</text><text class="sk-t sk-cbad sk-b" x="590" y="252" font-size="20" text-anchor="end">8 skipped</text><path class="sk-lbad" d="M441.6 206.5 C456.8 213.4, 474.3 218.4, 519.2 232.3 M441 209 C459.5 213.9, 478.5 219.2, 519.6 232.3"/><path class="sk-lbad" d="M520.1 232.6 C516.7 232.6, 514.7 233.7, 507.6 234.7 M519.7 232.1 C516.9 233.1, 513.6 233.6, 507.4 235.2"/><path class="sk-lbad" d="M519.7 232.2 C518.2 229.8, 516.8 228.8, 511.9 222.8 M519.8 231.8 C517.5 229.5, 514.9 226.3, 511.4 222.3"/><text class="sk-t" x="300" y="386" font-size="20" text-anchor="middle">plus 4 real tokens, one for each request:</text><text class="sk-t sk-b" x="300" y="416" font-size="21" text-anchor="middle">16 tokens in the pass</text></svg><figcaption>In short: of 20 guessed tokens in the toy, the engine checks the 12 most likely ones, and it expects 9.69 of them to survive.</figcaption></figure>
 
@@ -114,7 +114,7 @@ Algorithm 1 adds guesses one by one and stops at the first drop in throughput. O
         }
 ```
 
-Why did the paper stop early at all? The confidence of a later guess depends on the guess before it. If the engine looks at all of them and then decides how many to check, that choice can bend the output probabilities. Section 5.2 of the paper gives the way out, and the code follows it. The total number of checks comes from the confidences of two steps earlier. Only the sharing of that total between requests uses the newest ones.
+Why did the paper stop early at all? The confidence of a later guess depends on the guess before it. If the engine looks at all of them and then decides how many to check, that choice can bend the output probabilities. Section 5.2 of the paper gives the way out, and the code follows it. The total number of checks comes from the confidences of two steps earlier. Only the sharing of that total between requests uses the newest ones. This relies on the CPU overlap of the next section: a comment in the code warns of a small dependency without it.
 
 Two more details are in the code. The step-time curve is corrected while the engine runs, with a fitted slope and the measured sampler time. And the ranks can agree on one size, so that a rank with a small plan does not wait for a slow neighbour. That agreement is an option, `DEEPINFER_MTP_DP_SYNC_ALGORITHM` set to `simple` or `complex`. By default, each rank keeps its own choice.
 
@@ -122,7 +122,7 @@ Two more details are in the code. The step-time curve is corrected while the eng
 
 DeepSeek's own measurement is more modest than our toy. On the Open-PerfectBlend dataset with EP64 benchmark data, the Q&A reports these estimated numbers:
 
-| Requests on each rank | Tokens checked, fixed / variable | Tokens accepted, fixed / variable | Estimated tokens/s for each rank, fixed / variable | Gain |
+| Requests on each rank | Guesses checked for each request, fixed / variable | Tokens accepted, fixed / variable | Estimated tokens/s for each rank, fixed / variable | Gain |
 |---:|---:|---:|---:|---:|
 | 16 | 5 / 4.44 | 3.32 / 3.24 | 4,891 / 4,816 | −1.5% |
 | 32 | 5 / 3.65 | 3.25 / 3.17 | 8,964 / 9,111 | +1.6% |
@@ -131,7 +131,7 @@ DeepSeek's own measurement is more modest than our toy. On the Open-PerfectBlend
 | 72 | 5 / 3.24 | 3.29 / 3.12 | 14,962 / 15,961 | +6.7% |
 | 96 | 5 / 3.24 | 3.30 / 3.15 | 16,817 / 18,660 | +11.0% |
 
-The pattern matches the theory. At light load, checking everything is nearly free and the variable plan even loses a little. At heavy load, skipping weak guesses frees room for other requests. The feature is off by default; the README tells you to set `DEEPINFER_ENABLE_MTP_VARLEN=1`.
+The pattern matches the theory. At light load, the variable plan even loses a little. At heavy load, skipping weak guesses makes each step faster, and that gains more than the lost guesses cost. The feature is off by default; the README tells you to set `DEEPINFER_ENABLE_MTP_VARLEN=1`.
 
 The other two engines now have the same idea. vLLM v0.36.0 has `vllm/v1/worker/gpu/spec_decode/adaptive_verification.py`, which scores each draft slot by "its survival probability". It is behind `enable_adaptive_verification`, off by default and for DSpark only. SGLang v1.0.1 has a planner for it in `python/sglang/srt/speculative/dspark_components/dspark_planner.py`. We read these files but did not compare the three planners line by line.
 
@@ -184,13 +184,13 @@ The Q&A gives more detail. The Entrypoint matches prefixes by "a hash-chain pref
 The reason for this split is load balancing. If the cache sits on the prefill GPU, a request should go to the machine that holds its prefix, but that machine may be busy. With a shared store, any machine can serve any request.
 
 > [!TIP] In production
-> Both open engines can also use 3FS for KV storage: vLLM has a connector under `vllm/distributed/kv_transfer/kv_connector/v1/hf3fs/`, and SGLang has a storage backend under `mem_cache/storage/hf3fs/`. If you want DeepSeek's design of "KV on a shared SSD cluster", those are the open paths today.
+> Both open engines can also use 3FS for KV storage: vLLM has a connector under `vllm/distributed/kv_transfer/kv_connector/v1/hf3fs/`, and SGLang has a storage backend under `mem_cache/storage/hf3fs/`. If you want DeepSeek's design of "KV on a shared SSD cluster", those are the open paths today. Check V4.1 first: vLLM's connector demands the same cache shape for every layer.
 
 ### Rebuilding the window after a hit
 
 One problem is special to V4.1. A prefix hit restores the compressed block KV, but the sliding-window state may be missing. Exact repair is expensive, because each layer looks 128 tokens back into the layer below. Over $$L$$ layers that adds up to $$L \times 128$$ tokens, so 20 layers need $$20 \times 128 = 2{,}560$$ tokens. The answer is "SWA bounded replay": compute only a short tail again, with attention cut off at the start of that piece.
 
-There are two uses. On the encoder side (layers 0 to 19), replay repairs the window after a prefix hit without one. On the decoder side (layers 20 to 39), it runs at every prefill: those layers see only the tail of the prompt, because their global KV is made from the encoder's output. The README sets the decoder tail to 140 tokens, a little more than the 128-token window.
+There are two uses. On the encoder side (layers 0 to 19), replay repairs the window after a prefix hit without one. The hit becomes one block shorter, and those 128 tokens run again. On the decoder side (layers 20 to 39), it runs at every prefill: those layers see only the tail of the prompt, because their global KV is made from the encoder's output. The README sets the decoder tail to 140 tokens, a little more than the 128-token window.
 
 The result is an approximate window, at a fixed cost. The Q&A says the decoder-side version alone is "nearly halving total prefill computation". The decoder side is controlled by `DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE=compact` and `DEEPINFER_YOCO_PREFILL_KEEP_TOKENS=140`, and it is off by default. SGLang has matching flags for both sides, `--enable-encoder-swa-bounded-replay` and `--enable-decoder-swa-bounded-replay`. The vLLM V4.1 package has a `decoder_replay_layers.py` file. We did not trace how close they are.
 
@@ -206,13 +206,13 @@ vLLM and SGLang both ship working transfer paths. vLLM has KV connectors for NIX
 
 DeepInfer did not stand still after 20 October. The README has a news entry dated 28 November 2026, and the commit of 1 December carries the code for it. Four changes matter for this page.
 
-The first is Ascend. The entry lists "systematic optimizations for Ascend 950DT NPUs": "fused attention, Mega Gate, Mega-MHC", batch-invariant inference and deterministic sampling. The README now shows benchmark charts for Ascend 950 beside the ones for SM100. The first release had charts for NVIDIA only.
+The first is Ascend. The entry lists "systematic optimizations for Ascend 950DT NPUs": "fused attention, Mega Gate, Mega-MHC", batch-invariant inference and deterministic sampling. The README now has benchmark charts for Ascend 950 too.
 
 The second is the runtime. The entry says the engine now captures "target sampling and verification in device graphs", and that prefill post-processing overlaps with model execution. That is the CPU overlap from the section above, now on both kinds of step.
 
 The third is a rule we met on the page before: the spare places of a sliding-window ring went from 6 to 16. The fourth is in the Q&A. Its revenue figure changed from one number to two, one for each kind of chip. The section on DeepSeek's reports below gives them.
 
-The engine also depends on libraries that DeepSeek published in the same months. The GitHub pages give their creation dates: DeepJIT on 8 September 2026, DeepSelect on 9 September, deepseek-recipe on 10 September, and the two Ascend kernel libraries on 29 and 30 September. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what else DeepSeek shipped in those months.
+The engine also depends on libraries that DeepSeek published in the same months. They are DeepJIT, DeepSelect, deepseek-recipe and the two Ascend kernel libraries. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what else DeepSeek shipped in those months.
 
 ## Numbers, kernels and the rest
 
@@ -228,7 +228,7 @@ DeepInfer pins six kernel libraries as git submodules: FlashMLA, DeepGEMM, DeepE
 |---|---|
 | FlashMLA | `flash_mla_sparse_fwd` and `flash_mla_with_kvcache`, the attention kernels |
 | DeepGEMM | Mega MoE, FP8 × FP4 grouped GEMMs, the indexer's paged MQA logits, the fused mHC kernel |
-| DeepEP | expert dispatch and combine, Engram buffers, context parallelism |
+| DeepEP | expert dispatch and combine, context parallelism, and buffers for Engram, the model's lookup table, which is split over the ranks |
 | DeepSelect | top-k selection for the indexer and the sampler |
 | TileKernels | quantization, mHC and Engram kernels |
 | TileLang (in-tree) | 24,020 lines: sampler, cache stores, metadata preparation, the expert-balancing plan, DSpark scheduling on GPU |
@@ -238,7 +238,7 @@ The engine also sets a cache folder for DeepJIT, the JIT runtime that the vendor
 
 ### CUDA graphs
 
-Decode steps run through captured CUDA graphs. By default, graph sizes are 1, 2, 4, then every 8 tokens up to the maximum; the benchmark script uses steps of 32. The DSpark draft head has its own graph runner.
+Decode steps run through captured CUDA graphs. By default, graph sizes are 1, 2, 4, then every 8 tokens up to the maximum; the benchmark script uses steps of 32.
 
 ### Determinism
 
@@ -250,7 +250,7 @@ All numbers in this section are DeepSeek's own. We could not reproduce any of th
 
 The README shows four charts for V4.1-Flash at a context of 131,072 tokens, the length of our request.
 
-But the requests are not independent. The script computes one prefix of 126,976 tokens once, and all requests share its cache blocks. Each request adds only 4,096 tokens of its own, and the prefill charts count only those. So 256 requests start with about 1 GiB of blocks, not the 27.8 GiB that separate prompts would need. Each setup runs inside one scale-up domain, a group of chips with fast direct links. The SM100 charts use 4 GPUs for prefill and 64 for decode. The Ascend 950 charts use 8 NPUs for prefill and 64 for decode. We read the points off the charts of commit `cdd32f0`, so the values below are approximate:
+But the requests are not independent. On each rank, the script makes one random prompt and copies it for all requests. They share the cache blocks of its first 126,976 tokens. Only the last 4,096 are computed for each request, and the prefill charts count only those. So 256 requests on a rank start with about 1 GiB of blocks, not the 27.8 GiB that separate prompts would need. Each setup runs inside one scale-up domain, a group of chips with fast direct links. The SM100 charts use 4 GPUs for prefill and 64 for decode. The Ascend 950 charts use 8 NPUs for prefill and 64 for decode. We read the points off the charts of commit `cdd32f0`, so the values below are approximate:
 
 | Chart | Setup | Smallest batch | Largest batch |
 |---|---|---|---|
@@ -267,12 +267,12 @@ $$
 \tau = 1 + k \cdot a, \qquad \text{tokens/s for each GPU} = \mathrm{SPS} \times R \times \tau
 $$
 
-$$k$$ is the number of draft tokens and $$a$$ is the average chance that a drafted token survives, over all $$k$$ positions. It is the mean of the $$a_{r,j}$$ from before, not of the confidences $$c$$. $$\mathrm{SPS}$$ is the measured number of steps for each second, and $$R$$ is the number of requests on the rank.
+$$k$$ is the number of draft tokens and $$a$$ is the average chance that a drafted token survives, over all $$k$$ positions. It is the mean of the $$a_{r,j}$$ from before, not of the confidences $$c$$. So $$k \cdot a$$ is their sum, and this is the same $$\tau$$ for one request. $$\mathrm{SPS}$$ is the measured number of steps for each second, and $$R$$ is the number of requests on the rank. Each rank here is one GPU; with context parallelism, divide by the GPUs in a rank.
 
 A small case first: with $$k = 2$$ and $$a = 0.5$$, a step gives $$\tau = 1 + 2 \times 0.5 = 2$$ tokens. The charts use $$k = 3$$ and $$a = 0.75$$, so $$\tau = 1 + 3 \times 0.75 = 3.25$$. Check the last SM100 point: about 108 tokens/s for each user means $$108 / 3.25 = 33$$ steps for each second. Then $$33 \times 256 \times 3.25$$ is about 27,500 tokens/s, close to the point we read.
 
 > [!WARNING]
-> The acceptance rate of 75% is an input, not a measurement. The examples README says the decode curves use "an assumed 75% per-token draft acceptance ... not a measured acceptance rate". The benchmark script goes further and prints throughput as if every draft token were accepted, which it calls "full-acceptance accounting". Real traffic with lower acceptance would give lower numbers.
+> The acceptance rate of 75% is an input, not a measurement. The examples README says the decode curves use "an assumed 75% per-token draft acceptance ... not a measured acceptance rate". The benchmark script goes further and prints throughput as if every draft token were accepted, which it calls "full-acceptance accounting". The script also forces a balanced load on the experts and uses random Engram lookups. Real traffic with lower acceptance or worse balance would give lower numbers.
 
 The Q&A adds system-level figures. One cluster serves 155 trillion tokens in a day. At the off-peak price, revenue for each accelerator-hour is US$47.5 for SM100 and US$17.6 for the Ascend 950DT setup. The version of 3 November gave one figure, US$38 for each GPU-hour. The Q&A also says load balancing reaches "roughly 80% of a perfectly balanced offline benchmark".
 
@@ -296,7 +296,7 @@ For scale, the February 2025 write-up for V3 and R1 reported 608 billion input t
 | Licence | Apache-2.0 | Apache-2.0 | Apache-2.0 |
 | Maturity | v0.1.0 "Beta", first commit 20 October 2026, used in DeepSeek's production by its README | many releases, wide community | many releases, wide community |
 
-The table is fair only with one more fact. vLLM and SGLang are general engines: they must serve hundreds of models on many kinds of chip. DeepInfer serves one model on two kinds of chip. Most rows show that one difference from a new side.
+vLLM and SGLang are general engines: they must serve hundreds of models on many kinds of chip. DeepInfer serves one model on two.
 
 ## When to choose which
 
@@ -308,7 +308,7 @@ The table is fair only with one more fact. vLLM and SGLang are general engines: 
 
 **Run DeepInfer** if you have SM100 GPUs or Ascend 950 NPUs, you serve V4.1-Flash in large offline batches, and you want results that you can repeat. Batch-invariant inference and deterministic sampling are real reasons to choose it for evaluation or data generation. The repository even ships evaluation scripts for AIME 2026, HLE and GPQA Diamond.
 
-**Build on DeepInfer** only if you can write the missing pieces: an online server, a KV store, load balancers and the prefill-to-decode transfer. The README is honest that these are needed for "a complete inference service".
+**Build on DeepInfer** only if you can write the missing pieces: an online server, a KV store, load balancers and the prefill-to-decode transfer.
 
 ## What is not open, or not supported
 
@@ -321,7 +321,7 @@ The table is fair only with one more fact. vLLM and SGLang are general engines: 
 - DeepSeek's internal FlashMLA has an extra hand-tuned optimisation that the public one lacks.
 
 > [!TAKEAWAYS]
-> - DSpark checks only the draft tokens that raise expected throughput at the current load; DeepSeek estimates −1.5% to +11% against checking all 5.
+> - DSpark picks the number of checks with the best expected throughput at the current load; DeepSeek estimates −1.5% to +11% against checking all 5.
 > - vLLM v0.36.0 and SGLang v1.0.1 now have their own confidence-scheduled verification for DSpark.
 > - The CPU work of a step overlaps with the GPU work of the next one, for decode and, since 28 November 2026, for prefill.
 > - Prefix caching, the 3FS KV store, load balancers and prefill-to-decode transfer exist in production but are not in the repository.

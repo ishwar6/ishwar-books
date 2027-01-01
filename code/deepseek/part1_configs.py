@@ -134,5 +134,5 @@ log(f'DeepSeek-V3 share of weights one token uses: {v3["active"] / v3["total"] *
     f'({B(v3["active"])} of {B(v3["total"])})')
 f = next(r for r in rows if r['repo'] == 'DeepSeek-V4-Flash')
 log(f'DeepSeek-V4-Flash experts alone: {B(f["total"])}, which is {f["total"] / 284e9 * 100:.0f}% of the published 284B')
-log(f'Config files read: {len(rows)}, total size {sum(r["config_bytes"] for r in rows) / 1024:.1f} KB')
+log(f'Config files read: {len(rows)}, total size {sum(r["config_bytes"] for r in rows) / 1024:.1f} KiB')
 save('part1_configs', rows)

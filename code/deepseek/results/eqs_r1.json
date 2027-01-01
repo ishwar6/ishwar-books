@@ -1,0 +1,122 @@
+[
+ {
+  "id": "vote-wins",
+  "name": "The chance that a majority vote is right",
+  "tex": [
+   "P(\\text{vote right}) = \\sum_{j=(k+1)/2}^{k} \\binom{k}{j}\\, p^{j}\\, (1-p)^{k-j}"
+  ],
+  "kind": "derived",
+  "source": "Our count for two possible answers (the binomial distribution); the vote is from Wang et al. 2022",
+  "url": "https://arxiv.org/abs/2203.11171",
+  "matters": "It shows that a vote helps only when the right answer is already the favourite.",
+  "at": "why-a-vote-helps",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "temperature",
+  "name": "Softmax with a temperature",
+  "tex": [
+   "p_i = \\frac{\\exp(z_i / T)}{\\sum_{j} \\exp(z_j / T)}"
+  ],
+  "kind": "paper",
+  "source": "Hinton et al. 2015, Eq. 1; the value 0.6 is from R1, Section 3",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "It is the one knob between always the same answer and random text.",
+  "at": "one-decoding-step-by-hand",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "temperature-gap",
+  "name": "What the temperature does to a gap",
+  "tex": [
+   "\\frac{p_i}{p_j} = \\frac{\\exp(z_i / T)}{\\exp(z_j / T)} = \\exp\\Big(\\frac{z_i - z_j}{T}\\Big)"
+  ],
+  "kind": "derived",
+  "source": "The sum of the softmax cancels",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "It shows that only gaps between logits count, and T divides every gap.",
+  "at": "one-decoding-step-by-hand",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "top-p",
+  "name": "Top-p (nucleus) sampling",
+  "tex": [
+   "\\sum_{i \\in V} p_i \\ge p, \\qquad p'_i = \\begin{cases} p_i \\,/ \\sum_{j \\in V} p_j & \\text{if } i \\in V \\\\ 0 & \\text{otherwise} \\end{cases}"
+  ],
+  "kind": "paper",
+  "source": "Holtzman et al. 2020, Section 3.1, Eq. 2; the value 0.95 is from R1, Section 3",
+  "url": "https://arxiv.org/abs/1904.09751",
+  "matters": "It cuts the long tail of unlikely tokens, which together can derail a long answer.",
+  "at": "one-decoding-step-by-hand",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "pass-at-1",
+  "name": "Pass@1",
+  "tex": [
+   "\\text{pass@1} = \\frac{1}{k} \\sum_{i=1}^{k} p_i"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Section 3, page 12 (no number); after Chen et al. 2021",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "One lucky sample proves little; the mean of k samples is a steadier score.",
+  "at": "pass1-and-majority-voting-by-code",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "standard-error",
+  "name": "How far a score of k samples can be off",
+  "tex": [
+   "\\text{SE} = \\sqrt{\\frac{q\\,(1 - q)}{k}}"
+  ],
+  "kind": "standard",
+  "source": "Standard error of a proportion",
+  "url": "https://en.wikipedia.org/wiki/Standard_error",
+  "matters": "Without it, 4 of 8 against 7 of 8 looks like a proof that one model is better.",
+  "at": "how-sure-is-a-score-from-eight-samples",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "elo",
+  "name": "The Elo model: a gap in rating as a chance to win",
+  "tex": [],
+  "kind": "standard",
+  "source": "Elo rating system; Codeforces publishes the same form",
+  "url": "https://codeforces.com/blog/entry/20762",
+  "matters": "It turns a rating of 2,029 into something you can feel: how often one player beats another.",
+  "at": "summary-of-evaluation-results",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "parameter-count",
+  "name": "Why the two parameter counts differ",
+  "tex": [],
+  "kind": "count",
+  "source": "Our count from the shapes our script prints",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It shows that the student has the same design as its base model: only the weights moved.",
+  "at": "running-a-distilled-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "paper-numbers",
+  "name": "The gaps we read from the tables of the paper",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek-R1 v1, Tables 4 to 6 and Figure 1",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "The text argues with these gaps, so each one must match the tables.",
+  "at": "figure-1",
+  "main": false,
+  "ok": true
+ }
+]

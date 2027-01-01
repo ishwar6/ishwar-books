@@ -34,8 +34,10 @@ def jobs():
 def boxes_in_order():
     """(part slug, [screenshot names]) for every box of this paper, in the order the articles show them."""
     parts = []
-    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'deepseek-r1', 'part-*.md')):
-        n = int(re.search(r'^part:\s*(\d+)', open(f).read(), re.M).group(1))
+    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'deepseek-r1', '*.md')):
+        if not re.search(r'^part:', open(f).read(), re.M):   # the overview and the background pages
+            continue
+        n = float(re.search(r'^part:\s*([\d.]+)', open(f).read(), re.M).group(1))
         parts.append((n, f))
     out = []
     for _, f in sorted(parts):

@@ -33,25 +33,48 @@ The paper also shows that the reasoning of a big model can be copied into small 
 
 ## How the eight parts are organised
 
-**Before Part 1 (optional): [The Road to R1](background-the-road-to-r1.md).** How language models are trained, chain-of-thought, reinforcement learning from human feedback, PPO, and thinking at answer time.
+Each part follows the paper's own sections. A part has two or three pages, and each page takes 14 to 25 minutes.
 
-Each part follows the paper's own sections:
+**Before Part 1 (optional): the background.** [The Road to R1](background-the-road-to-r1.md) shows how a language model learns, thinks in steps, and learns from a score. [From Human Feedback to R1's Question](r1-rlhf-and-ppo.md) goes on to rankings, the KL leash and PPO.
 
-1. **[The Big Idea](part-1-the-big-idea.md)**: the title, the abstract, Figure 1 and §1. Reasoning by reinforcement learning alone, and the three things the paper releases.
-2. **[GRPO](part-2-grpo.md)**: §2.1 and §2.2.1, Equations 1 to 3. The learning algorithm, term by term, written from scratch and checked against a library.
-3. **[Rewards and the Template](part-3-rewards-and-the-template.md)**: §2.2.2, §2.2.3 and Table 1. The accuracy reward, the format reward, and the one-paragraph prompt that starts it all.
-4. **[R1-Zero and the Aha Moment](part-4-r1-zero-and-the-aha-moment.md)**: §2.2.4, Table 2, Figures 2 and 3, Table 3. What pure RL achieved, why answers got longer, and the moment the model said "Wait".
-5. **[The R1 Pipeline](part-5-the-r1-pipeline.md)**: §2.3. Cold-start data, reasoning RL with a language reward, rejection sampling, and the last RL stage for all tasks.
-6. **[Distillation](part-6-distillation.md)**: §2.4, §3.2, §4.1, Tables 5 and 6. Teaching small models with R1's answers, and why this beat RL on the small model.
-7. **[Results, Failures and Limits](part-7-results-failures-and-limits.md)**: §3, §3.1, §4.2, §5 and Table 4. How the models are scored, what the results show, what did not work, and what is still open.
-8. **[Train a Reasoner from Scratch](part-8-train-a-reasoner-from-scratch.md)**: the whole method in one short Python package. We write GRPO and the rewards ourselves and train a small model to reason on a laptop.
+1. **The big idea**: the title, the abstract, Figure 1 and §1.
+   - [Reasoning from a Reward](part-1-the-big-idea.md): what the paper claims and what it releases.
+   - [Running a Distilled R1 on a Laptop](r1-running-a-distilled-model.md): run the small model, and sample a token by hand.
+2. **GRPO**: §2.1 to §2.2.1, Equations 1 to 3.
+   - [Learning from a Group of Answers](part-2-grpo.md): from a reward to a push on the model.
+   - [The GRPO Objective, Term by Term](r1-the-grpo-objective.md): the ratio, the clip and the KL term.
+   - [The Group Baseline, and GRPO in Code](r1-the-group-baseline-and-the-code.md): the advantage, and one real step.
+3. **Rewards and the template**: §2.2.2, §2.2.3 and Table 1.
+   - [Rewards That a Program Can Check](part-3-rewards-and-the-template.md): the accuracy rule and the format rule.
+   - [Reward Hacking, and the Prompt That Starts Training](r1-reward-hacking-and-the-template.md): why there is no neural reward model here.
+4. **R1-Zero**: §2.2.4, Table 2, Figures 2 and 3, Table 3.
+   - [What Pure RL Achieved](part-4-r1-zero-and-the-aha-moment.md): the scores, the vote and the noise.
+   - [Why the Answers Grew Longer](r1-zero-longer-answers.md): length, with no reward for length.
+   - [The Aha Moment, Solved by Hand](r1-zero-aha-moment.md): the famous "Wait", checked line by line.
+5. **The R1 pipeline**: §2.3.
+   - [The Pipeline and the Cold Start](part-5-the-r1-pipeline.md): the four stages, and the first data.
+   - [Reasoning RL and Rejection Sampling](r1-reasoning-rl-and-rejection-sampling.md): a reward for language, and a filter.
+   - [The 800k Data Mix and the Last RL Stage](r1-data-mix-and-the-last-rl-stage.md): one model for all tasks.
+6. **Distillation**: §2.4, §3.2, §4.1, Tables 5 and 6.
+   - [How a Small Model Copies R1](part-6-distillation.md): what the student learns from.
+   - [The Distilled Models, Tested](r1-distilled-models-tested.md): copying against RL on the same small model.
+7. **Results, failures and limits**: §3, §3.1, §4.2, §5 and Table 4.
+   - [How R1 Is Scored](part-7-results-failures-and-limits.md): pass@1, sampling and error bars.
+   - [Pass@k, Majority Vote, and Table 4](r1-pass-at-k-voting-and-table-4.md): what the results show.
+   - [Two Failed Ideas, and the Limits of R1](r1-failed-ideas-and-limits.md): process rewards and tree search.
+8. **Train a reasoner from scratch**: the whole method in one short Python package.
+   - [The Prompt, the Rewards, the Samples](part-8-train-a-reasoner-from-scratch.md): from a question to scored answers.
+   - [GRPO as Code](r1-grpo-as-code.md): each equation, its line and its test.
+   - [The Laptop Run](r1-the-laptop-run.md): what 122 steps of GRPO did to a small model.
+
+**The maths is tested.** Each displayed equation on these pages has its source, the reason it matters, and a test in [our code](https://github.com/ishwar6/ishwar-books/tree/main/code/deepseek/eqs). If the signs are new to you, start with [the maths from zero](/writings/deepseek-10-the-maths-from-zero/).
 
 ## How to read the boxes
 
 - A **teal "From the paper" box** shows the exact lines of the paper as a highlighted screenshot. Click the screenshot to see it at full size. Under it, **What it says** gives the main words of the paper. **What it means** then explains those lines, and what the authors mean but do not write. When the box shows a different paper, the box gives the name of that paper.
 - A **yellow definition box** explains a technical word the first time it occurs. If you know the word, skip the box.
 - The small **Paper §2.2** tag above a heading tells you which section of the paper you read.
-- A **green "Key takeaways" box** ends each part with the facts to remember.
+- A **green "Key takeaways" box** ends each page with the facts to remember.
 
 Code blocks show real code, and the output under a code block is what that code printed. The scripts are in [`code/papers/deepseek-r1`](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1).
 

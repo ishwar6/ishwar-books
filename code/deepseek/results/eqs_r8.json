@@ -1,0 +1,363 @@
+[
+ {
+  "id": "equal-group",
+  "name": "The chance that a whole group gets the same format reward",
+  "tex": [
+   "P_{\\text{equal}} = p^G + (1-p)^G"
+  ],
+  "kind": "derived",
+  "source": "our own count of independent answers",
+  "url": "",
+  "matters": "A group with equal rewards has no advantage, so its samples teach the format nothing.",
+  "at": "how-often-is-a-whole-group-equal",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "reward-sum",
+  "name": "The reward: one point for the number, one for the shape",
+  "tex": [
+   "r_i = r_i^{\\text{acc}} + r_i^{\\text{format}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1, later version, Eq. 4 (v1 §2.2.2 names the two rules only)",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "The two weights decide how much a tidy wrong answer earns next to a right one.",
+  "at": "the-rewards",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "softmax-token",
+  "name": "The probability of one written token",
+  "tex": [
+   "\\pi_\\theta(o_t \\mid q, o_{\\lt t}) = \\frac{e^{z_{o_t}/\\tau}}{\\sum_{v} e^{z_v/\\tau}}"
+  ],
+  "kind": "standard",
+  "source": "softmax; Bridle 1990",
+  "url": "https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html",
+  "matters": "The temperature here must be the one used for sampling, or the ratio starts away from 1.",
+  "at": "step-2-the-log-probability-of-each-token",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "token-logp",
+  "name": "The log-probability of one token, as per_token_logps computes it",
+  "tex": [
+   "\\log \\pi_\\theta(o_t \\mid q, o_{\\lt t}) = \\frac{z_{o_t}}{\\tau} - \\log \\sum_{v} e^{z_v/\\tau}"
+  ],
+  "kind": "derived",
+  "source": "the logarithm of softmax",
+  "url": "",
+  "matters": "The ratio, the clip and the KL term all start from this number, one for each token.",
+  "at": "step-2-the-log-probability-of-each-token",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "answer-logp",
+  "name": "The log-probability of a whole answer",
+  "tex": [
+   "\\log \\pi_\\theta(o_i \\mid q) = \\sum_{t=1}^{|o_i|} \\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})"
+  ],
+  "kind": "standard",
+  "source": "chain rule of probability",
+  "url": "https://en.wikipedia.org/wiki/Chain_rule_(probability)",
+  "matters": "It links the whole-answer form of the R1 paper with the per-token code.",
+  "at": "step-2-the-log-probability-of-each-token",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "advantage",
+  "name": "The advantage of one answer in its group",
+  "tex": [
+   "A_i = \\frac{r_i - \\text{mean}(r_1, \\ldots, r_G)}{\\text{std}(r_1, \\ldots, r_G)}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Eq. 3; DeepSeekMath §4.1.2",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "Without the group mean, every answer with a point is pushed up, however easy the question was.",
+  "at": "step-3-the-group-advantage-eq-3",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "sample-std",
+  "name": "The standard deviation the code uses",
+  "tex": [
+   "\\text{std}(r_1, \\ldots, r_G) = \\sqrt{\\frac{1}{G-1}\\sum_{i=1}^{G}\\big(r_i - \\text{mean}\\big)^2}"
+  ],
+  "kind": "standard",
+  "source": "torch.std; TRL GRPOTrainer divides by G - 1 too",
+  "url": "https://docs.pytorch.org/docs/stable/generated/torch.std.html",
+  "matters": "The paper leaves the divisor open, and two codes with different divisors train with different step sizes.",
+  "at": "step-3-the-group-advantage-eq-3",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "one-right",
+  "name": "The advantage of the only right answer",
+  "tex": [
+   "A_{\\text{right}} = \\frac{(G-1)/G}{1/\\sqrt{G}} = \\frac{G-1}{\\sqrt{G}}, \\qquad A_{\\text{wrong}} = -\\frac{1}{\\sqrt{G}}"
+  ],
+  "kind": "derived",
+  "source": "our own, from Eq. 3 with the sample standard deviation",
+  "url": "",
+  "matters": "It shows why a rare success on a hard question gives the strongest push.",
+  "at": "step-3-the-group-advantage-eq-3",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ratio",
+  "name": "The probability ratio of one token",
+  "tex": [
+   "\\rho_{i,t} = \\frac{\\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})}{\\pi_{\\theta_{old}}(o_{i,t} \\mid q, o_{i,\\lt t})} = e^{\\,\\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t}) - \\log \\pi_{\\theta_{old}}(o_{i,t} \\mid q, o_{i,\\lt t})}"
+  ],
+  "kind": "paper",
+  "source": "PPO §3; DeepSeekMath, Eq. 3",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "From the second mini-batch on, the samples come from an older model, and the ratio accounts for that.",
+  "at": "step-4-the-clipped-ratio-eq-1",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "importance",
+  "name": "Why a quotient: samples of the old model, average of the new one",
+  "tex": [
+   "\\sum_{o} \\pi_{old}(o)\\, \\frac{\\pi_\\theta(o)}{\\pi_{old}(o)}\\, f(o) = \\sum_{o} \\pi_\\theta(o)\\, f(o)"
+  ],
+  "kind": "standard",
+  "source": "importance sampling; used by PPO and TRPO",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without it, an average over old samples describes the old model and not the one in training.",
+  "at": "step-4-the-clipped-ratio-eq-1",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "grpo-loss",
+  "name": "The GRPO loss, token by token",
+  "tex": [
+   "L = -\\frac{1}{G}\\sum_{i=1}^{G}\\frac{1}{|o_i|}\\sum_{t=1}^{|o_i|}\\left[\\min\\left(\\rho_{i,t}A_i,\\ \\text{clip}(\\rho_{i,t}, 1-\\varepsilon, 1+\\varepsilon)A_i\\right) - \\beta\\, D_{i,t}\\right]"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 3, with the sign changed; DeepSeek-R1 v1, Eq. 1",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "This one number is all that training sees of the rewards.",
+  "at": "step-4-the-clipped-ratio-eq-1",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "kl-term",
+  "name": "The KL term of one token",
+  "tex": [
+   "D_{i,t} = x_{i,t} - \\log x_{i,t} - 1, \\qquad x_{i,t} = \\frac{\\pi_{ref}(o_{i,t} \\mid q, o_{i,\\lt t})}{\\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Eq. 2; DeepSeekMath, Eq. 4; Schulman 2020",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It is the only force left on a group with equal rewards, and the only pull toward the start.",
+  "at": "step-5-the-kl-leash-eq-2",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "kl-v32",
+  "name": "The KL term with the ratio in front",
+  "tex": [
+   "D_{i,t}^{\\text{V3.2}} = \\rho_{i,t}\\,\\big(x_{i,t} - \\log x_{i,t} - 1\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 7",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "TRL turns this on by default, so its KL is not the one of the R1 paper.",
+  "at": "step-5-the-kl-leash-eq-2",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "masked-mean",
+  "name": "The mean over real tokens, written with a mask",
+  "tex": [
+   "\\frac{1}{|o_i|}\\sum_{t=1}^{|o_i|} \\ell_{i,t} = \\frac{\\sum_{t=1}^{T} m_{i,t}\\,\\ell_{i,t}}{\\sum_{t=1}^{T} m_{i,t}}, \\qquad L = \\frac{1}{B}\\sum_{i=1}^{B} \\frac{\\sum_{t=1}^{T} m_{i,t}\\,\\ell_{i,t}}{\\sum_{t=1}^{T} m_{i,t}}"
+  ],
+  "kind": "derived",
+  "source": "our own; the same two lines stand in TRL _compute_loss",
+  "url": "",
+  "matters": "Without the mask, padding that nobody wrote changes the loss and the gradient.",
+  "at": "the-masked-mean",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "token-slope",
+  "name": "The slope of the loss for one log-probability",
+  "tex": [
+   "\\frac{\\partial L}{\\partial \\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})} = \\frac{1}{G\\,|o_i|}\\Big[-c_{i,t}\\,\\rho_{i,t}\\,A_i + \\beta\\,(1 - x_{i,t})\\Big]"
+  ],
+  "kind": "derived",
+  "source": "our own, from the GRPO loss",
+  "url": "",
+  "matters": "It shows which force moves a token, and that a clipped token keeps only the weak pull of the KL term.",
+  "at": "the-slope-what-one-training-step-feels",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "logit-slope",
+  "name": "The slope of a log-probability for one logit",
+  "tex": [
+   "\\frac{\\partial \\log \\pi_\\theta(o_t)}{\\partial z_v} = \\frac{1}{\\tau}\\big(y_v - \\pi_\\theta(v)\\big)"
+  ],
+  "kind": "standard",
+  "source": "the slope of softmax with cross-entropy; derived on the page",
+  "url": "https://en.wikipedia.org/wiki/Softmax_function",
+  "matters": "A push on one token is always a push the other way on all the others.",
+  "at": "the-slope-what-one-training-step-feels",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "step-kl",
+  "name": "The logged KL of a whole step",
+  "tex": [
+   "\\text{KL per token} = \\frac{\\sum_{k} S_k}{\\sum_{k} n_k}"
+  ],
+  "kind": "count",
+  "source": "minir1/train.py",
+  "url": "",
+  "matters": "A mean of slice means gives short slices too much weight, and our first log had that error.",
+  "at": "what-the-log-keeps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "kl-v32-slope",
+  "name": "The slope of the V3.2 term when the ratio is 1",
+  "tex": [
+   "(x - \\log x - 1) + (1 - x) = -\\log x"
+  ],
+  "kind": "derived",
+  "source": "our own, by the product rule; TRL documents the same effect",
+  "url": "",
+  "matters": "The setting changes the gradient even with one step for each batch, where every ratio is 1.",
+  "at": "a-default-that-changes-the-method",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "slices",
+  "name": "A mini-batch in slices",
+  "tex": [
+   "L = \\sum_{k} \\frac{b_k}{b}\\, L_k"
+  ],
+  "kind": "derived",
+  "source": "our own; minir1/train.py, step 4",
+  "url": "",
+  "matters": "With wrong weights, a short last slice would count as much as a full one.",
+  "at": "the-slices-add-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "grad-clip",
+  "name": "Gradient clipping by the total size",
+  "tex": [
+   "g \\leftarrow g \\times \\min\\Big(1,\\ \\frac{c}{\\lVert g \\rVert}\\Big)"
+  ],
+  "kind": "standard",
+  "source": "Pascanu et al. 2012, Algorithm 1",
+  "url": "https://arxiv.org/abs/1211.5063",
+  "matters": "One unusual batch could otherwise fill the running averages of the optimiser with a huge gradient.",
+  "at": "two-limits-on-the-step",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "adam-first",
+  "name": "The first step of Adam forgets the size of the gradient",
+  "tex": [
+   "\\Delta w = -\\eta\\, \\frac{g}{\\sqrt{g^2} + \\epsilon} \\approx -\\eta \\times \\text{sign}(g)"
+  ],
+  "kind": "derived",
+  "source": "from Kingma and Ba 2014, Algorithm 1",
+  "url": "https://arxiv.org/abs/1412.6980",
+  "matters": "It makes the first update the wildest one, and gradient clipping does not stop it.",
+  "at": "two-limits-on-the-step",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "standard-error",
+  "name": "The luck in the gap between two scores",
+  "tex": [
+   "\\text{SE} = \\sqrt{\\frac{p_0(1-p_0)}{n} + \\frac{p_1(1-p_1)}{n}}",
+   "\\text{SE} = \\sqrt{\\frac{0.165 \\times 0.835}{200} + \\frac{0.39 \\times 0.61}{200}} = \\sqrt{0.000689 + 0.001190} = 0.0433"
+  ],
+  "kind": "standard",
+  "source": "standard error of a difference of two proportions",
+  "url": "https://en.wikipedia.org/wiki/Standard_error",
+  "matters": "Without it, nobody can tell a real gain from a lucky set of questions.",
+  "at": "is-the-gain-larger-than-the-noise",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "chain",
+  "name": "From the slopes of the tokens to the gradient of the weights",
+  "tex": [
+   "\\nabla_\\theta L = \\sum_{i,t} \\frac{\\partial L}{\\partial s_{i,t}}\\, \\nabla_\\theta s_{i,t}"
+  ],
+  "kind": "standard",
+  "source": "the chain rule",
+  "url": "https://en.wikipedia.org/wiki/Chain_rule",
+  "matters": "All tokens share the weights, so the push on one token does not decide alone where its probability goes.",
+  "at": "the-slope-what-one-training-step-feels",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "paired-error",
+  "name": "The luck in the gap when both scores use the same questions",
+  "tex": [
+   "\\text{SE}_{\\text{paired}} = \\sqrt{\\frac{W + F - (W-F)^2/n}{n\\,(n-1)}}"
+  ],
+  "kind": "derived",
+  "source": "the sample variance of the change of each question",
+  "url": "",
+  "matters": "Both scores use the same 200 questions, so this one is the right size of the luck.",
+  "at": "is-the-gain-larger-than-the-noise",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "rollout-budget",
+  "name": "The most tokens one rollout may write",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek-R1, later version, §2.1; our config",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It says how far a laptop run is from the real one, before any talk of the method.",
+  "at": "what-the-laptop-could-and-could-not-do",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "huge-ratio",
+  "name": "One token that makes half of a loss",
+  "tex": [],
+  "kind": "count",
+  "source": "results/r1_part8_ratio_stdout.txt",
+  "url": "",
+  "matters": "A loss of 64.7 looks like a bug until one token is traced by hand.",
+  "at": "why-is-this-loss-647",
+  "main": false,
+  "ok": true
+ }
+]

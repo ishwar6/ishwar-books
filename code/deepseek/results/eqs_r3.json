@@ -1,0 +1,112 @@
+[
+ {
+  "id": "r3-reward-model",
+  "name": "The loss of a reward model",
+  "tex": [
+   "\\mathcal{L}(\\phi) = -\\log \\sigma\\big(r_\\phi(x, y_w) - r_\\phi(x, y_l)\\big)"
+  ],
+  "kind": "paper",
+  "source": "InstructGPT, Eq. 1, for one pair",
+  "url": "https://arxiv.org/abs/2203.02155",
+  "matters": "It is how a network learns what people prefer; R1-Zero refuses it, because RL finds the flaws of the network.",
+  "at": "background-the-reward-model-of-rlhf",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-bradley-terry",
+  "name": "From two strengths to a sigmoid",
+  "tex": [
+   "P(y_w \\text{ wins}) = \\frac{e^{r_w}}{e^{r_w} + e^{r_l}} = \\frac{1}{1 + e^{-(r_w - r_l)}} = \\sigma(r_w - r_l)"
+  ],
+  "kind": "standard",
+  "source": "The Bradley-Terry model (1952)",
+  "url": "https://doi.org/10.1093/biomet/39.3-4.324",
+  "matters": "It shows why only the difference of two scores counts, so a reward model has no fixed zero.",
+  "at": "background-the-reward-model-of-rlhf",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-accuracy",
+  "name": "The accuracy reward",
+  "tex": [
+   "r_{\\text{acc}}(o) = \\begin{cases} 1 & \\text{if } \\operatorname{norm}\\big(\\operatorname{box}(o)\\big) = \\operatorname{norm}(a^\\star) \\\\ 0 & \\text{otherwise.} \\end{cases}"
+  ],
+  "kind": "derived",
+  "source": "Our equation for the words of DeepSeek-R1 v1, §2.2.2",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It decides which answers are pushed up; a checker that misreads fractions would teach the model to avoid them.",
+  "at": "accuracy-rewards",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-sum",
+  "name": "The reward: accuracy plus format",
+  "tex": [
+   "r(o) = r_{\\text{acc}}(o) + r_{\\text{format}}(o), \\qquad r_{\\text{format}}(o) = \\begin{cases} 1 & \\text{if } o \\text{ has the shape } \\texttt{<think>}\\dots\\texttt{</think> <answer>}\\dots\\texttt{</answer>} \\\\ 0 & \\text{otherwise.} \\end{cases}"
+  ],
+  "kind": "paper",
+  "source": "The sum: DeepSeek-R1, later long version, Eq. 4. The strict format rule is ours",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It is the only number that reaches the weights; with equal weights, only an answer with both points stands out.",
+  "at": "format-rewards",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r3-gao",
+  "name": "The true quality while RL chases a learned reward",
+  "tex": [
+   "R_{RL}(d) = d\\,\\big(\\alpha - \\beta \\log d\\big)"
+  ],
+  "kind": "paper",
+  "source": "Gao et al. (2022), §1 (an empirical fit)",
+  "url": "https://arxiv.org/abs/2210.10760",
+  "matters": "It turns \"too much RL on a proxy hurts\" into a curve with a peak that can be computed.",
+  "at": "the-peak-as-an-equation",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r3-gao-peak",
+  "name": "Where the peak lies",
+  "tex": [
+   "R_{RL}'(d) = \\alpha - \\beta \\log d - \\beta = 0 \\quad\\Rightarrow\\quad d^\\star = e^{\\alpha/\\beta - 1}, \\qquad R_{RL}(d^\\star) = \\beta\\, d^\\star"
+  ],
+  "kind": "derived",
+  "source": "Our derivation from the fit of Gao et al. (2022)",
+  "url": "https://arxiv.org/abs/2210.10760",
+  "matters": "After this point each step of RL makes the model worse while its reward still rises.",
+  "at": "the-peak-as-an-equation",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-useful",
+  "name": "The chance that a group teaches anything",
+  "tex": [
+   "P(\\text{useful}) = 1 - p^G - (1-p)^G"
+  ],
+  "kind": "derived",
+  "source": "Our count: rewards of 0 or 1, answers sampled separately",
+  "url": "",
+  "matters": "A model that is almost never right wastes nearly every group, which is why RL needs a good base model.",
+  "at": "how-often-does-a-group-teach-anything",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r3-spray",
+  "name": "The number spray on GSM8K",
+  "tex": [],
+  "kind": "count",
+  "source": "Our run, results/r1_part3_stdout.txt",
+  "url": "",
+  "matters": "A careless rule pays full reward to an answer that contains no maths at all.",
+  "at": "hacking-a-weak-reward-on-purpose",
+  "main": false,
+  "ok": true
+ }
+]

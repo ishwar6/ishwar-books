@@ -13,18 +13,18 @@ DeepSeek-R1-Zero started at 15.6% on AIME 2024, a hard maths competition for sch
 
 Its answers grew much longer on the way. It started to check its own work, and to write "Wait" when it found a mistake. Nobody asked for either.
 
-[The page on training V3](deepseek-3-training-v3.md) showed how DeepSeek pre-trained the base model under all of this. The three pages that start here show what happened after pre-training. The method is called GRPO, and you can work it by hand on a group of four answers. This page builds its core: how a score becomes learning, and how a group of answers supplies the point of comparison.
+[The page on training V3](deepseek-3-training-v3.md) showed how DeepSeek pre-trained the base model under all of this. The four pages that start here show what happened after pre-training. The method is called GRPO, and you can work it by hand on a group of four answers. This page builds its core: how a score becomes learning, and how a group of answers supplies the point of comparison.
 
-The next page adds the two safety devices of GRPO, follows the first experiment, R1-Zero, and builds R1 from it. The third covers the small copies of R1, the cost, and the path of the method through V3.2, V4 and V4.1.
+The next page adds the two safety devices of GRPO and puts the whole method into code. The third follows the first experiment, R1-Zero, and builds R1 from it. The fourth covers the small copies of R1, the cost, and the path of the method through V3.2, V4 and V4.1.
 
 The site also has a [series that reads the R1 paper line by line](/papers/deepseek-r1), with a [demo you can play](/papers/deepseek-r1/demo). This page is the shorter route through the same ideas, and it links to that series where you may want more.
 
 > [!TIP] The whole idea in one minute
 > Reinforcement learning lets a model learn from a score instead of from examples. For maths and code, a program can give the score: is the boxed answer right, do the tests pass? **GRPO** makes this cheap. For each question it samples a group of answers and compares each one with the group's average. No second large network has to predict scores.
 >
-> DeepSeek used it on V3-Base with no other help and got **R1-Zero**, which learned long, self-checking reasoning on its own. Its text was hard to read, so a four-stage recipe made **R1**. A small model reached higher scores by copying R1's answers than by its own RL. Later models spent much more compute on RL, then moved to distilling many specialist teachers into one student.
+> DeepSeek used it on V3-Base with no other help and got **R1-Zero**, which grew long, self-checking reasoning from rewards alone. Its text was hard to read, so a four-stage recipe made **R1**. A small model reached higher scores by copying R1's answers than by its own RL. Later models spent much more compute on RL, then moved to distilling many specialist teachers into one student.
 
-{{SK:d4_map|The path of this page, and the two pages that follow it.}}
+{{SK:d4_map|The path of this page, and the pages that follow it.}}
 
 ## Learn from a score, not from examples
 
@@ -55,7 +55,7 @@ $$\pi_\theta(o \mid q)$$ is the probability that the model gives to the whole an
 
 Now a small example to check by hand. A tiny policy has only two possible answers to "What is 7 x 8?". It gives "56" a probability of 0.25 and "54" a probability of 0.75. Inside, it keeps one score for each answer, and a softmax turns the two scores into the two probabilities.
 
-For a softmax, the direction that makes a sampled answer more likely is short to write. Raise its own score by 1 minus its probability. Lower each other score by that other answer's probability.
+For a softmax, the direction that makes a sampled answer more likely is short to write. Raise its own score by 1 minus its probability. Lower each other score by that other answer's probability. [The maths page](deepseek-10-the-maths-from-zero.md#the-slope-of-the-loss) derives this from the slope of a logarithm.
 
 We sample four answers and get one "56" and three "54". The right answer gets a reward of 2 and the wrong one a reward of 1 (one point for the format, as in R1-Zero). The baseline is the mean reward, $$(2 + 1 + 1 + 1) / 4 = 1.25$$.
 
@@ -74,7 +74,39 @@ PyTorch: minus the gradient of the loss = (+0.1875, -0.1875)
 one step of size 1: p(56) goes from 0.2500 to 0.3266
 ```
 
+The last line adds each push to its score and takes the softmax again: $$0.25\,e^{0.1875} / (0.25\,e^{0.1875} + 0.75\,e^{-0.1875}) = 0.3266$$.
+
 One step moved the right answer from 25% to about 33%. Nobody told the model that 56 was right. It only heard that one of its own answers scored higher than the others.
+
+### Where the rule comes from
+
+The rule is older than language models. R. J. Williams published it in 1992 under the name REINFORCE. It takes three moves, and the toy can check each one.
+
+**Move 1: write down what should grow.** The average reward is a sum over all possible answers. Each reward counts with the probability of its answer.
+
+$$
+J(\theta) = \sum_{o} \pi_\theta(o \mid q)\; r(o)
+$$
+
+In the toy, $$J = 0.25 \times 2 + 0.75 \times 1 = 1.25$$.
+
+**Move 2: take the slope.** The rewards do not depend on the weights, so only the probabilities change. But a real model has far too many possible answers to list, so the sum must become an average over samples. One rule does it. The slope of $$\log x$$ is $$1/x$$, so by the chain rule $$\nabla_\theta \log \pi_\theta = \nabla_\theta \pi_\theta / \pi_\theta$$. Multiply both sides by $$\pi_\theta$$ and put the result into the sum:
+
+$$
+\nabla_\theta J = \sum_{o} r(o)\,\nabla_\theta \pi_\theta(o \mid q) = \sum_{o} \pi_\theta(o \mid q)\; r(o)\,\nabla_\theta \log \pi_\theta(o \mid q)
+$$
+
+The right side again weights each answer by its probability. That is what $$\mathbb{E}_{o \sim \pi_\theta}$$ means, so we can sample answers and average. In the toy, the slope for the score of "56" is $$0.25 \times 2 \times 0.75 + 0.75 \times 1 \times (-0.25) = 0.1875$$, the number from above.
+
+**Move 3: subtract the baseline.** The probabilities of all answers always add up to 1. So their slopes add up to 0, and a fixed number $$b$$ adds nothing on average:
+
+$$
+\mathbb{E}_{o \sim \pi_\theta}\big[b\,\nabla_\theta \log \pi_\theta(o \mid q)\big] = b \sum_{o} \nabla_\theta \pi_\theta(o \mid q) = b\,\nabla_\theta 1 = 0
+$$
+
+Check it for the score of "56": $$0.25 \times 0.75 + 0.75 \times (-0.25) = 0$$. Subtract this line from move 2, and the rule at the top of this section is complete.
+
+Look at what the rule never asks for: the slope of the reward. A program that says "right" or "wrong" has no slope. That is why a program can be the teacher. [The maths page](deepseek-10-the-maths-from-zero.md#rung-12-the-policy-gradient) takes the same moves more slowly, and extends them to an answer of many tokens.
 
 ### Why the baseline matters
 
@@ -91,7 +123,9 @@ Run the same four samples with no baseline, $$b = 0$$:
 
 The average is the same, +0.1875. The single samples are not. Without a baseline, every reward above zero says "do this again", so each wrong answer pushes the wrong way, by −0.25. Only the rare right answer, with +1.5, pulls the average back.
 
-With the baseline, every sample pushes the right way, between +0.0625 and +0.5625. The direction is the same on average, and the noise is much smaller. In a real model the samples never match the true probabilities this neatly, so less noise means faster and safer learning.
+With the baseline, every sample pushes the right way, between +0.0625 and +0.5625. The direction is the same on average, and the noise is much smaller. Over all samples of the toy, the standard deviation of one push falls from 0.758 to 0.217, with the baseline fixed at 1.25. That is 3.5 times less. The noise of an average falls with the square root of the number of samples. For equal noise, the run without a baseline needs about 12 times as many.
+
+In a real model the samples never match the true probabilities this neatly, so less noise means faster and safer learning.
 
 One detail is easy to miss. The equation asks for a baseline that does not depend on the sampled answer, and our mean of 1.25 includes each answer's own reward. Here the four samples match the true probabilities exactly, so nothing shows. The script also goes through all 16 possible groups of four, each weighted by its probability:
 
@@ -102,7 +136,9 @@ One detail is easy to miss. The equation asks for a baseline that does not depen
   baseline = mean of the other three answers:         +0.187500
 ```
 
-With the mean of the whole group, the average push has the right direction and three quarters of the exact size. For a group of $$G$$ answers the factor is $$(G - 1) / G$$. A baseline from the other answers alone, called leave-one-out, gives the exact value. GRPO uses the mean of the whole group and accepts the smaller step. A badly chosen baseline can also add noise where a good one removes it.
+With the mean of the whole group, the average push has the right direction and three quarters of the exact size. The reason: a share $$1/G$$ of the mean is the answer's own reward, so the subtraction takes that share of the signal away. The other rewards act like a fixed number and take nothing. For a group of $$G$$ answers the factor is $$(G - 1) / G$$ ([worked out on the maths page](deepseek-10-the-maths-from-zero.md#the-mean-contains-the-answer-itself)).
+
+A baseline from the other answers alone, called leave-one-out, gives the exact value. GRPO uses the mean of the whole group. It also divides by the group's spread, which changes the size again: in this toy the average push becomes 0.308, more than the exact 0.1875. So GRPO keeps the direction here, not the size. A badly chosen baseline can also add noise where a good one removes it.
 
 > [!DEFINITION] Advantage
 > How much better an action turned out than expected. A positive advantage means "do this more often". A negative one means "do this less often". The expectation that it is compared against is called the **baseline**.
@@ -125,9 +161,17 @@ $$
 \delta_t = r_t + V(s_{t+1}) - V(s_t)
 $$
 
-$$s_t$$ is the answer up to token $$t$$, and $$V(s_t)$$ is the value model's prediction at that point. $$r_t$$ is the reward given at token $$t$$, which is zero everywhere except at the end. $$\delta_t$$ (delta) is the credit of token $$t$$. If the prediction was 0.3 before token 212 and 0.5 after it, that token gets $$0 + 0.5 - 0.3 = +0.2$$.
+This is equation 12 of the PPO paper, with its discount factor $$\gamma$$ set to 1. $$s_t$$ is the unfinished answer just before token $$t$$ is written, and $$s_{t+1}$$ is the answer just after it. $$V(s_t)$$ is the value model's prediction at that point. $$r_t$$ is the reward given at token $$t$$, which is zero everywhere except at the end. $$\delta_t$$ (delta) is the credit of token $$t$$. If the prediction was 0.3 before token 212 and 0.5 after it, that token gets $$0 + 0.5 - 0.3 = +0.2$$.
 
-PPO blends these differences over the tokens that follow, a method called generalised advantage estimation (GAE). The R1 series explains it in [PPO and its critic](/papers/deepseek-r1/part-2-grpo#ppo-and-its-critic).
+PPO blends these differences over the tokens that follow, a method called generalised advantage estimation (GAE, Schulman et al., 2015):
+
+$$
+\hat{A}_t = \delta_t + \lambda\,\delta_{t+1} + \lambda^2\,\delta_{t+2} + \cdots
+$$
+
+$$\hat{A}_t$$ is the advantage of token $$t$$, and $$\lambda$$ (lambda) is a number between 0 and 1 that says how far ahead to look. Take an answer of three tokens with a reward of 1 at the end. The predictions before the tokens are 0.4, 0.3 and 0.5, and after the last token there is nothing left to predict, so $$V = 0$$. The credits are $$0.3 - 0.4 = -0.1$$, then $$0.5 - 0.3 = +0.2$$, then $$1 + 0 - 0.5 = +0.5$$.
+
+With $$\lambda = 1$$, token 1 gets $$-0.1 + 0.2 + 0.5 = 0.6$$. Every prediction in the middle was added once and subtracted once, so they cancel. What stays is the reward minus the first prediction, $$1 - 0.4$$: a reward minus a baseline, as in our toy. With $$\lambda = 0.95$$, the sum is $$-0.1 + 0.19 + 0.451 = 0.541$$, and errors in the middle predictions no longer cancel. So $$\lambda$$ sets how much PPO trusts its value model. The R1 series tells more in [PPO and its critic](/papers/deepseek-r1/part-2-grpo#ppo-and-its-critic).
 
 > [!DEFINITION] PPO and the value model
 > Proximal Policy Optimization (Schulman et al., 2017) is the RL algorithm that InstructGPT made standard for language models. It uses a **value model** (also called a critic): a network that predicts, from each unfinished answer, the reward to expect at the end. Its estimates turn one end-of-answer reward into an advantage for every token.
@@ -141,7 +185,7 @@ That design works, but for a large language model it is expensive in two ways. D
 >
 > **What it means:**
 >
-> The first cost is memory. A value model for a 7B policy is about another 7B network, with its own gradients and optimizer state. For a 671B model like V3, that is a second 671B network in training. The GPUs hold two giants instead of one.
+> The first cost is memory. A value model for a 7B policy is about another 7B network, with its own gradients and optimizer state. For a 671B model like V3, a value model of the same size is a second 671B network in training. PPO can also use a smaller value model, or share layers with the policy, and then it costs less.
 >
 > The second cost is quality. The value model must look at half an answer and guess its final score. For a long chain of thought this is close to hopeless. The model may write a wrong line at token 300, notice it at token 900 and fix it. A value model that judged token 300 as "bad" gave a poor guide to the outcome. The Nature version of the R1 paper makes this exact point about long reasoning: early content "may later be revised or contradicted".
 
@@ -183,9 +227,13 @@ $$
 
 Read it left to right. $$\hat{A}_i$$ is the advantage of answer $$i$$. $$r_i$$ is its reward. The mean is the group's average reward, so the top of the fraction says "how much better than the group". The standard deviation is the typical spread of rewards in the group.
 
-Dividing by it puts every group on the same scale, whether its rewards spread over 0 to 1 or 0 to 10. In outcome-only RL, every token of answer $$i$$ gets the same $$\hat{A}_i$$.
+DeepSeekMath gives this formula in its §4.1.2, and the Nature version of R1 repeats it as equation 3. The subtraction is the baseline from above, so it has a derivation. The division is a design choice. It puts every group on the same scale, whether its rewards spread over 0 to 1 or 0 to 10. V3.2 later [dropped it](#four-changes-that-keep-big-rl-stable).
 
-Now a group of four. The question is "What is 7 x 8?". The reward follows R1-Zero. An answer gets 1 point if the boxed answer is right. It gets 1 more point if the reasoning sits inside think tags and the answer inside answer tags. Here are four sampled answers and their scores.
+In outcome-only RL, every token of answer $$i$$ gets the same $$\hat{A}_i$$.
+
+Now a group of four. The question is "What is 7 x 8?". The reward follows R1-Zero. The exact rules are ours: the paper does not print its checker.
+
+An answer gets 1 point if the boxed answer is right. It gets 1 more point if the reasoning sits inside think tags and the answer inside answer tags. Here are four sampled answers and their scores.
 
 {{FIG:group4|Our group of four. The rewards are 2, 1, 1 and 0, so the mean is 1. The right, well-formatted answer gets a positive advantage, the two wrong ones get zero, and the unformatted one gets a negative advantage.}}
 
@@ -260,7 +308,7 @@ Every RL method depends on its reward. For a chat assistant, the reward is usual
 For maths and code there is a better judge: a program. A maths answer can be compared with the known answer. Code can be run against tests. Such a reward is much harder to talk into a high score. This approach is now often called RL with verifiable rewards.
 
 > [!DEFINITION] Rule-based (verifiable) reward
-> A reward computed by fixed code instead of a learned network: an answer matcher, a compiler with test cases, a format checker. It is exact on the cases it can check, and it cannot be fooled by style.
+> A reward computed by fixed code instead of a learned network: an answer matcher, a compiler with test cases, a format checker. It gives the same verdict every time, and a confident style does not move it. It is only as good as its rule or its test cases.
 
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, arXiv v1 · §2.2.2 · page 6
 > [![The Reward Modeling section of R1 v1: a rule-based reward system with accuracy rewards and format rewards, and the sentence explaining that neural reward models may suffer from reward hacking](/img/deepseek/papers/p4-r1-rewards.png)](/img/deepseek/papers/p4-r1-rewards.png)
@@ -311,12 +359,12 @@ The R1 paper's checkers are more careful than our regular expressions. Its RL in
 > - Reinforcement learning trains on the model's own answers and a score for each. Nobody writes the right path.
 > - The policy gradient makes each sampled answer more likely in proportion to its reward minus a baseline. In our example one step moved the right answer from 25% to about 33%.
 > - The baseline does not change the average direction. It removes noise: with it, every one of our four samples pushed the right way.
-> - PPO gets its baseline from a value model, a second network of about the size of the policy. For long reasoning it is also hard to train.
+> - PPO gets its baseline from a value model, typically a second network of about the size of the policy. For long reasoning it is also hard to train.
 > - GRPO (DeepSeekMath, 2024) removes the value model. The advantage of each answer is its reward minus the group mean, divided by the group's standard deviation.
 > - A group where every answer scores the same gives zero advantage, so the reward teaches nothing in that step. Training needs questions that the model sometimes solves.
 > - R1-Zero's reward is two rules: one point for the right boxed answer, one for the right format. A program that compares strings is hard to talk into a high score, if its rules have no holes.
 
-**Next:** [The GRPO objective, R1-Zero and R1](deepseek-the-grpo-objective-r1-zero-and-r1.md): the clip, the KL leash and the whole loss in code. Then the experiment that took a base model from 15.6% to 77.9%, and the four stages that made R1.
+**Next:** [The GRPO objective](deepseek-the-grpo-objective-r1-zero-and-r1.md): the clip, the KL leash and the whole loss in code, with every step worked by hand.
 
 ## References
 
@@ -324,22 +372,24 @@ The R1 paper's checkers are more careful than our regular expressions. Its RL in
 - DeepSeek-AI. [*DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*](https://arxiv.org/abs/2501.12948). arXiv v1 (January 2025) and v2 (January 2026, the Nature text with supplement).
 - D. Guo et al. [*DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*](https://www.nature.com/articles/s41586-025-09422-z). Nature 645, 633-638 (2025).
 - J. Schulman et al. [*Proximal Policy Optimization Algorithms*](https://arxiv.org/abs/1707.06347). 2017.
+- R. J. Williams. [*Simple statistical gradient-following algorithms for connectionist reinforcement learning*](https://doi.org/10.1007/BF00992696). Machine Learning 8, 1992. The policy gradient rule.
+- J. Schulman et al. [*High-Dimensional Continuous Control Using Generalized Advantage Estimation*](https://arxiv.org/abs/1506.02438). 2015. GAE.
 - On this site: [the DeepSeek-R1 paper series](/papers/deepseek-r1) and [its demo](/papers/deepseek-r1/demo).
 - Our scripts: `code/deepseek/part4_pg.py` (the policy gradient by hand), `part4_grpo.py` (GRPO by hand and in PyTorch), `figs_part4.py`, `shots_part4.py`.
 
 <!--PAGE
 slug: deepseek-the-grpo-objective-r1-zero-and-r1
-title: "The GRPO Objective, R1-Zero and the Four Stages of R1"
-description: "The clip and the KL term of GRPO by hand, the whole loss in code, R1-Zero's rise from 15.6% to 77.9% on AIME 2024, and the four stages that made R1."
+title: "The GRPO Objective: a Ratio, a Clip and a Leash"
+description: "The GRPO loss by hand and in code: where the probability ratio comes from, what the clip stops, why the KL estimate is right, and a toy that learns."
 -->
 
-[The page before this one](deepseek-4-r1-and-reasoning-by-rl.md) showed how a score becomes learning. The policy gradient pushes each sampled answer up or down, and GRPO compares each answer with its own group to decide the direction. This page adds the two devices that keep each push small and puts the whole loss into code. Then it follows the experiment that made the method famous, R1-Zero, and the four stages that turned it into R1.
+[The page before this one](deepseek-4-r1-and-reasoning-by-rl.md) showed how a score becomes learning. The policy gradient pushes each sampled answer up or down, and GRPO compares each answer with its own group to decide the direction. This page adds the two devices that keep each push small, puts the whole loss into code, and trains a toy with it. The page after this one follows the same method on a real model, R1-Zero.
 
 ## The full objective: a clip and a leash
 
 The running example is one question, "What is 7 x 8?", and a group of four sampled answers. Their rewards are 2, 1, 1 and 0: one point for the right boxed answer and one for the right format. GRPO turns these rewards into the advantages +1.414, 0, 0 and −1.414.
 
-The advantage says which answers to make more likely. The objective says how far to move in one update. GRPO keeps two safety devices from PPO. A **clip** stops paying for a change in a token's probability once the change is large enough. A **KL penalty** keeps the model near a reference copy of itself.
+The advantage says which answers to make more likely. The objective says how far to move in one update. GRPO uses two safety devices, and both have roots in PPO. A **clip** stops paying for a change in a token's probability once the change is large enough. A **KL penalty** keeps the model near a reference copy of itself.
 
 The maths of this section, from logarithms to the KL divergence, is built from zero on [the maths page](deepseek-10-the-maths-from-zero.md).
 
@@ -367,18 +417,40 @@ $$
 $$
 
 $$
-\rho_{i,t} = \frac{\pi_\theta(o_{i,t}\mid q, o_{i,<t})}{\pi_{\theta_{old}}(o_{i,t}\mid q, o_{i,<t})}
+\rho_{i,t} = \frac{\pi_\theta(o_{i,t}\mid q, o_{i,\lt t})}{\pi_{\theta_{old}}(o_{i,t}\mid q, o_{i,\lt t})}
 $$
 
-Read the symbols. $$\theta$$ are the weights being trained, and $$\pi_\theta$$ is the model with those weights. $$q$$ is the question and $$o_i$$ the $$i$$-th answer; $$o_{i,t}$$ is its token number $$t$$, and $$o_{i,<t}$$ the tokens before it.
+Read the symbols. $$\theta$$ are the weights being trained, and $$\pi_\theta$$ is the model with those weights. $$q$$ is the question and $$o_i$$ the $$i$$-th answer; $$o_{i,t}$$ is its token number $$t$$, and $$o_{i,\lt t}$$ the tokens before it.
 
 $$\pi_{\theta_{old}}$$ is the model that sampled the group, and $$\pi_{ref}$$ the frozen reference. $$\rho_{i,t}$$ (rho) is the probability ratio. $$\varepsilon$$ (epsilon) sets the clip range, and $$\beta$$ (beta) the strength of the KL penalty. Training changes $$\theta$$ to make $$\mathcal{J}$$ larger.
 
-Two notes on the form. This is the objective for one question and its group; the paper averages it over all questions. It is also the per-token form of DeepSeekMath. The Nature version of R1 writes one ratio for a whole answer, which is the product of the ratios of its tokens, and does not discuss the difference. The examples here use the per-token form.
+Two notes on the form. This is the objective for one question and its group; the paper averages it over all questions. It is also the per-token form of DeepSeekMath. The Nature version of R1 writes one ratio for a whole answer, which is the product of the ratios of its tokens, and does not discuss the difference. Its KL estimate is written per answer too. The examples here use the per-token form.
+
+### Where the ratio comes from
+
+The policy gradient has a condition: the answers must come from the model as it is now. But long answers are costly to sample, so one group should serve for more than one update. After the first update, the answers come from a slightly older model.
+
+A known trick repairs this. It is called importance sampling. Multiply and divide each term by the old probability, and an average over the new model becomes an average over the old one:
+
+$$
+\mathbb{E}_{o \sim \pi_\theta}\big[f(o)\big] = \sum_{o} \pi_{\theta_{old}}(o)\,\frac{\pi_\theta(o)}{\pi_{\theta_{old}}(o)}\,f(o) = \mathbb{E}_{o \sim \pi_{\theta_{old}}}\big[\rho(o)\,f(o)\big]
+$$
+
+$$f(o)$$ is any number that belongs to an answer, for example its reward. The ratio $$\rho(o)$$ counts an answer more if the new model writes it more often. One condition: the old model must be able to write every answer that the new one can. An answer with old probability 0 is never sampled, so no ratio can bring it back.
+
+By hand: the old model wrote "56" with probability 0.25 and "54" with 0.75. The new one gives them 0.4 and 0.6. With rewards 2 and 1, the new model earns $$0.4 \times 2 + 0.6 \times 1 = 1.4$$ on average. From old samples, the ratios are $$0.4 / 0.25 = 1.6$$ and $$0.6 / 0.75 = 0.8$$. The weighted average is $$0.25 \times 1.6 \times 2 + 0.75 \times 0.8 \times 1 = 0.8 + 0.6 = 1.4$$. It is the same number, with no new answers.
+
+{{SK:d4_ratio|In short: multiply each old probability by its ratio and you get the new one. So answers of the old model can stand in for answers of the new one.}}
+
+So training can make $$\rho \hat{A}$$ large. At the start of a round, $$\rho = 1$$. There the slope of $$\rho$$ is $$\nabla_\theta \pi_\theta / \pi_\theta$$, which is $$\nabla_\theta \log \pi_\theta$$. So with plain rewards the first step is exactly the policy gradient: the log of a whole answer is the sum of the logs of its tokens, and so are their slopes. GRPO then changes the size of the push. It divides by the answer's length and by the group's spread, and it adds the KL term.
+
+Later steps are an approximation, for two reasons. The ratio of one token does not correct for the older tokens before it. And a large ratio makes the average noisy. That is why the ratio needs a limit.
 
 ### The clip
 
 The idea in one sentence: pay a token for moving in the right direction, but stop paying once it has moved far enough.
+
+The clip is equation 7 of the PPO paper, and GRPO took it over unchanged. It is a design choice, not a result of a derivation. PPO also tested a KL penalty in its place, and the clip scored better.
 
 Think of a speed limit for learning. The samples came from the old model. They are a fair guide to the new model only while the new model stays close to the old one. So the objective refuses to pay for large moves.
 
@@ -403,7 +475,7 @@ ratio   A=+1.414   A=-1.414
 
 {{FIG:clip|The clipped term for one token. With a positive advantage the gain stops at ratio 1.2. With a negative advantage the gain stops at 0.8, but the penalty keeps growing if a bad token became more likely.}}
 
-The min makes the clip one-sided in a careful way. A good token gets no extra credit for moving more than 20%. A bad token gets no extra credit for being pushed down more than 20%. But if an update made a bad token *more* likely (ratio 1.5 with a negative advantage), the min keeps the full penalty, −2.121. The objective is always the more pessimistic of the two readings.
+The min makes the clip one-sided in a careful way. A good token gets no extra credit for moving more than 20%. A bad token gets no extra credit for being pushed down more than 20%. But if an update made a bad token *more* likely (ratio 1.5 with a negative advantage), the min keeps the full penalty, −2.121. The objective is always the more pessimistic of the two readings: it is never larger than the plain $$\rho \hat{A}$$.
 
 The clip does not forbid a large change. Tokens share the same weights, so an update for one token can carry another past the limit, to a ratio of 1.5 as in the table. The clip only removes the reward for going there.
 
@@ -411,27 +483,37 @@ The figure shows two advantages. The scene below shows all of them at once, as a
 
 {{SCENE:ds_p4_clip|The clipped term as a surface. Left to right is the probability ratio of one token, front to back is the advantage of its answer, and the height is what the objective counts. For a good answer the surface goes flat past ratio 1.2, at +1.697. For a bad answer it goes flat below ratio 0.8, at −1.131. On a flat part there is no slope, so nothing pushes the token further. A bad token that became more likely finds no flat part: at ratio 1.5 it counts −2.121.}}
 
-The value 0.2 is the one that the PPO paper found best in its own tests, and we use it for the examples. DeepSeekMath does not print its $$\varepsilon$$. It takes a single update after each round of sampling (its §4.2). Then every ratio is exactly 1, and the clip cannot act. The Nature version of R1 prints one value, for the first RL stage of R1, and it is far larger. A [later section](#two-rewards-of-r1-that-had-a-price) returns to it.
+The value 0.2 is the one that the PPO paper found best in its own tests, and we use it for the examples. DeepSeekMath does not print its $$\varepsilon$$. It takes a single update after each round of sampling (its §4.2). Then every ratio is exactly 1, and the clip cannot act. The Nature version of R1 prints one value, for the first RL stage of R1, and it is far larger. The page on R1 [returns to it](#from-r1-zero-to-r1-four-stages).
 
 ### The KL leash
 
 The second device is the KL term. The idea in one sentence: charge the model a small fee for every token on which it disagrees with a frozen reference copy.
 
-The clip compares the model with itself one update ago. The leash compares it with a reference that stays fixed for many updates, so small steps cannot add up to a long walk away. GRPO estimates the KL per token with a formula that needs only the probabilities of the sampled token:
+The clip compares the model with the copy that sampled the answers, which can be several updates old. The leash compares it with a reference that stays fixed for many updates, so small steps cannot add up to a long walk away. GRPO estimates the KL per token with a formula that needs only the probabilities of the sampled token:
 
 $$
 \mathbb{D}_{KL}\big[\pi_\theta\,\|\,\pi_{ref}\big] \approx \frac{\pi_{ref}(o_{i,t})}{\pi_\theta(o_{i,t})} - \log\frac{\pi_{ref}(o_{i,t})}{\pi_\theta(o_{i,t})} - 1
 $$
 
-Call the ratio $$x = \pi_{ref}/\pi_\theta$$. The formula is $$x - \log x - 1$$. It is 0 when $$x = 1$$ (the two models agree on that token) and positive for every other $$x$$, because $$\log x \le x - 1$$ always. This estimator is often called **k3**, from John Schulman's note on KL approximations. A pencil check: if the trained model gives a token 0.5 and the reference gave it 0.4, then $$x = 0.8$$ and the term is $$0.8 + 0.223 - 1 = 0.023$$.
+This is equation 4 of DeepSeekMath. The paper prints an equals sign; we write $$\approx$$, because one token gives an estimate and not the KL itself. We also leave out the condition "given $$q$$ and the tokens before". The estimator is often called **k3**, from John Schulman's note on KL approximations (2020).
 
-The script checks one claim: averaged over tokens sampled from the trained model, k3 equals the true KL. The true KL is a sum over every token $$j$$ of the vocabulary:
+Call the ratio $$x = \pi_{ref}/\pi_\theta$$. The formula is $$x - \log x - 1$$. A pencil check: if the trained model gives a token 0.5 and the reference gave it 0.4, then $$x = 0.8$$ and the term is $$0.8 + 0.223 - 1 = 0.023$$.
+
+Why this formula? Start from the true KL, a sum over every token $$j$$ of the vocabulary:
 
 $$
 \mathbb{D}_{KL}\big[\pi_\theta\,\|\,\pi_{ref}\big] = \sum_j \pi_\theta(j)\,\log\frac{\pi_\theta(j)}{\pi_{ref}(j)}
 $$
 
-The test uses a vocabulary of four tokens. The model gives them 0.50, 0.30, 0.15 and 0.05, and the reference 0.40, 0.40, 0.10 and 0.10. The first term of the sum is $$0.5 \times \log(0.5 / 0.4) = 0.1116$$, and the four terms add up to 0.0514.
+The sum weights each token by $$\pi_\theta(j)$$, so it is an average over tokens that the trained model samples. The simplest estimate is then the logarithm alone, $$\log(\pi_\theta/\pi_{ref}) = -\log x$$. It is right on average, but one sample can be negative, and the values jump around. Schulman adds something that is zero on average:
+
+$$
+\mathbb{E}_{o \sim \pi_\theta}[x - 1] = \sum_j \pi_\theta(j)\,\frac{\pi_{ref}(j)}{\pi_\theta(j)} - 1 = \sum_j \pi_{ref}(j) - 1 = 0
+$$
+
+So $$-\log x + (x - 1)$$ has the same average, and that is k3. It is also never negative. The straight line $$x - 1$$ touches the curve $$\log x$$ at $$x = 1$$, and the curve bends down everywhere else. So $$\log x \le x - 1$$, and k3 is 0 only where the two models agree.
+
+Our test uses a vocabulary of four tokens. The model gives them 0.50, 0.30, 0.15 and 0.05, and the reference 0.40, 0.40, 0.10 and 0.10. The first term of the sum is $$0.5 \times \log(0.5 / 0.4) = 0.1116$$, and the four terms add up to 0.0514. For these four tokens, the plain estimate has a standard deviation of 0.309 and k3 has 0.061. That is five times less noise here, though not for every pair of models.
 
 ```text
 pi_theta 0.5  pi_ref 0.4  ->  k3 = 0.0231
@@ -440,7 +522,17 @@ pi_theta 0.1  pi_ref 0.9  ->  k3 = 5.8028
 exact KL(pi_theta || pi_ref) = 0.05143; mean of k3 over 200,000 samples = 0.05156
 ```
 
-The last line is the point. One token's k3 can be large or small, but the average over 200,000 samples lands within 0.0002 of the exact value. That check is about the value of the KL, with tokens sampled from the trained model itself. The slope that training follows is a different matter. Take two tokens, a model at 0.9 and 0.1, and a reference at 0.1 and 0.9. The slope of the exact KL for the model's score is +0.3955. The average slope of k3 on sampled tokens is +0.8000 (our script `part4_pg.py`). In training, the tokens also come from the old model and not from the current one.
+The last line is the point. One token's k3 can be large or small, but the average over 200,000 samples lands within 0.0002 of the exact value. That check is about the value of the KL, with tokens sampled from the trained model itself. The slope that training follows is a different matter.
+
+Take two tokens, a model at 0.9 and 0.1, and a reference at 0.1 and 0.9. The slope of the exact KL for the model's score is +0.3955. The average slope of k3 on sampled tokens is +0.8000 (our script `part4_pg.py`). In training, the tokens also come from the old model and not from the current one. Then the value is off too. If the old model gave both tokens 0.5, k3 averages to $$(1.308 + 5.803)/2 = 3.556$$, and the true KL is 1.758. V3.2 [repairs this with the ratio](#four-changes-that-keep-big-rl-stable).
+
+With the slope of k3 we can write the whole push on one sampled token. The slope of $$x$$ is $$-x\,\nabla_\theta \log \pi_\theta$$, because $$\pi_\theta$$ stands in the bottom of the fraction. The slope of $$-\log x$$ is $$+\nabla_\theta \log \pi_\theta$$. So the slope of k3 is $$(1 - x)\,\nabla_\theta \log \pi_\theta$$. At the first update of a round, where $$\rho = 1$$, the two parts of the objective add up to:
+
+$$
+\nabla_\theta\Big(\rho\,\hat{A} - \beta\,(x - \log x - 1)\Big) = \Big[\hat{A} + \beta\,(x - 1)\Big]\,\nabla_\theta \log \pi_\theta
+$$
+
+This is equation 20 of DeepSeekMath, for one token. The bracket is the weight of the push: the advantage, plus a pull toward the reference. Take $$\beta = 0.04$$. For our token with $$x = 0.8$$ in answer 1, the weight is $$1.414 + 0.04 \times (-0.2) = 1.406$$. The leash hardly shows. A token with advantage 0 that the reference liked, $$x = 0.9 / 0.1 = 9$$, gets $$0.04 \times 8 = +0.32$$, from the leash alone.
 
 Note the third line of the output too: a token the trained model almost never picks (0.1) but the reference liked (0.9) gives a large penalty. V3.2 later found that this case caused trouble, as [the next page](#four-changes-that-keep-big-rl-stable) shows.
 
@@ -448,7 +540,13 @@ In the objective, the fee is multiplied by $$\beta$$. DeepSeekMath set $$\beta$$
 
 {{SK:d4_leash|In short: the KL term ties the model to a reference copy, and β sets how strong the tie is. DeepSeek's own values went down over time: 0.04, then 0.001, then sometimes none.}}
 
-One more design choice. PPO for language models usually subtracts the KL from the reward at every token. GRPO puts it straight into the loss instead, so the advantage stays a clean group comparison. The Nature version of the R1 paper adds a reason that matters for long reasoning.
+One more design choice. PPO for language models usually subtracts the KL from the reward at every token (DeepSeekMath, equation 2):
+
+$$
+r_t = r_\varphi(q, o_{\le t}) - \beta \log\frac{\pi_\theta(o_t \mid q, o_{\lt t})}{\pi_{ref}(o_t \mid q, o_{\lt t})}
+$$
+
+$$r_\varphi$$ is the score of the reward model, zero before the last token. The rest is the fee: the plain estimate $$-\log x$$, times $$\beta$$. For probabilities 0.5 and 0.4, the fee is $$0.04 \times 0.223 = 0.009$$. GRPO puts the KL straight into the loss instead, so the advantage stays a clean group comparison. The Nature version of the R1 paper adds a reason that matters for long reasoning.
 
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, Nature version (arXiv v2) · Supplementary A.3 · page 16
 > [![The R1 paper explaining that PPO's per-token KL penalty may implicitly penalize the length of the response, that the reference policy is periodically updated, and that PPO with lambda 0.95 performs considerably worse than GRPO](/img/deepseek/papers/p4-r1-kl-length.png)](/img/deepseek/papers/p4-r1-kl-length.png)
@@ -463,7 +561,7 @@ One more design choice. PPO for language models usually subtracts the KL from th
 
 ## The whole loss in code
 
-Here is the full objective on a toy group: four answers of 5, 3, 4 and 2 tokens, padded to 5. In the code, `EPS` is the clip range $$\varepsilon = 0.2$$ and `BETA` is $$\beta = 0.04$$. Method 1 follows equation (3) with loops. Method 2 is the vectorised form, with a mask for padding.
+Here is the full objective on a toy group: four answers of 5, 3, 4 and 2 tokens, padded to 5. In the code, `EPS` is the clip range $$\varepsilon = 0.2$$ and `BETA` is $$\beta = 0.04$$. Only `logp_new` carries a gradient: `logp_old` was saved when the answers were sampled, and `logp_ref` comes from the frozen reference. Method 1 follows equation (3) with loops. Method 2 is the vectorised form, with a mask for padding.
 
 ```python
 def grpo_loss_torch(logp_new, logp_old, logp_ref, A, mask, eps=EPS, beta=BETA):
@@ -471,7 +569,7 @@ def grpo_loss_torch(logp_new, logp_old, logp_ref, A, mask, eps=EPS, beta=BETA):
     ratio = (logp_new - logp_old).exp()                                  # (G, T)
     surr = torch.minimum(ratio * A[:, None], ratio.clamp(1 - eps, 1 + eps) * A[:, None])
     x = (logp_ref - logp_new).exp()                                      # pi_ref / pi_theta
-    kl = x - (logp_ref - logp_new) - 1                                   # k3, always >= 0
+    kl = x - (logp_ref - logp_new) - 1                                   # k3, >= 0 up to rounding
     per_token = (surr - beta * kl) * mask
     per_answer = per_token.sum(dim=1) / mask.sum(dim=1)                  # 1/|o_i| sum_t
     return -per_answer.mean()                                            # 1/G sum_i, negated
@@ -483,7 +581,9 @@ Method 2 (torch) loss = -0.054389   difference 2.2e-09
 gradient of the loss summed over each answer (negative = that answer is pushed up): -0.199, +0.003, -0.004, +0.171
 ```
 
-The two methods agree to eight decimal places. The last line shows the direction of learning. The optimizer moves against the gradient, so answer 1 (advantage +1.414) is pushed up as a whole, and answer 4 (−1.414) down. Single tokens inside an answer can differ, because their ratios and KL terms differ. Answers 2 and 3 have zero advantage. Their tiny gradients come only from the KL term.
+The two methods agree to eight decimal places. The last line shows the direction of learning. The optimizer moves against the gradient, so the signal pushes answer 1 (advantage +1.414) up, and answer 4 (−1.414) down. In a real model all tokens share the same weights, so the pushes also mix.
+
+Single tokens inside an answer can differ, because their ratios and KL terms differ. Answers 2 and 3 have zero advantage. Their tiny gradients come only from the KL term.
 
 ## Watching a toy learn
 
@@ -504,9 +604,38 @@ Two things to notice. First, the unformatted answer o4 falls fastest, even thoug
 
 Second, the curve stops at 0.970. From step 30, every group of 8 samples was eight copies of o1. All rewards equal, all advantages zero, no update. (The toy has no KL term.) A group where all rewards are equal teaches nothing, and here you see it happen. Real training keeps a stream of harder questions for exactly this reason.
 
+**That is GRPO, complete.** The advantage picks the direction, the clip stops paying for large steps, and the leash limits the drift.
+
+> [!TAKEAWAYS]
+> - The probability ratio lets answers of the old model stand in for answers of the new one. At ratio 1, its slope is the policy gradient.
+> - GRPO keeps PPO's clip. With ε = 0.2, a good token earns nothing more once its probability ratio passes 1.2, and a bad token nothing more below 0.8.
+> - The min keeps the full penalty when a bad token became more likely: at ratio 1.5 our example counts −2.121.
+> - The KL term ties the model to a reference copy. GRPO estimates it with k3, which is never negative. It averages to the true KL if the tokens come from the current model. Its slope is not the slope of the KL.
+> - The push on one token has the weight $$\hat{A} + \beta(x - 1)$$: the advantage, plus a pull toward the reference.
+> - DeepSeek's KL coefficient went down over time: 0.04 in DeepSeekMath, 0.001 in R1-Zero.
+
+**Next:** [R1-Zero and the four stages of R1](deepseek-r1-zero-and-the-four-stages-of-r1.md): the experiment that took a base model from 15.6% to 77.9%, and what it took to turn it into a product.
+
+## References
+
+- Z. Shao et al. [*DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*](https://arxiv.org/abs/2402.03300). 2024. GRPO, §4.1; the gradients, Appendix A.1.
+- DeepSeek-AI. [*DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*](https://arxiv.org/abs/2501.12948). arXiv v2 (January 2026, the Nature text with supplement).
+- J. Schulman et al. [*Proximal Policy Optimization Algorithms*](https://arxiv.org/abs/1707.06347). 2017. The clip, equation 7.
+- J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The k3 estimator.
+- On this site: [the DeepSeek-R1 paper series](/papers/deepseek-r1) and [its demo](/papers/deepseek-r1/demo).
+- Our scripts: `code/deepseek/part4_pg.py` and `part4_grpo.py`.
+
+<!--PAGE
+slug: deepseek-r1-zero-and-the-four-stages-of-r1
+title: "R1-Zero and the Four Stages of R1"
+description: "How RL alone took V3-Base from 15.6% to 77.9% on AIME 2024, why the answers grew long, and the four stages that turned R1-Zero into R1."
+-->
+
+[The page before this one](deepseek-the-grpo-objective-r1-zero-and-r1.md) finished GRPO on a toy. In short: sample a group of answers, score each one with a program, and push the model toward the answers that beat their group's average. A clip keeps each step small, and a KL term with the weight $$\beta$$ ties the model to a reference copy. This page follows the method on a real model: first R1-Zero, then the four stages that made R1, then the ideas that failed.
+
 ## R1-Zero: RL straight from the base model
 
-Now the real experiment. DeepSeek took V3-Base, the 671B pre-trained model from Part 3, and applied GRPO with rule-based rewards. There was no SFT first. The only instruction was a template: think inside think tags, then answer inside answer tags.
+Now the real experiment. DeepSeek took V3-Base, the 671B model of [the page on training V3](deepseek-3-training-v3.md), and applied GRPO with rule-based rewards. There was no SFT first. The only instruction was a template: think inside think tags, then answer inside answer tags.
 
 {{FIG:r1zero_loop|One step of R1-Zero training: 32 questions, 16 sampled answers each, checks by rules, group advantages, and a GRPO update of the policy.}}
 
@@ -566,9 +695,9 @@ The checking turned into a recognisable habit. DeepSeek called it the "aha momen
 >
 > **What it means:**
 >
-> Look at what happens around the line. The model squares both sides, rearranges, reaches a quartic equation, and then stops itself. It goes back to the start and redoes the steps more carefully. No one wrote that behaviour into the data. It survived because answers that went back and checked won more of their groups.
+> Look at what happens around the line. The model squares both sides, rearranges, reaches a quartic equation, and then stops itself. It goes back to the start and redoes the steps more carefully. No reward asked for it.
 >
-> Be careful with the word "aha". It is a human word for a pattern of tokens. The model learned that writing "wait" and re-checking pays off. That is impressive, but it is not evidence of a feeling.
+> Be careful with the word "aha". It is a human word for a pattern of tokens. It is not evidence of a feeling. The habit is also not new: [Liu et al.](https://arxiv.org/abs/2503.20783) (§2.3) found "wait" and "aha" in the answers of V3-Base itself, before any RL. They saw it more often in R1-Zero, but answers with it were not right more often. So RL made the habit more common; it did not invent it.
 
 The Nature version made the moment measurable. It counts reflective words such as "wait", "mistake", "verify" and "check" over training (Supplementary C.2). Together they rise 5 to 7 times from the start. "Wait" alone was almost absent early on, appeared now and then between steps 4,000 and 7,000, and then spiked after step 8,000. The habit did not grow smoothly. It switched on, which is why it looked like a moment.
 
@@ -591,7 +720,7 @@ The Nature version made the moment measurable. It counts reflective words such a
 >
 > **What it means:**
 >
-> In that supplement, DeepSeek counts reflective words such as "wait", "mistake", "verify" and "check" over training. Together they rise 5 to 7 times from the start. "Wait" alone was almost absent early on, appeared now and then between steps 4,000 and 7,000, and then spiked after step 8,000. The habit did not grow smoothly. It switched on, which is why it looked like a moment.
+> The counts behind this sentence are in the paragraph above this note.
 
 </details>
 
@@ -624,7 +753,7 @@ R1-Zero proved a point. It was not a product. Its thinking mixed languages and l
 The four stages, with their numbers (arXiv v1 unless noted):
 
 1. **Cold start.** "Thousands" of long, readable chains of thought fine-tune V3-Base. The format ends each answer with a summary. The Nature version's supplement says the motivation "is primarily product-driven".
-2. **Reasoning RL.** The R1-Zero recipe, plus a language consistency reward. In the Nature version this stage uses a GRPO clip ratio $$\varepsilon$$ of 10, very large next to the usual 0.2. The paper says only that the value "plays a crucial role in training".
+2. **Reasoning RL.** The R1-Zero recipe, plus a language consistency reward. In the Nature version this stage uses a GRPO clip ratio $$\varepsilon$$ of 10, very large next to the usual 0.2. The paper says why. A lower value can cut off the gradients of many tokens, and a higher one "may cause instability during training" (§3.2.1).
 3. **Rejection sampling and SFT.** Dev2 writes answers; only correct ones are kept, and mixed-language or messy ones are filtered out. That gives about 600K reasoning samples. With about 200K non-reasoning samples (writing, factual questions, translation), V3-Base is fine-tuned for two epochs on about 800K samples.
 4. **RL for all scenarios.** Rule rewards for reasoning, reward models for helpfulness and harmlessness. The helpfulness model judges only the final summary; the harmlessness model judges the whole response, thinking included.
 
@@ -659,7 +788,7 @@ The four stages of R1 added two rewards that R1-Zero did not have. Each one cost
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, arXiv v1 · §2.3.2 · page 10
 > [![R1 v1 text: a language consistency reward calculated as the proportion of target language words in the CoT, which results in a slight degradation in the model's performance](/img/deepseek/papers/p4-r1-langmix.png)](/img/deepseek/papers/p4-r1-langmix.png)
 >
-> **What it says:** "we introduce a language consistency reward during RL training, which is calculated as the proportion of target language words in the CoT." The ablation shows "a slight degradation in the model’s performance", but the result is more readable.
+> **What it says:** "we introduce a language consistency reward during RL training, which is calculated as the proportion of target language words in the CoT." CoT is short for chain of thought, the model's written thinking. The ablation shows "a slight degradation in the model’s performance", but the result is more readable.
 >
 > **What it means:**
 >
@@ -676,7 +805,7 @@ The last stage shows where reward models still cause trouble.
 >
 > **What it means:**
 >
-> Here DeepSeek meets the problem that R1-Zero avoided. The helpfulness reward model is a network, and a network can be gamed. Their supplement shows a run where the reward score climbs while real Codeforces performance falls. Their fix is plain: use the learned reward for only 400 steps, not long enough for the policy to find its weak spots.
+> Here DeepSeek meets the problem that R1-Zero avoided. The helpfulness reward model is a network, and a network can be gamed. Their supplement shows a run where the reward score climbs while real Codeforces performance falls. Their fix is plain: use the learned reward for only the last 400 steps. That is what worked in their run, not a proven safe number.
 >
 > So the line between the two kinds of reward is also a line in time. Rule rewards can run for 10,000 steps. Learned rewards get a short, final pass.
 
@@ -708,19 +837,15 @@ The R1 paper has a short section that many papers leave out: two ideas that fail
 >
 > **What it means:**
 >
-> A Go board has at most a few hundred legal moves. A language model chooses among about 128,000 tokens at every position, for thousands of positions. Even with steps grouped into larger moves, the tree is too wide to search well.
+> A Go board has at most a few hundred legal moves. A language model chooses among about 129,000 tokens at every position, for thousands of positions. Even with steps grouped into larger moves, the tree is too wide to search well.
 >
 > Both failures come back to one thing: judging a half-finished answer. PPO's value model, the PRM and MCTS all need it. GRPO with outcome rewards never judges partial work. It waits for the end, checks the answer, and lets averaging over many groups do the rest.
 
-**That is GRPO, complete, and the model it made.** The advantage picks the direction, the clip limits the step, and the leash limits the drift. On a strong base model, with a reward that a program can check, this grew long reasoning that checks itself. Four stages then made that reasoning readable and useful.
+**That is R1-Zero, and the model it became.** On a strong base model, GRPO with a reward that a program can check grew long reasoning that checks itself. Four stages then made that reasoning readable and useful.
 
 > [!TAKEAWAYS]
-> - GRPO keeps PPO's clip. With ε = 0.2, a good token earns nothing more once its probability ratio passes 1.2, and a bad token nothing more below 0.8.
-> - The min keeps the full penalty when a bad token became more likely: at ratio 1.5 our example counts −2.121.
-> - The KL term ties the model to a reference copy. GRPO estimates it with k3, which is never negative. Our script shows that k3 averages to the true KL.
-> - DeepSeek's KL coefficient went down over time: 0.04 in DeepSeekMath, 0.001 in R1-Zero, with the reference reset every 400 steps.
 > - R1-Zero applied GRPO with rule rewards directly to V3-Base, with no SFT. AIME 2024 rose from 15.6% to 71.0% in arXiv v1 and to 77.9% in the Nature version.
-> - Long answers and self-checking ("wait") emerged without a reward for them. Mixed languages and hard-to-read thinking were the price.
+> - Long answers and self-checking ("wait") grew without a reward for them. V3-Base already did some self-checking. Mixed languages and hard-to-read thinking were the price.
 > - R1 used four stages: cold-start SFT, reasoning RL, rejection sampling with SFT on about 800K samples, and RL for all scenarios.
 > - Learned preference rewards ran only in the last 400 steps, because longer use led to reward hacking. Process reward models and tree search did not work as training signals.
 
@@ -731,11 +856,9 @@ The R1 paper has a short section that many papers leave out: two ideas that fail
 - Z. Shao et al. [*DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*](https://arxiv.org/abs/2402.03300). 2024. GRPO, §4.1.
 - DeepSeek-AI. [*DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*](https://arxiv.org/abs/2501.12948). arXiv v1 (January 2025) and v2 (January 2026, the Nature text with supplement).
 - D. Guo et al. [*DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*](https://www.nature.com/articles/s41586-025-09422-z). Nature 645, 633-638 (2025).
-- J. Schulman et al. [*Proximal Policy Optimization Algorithms*](https://arxiv.org/abs/1707.06347). 2017.
 - Z. Liu et al. [*Understanding R1-Zero-Like Training: A Critical Perspective*](https://arxiv.org/abs/2503.20783). 2025. The length bias of the per-token average.
-- J. Schulman. [*Approximating KL Divergence*](http://joschu.net/blog/kl-approx.html). 2020. The k3 estimator.
 - On this site: [the DeepSeek-R1 paper series](/papers/deepseek-r1) and [its demo](/papers/deepseek-r1/demo).
-- Our scripts: `code/deepseek/part4_pg.py` (the policy gradient by hand), `part4_grpo.py` (GRPO by hand and in PyTorch), `figs_part4.py`, `shots_part4.py`.
+- Our scripts: `code/deepseek/part4_grpo.py` (the language score), `figs_part4.py`, `shots_part4.py`.
 
 <!--PAGE
 slug: deepseek-distilling-r1-its-cost-and-what-came-after
@@ -743,7 +866,7 @@ title: "Distilling R1, Its Cost, and What Came After"
 description: "Why small models learn more by copying R1 than by their own RL, what the $294K figure counts, and how V3.2, V4 and V4.1 changed post-training."
 -->
 
-[The two pages before this one](deepseek-4-r1-and-reasoning-by-rl.md) built GRPO and followed it to R1. In short: sample a group of answers, score each one with a program, and push the model toward the answers that beat their group's average. [R1](deepseek-the-grpo-objective-r1-zero-and-r1.md) came out of four stages of SFT and RL. This page shows how its skill moved into small models, what the work cost, and what DeepSeek did with the method up to December 2026.
+[The three pages before this one](deepseek-4-r1-and-reasoning-by-rl.md) built GRPO and followed it to R1. In short: sample a group of answers, score each one with a program, and push the model toward the answers that beat their group's average. [R1](deepseek-r1-zero-and-the-four-stages-of-r1.md) came out of four stages of SFT and RL. This page shows how its skill moved into small models, what the work cost, and what DeepSeek did with the method up to December 2026.
 
 The running example of these pages is one question, "What is 7 x 8?", and a group of four sampled answers. Their rewards are 2, 1, 1 and 0: one point for the right boxed answer and one for the right format. GRPO turns these rewards into the advantages +1.414, 0, 0 and −1.414.
 
@@ -752,7 +875,7 @@ The running example of these pages is one question, "What is 7 x 8?", and a grou
 Is the model learning new skills, or getting more reliable at skills it had? DeepSeekMath had already asked this in 2024.
 
 > [!DEFINITION] Pass@k and Maj@k
-> **Pass@k**: a question counts as solved if any of $$k$$ sampled answers is right. It measures what the model *can* do. **Maj@k** (also cons@k): the most common answer among $$k$$ samples is taken as the answer. It measures what the model does *reliably*.
+> **Pass@k**: a question counts as solved if any of $$k$$ sampled answers is right. It shows what the model can find in $$k$$ tries: with a chance of 0.2 per try, $$1 - 0.8^4 = 59\%$$ for four. **Maj@k** (also cons@k): the most common answer among $$k$$ samples is taken as the answer. It measures what the model does *reliably*.
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · §5.2.2 · page 21
 > [![DeepSeekMath text: RL enhances Maj@K's performance but not Pass@K, rendering the output distribution more robust, boosting the correct response from TopK rather than the enhancement of fundamental capabilities](/img/deepseek/papers/p4-math-majk.png)](/img/deepseek/papers/p4-math-majk.png)
@@ -783,6 +906,14 @@ The 800K samples from stage 3 had a second use. DeepSeek fine-tuned six open mod
 | GPT-4o-0513 (for scale) | 9.3 | 74.6 | 49.9 | 32.9 | 759 |
 
 Source: R1 arXiv v1, Table 5 (identical in the Nature version, Table 15).
+
+The loss of this copying is the ordinary one of SFT (DeepSeekMath's equation 6, with a minus sign):
+
+$$
+\mathcal{L}_{SFT} = -\frac{1}{|o|}\sum_{t=1}^{|o|} \log \pi_\theta(o_t \mid q, o_{\lt t})
+$$
+
+$$o$$ is now an answer of the teacher, and $$\pi_\theta$$ is the student. If the student gives two teacher tokens the probabilities 0.5 and 0.8, the loss is $$(0.693 + 0.223) / 2 = 0.458$$. Compare the weight of the push on each token. In GRPO it is the advantage, and it is 0 when a whole group fails. Here it is 1 for every token. So a small model learns even from questions that it never solves itself.
 
 A 1.5B model at 28.9% on AIME, three times GPT-4o's 9.3%, from SFT on a teacher's answers. But the more important experiment asked a sharper question. Could a 32B model reach the same level with its own large-scale RL, like R1-Zero did?
 
@@ -827,7 +958,7 @@ The arXiv preprint of January 2025 said nothing about cost. The Nature paper of 
 >
 > **What it means:**
 >
-> Like V3's $5.576M in Part 3, this is a rental-equivalent price for GPUs DeepSeek owns, not money that left a bank account. And it is the cost *on top of* V3-Base. Without the base model, there is nothing to run RL on.
+> Like [V3's $5.576M](deepseek-3-training-v3.md), this is a rental-equivalent price for GPUs DeepSeek owns, not money that left a bank account. And it is the cost *on top of* V3-Base. Without the base model, there is nothing to run RL on.
 
 {{FIG:cost|R1's reinforcement learning and SFT data cost 147K GPU hours. All of the training of V3 cost 2,788K. Neither figure counts research runs.}}
 
@@ -836,7 +967,7 @@ R1-Zero: 512 H800 x 198 h = 101,376 GPU hours (table: 101K)
 R1:      512 H800 x  80 h = 40,960 GPU hours (table: 41K)
 SFT data creation: 5,000 GPU hours (table: 5K)
 total as printed: 147,000 GPU hours x $2 = $294,000
-V3 base model (V3 report, Table 1): 2,788,000 GPU hours = $5,576,000
+V3, all of its training (V3 report, Table 1): 2,788,000 GPU hours = $5,576,000
 R1 on top of V3, as a share of the V3 figure: 5.3%  (our arithmetic)
 ```
 
@@ -849,7 +980,7 @@ Maths decontamination removed about six million pre-training texts. A safety sec
 
 ## After R1: thinking modes, bigger RL, and distillation again
 
-R1 was one model with one mode: always think. The models that followed changed three things. They merged thinking and non-thinking into one model. They spent far more compute on RL. And then, in V4, they replaced the final RL stage with distillation.
+R1 was one model with one intended mode: think first. The models that followed changed three things. They merged thinking and non-thinking into one model. They spent far more compute on RL. And then, in V4, they replaced the final RL stage with distillation.
 
 {{FIG:timeline|Two and a half years of DeepSeek post-training, from GRPO in a 7B maths model to V4.1-Flash.}}
 ### R1-0528 and V3.1: one model, two modes
@@ -876,7 +1007,7 @@ The V3.2 paper (December 2025) is mostly about sparse attention, which [the page
 >
 > The paper gives no GPU hours and does not say which pre-training it measures against. If it were V3's 2,664K pre-training hours, 10% would be about 266K GPU hours. That is our arithmetic on an assumption, not a DeepSeek number.
 
-{{SK:d4_budget|In short: post-training as a share of the pre-training cost. V3: under 0.2%. R1 on top of V3: about 5% (our arithmetic). V3.2: more than 10%.}}
+{{SK:d4_budget|In short: post-training as a share of the pre-training cost. V3: under 0.2%. R1 on top of V3: about 5.5% (147K of 2,664K GPU hours, our arithmetic). V3.2: more than 10%.}}
 
 V3.2 also changed the shape of the pipeline. First, specialist models for maths, programming, logic, agents, agentic coding and agentic search are each trained with RL. Their outputs become training data for one model. Then a single RL stage trains reasoning, agents and human alignment together.
 
@@ -906,12 +1037,22 @@ Scaling RL up broke things that small runs never showed. V3.2 changes the advant
 >
 > Run our groups through the new advantage. Our group [2, 1, 1, 0] becomes +1, 0, 0, −1 instead of ±1.414. The "one right" group becomes +0.75 and −0.25, instead of +1.732 and −0.577. Without the division, a group with a small spread no longer gets its advantages blown up. Rare surprises still win, but less dramatically.
 >
-> The KL fix targets a case that [our k3 table](#the-kl-leash) showed: a token the trained model rarely picks but the reference liked. The paper says k3's gradient gives such tokens "disproportionately large, unbounded weights". The tokens were sampled by the old model, not the current one, so a sampling correction is needed. And for maths, the best leash may be no leash.
+> The KL fix targets a case that [our k3 table](#the-kl-leash) showed: a token the trained model rarely picks but the reference liked. The paper says k3's gradient gives such tokens "disproportionately large, unbounded weights". And for maths, the best leash may be no leash.
 
 ```text
 V3.2 mean-only advantage (no division by std), our group: +1.000, +0.000, +0.000, -1.000
 V3.2 mean-only, one right of four:                         +0.750, -0.250, -0.250, -0.250
 ```
+
+The corrected KL term is equation 7 of the paper. In our letters:
+
+$$
+\mathbb{D}_{KL}\big[\pi_\theta\,\|\,\pi_{ref}\big] \approx \rho_{i,t}\,\big(x - \log x - 1\big), \qquad x = \frac{\pi_{ref}(o_{i,t})}{\pi_\theta(o_{i,t})}
+$$
+
+The ratio $$\rho$$ makes tokens of the old model count as tokens of the current one. It also repairs the slope, because $$\rho$$ changes with the weights too. Its slope is $$\rho\,\nabla_\theta \log \pi_\theta$$. Multiply out, and the terms $$x$$ and $$1$$ cancel: the slope of the whole term is $$-\rho \log x\,\nabla_\theta \log \pi_\theta$$.
+
+So the pull on a sampled token is $$\rho \log x$$, where k3 alone gave $$x - 1$$. For $$x = 9$$ and $$\rho = 1$$ it is 2.2 in place of 8. If the token becomes rarer still, $$x - 1$$ grows without limit, while $$\rho \log x$$ goes to 0. In the two-token example of [the KL section](#the-kl-leash), the average slope is now 0.3955, the exact one.
 
 The other three fixes deal with a quieter problem. The samples come from a fast inference engine, while the updates run in a training framework. The two never compute exactly the same numbers.
 
@@ -924,9 +1065,9 @@ $$
 M_i = 0 \quad \text{if} \quad \hat{A}_i < 0 \ \text{ and } \ \frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\log\frac{\pi_{old}(o_{i,t})}{\pi_\theta(o_{i,t})} > \delta, \qquad M_i = 1 \ \text{otherwise}
 $$
 
-$$M_i$$ is the mask of answer $$i$$, and it multiplies the clipped term of every token of that answer. The sum is the mean, over the tokens of the answer, of the log of old probability over new probability. $$\delta$$ is a threshold, and the paper prints no value for it. If the current model gives every token of an answer half its old probability, the mean is $$\log 2 = 0.693$$. The KL term of a masked answer stays in the loss.
+This is equation 9 of the paper, which writes the mask with a token label, $$M_{i,t}$$. $$M_i$$ is the mask of answer $$i$$, and it multiplies the clipped term of every token of that answer. The sum is the mean, over the tokens of the answer, of the log of old probability over new probability. That is the plain KL estimate again, now between the old and the current model. $$\delta$$ is a threshold, and the paper prints no value for it. If the current model gives every token of an answer half its old probability, the mean is $$\log 2 = 0.693$$. The KL term of a masked answer stays in the loss.
 
- The paper's reasoning: a model "benefits the most by learning from its own mistakes", but mistakes made by a noticeably different model can mislead it. Answers with positive advantage are never masked.
+The paper's reasoning: a model "benefits the most by learning from its own mistakes", but mistakes made by a noticeably different model can mislead it. Answers with positive advantage are never masked.
 
 {{FIG:keep_routing|Keep Routing. The router in the sampling engine picked experts 2 and 5. Recomputing the route in training can pick a different expert. Keep Routing replays the route that was used.}}
 
@@ -957,7 +1098,7 @@ R1 trained on maths, code and logic, where answers can be checked. V3.2 wanted a
 >
 > This is the R1 idea, turned into a factory. R1 needed answers a program could check. Here a model writes the program that checks. The paper's example is trip planning. Finding a plan that meets every constraint is hard. Testing one candidate plan against the constraints is a few lines of code.
 >
-> The filter "non-zero pass@100" is the "all the same" case of GRPO, applied to whole tasks. A task that 100 attempts never solve gives a group with zero advantage everywhere. It costs compute and gives the reward nothing to work with. The paper first runs RL on the generated tasks and then keeps those with at least one success. So the filter is a measurement, not a proof that a task cannot be solved.
+> The filter "non-zero pass@100" is the "all the same" case of GRPO, applied to whole tasks. If 100 attempts never solve a task, every answer gets the same score for success. So that reward has nothing to compare. The paper first runs RL on the generated tasks and then keeps those with at least one success. So the filter is a measurement, not a proof that a task cannot be solved.
 
 | Task type | Tasks | Environment | Prompts |
 |---|---|---|---|
@@ -997,9 +1138,19 @@ V4 (April 2026) kept most of V3.2's pipeline and changed its last step.
 >
 > **What it means:**
 >
-> The objective is a weighted sum of reverse KL terms, $$\sum_i w_i \, \mathbb{D}_{KL}(\pi_\theta \,\|\, \pi_{E_i})$$, one per teacher $$E_i$$. The weight $$w_i$$ says how much teacher $$i$$ counts. The paper says it follows the importance of the expert and prints no values. "Full vocabulary" means that at each position of the student's answer, the student compares its whole distribution over 128K tokens with the teacher's. It does not compare only the probability of the one token it sampled.
+> "Full vocabulary" means that at each position of the student's answer, the student compares its whole distribution over about 129,000 tokens with the teacher's. It does not compare only the probability of the one token it sampled.
 >
-> Compare this with GRPO. A group of 16 answers gives one number per answer. A teacher's full distribution gives about 128,000 numbers per token. That is a far richer signal, which is why the estimate is so much less noisy. The price is running more than ten teachers and moving their logits around, which the V4 paper spends pages of engineering on.
+> Compare this with GRPO. A group of 16 answers gives one number per answer. A teacher's full distribution gives about 129,000 numbers per token. That is a far richer signal, which is why the estimate is so much less noisy. The price is running more than ten teachers. Storing all their logits would be too much, so V4 saves only each teacher's last hidden states and rebuilds the logits during training (§5.2.2).
+
+The objective is a weighted sum of KL terms, one for each teacher (equation 29 of the V4 paper):
+
+$$
+\mathcal{L}_{OPD}(\theta) = \sum_{i=1}^{N} w_i\,\mathbb{D}_{KL}\big(\pi_\theta \,\|\, \pi_{E_i}\big)
+$$
+
+$$\pi_{E_i}$$ is teacher $$i$$ of $$N$$, and $$w_i$$ says how much it counts; the paper prints no values. Say the student gives two tokens 0.6 and 0.4. Teacher 1 gives 0.8 and 0.2, and teacher 2 agrees with the student. The two KL terms are $$0.6 \log(0.6/0.8) + 0.4 \log(0.4/0.2) = 0.105$$ and 0. With weights of 0.5 the loss is 0.052.
+
+The student stands first in the KL. So the average runs over what the student writes, and tokens that the teacher finds unlikely cost the most. SFT on a teacher's own answers does the opposite: on average its loss is the KL with the teacher first, plus the teacher's entropy, which the student cannot change.
 
 ### V4.1: the algorithm is not the point
 
@@ -1034,12 +1185,10 @@ Scores from different papers use different settings, so compare within a row onl
 LiveCodeBench uses different date windows in different reports, and the R1-0528 and V3.1 Codeforces numbers are for Div1. V3's report limits output to 8K tokens; R1 allowed 32K and R1-0528 64K. Most rows rise from left to right, but not all: GPQA falls from 81.0 to 80.1 between R1-0528 and V3.1.
 
 <details>
-<summary>Research notes: GRPO's sequence form in the Nature version, and other details</summary>
+<summary>Research notes: the clip ratio of 10, reward models and other details</summary>
 
-- **Sequence-level ratio.** DeepSeekMath writes GRPO per token: a ratio and a clip for each token $$o_{i,t}$$, averaged over $$1/|o_i|$$. The Nature version of R1 writes it per answer: $$\pi_\theta(o_i \mid q) / \pi_{\theta_{old}}(o_i \mid q)$$, with no sum over tokens. It does not discuss the difference. V3.2 goes back to the per-token form. Our toy run, where each "answer" is one choice, is the sequence form by construction.
-- **Clip ratio 10.** The Nature version sets "the GRPO clip ratio ε to 10" for R1's first RL stage. With ε = 10 the clip range is from −9 to 11. A probability ratio is never negative, so the lower limit can never act, and the upper limit acts only when a ratio passes 11. In the per-answer form of the Nature version the ratio is a product over tokens. By our arithmetic, 26 tokens at a ratio of 1.1 each already give 11.9. We quote the number as printed and do not interpret it further. The paper gives no ε for R1-Zero.
-- **The group mean as a baseline.** The group mean includes each answer's own reward, so the expected push is $$(G - 1) / G$$ of the exact one (15/16 for R1-Zero's 16 answers, before the division by the standard deviation). The papers do not discuss this.
-- **Reward models in R1.** The helpfulness reward model was trained on 66,000 preference pairs, each judged by DeepSeek-V3 four times with the order swapped. The safety model was trained point-wise on 106,000 prompts labelled safe or unsafe. Both were trained for one epoch at learning rate 6e-6, batch 256.
+- **Clip ratio 10.** The Nature version sets "the GRPO clip ratio ε to 10" for R1's first RL stage. With ε = 10 the clip range is from −9 to 11. A probability ratio is never negative, so the lower limit can never act, and the upper limit acts only when a ratio passes 11. In the per-answer form of the Nature version the ratio is a product over tokens. By our arithmetic, 26 tokens at a ratio of 1.1 each already give 11.9. The paper gives no ε for R1-Zero.
+- **Reward models in R1.** The helpfulness reward model was trained on 66,000 preference pairs, each judged by DeepSeek-V3 four times with the order swapped. The safety model was trained point-wise on answers to 106,000 prompts, each answer labelled safe or unsafe. Both were trained for one epoch at learning rate 6e-6, batch 256.
 - **RL infrastructure.** The Nature supplement describes four modules: rollout on vLLM workers with expert parallelism and MTP for self-speculative decoding, an inference module for the reward and reference models, rule-based reward services run asynchronously, and training.
 - **R1-Zero's AIME curve.** The 86.7% majority-vote figure is cons@64 in arXiv v1 (Table 2) and is described as self-consistency in the Nature text; the Nature Figure 1 legend says cons@16.
 - **Not public.** The RL recipes of R1-0528 and V3.1, and the GPU hours of any post-training after R1.
@@ -1049,7 +1198,7 @@ LiveCodeBench uses different date windows in different reports, and the R1-0528 
 > [!TAKEAWAYS]
 > - DeepSeekMath found that RL raised Maj@K but not Pass@K. RL makes good paths common; it needs a base model that sometimes finds them.
 > - Distilling R1 into a 32B model beat RL on the same base: 72.6 against 47.0 on AIME 2024.
-> - The Nature version priced R1's RL at 147K H800 GPU hours on 512 GPUs, or $294K at $2 per hour. That is on top of the V3 base and excludes research runs.
+> - The Nature version priced R1-Zero, the SFT data and R1 together at 147K H800 GPU hours, or $294K at $2 per hour. That is on top of the V3 base and excludes research runs.
 > - V3.1 put thinking and non-thinking into one set of weights, chosen by the chat template. Its RL recipe is not public.
 > - V3.2 spent more than 10% of the pre-training cost on post-training. It drops the division by the standard deviation, corrects the KL estimate, masks some off-policy answers, and replays the sampler's expert routes and sampling masks.
 > - For agents, a model builds the exam: 1,827 synthetic environments and 4,417 tasks, kept only if 100 attempts solve them at least once.

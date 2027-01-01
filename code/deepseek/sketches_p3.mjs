@@ -7,7 +7,7 @@ const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
 // 1. a path: the map of the first page
-draw('d3_map', 500, 'The path of the page. One: the bill, worked by hand. Two: does the compute add up. Three: the data. Four: the learning rate and the batch. Five: the stretch to 128K tokens. Then two more pages: the cluster and DualPipe, and FP8 training.', (s) => {
+draw('d3_map', 500, 'The path of the page. One: the bill, worked by hand. Two: does the compute add up. Three: the data. Four: the learning rate and the batch. Five: the stretch to 128K tokens. Then three more pages: the cluster and DualPipe, FP8 numbers, and FP8 sums.', (s) => {
   const row = (i, title, sub, c) => {
     const y = 10 + i * 76
     s.circle(30, y + 30, 40, c, String(i + 1)).text(66, y + 25, title, { size: 22, bold: true, anchor: 'start' }).text(66, y + 52, sub, { size: 19.5, c: 'q', anchor: 'start' })
@@ -19,8 +19,8 @@ draw('d3_map', 500, 'The path of the page. One: the bill, worked by hand. Two: d
   row(3, 'The schedule', 'learning rate and batch size', 1)
   row(4, 'The long context', 'from 4K to 128K tokens', 1)
   s.line(10, 398, 590, 398, 0, { dash: true })
-  s.text(10, 430, 'the next two pages', { size: 21, bold: true, anchor: 'start' })
-  s.box(10, 444, 284, 46, 0, ['the cluster and DualPipe']).box(306, 444, 284, 46, 0, ['FP8 training'])
+  s.text(10, 430, 'the next three pages', { size: 21, bold: true, anchor: 'start' })
+  s.box(10, 444, 246, 46, 0, ['cluster and DualPipe']).box(268, 444, 166, 46, 0, ['FP8 numbers']).box(446, 444, 144, 46, 0, ['FP8 sums'])
 })
 
 // 2. bars drawn to scale: the three rows of GPU hours
@@ -120,6 +120,36 @@ draw('d3_balance', 430, 'A balance with two pans of equal weight: computing on o
   ;[0, 1].forEach((k) => s.box(150 + k * 108, 298, 102, 34, 1, [], { r: 6 }).box(150 + k * 108, 338, 102, 34, 2, [], { r: 6 }))
   s.text(390, 322, 'compute', { size: 19.5, anchor: 'start', c: 'q' }).text(366, 362, 'send, at the same time', { size: 19.5, anchor: 'start', c: 'q' })
   s.text(300, 412, 'The GPU never waits for the network.', { size: 20, bold: true })
+})
+
+// 8. a grid of cells: which of the 32 rotation pairs YaRN slows down
+draw('d3_yarn', 400, 'A grid of 32 cells, one for each pair of the position key, from fast to slow. The first 11 pairs keep their speed. The next 12 are blended. The last 9 turn 40 times slower. Below: pair 31 at position 131,072 reaches 2.78 turns without YaRN and 0.07 of a turn with it. In training it saw 0.087.', (s) => {
+  s.text(300, 30, '32 pairs of the position key', { size: 22, bold: true })
+  for (let k = 0; k < 32; k++) s.box(14 + (k % 16) * 36, 48 + Math.floor(k / 16) * 46, 31, 38, k <= 10 ? 1 : k < 23 ? 4 : 2, [String(k)], { r: 5, size: 19.5 })
+  s.text(14, 166, 'pair 0 is the fastest', { size: 19.5, anchor: 'start', c: 'q' }).text(586, 166, 'pair 31 is the slowest', { size: 19.5, anchor: 'end', c: 'q' })
+  s.box(14, 184, 180, 62, 1, ['*11 pairs', '~same speed']).box(210, 184, 180, 62, 4, ['*12 pairs', '~a mix']).box(406, 184, 180, 62, 2, ['*9 pairs', '~40 times slower'])
+  s.line(14, 266, 586, 266, 0, { dash: true })
+  s.text(300, 298, 'pair 31 at position 131,072', { size: 21, bold: true })
+  s.box(14, 314, 180, 62, 'bad', ['*2.78 turns', '~without YaRN']).box(210, 314, 180, 62, 3, ['*0.07 turns', '~with YaRN'], { hatch: true }).box(406, 314, 180, 62, 0, ['*0.087 turns', '~seen in training'])
+})
+
+// 9. a zoom-in: the BF16 marks round one weight, and one step that is too small for them
+draw('d3_zoom', 440, 'A zoom-in. Above, a line of BF16 numbers with one small piece circled near 0.006. Below, the piece enlarged: marks 0.0000305 apart. A late step of 0.0000073 covers a quarter of a gap. In BF16 the weight falls back to its mark, in FP32 it keeps the step.', (s) => {
+  s.text(14, 30, 'the BF16 numbers near 0.006', { size: 21, bold: true, anchor: 'start' })
+  s.line(14, 62, 586, 62, 0, { thick: true })
+  for (let k = 0; k < 36; k++) s.line(30 + k * 15.4, 54, 30 + k * 15.4, 70, 0)
+  s.box(284, 46, 32, 32, 2, [], { r: 8 })
+  s.line(284, 80, 40, 128, 2, { dash: true }).line(316, 80, 560, 128, 2, { dash: true })
+  s.text(300, 124, 'enlarged', { size: 20, c: 'q' })
+  const L = 90, R = 510, st = (R - L) * 0.0000073 / 2 ** -15
+  s.line(30, 210, 570, 210, 0, { thick: true }).line(L, 184, L, 236, 0, { thick: true }).line(R, 184, R, 236, 0, { thick: true })
+  s.text(300, 266, 'one BF16 gap: 0.0000305', { size: 20 })
+  s.circle(R, 210, 22, 1).circle(R - st, 210, 22, 3)
+  s.arrow(R - 6, 192, R - st + 4, 192, 2, { thick: true })
+  s.text(R - st / 2 - 14, 170, 'one late step: 0.0000073', { size: 20, bold: true, c: 2 })
+  s.line(14, 290, 586, 290, 0, { dash: true })
+  s.box(14, 310, 276, 70, 'bad', ['*BF16 weight', '~back to its old mark']).box(310, 310, 276, 70, 3, ['*FP32 weight', '~keeps the step'], { hatch: true })
+  s.text(300, 420, 'Many lost steps add up to nothing.', { size: 20, bold: true })
 })
 
 fs.writeFileSync(new URL('./results/sketches_p3.json', import.meta.url), JSON.stringify(F, null, 1))

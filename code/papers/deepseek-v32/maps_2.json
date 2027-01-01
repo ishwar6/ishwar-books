@@ -1,0 +1,61 @@
+{
+ "part-2-the-lightning-indexer": {
+  "centre": "The indexer",
+  "say": "The whole page: a cheap score for every earlier token, before any real reading.",
+  "branches": [
+   {
+    "t": "What is it?",
+    "c": 1,
+    "n": [
+     "a small scorer, the only change to the model",
+     "one score for each earlier token"
+    ]
+   },
+   {
+    "t": "How is a score made?",
+    "c": 2,
+    "n": [
+     "64 heads, each asks its own question",
+     "question · key = how well it fits",
+     "add up, with a weight for each head",
+     "teapot: 2 × 3 + 1 × 0 = 6"
+    ]
+   },
+   {
+    "t": "Why ReLU?",
+    "c": 4,
+    "n": [
+     "a \"no\" becomes silence",
+     "without it, 64 heads work like one",
+     "the paper's reason: it is fast"
+    ]
+   },
+   {
+    "t": "What does it cost?",
+    "c": 3,
+    "n": [
+     "a score: 8,192 multiplications",
+     "a full read: 139,264, or 17 times more",
+     "our timing: 2.03 ms against 10.80 ms"
+    ]
+   },
+   {
+    "t": "Does it find the words?",
+    "c": 3,
+    "n": [
+     "best possible 64 hold 85.6%",
+     "our small indexer: 84.9%",
+     "8 bits: 98% same picks"
+    ]
+   },
+   {
+    "t": "Limits",
+    "c": "bad",
+    "n": [
+     "it still looks at every pair",
+     "recent words + the first: already 80.1%"
+    ]
+   }
+  ]
+ }
+}

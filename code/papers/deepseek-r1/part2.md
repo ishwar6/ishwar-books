@@ -1,13 +1,13 @@
 ---
 title: "GRPO: Learning from a Group of Answers"
-description: "The learning rule behind DeepSeek-R1, term by term: sample a group of answers, score them, and push the model toward the better ones without a critic. We write GRPO from scratch, match it with TRL, and run one real step on a small model."
+description: "How a score becomes a change of the weights: the policy gradient from zero, the baseline, PPO's critic, and the group that replaces it in GRPO."
 part: 2
-covers: "§2.1, §2.2, §2.2.1, Equations 1 to 3"
+covers: "§2.1, §2.2, §2.2.1"
 date: 2026-11-21
 tags: [deepseek, grpo, reinforcement-learning, ppo, reasoning]
 ---
 
-DeepSeek-R1-Zero learned to reason from one short rule: try a question many times, then make the better tries more likely. This page reads the three equations that turn that rule into training, slowly, with numbers you can check by hand and code that runs.
+DeepSeek-R1-Zero learned to reason from one short rule: try a question many times, then make the better tries more likely. This page derives that rule from zero and shows where GRPO came from. [The next page](#equation-1-term-by-term) reads the objective, and [the third](#equation-3-the-group-is-the-baseline) the group baseline, with code that runs.
 
 {{FIG:p2_here|You are here. GRPO is the reinforcement learning step of the paper. It turns DeepSeek-V3-Base into R1-Zero, and it runs again in two of the four stages that make DeepSeek-R1.}}
 
@@ -22,9 +22,9 @@ DeepSeek-R1-Zero learned to reason from one short rule: try a question many time
 >
 > The usual way to teach a model a skill is to show it many worked examples. People write a good answer for each question, and the model learns to copy them. That is supervised fine-tuning. For long reasoning, such examples are slow and costly to write, and a person's solution is not always the best path for a model.
 >
-> This section says the authors tried something else first. They gave the base model only questions, a way to check the final answer, and a check that the reasoning sits inside its tags. No worked solutions at all. The result is R1-Zero. Then they added a few thousand written examples at the start, to make the output readable, and got R1. Last, they copied R1's skill into small models.
+> This section says the authors tried something else first. They gave the base model only questions, a way to check the final answer, and a check that the reasoning sits inside its tags. No worked solutions at all. The result is R1-Zero. For R1 they added a few thousand written examples at the start, then RL, then a second round of supervised training, then RL again. Last, they copied R1's skill into small models.
 >
-> R1-Zero and R1 are trained with one learning rule, and the small models learn from R1's answers. That rule is the subject of this page. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows what R1-Zero learned with it, [Part 5](part-5-the-r1-pipeline.md) the R1 recipe, and [Part 6](part-6-distillation.md) the small models.
+> Every RL stage of R1-Zero and R1 uses one learning rule, and the small models learn from R1's answers. That rule is the subject of this page. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows what R1-Zero learned with it, [Part 5](part-5-the-r1-pipeline.md) the R1 recipe, and [Part 6](part-6-distillation.md) the small models.
 
 ## Learning without worked examples {§2.2}
 
@@ -55,17 +55,81 @@ To learn from scores, the model needs a rule that turns a score into a change of
 >
 > **What it means:**
 >
-> This one sentence carries three words that need background: critic, baseline and group. The rest of this section gives that background, one piece at a time. The short version is a cost argument. The usual algorithm, PPO, trains a second large network next to the language model. GRPO removes that second network and uses a group of answers to the same question in its place.
+> This one sentence carries three words that need background: critic, baseline and group. The rest of this section gives that background, one piece at a time. The short version is a cost argument. The usual algorithm, PPO (proximal policy optimization), trains a second large network next to the language model. GRPO removes that second network and uses a group of answers to the same question in its place.
 >
 > The authors chose GRPO because it is cheap, not because it is the only rule that works. The later long version of the paper compares it with a well-tuned PPO and finds PPO can come close. GRPO is simpler and needs less memory.
 
 ### Background: the problem every policy-gradient method solves
 
-Start with the simplest rule. The model writes an answer. If the reward is high, make every token of that answer a little more likely. If it is low, make them a little less likely. This is the **policy gradient**, and its basic form is "reward times the gradient of the log-probability of the answer".
+Start with the simplest rule. The model writes an answer. Push the weights so that this answer becomes more likely, and push harder when the reward is larger. A negative reward turns the push round. This is the **policy gradient**, and its basic form is "reward times the gradient of the log-probability of the answer".
+
+R. J. Williams published that form in 1992 under the name REINFORCE ([his paper](https://link.springer.com/article/10.1007/BF00992696), Theorem 1). It looks odd at first: why the logarithm? The next section derives it in two moves.
+
+### From a score to a gradient
+
+Start with the number that training should raise. It is the average reward of the model on one question:
+
+$$
+J(\theta) = \sum_{o} \pi_\theta(o \mid q)\, r(o)
+$$
+
+Here $$o$$ runs over every answer that the model could write to the question $$q$$. $$\pi_\theta(o \mid q)$$ is the chance that it writes this one, and $$r(o)$$ is the reward of that answer. We want the gradient $$\nabla_\theta J$$: the direction in which to move every weight so that $$J$$ goes up.
+
+Nobody can list all possible answers. We can only let the model write some of them and take an average. So the gradient must also have the shape "chance times something", summed over the answers. Two moves bring it there.
+
+**Move 1: only the chance depends on the weights.** A program computes the reward from the text, so $$r(o)$$ is a fixed number for each answer. The gradient passes it by and acts on the chance: $$\nabla_\theta J = \sum_o r(o)\, \nabla_\theta \pi_\theta(o \mid q)$$. But now the chance in front is gone, and this is no longer an average over sampled answers.
+
+**Move 2: bring the chance back.** The slope of $$\log x$$ is $$1/x$$. By the chain rule, the gradient of $$\log \pi_\theta$$ is the gradient of $$\pi_\theta$$ divided by $$\pi_\theta$$. Multiply both sides by $$\pi_\theta$$:
+
+$$
+\nabla_\theta\, \pi_\theta(o \mid q) = \pi_\theta(o \mid q)\, \nabla_\theta \log \pi_\theta(o \mid q)
+$$
+
+Put this into the sum of Move 1. Every term has its chance in front again. So the sum is an average over answers that the model itself writes, and $$N$$ sampled answers $$o_1, \dots, o_N$$ estimate it:
+
+$$
+\nabla_\theta J = \sum_{o} \pi_\theta(o \mid q)\, r(o)\, \nabla_\theta \log \pi_\theta(o \mid q) \;\approx\; \frac{1}{N}\sum_{i=1}^{N} r(o_i)\, \nabla_\theta \log \pi_\theta(o_i \mid q)
+$$
+
+That is REINFORCE, and it explains the logarithm: it is the price of putting the chance back in front. Note what the formula never asks for: a gradient of the reward. The reward can be a program, a compiler or a person. So a rule that only says "right" or "wrong" can train a network, although it has no slope of its own.
+
+{{FIG:rk2_moves|In short: the reward is a fixed number, so the gradient acts on the chance of each answer. The log puts the chance back in front, and then a few sampled answers can stand for all of them.}}
+
+**Check it by hand.** Take the smallest possible model. It writes a right answer with chance $$p = 0.2$$ and a wrong one with chance 0.8. One weight $$z$$ sets the chance through a sigmoid, $$p = \sigma(z) = 1/(1+e^{-z})$$, which turns any number into one between 0 and 1. The reward is 1 or 0, so $$J = p$$.
+
+The slope of the sigmoid is $$e^{-z}/(1+e^{-z})^2$$. The first factor $$1/(1+e^{-z})$$ is $$p$$, and the rest, $$e^{-z}/(1+e^{-z})$$, is $$1-p$$. So the slope is $$p(1-p) = 0.2 \times 0.8 = 0.16$$. That is the true gradient.
+
+Now the REINFORCE way. The slope of $$\log p$$ is $$p(1-p)/p = 1 - p = 0.8$$. The slope of $$\log(1-p)$$ is $$-p(1-p)/(1-p) = -p = -0.2$$. Weight each by its chance and its reward:
+
+$$
+0.2 \times 1 \times 0.8 \;+\; 0.8 \times 0 \times (-0.2) = 0.16
+$$
+
+The two agree. [The maths of learning to reason](/writings/deepseek-the-maths-of-learning-to-reason/#rung-12-the-policy-gradient) in the DeepSeek section works the same rule on three answers.
+
+### The baseline: why it is allowed, and why it helps
 
 A small example shows the weakness. Say rewards are 1 for a right answer and 0 for a wrong one. Then wrong answers get a push of 0: the model learns nothing from its mistakes. Now say a different task gives rewards between 8 and 10. Every answer gets a large positive push, even the worst one. The model learns slowly, because the useful signal (9.8 is better than 8.1) hides in a large shared number.
 
-The fix is to subtract a **baseline**: a guess of the usual reward for this question. Then only "better than usual" gets a positive push and "worse than usual" gets a negative one. The difference has its own name.
+The fix is to subtract a **baseline**: a guess of the usual reward for this question. Then only "better than usual" gets a positive push and "worse than usual" gets a negative one.
+
+But every push has now changed. Is the average still the true gradient? Look at what the baseline $$b$$ takes away, averaged over all answers:
+
+$$
+\sum_{o} \pi_\theta(o \mid q)\, b\, \nabla_\theta \log \pi_\theta(o \mid q) = b \sum_{o} \nabla_\theta\, \pi_\theta(o \mid q) = b\, \nabla_\theta \sum_{o} \pi_\theta(o \mid q) = b\, \nabla_\theta 1 = 0
+$$
+
+The first step is Move 2 read backwards. The second takes the gradient after the sum, which gives the same result. The third uses one fact: the chances of all answers add up to 1, whatever the weights are. A number that never changes has gradient 0. So on average the baseline takes away nothing.
+
+The proof has one condition. $$b$$ left the sum because it was the same number for every answer. It may depend on the question, but not on the answer that it judges. Williams states the same condition. Keep it in mind: GRPO's baseline breaks it a little, and [the third page](#what-the-group-mean-does-to-the-average-push) measures by how much.
+
+What we can gain is less noise. In the small model, take $$b = 0.2$$, the average reward. A right answer now has weight $$+0.8$$ and a wrong one $$-0.2$$. The average push is $$0.2 \times 0.8 \times 0.8 + 0.8 \times (-0.2) \times (-0.2) = 0.128 + 0.032 = 0.16$$, as before.
+
+The spread is smaller, though. The variance is the average of the squared push minus the square of the average push. Without the baseline it is $$0.2 \times 0.8^2 - 0.16^2 = 0.1024$$. With it, the two pushes are 0.64 and 0.04, and the variance is $$0.2 \times 0.64^2 + 0.8 \times 0.04^2 - 0.16^2 = 0.0576$$. That is 44% less, so about 44% fewer samples give the same accuracy.
+
+This gain is usual, not certain. Give the small model $$p = 0.8$$. Without a baseline the variance is 0.0064. With the average reward 0.8 as the baseline it is 0.0576, nine times larger. Here the rare wrong answer, which had a push of 0, now gets a large one. The proof promises only that the average stays right.
+
+The difference "reward minus baseline" has its own name.
 
 > [!DEFINITION] Advantage
 > The **advantage** of an answer is how much better it did than expected: its reward minus a baseline. A positive advantage means "do this more", a negative one means "do this less". In GRPO the advantage of answer $$i$$ is written $$A_i$$, and the baseline is the average reward of the group (Equation 3).
@@ -83,12 +147,32 @@ The hard part is the baseline. A question that the model nearly always solves sh
 >
 > **What it means:**
 >
-> "Actor-critic" means two networks. The actor is the policy: the language model that writes. The critic is a second network that watches each partial answer and predicts the reward that will come at the end. Its prediction is the baseline. GAE is a recipe that combines those predictions, token by token, into an advantage for every token.
+> "Actor-critic" means two roles, and here two networks. (They can also share one network; the PPO paper allows both.) The actor is the policy: the language model that writes. The critic is a second network that watches each partial answer and predicts the reward that will come at the end. Its prediction is the baseline. GAE is a recipe that combines those predictions, token by token, into an advantage for every token.
 >
-> Look at the shape of PPO's objective. It already has the ratio, the clip and the min. GRPO keeps all of that. GRPO changes where $$A$$ comes from and, as we see below, where the KL penalty goes.
+> Look at the shape of PPO's objective. It already has the ratio, the clip and the min. GRPO keeps all of that. GRPO changes where $$A$$ comes from. It also moves the KL penalty, a fee for drifting away from the starting model ([the next page](#the-kl-penalty-stay-near-the-reference) defines it).
 
 > [!DEFINITION] Value model (critic)
 > A network that reads the question and the first $$t$$ tokens of an answer and predicts the reward still to come. It is trained next to the policy. In language-model training it is usually a language model of the same size with a one-number output head.
+
+GAE comes from [Schulman et al. (2015)](https://arxiv.org/abs/1506.02438), Equation 16. Write $$V_t$$ for the critic's guess just before token $$t$$, and $$r_t$$ for the reward that arrives at token $$t$$. An answer has $$T$$ tokens, and after the last one there is nothing left to guess, so $$V_{T+1} = 0$$. Then:
+
+$$
+\delta_t = r_t + \gamma V_{t+1} - V_t, \qquad A_t = \sum_{l=0}^{T-t} (\gamma\lambda)^l\, \delta_{t+l}
+$$
+
+$$\delta_t$$ is the surprise at token $$t$$: how much the outlook changed when this token was written. $$A_t$$ adds up the surprises from token $$t$$ to the end. $$\gamma$$ would make a late reward count less; we take $$\gamma = 1$$, because only the end of an answer is scored. $$\lambda$$ is a number from 0 to 1 that makes later surprises count less.
+
+Set $$\lambda = 1$$ too, with one reward $$r$$ after the last token. Every guess in the middle then appears twice, once with a plus and once with a minus, and cancels:
+
+$$
+A_t = (V_{t+1} - V_t) + (V_{t+2} - V_{t+1}) + \dots + (r - V_T) = r - V_t
+$$
+
+So it is "reward minus baseline" again, and the baseline is the critic's guess at that token. Try it on three tokens with the guesses 0.5, 0.6 and 0.3 and a final reward of 1. The surprises are $$+0.1$$, $$-0.3$$ and $$+0.7$$. They add up to 0.5, which is $$1 - 0.5$$.
+
+With $$\lambda = 0.95$$ the first token gets $$0.1 - 0.95 \times 0.3 + 0.95^2 \times 0.7 = 0.447$$. The final reward counts less, and the critic's own guesses count more. That is good only if the critic is good. The later long version of the R1 paper (its Supplementary A.3) reports exactly this. PPO did "considerably worse" than GRPO at $$\lambda = 0.95$$, and came close to it at 1.0.
+
+{{FIG:rk2_critic|In short: the critic guesses the final reward before each token. Its guesses move by +0.1, -0.3 and +0.7, and the moves add up to the reward minus the first guess: 1 - 0.5 = 0.5.}}
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · §4.1.1 · page 13
 > [![A paragraph of DeepSeekMath with another model of comparable size as, substantial memory and computational burden, only the last token is assigned a reward score and uses the average reward of multiple sampled outputs highlighted](/img/papers/deepseek-r1/p2-dsm-burden.png)](/img/papers/deepseek-r1/p2-dsm-burden.png)
@@ -97,7 +181,9 @@ The hard part is the baseline. A question that the model nearly always solves sh
 >
 > **What it means:**
 >
-> The first problem is size: a 7-billion-parameter policy needs a critic of about 7 billion parameters. The critic is trained, so it also needs gradients and optimizer state. The second problem is the signal. The reward arrives once, after the last token. The critic must still guess it after token 5, token 50 and token 500. Those middle guesses get very little direct feedback.
+> The first problem is size: a 7-billion-parameter policy gets a critic of about 7 billion parameters when the two are separate and equal in size. The critic is trained, so it also needs gradients and optimizer state.
+>
+> The second problem is the signal. The reward arrives once, after the last token. The critic must still guess it after token 5, token 50 and token 500. It learns to make the squared distance between each guess and the final reward small. But early in an answer the end is hard to see, so its targets are noisy.
 >
 > The fix avoids the guessing. To know the usual reward for a question, just answer it several times and average. That average is a real measurement, not a prediction, and it costs no extra network.
 
@@ -112,7 +198,7 @@ The later long version of the R1 paper adds a reason that matters for long reaso
 >
 > Picture a critic reading a reasoning model halfway through, just after a wrong intermediate result. Is the answer doomed? Not if the model later writes "Wait, let me check" and fixes it. R1-Zero learned exactly this habit ([Part 4](part-4-r1-zero-and-the-aha-moment.md)). A critic that judges partial answers would often be wrong about such answers. GRPO judges only complete answers, so this problem does not occur.
 
-How big is the saving? Our script counts the memory for the weights and the optimizer state only. A trained model with mixed-precision Adam keeps about 16 bytes per parameter (bf16 weights and gradients, fp32 master weights and two fp32 Adam moments). A frozen model that only runs forward needs 2 bytes per parameter. We assume the critic and the reward model have the same size as the policy.
+How big is the saving? Our script counts the memory for the weights, their gradients and the optimizer state only, with all models on the GPUs at once. A trained model with mixed-precision Adam keeps about 16 bytes per parameter (bf16 weights and gradients, fp32 master weights and two fp32 Adam moments). A frozen model that only runs forward needs 2 bytes per parameter. We assume the critic and the reward model have the same size as the policy.
 
 ```text
 == 7B policy: 7B parameters per model
@@ -134,7 +220,7 @@ the value model alone: 10,736 GB, 135 GPUs of 80 GB (rounded up)
 
 For a model the size of DeepSeek-V3 (671 billion parameters, see [the V3 architecture](/writings/deepseek-2-the-v3-architecture/)), the critic alone would take 10,736 GB in this count. That is 135 GPUs of 80 GB only to hold one network. R1-Zero also has no reward model: its rewards are rules in a program ([Part 3](part-3-rewards-and-the-template.md)). So GRPO in R1-Zero trains one large network and keeps one frozen copy.
 
-These numbers are a rough count. Real training adds activations and the memory for sampling. A lab can also store weights in fewer bits, as DeepSeek did with FP8 when it trained V3.
+These numbers are a rough count. Real training adds activations and the memory for sampling. A lab can also move a model off the GPUs while it is not in use.
 
 {{FIG:p2_ppo_grpo|PPO and GRPO side by side. PPO keeps four models and trains two of them, the policy and the value model. GRPO as used for R1-Zero trains only the policy, keeps a frozen reference, scores answers with a program, and has no critic. The memory figures come from our script.}}
 
@@ -151,7 +237,7 @@ GRPO was not new in R1. DeepSeek introduced it a year earlier, in the DeepSeekMa
 >
 > Read the two rows from left to right. In the PPO row, one output $$o$$ goes to three models, and the yellow value model is trained. In the GRPO row, the policy writes $$G$$ outputs to the same question $$q$$. Each gets a reward. The box "Group Computation" turns the $$G$$ rewards into $$G$$ advantages. The yellow value model is gone.
 >
-> Notice where the KL arrow points. In PPO it joins the reward, before GAE. In GRPO it goes straight back to the policy. The next boxes explain that difference.
+> Notice where the KL arrow points. In PPO it joins the reward, before GAE. In GRPO it goes straight back to the policy. The next box explains that difference.
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · Equation 3 · page 13
 > [![Equation 3 of DeepSeekMath, the GRPO objective with a sum over the G outputs, 1 over the length of output i, a sum over its tokens t, and the min of the ratio times A hat i t and the clipped ratio times A hat i t, minus beta times the KL; with instead of adding KL and directly adding the KL divergence highlighted](/img/papers/deepseek-r1/p2-dsm-eq3.png)](/img/papers/deepseek-r1/p2-dsm-eq3.png)
@@ -180,9 +266,29 @@ GRPO was not new in R1. DeepSeek introduced it a year earlier, in the DeepSeekMa
 >
 > These are the first published GRPO settings: $$\beta = 0.04$$ and a group of $$G = 64$$. Keep them in mind. R1 v1 does not give its own values; the later version does, and they differ (below).
 
-Here is the whole loop on a real group from our run. The model is Qwen2.5-0.5B-Instruct, the question comes from GSM8K, and the details are in the last section.
+Here is the whole loop on a real group from our run. The model is Qwen2.5-0.5B-Instruct, the question comes from GSM8K, and the details are [on the third page](#one-real-grpo-step-on-a-small-model).
 
 {{FIG:p2_loop|The GRPO loop on our real group. One GSM8K question, eight answers sampled from the model, a reward of 1 for a right final answer and 0 for a wrong one, the group-normalised advantages of Equation 3, and an update that raises the answers with a positive advantage.}}
+
+> [!TAKEAWAYS] Key takeaways
+> - Every RL stage of R1-Zero and R1 uses one learning rule, GRPO. R1 also has supervised stages. The distilled models learn from R1's answers with SFT.
+> - The policy gradient (REINFORCE, 1992) averages "reward times the gradient of the log-probability" over sampled answers. The log is what turns the gradient into an average that sampling can estimate.
+> - The reward needs no gradient, so a program that says "right" or "wrong" is enough.
+> - A baseline that does not depend on the judged answer leaves the average push the same. A good one also makes it less noisy: in our two-answer model the variance falls from 0.1024 to 0.0576.
+> - PPO gets its baseline from a critic. With $$\lambda = 1$$, GAE is the reward minus the critic's guess.
+> - PPO with a separate critic trains a second network about as large as the policy. For a 7B policy our count gives 252 GB for PPO with a reward model and 126 GB for GRPO with rule rewards, half. The critic alone is 112 GB of the difference.
+> - GRPO replaces the critic with a measurement: sample $$G$$ answers to the same question and use the mean reward of the group as the baseline.
+
+Next: [the GRPO objective, term by term](#equation-1-term-by-term).
+
+<!--PAGE
+slug: r1-the-grpo-objective
+title: "The GRPO Objective, Term by Term"
+description: "Equations 1 and 2 of DeepSeek-R1, derived step by step: the ratio, the clip, and a KL estimate that is never negative."
+covers: "§2.2.1, Equations 1 and 2"
+-->
+
+[The page before](#group-relative-policy-optimization) derived the policy gradient and replaced PPO's critic with a group of answers. This page reads the objective that R1 is trained with. Its three devices, the ratio, the clip and the KL term, each get a derivation and a sum you can check by hand.
 
 ## Equation 1, term by term {§2.2.1}
 
@@ -197,7 +303,7 @@ Here is the whole loop on a real group from our run. The model is Qwen2.5-0.5B-I
 
 If logs, averages or gradients are rusty, [the maths page of the DeepSeek section](/writings/deepseek-10-the-maths-from-zero/) builds each of them from zero.
 
-Here is Equation 1 again, the same as the paper:
+Here is Equation 1 again, the same as the paper. It writes the chance of a whole answer. DeepSeekMath and real code use the chance of each token, and we read the short form in that way. [A section below](#the-papers-ratio-is-for-a-whole-answer-code-uses-tokens) shows that the two are not the same.
 
 $$
 \mathcal{J}_{GRPO}(\theta) = \mathbb{E}\Big[q \sim P(Q),\ \{o_i\}_{i=1}^{G} \sim \pi_{\theta_{old}}(O \mid q)\Big]
@@ -212,16 +318,44 @@ $$\mathbb{E}[\dots]$$ means "on average over". The bracket says what we average 
 
 Why $$\pi_{\theta_{old}}$$ and not $$\pi_\theta$$? Sampling long answers is the slow part of training. So the trainer samples a big batch once, with a frozen copy of the weights. Then it makes several gradient steps on that batch. During those steps the weights $$\theta$$ move, but the answers were written by the old weights $$\theta_{old}$$. The equation must correct for that, and the ratio does it.
 
+Without the correction, the update would describe a model that no longer exists.
+
 > [!DEFINITION] Old policy
 > $$\pi_{\theta_{old}}$$ is the model as it was when the current batch of answers was sampled. It is the same network as $$\pi_\theta$$, frozen at an earlier moment. It needs no second copy of the weights: its log-probabilities are computed once and stored.
 
 ### The ratio: how much more likely is this answer now
 
+We want the average reward of the **new** model, but the answers came from the **old** one. Take the sum for $$J$$ and multiply and divide every term by the old probability:
+
+$$
+J(\theta) = \sum_{o} \pi_\theta(o \mid q)\, r(o) = \sum_{o} \pi_{\theta_{old}}(o \mid q)\, \frac{\pi_\theta(o \mid q)}{\pi_{\theta_{old}}(o \mid q)}\, r(o)
+$$
+
+The value has not changed, because the old probability cancels. The reading has. The old probability now stands in front, so this is an average over answers of the old model, each with a correction factor.
+
+The trick is called **importance sampling**. It needs one condition: an answer that the new model can write must have some chance under the old one. A plain softmax gives every token some chance. Sampling tricks such as top-k and top-p do not, because they set some chances to 0. The correction factor of answer $$i$$ is the ratio:
+
 $$
 \rho_i = \frac{\pi_\theta(o_i \mid q)}{\pi_{\theta_{old}}(o_i \mid q)}
 $$
 
-The ratio compares the probability of the same answer under the new and the old weights. Take one token. The old model gave it probability 0.20. After a few steps, the model gives it 0.25. The ratio is $$0.25 / 0.20 = 1.25$$: the token is now 25% more likely. A ratio of 1 means no change.
+PPO writes it $$r_t(\theta)$$ (its §3); we use $$\rho$$, because $$r$$ is the reward here. Check it on a model that has only two answers. The old weights give the right answer 0.20 and the wrong one 0.80. After an update they are 0.25 and 0.75. The ratios are $$0.25/0.20 = 1.25$$ and $$0.75/0.80 = 0.9375$$. Weigh the old model's answers with them, with reward 1 for right and 0 for wrong:
+
+$$
+0.20 \times 1.25 \times 1 \;+\; 0.80 \times 0.9375 \times 0 = 0.25
+$$
+
+That is the average reward of the new model, and the new model never wrote an answer.
+
+{{SCENE:ds_r2_weigh|Ten answers of the old model stand in a row, two right and eight wrong. The depth of each block is its ratio. When the new model gives the right answer 0.25 in place of 0.20, the two right blocks grow to 1.25 and the eight wrong ones shrink to 0.9375, and the floor they cover stays the same. At 0.60, the two right blocks are 3 deep: two answers of ten carry six tenths of the weight.}}
+
+The scene also shows the danger. If the new model moves far, to 0.60 for the right answer, the ratios are 3 and 0.5. The average is still correct.
+
+But two of the ten answers now carry 60% of all the weight, so one lucky or unlucky sample moves the result a lot. Large ratios mean noisy updates. This is why the objective also needs the clip below.
+
+The ratio has the same meaning for one token. Say the old model gave it probability 0.20 and the new one gives it 0.25. The ratio is 1.25, so the token is now 25% more likely. A ratio of 1 means no change.
+
+Only the ratio of the whole answer makes the average exact. Say an answer needs two right tokens, and the chance of each rises from 0.5 to 0.6. The true success rate is now $$0.6^2 = 0.36$$. One token's ratio gives $$0.25 \times 1.2 = 0.30$$; the product of both gives $$0.25 \times 1.44 = 0.36$$. So the per-token objective of real code is an approximation, good while the ratios stay near 1.
 
 In code we never divide two small probabilities. We store log-probabilities and use $$\rho = \exp(\log \pi_\theta - \log \pi_{\theta_{old}})$$. The two forms are equal, and the second one is far more stable with very small probabilities.
 
@@ -229,7 +363,13 @@ At the first step on a new batch, $$\theta = \theta_{old}$$, so every ratio is e
 
 The full objective also subtracts $$\beta$$ times the KL to the reference. That term is 0 only when the current model also equals the reference. This is true at the very start of training, and in our real run below, where the reference is a copy of the current weights. Later in training the two have drifted apart, so the KL term is not 0 even at the first step on a batch.
 
-Either way, the gradient of the reward part is not 0. The gradient of $$\rho_i A_i$$ at $$\rho_i = 1$$ is $$A_i \nabla_\theta \log \pi_\theta(o_i \mid q)$$. That is the plain policy gradient with the group as baseline. (In code, the old log-probabilities must be a detached copy, `logp.detach()`. If not, the ratio is a constant 1 and has no gradient.) Our real run shows both facts.
+Either way, the gradient of the reward part is not 0. The bottom of the ratio is a fixed number, so the gradient acts on the top only. Then Move 2 of [the first page](#from-a-score-to-a-gradient) applies:
+
+$$
+\nabla_\theta\, \rho_i = \frac{\nabla_\theta\, \pi_\theta(o_i \mid q)}{\pi_{\theta_{old}}(o_i \mid q)} = \rho_i\, \nabla_\theta \log \pi_\theta(o_i \mid q)
+$$
+
+At $$\rho_i = 1$$ the gradient of $$\rho_i A_i$$ is thus $$A_i \nabla_\theta \log \pi_\theta(o_i \mid q)$$. That is the plain policy gradient with the group as baseline. (In code, the old log-probabilities must be a detached copy, `logp.detach()`. If not, the ratio is a constant 1 and has no gradient.) Our real run shows both facts.
 
 ### The clip and the min: small, safe steps
 
@@ -245,6 +385,18 @@ A step can be too large. One lucky batch could push the probability of some answ
 > $$\text{clip}(\rho, 0.8, 1.2)$$ holds the ratio inside $$[0.8, 1.2]$$: a ratio of 1.5 becomes 1.2, and 0.5 becomes 0.8. Once a good token is already 20% more likely than in the old model, the objective stops paying for more. The gradient of that token's term becomes zero, so this term stops pushing it. This is a missing incentive, not a hard limit. Every token shares the same weights. So the push from other tokens, the KL term or Adam's momentum can still move it past 1.2.
 >
 > The min makes the clip one-sided, in the careful direction. Say a step went the wrong way and a good answer became less likely. Then the min keeps the unclipped term, so the error is still fully penalised. Only "too much of a good thing" is cut off. That is why the authors call it pessimistic.
+
+**From the min to two simple cases.** The formula looks complicated, but it says only this:
+
+$$
+\min\!\big(\rho A,\ \text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)\, A\big) = \begin{cases} A \cdot \min(\rho,\ 1+\varepsilon) & \text{if } A > 0 \\ A \cdot \max(\rho,\ 1-\varepsilon) & \text{if } A < 0 \\ 0 & \text{if } A = 0 \end{cases}
+$$
+
+Take $$A > 0$$. The smaller product is the one with the smaller factor, $$\rho$$ or its clipped value. The clip makes $$\rho$$ smaller only above $$1+\varepsilon$$. Below $$1-\varepsilon$$ it makes $$\rho$$ larger, so there the min keeps the plain $$\rho$$.
+
+For $$A < 0$$ everything turns round, because a negative factor reverses the order. The smaller product now has the *larger* factor, and the clip makes $$\rho$$ larger only below $$1-\varepsilon$$. With $$\varepsilon = 0.2$$ and $$A = -1$$, a ratio of 0.5 gives $$-1 \times \max(0.5, 0.8) = -0.8$$, and a ratio of 1.3 gives $$-1.3$$.
+
+The clip and the min are a design choice of PPO, not a result that follows from the policy gradient. The PPO paper also tried a KL penalty with a fixed or a changing weight, and the clip did best in its tests (its §6.1). Two facts can be checked. The result is never above $$\rho A$$, because a min is never above either of its two parts. And at $$\rho = 1$$ the slope is still $$A$$, so the first step is the plain policy gradient.
 
 The picture shows one token's term as a function of the ratio. The dashed line is $$\rho A$$ without the clip; the solid line is what Equation 1 uses.
 
@@ -268,7 +420,7 @@ Read the left half. For a good answer, ratios below 1.2 keep a slope of +1: keep
 
 ### The average over the group: 1/G
 
-$$\frac{1}{G}\sum_{i=1}^{G}$$ averages the $$G$$ answers of one question, so a question counts the same whether $$G$$ is 8 or 64. Inside each answer, the paper's short form hides a second average, over tokens. We come back to it in the per-token section.
+$$\frac{1}{G}\sum_{i=1}^{G}$$ averages the $$G$$ answers of one question, so a question counts the same whether $$G$$ is 8 or 64. Inside each answer, DeepSeekMath's version has a second average, over tokens. We come to it in the per-token section.
 
 ### The KL penalty: stay near the reference
 
@@ -293,9 +445,27 @@ each of 300 tokens has ratio 0.99: ratio of the whole answer = 0.99^300 = 0.0490
 each of 1000 tokens has ratio 1.01: ratio of the whole answer = 1.01^1000 = 2.096e+04
 ```
 
-A change of 1% per token makes the whole-answer ratio 19.79 after 300 tokens. A clip at 1.2 could then stop most long answers whose tokens all moved the same way. R1's answers run to thousands of tokens. So in practice the ratio and the clip apply to each token, and an answer's score is the mean over its tokens. That is DeepSeekMath's Equation 3 with its $$\frac{1}{|o_i|}\sum_t$$, which TRL's `GRPOTrainer` and our code compute.
+A change of 1% per token makes the whole-answer ratio 19.79 after 300 tokens. For a good answer, a clip at 1.2 would then stop the push on most long answers whose tokens all moved the same way. R1's answers run to thousands of tokens. So in practice the ratio and the clip apply to each token, and an answer's score is the mean over its tokens. That is DeepSeekMath's Equation 3, which TRL's `GRPOTrainer` and our code compute:
 
-The two forms are different objectives, not two spellings of one. With two tokens at ratio 1.1 each, the whole-answer ratio is 1.21 and is clipped, but each token alone is not. We read the R1 paper's short form as notation for the per-token version.
+$$
+\mathcal{J}_{GRPO}(\theta) = \mathbb{E}\left[ \frac{1}{G}\sum_{i=1}^{G} \frac{1}{|o_i|}\sum_{t=1}^{|o_i|} \Big( \min\!\big(\rho_{i,t} A_i,\ \text{clip}(\rho_{i,t}, 1-\varepsilon, 1+\varepsilon)\, A_i\big) - \beta\, \mathbb{D}_{KL}\!\left(\pi_\theta \,\|\, \pi_{ref}\right) \Big) \right], \qquad \rho_{i,t} = \frac{\pi_\theta(o_{i,t} \mid q, o_{i,<t})}{\pi_{\theta_{old}}(o_{i,t} \mid q, o_{i,<t})}
+$$
+
+$$|o_i|$$ is the number of tokens of answer $$i$$, and $$o_{i,<t}$$ are the tokens before token $$t$$. The paper gives the advantage a token label too, $$\hat{A}_{i,t}$$. We write $$A_i$$, because every token of an answer gets the same value.
+
+{{FIG:rk2_zoom|In short: 300 tokens that each become 1% more likely make the whole answer 19.79 times more likely. A clip on the whole answer would stop it. A clip on each token lets it pass.}}
+
+The two forms are different objectives, not two spellings of one. With two tokens at ratio 1.1 each, the whole-answer ratio is 1.21. For a good answer it is clipped, but each token alone is not. R1 prints only the short form. That it stands for the per-token version is our reading.
+
+At the first step on a batch, where every ratio is 1, the two are close relatives. The log of a product is a sum of logs, so the gradient for a whole answer is the sum over its tokens:
+
+$$
+\nabla_\theta \log \pi_\theta(o_i \mid q) = \sum_{t=1}^{|o_i|} \nabla_\theta \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})
+$$
+
+The per-token form has the same sum, divided by $$|o_i|$$. Each answer alone is thus pushed in the same direction. The batch may not be. Say a good answer of 4 tokens pushes one weight by $$+2$$, and a bad answer of 1 token by $$-1$$. Whole answers give $$(2 - 1)/2 = 0.5$$. Token means give $$(2/4 - 1/1)/2 = -0.25$$, the other way.
+
+So a token in an answer of 400 tokens gets a quarter of the push of a token in an answer of 100. This has a side effect. A long wrong answer is pushed down less at each token than a short wrong one. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) call it a length bias, and argue that it explains a part of the growing answers in R1-Zero-like training.
 
 ## Equation 2: a KL that is never negative {§2.2.1}
 
@@ -317,11 +487,39 @@ The two forms are different objectives, not two spellings of one. With two token
 >
 > "Unbiased" means that on average the estimate equals the true KL. "Guaranteed to be positive" means that each single estimate is at least 0 (it is 0 exactly when the two models give that token the same probability). The simple estimate $$\log \frac{\pi_\theta}{\pi_{ref}}$$ is also unbiased, but a single value can be negative. That is not an error. Single values of a fair estimate land on both sides of the truth, and only their average has to equal the KL. The cost is noise: the positive and negative values cancel only over many samples.
 
-Write $$x = \pi_{ref}(o) / \pi_\theta(o)$$ for one sampled token. Equation 2 is then $$k_3 = x - \log x - 1$$.
+Take one sampled token $$o$$ and call the ratio of the two models $$x$$. Equation 2 is then:
 
-**Why it is never negative.** The curve $$\log x$$ always lies below its tangent line at $$x = 1$$, which is $$x - 1$$. So $$\log x \le x - 1$$ for every $$x > 0$$, and $$x - \log x - 1 \ge 0$$. The two are equal only at $$x = 1$$, where the two models agree.
+$$
+k_3(x) = x - \log x - 1, \qquad x = \frac{\pi_{ref}(o)}{\pi_\theta(o)}
+$$
 
-**Why its average is the true KL.** Average over tokens sampled from $$\pi_\theta$$. The first part averages to $$\sum_o \pi_\theta(o) \frac{\pi_{ref}(o)}{\pi_\theta(o)} = \sum_o \pi_{ref}(o) = 1$$. So the $$x$$ and the $$-1$$ cancel on average, and what is left is the average of $$-\log x = \log \frac{\pi_\theta}{\pi_{ref}}$$. That average is exactly the definition of $$\mathbb{D}_{KL}(\pi_\theta \,\|\, \pi_{ref})$$.
+**Where it comes from.** The definition of the KL already gives an estimate: sample tokens from the policy and average $$k_1 = -\log x$$. That is fair but noisy. [Schulman's note](http://joschu.net/blog/kl-approx.html) adds a second term, $$x - 1$$, whose average is exactly 0. Adding zero on average cannot change the answer, but it can cancel noise: when $$-\log x$$ is below zero, $$x - 1$$ is above it. The sum of the two is $$k_3$$.
+
+**Why its average is the true KL.** Weigh each token by its chance under the policy and split the bracket into its three parts:
+
+$$
+\sum_{o} \pi_\theta(o)\left(\frac{\pi_{ref}(o)}{\pi_\theta(o)} - 1 - \log\frac{\pi_{ref}(o)}{\pi_\theta(o)}\right) = \underbrace{\sum_{o} \pi_{ref}(o)}_{=\,1} - \underbrace{\sum_{o} \pi_\theta(o)}_{=\,1} + \sum_{o} \pi_\theta(o) \log\frac{\pi_\theta(o)}{\pi_{ref}(o)} = \mathbb{D}_{KL}(\pi_\theta \,\|\, \pi_{ref})
+$$
+
+In the first part $$\pi_\theta$$ cancels, and the chances of the reference add up to 1. In the second, the chances of the policy add up to 1. The two ones cancel. In the third, the minus sign turns the fraction in the log over, and what is left is the definition of the KL. Note where the weights came from: the tokens must be sampled from $$\pi_\theta$$ itself. After the first step on a batch they come from the old policy, so the average is then only close to the KL.
+
+**Why it is never negative.** Look at the slope of $$k_3$$. The slope of $$x$$ is 1 and the slope of $$\log x$$ is $$1/x$$, so:
+
+$$
+k_3'(x) = 1 - \frac{1}{x}, \qquad k_3(1) = 1 - \log 1 - 1 = 0
+$$
+
+Below $$x = 1$$ the slope is negative, so the curve falls toward 1. Above $$x = 1$$ it is positive, so the curve rises again. The lowest point is thus at $$x = 1$$, and there the value is 0. In other words, $$\log x$$ never rises above the straight line $$x - 1$$, and $$k_3$$ is the gap between them.
+
+{{FIG:rk2_tangent|In short: the straight line x - 1 touches log x at x = 1 and lies above it everywhere else. Equation 2 is the height of the gap. At x = 2 the gap is 1 - 0.693 = 0.307.}}
+
+**Why it is calm near the reference.** Let the two models almost agree, $$x = 1 + u$$ with a small $$u$$. There, $$\log(1+u)$$ is close to $$u - \frac{1}{2}u^2$$. Put that into both estimates:
+
+$$
+k_1(1+u) \approx -u, \qquad k_3(1+u) \approx \tfrac{1}{2}u^2
+$$
+
+With $$u = 0.1$$ these are $$-0.1$$ and 0.005; the exact values are $$-0.0953$$ and 0.0047. So one value of $$k_1$$ can be 20 times larger than one value of $$k_3$$, with either sign, while their averages are the same.
 
 Now with numbers. The first table is $$k_1 = -\log x$$ (the simple estimate) and $$k_3$$ for a few ratios. Then two small distributions over 5 tokens, the exact KL, and 100,000 sampled tokens:
 
@@ -347,11 +545,59 @@ Check one row by hand. For $$x = 2$$: $$2 - \log 2 - 1 = 2 - 0.6931 - 1 = 0.3069
 
 Both are fair on average, so the gain from $$k_3$$ is not that it is "more right". In this example the gain is a smaller spread for the same average, so fewer samples give a steady estimate. That is not a law: when the reference gives a rare token much more probability than the policy does, $$k_3$$ can spread more than $$k_1$$.
 
-Note also that "never negative" is a fact about each value, not about its gradient. The gradient is a separate question. One token's $$k_3$$ has gradient $$(1 - x)\nabla_\theta \log \pi_\theta(o)$$. Averaged over tokens sampled from $$\pi_\theta$$, that is $$-\sum_o \pi_{ref}(o)\nabla_\theta \log \pi_\theta(o)$$, the gradient of $$\mathbb{D}_{KL}(\pi_{ref} \,\|\, \pi_\theta)$$: the KL with its two sides swapped. Close to the reference the two directions of the KL nearly agree, so in practice the term still keeps the model near the reference.
+{{SCENE:ds_r2_valley|The KL estimate of one token as a landscape. One direction is the chance that the policy gives the token, the other the chance that the reference gives it, and the height is the estimate. Equation 2 is a valley: its floor is the diagonal where the two models agree, and no point lies below zero. The plain estimate k1 is a slope that goes through the zero plane: at policy 0.2 and reference 0.8 it is -1.386, where Equation 2 gives 1.614.}}
+
+### The gradient of Equation 2 is a different KL
+
+"Unbiased" is a fact about the value, not about its gradient. The gradient is a separate question, and training uses the gradient. Only $$\pi_\theta$$ depends on the weights, and it stands at the bottom of $$x$$. So the gradient of $$x$$ is $$-x\, \nabla_\theta \log \pi_\theta(o)$$, and the gradient of $$-\log x$$ is $$+\nabla_\theta \log \pi_\theta(o)$$. Add them, then average over tokens from $$\pi_\theta$$:
+
+$$
+\nabla_\theta\, k_3 = (1 - x)\, \nabla_\theta \log \pi_\theta(o), \qquad \sum_{o} \pi_\theta(o)\, (1 - x)\, \nabla_\theta \log \pi_\theta(o) = -\sum_{o} \pi_{ref}(o)\, \nabla_\theta \log \pi_\theta(o) = \nabla_\theta\, \mathbb{D}_{KL}(\pi_{ref} \,\|\, \pi_\theta)
+$$
+
+In the average, the 1 drops out: it is the baseline proof with $$b = 1$$. The $$x$$ turns $$\pi_\theta$$ into $$\pi_{ref}$$. The result is the gradient of the KL with its two sides swapped. So, with tokens from the current policy, Equation 2 reports one KL and pulls on the other.
+
+A small check, with a policy that gives a right answer 0.2 and a reference that gives it 0.5. The slope of the true KL for the weight $$z$$ is $$0.2 \times 0.8 \times \log\frac{0.2/0.8}{0.5/0.5} = -0.222$$. The average slope of $$k_3$$ is $$0.2 - 0.5 = -0.3$$. Both pull the policy toward the reference, with different force. At 0.45 against 0.5 they nearly agree: $$-0.0497$$ and $$-0.05$$. So close to the reference the difference hardly matters.
+
+DeepSeek repaired this later. V3.2 multiplies the estimate by the ratio $$\rho$$ before it takes the gradient ([its §3.1, Equation 7](https://arxiv.org/abs/2512.02556)). The gradient is then that of the true KL. [The maths of the GRPO objective](/writings/deepseek-the-maths-of-the-grpo-objective/#the-kl-term) shows it with numbers.
 
 {{FIG:p2_k3|The two per-token KL estimates as functions of x, the ratio of reference to policy probability. The plain estimate k1 = -log x goes below zero when x is above 1. Equation 2, k3 = x - log x - 1, stays at or above zero and touches zero only at x = 1.}}
 
-There is one more choice in Equation 1: the KL goes straight into the loss. PPO for language models usually subtracts a KL penalty from the reward at every token. The later long version of the paper says that in PPO this penalises the cumulative KL, which "may implicitly penalize the length of the response". R1-Zero's answers had to grow long, so a penalty that grows with length would work against it.
+### Why the KL goes into the loss, not into the reward
+
+There is one more choice in Equation 1. PPO for language models usually subtracts the KL penalty from the reward, at every token (DeepSeekMath, Equation 2):
+
+$$
+r_t = r_\varphi(q, o_{\le t}) - \beta \log\frac{\pi_\theta(o_t \mid q, o_{<t})}{\pi_{ref}(o_t \mid q, o_{<t})}
+$$
+
+$$r_\varphi$$ is the score of the reward model. In this setting it arrives once: it is 0 for every token but the last. The second part is a fee for this token.
+
+PPO maximises the sum of these rewards, so the fees of all tokens add up. Say the fee is 0.0001 for each token on average (our number, for illustration). An answer of 500 tokens pays 0.05. An answer of 10,000 tokens pays 1.0, as much as a right answer earns.
+
+The GRPO objective takes the mean over the tokens in place of the sum, so both answers pay 0.0001. It is the mean that removes the length, not the place of the term. The place has its own effect: a fee outside the reward does not enter the comparison inside the group.
+
+The later long version of the paper gives this reason. In PPO the penalty falls on the cumulative KL, which "may implicitly penalize the length of the response". R1-Zero's answers had to grow long, so a penalty that grows with length would work against it.
+
+> [!TAKEAWAYS] Key takeaways
+> - The ratio $$\rho$$ corrects for old samples. With whole-answer ratios, the old model's answers give the average reward of the new model. Per-token ratios are an approximation.
+> - At ratio 1 the gradient of $$\rho A$$ is the plain policy gradient. Far from 1, a few answers carry most of the weight, and the estimate gets noisy.
+> - The clip with $$\varepsilon$$ removes the incentive to move a token's probability far from the old model in one batch, but does not forbid it. The min keeps every mistake fully penalised.
+> - R1's Equation 1 writes the ratio for a whole answer. In practice (DeepSeekMath, TRL, our code) each token has its own ratio, averaged over the answer. A 1% change per token is a factor of 19.79 over 300 tokens.
+> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative, and its average is the true KL (0.05664 in our example).
+> - The gradient of k3 belongs to the KL with its two sides swapped. Near the reference the two nearly agree. DeepSeek-V3.2 corrects it with the ratio.
+> - The KL term goes into the loss, not into the reward, and as a mean over tokens. So long answers do not pay more, and the group comparison stays clean.
+
+Next: [the group baseline, and GRPO in code](#equation-3-the-group-is-the-baseline).
+
+<!--PAGE
+slug: r1-the-group-baseline-and-the-code
+title: "The Group Baseline, and GRPO in Code"
+description: "Equation 3 of DeepSeek-R1: what the group mean and the standard deviation do to the push. Then GRPO from scratch, checked against TRL."
+covers: "§2.2.1, Equation 3"
+-->
+
+[The page before](#equation-1-term-by-term) read the ratio, the clip and the KL term. One symbol is still open: the advantage $$A_i$$, the number that says which answers to push up. This page derives it from a group of answers. Then it puts the three equations into code and takes one real step on a small model.
 
 ## Equation 3: the group is the baseline {§2.2.1}
 
@@ -366,6 +612,14 @@ There is one more choice in Equation 1: the KL goes straight into the loss. PPO 
 >
 > Note what the paper does not say: the values of $$\varepsilon$$, $$\beta$$ and $$G$$. Version 1 gives none of them. We come back to this below.
 
+In full, with $$r_j$$ for the reward of answer $$j$$ and $$G$$ for the size of the group:
+
+$$
+A_i = \frac{r_i - \text{mean}}{\text{std}}, \qquad \text{mean} = \frac{1}{G}\sum_{j=1}^{G} r_j, \qquad \text{std} = \sqrt{\frac{1}{G}\sum_{j=1}^{G} (r_j - \text{mean})^2}
+$$
+
+The mean is the usual reward for this question. The std, the standard deviation, is the typical distance from that mean: square each distance, average the squares, and take the root. The rule comes from DeepSeekMath (§4.1.2). It is a choice, not a theorem, and the sections below test each half of it.
+
 ### Four answers, by hand
 
 One question, $$G = 4$$ answers. Answers 1 and 4 are right (reward 1), answers 2 and 3 are wrong (reward 0).
@@ -378,7 +632,7 @@ $$
 
 The right answers are pushed up, the wrong ones down, with equal force.
 
-There is one detail the paper leaves open: the standard deviation can divide by $$G$$ or by $$G - 1$$. PyTorch's `torch.std` and TRL divide by $$G - 1$$ (Bessel's correction), which makes the standard deviation 0.577 here and the advantages $$\pm 0.866$$. The direction is the same. Only the size changes, by a fixed factor that the learning rate absorbs. Our code uses $$G - 1$$, like TRL, so the two methods match.
+There is one detail the paper leaves open: the standard deviation can divide by $$G$$ or by $$G - 1$$. PyTorch's `torch.std` and TRL divide by $$G - 1$$ (Bessel's correction), which makes the standard deviation 0.577 here and the advantages $$\pm 0.866$$. The direction is the same. Only the size changes, by a fixed factor for a given $$G$$. That makes the reward part a little weaker against the KL part. Our code uses $$G - 1$$, like TRL, so the two methods match.
 
 Now a harder question: only answer 1 is right.
 
@@ -392,9 +646,53 @@ The one right answer gets a large push (+1.732), and each wrong one a small push
 
 The curve cuts both ways. Turn the group round, to rewards 1, 1, 1, 0, and the one failure gets $$-1.732$$. A rare slip on an easy question counts as much as a rare success on a hard one.
 
-There is also a fine point about the baseline. The group mean includes the answer that it judges, so before the division the expected push is $$(G-1)/G$$ of the plain policy gradient. With $$G = 16$$ that is $$15/16$$, and the direction is the same.
-
 {{FIG:sk2_bars|In short: when one answer of four is right, it gets an advantage of +1.732 and each wrong answer gets -0.577. The bars are drawn to scale.}}
+
+### A shortcut for rewards of 0 and 1
+
+With rewards of 0 and 1, one number decides everything: the pass rate $$\hat{p}$$, the share of right answers in the group. The mean is $$\hat{p}$$. A right answer is $$1 - \hat{p}$$ above it, and a wrong one is $$\hat{p}$$ below it.
+
+So the average of the squares is $$\hat{p}(1-\hat{p})^2 + (1-\hat{p})\hat{p}^2$$. Take out the common factor $$\hat{p}(1-\hat{p})$$, and the rest is $$(1-\hat{p}) + \hat{p} = 1$$. The std is thus $$\sqrt{\hat{p}(1-\hat{p})}$$. Divide the two distances by it:
+
+$$
+A_{\text{right}} = \frac{1-\hat{p}}{\sqrt{\hat{p}(1-\hat{p})}} = \sqrt{\frac{1-\hat{p}}{\hat{p}}}, \qquad A_{\text{wrong}} = \frac{-\hat{p}}{\sqrt{\hat{p}(1-\hat{p})}} = -\sqrt{\frac{\hat{p}}{1-\hat{p}}}
+$$
+
+Check it with one right answer of four: $$\hat{p} = 1/4$$ gives $$\sqrt{3} = 1.732$$ and $$-\sqrt{1/3} = -0.577$$, as above. In a group of 16 with one right answer, that answer gets $$\sqrt{15} = 3.873$$ and each wrong one $$-0.258$$. The rarer the success, the larger its push. If the std divides by $$G-1$$, multiply every advantage by $$\sqrt{(G-1)/G}$$.
+
+### What the group mean does to the average push
+
+[The baseline proof](#the-baseline-why-it-is-allowed-and-why-it-helps) had a condition: the baseline must not depend on the answer that it judges. The group mean breaks it, because $$r_i$$ is one of the numbers in the mean. How bad is that? Take $$r_i$$ out of the mean:
+
+$$
+r_i - \frac{1}{G}\sum_{j=1}^{G} r_j = \frac{G-1}{G}\left( r_i - \frac{1}{G-1}\sum_{j \ne i} r_j \right)
+$$
+
+To check it, multiply out the right side. The first part gives $$\frac{G-1}{G} r_i$$, which is $$r_i$$ minus its own share $$\frac{1}{G} r_i$$ of the mean. The second gives $$-\frac{1}{G}$$ times the other rewards.
+
+Now read the bracket. It is the reward minus the mean of the **other** answers. They were sampled separately, so their mean is an allowed baseline, and the bracket gives the true gradient on average. The factor in front makes the push a little smaller and does not turn it.
+
+In our two-answer model with $$p = 0.2$$ and groups of $$G = 4$$, we went through all 16 possible groups. The average push is 0.12, which is $$3/4$$ of the true 0.16. With $$G = 16$$ the factor is $$15/16$$.
+
+This clean result is for whole answers and the mean alone. The division by the std comes next, and it is different for each group. So the average push is no longer a fixed share of the true one. In the same 16 groups it becomes 0.265.
+
+### Why divide by the standard deviation?
+
+The mean decides who goes up and who goes down. The std decides how loudly each question speaks. The division has a clear benefit: it takes away the unit of the reward. Pay 10 points for a right answer in place of 1, and the advantages stay the same. With the std that divides by $$G$$, and rewards that are not all equal, the average squared advantage of a group is always 1:
+
+$$
+\frac{1}{G}\sum_{i=1}^{G} A_i^2 = \frac{1}{\text{std}^2} \cdot \frac{1}{G}\sum_{i=1}^{G} (r_i - \text{mean})^2 = \frac{\text{std}^2}{\text{std}^2} = 1
+$$
+
+The division also has a price. Go back to the model with one weight, where a right answer has the slope $$1-p$$ and a wrong one $$-p$$. The distances from the mean add up to 0, so the shared part $$-p$$ cancels. Only the right answers are left, with a slope of 1. They are a share $$\hat{p}$$ of the group, and each lies $$1-\hat{p}$$ above the mean. So the push of one group is:
+
+$$
+\text{without the division: } \hat{p}(1-\hat{p}) = \text{std}^2, \qquad \text{with it: } \frac{\text{std}^2}{\text{std}} = \text{std}
+$$
+
+Take $$G = 16$$. With 8 right answers, the push grows from 0.25 to 0.5, a factor of 2. With 1 right answer it grows from 0.0586 to 0.2421, a factor of 4.1. So the division helps a rare success on a hard question to be heard. It does the same for a rare slip on an easy one: 15 right answers of 16 give the same factor.
+
+Questions near 0% or 100% thus count for more than the plain gradient would give them. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) call this a difficulty bias, and advise against the division. DeepSeek dropped it later: the advantage of V3.2 is the reward minus the mean ([its §3.1](https://arxiv.org/abs/2512.02556)).
 
 ### When every answer gets the same reward
 
@@ -407,7 +705,7 @@ rewards [0.0, 0.0, 0.0, 0.0]: std 0.000; no eps: [nan, nan, nan, nan]; eps 1e-4:
 
 Without the small number, every advantage is "not a number", and one such value spoils the whole gradient. With it, every advantage is 0, and the reward part of the loss gives no signal for this question. Only the KL term can still move the model, by pulling it toward the reference. In our real run below that term is 0 as well, because the reference is a copy of the current weights.
 
-Giving no reward signal is correct: if all answers are equally good, there is nothing to prefer, but it has a cost. A question that is too easy (all right) or too hard (all wrong) wastes all its $$G$$ samples. GRPO learns only from questions at the edge of what the model can do.
+Giving no reward signal is correct: if all answers are equally good, there is nothing to prefer, but it has a cost. A group that comes out all right or all wrong wastes its $$G$$ samples. That happens most with questions far too easy or far too hard for the model. R1-Zero also pays for the format, so its total rewards can differ when all answers are wrong. [Part 3](part-3-rewards-and-the-template.md#how-often-does-a-group-teach-anything) works out how often a group is useful.
 
 ### All three equations on one group, by hand
 
@@ -494,9 +792,11 @@ def grpo_loss(logp, logp_old, logp_ref, A, mask, epsilon=0.2, beta=0.04):
 
 The last function is Equation 1 with the per-token practice. The `mask` is 1 on real answer tokens and 0 on padding, because the answers in a batch have different lengths. The minus sign at the end turns "maximise $$\mathcal{J}$$" into "minimise the loss", which is what optimisers do.
 
+Three details of use. The rewards must be floating-point numbers, with the $$G$$ answers of a question next to each other and $$G$$ at least 2. The last mean runs over all $$B$$ answers, so with two questions of four answers it divides by 8. And the default `beta=0.04` is DeepSeekMath's value; our real run passes `beta=0.001`.
+
 ### Method 2: TRL's GRPOTrainer
 
-TRL is the Hugging Face library for training language models with reinforcement learning. Its `GRPOTrainer` computes the loss in a method called `_compute_loss`. Here are its core lines, from trl 1.18 (shortened; the other loss types and the logging are left out):
+TRL is the Hugging Face library for training language models with reinforcement learning. Its `GRPOTrainer` computes the loss in a method called `_compute_loss`. Here are its core lines, from trl 1.18 (shortened; the other loss types, the logging and the division for gradient accumulation are left out):
 
 ```python
 log_ratio = per_token_logps - old_per_token_logps
@@ -506,6 +806,7 @@ per_token_kl = (
     torch.exp(ref_per_token_logps - per_token_logps) - (ref_per_token_logps - per_token_logps) - 1
 )                                                   # Equation 2, k3
 coef_2 = torch.clamp(coef_1, 1 - self.epsilon_low, 1 + self.epsilon_high)
+advantages = advantages.unsqueeze(1)                # (B,) to (B, 1): one value for all tokens of an answer
 per_token_loss1 = coef_1 * advantages
 per_token_loss2 = coef_2 * advantages
 per_token_loss = -torch.min(per_token_loss1, per_token_loss2)
@@ -515,9 +816,11 @@ loss = ((per_token_loss * mask).sum(-1) / mask.sum(-1).clamp(min=1.0)).mean()   
 
 It is the same equation, written by other people.
 
-Two of TRL's defaults differ from the paper, so we set them: `loss_type` is "dapo" by default, and `use_bias_correction_kl` is on by default. That second option multiplies the KL estimate by the ratio. The reason is that the tokens come from the old policy, and the proof above needs tokens from the current one. After the first step on a batch, plain $$k_3$$ is thus only close to the KL, not exact. We switch the option off to match Equation 2 as printed.
+Three of TRL's defaults differ from the paper, so we set them. `beta` is 0 by default, which switches the KL term off. `loss_type` is "dapo", and `use_bias_correction_kl` is on.
 
- We do not copy these lines; we call TRL's real method, which normally runs inside a full trainer with a model and a dataset. Our file `r1_part2_trl.py` gives it a small stand-in object with only the settings it reads (`loss_type='grpo'`, `beta`, `epsilon`). A stand-in model call returns our log-probabilities. Every line of the loss then runs as TRL wrote it.
+That last option multiplies the KL estimate by the ratio, as V3.2 does, for two reasons. The tokens come from the old policy, and the proof that the average of $$k_3$$ is the KL needs tokens from the current one. And even at ratio 1, [the plain gradient](#the-gradient-of-equation-2-is-a-different-kl) belongs to the swapped KL. We switch the option off to match Equation 2 as printed.
+
+We do not copy these lines; we call TRL's real method, which normally runs inside a full trainer with a model and a dataset. Our file `r1_part2_trl.py` gives it a small stand-in object with only the settings it reads (`loss_type='grpo'`, `beta`, `epsilon`). A stand-in model call returns our log-probabilities. Every line of the loss then runs as TRL wrote it.
 
 TRL computes the advantages inside the method that also samples text. So we repeat those lines exactly: a group mean, a group standard deviation with $$G - 1$$, and $$+10^{-4}$$.
 
@@ -591,6 +894,15 @@ mean of the advantages +3.0e-08: at ratio 1 the loss is -(1/G) sum A_i = 0, but 
 
 The batch is 8 rows of 523 tokens: the prompt, then up to 430 answer tokens. The mask marks the real answer tokens. Each token has a log-probability: "To" at the start of answer 4 has $$-0.10$$, so the model gave it probability $$e^{-0.10} = 0.90$$. Summed over the 347 tokens of answer 4, the log-probability of the whole answer is $$-80.3$$.
 
+Where do these numbers come from? The model reads the 523 tokens and gives, at each position, one score for every possible **next** token. So the scores at position $$j-1$$ judge the token at position $$j$$. The prompt has $$523 - 430 = 93$$ tokens, so the first answer token is judged by the scores at the last prompt token:
+
+```python
+logits = model(ids).logits[:, P - 1:-1].float()                # (B, T, V): the logits that predict each answer token
+torch.log_softmax(logits, -1).gather(-1, ids[:, P:].unsqueeze(-1)).squeeze(-1)   # (B, T)
+```
+
+Here $$P = 93$$ and $$T = 430$$. `log_softmax` turns the scores into log-probabilities, and `gather` picks the one of the token that was written. Forget the shift by one, and every shape still fits but the model trains on the wrong tokens.
+
 Every ratio is exactly 1.0000. The old policy is the model that just sampled, and no step has happened yet, so $$\pi_\theta = \pi_{\theta_{old}}$$. TRL does the same: with one update per batch, it reuses the current log-probabilities, detached, as the old ones.
 
 In this toy run the reference is also a copy of the same weights. A second forward pass on the GPU differs only by $$7.58 \times 10^{-5}$$ of rounding, so the KL term is 0 too. In real training, after many steps, the reference would differ and the KL term would not be 0. As predicted, the loss is 0 (up to rounding) in both methods, and they agree to $$7.5 \times 10^{-9}$$.
@@ -617,7 +929,9 @@ right answers: mean change +1.872; wrong answers: mean change -1.012
 answer 4 (right): probability of the whole answer x5.861
 ```
 
-The direction is right at both sizes: both right answers go up and all six wrong ones go down. The size needs care. Adam's first step moves every weight that has a gradient by about the learning rate, whatever the size of that gradient. Over 494 million weights that adds up. With $$3 \times 10^{-6}$$ on one tiny batch, right answer 4 became $$1.5 \times 10^{11}$$ times more likely, a huge jump.
+The direction is right at both sizes: both right answers go up and all six wrong ones go down. The size needs care. We set weight decay to 0. Adam's first step then moves a weight by $$\eta\, g / (|g| + 10^{-8})$$, with $$\eta$$ the learning rate and $$g$$ the gradient. That is about $$\eta$$ for any gradient that is not tiny. Many of the 494 million weights move together, and the changes of 347 tokens add up in the exponent.
+
+With $$3 \times 10^{-6}$$ on one tiny batch, right answer 4 became $$1.5 \times 10^{11}$$ times more likely, a huge jump.
 
 In real training a step averages over 512 answers, and Adam's statistics settle over many steps. So for a readable picture we keep $$10^{-7}$$. This exact text of right answer 4 becomes 5.861 times more likely, and the wrong answers lose about 1 in log-probability on average. We did not measure the chance of any text that ends in 18.
 
@@ -637,23 +951,24 @@ share of tokens in the flat (clipped) region, TRL metric: 0.12%
 
 If we trained a second time on the same batch, the ratios would no longer be 1. R1's later mini-batches are in the same position: their answers were sampled before the weights moved. Per token they now run from 0.632 to 1.237, and 0.12% of the 2,553 real tokens are outside $$[0.8, 1.2]$$. The ratio of the whole of answer 4 is 5.861, far outside the interval $$[0.8, 1.2]$$ of this run.
 
-That is the per-token point in practice: each token moved a little, and the whole answer moved a lot. The KL to the reference is no longer 0 but small, $$2.10 \times 10^{-4}$$ per token. The loss went down from 0 to $$-0.003871$$, and our code and TRL print the same value to every digit shown (difference 0.0e+00).
+That is the per-token point in practice: each token moved a little, and the whole answer moved a lot. The mean of $$k_3$$ is no longer 0 but small, $$2.10 \times 10^{-4}$$ per token. The tokens come from the old policy, so this is close to the KL, not exactly the KL.
+
+The loss went down from 0 to $$-0.003871$$, and our code and TRL print the same value to every digit shown (difference 0.0e+00).
 
 [![Terminal output of r1_part2_run.py: the sampled groups, rewards, advantages, log-probabilities, ratios, the loss and the effect of one step](/img/papers/deepseek-r1/r1_part2_run-run.png)](/img/papers/deepseek-r1/r1_part2_run-run.png)
 
 This is one step on one question. [Part 8](part-8-train-a-reasoner-from-scratch.md) runs the loop for many steps and trains a small model to reason. First, [Part 3](part-3-rewards-and-the-template.md) looks at where the rewards come from.
 
 > [!TAKEAWAYS] Key takeaways
-> - R1-Zero and R1 are trained with one learning rule, GRPO. The distilled models learn from R1's answers with SFT.
-> - PPO with a separate critic trains a second network about as large as the policy. For a 7B policy our count gives 252 GB for PPO with a reward model and 126 GB for GRPO with rule rewards, half. The critic alone is 112 GB of the difference.
-> - GRPO replaces the critic with a measurement: sample $$G$$ answers to the same question and use the group's mean reward as the baseline (Equation 3).
 > - The advantage $$(r_i - \text{mean}) / \text{std}$$ sums to zero in each group. A rare right answer gets a big push: +1.732 when 1 of 4 is right.
+> - With rewards of 0 and 1, a right answer gets $$\sqrt{(1-\hat{p})/\hat{p}}$$, where $$\hat{p}$$ is the pass rate of the group.
+> - The group mean contains the answer it judges. With the mean alone, that makes the average push $$(G-1)/G$$ of the true one and does not change its direction. The division by the std does not keep this property.
+> - The division by the std takes away the unit of the reward. It also gives very easy and very hard questions more weight. V3.2 later dropped it.
 > - When every answer in a group gets the same reward, every advantage is 0. The reward part of the loss then learns nothing from the question; only the KL term can still act. Code adds $$10^{-4}$$ to the standard deviation to avoid $$0/0$$.
-> - The clip with $$\varepsilon$$ removes the incentive to move a token's probability far from the old model in one batch, but does not forbid it. The min keeps every mistake fully penalised.
-> - R1's Equation 1 writes the ratio for a whole answer. In practice (DeepSeekMath, TRL, our code) each token has its own ratio, averaged over the answer. A 1% change per token is a factor of 19.79 over 300 tokens.
-> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative, and its average is the true KL (0.05664 in our example). It goes into the loss, not into the reward.
 > - Version 1 gives no values for $$\varepsilon$$, $$\beta$$ or $$G$$. The later long version gives $$G = 16$$, $$\beta = 0.001$$ and, for R1, a clip ratio of 10.
 > - Our from-scratch GRPO loss matches TRL's `GRPOTrainer` exactly on toy tensors, and to $$7.5 \times 10^{-9}$$ or better on a real model. On Qwen2.5-0.5B, one step made a right answer (2 of 8 were right) 5.861 times more likely.
+
+Next: [Part 3, the rewards](part-3-rewards-and-the-template.md).
 
 ## The paper and the code
 

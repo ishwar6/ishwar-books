@@ -1,0 +1,438 @@
+[
+ {
+  "id": "kv-bytes",
+  "name": "Bytes per token with a key and a value for each KV head",
+  "tex": [
+   "\\text{bytes per token} = 2 \\times L \\times H_{kv} \\times d_h \\times b",
+   "2 \\times 95 \\times 8 \\times 128 \\times 2 = 389{,}120 \\text{ bytes}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Table 1, GQA row (elements); we multiply by the bytes",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "Without this count nobody sees that the memory of context, not arithmetic, limits long prompts.",
+  "at": "what-one-token-of-context-costs",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "mla-bytes",
+  "name": "Bytes per token with one shared latent",
+  "tex": [
+   "\\text{bytes per token} = L \\times (d_c + d_r) \\times b",
+   "61 \\times (512 + 64) \\times 2 = 70{,}272 \\text{ bytes}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Table 1, MLA row (elements); we multiply by the bytes",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "One latent for all heads makes the entry 5.5 times smaller than in the 67B model.",
+  "at": "what-one-token-of-context-costs",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cache-size",
+  "name": "The cache of a whole conversation",
+  "tex": [
+   "\\text{cache} = \\text{bytes per token} \\times N"
+  ],
+  "kind": "count",
+  "source": "our count",
+  "url": "",
+  "matters": "The cache grows with every token, so one long conversation can fill a whole GPU.",
+  "at": "what-70272-bytes-means-at-one-million-tokens",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v32-bytes",
+  "name": "Bytes per token of V3.2 with the indexer key",
+  "tex": [
+   "61 \\times (656 + 132) = 48{,}068 \\text{ bytes}"
+  ],
+  "kind": "count",
+  "source": "our count from the FlashMLA README layout and config.json",
+  "url": "https://github.com/deepseek-ai/FlashMLA/tree/ba89a3466e9470ad08ab39738d4e7bb66989e1e7",
+  "matters": "Sparse reading does not make the store smaller: V3.2 still keeps every token.",
+  "at": "what-70272-bytes-means-at-one-million-tokens",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "csa-weights",
+  "name": "Softmax weights of the tokens in one compressed entry",
+  "tex": [
+   "S_j = \\frac{e^{Z_j + B_j}}{\\sum_{k=1}^{2m} e^{Z_k + B_k}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 11",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "A plain average would give a comma the same share of the entry as a name.",
+  "at": "csa-step-by-step",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "csa-entry",
+  "name": "One compressed entry as a weighted sum of 2m tokens",
+  "tex": [
+   "C^{\\text{Comp}}_i = \\sum_{j \\in \\text{own } m} S^a_j \\odot C^a_j \\; + \\sum_{j \\in \\text{previous } m} S^b_j \\odot C^b_j"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 12",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "Eight tokens shape each entry, but only one entry is stored for every four.",
+  "at": "csa-step-by-step",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "attention-sink",
+  "name": "Attention weights with a sink",
+  "tex": [
+   "a_j = \\frac{e^{s_j}}{e^{z} + \\sum_k e^{s_k}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 27; the sink idea is from Xiao et al. (2023)",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "Without the sink a head must hand out all its attention, also when nothing is relevant.",
+  "at": "the-window-and-why-it-is-needed",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sink-total",
+  "name": "The total attention of a head with a sink",
+  "tex": [
+   "\\sum_j a_j = \\frac{T}{T + e^{z}}"
+  ],
+  "kind": "derived",
+  "source": "our sum of DeepSeek-V4, Eq. 27",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "The total can fall to almost zero, so a head with nothing to say adds no noise.",
+  "at": "the-window-and-why-it-is-needed",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "turn-back",
+  "name": "Turning the output back leaves only distances",
+  "tex": [
+   "R(-i) \\sum_j a_j \\, R(p_j) \\, v_j = \\sum_j a_j \\, R(p_j - i) \\, v_j"
+  ],
+  "kind": "derived",
+  "source": "our equation for the words of DeepSeek-V4, §2.3.3",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "Without the turn, the same pattern would give another output at another place in the text.",
+  "at": "the-window-and-why-it-is-needed",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v4-bytes",
+  "name": "Bytes per token when one entry stands for m tokens",
+  "tex": [
+   "\\text{bytes per token} = \\sum_{\\text{layers}} \\frac{e_{\\text{main}} + e_{\\text{indexer}}}{m}"
+  ],
+  "kind": "derived",
+  "source": "our count; the total matches DeepSeek-V4.1-Flash, Figure 1",
+  "url": "https://arxiv.org/abs/2609.19969",
+  "matters": "It shows that the CSA layers hold almost the whole cache, so the next model cuts there.",
+  "at": "counting-the-bytes-of-v4",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "v41-bytes",
+  "name": "Bytes per token when only the Full layers store",
+  "tex": [
+   "\\text{bytes per token} = \\sum_{\\text{Full layers}} \\frac{e_{\\text{main}} + e_{\\text{indexer}}}{m}"
+  ],
+  "kind": "derived",
+  "source": "our count; the total matches DeepSeek-V4.1-Flash, Figure 1",
+  "url": "https://arxiv.org/abs/2609.19969",
+  "matters": "Four storing layers of forty make the cache four times smaller than that of V4-Flash.",
+  "at": "counting-the-bytes-of-v41",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ced-passes",
+  "name": "Layer passes to read a prompt with the causal encoder-decoder",
+  "tex": [
+   "N \\times L \\quad \\longrightarrow \\quad N \\times \\frac{L}{2} + \\min(N, n_{\\text{win}}) \\times \\frac{L}{2}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4.1-Flash, §2.2, page 9",
+  "url": "https://arxiv.org/abs/2609.19969",
+  "matters": "An agent reads far more than it writes, so half the reading work is a large saving.",
+  "at": "the-causal-encoder-decoder",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "hash-collision",
+  "name": "The chance to share a table row with another phrase",
+  "tex": [
+   "P(\\text{share a row}) = 1 - \\left(1 - \\frac{1}{M}\\right)^{n-1}"
+  ],
+  "kind": "standard",
+  "source": "the birthday count for one item",
+  "url": "https://en.wikipedia.org/wiki/Birthday_problem",
+  "matters": "One table mixes up half of the phrases in a tight table; a second one separates almost all.",
+  "at": "go-deeper-engram-memory-you-look-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "engram-gate",
+  "name": "The gate that decides how much of the memory passes",
+  "tex": [
+   "\\alpha_t = \\sigma\\!\\left(\\frac{\\text{RMSNorm}(h_t)^\\top \\, \\text{RMSNorm}(k_t)}{\\sqrt{d}}\\right)"
+  ],
+  "kind": "paper",
+  "source": "Engram, Eq. 4; the division by the root of d is from Vaswani et al. (2017)",
+  "url": "https://arxiv.org/abs/2601.07372",
+  "matters": "The looked-up fact ignores context, so without a gate it would also enter where it is wrong.",
+  "at": "go-deeper-engram-memory-you-look-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "engram-gate-code",
+  "name": "The softer gate in the released code",
+  "tex": [
+   "\\alpha_t = \\sigma\\!\\left(\\text{sign}(s)\\sqrt{|s|}\\right)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4.1-Flash, inference/model.py, class Engram",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py",
+  "matters": "In a wide model the plain gate would be flat at its ends, so it could hardly learn.",
+  "at": "go-deeper-engram-memory-you-look-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "hc-update",
+  "name": "The update of the residual streams",
+  "tex": [
+   "X_{l+1} = B_l X_l + C_l \\, F_l(A_l X_l)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 1; first in Hyper-Connections (Zhu et al., 2024), Eq. 2",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "One stream forces every layer to read and write the same place; several streams give it a choice.",
+  "at": "hyper-connections-four-streams-instead-of-one",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "hc-unroll",
+  "name": "Two layers of hyper-connections written as one",
+  "tex": [
+   "X_{l+2} = B_{l+1} B_l X_l + B_{l+1} C_l F_l + C_{l+1} F_{l+1}"
+  ],
+  "kind": "paper",
+  "source": "mHC, Eq. 4 (for any number of layers)",
+  "url": "https://arxiv.org/abs/2512.24880",
+  "matters": "It shows that the old state meets a product of matrices, which can grow without limit.",
+  "at": "why-unconstrained-mixing-explodes",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mhc-gain",
+  "name": "The gain of a mixing matrix",
+  "tex": [
+   "\\text{gain}(M) = \\max_i \\Big| \\sum_j M_{ij} \\Big|"
+  ],
+  "kind": "paper",
+  "source": "mHC, §3.1, page 6 (in words)",
+  "url": "https://arxiv.org/abs/2512.24880",
+  "matters": "Each layer looks harmless alone; only the gain of the product shows the explosion.",
+  "at": "why-unconstrained-mixing-explodes",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "doubly-stochastic",
+  "name": "The constraint on the mixing matrix",
+  "tex": [
+   "B \\mathbf{1} = \\mathbf{1}, \\qquad \\mathbf{1}^\\top B = \\mathbf{1}^\\top, \\qquad B_{ij} \\ge 0"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 2; mHC, Eq. 6",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "Without this constraint the bypass can amplify a signal hundreds of times over the depth.",
+  "at": "the-constraint-doubly-stochastic-mixing",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "closed-product",
+  "name": "A product of doubly stochastic matrices is doubly stochastic",
+  "tex": [
+   "(PQ)\\mathbf{1} = P(Q\\mathbf{1}) = P\\mathbf{1} = \\mathbf{1}"
+  ],
+  "kind": "derived",
+  "source": "our proof of a fact stated in DeepSeek-V4, §2.2, and mHC, §4.1",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "The promise for one layer becomes a promise for a stack of 120 layers.",
+  "at": "the-constraint-doubly-stochastic-mixing",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "no-longer",
+  "name": "A doubly stochastic matrix never makes a signal longer",
+  "tex": [
+   "\\sum_i y_i^2 \\;\\le\\; \\sum_i \\sum_j B_{ij} x_j^2 \\;=\\; \\sum_j x_j^2 \\sum_i B_{ij} \\;=\\; \\sum_j x_j^2"
+  ],
+  "kind": "derived",
+  "source": "our proof of a fact stated in DeepSeek-V4, §2.2, and mHC, §4.1",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "It says why both sums are needed: rows alone still let a signal grow.",
+  "at": "the-constraint-doubly-stochastic-mixing",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mix-example",
+  "name": "Mixing two streams keeps their mean",
+  "tex": [
+   "\\begin{pmatrix} 0.366 & 0.634 \\\\ 0.634 & 0.366 \\end{pmatrix} \\begin{pmatrix} 4 \\\\ 2 \\end{pmatrix} = \\begin{pmatrix} 2.732 \\\\ 3.268 \\end{pmatrix}"
+  ],
+  "kind": "count",
+  "source": "our example",
+  "url": "",
+  "matters": "The streams exchange content, but the total signal on the bypass stays the same.",
+  "at": "the-constraint-doubly-stochastic-mixing",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sinkhorn",
+  "name": "The Sinkhorn-Knopp loop",
+  "tex": [
+   "M^{(0)} = \\exp(\\tilde B), \\qquad M^{(t)} = T_r\\big(T_c(M^{(t-1)})\\big), \\qquad B = M^{(20)}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 8; mHC, Eq. 9; the algorithm is Sinkhorn and Knopp (1967)",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "A network can output any numbers; this loop turns them into a matrix that cannot explode.",
+  "at": "getting-a-doubly-stochastic-matrix-sinkhorn-knopp",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "sinkhorn-limit",
+  "name": "The limit of the 2 x 2 example",
+  "tex": [
+   "\\frac{p^2}{(1-p)^2} = \\frac13 \\quad\\Rightarrow\\quad \\frac{p}{1-p} = \\frac{1}{\\sqrt3} \\quad\\Rightarrow\\quad p = \\frac{1}{1 + \\sqrt3} = 0.366"
+  ],
+  "kind": "derived",
+  "source": "our derivation, from the scaling form of Sinkhorn and Knopp (1967)",
+  "url": "https://msp.org/pjm/1967/21-2/p14.xhtml",
+  "matters": "The answer can be checked without the loop, so an error in the loop would show.",
+  "at": "getting-a-doubly-stochastic-matrix-sinkhorn-knopp",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sinkhorn-speed",
+  "name": "How fast the error of Sinkhorn-Knopp shrinks",
+  "tex": [
+   "\\varepsilon_{\\text{new}} \\approx (1 - 2p)^2 \\, \\varepsilon"
+  ],
+  "kind": "derived",
+  "source": "our derivation for a symmetric 2 x 2 limit",
+  "url": "https://msp.org/pjm/1967/21-2/p14.xhtml",
+  "matters": "When a matrix is close to a plain copy, 20 rounds leave a visible error.",
+  "at": "getting-a-doubly-stochastic-matrix-sinkhorn-knopp",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "fp4-bytes",
+  "name": "Bytes of weights in MXFP4",
+  "tex": [
+   "\\text{bytes} = P \\times \\frac{4.25}{8}"
+  ],
+  "kind": "derived",
+  "source": "our count from the MXFP4 format of the OCP MX specification",
+  "url": "https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf",
+  "matters": "The experts are most of the model, so half the bits make almost half the files.",
+  "at": "fp4-expert-weights",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "newton-schulz",
+  "name": "The matrix polynomial inside Muon",
+  "tex": [
+   "M_k = a M_{k-1} + b \\, (M_{k-1} M_{k-1}^\\top) M_{k-1} + c \\, (M_{k-1} M_{k-1}^\\top)^2 M_{k-1}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 28; Muon is from Jordan et al. (2024)",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "Without it, a few strong directions of the gradient take almost the whole training step.",
+  "at": "muon-equal-steps-in-every-direction",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "strength-rule",
+  "name": "What one Muon polynomial step does to one strength",
+  "tex": [
+   "s \\;\\rightarrow\\; a s + b s^3 + c s^5"
+  ],
+  "kind": "derived",
+  "source": "our step from DeepSeek-V4, Eq. 28, with the singular value decomposition",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "It turns a matrix formula into one small rule that you can check with a calculator.",
+  "at": "muon-equal-steps-in-every-direction",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "prefix-survival",
+  "name": "The chance that a draft survives up to a position",
+  "tex": [
+   "a_j = c_1 \\times c_2 \\times \\cdots \\times c_j"
+  ],
+  "kind": "paper",
+  "source": "DSpark, Algorithm 1, line 2",
+  "url": "https://arxiv.org/abs/2607.05147",
+  "matters": "A late guess is wasted when an early one fails, so its own confidence is not enough.",
+  "at": "dspark-and-the-official-v4-releases",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "expected-accepted",
+  "name": "The average number of accepted draft tokens",
+  "tex": [
+   "E[N] = \\sum_{j=1}^{k} P(N \\ge j) = a_1 + a_2 + \\cdots + a_k"
+  ],
+  "kind": "derived",
+  "source": "our derivation; the sum is in DSpark, §3.2.2, page 8",
+  "url": "https://arxiv.org/abs/2607.05147",
+  "matters": "The scheduler needs this average to decide if a guess is worth its place in the batch.",
+  "at": "dspark-and-the-official-v4-releases",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "geometric-round",
+  "name": "Tokens per round when every confidence is equal",
+  "tex": [
+   "1 + E[N] = 1 + c + c^2 + \\cdots + c^k = \\frac{1 - c^{k+1}}{1 - c}"
+  ],
+  "kind": "standard",
+  "source": "Leviathan et al. (2022), Eq. 1",
+  "url": "https://arxiv.org/abs/2211.17192",
+  "matters": "The sum has a ceiling, so longer drafts soon stop to help.",
+  "at": "dspark-and-the-official-v4-releases",
+  "main": false,
+  "ok": true
+ }
+]

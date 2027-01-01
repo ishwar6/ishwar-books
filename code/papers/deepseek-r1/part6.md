@@ -1,13 +1,13 @@
 ---
-title: "Distillation: Small Models That Reason"
-description: "How 800k answers written by R1 teach six small open models to reason with plain fine-tuning, and why this beat RL on the same model. We write the loss by hand and test a distilled 1.5B model."
+title: "Distillation: How a Small Model Copies R1"
+description: "Where distillation came from, what its loss asks of the student, and how R1's 800k samples teach six small models. Each step derived and coded by hand."
 part: 6
-covers: "§2.4, §3.2, Table 5, §4.1, Table 6"
+covers: "§1, §1.1, §2.3.3, §2.4"
 date: 2026-11-21
 tags: [deepseek, distillation, knowledge-distillation, sft, reasoning]
 ---
 
-DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet its reasoning can be copied into a 1.5-billion-parameter model that runs on a laptop. The small model needs no reinforcement learning: it only reads R1's written answers.
+DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet its reasoning can be copied into a 1.5-billion-parameter model that runs on a laptop. The small model needs no reinforcement learning: it only reads written answers, most of them from R1's own training.
 
 ## The promise {§1}
 
@@ -31,7 +31,7 @@ DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet its reaso
 >
 > **What it means:**
 >
-> The first bullet is a comparison, not only a claim that distillation works. It puts two sources of reasoning side by side: patterns that a large model found, and patterns that a small model finds by itself. The large model's patterns win. Section 4.1 is the experiment behind this sentence, and the end of this page reads it.
+> The first bullet is a comparison, not only a claim that distillation works. It puts two sources of reasoning side by side: patterns that a large model found, and patterns that a small model finds by itself. The large model's patterns win. Section 4.1 is the experiment behind this sentence, and [the next page](part-6-distillation.md#distillation-or-rl) reads it.
 >
 > The second bullet is about weights you can download. The six models are on Hugging Face under names such as DeepSeek-R1-Distill-Qwen-1.5B. That is the model we run on every page of this series, and it is the reason a laptop can show what R1 does.
 
@@ -53,7 +53,7 @@ The word comes from chemistry. You boil a liquid, keep the vapour and cool it ag
 >
 > A classifier ends with a list of probabilities, one for each class. The normal label of a photo of a dog says "dog: 1, everything else: 0". That is a **hard label**. The teacher's output says something like "dog: 0.9, wolf: 0.08, cat: 0.02". That is a **soft label**, and the student is trained to match the whole list.
 >
-> The paper also uses a temperature $$T$$ in the softmax to make the list flatter, so that the small numbers become visible. We do not need the temperature here. The key idea is that the student copies a distribution, not a single answer.
+> The key idea is that the student copies a distribution, not a single answer. The paper also uses a temperature $$T$$ to make the list flatter, so that the small numbers become visible. R1 does not need it, but it is the best known equation of distillation, so we work it out below.
 
 > [!PAPER] Hinton et al. (2015), Distilling the Knowledge in a Neural Network · §1 · page 2
 > [![The BMW example of Hinton, Vinyals and Dean, with relative probabilities of incorrect answers, An image of a BMW and mistaken for a garbage truck highlighted](/img/papers/deepseek-r1/p6-hinton-bmw.png)](/img/papers/deepseek-r1/p6-hinton-bmw.png)
@@ -65,6 +65,46 @@ The word comes from chemistry. You boil a liquid, keep the vapour and cool it ag
 > This is why soft labels help. A hard label says only "BMW". The teacher's probabilities also say "this looks a little like a truck, and not at all like a vegetable". That is knowledge about how the classes relate, and the student gets it for free.
 >
 > Keep this picture in mind. In R1's case the "classes" are the next tokens of a text. The question is whether the student copies the teacher's full list of probabilities at each token, or only the text that the teacher wrote.
+
+### The temperature, and the slope it leaves
+
+A good teacher is often too sure of itself. If it says "dog: 0.99999", the wolf and the cat are both almost 0, and the student learns nothing from them. Hinton et al. divide every score by a number $$T$$ before the softmax. This is their Equation 1:
+
+$$
+q_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
+$$
+
+$$z_i$$ is the score (logit) of class $$i$$, and $$q_i$$ is its probability. The sum at the bottom runs over all classes, so that the probabilities add up to 1. $$T$$ is the temperature, and $$T = 1$$ is [the ordinary softmax](/writings/deepseek-10-the-maths-from-zero#rung-3-softmax-and-sigmoid).
+
+This is a design choice, not a derived law, but we can see why it works. Divide two of the probabilities. The bottom is the same for both, so it cancels, and $$q_i / q_j = e^{(z_i - z_j)/T}$$. A larger $$T$$ makes every gap between scores smaller, so the ratio moves toward 1. The order of the classes never changes.
+
+Take the scores 5, 3 and 1 for dog, wolf and cat. At $$T = 1$$ the probabilities are 0.867, 0.117 and 0.016. At $$T = 2$$ they are 0.665, 0.245 and 0.090. The dog was $$e^{4} = 54.6$$ times as likely as the cat, and now it is only $$e^{2} = 7.4$$ times as likely.
+
+{{FIG:rk6_temp|In short: the same three scores through the softmax twice. At temperature 1 the dog takes 0.867 and the cat almost vanishes at 0.016. At temperature 2 the cat gets 0.090, so the student can see it.}}
+
+Teacher and student use the same high $$T$$ in training. The student goes back to $$T = 1$$ when it is used.
+
+**What the student feels.** Training follows the slope of the loss for each student score. Call the teacher's scores $$v_i$$ and its soft probabilities $$p_i$$. The loss is the cross-entropy $$C = -\sum_j p_j \ln q_j$$: the student's log-probabilities, weighted by the teacher. We get the slope in three moves.
+
+1. Take the logarithm of Equation 1: $$\ln q_j = z_j / T - \ln \sum_k e^{z_k / T}$$. The second part is the same for every $$j$$, and the $$p_j$$ add up to 1. So $$C = -\sum_j p_j z_j / T + \ln \sum_k e^{z_k / T}$$.
+2. Change only $$z_i$$. The first part has the slope $$-p_i / T$$. The slope of a logarithm is one over its content, times the slope of the content. So the second part gives $$\frac{1}{T} e^{z_i / T} / \sum_k e^{z_k / T}$$, which is $$q_i / T$$.
+3. Add the two. For a large $$T$$ there is one more step: $$e^{x/T}$$ is close to $$1 + x/T$$. Let both lists of scores have mean 0. Then the bottom of the softmax is close to $$N$$, the number of classes, and $$q_i$$ is close to $$(1 + z_i / T)/N$$. The same holds for $$p_i$$ with $$v_i$$.
+
+$$
+\frac{\partial C}{\partial z_i} = \frac{1}{T}\,(q_i - p_i) \approx \frac{1}{N T^2}\,(z_i - v_i)
+$$
+
+These are Equations 2 and 4 of the paper. The slope is the student's probability minus the teacher's, divided by $$T$$, so it is 0 when they agree. On the right it is simply "my score minus your score".
+
+Now look at $$T^2$$ at the bottom. Take teacher scores 2, 0 and -2 and student scores 1, 0 and -1. For the first score, the slope is $$-0.2016$$ at $$T = 1$$ and $$-0.00346$$ at $$T = 10$$. The short form on the right gives $$-1/(3 \times 100) = -0.00333$$ there. So at $$T = 10$$ the soft targets push 58 times less.
+
+That matters when the loss also has a part for the hard labels, which keeps its size. The soft part would almost disappear. So the paper multiplies the soft loss by $$T^2$$: $$-0.00346 \times 100 = -0.346$$, the size of an ordinary slope again. The paper describes the full loss in words. As an equation:
+
+$$
+L = (1 - \alpha)\,\Big[ - \log q^{(1)}_{\text{right}} \Big] + \alpha \, T^2 \, C
+$$
+
+$$q^{(1)}_{\text{right}}$$ is the student's ordinary probability, at $$T = 1$$, for the right class. $$C$$ is the soft loss from above. $$\alpha$$ is a number between 0 and 1 that we choose: the weight of the soft part. In our example, let the first class be right and $$\alpha = 0.5$$. The hard part has the slope $$0.665 - 1 = -0.335$$, and the soft part has $$-0.346$$. The mean of the two is $$-0.340$$, and both parts count.
 
 ### Sequence-level distillation: copy the text
 
@@ -96,7 +136,9 @@ $$
 \mathcal{L}_{\text{seq}} = - \log p_S(\hat{y})
 $$
 
-Read them from left to right. The sum runs over every token of the vocabulary. Each term is the teacher's probability for that token times the student's log-probability for it. The second loss has no sum: one token, one log-probability. Both are summed (or averaged) over all positions of the text.
+The first is the loss $$\mathcal{L}_{\text{WORD-KD}}$$ of §3.1 of Kim and Rush, for one position. The second is one token of the approximation in their §3.2. They write $$q$$ for the teacher and $$p$$ for the student; we write $$p_T$$ and $$p_S$$. (From here on, the letter T in $$p_T$$ means "teacher", not temperature.)
+
+Read them from left to right. The sum runs over every token of the vocabulary. Each term is the teacher's probability for that token times the student's log-probability for it. The second loss has no sum: one token, one log-probability. Both are added up over all positions of the text.
 
 A tiny example. Take a vocabulary of three tokens, A, B and C. The teacher gives (0.7, 0.2, 0.1) and the student gives (0.5, 0.3, 0.2). The word-level loss is
 
@@ -108,13 +150,71 @@ We use the natural logarithm $$\ln$$, so the unit of every loss on this page is 
 
 Suppose the teacher sampled A. The sequence-level loss is $$-\ln 0.5 = 0.693$$. If it had sampled C, the loss would be $$-\ln 0.2 = 1.609$$. If it had sampled B, the loss would be $$-\ln 0.3 = 1.204$$. Now sample many times from the teacher: A comes 70% of the time, B 20% and C 10%. The average sequence-level loss is then $$0.7 \times 0.693 + 0.2 \times 1.204 + 0.1 \times 1.609 = 0.887$$, the word-level loss.
 
-So sampled text is a noisy but honest copy of the teacher's distribution.
+This is no accident. The mean over samples weights each token's loss with the chance that the teacher writes it, and that is the definition of the word-level loss:
 
-R1's data is not plain samples either. For each prompt the authors sample several answers and keep only the correct ones ([Part 5](part-5-the-r1-pipeline.md) runs this rejection sampling). Version 1 does not give the sampling temperature for this step; the 0.6 of §3 is for evaluation. So the student copies the teacher's good answers, not its full distribution. That is a choice, and it fits the goal: we want the student to reason well, not to copy R1's mistakes.
+$$
+\sum_{\hat{y}} p_T(\hat{y}) \, \big[ - \log p_S(\hat{y}) \big] = - \sum_{v} p_T(v) \, \log p_S(v) = \mathcal{L}_{\text{word}}
+$$
 
-{{FIG:p6_kd_kinds|One real position of our duck trace, with R1-Distill-Qwen-1.5B as the teacher, seen both ways. On the left, the teacher's top five next tokens and their probabilities, which a word-level student would match. On the right, the one token that the sampled text keeps, which is all that an R1 student sees.}}
+(Both sides start from the same text so far. Kim and Rush compute their word-level loss on human translations; here the teacher also writes the earlier tokens.)
 
-Why did DeepSeek choose the text and not the probabilities? Three reasons follow from the setup, although the paper does not list them. None of the six students uses R1's tokenizer, so R1's probabilities over its own tokens do not line up with a student's tokens. Storing a full probability list for every token of 800k long answers would be huge, while text is small. And the 800k samples already existed: they were made for R1's own training.
+So sampled text is a noisy but honest copy of the teacher's distribution, at every position that the teacher's own text reaches. One token says little; many tokens say everything. That is why 800k long answers can replace the probabilities.
+
+{{SCENE:ds_r6_samples|Tokens fall from the teacher onto three columns, A, B and C. The frames show the teacher's own probabilities, 0.7, 0.2 and 0.1. After 10 tokens the columns are 7, 1 and 2, and the student's mean loss is 0.927. After 1,000 tokens they are 687, 205 and 108, the columns fill their frames, and the mean loss is 0.897. The word-level loss is 0.887.}}
+
+### What the student is really asked to do
+
+The cross-entropy of our example was 0.887. Can training bring it to 0? No. Even a perfect student keeps a loss, because the teacher itself is not sure. To see how much, split the student's log-probability with the rule for the logarithm of a quotient: $$\log p_S = \log p_T - \log (p_T / p_S)$$. Put this into the word-level loss, and it falls into two sums:
+
+$$
+- \sum_{v} p_T(v) \log p_S(v) = \underbrace{- \sum_{v} p_T(v) \log p_T(v)}_{\text{entropy of the teacher}} + \underbrace{\sum_{v} p_T(v) \log \frac{p_T(v)}{p_S(v)}}_{\text{KL divergence}}
+$$
+
+The first sum has no student in it. It is the **entropy**: how unsure the teacher is. Training cannot change it. The second sum is the [KL divergence](/writings/deepseek-the-maths-of-the-grpo-objective#the-kl-term), the distance from the teacher's list to the student's.
+
+The KL divergence is never negative. For every positive $$x$$, $$\ln x$$ is at most $$x - 1$$. Use $$x = p_S / p_T$$ and take the mean with the weights $$p_T$$. The right side becomes $$\sum p_S - \sum p_T = 1 - 1 = 0$$. So minus the KL is at most 0, and it is 0 only when the two lists are equal.
+
+By hand: the teacher (0.7, 0.2, 0.1) has an entropy of $$0.250 + 0.322 + 0.230 = 0.802$$. The KL to the student (0.5, 0.3, 0.2) is 0.085. Together they are 0.887, the loss from above. Lowering the loss and moving the student to the teacher are the same thing, and 0.802 is the floor.
+
+{{FIG:rk6_split|In short: the loss of 0.887 is a stack of two parts, drawn to scale. The teacher's own doubt, 0.802, always stays. Only the distance from the teacher, 0.085, can be trained away.}}
+
+This matters when you read a loss curve. A distillation loss that stops at 0.8 may be a perfect copy of an unsure teacher. (The floor holds for the mean over endless samples. With a small fixed set of texts, a student can learn the texts by heart and go below it.)
+
+### From one token to a whole answer
+
+Real answers have thousands of tokens. A model writes them one by one. So the chance of a whole answer $$y$$ to a prompt $$x$$ is a product of the chances of its tokens. The logarithm turns that product into a sum:
+
+$$
+\log p_S(y \mid x) = \sum_{t} \log p_S(y_t \mid x, y_{<t})
+$$
+
+$$y_t$$ is token $$t$$ of the answer, and $$y_{<t}$$ is all the tokens before it. Three tokens with chances 0.5, 0.25 and 0.8 make an answer with chance $$0.5 \times 0.25 \times 0.8 = 0.1$$. Both sides are $$\ln 0.1 = -2.303$$. So the loss of a whole answer is just the next-token loss, added up over its tokens.
+
+Now treat each whole answer as one "class", as Hinton did with dogs and wolves. Kim and Rush define the sequence-level loss in this way:
+
+$$
+\mathcal{L}_{\text{SEQ-KD}} = - \sum_{y} p_T(y \mid x) \, \log p_S(y \mid x)
+$$
+
+The sum runs over every possible answer $$y$$. Nobody can compute it: with 100,000 possible tokens, even answers of two tokens are ten billion. So one must take a few texts that stand for all. Kim and Rush take one, the most likely text that beam search finds. Their footnote names the other way: sample from the teacher. R1 samples.
+
+**What the filter changes.** R1's data is not plain samples either. For each prompt the authors sample several answers and keep only the correct ones ([Part 5](part-5-the-r1-pipeline.md) runs this rejection sampling). Version 1 does not give the sampling temperature for this step; the 0.6 of §3 is for evaluation. So the student copies the teacher's good answers, not its full distribution. That is a choice, and it fits the goal: we want the student to reason well, not to copy R1's mistakes.
+
+The filter has an exact meaning. Suppose we keep every right sample and drop every wrong one. The chance of a kept answer is its old chance, divided by the total chance of all right answers. The division makes the new chances add up to 1:
+
+$$
+p_{\text{kept}}(y \mid x) = \frac{p_T(y \mid x)}{\sum_{y' \text{ right}} p_T(y' \mid x)} \quad \text{for a right answer } y, \text{ and 0 for a wrong one}
+$$
+
+This is our own step, the definition of a conditional probability. Say a teacher writes three different answers with chances 0.5, 0.3 and 0.2, and the second is wrong. The right ones add up to 0.7. After the filter the chances are $$0.5/0.7 = 0.714$$, 0 and $$0.2/0.7 = 0.286$$.
+
+So a perfect student of the filtered data would be better than its teacher on these prompts: it would never write the wrong answer. A real student is not perfect, and the paper does not say how many answers it kept for each prompt.
+
+{{FIG:p6_kd_kinds|One real position of an answer to a maths problem about ducks, which this page uses below, with R1-Distill-Qwen-1.5B as the teacher, seen both ways. The probabilities are the model's own, at temperature 1. On the left, the teacher's top five next tokens and their probabilities, which a word-level student would match. On the right, the one token that the sampled text keeps, which is all that an R1 student sees.}}
+
+Why did DeepSeek choose the text and not the probabilities? Three reasons follow from the setup, although the paper does not list them. None of the six students uses R1's tokenizer, so R1's probabilities over its own tokens do not line up with a student's tokens. Storing a full probability list for every token of 800k long answers would be huge, while text is small. The third reason: the 800k samples already existed. They were made for R1's own training.
+
+How huge? R1 uses the vocabulary of DeepSeek-V3, 129,280 tokens. At 2 bytes for each probability, one position needs 258,560 bytes. One token id needs 4. So the full lists take 64,640 times the space of the text. For one answer of 872 tokens, that is 225 million bytes against 3,488.
 
 ## The data: 800k samples {§2.3.3}
 
@@ -162,7 +262,7 @@ Why did DeepSeek choose the text and not the probabilities? Three reasons follow
 >
 > **What it means:**
 >
-> This is a choice made for science, not for the best scores. If the students also got RL, a reader could not tell which gains came from R1's text and which from the RL. With SFT only, every point in Table 5 comes from the copied answers.
+> This is a choice made for science, not for the best scores. If the students also got RL, a reader could not tell which gains came from R1's text and which from the RL. With SFT only, every gain over the starting model comes from the copied answers.
 >
 > It also makes the recipe cheap to repeat. Anyone with the data and a few GPUs can run SFT. RL needs a reward, many samples per prompt and a careful setup, as Parts 2 to 4 showed.
 
@@ -177,9 +277,19 @@ Why did DeepSeek choose the text and not the probabilities? Three reasons follow
 >
 > A quick count shows the size of the job. With 800k samples and a batch of 64, one epoch is 800,000 / 64 = 12,500 steps. Two to three epochs make 25,000 to 37,500 steps. Each step is one forward and one backward pass, with no sampling.
 
+**The cosine decay, as an equation.** It comes from [Loshchilov and Hutter (2016)](https://arxiv.org/abs/1608.03983), their Equation 5:
+
+$$
+\eta(s) = \eta_{\min} + \frac{1}{2}\,(\eta_{\max} - \eta_{\min})\,\big(1 + \cos(\pi s)\big)
+$$
+
+$$\eta$$ is the learning rate, $$\eta_{\max}$$ the first value and $$\eta_{\min}$$ the last. $$s$$ is the share of the training that is done, from 0 to 1; the paper writes it as $$T_{cur}/T_i$$. The shape is a choice, and it is easy to check. At $$s = 0$$ the cosine is 1, the bracket is 2, and we get $$\eta_{\max}$$. At $$s = 1$$ the cosine is $$-1$$, the bracket is 0, and we get $$\eta_{\min}$$.
+
+For the 1.5B student, $$\eta_{\max} = 10^{-4}$$ and $$\eta_{\min} = 10^{-5}$$. After a quarter of the training the rate is still $$8.68 \times 10^{-5}$$. Halfway it is $$5.5 \times 10^{-5}$$, and after three quarters $$2.32 \times 10^{-5}$$. Large steps early find the right region, and small steps at the end stop the weights from shaking around it.
+
 ### The loss of distillation, written out
 
-Every step of this SFT uses one loss. The intuition is a teacher who reads a student's essay aloud and asks, at each word, "how surprised were you by this word?". The student is graded only on the answer part, never on the question, because the question is given.
+Every step of this SFT uses one loss. The intuition is a teacher who reads a student's essay aloud and asks, at each word, "how surprised were you by this word?". We grade the student only on the answer part, not on the question, because the question is given. This is a common choice; the paper does not say if DeepSeek did the same.
 
 $$
 \mathcal{L}_{\text{SFT}} = - \frac{1}{N} \sum_{t \in \text{response}} \log p_\theta\left(y_t \mid y_{<t}\right)
@@ -187,12 +297,14 @@ $$
 
 Read it from left to right. $$N$$ is the number of response tokens. The sum runs only over positions in the response, the teacher's answer. $$y_t$$ is the token that the teacher wrote at position $$t$$, and $$y_{<t}$$ is everything before it, the prompt included. $$p_\theta$$ is the student's probability, with its weights $$\theta$$. The minus sign turns "high probability" into "low loss".
 
-This is exactly the sequence-level loss of the last section, averaged over a whole answer. A tiny example: a response of three tokens that the student gives probabilities 0.5, 0.25 and 0.8. The loss is $$-(\ln 0.5 + \ln 0.25 + \ln 0.8)/3 = (0.693 + 1.386 + 0.223)/3 = 0.767$$. The prompt tokens add nothing, however unlikely they are.
+The paper does not print this loss; it says only "SFT". It is the standard next-token loss, which the [Background page](background-the-road-to-r1.md#how-a-language-model-learns) builds up. It is also the log-probability of a whole answer from the section above, with its sign turned and divided by $$N$$. The division turns a total into a mean for one token, so that texts of different lengths can be compared. It also changes the weights a little. Divide each answer by its own $$N$$, and a token of a short answer counts more than one of a long answer.
+
+A tiny example: a response of three tokens that the student gives probabilities 0.5, 0.25 and 0.8. The loss is $$-(\ln 0.5 + \ln 0.25 + \ln 0.8)/3 = (0.693 + 1.386 + 0.223)/3 = 0.768$$. The prompt tokens add nothing, however unlikely they are.
 
 > [!DEFINITION] Perplexity
-> $$e^{\mathcal{L}}$$, the exponential of the mean loss per token. It reads as "how many tokens the model is choosing between, on average". A perplexity of 2 means the model was as unsure as a fair coin at each token. Our three-token example has a perplexity of $$e^{0.767} = 2.15$$.
+> $$e^{\mathcal{L}}$$, the exponential of the mean loss per token. It reads as "how many tokens the model is choosing between, on average". The reason: with $$n$$ equal choices, each has the chance $$1/n$$, the loss is $$\ln n$$, and $$e^{\ln n} = n$$. A perplexity of 2 means the model was, on average, as unsure as with a fair coin. Our three-token example has a perplexity of $$e^{0.7675} = 2.15$$.
 
-How does a program know which tokens are the response? Libraries mark every prompt token with the label $$-100$$, a number that no real token has, and skip those positions in the sum. The student must also predict token $$t+1$$ from position $$t$$, so the labels are shifted by one. These two details are where SFT code usually goes wrong, so we write them ourselves.
+How does a program know which tokens are the response? The usual way is to give every prompt token the label $$-100$$, a number that no real token has. The loss function skips those positions. The student must also predict token $$t+1$$ from position $$t$$, so the labels are shifted by one. These two details are where SFT code usually goes wrong, so we write them ourselves.
 
 #### Method 1: the loss from scratch
 
@@ -291,9 +403,29 @@ All four numbers are 0.927 nats per token. Our function and the libraries differ
 
 {{FIG:sk6_zoom|In short: one training example has 957 tokens, and the 85 prompt tokens give no loss. Each of the 872 response tokens gives one loss, such as 12.07 for "Okay". Their mean is 0.927.}}
 
-The per-token losses are worth a look. The base model gives the first word, "Okay", a loss of 12.07 nats: it almost never starts an answer like that. A few tokens later, " her" and " ducks" cost under 0.15 nats, because the question already said them. Distillation must teach the student the first kind of token, the voice and habits of R1. The second kind it already knows.
+The per-token losses are worth a look. The base model gives the first word, "Okay", a loss of 12.07 nats: it almost never goes on like that after this prompt. The prompt is in R1's format, which the base model has never seen, and that adds to its surprise. A few tokens later, " her" and " ducks" cost under 0.15 nats, because the question already said them. Distillation must teach the student the first kind of token, the voice and habits of R1. The second kind it already knows.
 
 [![Terminal output of r1_part6.py: the trace, the mask, the four losses and the base against distilled comparison](/img/papers/deepseek-r1/part6_loss-run.png)](/img/papers/deepseek-r1/part6_loss-run.png)
+
+> [!TAKEAWAYS] Key takeaways
+> - Distillation trains a small student on the outputs of a large teacher. R1 is the teacher, and six open models are the students.
+> - Hinton et al. (2015) let the student match the teacher's probabilities, softened by a temperature. The slope of that loss shrinks like $$1/T^2$$, so they multiply it by $$T^2$$.
+> - R1's form is sequence-level distillation (Kim and Rush, 2016): the student learns R1's text, not its probabilities. For plain samples from the teacher, the two losses are the same on average.
+> - The word-level loss is the teacher's entropy plus the KL divergence. Training can remove only the KL part.
+> - Keeping only right answers changes the target: the student copies the teacher's right answers, not the whole teacher.
+> - R1's recipe is plain SFT on purpose: the 800k samples of R1's stage 3, and no RL stage. The later version adds 2 to 3 epochs, batch 64 and a cosine decay from 1e-4 for the 1.5B.
+> - Only the response tokens count; prompt tokens get the label -100. Our from-scratch loss matched transformers, PyTorch and TRL to $$1.25 \times 10^{-6}$$.
+
+**Next:** [The distilled models, tested](r1-distilled-models-tested.md): Table 5 row by row, why the copy works, and distillation against RL.
+
+<!--PAGE
+slug: r1-distilled-models-tested
+title: "The Distilled Models, Tested: Copying Against RL"
+description: "Table 5 row by row, how much of it is noise, R1's text through two models, and why copying R1 beat RL on the same 32B model."
+covers: "§3, §3.2, Table 5, §4.1, Table 6"
+-->
+
+[The page before](part-6-distillation.md) showed how six small models learn from the 800k samples of R1's pipeline, and wrote the loss by hand. This page asks how good the students are. It ends with the test that matters most: the same 32B model, taught once by copying and once by RL.
 
 ## How the distilled models are tested {§3}
 
@@ -315,7 +447,7 @@ The per-token losses are worth a look. The base model gives the first word, "Oka
 >
 > **What it means:**
 >
-> The four comparison models have two kinds. GPT-4o and Sonnet 3.5 are strong general chat models. They answer without a long phase of reasoning first. o1-mini and QwQ-32B-Preview are reasoning models: they think at length before they answer. QwQ-32B-Preview is an open reasoning model from the team that makes Qwen, released in November 2024.
+> The four comparison models are of two kinds. GPT-4o and Sonnet 3.5 are strong general chat models. They answer without a long phase of reasoning first. o1-mini and QwQ-32B-Preview are reasoning models: they think at length before they answer. QwQ-32B-Preview is an open reasoning model from the team that makes Qwen, [released on 28 November 2024](https://qwenlm.github.io/blog/qwq-32b-preview/).
 >
 > So Table 5 asks two questions. Can a small distilled model beat big models that do not reason? And can it match models that were built to reason?
 
@@ -326,7 +458,7 @@ The per-token losses are worth a look. The base model gives the first word, "Oka
 >
 > **What it means:**
 >
-> [Part 4](part-4-r1-zero-and-the-aha-moment.md) met these two scores in Table 2, and [Part 7](part-7-results-failures-and-limits.md) reads the whole setup. In one line: pass@1 is "how often is one answer right", and cons@64 is "is the most common answer of 64 right".
+> [Part 4](part-4-r1-zero-and-the-aha-moment.md) met these two scores in Table 2, and [Part 7](part-7-results-failures-and-limits.md) reads the whole setup. In one line: pass@1 is "how often is one answer right", and cons@64 is "is the most common answer of 64 right". (With 30 problems, such a score should be a multiple of 3.33. The 52.7 of the 1.5B student in Table 5 is not, and the paper does not explain it.)
 >
 > One number matters for our own run below: 32,768 tokens. A distilled model often thinks for thousands of tokens. On a laptop we must stop much earlier, and that costs accuracy.
 
@@ -360,6 +492,20 @@ On the Codeforces rating, the 1.5B student is above both chat models: 954 agains
 Two patterns run through the rows. First, size helps, but less and less: AIME goes 28.9, 55.5, 69.7, 72.6 from 1.5B to 32B. The three steps add 26.6, 14.2 and 2.9 points. Second, the start matters. The maths models are strong on maths for their size. The Llama students are not better per parameter than the Qwen students.
 
 {{FIG:sk6_line|In short: the four Qwen students on AIME 2024. Each bigger student scores higher, but each step up in size adds less: 26.6 points, then 14.2, then 2.9.}}
+
+### How much of Table 5 is noise?
+
+AIME 2024 has only 30 problems. A score on 30 problems has an error bar, even if each problem is asked many times. [Part 7](part-7-results-failures-and-limits.md#error-bars-how-far-can-you-trust-798) derives the rule: for a score $$p$$ on $$n$$ problems, the standard error is at most
+
+$$
+\text{SE} \le \sqrt{\frac{p\,(1 - p)}{n}}
+$$
+
+$$p$$ is the score as a share and $$n$$ is the number of problems. For the 32B student, $$\sqrt{0.726 \times 0.274 / 30} = 0.081$$, or 8.1 points. This is the error for other problems of the same kind, not for a second run on the same 30.
+
+For the difference of two independent scores, the errors add like the sides of a right triangle: $$\sqrt{8.1^2 + 8.4^2} = 11.7$$ points for the 32B against the 14B.
+
+So the last step up in size, 2.9 points, is far inside the noise. We cannot say from AIME alone that the 32B student is better than the 14B. The step from 1.5B to 7B, 26.6 points, is much larger. The other columns help: the 32B student is ahead of the 14B on all six.
 
 > [!PAPER] · §5 · page 16
 > [![The distillation paragraph of the conclusion, with 800K training samples and on math benchmarks with 28.9% on AIME and 83.9% on MATH highlighted](/img/papers/deepseek-r1/p6-conclusion.png)](/img/papers/deepseek-r1/p6-conclusion.png)
@@ -400,9 +546,9 @@ Why the split? A small model has little room for facts. GPQA asks for deep knowl
 
 ## Why the copy works: R1's text through two models
 
-Section 1 says that the student copies R1's "reasoning patterns". We can measure that idea directly. Take text that R1 wrote, and ask two models how surprised they are by each token. One is the base model Qwen2.5-Math-1.5B, before distillation. The other is R1-Distill-Qwen-1.5B, after it. The loss is the same $$\mathcal{L}_{\text{SFT}}$$ as above, so a lower number means "this is the kind of text I write".
+Section 1 says that the student copies R1's "reasoning patterns". We can measure one side of that idea. Take text that R1 wrote, and ask two models how surprised they are by each token. One is the base model Qwen2.5-Math-1.5B, before distillation. The other is R1-Distill-Qwen-1.5B, after it. The loss is the same $$\mathcal{L}_{\text{SFT}}$$ as above, so a lower number means "this is the kind of text I write".
 
-We use five texts. One is the trace from above. Three are real traces of the full DeepSeek-R1, from the public s1K-1.1 dataset. We took the three shortest correct ones among its first 300 rows, cut at 1,024 tokens. The last one is a control: an answer that the base model wrote itself to the duck problem.
+We use five texts. One is the 872-token answer about the ducks from [the page before](part-6-distillation.md#method-1-the-loss-from-scratch). Three are real traces of the full DeepSeek-R1, from the public s1K-1.1 dataset. We took the three shortest correct ones among its first 300 rows, cut at 1,024 tokens. The last one is a control: an answer that the base model wrote itself to the duck problem.
 
 ```text
 our trace (R1-Distill-1.5B)      732 tokens | base: loss 0.973, perplexity   2.64 | distilled: loss 0.361, perplexity   1.43
@@ -419,7 +565,9 @@ The pattern is clear. On every R1-style text, the distilled model has the lower 
 
 The control row turns the other way. On the base model's own answer, the base model has a loss of 0.250 and the distilled model 0.809. So the distilled model is not simply "better at text". It has moved toward one style of text, R1's, and away from the plain answers the base model used to write.
 
-Two notes keep the test honest. Our trace was written by the distilled model itself, so this model must find it likely. That is why the three real R1 traces matter. Also, we used only the thinking part of our trace, 732 tokens. The end-of-thinking tag is one token for the R1 tokenizer and several for the base one. Every text gave identical token ids under both tokenizers, which the script checks.
+Three notes keep the test honest. Each model got its own chat format, so the numbers compare a model with its prompt, not the weights alone. Our trace was written by the distilled model itself, so this model must find it likely. That is why the three real R1 traces matter.
+
+Also, we used only the thinking part of our trace, 732 tokens. The end-of-thinking tag is one token for the R1 tokenizer and several for the base one. Every text gave identical token ids under both tokenizers, which the script checks.
 
 {{FIG:p6_loss_curve|The loss of every token of a real R1 trace, smoothed, under the base model and the distilled model.}}
 
@@ -446,13 +594,19 @@ tokens of the real R1 traces with the largest gap (seen at least 5 times; mean l
   word ' Let': x10, base 3.39, distilled 1.09 nats
 ```
 
-The top of the list is not maths. It is the voice of a thinker talking to itself: "Okay", "First", " Let", " me", " right". The words that mark R1's self-checks move the most of all. "Wait" costs the base model 13.71 nats, which is a probability of about one in a million, and the distilled model 4.03. " Hmm" goes from 11.75 to 1.00. These are the "reasoning patterns" of §1, visible as numbers: the student learned when to stop, doubt and look again.
+The top of the list is not maths. It is the voice of a thinker talking to itself: "Okay", "First", " Let", " me", " right". The words that mark R1's self-checks move the most of all. "Wait" costs the base model 13.71 nats, which is a probability of about one in a million, and the distilled model 4.03. " Hmm" goes from 11.75 to 1.00.
+
+These are the "reasoning patterns" of §1, visible as numbers: the student learned to write the words of stopping, doubting and looking again. This does not yet show that it corrects its errors well. "Wait" also comes only twice in these texts, and " Hmm" three times.
 
 ## Our Table 5 on a laptop
 
-The paper scores six students on five benchmarks with up to 32,768 tokens per answer. We can do a small part of that: the same base model and its released student on the same maths problems. We drew 16 problems of levels 1 to 3 from MATH-500, with a fixed seed. Each model wrote 4 answers per problem, with temperature 0.6 and top-p 0.95 as in §3. Each answer may use at most 2,048 new tokens, 16 times less than the paper allows.
+The paper scores six students on five benchmarks with up to 32,768 tokens per answer. We can do a small part of that: the same base model and its released student on the same maths problems. We drew 16 problems of levels 1 to 3 from MATH-500, with a fixed seed.
 
-We grade with one policy, the same as in [Part 4](part-4-r1-zero-and-the-aha-moment.md). An answer that hits the 2,048-token limit has no final answer, so it counts as wrong. For the distilled model, we grade only the text after `</think>`: the summary it writes once it has finished thinking. An answer that never closes `</think>` counts as wrong. The base model writes no thinking block, so we grade its whole finished text. math-verify then compares the last boxed answer with the reference.
+Each model wrote 4 answers per problem, with temperature 0.6 and top-p 0.95 as in §3. The library also keeps only the 50 most likely tokens by default. Each answer may use at most 2,048 new tokens, 16 times less than the paper allows.
+
+We grade with one policy, the same as in [Part 4](part-4-r1-zero-and-the-aha-moment.md). An answer that hits the 2,048-token limit has no final answer, so it counts as wrong. For the distilled model, we grade only the text after `</think>`: the summary it writes once it has finished thinking. An answer that never closes `</think>` counts as wrong.
+
+The base model writes no thinking block, so we grade its whole finished text. The math-verify library then looks for the final answer in that text, in a box first, and compares it with the reference.
 
 The generation script saved every answer, and `r1_part6_regrade.py` grades the saved answers with this policy. No model runs again:
 
@@ -476,17 +630,23 @@ distilled answers that finished: 31, of which correct: 31/31
 
 The distilled model is right on 31 of 64 answers, a pass@1 of 0.484. The base model is right on 21 of 64, or 0.328. The distilled model solves 11 of the 16 problems at least once; the base model solves 10. That is the direction of Table 5, on a much smaller test.
 
+An automatic grader makes mistakes. We read the base model's finished answers to one multiple-choice problem. Two of them box the right equation, where the reference is its letter, (B), so they got no credit. With these two, the base model has 23 of 64, or 0.359, and the gain shrinks from 0.156 to 0.125.
+
 Look at the "old grading" lines. Our first grading read the whole text of every answer, cut off or not, and gave 38 and 24. That was too kind. A cut-off answer can hold a boxed number from the middle of its thinking, a step the model had not yet checked. The old grader counted it. The policy above does not.
 
 The lengths tell the other half. The distilled model's correct answers average 1,316 tokens; the base model's correct answers average 538. The student has learned to think for a long time, as R1 does. With a cap of 2,048 tokens, 33 of its 64 answers were cut off before they ended.
 
-Every one of the 31 answers that did finish was right. So the cap, not the model, decides most of this score. With the paper's 32,768 tokens, this model would likely score higher than 0.484.
+Every one of the 31 answers that did finish was right. So all its lost points are answers that did not end in time. With the paper's 32,768 tokens some of them would likely end right, but our run cannot say how many.
 
-The base model also hit the limit, 30 times, but for a different reason. We read its long answers. It often gives an answer and then keeps going. It writes a new problem of its own and solves that, or it repeats one phrase until the cap. A base model was never taught where an answer ends. Under our policy these answers are wrong, because they never end.
+The base model also hit the limit, 30 times, but for a different reason. We read its long answers. It often gives an answer and then keeps going. It writes a new problem of its own and solves that, or it repeats one phrase until the cap. A base model was not trained on chats, so it often does not stop after an answer. Under our policy these answers are wrong, because they never end.
 
 The "kinder" line grades each finished base answer at its first box instead of its last; it changes nothing (21 either way).
 
-Sixteen problems with four samples each is a small test, so read these numbers as a direction, not as a benchmark score.
+**The error bar of our own test.** Sixteen problems with four samples each are 64 answers, but not 64 independent ones. Four answers to one hard problem are often all wrong together. So we first take the score of each problem, then the spread of these 16 scores. That gives a standard error of 0.108 for the distilled model and 0.081 for the base model.
+
+Both models saw the same problems, so the best test compares them problem by problem. The mean gain is 0.156, with a standard error of 0.142. The usual 95% range is 1.96 standard errors on each side, from -0.12 to 0.44, and it contains 0. With only 16 problems the careful range is a little wider still. So our run agrees with Table 5, but it does not prove the gain.
+
+"All 31 finished answers were right" also needs care. Even a model that is right 91% of the time would do that once in 20 tries, because $$0.908^{31} = 0.05$$. That sum even treats the 31 answers as independent, and they come from only 11 problems. The finished answers are also the easier ones.
 
 ## Distillation or RL? {§4.1}
 
@@ -499,7 +659,7 @@ Sixteen problems with four samples each is a small test, so read these numbers a
 >
 > This is the control experiment that makes the distillation result mean something. Take the same base model as the 32B student, Qwen2.5-32B. Give it the R1-Zero treatment of [Part 4](part-4-r1-zero-and-the-aha-moment.md): RL with rule-based rewards, from the base model, with no copied answers. Then compare.
 >
-> "Over 10K steps" is a lot of RL. Each RL step samples a group of answers for every prompt in the batch, scores them and updates the model. The paper does not give the batch size or the group size for this run.
+> "Over 10K steps" is a lot of RL. Each RL step samples a group of answers for every prompt in the batch, scores them and updates the model. Version 1 does not give the sizes. The later version does: 16 answers for each of 32 questions, so 512 answers in each step.
 
 > [!PAPER] · Table 6 · page 15
 > [![Table 6 of the paper: QwQ-32B-Preview, DeepSeek-R1-Zero-Qwen-32B and DeepSeek-R1-Distill-Qwen-32B on AIME 2024 pass@1 and cons@64, MATH-500, GPQA Diamond and LiveCodeBench](/img/papers/deepseek-r1/p6-table6.png)](/img/papers/deepseek-r1/p6-table6.png)
@@ -511,8 +671,14 @@ Sixteen problems with four samples each is a small test, so read these numbers a
 > The RL model and QwQ-32B-Preview are almost twins: within 3 points on every column, and equal on cons@64. So RL on a 32B base works. It produces a real reasoning model, as good as the best open one of its time.
 >
 > The distilled model is in another class. It is 25.6 points higher on AIME pass@1, 23.3 higher on cons@64, 7.1 higher on GPQA and 17.0 higher on LiveCodeBench. Only MATH-500 is close, 94.3 against 91.6, because both are near the top of that test.
+>
+> Do these gaps survive the error bars? On AIME, the gap of 25.6 points is 2.1 times its standard error, 12.2, if the two scores are independent. It is hard to explain by luck alone. Both models saw the same 30 problems, so a better test would compare them problem by problem. The paper does not print those scores.
+>
+> The 3.0 points between the RL model and QwQ-32B-Preview are 0.2 times theirs, so "twins" is the right word.
 
 {{FIG:p6_table6|Table 6 as bars. On the same Qwen2.5-32B base, over 10K steps of RL give about the level of QwQ-32B-Preview; SFT on R1's 800k samples gives much more on every column.}}
+
+{{FIG:rk6_bars|In short: AIME 2024 scores of Table 6 with one standard error on each side. The RL model and QwQ-32B-Preview overlap almost completely. The distilled model stands clear of both.}}
 
 > [!PAPER] · §4.1 · page 15
 > [![The text after Table 6, with achieves performance on par with QwQ-32B-Preview, performs significantly better than and across all benchmarks highlighted](/img/papers/deepseek-r1/p6-t6-text.png)](/img/papers/deepseek-r1/p6-t6-text.png)
@@ -521,7 +687,7 @@ Sixteen problems with four samples each is a small test, so read these numbers a
 >
 > **What it means:**
 >
-> Why should copying beat learning by trial and error on the same model? Think about how RL learns. It can only make more likely the answers that the model already writes now and then. If a good line of thought is very rare for the model, RL almost never sees it, and so it almost never gets rewarded.
+> Why should copying beat learning by trial and error on the same model? Think about how RL learns. It gets its signal only from answers that the model itself writes. If a good line of thought is very rare for the model, RL almost never sees it, and so it almost never gets rewarded.
 >
 > R1's patterns came from RL on a 671B model, which could find them because it was much stronger at the start. The 32B model alone finds weaker patterns. Distillation skips the search: it hands the student the patterns that the bigger model found. Our loss experiment above showed the same gap from the other side. The base 1.5B model finds R1's text very unlikely, so it would rarely write such text on its own.
 
@@ -532,9 +698,9 @@ Sixteen problems with four samples each is a small test, so read these numbers a
 >
 > **What it means:**
 >
-> The first conclusion is practical. If a strong teacher exists, copy it: it is cheaper and it works better. SFT on 800k samples costs one pass of the data two or three times. RL costs sampling, scoring and updating, for over 10K steps, and still ends lower.
+> The first conclusion is practical. In this experiment, copying a strong teacher was cheaper for the student and worked better. SFT on 800k samples costs one pass of the data two or three times. RL costs sampling, scoring and updating, for over 10K steps, and still ends lower.
 >
-> The second conclusion is the limit of the first. The students learn only from text that R1 wrote and that passed a filter. On the two maths tests that both tables share, every student is below R1: the best AIME score is 72.6, against R1's 79.8. That is an observation about these experiments, not a law: in other work, students have sometimes beaten their teachers.
+> The second conclusion is the limit of the first. The students learn from a fixed set of text: about 600k filtered answers of an R1 checkpoint, and 200k other samples. On the two maths tests that both tables share, every student is below R1: the best AIME score is 72.6, against R1's 79.8. That is an observation about these experiments, not a law: in other work, students have sometimes beaten their teachers.
 >
 > Still, someone must build a strong teacher first. The paper says that pushing further "may still require" a bigger base model and more RL. In this paper, distillation spreads what the frontier model can do, and RL on a large model is what moved the frontier.
 
@@ -567,19 +733,18 @@ First, rejection sampling is expensive. Of 128 answers, only 35 both ended withi
 
 Second, the student starts far from the teacher's style. Before training it is right on 27 of 60 answers, and none of its 60 answers contains "Wait" or a thinking tag. Its training loss on the teacher's text then falls from 0.84 at the first step to 0.17 over steps 76 to 100. That fall is the same effect as in our comparison of the two 1.5B models: the student learns to find the teacher's text likely.
 
-Third, the probe at the top of the log is the left half of the figure of the two losses. At one position of our duck trace, after the final answer, the teacher gives "Wait" a probability of 0.900, "Let" 0.074 and "Hmm" 0.011. The model checks its work even after it has the answer.
+Third, the probe at the top of the log is the left half of the figure of [the two losses](part-6-distillation.md#the-two-losses-side-by-side). At one position of our duck trace, after the final answer, the teacher gives "Wait" a probability of 0.900, "Let" 0.074 and "Hmm" 0.011. These are its own probabilities at $$T = 1$$; at the sampling temperature of 0.6, "Wait" is even more likely. The model checks its work even after it has the answer.
 
 > [!TAKEAWAYS] Key takeaways
-> - Distillation in R1 is plain SFT: six open models are fine-tuned on the 800k samples of R1's stage 3, with no RL stage, on purpose.
-> - It is sequence-level distillation (Kim and Rush, 2016): the student learns R1's text, not R1's probabilities as in Hinton et al. (2015). On average over plain samples from the teacher, the two losses are the same.
-> - The loss is the next-token cross-entropy on the response tokens only; prompt tokens get the label -100. Our from-scratch loss matched transformers, PyTorch and TRL to $$1.25 \times 10^{-6}$$.
-> - The students are Qwen2.5-Math-1.5B and 7B, Qwen2.5-14B and 32B, Llama-3.1-8B and Llama-3.3-70B-Instruct. The later version adds 2 to 3 epochs, batch 64 and a learning rate of 1e-4 for the 1.5B.
-> - The 1.5B student beats GPT-4o and Sonnet 3.5 on maths only. AIME is 28.9 against 9.3 and 16.0; GPQA Diamond is 33.8 against 49.9 and 65.0.
+> - The 1.5B student beats GPT-4o and Sonnet 3.5 on maths and on the Codeforces rating, not on science or LiveCodeBench. AIME is 28.9 against 9.3 and 16.0; GPQA Diamond is 33.8 against 49.9 and 65.0.
 > - The 14B student beats QwQ-32B-Preview on every column; the 32B and 70B students beat o1-mini on five of six.
-> - On Qwen2.5-32B, over 10K steps of RL reach 47.0 on AIME, level with QwQ-32B-Preview; distillation reaches 72.6.
+> - AIME has 30 problems, so one score has a standard error of up to 9 points. Gaps of 3 points there mean little.
+> - On Qwen2.5-32B, over 10K steps of RL reach 47.0 on AIME, level with QwQ-32B-Preview; distillation reaches 72.6. That gap is about twice its standard error.
 > - R1-Distill-Qwen-1.5B finds real R1 text far more likely than its base model does (loss 0.259 against 0.480 on one trace); "Wait" drops from 13.71 to 4.03 nats.
-> - On 16 MATH-500 problems with a 2,048-token cap (cut-off = wrong), the distilled 1.5B scored 0.484 pass@1 and its base 0.328. All 31 distilled answers that finished were right, and its correct answers were more than twice as long.
-> - Copying a stronger teacher is cheaper and better for small models; moving the frontier still needs bigger base models and more RL.
+> - On 16 MATH-500 problems with a 2,048-token cap (cut-off = wrong), the distilled 1.5B scored 0.484 pass@1 and its base 0.328. The test is too small to prove the gain.
+> - In this experiment, copying a stronger teacher beat RL on the small model. The authors think that moving the frontier may still need bigger base models and more RL.
+
+**Next:** [How R1 is scored](part-7-results-failures-and-limits.md): the benchmarks, pass@1, and how far a score can be trusted.
 
 ## The paper and the code
 

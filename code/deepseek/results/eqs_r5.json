@@ -1,0 +1,206 @@
+[
+ {
+  "id": "r5-lone",
+  "name": "A lone right answer in a group",
+  "tex": [
+   "A_{\\text{right}} = \\frac{1 - 1/G}{\\sqrt{G-1}/G} = \\sqrt{G-1}, \\qquad A_{\\text{wrong}} = \\frac{0 - 1/G}{\\sqrt{G-1}/G} = -\\frac{1}{\\sqrt{G-1}} ."
+  ],
+  "kind": "derived",
+  "source": "Our case of the GRPO advantage, DeepSeek-R1 long version, Eq. 3",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "Early in RL one lucky answer gets the whole push up, with its odd habits.",
+  "at": "why-rl-from-a-raw-base-model-starts-badly",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r5-useful",
+  "name": "How often a group teaches",
+  "tex": [],
+  "kind": "derived",
+  "source": "Our count, derived in Part 3 of this series",
+  "url": "",
+  "matters": "A few good examples before RL give five times more useful groups.",
+  "at": "why-rl-from-a-raw-base-model-starts-badly",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-language",
+  "name": "The language consistency reward",
+  "tex": [
+   "R_{\\text{language}} = \\frac{\\text{Num}(\\text{Words}_{\\text{target}})}{\\text{Num}(\\text{Words})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 long version, Eq. 7",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "Without it the thinking drifts into a mix of languages that few can read.",
+  "at": "the-language-consistency-reward",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r5-sum",
+  "name": "The reward of stage 2",
+  "tex": [
+   "r_i = r_i^{\\text{acc}} + R_{\\text{language}}(o_i)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, §2.3.2, in words (\"directly summing them\")",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "Two right answers now differ, so GRPO can prefer the readable one.",
+  "at": "summing-the-two-rewards",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-mixed",
+  "name": "One mixed answer in a clean group",
+  "tex": [
+   "A_{\\text{mixed}} = \\frac{-d\\,(G-1)/G}{d/\\sqrt{G}} = -\\frac{G-1}{\\sqrt{G}}, \\qquad A_{\\text{clean}} = \\frac{d/G}{d/\\sqrt{G}} = \\frac{1}{\\sqrt{G}} ."
+  ],
+  "kind": "derived",
+  "source": "Our case of the GRPO advantage, with a standard deviation over G - 1",
+  "url": "",
+  "matters": "The size of the slip cancels, so even a small language reward pushes hard.",
+  "at": "one-mixed-answer-in-a-clean-group",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r5-clip",
+  "name": "What a clip ratio of 10 allows",
+  "tex": [
+   "1 - \\varepsilon \\le \\rho \\le 1 + \\varepsilon: \\qquad \\varepsilon = 0.2 \\Rightarrow [0.8,\\ 1.2], \\qquad \\varepsilon = 10 \\Rightarrow [-9,\\ 11] ."
+  ],
+  "kind": "paper",
+  "source": "The clip of DeepSeek-R1 long version, Eq. 1, with the settings of §3.2.1",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "With 10 the lower limit never acts and the upper one almost never.",
+  "at": "summing-the-two-rewards",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-kept",
+  "name": "What rejection sampling keeps",
+  "tex": [
+   "P(o \\mid q, \\text{kept}) = \\frac{\\pi(o \\mid q)\\, c(o)}{p}, \\qquad p = \\sum_{o'} \\pi(o' \\mid q)\\, c(o') ."
+  ],
+  "kind": "standard",
+  "source": "The rejection method of von Neumann (1951), with a yes-or-no check",
+  "url": "https://mcnp.lanl.gov/pdf_files/InBook_Computing_1961_Neumann_JohnVonNeumannCollectedWorks_VariousTechniquesUsedinConnectionwithRandomDigits.pdf",
+  "matters": "The data keeps the model's own mix of right answers and adds nothing new.",
+  "at": "what-the-kept-answers-look-like-in-one-equation",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r5-tries",
+  "name": "The cost of one kept answer",
+  "tex": [
+   "\\mathbb{E}[\\text{tries for one kept answer}] = \\frac{1}{p}, \\qquad P(\\text{at least one kept of } n) = 1 - (1 - p)^n ."
+  ],
+  "kind": "standard",
+  "source": "The geometric distribution",
+  "url": "https://en.wikipedia.org/wiki/Geometric_distribution",
+  "matters": "Hard questions drop out of the data, so the filter makes it easier.",
+  "at": "what-the-kept-answers-look-like-in-one-equation",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-judge",
+  "name": "Wrong answers that an imperfect judge lets in",
+  "tex": [
+   "P(\\text{wrong} \\mid \\text{kept}) = \\frac{(1-p)\\,f}{p\\,t + (1-p)\\,f} ."
+  ],
+  "kind": "standard",
+  "source": "Bayes' rule",
+  "url": "https://en.wikipedia.org/wiki/Bayes%27_theorem",
+  "matters": "A good judge still fills the data of hard questions with errors.",
+  "at": "what-rejection-sampling-means",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-count",
+  "name": "The 800k, counted",
+  "tex": [
+   "395{,}285 + 211{,}129 + 10{,}124 + 10{,}395 + 177{,}812 = 804{,}745 ."
+  ],
+  "kind": "count",
+  "source": "DeepSeek-R1 long version, Table 5",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "It shows that \"about 800k\" is 804,745 and that the parts fit.",
+  "at": "the-data-mix-600k--200k--800k",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-tokens",
+  "name": "The share of the tokens",
+  "tex": [
+   "\\text{share}_d = \\frac{n_d\\, \\bar{L}_d}{N\\, \\bar{L}} , \\qquad \\text{share}_{\\text{general}} = \\frac{177{,}812 \\times 1{,}419.8}{804{,}745 \\times 5{,}355.3} = 0.059 ."
+  ],
+  "kind": "count",
+  "source": "Our count from DeepSeek-R1 long version, Table 5",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "A fifth of the samples is only a twentieth of what the model reads.",
+  "at": "the-data-mix-600k--200k--800k",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-pair",
+  "name": "From a score gap to a chance",
+  "tex": [],
+  "kind": "standard",
+  "source": "The Bradley-Terry model; the loss is Eq. 1 of Llama 2",
+  "url": "https://arxiv.org/abs/2307.09288",
+  "matters": "A single score learns from pairs of answers, with no absolute scale.",
+  "at": "what-a-preference-reward-model-is",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-order",
+  "name": "Four judgements in a random order",
+  "tex": [
+   "\\hat{\\Delta} = \\Delta + \\frac{b}{4}\\sum_{j=1}^{4} s_j, \\qquad \\mathbb{E}[\\hat{\\Delta}] = \\Delta, \\qquad \\operatorname{sd}[\\hat{\\Delta}] = \\frac{b}{\\sqrt{4}} = \\frac{b}{2} ."
+  ],
+  "kind": "derived",
+  "source": "Our model of the shuffling in DeepSeek-R1 long version, §3.1",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "A random order removes the bias on average and halves the error of one pair.",
+  "at": "what-a-preference-reward-model-is",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r5-last",
+  "name": "The reward of the last RL stage",
+  "tex": [
+   "\\begin{aligned}\n\\text{Reward} &= \\text{Reward}_{\\text{reasoning}} + \\text{Reward}_{\\text{general}} + \\text{Reward}_{\\text{language}} \\\\\n\\text{Reward}_{\\text{reasoning}} &= \\text{Reward}_{\\text{rule}} \\\\\n\\text{Reward}_{\\text{general}} &= \\text{Reward}_{\\text{reward\\_model}} + \\text{Reward}_{\\text{format}}\n\\end{aligned}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 long version, Eqs. 8, 9 and 10",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "One sum lets a program grade maths and a model grade letters in the same run.",
+  "at": "what-a-preference-reward-model-is",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r5-hack",
+  "name": "The reward rises while the coding score falls",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek-R1 long version, Figure 6 and §3.2.2, read from the PDF",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "It is why the reward models act for only 400 steps.",
+  "at": "what-a-preference-reward-model-is",
+  "main": false,
+  "ok": true
+ }
+]

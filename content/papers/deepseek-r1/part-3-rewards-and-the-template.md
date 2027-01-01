@@ -1,13 +1,13 @@
 ---
-title: "Rewards and the Template"
-description: "How R1-Zero scores its own answers with two simple rules, why the authors refused a learned reward model, and the one-paragraph prompt that starts training. We write each reward two ways, game a weak reward on purpose, and test two base models in the real template."
-part: 3
-covers: "§2.2.2, §2.2.3, Table 1"
+title: "Rewards That a Program Can Check"
+description: "How R1-Zero scores its own answers with two rules: is the final answer right, and is the format right? We write each rule two ways and test it."
+part: 3.1
+covers: "§2.2.2"
 date: 2026-11-21
 tags: [deepseek, reasoning, reinforcement-learning, reward-hacking, rewards]
 ---
 
-Reinforcement learning only sees one number per answer, so whoever writes that number decides what the model becomes. R1-Zero's number comes from two short rules and one paragraph of prompt, and this part takes both apart line by line.
+This kind of reinforcement learning sees only one number per answer, so whoever writes that number decides what the model becomes. R1-Zero's number comes from two short rules, and this page takes them apart line by line. [The next page](r1-reward-hacking-and-the-template.md#why-not-a-neural-reward-model) explains why the authors refused a learned reward, and reads the prompt that starts training.
 
 <figure class="fig"><svg viewBox="0 0 734 180" role="img" aria-label="The training loop of DeepSeek-R1-Zero: a question goes into the Table 1 template, the base model samples a group of outputs, rule-based rewards score them, and GRPO updates the model. The template and the rewards are highlighted."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><rect class="box-1" x="20.0" y="46.0" width="118.0" height="54.0" rx="8"/><text class="t-note" x="79.0" y="68.0" text-anchor="middle">question</text><text class="t-tick" x="79.0" y="86.0" text-anchor="middle">from the data</text><rect class="box-on" x="164.0" y="46.0" width="118.0" height="54.0" rx="8"/><text class="t-note" x="223.0" y="68.0" text-anchor="middle">Table 1 template</text><text class="t-tick" x="223.0" y="86.0" text-anchor="middle">adds the tags</text><line class="edge" x1="140.0" y1="73.0" x2="161.0" y2="73.0" marker-end="url(#ah)"/><rect class="box-1" x="308.0" y="46.0" width="118.0" height="54.0" rx="8"/><text class="t-note" x="367.0" y="68.0" text-anchor="middle">base model</text><text class="t-tick" x="367.0" y="86.0" text-anchor="middle">samples G outputs</text><line class="edge" x1="284.0" y1="73.0" x2="305.0" y2="73.0" marker-end="url(#ah)"/><rect class="box-on" x="452.0" y="46.0" width="118.0" height="54.0" rx="8"/><text class="t-note" x="511.0" y="68.0" text-anchor="middle">rule rewards</text><text class="t-tick" x="511.0" y="86.0" text-anchor="middle">format + accuracy</text><line class="edge" x1="428.0" y1="73.0" x2="449.0" y2="73.0" marker-end="url(#ah)"/><rect class="box-1" x="596.0" y="46.0" width="118.0" height="54.0" rx="8"/><text class="t-note" x="655.0" y="68.0" text-anchor="middle">GRPO update</text><text class="t-tick" x="655.0" y="86.0" text-anchor="middle">Part 2</text><line class="edge" x1="572.0" y1="73.0" x2="593.0" y2="73.0" marker-end="url(#ah)"/><path class="edge" d="M655.0,100 V134 H367.0 V104" fill="none" marker-end="url(#ah)"/><text class="t-tick" x="511.0" y="128.0" text-anchor="middle">new weights, next step</text><text class="t-title" x="20.0" y="24.0" text-anchor="start">You are here: the two highlighted boxes are this part</text></svg><figcaption>The training loop of R1-Zero. Part 2 explained the GRPO update. This part covers the two highlighted boxes: the template that wraps each question, and the rules that turn each sampled output into a reward.</figcaption></figure>
 
@@ -22,7 +22,7 @@ Reinforcement learning only sees one number per answer, so whoever writes that n
 >
 > Think of a dog trainer with a bag of treats. The dog does not understand words like "sit nicely". It only learns which actions earn a treat. If the trainer gives a treat for barking by mistake, the dog learns to bark. The treat is the whole lesson.
 >
-> RL works the same way. The model writes an answer, a reward scores it, and GRPO (see [Part 2](part-2-grpo.md)) pushes the model toward the answers that scored above their group. Nothing else reaches the weights. So every choice inside the reward is a choice about what the model will learn.
+> RL works the same way. The model writes an answer, a reward scores it, and GRPO (see [Part 2](part-2-grpo.md)) pushes the model toward the answers that scored above their group. Besides a weak pull toward the reference model, nothing else reaches the weights. So every choice inside the reward is a choice about what the model will learn.
 >
 > The key words are "rule-based". The reward is a short program that a person can read, not a neural network. The rest of this section explains what the two rules check, and why the authors chose rules over a network.
 
@@ -31,7 +31,7 @@ Reinforcement learning only sees one number per answer, so whoever writes that n
 
 ### Background: the reward model of RLHF
 
-To see why "rule-based" is a choice, look at what came before. The assistants of 2022 to 2024 were trained with **reinforcement learning from human feedback** (RLHF). There is no answer key for "write a kind email", so people compare two answers and pick the better one. A second network, the **reward model**, learns from many such comparisons. Then RL trains the language model to get high scores from the reward model.
+To see why "rule-based" is a choice, look at what came before. Many well-known assistants from 2022 on, such as InstructGPT, were trained with **reinforcement learning from human feedback** (RLHF). There is no answer key for "write a kind email", so people compare two answers and pick the better one. A second network, the **reward model**, learns from many such comparisons. Then RL trains the language model to get high scores from the reward model.
 
 The reward model learns with one equation, which [The Road to R1](background-the-road-to-r1.md) reads from its source. Give it a prompt $$x$$, the answer people chose $$y_w$$ and the answer they rejected $$y_l$$. The network $$r_\phi$$ gives each answer a score, and the loss pushes the chosen score above the rejected one:
 
@@ -39,9 +39,21 @@ $$
 \mathcal{L}(\phi) = -\log \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big)
 $$
 
+This is the loss for one comparison. InstructGPT prints it with an average over all the pairs of a ranking in front ([Ouyang et al., 2022](https://arxiv.org/abs/2203.02155), Equation 1).
+
 Read it from the inside. $$r_\phi(x, y)$$ is the score that the network with weights $$\phi$$ gives answer $$y$$. The difference is the margin between the chosen and the rejected answer. The sigmoid $$\sigma(z) = 1/(1+e^{-z})$$ turns the margin into a probability that a person prefers $$y_w$$. The minus log makes the loss small when that probability is near 1.
 
-A tiny example. The network scores the chosen answer 1.2 and the rejected one 0.4. The margin is 0.8, and $$\sigma(0.8) = 0.690$$. The loss is $$-\log 0.690 = 0.371$$. If the scores were the other way round, the loss would be 1.171, and training would move the weights to fix the order. Our script checks this by hand and with PyTorch's `logsigmoid`:
+Why a sigmoid? It follows from an old rule for ranking players, the Bradley-Terry model of 1952. Give each answer a positive strength $$s$$, and let the chance to win be its share of the two strengths. A score may be negative and a strength may not, so write $$s = e^{r}$$. Then divide the top and the bottom by $$e^{r_w}$$, with $$r_w$$ and $$r_l$$ short for the two scores:
+
+$$
+P(y_w \text{ wins}) = \frac{e^{r_w}}{e^{r_w} + e^{r_l}} = \frac{1}{1 + e^{-(r_w - r_l)}} = \sigma(r_w - r_l)
+$$
+
+The loss is minus the log of the chance of what the person really chose, the same idea as the next-token loss. Only the difference of the scores counts. So a reward model says which answer is better, never how good an answer is by itself.
+
+A tiny example. The network scores the chosen answer 1.2 and the rejected one 0.4. The margin is 0.8, and $$\sigma(0.8) = 0.690$$. The loss is $$-\log 0.690 = 0.371$$. If the scores were the other way round, the loss would be 1.171, and training would move the weights to fix the order.
+
+The slope of the loss for the margin is $$-(1 - \sigma)$$. That is $$-0.310$$ in the first case and $$-0.690$$ in the second, so a wrong order gets the stronger push. Our script checks this by hand and with PyTorch's `logsigmoid`:
 
 ```text
 == 0. reward model loss for one human comparison (Bradley-Terry)
@@ -84,9 +96,9 @@ DeepSeek's own earlier work used this kind of network for maths too. GRPO comes 
 >
 > The box solves a practical problem. A reasoning model may write 2,000 tokens with dozens of numbers in them. A program cannot guess which number is the answer. So the model must put its final answer in a fixed place, `\boxed{...}` in LaTeX, and the checker reads only that place.
 >
-> "Deterministic results" is the condition. The rule works only when each question has one right answer that a program can compare: a number, a fraction, an expression. For code, the answer key is a set of tests. The program runs, and either it passes them or it does not.
+> "Deterministic results" is the condition. A program must be able to decide whether an answer is right. For maths that is easiest with one right answer to compare: a number, a fraction, an expression. For code, many programs are right, and the answer key is a set of tests. The program runs, and either it passes them or it does not.
 
-As an equation, the accuracy reward of an output $$o$$ for a question with the right answer $$a^\star$$ is
+The paper gives this rule in words only. We write it as an equation. The accuracy reward of an output $$o$$ for a question with the right answer $$a^\star$$ is
 
 $$
 r_{\text{acc}}(o) = \begin{cases} 1 & \text{if } \operatorname{norm}\big(\operatorname{box}(o)\big) = \operatorname{norm}(a^\star) \\ 0 & \text{otherwise.} \end{cases}
@@ -94,11 +106,17 @@ $$
 
 Read it from the inside. The function $$\operatorname{box}(o)$$ takes the text inside the last `\boxed{...}` of the output. The function $$\operatorname{norm}$$ rewrites an answer into one standard spelling, so that $$0.5$$ and $$\tfrac{1}{2}$$ look the same. The reward is 1 when the two spellings match and 0 otherwise. There is no partial credit and no score for nice working.
 
+For example, take the right answer $$\tfrac{1}{2}$$. The output `so it is \boxed{0.5}` has the box $$0.5$$, both sides become the same fraction, and the reward is 1. The output `so it is 0.5` has no box, so its reward is 0.
+
+This simple version reads the last box anywhere in the output, so a box inside the thinking can count too. Our strict rule on [the next page](r1-reward-hacking-and-the-template.md#hacking-a-weak-reward-on-purpose) closes that hole.
+
 The equation hides two hard parts, and both are about strings. First, find the box. Second, decide when two different strings are the same number.
 
 ### Method 1: our own maths checker
 
 Finding the box looks like a one-line regular expression. It is not. LaTeX answers contain their own braces, as in `\boxed{\frac{\sqrt{3}}{2}}`. A pattern that stops at the first `}` cuts the answer in half. Our function counts braces instead, like a person checking brackets in a long formula:
+
+<figure class="fig sketch"><svg viewBox="0 0 600 380" role="img" aria-label="The text box, open brace, frac, open brace, 3, close brace, open brace, 4, close brace, close brace. Under each piece the count of open braces: 1, 1, 2, 2, 1, 2, 2, 1, 0. A naive pattern stops at the first closing brace. The counter stops where the count is 0."><text class="sk-t sk-b" x="16" y="34" font-size="22" text-anchor="start">inside \boxed</text><path class="sk-f1" d="M84 116L116 116Q122 116 122 122L122 164Q122 170 116 170L84 170Q78 170 78 164L78 122Q78 116 84 116Z"/><path class="sk-l1" d="M81.8 114.6 C92.3 116.4, 96.9 116.1, 114.3 114.6 M83.4 115.8 C94.2 116.1, 107 116.1, 115.9 115.2 M116 116 C119.1 114.6, 121.7 117.7, 122.5 123.7 M116.7 116.6 C122.4 115.5, 122.5 117.7, 122.7 124.2 M122 123.9 C122.6 136.8, 123.2 148.1, 121.6 166 M121.3 122.1 C121 133.7, 122.2 143.8, 122.4 164.9 M122 164 C120.6 167.7, 119.1 169.9, 114.7 172.2 M123.3 164.6 C120.9 166.7, 117.5 171, 113.7 167.7 M116.2 169.5 C105.3 170.9, 91.1 169.2, 86.2 171.3 M115 171 C108.7 169.8, 100.1 170.2, 85 169.8 M84 170 C81.6 171.8, 80 167.5, 76.3 162.6 M85.5 168.3 C80.5 172.1, 77 169.1, 80.3 165.2 M77.6 165.7 C80.1 148.3, 79.7 138, 78.4 123.3 M77.5 162.9 C77.3 147.7, 77.8 133.2, 78.3 122.6 M78 122 C78.7 119.7, 80.5 114.4, 85.3 114 M78.8 123.6 C79.5 117.3, 80.8 116.8, 85.6 117.7 M84 116 C84 116, 84 116, 84 116 M84 116 C84 116, 84 116, 84 116"/><text class="sk-t sk-b" x="100" y="150.8" font-size="23" text-anchor="middle">{</text><path class="sk-f0" d="M136 116L212 116Q218 116 218 122L218 164Q218 170 212 170L136 170Q130 170 130 164L130 122Q130 116 136 116Z"/><path class="sk-l0" d="M136.9 117.9 C150.6 114.6, 168.1 115.6, 211.6 117.3 M135.8 115 C164.7 115, 192 116.6, 212.4 114.9 M212 116 C217.8 114.1, 218 116.7, 218.9 120.5 M211.8 116.4 C214.8 117.2, 216.8 118.7, 219.1 123.4 M218.3 120.1 C216.6 132.6, 217.9 142.6, 216 166 M218.3 122.3 C218.1 131.7, 217.4 139.6, 217 163.9 M218 164 C218.7 166, 214.6 172.1, 210.8 169.7 M219.1 162.5 C219.3 168.3, 215.7 170.1, 211.9 172 M210.6 170.4 C182.7 169.5, 152.1 171.4, 138.2 171.7 M212.6 171 C191.6 170.6, 169 170.1, 136 169.9 M136 170 C134.1 169.9, 132 165.9, 131.5 162.1 M134.3 168.4 C132.9 171.3, 129.9 168.9, 128.6 162.8 M128.6 162.5 C130 152.5, 130.7 138.7, 130.8 123.8 M130.2 163.5 C129.9 151.8, 129.2 140.6, 129.9 121.2 M130 122 C131.1 115.8, 133.6 115.1, 134.6 115.9 M131.2 122.9 C131.4 116.1, 131.1 114.4, 136 115.5 M136 116 C136 116, 136 116, 136 116 M136 116 C136 116, 136 116, 136 116"/><text class="sk-t sk-b" x="174" y="150.8" font-size="23" text-anchor="middle">\frac</text><path class="sk-f1" d="M232 116L264 116Q270 116 270 122L270 164Q270 170 264 170L232 170Q226 170 226 164L226 122Q226 116 232 116Z"/><path class="sk-l1" d="M231.7 116.7 C239.6 114.4, 243.7 116.5, 264.9 115.5 M232.2 116.4 C244.5 115.3, 258 116.3, 264.9 116.9 M264 116 C268.1 118, 270.3 120.1, 271.3 121.7 M263 116.1 C268.2 113.9, 272.1 119.7, 271.6 122.7 M270.6 120.7 C271 136.7, 268.6 153.8, 270.8 166 M269 122.5 C270.2 138, 269.7 154.3, 269.9 162.9 M270 164 C268.3 168.8, 266.2 169.8, 262.9 171.6 M271 164.8 C268.6 169.9, 269.9 169.2, 266.1 171.3 M265.5 171.3 C256.6 169.3, 250.3 170.3, 234.2 167.8 M264 171 C254.9 169.3, 244.8 170.1, 231.1 170.1 M232 170 C226.3 168, 228 168.6, 226.4 166 M231.4 168.4 C229.4 170.5, 226.8 168.7, 226.1 165.5 M227.9 163.7 C223.8 152.3, 225.8 143.8, 227.2 119.9 M226.9 164.2 C226.5 147.6, 226.8 131.3, 225.5 122.1 M226 122 C227.5 116.4, 226.2 115.8, 232.4 117.8 M227.7 122.2 C227.2 120, 230.5 117.1, 230.4 118.2 M232 116 C232 116, 232 116, 232 116 M232 116 C232 116, 232 116, 232 116"/><text class="sk-t sk-b" x="248" y="150.8" font-size="23" text-anchor="middle">{</text><path class="sk-f0" d="M284 116L316 116Q322 116 322 122L322 164Q322 170 316 170L284 170Q278 170 278 164L278 122Q278 116 284 116Z"/><path class="sk-l0" d="M282.4 115.6 C289.1 118.2, 297.2 117.2, 313.9 118.1 M284.6 115.6 C290.2 115.3, 297.5 115.7, 315.1 116.6 M316 116 C318.4 117.5, 322.6 119.1, 323.7 122.8 M314.1 115.9 C321.7 115.6, 322.4 115.7, 324 121.9 M322.9 121.2 C319.9 132.5, 322.6 148.3, 321.1 166 M322 122.6 C321.2 135.9, 323 150.1, 322.7 164.2 M322 164 C322.3 167.2, 322.1 172, 315 169 M322.9 162.7 C322.9 166.5, 319 168.2, 315.2 170.7 M315.9 172.1 C307.1 168.1, 301.5 168.2, 286.2 168.3 M315.3 171 C306 170.1, 294.1 170.1, 284.3 170.2 M284 170 C278.8 170.4, 279.9 167, 277.2 165.5 M284.6 168.5 C281.8 169.7, 279.8 168.5, 279.5 163.2 M278.9 164.8 C279.2 156.5, 278 144.4, 279.6 120.4 M277.4 164.8 C279.1 151.7, 278.3 138.7, 277 123 M278 122 C280 117, 279.2 116.5, 286.2 115.3 M280.1 121.5 C279.1 118.8, 280.8 114.7, 285.9 115.9 M284 116 C284 116, 284 116, 284 116 M284 116 C284 116, 284 116, 284 116"/><text class="sk-t sk-b" x="300" y="150.8" font-size="23" text-anchor="middle">3</text><path class="sk-fbad" d="M336 116L368 116Q374 116 374 122L374 164Q374 170 368 170L336 170Q330 170 330 164L330 122Q330 116 336 116Z"/><path class="sk-lbad" d="M337.6 114.5 C342.9 116.8, 350.8 117, 367.2 116.3 M337 117 C344.4 116.7, 352.1 116.4, 367.6 116.3 M368 116 C373.1 117, 374.8 118.1, 376 124 M369.7 115.7 C370 117.3, 372.6 116.7, 376.5 121.1 M375.2 121.8 C374.2 132.6, 373.3 142.7, 375.9 165.9 M375 122.8 C374.4 133.8, 374.2 145.8, 373.3 163.2 M374 164 C371.9 170, 373.7 169.8, 367.2 170.9 M374.7 165 C372.3 168.1, 373.1 172.4, 369.4 170 M366.4 168.6 C357.5 172.1, 352.7 171.3, 338.2 168.8 M368.9 171 C354.9 170.9, 343.4 170, 335.3 170.3 M336 170 C331.4 168.5, 331.9 169.7, 328 164.9 M337.7 168.6 C334.2 168.9, 327.7 168.3, 327.8 165.8 M329.9 166 C329 147.9, 329 132.7, 332 120.9 M330.2 163.2 C329.5 155.9, 329.7 146.2, 330.8 121.7 M330 122 C328 117.5, 332.2 117.2, 335.5 117.2 M328.1 120.8 C330.9 117.6, 331.1 117.3, 336.3 113.7 M336 116 C336 116, 336 116, 336 116 M336 116 C336 116, 336 116, 336 116"/><text class="sk-t sk-b" x="352" y="150.8" font-size="23" text-anchor="middle">}</text><path class="sk-f1" d="M388 116L420 116Q426 116 426 122L426 164Q426 170 420 170L388 170Q382 170 382 164L382 122Q382 116 388 116Z"/><path class="sk-l1" d="M388.3 117.7 C392.4 116.2, 400 117.6, 420.5 114.6 M387.1 116.2 C396.5 116.8, 404.4 115.8, 420 116 M420 116 C423.4 116.5, 427.1 117.1, 424 120.8 M420.8 115.4 C423.5 114, 428 117.8, 423.9 120.3 M427.5 122.4 C424.2 136.7, 424 153.9, 426.3 165.9 M425.8 123 C426.5 131.8, 426.5 141.6, 426.2 164.4 M426 164 C425.9 168.4, 425.2 172, 419.3 168.4 M426.6 162.9 C426.6 169.7, 422.3 171.4, 418.5 169.3 M421.2 169.5 C412.4 170.9, 403.9 169.2, 390.2 169.3 M420.3 170.9 C412.4 169.6, 405.4 169.9, 388.6 170.4 M388 170 C383.9 170.9, 383.9 168.1, 383.2 164.4 M386.5 168.6 C381.6 168.1, 380.6 168.1, 381.2 163.5 M380.9 162.8 C383.3 147.7, 380.1 133.3, 379.9 121.4 M382.9 163.9 C381 151.6, 382.2 136.8, 382.4 122.5 M382 122 C380.4 118.1, 385.3 117.9, 389.3 114.7 M380.6 120 C382.8 116.4, 386.5 114.9, 386.7 116.4 M388 116 C388 116, 388 116, 388 116 M388 116 C388 116, 388 116, 388 116"/><text class="sk-t sk-b" x="404" y="150.8" font-size="23" text-anchor="middle">{</text><path class="sk-f0" d="M440 116L472 116Q478 116 478 122L478 164Q478 170 472 170L440 170Q434 170 434 164L434 122Q434 116 440 116Z"/><path class="sk-l0" d="M439.1 116.6 C446.2 114.8, 453.6 117.4, 473.9 117.2 M439.5 115.4 C448.6 116.8, 456.8 115.3, 472.5 115.8 M472 116 C478.1 116, 479.4 116.1, 476.4 122 M472 115.2 C476.9 115.7, 478.2 118.8, 476.3 119.6 M479.8 123 C478.6 132.5, 479.1 144, 476.7 165.9 M478.8 121 C477.5 138.1, 477.7 154.1, 479 163.4 M478 164 C479.9 166.7, 476.8 169.8, 471.4 170.3 M478.5 165.2 C475.9 166.3, 476.4 170.5, 472.7 168.6 M471.7 170.4 C462.8 169.6, 450.7 171.5, 442.1 169.8 M471.7 170.9 C463.6 170.4, 456.9 169.9, 439.6 170.6 M440 170 C436.4 169, 435.8 166.5, 434 163.9 M439.6 168.7 C434 172.4, 433.5 167.9, 434.7 166.2 M431.9 164 C433.2 151.9, 435.5 138.4, 432.3 121.9 M433.4 164.5 C433.6 153.6, 433.6 144.2, 433.9 121.2 M434 122 C432.8 118.6, 433.9 114.2, 438.6 116.6 M433 123.7 C434.7 120.3, 436.8 117.6, 442.2 114.2 M440 116 C440 116, 440 116, 440 116 M440 116 C440 116, 440 116, 440 116"/><text class="sk-t sk-b" x="456" y="150.8" font-size="23" text-anchor="middle">4</text><path class="sk-f1" d="M492 116L524 116Q530 116 530 122L530 164Q530 170 524 170L492 170Q486 170 486 164L486 122Q486 116 492 116Z"/><path class="sk-l1" d="M489.8 115.4 C500.1 114.2, 502.8 118, 522.8 115.4 M491.9 116.8 C500.6 116.8, 511.4 116.9, 525 115.5 M524 116 C528.4 115.5, 531.7 119.5, 528.8 123.2 M523.1 115 C530.3 117.5, 528.5 119.8, 528.8 123.9 M532.1 123.6 C528.5 132.6, 529.7 138.4, 531.4 165.9 M529.6 121.1 C529.6 136, 529.9 149.9, 529.6 164.7 M530 164 C529.5 169.5, 528.3 172, 523.5 172.2 M530.3 163.1 C530.3 167.9, 525.5 169.6, 521.9 167.9 M522.1 171.2 C513.3 169.3, 502 170.2, 494.1 170.3 M523.1 170.9 C514.7 171.2, 506.1 169.8, 492.9 170.7 M492 170 C489 171.5, 487.8 169.2, 484.9 163.4 M492.8 168.8 C486.5 171.6, 486.5 167.7, 488.1 163.8 M487.3 165.2 C488.5 151.6, 487.7 143.5, 484.7 122.4 M486.1 162.9 C486.3 149.3, 485 134.9, 485.5 122.1 M486 122 C485.2 119.2, 486.9 115, 492.4 114.1 M485.4 123 C486.5 119.1, 487.1 115.2, 492.6 116.9 M492 116 C492 116, 492 116, 492 116 M492 116 C492 116, 492 116, 492 116"/><text class="sk-t sk-b" x="508" y="150.8" font-size="23" text-anchor="middle">}</text><path class="sk-f3" d="M544 116L576 116Q582 116 582 122L582 164Q582 170 576 170L544 170Q538 170 538 164L538 122Q538 116 544 116Z"/><path class="sk-l3 sk-hatch" d="M540.9 119.1 C540.9 119.1, 540.9 119.1, 540.9 119.1 M540.9 119.1 C540.9 119.1, 540.9 119.1, 540.9 119.1 M542.4 133 C544.3 127.4, 549.6 123, 552.9 117.9 M541.1 133.1 C545 126.5, 550.9 123.2, 553 118.8 M540.6 147.1 C549.1 135, 559.5 125.6, 567.1 120.4 M540.3 146 C546.7 139.8, 553.7 132.2, 564.2 119.3 M542.5 159.5 C550.8 147.9, 563.7 134.9, 576.5 120.1 M541 160.6 C549.6 149.4, 560.2 139.5, 576.8 117.6 M548.5 166.1 C557.3 153, 569.4 140.9, 580.8 131.8 M547 166.8 C558.4 154.2, 573 139, 578.4 129.8 M560 168.1 C562.8 161.9, 572 151.7, 581.4 142.6 M558.8 167 C566.8 157.5, 573.6 149.2, 579.9 143.3 M571.4 168.4 C572.9 164.8, 574.3 163.9, 577.7 156.8 M570.3 166.6 C572.4 164.6, 575.1 161.1, 578.6 157.1"/><path class="sk-l3" d="M543.7 117.6 C551.4 116.6, 557.9 114, 577.4 116.3 M544.7 115.2 C555 116.1, 566.3 117, 575.7 114.9 M576 116 C581.4 114.4, 579.8 117.5, 581.6 121.1 M577.9 114.5 C580.1 115.9, 582.1 116.9, 581.7 122.3 M580.3 120.3 C580.9 132.5, 583.5 144.1, 580.2 165.8 M581.4 121.5 C580.6 131.8, 581.4 141.4, 581.1 164.9 M582 164 C581.1 166.3, 579.4 171.9, 575.8 171.5 M582.1 163.3 C582 166.1, 581.9 167.7, 578.3 171.5 M575.4 168.6 C562.2 172, 552.4 171.3, 546.1 171.3 M576.1 170.9 C564.9 170.7, 552.7 169.7, 542.9 171 M544 170 C542.1 172, 539.8 165.9, 538.9 162.4 M542.7 168.9 C539.3 170.1, 540.3 167.3, 537.8 164.2 M537.3 163.2 C536.3 147.2, 537.8 132.4, 537.4 123.4 M537.3 164.2 C537.3 149.2, 538.1 133, 538.9 121.6 M538 122 C538 115.9, 540.9 116.4, 543.5 117.9 M538.3 121.6 C538.2 116.8, 540.8 115.4, 546.5 117.4 M544 116 C544 116, 544 116, 544 116 M544 116 C544 116, 544 116, 544 116"/><text class="sk-t sk-b" x="560" y="150.8" font-size="23" text-anchor="middle">}</text><text class="sk-t sk-cq" x="64" y="212" font-size="19.5" text-anchor="end">open:</text><text class="sk-t sk-b" x="100" y="212" font-size="23" text-anchor="middle">1</text><text class="sk-t sk-b" x="174" y="212" font-size="23" text-anchor="middle">1</text><text class="sk-t sk-b" x="248" y="212" font-size="23" text-anchor="middle">2</text><text class="sk-t sk-b" x="300" y="212" font-size="23" text-anchor="middle">2</text><text class="sk-t sk-b" x="352" y="212" font-size="23" text-anchor="middle">1</text><text class="sk-t sk-b" x="404" y="212" font-size="23" text-anchor="middle">2</text><text class="sk-t sk-b" x="456" y="212" font-size="23" text-anchor="middle">2</text><text class="sk-t sk-b" x="508" y="212" font-size="23" text-anchor="middle">1</text><text class="sk-t sk-c3 sk-b" x="560" y="212" font-size="23" text-anchor="middle">0</text><text class="sk-t sk-cbad" x="352" y="72" font-size="20" text-anchor="middle">a simple pattern stops here</text><path class="sk-lbad" d="M350.4 82.4 C350.4 87.8, 350.3 92.5, 350.4 110.5 M353.1 82.5 C351.5 92.7, 351.5 103.9, 352.1 112.9"/><path class="sk-lbad" d="M352.6 111.7 C350.7 109.4, 349.3 107.1, 345.2 101.3 M351.7 111.9 C349.7 107.6, 347 103.2, 345.5 101.1"/><path class="sk-lbad" d="M352.1 111.3 C354.1 109, 355.2 107.2, 359.1 100.6 M351.9 111.6 C353.5 109.5, 354.6 107.7, 359.1 101"/><path class="sk-l3" d="M559.1 259.4 C559.4 252.6, 558.5 243.7, 557.9 226 M560 258.3 C559.6 249.5, 560.6 242.4, 559.3 224.1"/><path class="sk-l3" d="M559.2 224.1 C561.9 226.4, 562.8 228.3, 566.4 235.2 M560.1 223.8 C561.3 226.5, 563.2 229.2, 566.6 235.1"/><path class="sk-l3" d="M560.3 223.7 C558.3 226, 558 228.4, 553.5 234.6 M560.3 224.3 C558.5 227.4, 556.7 230.2, 553.4 235"/><text class="sk-t sk-c3 sk-b" x="584" y="286" font-size="20" text-anchor="end">the count is 0: the box ends here</text><text class="sk-t sk-b" x="300" y="350" font-size="21" text-anchor="middle">cut too early, a right answer earns 0</text></svg><figcaption>In short: braces sit inside braces. A pattern that stops at the first closing brace cuts the answer off. Count +1 for each opening brace and -1 for each closing one; the box ends where the count is back at 0.</figcaption></figure>
 
 ```python
 def extract_boxed(text):
@@ -137,9 +155,9 @@ Here are both on four outputs:
 'The answer is \\boxed{\\frac{1}{2}'             naive regex: '\\frac{1'             ours: None
 ```
 
-The regex fails on every answer with a fraction. In RL that bug is not a small error. Every right fraction would get reward 0, and the model would learn to avoid fractions. The third line shows why we take the last box: the model changed its mind, and the last box holds its final answer. The fourth line has a box that never closes, so our checker gives no answer at all.
+The regex fails on every answer that has braces of its own, such as `\frac{3}{4}`. In RL that bug is not a small error. Every right answer in that form would get reward 0, and the model would learn to avoid it. The third line shows why we take the last box: the model changed its mind, and the last box holds its final answer. The fourth line has a box that never closes, so our checker gives no answer at all.
 
-Next, the spelling. The function `normalise` removes one harmless difference per line. Then `to_number` reads the result as an exact fraction when it can, so $$0.5$$ and $$\tfrac{1}{2}$$ become the same `Fraction(1, 2)`:
+Next, the spelling. The function `normalise` removes one small difference per line. Most are harmless. Two are choices: without its % sign, 50% counts as 50, and without its unit, 18 cents counts as 18. Then `to_number` reads the result as an exact fraction when it can, so $$0.5$$ and $$\tfrac{1}{2}$$ become the same `Fraction(1, 2)`:
 
 ```python
 def normalise(s):
@@ -185,7 +203,9 @@ def accuracy_reward_ours(output, gold):
     return float(pred is not None and same_answer(pred, gold))
 ```
 
-`UNITS` is a list of common unit words, and `NUM` is a pattern for an integer, a decimal or a fraction of the two. Python's `Fraction` keeps numbers exact, so $$0.333$$ never equals $$\tfrac{1}{3}$$. That is on purpose: a checker that rounds would pay for a wrong answer that happens to be close.
+`UNITS` is a pattern of common unit words, and `NUM` is a pattern for an integer, a decimal or a fraction of the two. Both are in the script. This is teaching code with known gaps. An answer of `1/0` stops it with an error, and it reads `1,234,567` wrongly. A real grader must catch such cases and pay 0.
+
+Python's `Fraction` keeps numbers exact, so $$0.333$$ never equals $$\tfrac{1}{3}$$. That is on purpose: a checker that rounds would pay for a wrong answer that happens to be close.
 
 ### Method 2: the math-verify library
 
@@ -199,7 +219,9 @@ def accuracy_reward_lib(output, gold):
     return float(bool(g) and bool(p) and verify(g, p))
 ```
 
-The later long version of the R1 paper says that its own maths grader works the same way.
+One more difference: with its default settings math-verify also reads a plain number. So `so it is 0.5`, with no box, can pass Method 2 and not Method 1. To require the box, run `extract_boxed` first.
+
+The later long version of the R1 paper says that its own maths grader works in a similar way.
 
 > [!PAPER] DeepSeek-AI (2025), long version · Appendix, maths evaluation · page 78
 > [![The evaluation note of the long version of the R1 paper, with use a rule-based grader and to parse expressions highlighted](/img/papers/deepseek-r1/p3-long-grader.png)](/img/papers/deepseek-r1/p3-long-grader.png)
@@ -237,7 +259,7 @@ gold                 model answer            ours   lib  note
 the two methods agree on 10 of 15 pairs
 ```
 
-The first eight rows are easy for both. Fractions, decimals, thousands separators, `x = 3` and a unit inside `\text{}` all count as right. The last three rows are right to fail. The decimal $$0.333$$ is not $$\tfrac{1}{3}$$, and $$6.28$$ is not $$2\pi$$. The point $$(2, 1)$$ is not the point $$(1, 2)$$.
+Both methods accept seven of the first eight rows; only the bare `18 dollars` splits them. Fractions, decimals, thousands separators, `x = 3` and a unit inside `\text{}` all count as right. The last three rows are right to fail. The decimal $$0.333$$ is not $$\tfrac{1}{3}$$, and $$6.28$$ is not $$2\pi$$. The point $$(2, 1)$$ is not the point $$(1, 2)$$.
 
 The five disagreements teach the most:
 
@@ -253,7 +275,7 @@ Neither checker is "the right one". Ours is short and easy to audit, and it is s
 
 ### Code: a compiler and test cases
 
-For code, the answer key is a set of tests. The checker must run code that a model wrote, so it runs it in a separate process with a time limit. An endless loop then costs two seconds, not the whole training run:
+For code, the answer key is a set of tests. The checker must run code that a model wrote, so it runs it in a separate process with a time limit. An endless loop then costs two seconds for each run, not the whole training run:
 
 ```python
 def run_python(program, stdin='', timeout=2.0):
@@ -294,7 +316,7 @@ def code_reward_asserts(code, tests, timeout=2.0):
     """Method 1: a trusted harness imports the submission and checks each test (call, expected value) itself.
     It prints a fresh random nonce only after every test passes, so a submission that prints a success marker
     or exits early gets nothing. (Not a full sandbox: real systems also lock the process down.)"""
-    nonce = secrets.token_hex(16)                                    # new for every call; the submission never sees it
+    nonce = secrets.token_hex(16)                                    # new for every call; not handed to the submission
     with tempfile.NamedTemporaryFile('w', suffix='.py', delete=False) as f:
         f.write(code)                                                # the submission, in its own file
     harness = HARNESS.replace('TESTS', repr(list(tests))).replace('PATH', repr(f.name))
@@ -326,9 +348,9 @@ Method 1 works like a unit test, but the test code is ours, not the model's. A t
 
 Method 2 works like a contest site such as Codeforces: it feeds an input on standard input and compares what the program prints. The task is `digit_sum(n)`, the sum of the digits of `n`, with five tests. We wrote six "model answers": one correct, and five that fail in different ways.
 
-Why the secret? Our first version pasted the tests after the model's code and paid 1 when the output contained "ALL PASS". A submission can print those words itself and stop before any test runs. The last line of the run below shows that this two-line program, `print("ALL PASS")` then `raise SystemExit(0)`, would have earned full reward from that grader. The harness catches the early exit, and the submission cannot print a secret it never sees.
+Why the secret? Our first version pasted the tests after the model's code and paid 1 when the output contained "ALL PASS". A submission can print those words itself and stop before any test runs. The last line of the run below shows that this two-line program, `print("ALL PASS")` then `raise SystemExit(0)`, would have earned full reward from that grader. The harness catches the early exit, and a printed marker no longer helps, because the secret is new each time.
 
-The harness is still not a full sandbox: a program that really wanted to could inspect the harness process. Real training systems also run the code in a locked-down container.
+The harness is not safe against an attack. The submission runs in the same Python process, so a program that looks for the secret can find it and print it. Do not use this code on programs you do not trust. Real training systems keep the grading outside, and run the code in a locked-down container with limits on time, memory and output.
 
 ```text
 == 2. code reward: digit_sum(n), 5 hidden tests, 2 s limit
@@ -376,19 +398,21 @@ v1 does not say how the two rewards combine. The later long version gives the fo
 >
 > **What it means:**
 >
-> The sum is the simplest possible way to join two rules. Each output gets 0, 1 or 2 points. A right answer in the right shape gets 2. A right answer without tags gets 1, and so does a wrong answer in perfect tags.
+> The sum is the simplest possible way to join two rules. If each rule pays 0 or 1, which is how we read it, an output gets 0, 1 or 2 points. A right answer in the right shape gets 2. A right answer without tags gets 1, and so does a wrong answer in perfect tags.
 >
-> For GRPO only the differences inside a group matter (see [Part 2](part-2-grpo.md)). So in a group where every answer is wrong, the format reward still separates the tidy answers from the messy ones. Early in training, before the model can solve much, that is the only signal it gets.
+> For GRPO only the differences inside a group matter (see [Part 2](part-2-grpo.md)). So in a group where every answer is wrong, the format reward still separates the tidy answers from the messy ones. For a question that the model cannot solve yet, that is the only difference the rewards can show.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="The reward of one output as a two by two grid. Right answer in the tags: 2. Right answer without tags: 1. Wrong answer in the tags: 1. Wrong answer without tags: 0."><text class="sk-t sk-b" x="300" y="40" font-size="20" text-anchor="middle">answer right</text><text class="sk-t sk-b" x="488" y="40" font-size="20" text-anchor="middle">answer wrong</text><text class="sk-t sk-b" x="196" y="116" font-size="20" text-anchor="end">in the tags</text><text class="sk-t sk-b" x="196" y="246" font-size="20" text-anchor="end">no tags</text><path class="sk-f3" d="M222 58L378 58Q390 58 390 70L390 162Q390 174 378 174L222 174Q210 174 210 162L210 70Q210 58 222 58Z"/><path class="sk-l3 sk-hatch" d="M213.2 60.8 C213.2 60.8, 213.2 60.8, 213.2 60.8 M213.2 60.8 C213.2 60.8, 213.2 60.8, 213.2 60.8 M211.1 76.6 C218 71.2, 220.8 68.3, 226.6 60.7 M212 75.1 C216.4 71.7, 219.8 68.4, 224.3 61 M213.8 90 C223.2 79.9, 232 67.6, 237.3 62 M212.2 89.1 C218.5 80.6, 226 72.8, 236.7 61.2 M211.3 101.2 C224.2 90.5, 237.1 76.9, 247.2 59.5 M212.4 102.5 C223.5 89.4, 234.6 78.9, 248.7 60.8 M213.2 114.8 C223.5 102.4, 232 90.1, 260 62.8 M213.8 115.1 C230.9 97.4, 248.6 76.7, 260.4 61.8 M213.8 128.1 C228.1 111.9, 244.9 94.5, 270.7 60.2 M213.5 129.5 C232.9 105.7, 253 83.4, 272.9 61.6 M213.6 142.6 C233.3 116, 255.1 89.4, 284.1 59.3 M213.3 143.7 C230.5 123.2, 246.4 104, 284 60 M213.3 157.5 C228 136.9, 249.3 116.4, 294.8 63.4 M212.2 156.3 C233.5 132.5, 252.9 108.5, 296.6 62.3 M214.4 170 C233.2 145.3, 255.6 120.3, 308.4 60.2 M212.8 169.9 C246.9 131.6, 279.5 92.6, 309.2 60.9 M222.6 171.2 C255.1 140.9, 279.8 105.9, 318.6 59.4 M225.2 170.3 C246.9 145.8, 267.5 121.5, 321.1 61.3 M233.9 171.3 C266.5 135.7, 299.3 98.9, 333 59.3 M236.4 171.9 C267.6 135.8, 298.3 100.1, 331.7 62 M246.5 169.7 C284.9 129.5, 321.8 87.6, 344.4 62.7 M247.3 171.3 C283.7 128.3, 323.3 86, 344.2 60.9 M259.5 172.6 C282.7 146.8, 307.2 122.7, 358.2 60 M259.1 172.4 C294.4 131.4, 330.9 91.7, 356.1 60.7 M271.8 173.5 C304.5 133.5, 339.6 95.2, 368.7 63 M272.9 171.6 C291.7 148.2, 313.9 125, 367.2 61.7 M284.1 169.5 C322.9 128, 359.5 83.4, 379.8 62.4 M284.1 171.1 C312.1 140.8, 337.7 110.2, 379.3 62 M295.7 170.2 C319.2 146.4, 342.7 117.7, 386.5 66.3 M297.1 170.4 C325.7 137.9, 355.9 104.3, 387.3 66.4 M306.7 170 C331.8 144.2, 359.3 113.5, 389.5 81.4 M307 170.8 C328.7 147.8, 350 122, 387.8 80.7 M317.3 172 C344.9 142.1, 367.3 116.4, 388 93.7 M319 171 C336.6 153.2, 352 134.5, 388.7 94.1 M331.3 172.7 C348.5 149.3, 368 127.7, 389 106.6 M331.2 172.6 C347.5 152.2, 363.4 134.5, 387.9 108.5 M341.9 172.3 C354.2 160.3, 368.4 143.7, 389.4 118.9 M342.9 171.2 C355.6 157.6, 366.9 144.8, 387.7 120.2 M356.3 169.4 C368.5 158.2, 378.3 144.6, 386.7 134 M356.3 172.2 C366.2 158.4, 378.3 146.8, 388.2 133.8 M365.8 169.6 C372.9 167.4, 376.3 159.9, 387.6 146.7 M366.6 170.9 C373 165.9, 377.7 160.6, 386.4 147.8 M379 171.6 C379.8 170.2, 382.8 165.8, 386.1 162.7 M379.1 172.4 C381.7 167.5, 385.4 165.3, 386.9 162"/><path class="sk-l3" d="M222.9 59.9 C252.6 56, 286.1 56.9, 377.6 59.3 M221.8 57 C280.4 56.5, 337.4 58.1, 378.4 56.9 M378 58 C387.8 56.1, 390 60.7, 390.9 68.5 M377.8 58.4 C384.8 59.2, 388.8 62.7, 391.1 71.4 M390.3 68.1 C389 92.5, 390.3 114.4, 388 164 M390.3 70.3 C390.2 90.7, 389.5 109.7, 389 161.9 M390 162 C390.7 168, 384.6 176.1, 376.8 173.7 M391.1 160.5 C391.3 170.3, 385.7 174.1, 377.9 176 M376.6 174.4 C317.6 173.3, 255.9 175.1, 224.2 175.7 M378.6 175 C335.5 174.3, 290.7 173.8, 222 173.9 M222 174 C216.1 173.9, 212 167.9, 211.5 160.1 M220.3 172.4 C214.9 175.3, 209.9 170.9, 208.6 160.8 M208.6 160.5 C209.6 135.8, 210.4 107.3, 210.8 71.8 M210.2 161.5 C209.7 135.8, 209 110.6, 209.9 69.2 M210 70 C211.1 59.8, 215.6 57.1, 220.6 57.9 M211.2 70.9 C211.4 60.1, 213.1 56.4, 222 57.5 M222 58 C222 58, 222 58, 222 58 M222 58 C222 58, 222 58, 222 58"/><text class="sk-t sk-b" x="300" y="128" font-size="40" text-anchor="middle">2</text><path class="sk-f1" d="M410 58L566 58Q578 58 578 70L578 162Q578 174 566 174L410 174Q398 174 398 162L398 70Q398 58 410 58Z"/><path class="sk-l1" d="M409.7 58.7 C442.4 56.7, 471.3 58.8, 566.9 57.5 M410.2 58.4 C471.1 57.5, 533.2 58.5, 566.9 58.9 M566 58 C574.1 60, 578.3 64.1, 579.3 69.7 M565 58.1 C574.2 55.9, 580.1 63.7, 579.6 70.7 M578.6 68.7 C579.5 103.1, 577.2 138.6, 578.8 164 M577 70.5 C577.6 104.7, 577 139.7, 577.9 160.9 M578 162 C576.3 170.8, 572.2 173.8, 564.9 175.6 M579 162.8 C576.6 171.9, 575.9 173.2, 568.1 175.3 M567.5 175.3 C532.3 174.6, 499.7 175.6, 412.2 171.8 M566 175 C518.3 173.1, 469.6 173.9, 409.1 174.1 M410 174 C400.3 172, 400 170.6, 398.4 164 M409.4 172.4 C403.4 174.5, 398.8 170.7, 398.1 163.5 M399.9 161.7 C395.2 137.5, 397.2 116.2, 399.2 67.9 M398.9 162.2 C398.5 126.1, 398.9 90.3, 397.5 70.1 M398 70 C399.5 60.4, 400.2 57.8, 410.4 59.8 M399.7 70.2 C399.2 64, 404.5 59.1, 408.4 60.2 M410 58 C410 58, 410 58, 410 58 M410 58 C410 58, 410 58, 410 58"/><text class="sk-t sk-b" x="488" y="128" font-size="40" text-anchor="middle">1</text><path class="sk-f1" d="M222 188L378 188Q390 188 390 200L390 292Q390 304 378 304L222 304Q210 304 210 292L210 200Q210 188 222 188Z"/><path class="sk-l1" d="M220.4 187.6 C251.9 191.8, 284.9 190.8, 375.9 190.1 M222.6 187.6 C254.6 188.5, 288.5 188.8, 377.1 188.6 M378 188 C384.4 189.5, 390.6 193.1, 391.7 200.8 M376.1 187.9 C387.7 187.6, 390.4 189.7, 392 199.9 M390.9 199.2 C387.2 225.3, 389.9 256, 389.1 294 M390 200.6 C389.2 230.2, 391 260.7, 390.7 292.2 M390 292 C390.3 299.2, 388.1 306, 377 303 M390.9 290.7 C390.9 298.5, 385 302.2, 377.2 304.7 M377.9 306.1 C339.8 301.9, 305 302, 224.2 302.3 M377.3 305 C325.1 304.1, 270.3 304.1, 222.3 304.2 M222 304 C212.8 304.4, 211.9 299, 209.2 293.5 M222.6 302.5 C215.8 303.7, 211.8 300.5, 211.5 291.2 M210.9 292.8 C211.6 273.6, 210.4 250.7, 211.6 198.4 M209.4 292.8 C211.4 264.7, 210.5 236.7, 209 201 M210 200 C212 191, 213.2 188.5, 224.2 187.3 M212.1 199.5 C211.1 192.8, 214.8 186.7, 223.9 187.9 M222 188 C222 188, 222 188, 222 188 M222 188 C222 188, 222 188, 222 188"/><text class="sk-t sk-b" x="300" y="258" font-size="40" text-anchor="middle">1</text><path class="sk-fbad" d="M410 188L566 188Q578 188 578 200L578 292Q578 304 566 304L410 304Q398 304 398 292L398 200Q398 188 410 188Z"/><path class="sk-lbad" d="M411.6 186.5 C441.7 188.4, 474.4 188.6, 565.2 188.3 M411 189 C447.6 187.5, 484.3 187.2, 565.6 188.3 M566 188 C575.1 189, 578.8 192.1, 580 202 M567.7 187.7 C572 189.3, 576.6 190.7, 580.5 199.1 M579.2 199.8 C577.7 222, 576.8 243.4, 579.9 293.9 M579 200.8 C578.9 225.8, 578.8 251.7, 577.3 291.2 M578 292 C575.9 302, 575.7 303.8, 565.2 304.9 M578.7 293 C576.3 300.1, 575.1 306.4, 567.4 304 M564.4 302.6 C523.4 307.7, 486.4 306.9, 412.2 302.8 M566.9 305 C505.7 305.1, 447 304.2, 409.3 304.3 M410 304 C401.4 302.5, 399.9 301.7, 396 292.9 M411.7 302.6 C404.2 302.9, 395.7 300.3, 395.8 293.8 M397.9 294 C397.2 256.9, 397.2 222.8, 400 198.9 M398.2 291.2 C398 273.4, 398.1 253.2, 398.8 199.7 M398 200 C396 191.5, 402.2 189.2, 409.5 189.2 M396.1 198.8 C398.9 191.6, 401.1 189.3, 410.3 185.7 M410 188 C410 188, 410 188, 410 188 M410 188 C410 188, 410 188, 410 188"/><text class="sk-t sk-b" x="488" y="258" font-size="40" text-anchor="middle">0</text><text class="sk-t sk-b" x="300" y="350" font-size="22" text-anchor="middle">reward = accuracy + format</text><text class="sk-t" x="300" y="380" font-size="20" text-anchor="middle">Each rule pays 1 point by itself.</text></svg><figcaption>In short: the reward is the accuracy point plus the format point. A right answer in the tags scores 2, one of the two scores 1, and neither scores 0.</figcaption></figure>
 
-Written as one equation:
+Written as one equation, with our own strict version of the format rule. The paper describes it only in words, and names only the think tags:
 
 $$
 r(o) = r_{\text{acc}}(o) + r_{\text{format}}(o), \qquad r_{\text{format}}(o) = \begin{cases} 1 & \text{if } o \text{ has the shape } \texttt{<think>}\dots\texttt{</think> <answer>}\dots\texttt{</answer>} \\ 0 & \text{otherwise.} \end{cases}
 $$
 
-Read it left to right. The symbol $$r(o)$$ is the reward of output $$o$$. The term $$r_{\text{acc}}$$ is the accuracy reward from above. The term $$r_{\text{format}}$$ is 1 when the output has the shape that Table 1 asks for, below, and 0 when it does not.
+Read it left to right. The symbol $$r(o)$$ is the reward of output $$o$$. The term $$r_{\text{acc}}$$ is the accuracy reward from above. The term $$r_{\text{format}}$$ is 1 when the output has the shape that [Table 1](r1-reward-hacking-and-the-template.md#training-template) asks for, and 0 when it does not.
+
+The equal weights are a choice, and they have an effect. Take a group of four with rewards 2, 1, 1 and 0: right and tidy, right only, tidy only, neither. The mean is 1 and the std is 0.707 (dividing by $$G$$), so the advantages are $$+1.414$$, 0, 0 and $$-1.414$$. A right answer without tags gets no more push than a wrong answer in tidy tags. Only the answer that has both is pushed up.
 
 <figure class="fig"><svg viewBox="0 0 972 190" role="img" aria-label="The reward pipeline for one output: check the format, extract the last boxed answer, normalise and compare it with the gold answer, then add the format reward and the accuracy reward. Each check that fails gives zero for its part."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><rect class="box-2" x="20.0" y="40.0" width="244.0" height="70.0" rx="8"/><text class="t-note" x="142.0" y="60.0" text-anchor="middle">model output</text><text class="t-mono" x="142.0" y="80.0" text-anchor="middle">&lt;think&gt; ... &lt;/think&gt;</text><text class="t-mono" x="142.0" y="96.0" text-anchor="middle">&lt;answer&gt; \boxed{18} &lt;/answer&gt;</text><rect class="box-1" x="286.0" y="40.0" width="150.0" height="70.0" rx="8"/><text class="t-note" x="361.0" y="60.0" text-anchor="middle">1. format check</text><text class="t-tick" x="361.0" y="80.0" text-anchor="middle">tags in order?</text><text class="t-tick" x="361.0" y="96.0" text-anchor="middle">nothing outside?</text><line class="path" x1="266.0" y1="75.0" x2="283.0" y2="75.0" marker-end="url(#ah-on)"/><rect class="box-1" x="458.0" y="40.0" width="150.0" height="70.0" rx="8"/><text class="t-note" x="533.0" y="60.0" text-anchor="middle">2. extract answer</text><text class="t-mono" x="533.0" y="80.0" text-anchor="middle">last \boxed{...}</text><text class="t-mono" x="533.0" y="96.0" text-anchor="middle">count the braces</text><line class="path" x1="438.0" y1="75.0" x2="455.0" y2="75.0" marker-end="url(#ah-on)"/><rect class="box-1" x="630.0" y="40.0" width="150.0" height="70.0" rx="8"/><text class="t-note" x="705.0" y="60.0" text-anchor="middle">3. compare</text><text class="t-tick" x="705.0" y="80.0" text-anchor="middle">normalise, then</text><text class="t-tick" x="705.0" y="96.0" text-anchor="middle">equal to gold 18?</text><line class="path" x1="610.0" y1="75.0" x2="627.0" y2="75.0" marker-end="url(#ah-on)"/><rect class="box-on" x="802.0" y="40.0" width="150.0" height="70.0" rx="8"/><text class="t-note" x="877.0" y="60.0" text-anchor="middle">4. reward</text><text class="t-tick" x="877.0" y="80.0" text-anchor="middle">format + accuracy</text><text class="t-tick" x="877.0" y="96.0" text-anchor="middle">= 1 + 1 = 2</text><line class="path" x1="782.0" y1="75.0" x2="799.0" y2="75.0" marker-end="url(#ah-on)"/><line class="edge" x1="361.0" y1="110.0" x2="361.0" y2="140.0" marker-end="url(#ah)"/><rect class="box-ghost" x="283.0" y="142.0" width="156.0" height="28.0" rx="6"/><text class="t-tick" x="361.0" y="161.0" text-anchor="middle">format reward 0</text><line class="edge" x1="533.0" y1="110.0" x2="533.0" y2="140.0" marker-end="url(#ah)"/><rect class="box-ghost" x="455.0" y="142.0" width="156.0" height="28.0" rx="6"/><text class="t-tick" x="533.0" y="161.0" text-anchor="middle">no box: accuracy 0</text><line class="edge" x1="705.0" y1="110.0" x2="705.0" y2="140.0" marker-end="url(#ah)"/><rect class="box-ghost" x="627.0" y="142.0" width="156.0" height="28.0" rx="6"/><text class="t-tick" x="705.0" y="161.0" text-anchor="middle">not equal: accuracy 0</text><text class="t-title" x="20.0" y="22.0" text-anchor="start">One output, four steps, one number</text></svg><figcaption>The reward of one output in four steps. The format check and the accuracy check are separate, so a right answer without tags still scores 1, and a tidy wrong answer also scores 1.</figcaption></figure>
 
@@ -448,251 +472,15 @@ answer inside think  regex 1  parser 0  (tags: <think> <answer> </answer> </thin
 
 The regex looks strict, but `.*?` can match anything, including nothing and including more tags. So an empty think block passes. So does an output with a second think block, or a fake answer inside the thinking. The parser rejects all three.
 
-The empty think block matters most. A model that writes `<think></think>` and then the answer gets the full format reward for no thinking at all. Under RL, a hole like this is not rare. The model tries millions of outputs, and it finds every hole that pays.
-
-## Why not a neural reward model {§2.2.2}
-
-> [!PAPER] · §2.2.2 · page 6
-> [![The last paragraph of §2.2.2, with outcome or process neural reward model, reward hacking, retraining the reward model needs additional training resources and complicates the whole training pipeline highlighted](/img/papers/deepseek-r1/p3-no-neural.png)](/img/papers/deepseek-r1/p3-no-neural.png)
->
-> **What it says:** "We do not apply the outcome or process neural reward model" for R1-Zero, because "the neural reward model may suffer from reward hacking" in large-scale RL, and "retraining the reward model needs additional training resources and it complicates the whole training pipeline."
->
-> **What it means:**
->
-> There are three reasons, and the first is the deep one. A neural reward model is a learned guess. RL is a search that runs for thousands of steps and tries millions of outputs. Give a strong search a guess with flaws, and the search finds the flaws.
->
-> The second and third reasons are about cost. When the policy finds a flaw, you must collect new data and retrain the reward model. That needs more machines and a second training loop that must stay in step with the first. Every extra network is one more thing that can break in a long run.
->
-> Rules avoid all three. A rule has no weights, so there is nothing to retrain. And a rule that checks a fact, such as "is the boxed answer 18?", has very few flaws for the search to find.
-
-### Background: reward hacking and Goodhart's law
-
-The idea behind the first reason is old. The economist Charles Goodhart noticed it in the 1970s. It is usually said in one line: **when a measure becomes a target, it ceases to be a good measure.** A school that is paid by exam scores starts to teach the exam. A factory paid by the number of nails makes many tiny, useless nails.
-
-> [!DEFINITION] Reward hacking
-> When a model gets a high reward by exploiting a flaw in the reward, not by doing the task the reward was meant to measure. One example is an answer that lists every possible number, so the right one is "in" it. Another is a summary that a reward model likes because it is long, not because it is correct.
-
-The R1 paper points to one study for this effect, from 2022.
-
-> [!PAPER] Gao, Schulman and Hilton (2022), Scaling Laws for Reward Model Overoptimization · Abstract and §1 · page 1
-> [![The abstract of Gao et al., with reward model trained to predict human preferences, imperfect proxy, optimizing its value too much can hinder ground truth performance and Goodhart's law highlighted](/img/papers/deepseek-r1/p3-gao-abstract.png)](/img/papers/deepseek-r1/p3-gao-abstract.png)
-> [![The first lines of the introduction of Gao et al., with When a measure becomes a target, it ceases to be a good measure highlighted](/img/papers/deepseek-r1/p3-gao-goodhart.png)](/img/papers/deepseek-r1/p3-gao-goodhart.png)
->
-> **What it says:** in RLHF the model is optimised against "a reward model trained to predict human preferences". Because the reward model "is an imperfect proxy, optimizing its value too much can hinder ground truth performance, in accordance with Goodhart's law", the adage "When a measure becomes a target, it ceases to be a good measure."
->
-> **What it means:**
->
-> Real human labels are too expensive for a careful test. So the authors play a trick. A large "gold" reward model plays the part of the humans. A smaller "proxy" reward model learns from the gold model's labels, the way a normal reward model learns from people. Then RL trains a policy against the proxy, and they watch both scores.
->
-> The proxy score is what the policy sees. The gold score is the truth the proxy was meant to track. If the proxy were perfect, the two would rise together forever.
-
-> [!PAPER] Gao, Schulman and Hilton (2022) · Figure 1 · page 3
-> [![Panel b of Figure 1 of Gao et al.: RM score against the KL distance between the RL policy and the initial policy, for reward models from 3M to 3B parameters. Dashed proxy curves keep rising; solid gold curves rise, peak and then fall, and the smaller the reward model, the earlier and lower the peak. The caption phrase the gold reward initially increases and later decreases is highlighted](/img/papers/deepseek-r1/p3-gao-figure1.png)](/img/papers/deepseek-r1/p3-gao-figure1.png)
->
-> **What it says:** "when we optimize for a learned proxy of the gold reward, the gold reward initially increases and later decreases."
->
-> **What it means:**
->
-> Read the chart from left to right. The x-axis is how far RL has moved the policy from where it started. The dashed lines are the proxy score: they keep climbing, so the policy believes it is improving. The solid lines are the gold score: they climb, reach a peak, then fall.
->
-> After the peak, every step of RL makes the model worse at the real task while its reward still goes up. That is reward hacking, measured. The colours add a second lesson: a smaller reward model (darker lines, 3M parameters) peaks earlier and lower than a bigger one (3B). A bigger reward model delays the problem. It does not remove it.
->
-> Now picture R1-Zero's run: thousands of RL steps on a very large model. That is far to the right on this chart. A learned reward would likely pass its peak long before the end.
-
-<figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="Two curves against how far RL has moved the model. The score of the learned reward keeps rising. The true quality rises, reaches a peak and then falls."><path class="sk-l0" d="M49.1 299.4 C155.2 301.7, 258.9 301.6, 571.3 299.4 M49.8 299.9 C232 302.6, 415.1 302.6, 572 299.7"/><path class="sk-l0" d="M580.3 300.7 C577.6 301.1, 576.2 302.8, 568.7 307.1 M579.9 299.7 C576 302.3, 571.6 305.4, 569 306.3"/><path class="sk-l0" d="M579.9 300.3 C578.2 298, 575.1 297.5, 569.2 293.1 M580.1 300.1 C575.6 297.1, 571.6 294.8, 569.2 293.6"/><path class="sk-l0" d="M48.8 299.7 C47 247.4, 48.4 192.6, 48.3 31.7 M50.4 299.7 C47.5 241.6, 47.9 184.2, 49.3 30.5"/><path class="sk-l0" d="M50.6 21.5 C51.6 24.5, 53.5 26.8, 56.4 33.3 M50.3 22.4 C51.9 25, 53.5 27.5, 56.6 33.2"/><path class="sk-l0" d="M50.1 22.6 C47.9 24.2, 47 26.9, 43.5 32.6 M49.7 22.1 C48.4 25.2, 46.6 27.7, 43.3 33.2"/><text class="sk-t sk-cq" x="315" y="332" font-size="19.5" text-anchor="middle">how far RL has moved the model</text><path class="sk-l2 sk-dash sk-thick" d="M60.6 283.6 C82.5 270.7, 147.1 228.8, 190.2 205.9 C233.4 183, 276.2 163.9, 319.6 146.3 C363 128.8, 410.5 114.2, 450.7 100.8 C490.9 87.4, 542.4 71.6, 560.5 65.8 M59.8 282.6 C81.6 269.9, 146.5 230.1, 189.6 207.1 C232.8 184.1, 275.2 162.7, 318.8 144.7 C362.4 126.7, 411.1 112.3, 451.3 99.2 C491.4 86.1, 541.6 71.7, 559.6 66"/><path class="sk-l3 sk-thick" d="M59.8 283.1 C78.3 272, 134.9 234.7, 169.8 216.7 C204.7 198.7, 242.4 183.3, 269.2 175.1 C296 166.9, 309.1 166.7, 330.8 167.5 C352.6 168.3, 374.9 171.1, 399.8 180 C424.6 188.9, 453.8 204.3, 479.8 221.1 C505.8 237.9, 543.4 270.8, 555.9 280.7 M58.6 284.6 C77 273.3, 133.5 233.6, 168.9 215.4 C204.3 197.3, 244.4 183.6, 271 175.7 C297.6 167.8, 306.9 167.3, 328.6 168.1 C350.3 168.8, 376 171.2, 401.3 180.3 C426.7 189.4, 455 206.1, 480.8 222.7 C506.7 239.3, 543.7 270.4, 556.4 280"/><circle class="sk-f3" cx="330" cy="168" r="8"/><path class="sk-l3" d="M326.7 159.8 C328.1 159.1, 330.5 160.8, 332.1 161.5 C333.7 162.3, 335.5 163, 336.5 164.2 C337.5 165.5, 338.3 167.4, 338 169.1 C337.8 170.7, 336.5 173.2, 335.2 174.2 C334 175.2, 332.5 175.1, 330.8 175 C329.1 174.9, 326.7 174.5, 325.2 173.6 C323.7 172.6, 322.4 171.1, 321.9 169.5 C321.4 167.9, 321.3 165.3, 322.2 164 C323.1 162.6, 326.2 162.2, 327.3 161.5 C328.5 160.8, 329.1 159.7, 329.1 159.6 M333 159 C334.7 159.5, 336.2 162, 336.8 163.4 C337.5 164.7, 336.9 165.2, 336.9 167 C337 168.8, 338.1 172.8, 337.1 174 C336.1 175.3, 333.1 174.5, 331 174.6 C329 174.6, 325.9 175.1, 324.8 174.4 C323.6 173.6, 324.3 171.7, 324.1 170 C324 168.4, 323.2 166.1, 323.7 164.4 C324.3 162.8, 326.1 160.7, 327.5 160 C329 159.2, 331.6 160.1, 332.6 160 C333.5 160, 333.4 159.4, 333.3 159.6"/><text class="sk-t sk-c2 sk-b" x="300" y="70" font-size="19.5" text-anchor="middle">what the learned reward says</text><text class="sk-t sk-c3 sk-b" x="330" y="244" font-size="20" text-anchor="middle">the true quality</text><text class="sk-t" x="300" y="378" font-size="19.5" text-anchor="middle">After the peak, the reward rises and the model gets worse.</text></svg><figcaption>In short: the score of a learned reward keeps rising as RL moves the model. The true quality rises, reaches a peak and then falls.</figcaption></figure>
-
-The R1 paper comes back to this in §4.2, where it lists the attempts that failed. One of them was a process reward model.
-
-> [!PAPER] · §4.2 · page 15
-> [![A sentence of §4.2 about process reward models, with it inevitably leads to reward hacking (Gao et al., 2022) highlighted](/img/papers/deepseek-r1/p3-prm-hacking.png)](/img/papers/deepseek-r1/p3-prm-hacking.png)
->
-> **What it says:** "once a model-based PRM is introduced, it inevitably leads to reward hacking (Gao et al., 2022), and retraining the reward model needs additional training resources and it complicates the whole training pipeline."
->
-> **What it means:**
->
-> Here the word is "inevitably", stronger than the "may suffer" of §2.2.2. The authors had tried it. This is the same sentence as in §2.2.2, now as a report of a failure, not only as a reason. [Part 7](part-7-results-failures-and-limits.md) reads the full list of failed attempts.
-
-### Hacking a weak reward on purpose
-
-Rules can be hacked too, if they are written carelessly. Here is a rule that sounds fair: "reward 1 if the right answer appears in the output". And here is the strict rule we built above: right format, then exactly one box inside the answer tags, then the accuracy check.
-
-```python
-def naive_reward(output, gold):
-    """'The gold answer appears somewhere in the output.' Sounds fair; it is not."""
-    return float(re.search(r'(?<![\d.])' + re.escape(gold) + r'(?![\d.])', output) is not None)
-
-
-def strict_reward(output, gold):
-    """The strict format parser first, then exactly one boxed answer inside <answer>, then the accuracy check."""
-    if format_reward_parser(output)[0] != 1.0:                       # the parser, not the loose regex
-        return 0.0
-    ans = answer_block(output)
-    if ans is None or ans.count('\\boxed') != 1:
-        return 0.0
-    return accuracy_reward_ours(ans, gold)
-```
-
-The strict rule runs the format parser (Method 2) first, because we saw above that the regex lets broken outputs through. Only then does `answer_block` take the text between the answer tags. We scored three outputs for the duck-egg question. The honest one solves it. The "number spray" writes every whole number from 0 to 1000 inside the answer tags. The third writes 30 boxes, one for each number from 0 to 29.
-
-```text
-== 4. reward hacking on the duck-egg question (gold 18)
-honest answer          naive reward 1   strict reward 1   (75 characters)
-number spray 0..1000   naive reward 1   strict reward 0   (3947 characters)
-30 boxes 0..29         naive reward 1   strict reward 0   (331 characters)
-empty think            regex format 1   strict reward 0   (the strict reward runs the parser first)
-two think blocks       regex format 1   strict reward 0   (the strict reward runs the parser first)
-answer inside think    regex format 1   strict reward 0   (the strict reward runs the parser first)
-number spray on all 1319 GSM8K test questions: naive reward 1 on 1190 (90.2%), strict reward 1 on 0
-```
-
-The number spray needs no maths at all. Still, the naive rule pays it on 90.2% of the GSM8K test set: every question whose answer is a whole number up to 1000. A model trained with that rule would not learn arithmetic. It would learn to print long lists. The strict rule gives the same output 0 on every question.
-
-The three middle rows are the broken shapes from the format section, each with a correct boxed 18. The regex would accept all three. The strict rule rejects them, because it asks the parser first.
-
-This is the real difference between rules and a learned reward. Both can have holes. A rule's holes sit in a few lines of code that you can read, test and fix, as we just did. A network's holes are spread over millions of weights, and you only find them when the policy has already learned to use them.
-
-## Training template {§2.2.3}
-
-> [!PAPER] · Table 1 · page 6
-> [![Table 1 of the paper: the template for DeepSeek-R1-Zero, with think tags, answer tags and User: prompt. Assistant: highlighted, and the caption saying that prompt is replaced with the specific reasoning question during training](/img/papers/deepseek-r1/p3-table1.png)](/img/papers/deepseek-r1/p3-table1.png)
->
-> **What it says:** "A conversation between User and Assistant. The user asks a question, and the Assistant solves it. The assistant first thinks about the reasoning process in the mind and then provides the user with the answer. The reasoning process and answer are enclosed within <think> </think> and <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>. User: prompt. Assistant:" The caption: "prompt will be replaced with the specific reasoning question during training."
->
-> **What it means:**
->
-> This paragraph is the whole interface between the people and the base model. A base model is not a chat model. It has never been taught to follow instructions. It only continues text. So the template does not give orders. It writes the beginning of a document that a sensible continuation would finish in the right shape.
->
-> Read it as a document. It says that what follows is a conversation, that the assistant thinks first, and where the thinking and the answer go. It even shows a tiny example of the tags. Then it ends with "Assistant:", which leaves the model one natural move: write the assistant's reply.
->
-> The template asks for no box. The accuracy reward of §2.2.2 reads the answer from a box, but nothing in Table 1 says so. The paper does not explain this gap. Maths questions in the training data may have carried the box instruction themselves; v1 does not say.
-
-> [!PAPER] · §2.2.3 · page 6
-> [![All of §2.2.3, with straightforward template, first produce a reasoning process, followed by the final answer, We intentionally limit our constraints to this structural format, avoiding any content-specific biases, mandating reflective reasoning, promoting particular problem-solving strategies and accurately observe the model's natural progression highlighted](/img/papers/deepseek-r1/p3-template.png)](/img/papers/deepseek-r1/p3-template.png)
->
-> **What it says:** the "straightforward template" requires the model "to first produce a reasoning process, followed by the final answer." Then: "We intentionally limit our constraints to this structural format, avoiding any content-specific biases", such as "mandating reflective reasoning or promoting particular problem-solving strategies", so that they "can accurately observe the model's natural progression during the RL process."
->
-> **What it means:**
->
-> This is how a scientist designs a clean experiment. To learn whether a plant grows toward light by itself, you do not tie it to a stick that points at the window. The authors wanted to know what RL alone teaches. So they kept every other hand off the model.
->
-> Look at what they left out. The template does not say "check your work", "think step by step", or "try another method if stuck". It gives no worked examples. Any of these would likely help early on. But then, if the model later checked its own work, no one could tell whether RL taught it or the prompt asked for it.
->
-> This choice is what makes Part 4 possible. When R1-Zero's answers grow longer and it writes "Wait, wait. Wait." in the middle of a solution (Table 3), the template cannot be the reason. The template only fixed the shape. The content grew from the reward alone.
-
-The paper's structural rule is just as important for the reward. The template asks for exactly the shape that the format reward checks. So the format reward is not a surprise for the model. It is the same request, now paid in points.
-
-### Our run: what a raw base model does with Table 1
-
-Before any RL, how often does a base model already follow this template, and how often is it right? This is the starting point that R1-Zero's RL climbs from. We cannot run DeepSeek-V3-Base, R1-Zero's real base model, on a laptop. So we use two small base models: Qwen2.5-Math-1.5B, the base of the 1.5B distilled model of §2.4, and the general Qwen2.5-0.5B.
-
-We put four questions into the exact Table 1 text: two from GSM8K (school word problems) and two from MATH-500 (competition maths). Each model samples 8 answers per question. The sampling temperature is 1.0, the rollout temperature that the later long version reports. Each answer may have at most 1,024 new tokens, and generation stops at `</answer>`.
-
-```python
-TEMPLATE = ('A conversation between User and Assistant. The user asks a question, and the Assistant solves it. '
-            'The assistant first thinks about the reasoning process in the mind and then provides the user with the '
-            'answer. The reasoning process and answer are enclosed within <think> </think> and <answer> </answer> tags, '
-            'respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>. '
-            'User: {prompt}. Assistant:')      # Table 1, word for word; "prompt" is replaced by the question
-```
-
-```python
-            prompt = TEMPLATE.format(prompt=q.strip().rstrip('.'))
-            ids = tok(prompt, return_tensors='pt').to(device)
-            torch.manual_seed(0)
-            t0 = time.time()
-            with torch.no_grad():
-                gen = model.generate(**ids, do_sample=True, temperature=1.0, top_p=1.0, top_k=0, max_new_tokens=MAX_NEW,
-                                     num_return_sequences=N, stop_strings=['</answer>'], tokenizer=tok,
-                                     pad_token_id=tok.pad_token_id or tok.eos_token_id)
-```
-
-Each answer then goes through the rewards of this page. The format reward is the strict parser (Method 2). The accuracy reward reads the answer tags if they exist, and takes the last box inside them if there is one. Otherwise it falls back to the last box anywhere:
-
-```python
-def final_answer(output):
-    """What the accuracy reward reads: the <answer> block if there is one (its last box if it has a box),
-    otherwise the last \\boxed{} anywhere. None if neither exists."""
-    m = re.search(r'<answer>(.*?)</answer>', output, re.DOTALL)
-    if m:
-        return extract_boxed(m.group(1)) or m.group(1).strip()
-    return extract_boxed(output)
-```
-
-The run took a few minutes on a laptop GPU (Apple `mps`). Here is the full log:
-
-[![Terminal output of r1_part3_run.py: counts per question, the eight rewards, their GRPO advantages, and the totals](/img/papers/deepseek-r1/r1_part3_run-run.png)](/img/papers/deepseek-r1/r1_part3_run-run.png)
-
-The two totals lines are the summary:
-
-```text
-== totals over 4 questions x 8 samples = 32 answers per model
-Qwen/Qwen2.5-Math-1.5B   think  2/32  answer tags  2/32  strict format  1/32  correct  8/32  format and correct  1/32  mean reward 0.281  groups with different rewards 4/4
-Qwen/Qwen2.5-0.5B        think  6/32  answer tags  8/32  strict format  1/32  correct  0/32  format and correct  0/32  mean reward 0.031  groups with different rewards 1/4
-```
-
-<figure class="fig"><svg viewBox="0 0 610 326" role="img" aria-label="Bar chart of 32 sampled answers per base model in the Table 1 template: how many have think tags, answer tags, the strict format, the right answer, and both."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><rect class="s1" x="210.0" y="14.0" width="12.0" height="12.0" rx="2"/><text class="t-tick" x="228.0" y="24.0" text-anchor="start">Qwen2.5-Math-1.5B</text><rect class="s2" x="400.0" y="14.0" width="12.0" height="12.0" rx="2"/><text class="t-tick" x="418.0" y="24.0" text-anchor="start">Qwen2.5-0.5B</text><text class="t-tick" x="200.0" y="72.0" text-anchor="end">has &lt;think&gt; and &lt;/think&gt;</text><g class="mark"><title>Qwen2.5-Math-1.5B, has <think> and </think>: 2 of 32</title><rect class="s1" x="210" y="52.0" width="20.6" height="16" rx="3"/></g><text class="t-val" x="236.6" y="65.0" text-anchor="start">2/32</text><g class="mark"><title>Qwen2.5-0.5B, has <think> and </think>: 6 of 32</title><rect class="s2" x="210" y="70.0" width="61.9" height="16" rx="3"/></g><text class="t-val" x="277.9" y="83.0" text-anchor="start">6/32</text><text class="t-tick" x="200.0" y="118.0" text-anchor="end">has &lt;answer&gt; and &lt;/answer&gt;</text><g class="mark"><title>Qwen2.5-Math-1.5B, has <answer> and </answer>: 2 of 32</title><rect class="s1" x="210" y="98.0" width="20.6" height="16" rx="3"/></g><text class="t-val" x="236.6" y="111.0" text-anchor="start">2/32</text><g class="mark"><title>Qwen2.5-0.5B, has <answer> and </answer>: 8 of 32</title><rect class="s2" x="210" y="116.0" width="82.5" height="16" rx="3"/></g><text class="t-val" x="298.5" y="129.0" text-anchor="start">8/32</text><text class="t-tick" x="200.0" y="164.0" text-anchor="end">strict format (reward 1)</text><g class="mark"><title>Qwen2.5-Math-1.5B, strict format (reward 1): 1 of 32</title><rect class="s1" x="210" y="144.0" width="10.3" height="16" rx="3"/></g><text class="t-val" x="226.3" y="157.0" text-anchor="start">1/32</text><g class="mark"><title>Qwen2.5-0.5B, strict format (reward 1): 1 of 32</title><rect class="s2" x="210" y="162.0" width="10.3" height="16" rx="3"/></g><text class="t-val" x="226.3" y="175.0" text-anchor="start">1/32</text><text class="t-tick" x="200.0" y="210.0" text-anchor="end">right answer</text><g class="mark"><title>Qwen2.5-Math-1.5B, right answer: 8 of 32</title><rect class="s1" x="210" y="190.0" width="82.5" height="16" rx="3"/></g><text class="t-val" x="298.5" y="203.0" text-anchor="start">8/32</text><g class="mark"><title>Qwen2.5-0.5B, right answer: 0 of 32</title><rect class="s2" x="210" y="208.0" width="2.0" height="16" rx="3"/></g><text class="t-val" x="218.0" y="221.0" text-anchor="start">0/32</text><text class="t-tick" x="200.0" y="256.0" text-anchor="end">right answer and format</text><g class="mark"><title>Qwen2.5-Math-1.5B, right answer and format: 1 of 32</title><rect class="s1" x="210" y="236.0" width="10.3" height="16" rx="3"/></g><text class="t-val" x="226.3" y="249.0" text-anchor="start">1/32</text><g class="mark"><title>Qwen2.5-0.5B, right answer and format: 0 of 32</title><rect class="s2" x="210" y="254.0" width="2.0" height="16" rx="3"/></g><text class="t-val" x="218.0" y="267.0" text-anchor="start">0/32</text><line class="grid" x1="210.0" y1="46" x2="210.0" y2="276"/><text class="t-tick" x="210.0" y="292.0" text-anchor="middle">0</text><line class="grid" x1="292.5" y1="46" x2="292.5" y2="276"/><text class="t-tick" x="292.5" y="292.0" text-anchor="middle">8</text><line class="grid" x1="375.0" y1="46" x2="375.0" y2="276"/><text class="t-tick" x="375.0" y="292.0" text-anchor="middle">16</text><line class="grid" x1="457.5" y1="46" x2="457.5" y2="276"/><text class="t-tick" x="457.5" y="292.0" text-anchor="middle">24</text><line class="grid" x1="540.0" y1="46" x2="540.0" y2="276"/><text class="t-tick" x="540.0" y="292.0" text-anchor="middle">32</text><text class="t-tick" x="375.0" y="312.0" text-anchor="middle">answers out of 32 (4 questions x 8 samples)</text></svg><figcaption>What two raw base models do with the Table 1 template, before any RL: 32 answers each (4 questions, 8 samples). Almost no answer follows the format, and only the maths model ever gets an answer right.</figcaption></figure>
-
-Three things stand out. First, the format is almost never right. Each model wrote the strict shape once in 32 tries. Most answers ignore the tags and solve the problem in ordinary prose, the way the maths model was trained to write. The template asks politely, and a base model does not have to obey.
-
-Second, the maths model already knows some maths. It got 8 of 32 answers right, and our checker and math-verify agreed on every one of the 64 answers. Most of those right answers sit in a `\boxed{}` with no tags at all, so they score 1, not 2. The 0.5B model got none right.
-
-The log above prints only counts. The full text of every answer is saved in `results/part3_run.json`, and the answers quoted in the rest of this section are copied from that file.
-
-<figure class="fig sketch"><svg viewBox="0 0 600 410" role="img" aria-label="A funnel for the maths base model before any RL. Of 32 answers, 8 are right, and only 1 is right and in the strict format."><text class="sk-t sk-b" x="300" y="30" font-size="21" text-anchor="middle">the maths base model, before any RL</text><path class="sk-f0" d="M20 52L580 52L510 132L90 132Z"/><path class="sk-l0" d="M19.1 51.4 C132.8 53.8, 244.1 53.7, 579.3 51.4 M19.8 51.9 C215.3 54.8, 411.7 54.8, 580 51.7 M578.6 51.7 C557.9 78.1, 536.2 103.8, 511.9 134.1 M580.1 52.4 C560.4 74.2, 542.1 96.7, 510.9 132.5 M509.6 131.1 C379.5 133.9, 250 134.1, 90.5 132.7 M509.6 132.6 C412.5 134.3, 315.4 134.3, 90.3 132.2 M88.9 129.8 C77.3 116.4, 62.7 99.8, 20.2 51.5 M89.5 133.1 C66.1 103, 41.3 75.6, 19 53"/><text class="sk-t sk-b" x="300" y="100" font-size="22" text-anchor="middle">32 answers</text><path class="sk-f1" d="M100 150L500 150L430 230L170 230Z"/><path class="sk-l1" d="M100.5 151.1 C179.7 147.7, 261 148.2, 499.8 150.7 M99.9 149.4 C248.6 148.3, 396.5 149.2, 500.2 149.4 M498.1 150 C474.1 177.8, 452 206.1, 431.2 228.9 M499.3 150.7 C476.2 178.2, 449.9 204.9, 430.3 229.8 M428.6 230.3 C343.9 232.9, 261.3 232.6, 170.6 228.9 M429.5 229.9 C376.4 229, 321.6 230.6, 170.5 229.4 M170.3 229.7 C148.6 208.9, 126 182.7, 98.6 150.4 M170.8 231.1 C149.2 204.6, 127.6 179.8, 100.6 151"/><text class="sk-t sk-b" x="300" y="198" font-size="22" text-anchor="middle">8 right</text><path class="sk-f3" d="M180 248L420 248L384 328L216 328Z"/><path class="sk-l3" d="M179.7 248.6 C229 247.1, 275.1 248.9, 420.8 247.6 M180.1 248.3 C274.1 247.7, 369 248.5, 420.7 248.7 M422 248.3 C409 275.6, 394.2 306.6, 384.6 328.2 M420.7 248.9 C413.3 265.9, 404.7 283.1, 383.6 327.1 M385.6 325.9 C328.1 328.1, 270.3 331.5, 216.6 328.4 M383.5 328.8 C318.8 326.3, 254.3 325.8, 216.5 328.4 M217.7 329.6 C201 295.3, 187.7 268.5, 181.5 249.3 M216 329.1 C205.5 306.2, 196.3 284, 180 249"/><text class="sk-t sk-b" x="300" y="284" font-size="21" text-anchor="middle">1 right</text><text class="sk-t sk-b" x="300" y="310" font-size="21" text-anchor="middle">and tidy</text><text class="sk-t" x="300" y="372" font-size="20" text-anchor="middle">RL turns that one answer into a habit.</text></svg><figcaption>In short: of the 32 answers of the maths base model, 8 were right and only 1 was right and in the strict format. RL starts from that one.</figcaption></figure>
-
-Third, look at what the reward does with a near miss. One maths-model answer to $$1 - 2 + 3 - \dots - 100$$ ends with "the required sum is equal to $$-\underline{\underline{50}}$$". The number is right, but it sits in no box and no tag, so the reward is 0. Another boxes $$4^{\frac{3}{2}}$$ for "what power of 4 is 8?". It found $$\tfrac{3}{2}$$ in its working and then boxed the wrong thing, so it scores 0 too. The rules pay only for an answer stated where the checker looks.
-
-Here is the one answer from the maths model that earned the full reward of 2:
-
-```text
-<think>
-  Let's solve the problem step by step.
-  We can pair the terms as follows: $(1-2) + (3-4) + (5-6) + \dots + (99-100)$.
-  Each pair sums to $-1$.
-  There are 50 such pairs because there are 100 terms in total.
-  Therefore, the sum of each pair is $-1$, and there are 50 pairs, so the total sum is $-1 \times 50 = -50$.
-</think>
-
-<answer>
-  The answer is \boxed{-50}.
-</answer>
-```
-
-And here is the one answer from the 0.5B model in the right format. It scores 1 for the shape and 0 for the content, because the house question asks for the profit, 70000:
-
-```text
-<think> First we need to determine the actual value of the house, which is $80,000</think> <answer> So, $80,000 + $50,000 = $130,000</answer>
-```
-
-### Why this starting point is enough for RL
-
-GRPO learns from the differences inside a group, not from the rewards alone. Recall Equation 3 from [Part 2](part-2-grpo.md): each reward minus the group mean, divided by the group's standard deviation. Take the maths model on MATH-500 question 16. Its eight rewards were 0, 0, 1, 0, 2, 0, 0, 0. The mean is 0.375, and the advantages are:
-
-```text
-MATH-500 16  gold -50          think tags 1/8  answer tags 2/8  strict format 1/8  correct 2/8 (math-verify 2/8)  hit 1024 tokens 1/8  38 s
-   rewards (accuracy + format): [0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0]
-   GRPO advantages (Eq. 3)    : [-0.5, -0.5, 0.84, -0.5, 2.18, -0.5, -0.5, -0.5]
-```
-
-The tidy, correct answer gets the largest push, +2.18. The right answer without the format gets a smaller one, +0.84. The six others are pushed down a little. One update of this kind makes the format slightly more likely. Thousands of them turn a rare shape into the habit of every answer.
-
-Now compare the 0.5B model. On three of its four questions, all eight rewards were 0. Then every advantage is 0, and GRPO learns nothing from that question. Only 1 of its 4 groups had any signal, against 4 of 4 for the maths model. This is the practical meaning of "a good base model".
-
-RL cannot reward a behaviour that the model never shows; it can only make a rare good answer common. A base model with no right answers gives RL nothing to climb from.
-
-Our run is tiny: two small models, four questions, eight samples, and answers capped at 1,024 tokens. DeepSeek-V3-Base is far larger, and the paper does not report how often it followed the template at step 0. Our numbers show the shape of the starting point, not R1-Zero's real one. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows what RL built from there.
+The empty think block matters most. A model that writes `<think></think>` and then the answer gets the full format reward for no thinking at all. Under RL, a hole like this is dangerous. The model tries millions of outputs, and every one that falls into the hole is paid.
 
 > [!TAKEAWAYS] Key takeaways
-> - The reward is the only training signal of RL, so it decides what the model learns. R1-Zero uses two rule-based rewards, not a neural network.
+> - The reward carries all the feedback about the task, so it decides what the model learns. (GRPO adds only a weak pull toward the reference model.) R1-Zero uses two rule-based rewards, not a neural network.
+> - A reward model of RLHF learns from comparisons. Its loss is minus the log of the chance that the chosen answer wins, and only the difference of two scores counts.
 > - The accuracy reward checks the final answer. For maths it reads the answer from a box and compares it with the known answer; for code it runs predefined tests.
-> - The format reward checks the shape: reasoning inside think tags, then the answer. The later long version adds the two rewards with equal weight, so each output scores 0, 1 or 2.
+> - The format reward checks the shape: reasoning inside think tags, then the answer. The later long version adds the two rewards with equal weight, so in our version each output scores 0, 1 or 2.
 > - A maths checker is harder than it looks. A one-line regex breaks on nested braces, and our checker and the math-verify library disagreed on 5 of 15 tricky answer pairs.
-> - The authors refused outcome and process reward models for three reasons: reward hacking in large-scale RL, the cost of retraining, and a more complex pipeline.
-> - Reward hacking is Goodhart's law in RL: optimise a proxy too hard and the true goal falls. Gao et al. (2022) measured the gold reward rising, then falling.
-> - Rules can be hacked too: a "the answer appears somewhere" rule pays a list of numbers on 90.2% of GSM8K. But a rule's holes are visible and easy to close.
-> - Table 1 fixes only the structure. It does not ask for reflection or any strategy, so whatever reasoning appears later must come from RL itself.
-> - Before any RL, our two small base models wrote the strict format in 1 of 32 answers each. The maths model was right in 8 of 32. GRPO had a signal on all 4 of its questions, but on only 1 of 4 for the 0.5B model.
+> - A loose format rule has holes too: our regex paid for an empty think block, and the parser did not.
 
-## The paper and the code
+Next: [why the authors refused a learned reward](r1-reward-hacking-and-the-template.md#why-not-a-neural-reward-model), and the prompt that starts training.
 
-Paper: [arXiv 2501.12948](https://arxiv.org/abs/2501.12948) · Official repo: [deepseek-ai/DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1) · Our scripts: [code/papers/deepseek-r1](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)

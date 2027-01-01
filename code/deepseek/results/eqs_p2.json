@@ -1,0 +1,537 @@
+[
+ {
+  "id": "ffn-count",
+  "name": "Parameters of one feed-forward network",
+  "tex": [
+   "\\text{parameters of one FFN} = 3 \\times d \\times w"
+  ],
+  "kind": "derived",
+  "source": "Counted from the SwiGLU of Shazeer (2020)",
+  "url": "https://arxiv.org/abs/2002.05202",
+  "matters": "Every expert and every dense layer is counted with this product, so all the totals of the page rest on it.",
+  "at": "a-map-of-the-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "moe-same-work",
+  "name": "Nine small experts do the work of one dense network",
+  "tex": [
+   "\\underbrace{3 \\times 7{,}168 \\times 18{,}432}_{\\text{dense FFN}} = 396{,}361{,}728 = 9 \\times \\underbrace{3 \\times 7{,}168 \\times 2{,}048}_{\\text{one expert}}"
+  ],
+  "kind": "count",
+  "source": "Counted from config.json of DeepSeek-V3",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
+  "matters": "It shows what the design buys: the same work for each token, with 28.6 times the parameters to learn with.",
+  "at": "why-mixture-of-experts",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "segment-same-cost",
+  "name": "Cutting the experts smaller costs nothing",
+  "tex": [
+   "\\underbrace{3 \\times d \\times \\frac{w}{m}}_{\\text{one small expert}} \\times \\underbrace{m \\times K}_{\\text{small experts used}} = 3 \\times d \\times w \\times K"
+  ],
+  "kind": "derived",
+  "source": "Algebra for DeepSeekMoE, §3.1",
+  "url": "https://arxiv.org/abs/2401.06066",
+  "matters": "If the finer cut cost more, a better score could come from the extra work and not from the arrangement.",
+  "at": "step-1-cut-each-expert-into-smaller-pieces",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "teams",
+  "name": "The number of possible teams of experts",
+  "tex": [
+   "\\binom{n}{k} = \\frac{n!}{k!\\,(n-k)!}"
+  ],
+  "kind": "standard",
+  "source": "Binomial coefficient; used in DeepSeekMoE, §3.1",
+  "url": "https://en.wikipedia.org/wiki/Binomial_coefficient",
+  "matters": "More possible teams for the same cost is the reason DeepSeek gives for many small experts.",
+  "at": "step-1-cut-each-expert-into-smaller-pieces",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "affinity",
+  "name": "The score of an expert for a token",
+  "tex": [
+   "s_{i,t} = \\mathrm{Sigmoid}(u_t^{\\top} e_i), \\qquad \\mathrm{Sigmoid}(x) = \\frac{1}{1 + e^{-x}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 15",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "With a softmax in its place, the gap between two experts would depend on all the others, and a bias would be hard to set.",
+  "at": "the-equations-of-one-v3-moe-layer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "gate",
+  "name": "Keep the top 8 and rescale them",
+  "tex": [
+   "g'_{i,t} = \\begin{cases} s_{i,t} & s_{i,t} \\in \\mathrm{Topk}(\\{s_{j,t}\\}, K_r) \\\\ 0 & \\text{otherwise} \\end{cases}, \\qquad\ng_{i,t} = \\frac{g'_{i,t}}{\\sum_{j=1}^{N_r} g'_{j,t}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 13 and 14",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Without the division, the size of the output would swing with how high the kept scores happen to be.",
+  "at": "the-equations-of-one-v3-moe-layer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "moe-output",
+  "name": "The output of a mixture-of-experts layer",
+  "tex": [
+   "h'_t = u_t + \\sum_{i=1}^{N_s} \\mathrm{FFN}^{(s)}_i(u_t) + \\sum_{i=1}^{N_r} g_{i,t}\\, \\mathrm{FFN}^{(r)}_i(u_t)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 12; the weighted sum is from Shazeer et al. (2017), Eq. 1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "An expert with a gate of 0 adds nothing, so it need not run: this is where the saving of work comes from.",
+  "at": "the-equations-of-one-v3-moe-layer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "router-slope",
+  "name": "How the router learns from the experts it picked",
+  "tex": [
+   "\\frac{\\partial R}{\\partial s_k} = \\frac{E_k}{S} - \\frac{\\sum_i s_i E_i}{S^2} = \\frac{E_k - R}{S}"
+  ],
+  "kind": "derived",
+  "source": "Our derivative of DeepSeek-V3, Eq. 12 and 13",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "An expert that is never picked gets no signal at all, so a bad start can last: the reason for the bias.",
+  "at": "the-equations-of-one-v3-moe-layer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "fair-share",
+  "name": "The fair share of tokens for one expert",
+  "tex": [
+   "\\overline{\\mathrm{load}} = \\frac{T \\times K_r}{N_r}"
+  ],
+  "kind": "derived",
+  "source": "Counted; the expected load of Wang et al. (2024), §4.1",
+  "url": "https://arxiv.org/abs/2408.15664",
+  "matters": "The bias rule and MaxVio both compare a load with this number.",
+  "at": "load-balancing-keeping-256-experts-busy",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bias-rule",
+  "name": "The bias that keeps the experts busy",
+  "tex": [
+   "g'_{i,t} = \\begin{cases} s_{i,t} & s_{i,t} + b_i \\in \\mathrm{Topk}(\\{s_{j,t} + b_j\\}, K_r) \\\\ 0 & \\text{otherwise} \\end{cases}\n\\qquad\\quad\nb_i \\leftarrow b_i - \\gamma \\cdot \\mathrm{sign}\\big(\\mathrm{load}_i - \\overline{\\mathrm{load}}\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 16; Wang et al. (2024), Algorithm 1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Without it a few experts take most tokens: the busiest one in our run got 678 where 128 is fair.",
+  "at": "the-bias-rule-written-out",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "bias-flip",
+  "name": "When the bias changes the choice",
+  "tex": [
+   "s_A + b_A < s_B + b_B \\quad\\Longleftrightarrow\\quad s_A - s_B < b_B - b_A"
+  ],
+  "kind": "derived",
+  "source": "Our algebra from DeepSeek-V3, Eq. 16",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It says how strong the bias is: it decides close calls, and leaves a clear choice of the router alone.",
+  "at": "the-bias-rule-written-out",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "maxvio",
+  "name": "How uneven the load is",
+  "tex": [
+   "\\mathrm{MaxVio} = \\frac{\\max_i \\mathrm{load}_i - \\overline{\\mathrm{load}}}{\\overline{\\mathrm{load}}}"
+  ],
+  "kind": "paper",
+  "source": "Wang et al. (2024), Eq. 4",
+  "url": "https://arxiv.org/abs/2408.15664",
+  "matters": "The GPU with the busiest expert sets the pace, so the largest load counts and not the average one.",
+  "at": "a-simulation-watch-the-bias-even-out-the-load",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "chance-spread",
+  "name": "The unevenness that chance alone makes",
+  "tex": [
+   "\\sqrt{T\\,p\\,(1-p)} = \\sqrt{4{,}096 \\times \\tfrac{1}{32} \\times \\tfrac{31}{32}} = 11.1 \\text{ tokens}"
+  ],
+  "kind": "standard",
+  "source": "Standard deviation of the binomial distribution",
+  "url": "https://en.wikipedia.org/wiki/Binomial_distribution",
+  "matters": "It explains why no balancing rule can bring MaxVio to 0 on one batch of random tokens.",
+  "at": "a-simulation-watch-the-bias-even-out-the-load",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "balance-loss",
+  "name": "The balance loss",
+  "tex": [
+   "\\mathcal{L}_{\\mathrm{Bal}} = \\alpha \\sum_{i=1}^{N_r} f_i P_i, \\qquad\nf_i = \\frac{N_r}{K_r T} \\sum_{t=1}^{T} \\mathbb{1}\\big(\\text{token } t \\text{ picks expert } i\\big), \\qquad\nP_i = \\frac{1}{T} \\sum_{t=1}^{T} \\frac{s_{i,t}}{\\sum_{j} s_{j,t}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 17 to 20",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It is the older remedy for a router that collapses, and V3 keeps a very weak copy as a safety net.",
+  "at": "the-classic-fix-an-auxiliary-loss",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "balance-slope",
+  "name": "Which way the balance loss pushes",
+  "tex": [
+   "\\frac{\\partial}{\\partial s_k} \\sum_i f_i\\, \\frac{s_i}{S} = \\frac{f_k}{S} - \\frac{\\sum_i f_i\\, s_i}{S^2} = \\frac{1}{S} \\Big( f_k - \\sum_i f_i\\, \\frac{s_i}{S} \\Big)"
+  ],
+  "kind": "derived",
+  "source": "Our derivative of DeepSeek-V3, Eq. 17 to 20",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It shows that the loss lowers the scores of busy experts, and that it does so by a gradient into the model.",
+  "at": "which-way-the-loss-pushes",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "maxvio-max",
+  "name": "The largest possible MaxVio",
+  "tex": [
+   "\\mathrm{MaxVio}_{\\max} = \\frac{T - T K_r / N_r}{T K_r / N_r} = \\frac{N_r}{K_r} - 1 = \\frac{256}{8} - 1 = 31"
+  ],
+  "kind": "derived",
+  "source": "Our bound from Wang et al. (2024), Eq. 4",
+  "url": "https://arxiv.org/abs/2408.15664",
+  "matters": "It tells you that the 31 in our collapse run is total collapse and not just a bad batch.",
+  "at": "a-harsher-test-a-router-that-collapses",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "node-score",
+  "name": "The score that picks the 4 machines",
+  "tex": [
+   "\\mathrm{score}_{n,t} = \\sum_{i \\,\\in\\, \\mathrm{Topk}(\\{s_{j,t} + b_j \\,:\\, j \\text{ on node } n\\},\\ K_r / M)} (s_{i,t} + b_i)"
+  ],
+  "kind": "derived",
+  "source": "The rule of DeepSeek-V3, §2.1.2 (in words) and its reference code",
+  "url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py",
+  "matters": "A free choice would send a token to 5.3 machines on average in our random test, over the slow network.",
+  "at": "how-the-4-nodes-are-chosen",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mla-latent",
+  "name": "One short vector for all keys and values",
+  "tex": [
+   "c^{KV}_t = W^{DKV} h_t, \\qquad k^{C}_t = W^{UK} c^{KV}_t, \\qquad v^{C}_t = W^{UV} c^{KV}_t"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Eq. 9 to 11; DeepSeek-V3, Eq. 1, 2 and 5",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "Only the short vector is stored, so the cache no longer grows with the number of heads.",
+  "at": "compress-then-cache-the-compressed-version",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "mla-cache",
+  "name": "What one token leaves in memory",
+  "tex": [
+   "\\text{MLA cache per token} = (d_c + d^R_h) \\times l \\times b",
+   "(512 + 64) \\times 61 \\times 2 = 70{,}272 \\text{ bytes} = 68.6 \\text{ KiB}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, §2.1.3 and Table 1 (in numbers); the bytes are ours",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "This number times the length of the chat is the memory a conversation holds on the GPU.",
+  "at": "compress-then-cache-the-compressed-version",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "mha-cache",
+  "name": "What plain attention would leave in memory",
+  "tex": [
+   "\\underbrace{128}_{\\text{heads}} \\times \\underbrace{(192 + 128)}_{\\text{key + value}} \\times \\underbrace{61}_{\\text{layers}} \\times \\underbrace{2}_{\\text{bytes}} = 4{,}997{,}120 \\text{ bytes}"
+  ],
+  "kind": "derived",
+  "source": "DeepSeek-V2, Table 1, with the head sizes of V3 and 2 bytes for a number",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "It is the size MLA is compared with: 71 times more, so one chat of 128K tokens nearly fills eight 80 GB GPUs.",
+  "at": "how-small-is-70272-bytes",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "absorb-key",
+  "name": "Move the matrix to the query",
+  "tex": [
+   "q^{\\top} \\big(W^{UK} c\\big) \\;=\\; \\big(W^{UK\\top} q\\big)^{\\top} c"
+  ],
+  "kind": "derived",
+  "source": "Our algebra for DeepSeek-V2, §2.1.2 (\"can be absorbed\")",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "Without it every key of every earlier token would be computed again at each step.",
+  "at": "absorption-never-rebuild-the-keys-at-all",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "attention",
+  "name": "From scores to the output of a head",
+  "tex": [
+   "a_j = \\frac{e^{\\beta\\, q^{\\top} k_j}}{\\sum_{m} e^{\\beta\\, q^{\\top} k_m}}, \\qquad o = \\sum_j a_j\\, v_j"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Eq. 18; DeepSeek-V3, Eq. 10; the scale is from Vaswani et al. (2017)",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "Without the scale, scores of long keys are so large that one weight takes nearly everything.",
+  "at": "absorption-never-rebuild-the-keys-at-all",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "absorb-value",
+  "name": "Mix first, then apply the matrix once",
+  "tex": [
+   "o = \\sum_j a_j \\big(W^{UV} c_j\\big) = W^{UV} \\Big( \\sum_j a_j\\, c_j \\Big)"
+  ],
+  "kind": "derived",
+  "source": "Our algebra for DeepSeek-V2, §2.1.2 (\"can be absorbed\")",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "It removes the other half of the rebuild: no value of an earlier token is ever computed.",
+  "at": "absorption-never-rebuild-the-keys-at-all",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "absorb-cost",
+  "name": "The work for one cached token, both ways",
+  "tex": [
+   "\\underbrace{32{,}768 \\times 512}_{\\text{rebuild keys and values}} + \\underbrace{128 \\times (192 + 128)}_{\\text{score and mix}} = 16{,}818{,}176",
+   "128 \\times (576 + 512) = 139{,}264"
+  ],
+  "kind": "count",
+  "source": "Counted from the shapes in config.json",
+  "url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py",
+  "matters": "The absorbed order does about 120 times less work for each earlier token.",
+  "at": "absorption-never-rebuild-the-keys-at-all",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "rope-distance",
+  "name": "After RoPE, only the distance counts",
+  "tex": [
+   "(R_t\\, q)^{\\top} (R_j\\, k) = q^{\\top} R_t^{\\top} R_j\\, k = q^{\\top} R_{j-t}\\, k"
+  ],
+  "kind": "paper",
+  "source": "RoFormer (Su et al., 2021), Eq. 16",
+  "url": "https://arxiv.org/abs/2104.09864",
+  "matters": "The model learns \"three tokens back\" once, and it holds at every place in the text.",
+  "at": "why-position-needs-its-own-small-key",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "rope-clash",
+  "name": "Why a rotated key cannot be absorbed",
+  "tex": [
+   "q^{\\top} R_{j-t}\\, W^{UK} c_j = \\big( W^{UK\\top} R_{t-j}\\, q \\big)^{\\top} c_j"
+  ],
+  "kind": "derived",
+  "source": "Our algebra for DeepSeek-V2, §2.1.3",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "With rotated content keys, each cached token needs its own changed query, and the saving of absorption is gone.",
+  "at": "why-position-needs-its-own-small-key",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mla-position",
+  "name": "The position key and the two queries",
+  "tex": [
+   "k^{R}_t = \\mathrm{RoPE}\\big(W^{KR} h_t\\big), \\qquad\nc^{Q}_t = W^{DQ} h_t, \\qquad\nq^{C}_t = W^{UQ} c^{Q}_t, \\qquad\nq^{R}_t = \\mathrm{RoPE}\\big(W^{QR} c^{Q}_t\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Eq. 12 to 15; DeepSeek-V3, Eq. 3 and 6 to 8",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "A separate key of 64 numbers carries the position, so the content key needs no rotation and can be absorbed.",
+  "at": "why-position-needs-its-own-small-key",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "two-part-score",
+  "name": "Content and position are scored apart",
+  "tex": [
+   "q_{t,i}^{\\top} k_{j,i} = \\underbrace{q^{C\\,\\top}_{t,i}\\, k^{C}_{j,i}}_{\\text{content: what is it?}} + \\underbrace{q^{R\\,\\top}_{t,i}\\, k^{R}_{j}}_{\\text{position: where is it?}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Eq. 16 to 18; DeepSeek-V3, Eq. 4, 9 and 10",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "The first part can be read from the latent and the second from the small key, so nothing is rebuilt.",
+  "at": "why-position-needs-its-own-small-key",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "gloeckle-loss",
+  "name": "One loss for each future token",
+  "tex": [
+   "L_n = -\\sum_{t} \\sum_{i=1}^{n} \\log P(x_{t+i} \\mid z_t)"
+  ],
+  "kind": "paper",
+  "source": "Gloeckle et al. (2024), §2",
+  "url": "https://arxiv.org/abs/2404.19737",
+  "matters": "It is the design V3 started from: every head guesses alone, without the tokens in between.",
+  "at": "multi-token-prediction-learning-to-see-two-tokens-ahead",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "chain-rule",
+  "name": "Two tokens, one after the other",
+  "tex": [
+   "P(t_2, t_3 \\mid t_1) = P(t_2 \\mid t_1) \\times P(t_3 \\mid t_1, t_2)"
+  ],
+  "kind": "standard",
+  "source": "The chain rule of probability",
+  "url": "https://en.wikipedia.org/wiki/Chain_rule_(probability)",
+  "matters": "A head that cannot see the token in between can give a good chance to a pair that no text contains.",
+  "at": "multi-token-prediction-learning-to-see-two-tokens-ahead",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mtp-module",
+  "name": "The module that looks two tokens ahead",
+  "tex": [
+   "h'^{k}_i = M_k\\big[\\mathrm{RMSNorm}(h^{k-1}_i);\\ \\mathrm{RMSNorm}(\\mathrm{Emb}(t_{i+k}))\\big], \\qquad\nh^{k}_{1:T-k} = \\mathrm{TRM}_k\\big(h'^{k}_{1:T-k}\\big), \\qquad\nP^{k}_{i+k+1} = \\mathrm{OutHead}\\big(h^{k}_i\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 21 to 23",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It is given the true next token, so its guess of the token after it is not blind.",
+  "at": "multi-token-prediction-learning-to-see-two-tokens-ahead",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mtp-loss",
+  "name": "The loss with the extra prediction",
+  "tex": [
+   "\\mathcal{L}^{k}_{\\mathrm{MTP}} = -\\frac{1}{T} \\sum_{i=2+k}^{T+1} \\log P^{k}_i[t_i], \\qquad\n\\mathcal{L} = \\mathcal{L}_{\\mathrm{main}} + \\frac{\\lambda}{D} \\sum_{k=1}^{D} \\mathcal{L}^{k}_{\\mathrm{MTP}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3, Eq. 24 and 25",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "The weight decides how hard the second guess pulls on the model: 0.3 early in training, 0.1 late.",
+  "at": "multi-token-prediction-learning-to-see-two-tokens-ahead",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "draft-tokens",
+  "name": "Tokens for each step with one draft",
+  "tex": [
+   "\\text{tokens per step} = 1 + p"
+  ],
+  "kind": "derived",
+  "source": "Our mean, for the acceptance rate of DeepSeek-V3, §5.4.3",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It is the ceiling on the gain: with 85% to 90% accepted, no more than 1.85 to 1.90 times.",
+  "at": "at-inference-drop-it-or-use-it-as-a-drafter",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "draft-speed",
+  "name": "The speed-up after the cost of the draft",
+  "tex": [
+   "\\text{speed-up} = \\frac{1 + p}{1 + c}"
+  ],
+  "kind": "derived",
+  "source": "Our estimate from two numbers in DeepSeek-V3, §5.4.3",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It shows when drafting loses time: when the accepted share is smaller than the extra time of a step.",
+  "at": "at-inference-drop-it-or-use-it-as-a-drafter",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mla-count",
+  "name": "Parameters of the attention in one layer",
+  "tex": [
+   "\\begin{aligned}\n\\text{MLA, one layer} ={}& \\underbrace{d\\,r_q + r_q}_{\\text{query down, norm}} + \\underbrace{r_q\\,n_h\\,(d_h + d^R_h)}_{\\text{query up}} + \\underbrace{d\\,(d_c + d^R_h) + d_c}_{\\text{KV down, norm}} \\\\\n&+ \\underbrace{d_c\\,n_h\\,(d_h + d_v)}_{\\text{KV up}} + \\underbrace{n_h\\,d_v\\,d}_{\\text{output}}\n\\end{aligned}"
+  ],
+  "kind": "derived",
+  "source": "Counted from the weights in the released code",
+  "url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py",
+  "matters": "Attention is 1.7% of the stored model, but about 30% of what one token uses.",
+  "at": "the-671b-and-37b-counted-from-configjson",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "total-count",
+  "name": "The 671 billion, added up",
+  "tex": [
+   "\\text{total} = \\underbrace{2\\,V d}_{\\text{embedding, head}} + \\underbrace{61\\,(A + 2d)}_{\\text{attention, norms}} + \\underbrace{3\\,F}_{\\text{dense FFN}} + \\underbrace{58\\,(257\\,E + G)}_{\\text{experts, router}} + \\underbrace{d}_{\\text{last norm}}"
+  ],
+  "kind": "derived",
+  "source": "Counted from config.json of DeepSeek-V3",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
+  "matters": "It checks the 671B of the paper to the last parameter, and shows that nearly all of it is experts.",
+  "at": "the-671b-and-37b-counted-from-configjson",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "active-count",
+  "name": "What one token uses",
+  "tex": [
+   "\\text{active} = \\text{total} - L_{\\mathrm{MoE}} \\times (N_r - K_r) \\times P_{\\mathrm{expert}}",
+   "671{,}026{,}419{,}200 - 58 \\times 248 \\times 44{,}040{,}192 = 37{,}552{,}297{,}472"
+  ],
+  "kind": "derived",
+  "source": "Counted from config.json of DeepSeek-V3",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
+  "matters": "The stored size sets the memory you need, and the active size sets the work for each token.",
+  "at": "the-671b-and-37b-counted-from-configjson",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "mtp-count",
+  "name": "Parameters of the extra layer",
+  "tex": [
+   "\\text{MTP module} = \\underbrace{A + 2d + 257\\,E + G}_{\\text{one MoE layer}} + \\underbrace{d \\times 2d}_{M_k} + \\underbrace{3d}_{\\text{three norms}} = 11{,}610{,}068{,}224"
+  ],
+  "kind": "derived",
+  "source": "Counted from the parts in DeepSeek-V3, §2.2, and the checkpoint notes",
+  "url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md",
+  "matters": "It explains why the model page says 685B while the paper says 671B.",
+  "at": "why-hugging-face-says-685b",
+  "main": false,
+  "ok": true
+ }
+]

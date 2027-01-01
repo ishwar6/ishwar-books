@@ -136,7 +136,7 @@ def code_reward_asserts(code, tests, timeout=2.0):
     """Method 1: a trusted harness imports the submission and checks each test (call, expected value) itself.
     It prints a fresh random nonce only after every test passes, so a submission that prints a success marker
     or exits early gets nothing. (Not a full sandbox: real systems also lock the process down.)"""
-    nonce = secrets.token_hex(16)                                    # new for every call; the submission never sees it
+    nonce = secrets.token_hex(16)                                    # new for every call; not handed to the submission
     with tempfile.NamedTemporaryFile('w', suffix='.py', delete=False) as f:
         f.write(code)                                                # the submission, in its own file
     harness = HARNESS.replace('TESTS', repr(list(tests))).replace('PATH', repr(f.name))

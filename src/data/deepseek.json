@@ -45,7 +45,11 @@
         },
         {
           "slug": "deepseek-mla-multi-token-prediction-and-the-count",
-          "line": "70,272 bytes of memory for each token, two tokens ahead, and where 671B comes from."
+          "line": "70,272 bytes of memory for each token, and how attention reads it without rebuilding a key."
+        },
+        {
+          "slug": "deepseek-multi-token-prediction-and-the-count",
+          "line": "One extra layer that looks two tokens ahead, and 671B added up by hand."
         }
       ],
       "more": [
@@ -65,7 +69,7 @@
       "parts": [
         {
           "slug": "deepseek-3-training-v3",
-          "line": "Work out the $5.576M by hand, see what it leaves out, and follow the run."
+          "line": "Work out the $5.576M by hand, see what it leaves out, and follow the schedules."
         },
         {
           "slug": "deepseek-dualpipe-and-the-training-cluster",
@@ -73,7 +77,11 @@
         },
         {
           "slug": "deepseek-fp8-training",
-          "line": "Build a one-byte number from its bits, break it, and repair it as DeepSeek did."
+          "line": "Build a one-byte number from its bits, and see why small groups need their own scale."
+        },
+        {
+          "slug": "deepseek-fp8-sums-and-mixed-precision",
+          "line": "How to add one-byte products safely, and what has to stay wide."
         }
       ],
       "more": [
@@ -97,7 +105,11 @@
         },
         {
           "slug": "deepseek-the-grpo-objective-r1-zero-and-r1",
-          "line": "The clip and the leash by hand, R1-Zero from 15.6% to 77.9%, and the four stages of R1."
+          "line": "The ratio, the clip and the leash, each derived and worked by hand."
+        },
+        {
+          "slug": "deepseek-r1-zero-and-the-four-stages-of-r1",
+          "line": "R1-Zero from 15.6% to 77.9%, and the four stages that made R1."
         },
         {
           "slug": "deepseek-distilling-r1-its-cost-and-what-came-after",
@@ -108,7 +120,7 @@
         {
           "to": "/papers/deepseek-r1",
           "title": "The DeepSeek-R1 paper, section by section",
-          "line": "Eight parts and a background page, with the paper's own pages beside the text."
+          "line": "Eight parts in 23 short pages, with the paper's own pages beside the text."
         },
         {
           "to": "/papers/deepseek-r1/demo",
@@ -137,11 +149,15 @@
       "parts": [
         {
           "slug": "deepseek-5-sparse-attention-and-v3-2",
-          "line": "How a small indexer picks the 2,048 tokens that attention reads."
+          "line": "Why long context costs so much, and the small scorer in front of attention."
         },
         {
           "slug": "deepseek-what-sparse-attention-saves",
-          "line": "What it saves in work and reads, what it does not, and how the indexer learns."
+          "line": "How the best 2,048 tokens are found, what a skipped token costs, and the bill."
+        },
+        {
+          "slug": "deepseek-sparse-attention-measured-and-trained",
+          "line": "Measured cost, the price cut, a larger cache, and how the scorer learns."
         },
         {
           "slug": "deepseek-nsa-the-parent-of-sparse-attention",
@@ -152,6 +168,13 @@
         {
           "to": "/writings/attention-3-sliding-window-sparse",
           "text": "Sliding-window and sparse attention"
+        }
+      ],
+      "pages": [
+        {
+          "to": "/papers/deepseek-v32",
+          "title": "The DeepSeek-V3.2 paper, one short part at a time",
+          "line": "Parts 1 and 2 are ready: why models should read less, and the small scorer that finds the right words."
         }
       ]
     },
@@ -280,19 +303,35 @@
     },
     {
       "title": "The maths, from zero",
-      "text": "Every equation of the section, each built from a sum you can do by hand. Read it first if equations stop you.",
+      "text": "The equations of the section, each built from a sum you can do by hand. Read it first if equations stop you.",
       "parts": [
         {
           "slug": "deepseek-10-the-maths-from-zero",
-          "line": "School arithmetic up to softmax, the logarithm, the loss and the slope."
+          "line": "The weighted sum, the dot product, the matrix and softmax, from school arithmetic."
+        },
+        {
+          "slug": "deepseek-the-maths-of-one-training-step",
+          "line": "The logarithm, the loss, the slope, and one step of learning by hand."
         },
         {
           "slug": "deepseek-the-maths-of-the-model",
-          "line": "Attention, low rank, the expert gate, rounding and top-k, each worked by hand."
+          "line": "Attention, low rank and the expert gate, each worked by hand."
+        },
+        {
+          "slug": "deepseek-the-maths-of-saving-work",
+          "line": "A second guess, numbers with fewer bits, and attention over fewer pairs."
         },
         {
           "slug": "deepseek-the-maths-of-learning-to-reason",
-          "line": "From a reward to the full GRPO objective in four steps, then pass@k and voting."
+          "line": "From a reward to the policy gradient and the group advantage, one round by hand."
+        },
+        {
+          "slug": "deepseek-the-maths-of-the-grpo-objective",
+          "line": "The ratio, the clip and the KL term join into the full equation, then pass@k and votes."
+        },
+        {
+          "slug": "deepseek-every-main-equation",
+          "line": "A list to come back to: each equation, its source, and the page that derives it."
         }
       ],
       "more": [

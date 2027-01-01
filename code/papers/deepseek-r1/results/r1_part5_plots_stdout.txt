@@ -1,0 +1,11 @@
+long version, Figure 7: 50 points for each line, steps 100 to 5,000
+  language consistency   with     first 0.969 (step 100), last 0.989 (step 5000), mean of the last 10 points 0.987, mean of all 50 0.984
+  language consistency   without  first 0.971 (step 100), last 0.866 (step 5000), mean of the last 10 points 0.895, mean of all 50 0.923
+  LiveCodeBench pass@1   with     first 0.371 (step 100), last 0.488 (step 5000), mean of the last 10 points 0.479, mean of all 50 0.451
+  LiveCodeBench pass@1   without  first 0.379 (step 100), last 0.507 (step 5000), mean of the last 10 points 0.487, mean of all 50 0.466
+  AIME accuracy          with     first 0.440 (step 100), last 0.575 (step 5000), mean of the last 10 points 0.594, mean of all 50 0.576
+  AIME accuracy          without  first 0.440 (step 100), last 0.598 (step 5000), mean of the last 10 points 0.606, mean of all 50 0.573
+long version, Figure 6, pass@1: 50: 0.335, 100: 0.334, 150: 0.343, 200: 0.332, 250: 0.334, 300: 0.345, 350: 0.346, 400: 0.338, 450: 0.335, 500: 0.322, 550: 0.318, 600: 0.338, 700: 0.289
+  reward: mean of the first 10 points 3.53, mean of the last 10 points 4.35 (70 points)
+Table 5: total 804,745 samples, mean 5355.3 tokens; the four reasoning domains 626,933, general 177,812; maths and code 75.4% of the samples
+  tokens: 4.31 billion in one pass; general is 22.1% of the samples but 5.9% of the tokens

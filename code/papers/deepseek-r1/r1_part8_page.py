@@ -8,6 +8,9 @@ the scripts). Directives, each alone on a line:
   @@COUNT path@@ (inline)     the number of lines of a file"""
 import ast, os, re
 
+# Since January 2027 part8.md is edited by hand (it was cut into three pages). Running this would undo that work.
+raise SystemExit('part8.md is the source now; this script is kept only as a record')
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 

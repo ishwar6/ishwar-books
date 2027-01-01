@@ -44,7 +44,7 @@ for name, (xa, xb, ytop) in panels.items():
         for (xa_, ya), (xb_, yb) in zip(curve, curve[1:]):
             if xa_ <= x <= xb_:
                 return ya + (yb - ya) * (x - xa_) / (xb_ - xa_)
-    lo = next(x for x in range(0, 131073, 64) if at(t, x) >= at(s, x))
+    lo = next(x for x in range(131073) if at(t, x) >= at(s, x))
     log(f'{name:8s} at 128K: Terminus ${at(t, 131072):.3f}, V3.2 ${at(s, 131072):.3f}, '
         f'ratio {at(t, 131072) / at(s, 131072):.1f}x; curves cross near {lo:,} tokens')
     log(f'{name:8s} at 32K:  Terminus ${at(t, 32768):.3f}, V3.2 ${at(s, 32768):.3f}; '

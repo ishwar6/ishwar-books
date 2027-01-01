@@ -4,25 +4,25 @@ description: "DeepSelect and its bound worked by hand, a trick that folds 64 ind
 date: 2027-01-01
 tags: [deepseek, releases, agents, tool-calls, computer-use, api, pricing]
 series: "DeepSeek, From the Ground Up"
-series_part: 29
+series_part: 33
 motif: timeline
 accent: "#2f9e8f"
 ---
 
-The [page before this one](deepseek-late-2026-releases.md#every-release-by-date) lists what DeepSeek released from September to December 2026. Three of those releases have a mechanism that is worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day. This page takes them one at a time, with every equation worked by hand.
+The [page before this one](deepseek-late-2026-releases.md#every-release-by-date) lists what DeepSeek released from September to December 2026. Three of those releases have a mechanism worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day.
 
-A number to start with. A sparse attention layer must pick the 512 best entries out of a very long list of scores. DeepSeek's new method for that job reads each score once. In our copy of it, with one million random scores, the slow part of the work handled only 10,815 entries. That is 1.08% of the input size.
+A number to start with. A sparse attention layer must pick the best entries, 512 of them in V4-Flash, out of a very long list of scores. DeepSeek's new method for that job reads each score once. In our copy of it, with one million random scores, the small top-k calls after that handled only 10,815 entries. That is 1.08% of the input size.
 
 ## DeepSelect: the top-k kernel of the lightning indexer
 
-DeepSeek Sparse Attention has two steps. A small scorer, the lightning indexer, gives every earlier entry a score. Then the model keeps the $$k$$ entries with the highest scores and reads only those. The [page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md#part-1-the-lightning-indexer) builds both steps from zero.
+DeepSeek Sparse Attention has two steps. A small scorer, the lightning indexer, gives every earlier entry a score. Then the model keeps the $$k$$ entries with the highest scores and reads only those, plus, in V4, a short window of recent tokens. The [page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md#part-1-the-lightning-indexer) builds both steps from zero.
 
 The second step has a name of its own.
 
 > [!DEFINITION] Top-k selection
 > **Top-k selection** takes a list of $$N$$ numbers and returns the $$k$$ largest, with their positions. It does not need to sort the whole list. It only needs the right set of $$k$$.
 
-That sounds like a small job. It is not, at this size. V3.2 keeps $$k = 2{,}048$$ single tokens. V4 keeps $$k = 512$$ entries, where one entry stands for four tokens, so a million tokens give about 250,000 scores. The choice is made again for every new token, in every layer that runs an indexer. In V4.1 fewer layers do: some reuse the choice of a layer before them, and the later indexers search a short list of 16,384 candidates. The scoring is matrix arithmetic, which graphics chips do very well. The selection is comparing and moving numbers, which they do less well. So the selection can become the slow step.
+That sounds like a small job. It is not, at this size. V3.2 keeps $$k = 2{,}048$$ single tokens. V4-Flash keeps $$k = 512$$ entries and V4-Pro 1,024, where one entry stands for four tokens, so a million tokens give about 250,000 scores. The choice is made again for every new token, in every layer that runs an indexer. In V4.1 fewer layers do: some reuse the choice of a layer before them, and the later indexers search a short list of 16,384 candidates. The scoring is matrix arithmetic, which graphics chips do very well. The selection is comparing and moving numbers, which they do less well. So the selection can become the slow step.
 
 DeepSelect is DeepSeek's answer, released on 10 September 2026 under the MIT license. Its README says it is "the TopK kernel used in DeepSeek Sparse Attention" for V3.2, V4 and V4.1, and for the sampler, and that it "achieves 2 ~ 20x speedup compared to vanilla `torch.topk`".
 
@@ -36,7 +36,7 @@ DeepSelect does this with three steps, which its design note calls scan, filter 
 2. **Filter.** Keep a number only if it is above the current bar, the threshold $$T$$. Put it in a small buffer of candidates.
 3. **Compact.** When the buffer holds $$k + B_2$$ numbers or more, run a small top-k on the buffer alone. Keep its best $$k$$. Set $$T$$ to the smallest of them.
 
-At the start $$T$$ is minus infinity, so the first block passes whole. Right after each compaction, $$T$$ is the $$k$$-th largest value seen so far. Until the next one it stays where it is, so it can be a little too low, but never too high. It can only rise.
+Assume finite scores and $$k \le N$$. At the start $$T$$ is minus infinity, so the first block passes whole. Right after each compaction, $$T$$ is the $$k$$-th largest value seen so far. Until the next one it stays where it is, so it can be a little too low, but never too high. It can only rise.
 
 ### A worked example
 
@@ -58,7 +58,7 @@ The answer is right: 10 and 9 are the two largest of the twelve. Now count the w
 
 ### Why the blocks come in a random order
 
-The example was kind. Suppose the scores came sorted from smallest to largest. Then every new number beats the bar, every number enters the buffer, and the filter saves nothing.
+Suppose the scores came sorted from smallest to largest. Then every new number beats the bar, every number enters the buffer, and the filter saves nothing.
 
 The design note answers this with one move: read the **blocks** in a random order. Inside a block the memory is still read in one piece, which is fast. If the order is drawn fresh, no fixed input is bad on average. A single unlucky order is still possible.
 
@@ -70,7 +70,13 @@ We checked this with our own copy of the algorithm (below). On 250,000 sorted sc
 
 The design note proves how much work the small top-k calls can expect. In words: the expected work grows with the size of the buffer and with the **logarithm** of the input length, not with the input length itself.
 
-$$\mathbb{E}[W] \le \left(1 + \frac{k}{B_2}\right) L \, H_m, \qquad m = \left\lceil \frac{N}{B} \right\rceil, \qquad L = k + B + B_2, \qquad H_m = \sum_{i=1}^{m} \frac{1}{i}$$
+$$
+\begin{gathered}
+\mathbb{E}[W] \le \left(1 + \frac{k}{B_2}\right) L \, H_m \\
+m = \left\lceil \frac{N}{B} \right\rceil, \quad L = k + B + B_2 \\
+H_m = \sum_{i=1}^{m} \frac{1}{i}
+\end{gathered}
+$$
 
 Read it from left to right.
 
@@ -80,13 +86,43 @@ Read it from left to right.
 - $$H_m$$ is the **harmonic number**: 1 + 1/2 + 1/3 and so on, down to $$1/m$$. It grows very slowly. For large $$m$$ it is close to $$\ln m + 0.577$$.
 - The factor $$1 + k/B_2$$ pays for the $$k$$ survivors that each compaction carries into the next one.
 
-**Where the harmonic number comes from.** Look at the $$i$$-th block in the random order. A number can enter the buffer only if it is among the top $$L$$ of everything read so far. Those top $$L$$ numbers are spread over $$i$$ blocks, and the order is random, so this block holds at most $$L/i$$ of them on average. Add that up over all blocks: $$L/1 + L/2 + \dots + L/m = L \, H_m$$. So the count $$A$$ of numbers that enter the buffer is, on average, at most $$L \, H_m$$.
+### Where the bound comes from
 
-**Where the factor comes from.** Each compaction inside the loop removes at least $$B_2$$ numbers. If there are $$R$$ of them, then $$R \times B_2 \le A$$. Each one also hands its $$k$$ survivors to the next call, which counts them again. So $$W = A + kR$$, and that is at most $$A \times (1 + k/B_2)$$. In the toy, $$A = 7$$ and $$R = 2$$, so $$W = 7 + 2 \times 2 = 11$$.
+The proof is the design note's, in smaller steps. Every average is over the random order of the blocks; the scores themselves are fixed.
 
-**The toy by hand.** For the 12 scores, $$m = 12/4 = 3$$ blocks. $$L = 2 + 4 + 2 = 8$$. $$H_3 = 1 + 1/2 + 1/3 = 1.833$$. The factor is $$1 + 2/2 = 2$$. So the bound is $$2 \times 8 \times 1.833 = 29.3$$. Our count was $$W = 11$$, well under it. With so few numbers the bound is loose; it is even larger than the input.
+**Step 1: who can enter the buffer.** Take a number $$x$$ that enters while the $$i$$-th block is read. It is above the bar. Every number that was read earlier and is no longer in the buffer is at or below the bar, so it is smaller than $$x$$. Numbers as large as $$x$$ can therefore sit in two places only: the buffer, with fewer than $$k + B_2$$ numbers, and this block, with at most $$B$$. That is fewer than $$L$$ in total. So $$x$$ is among the top $$L$$ of the $$i$$ blocks read so far.
 
-**The real settings.** The design note suggests $$B = B_2 = 1024$$ for $$k = 512$$. Then the factor is $$1 + 512/1024 = 1.5$$, and $$L = 512 + 1024 + 1024 = 2{,}560$$. For one million scores, $$m = \lceil 1{,}000{,}000 / 1024 \rceil = 977$$ blocks, and $$H_{977} = 7.4622$$. The bound is $$1.5 \times 2{,}560 \times 7.4622 = 28{,}655$$ numbers. That is under 3% of the input. Make the input four times longer and $$H_m$$ grows by only $$\ln 4 = 1.39$$.
+**Step 2: how many enter from one block.** Look at those $$i$$ blocks as a set. Their top $$L$$ numbers are spread over them in some fixed way. The order is random, so each of the $$i$$ blocks is equally likely to be the one that was read last. On average the last block then holds a share $$1/i$$ of the top $$L$$. With $$A_i$$ for the count that enters from the $$i$$-th block:
+
+$$
+\mathbb{E}[A_i] \le \frac{L}{i}
+$$
+
+**Step 3: add the blocks.** Let $$A$$ be the count of all numbers that enter. The average of a sum is the sum of the averages, so the harmonic number appears:
+
+$$
+\mathbb{E}[A] \le \frac{L}{1} + \frac{L}{2} + \dots + \frac{L}{m} = L \, H_m
+$$
+
+**Step 4: from $$A$$ to $$W$$.** Let $$R$$ be the number of compactions inside the loop. Each starts with at least $$k + B_2$$ numbers and keeps $$k$$, so it removes at least $$B_2$$. A number is removed only once, so $$R \times B_2 \le A$$. Each number is counted in $$W$$ when it first goes into a small top-k. The $$k$$ survivors of each compaction are counted again in the next small top-k, which may be the final one. So:
+
+$$
+W = A + k R \le \left(1 + \frac{k}{B_2}\right) A
+$$
+
+Take the average of both sides, put in step 3, and the bound is there. Equal scores do no harm: a number that only ties with the bar is thrown away, and step 1 still holds.
+
+**The toy by hand.** For the 12 scores, $$A = 7$$ and $$R = 2$$, so $$W = 7 + 2 \times 2 = 11$$, as we counted. The three blocks can be read in six orders, and $$W$$ is 11 in three of them and 10 in the other three. So the true average is 10.5. For the bound, $$m = 12/4 = 3$$, $$L = 2 + 4 + 2 = 8$$ and $$H_3 = 1 + 1/2 + 1/3 = 1.833$$. The factor is $$1 + 2/2 = 2$$, and the bound is $$2 \times 8 \times 1.833 = 29.3$$. With so few numbers it is loose.
+
+**Can the bound be reached?** Nearly. Suppose the blocks do not overlap: all of one block is above all of the next. Let every block hold the same number $$B$$, at least $$k + B_2$$. Then a block enters whole if it is the best one so far, and not at all if it is not. The $$i$$-th block is the best of $$i$$ with chance $$1/i$$, so the average is exact:
+
+$$
+\mathbb{E}[W] = (B + k) \, H_m
+$$
+
+With $$k = 1$$, $$B_2 = 100$$ and $$B = 100{,}000$$, the bound is only 1.1% above this. So the harmonic number is not a weakness of the proof. For such an input the work really grows that way. This case is ours; we checked it, and the bound, by trying every order of many small inputs.
+
+**The real settings.** The design note suggests $$B = B_2 = 1024$$ for $$k = 512$$. Then the factor is $$1 + 512/1024 = 1.5$$, and $$L = 512 + 1024 + 1024 = 2{,}560$$. For one million scores, $$m = \lceil 1{,}000{,}000 / 1024 \rceil = 977$$ blocks, and $$H_{977} = 7.4622$$. The bound is $$1.5 \times 2{,}560 \times 7.4622 = 28{,}655$$ numbers. That is under 3% of the input. Make the input four times longer and $$H_m$$ grows by only about $$\ln 4 = 1.39$$.
 
 ### Our own run
 
@@ -100,33 +136,35 @@ Random scores (float32, standard normal), k = 512, B = B2 = 1024, 20 random bloc
  1,000,000    977     7,743    10,815   10,987    28,655    1.08%
 ```
 
-Column `A` is how many different numbers entered the buffer: 7,743 of the million, or 0.77%. Column `W` is what the small top-k calls received, and it counts a survivor again in each call. The middle row is about the size of a V4 context of one million tokens. From 65,536 to one million scores the input grows 15 times, and `W` grows from 7,124 to 10,815, which is 1.5 times. The mean work stays under 40% of the bound in all three rows.
+Column `A` counts the numbers that entered the buffer, and column `W` what the small top-k calls received. The middle row is about the size of a V4 context of one million tokens. From 65,536 to one million scores the input grows 15 times, and `W` grows from 7,124 to 10,815, which is 1.5 times. The mean work stays under 40% of the bound in all three rows.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 360" role="img" aria-label="Three bars to scale. Read once: 1,000,000 scores. The proven bound on the work of the small top-k calls: 28,655. What our run measured: 10,815, which is 1.08%."><text class="sk-t sk-b" x="14" y="30" font-size="22" text-anchor="start">one million scores, k = 512</text><text class="sk-t" x="14" y="74" font-size="20" text-anchor="start">read once</text><path class="sk-f1" d="M26 84L542 84Q554 84 554 96L554 116Q554 128 542 128L26 128Q14 128 14 116L14 96Q14 84 26 84Z"/><path class="sk-l1" d="M25.1 83.4 C130 85.6, 232.5 85.5, 541.3 83.4 M25.8 83.9 C205.9 86.5, 386.9 86.5, 542 83.7 M542 84 C549.1 82.6, 553.7 87.7, 554.5 97.7 M542.7 84.6 C552.4 83.5, 554.5 87.7, 554.7 98.2 M554 97.9 C554.5 104, 555.1 108.5, 553.6 118 M553.3 96.1 C553.2 101.8, 554.4 106, 554.4 116.9 M554 116 C552.6 123.7, 549.1 127.9, 540.7 130.2 M555.3 116.6 C552.9 122.7, 547.5 129, 539.7 125.7 M542.1 127.8 C354 130, 164.6 129.3, 26.9 128.5 M541.6 128.4 C417.2 127.2, 291.9 127.3, 26.4 127.9 M26 128 C19.6 129.8, 16 123.5, 12.3 114.6 M27.5 126.3 C18.5 130.1, 13 125.1, 16.3 117.2 M13.6 117.7 C16.1 107.6, 15.7 104.7, 14.4 97.3 M13.5 114.9 C13.5 107.8, 14 101.5, 14.3 96.6 M14 96 C14.7 89.7, 18.5 82.4, 27.3 82 M14.8 97.6 C15.5 87.3, 18.8 84.8, 27.6 85.7 M26 84 C26 84, 26 84, 26 84 M26 84 C26 84, 26 84, 26 84"/><text class="sk-t sk-b" x="284" y="112.8" font-size="20" text-anchor="middle">1,000,000</text><text class="sk-t" x="14" y="168" font-size="20" text-anchor="start">bound on the small top-k calls</text><path class="sk-fbad" d="M18 178L25.5 178Q29.5 178 29.5 182L29.5 218Q29.5 222 25.5 222L18 222Q14 222 14 218L14 182Q14 178 18 178Z"/><path class="sk-lbad" d="M18.4 178.7 C19.3 177.7, 21.6 178, 25.4 178.5 M17.9 177.6 C21 177.8, 23.4 178.3, 25.6 177.6 M25.5 178 C30 176.1, 29.5 178, 30.4 180.5 M25.3 178.4 C27 179.2, 28.3 180, 30.6 183.4 M29.8 180.1 C28.1 191.1, 29.4 199.7, 27.5 220 M29.8 182.3 C29.6 190.3, 28.9 196.9, 28.5 217.9 M29.5 218 C30.2 218.7, 26.8 224.1, 24.3 221.7 M30.6 216.5 C30.8 221, 27.8 222.1, 25.4 224 M25 222.1 C22.7 221.9, 19.4 222.6, 18.8 222.7 M25.7 222.4 C23.7 222.3, 21 222.1, 18 222 M18 222 C17.5 221.9, 16 218.5, 15.5 216.1 M16.3 220.4 C16.3 223.3, 13.9 221.6, 12.6 216.8 M12.6 216.5 C14 208.3, 14.8 196.2, 14.8 183.8 M14.2 217.5 C13.9 207.5, 13.2 198, 13.9 181.2 M14 182 C15.1 177.2, 16.9 177.1, 16.6 177.9 M15.2 182.9 C15.4 177.5, 14.4 176.4, 18 177.5 M18 178 C18 178, 18 178, 18 178 M18 178 C18 178, 18 178, 18 178"/><text class="sk-t sk-cbad sk-b" x="42" y="208" font-size="21" text-anchor="start">28,655</text><text class="sk-t" x="14" y="262" font-size="20" text-anchor="start">measured in our run</text><path class="sk-f3" d="M16 272L18 272Q20 272 20 274L20 314Q20 316 18 316L16 316Q14 316 14 314L14 274Q14 272 16 272Z"/><path class="sk-l3 sk-hatch" d="M17.3 274.7 C17.3 274.7, 17.3 274.7, 17.3 274.7 M17.3 274.7 C17.3 274.7, 17.3 274.7, 17.3 274.7 M16.8 288.9 C16.8 288.9, 16.8 288.9, 16.8 288.9 M16.8 288.9 C16.8 288.9, 16.8 288.9, 16.8 288.9 M17.1 302.4 C17.1 302.4, 17.1 302.4, 17.1 302.4 M17.1 302.4 C17.1 302.4, 17.1 302.4, 17.1 302.4"/><path class="sk-l3" d="M15.8 272 C16.3 272.2, 16.8 272.1, 17.8 272.2 M16.1 272 C16.4 271.9, 16.8 272, 17.9 272.1 M18 272 C17.8 273.5, 20.6 273.8, 21.7 274.8 M16.1 271.9 C21 271.6, 20.4 270.4, 22 273.9 M20.9 273.2 C17.9 283.9, 20.6 299.1, 19.1 316 M20 274.6 C19.2 287.3, 21 300.8, 20.7 314.2 M20 314 C20.3 314.5, 21.4 318, 17 315 M20.9 312.7 C20.9 313.8, 18.3 314.2, 17.2 316.7 M18 316.2 C17.4 315.8, 17.1 315.8, 16.2 315.8 M17.9 316.1 C17.4 316, 16.6 316, 16 316 M16 316 C13.5 316.4, 15.9 314.3, 13.2 315.5 M16.6 314.5 C16.5 315.7, 15.8 315.8, 15.5 313.2 M14.9 314.8 C15.2 306.9, 14 295.3, 15.6 272.4 M13.4 314.8 C15.1 302.3, 14.2 289.9, 13 275 M14 274 C16 271.6, 13.9 272.5, 18.2 271.3 M16.1 273.5 C15.1 273.5, 15.5 270.7, 17.9 271.9 M16 272 C16 272, 16 272, 16 272 M16 272 C16 272, 16 272, 16 272"/><text class="sk-t sk-c3 sk-b" x="34" y="302" font-size="21" text-anchor="start">10,815, which is 1.08%</text><text class="sk-t sk-cq" x="586" y="346" font-size="19.5" text-anchor="end">bars to scale</text></svg><figcaption>In short: one million scores are read once. The small top-k calls handle only 10,815 entries in our run, which is 1.08% of that. The proven bound is 28,655.</figcaption></figure>
 
 ### How the kernel makes the filter fast
 
-The algorithm sets how **much** work there is. The kernel code sets how fast each piece runs. The design note describes two tricks, and both are small enough to follow.
+The design note also describes two tricks that make each piece run fast.
 
-**A bit mask in place of a second pass.** Many threads filter one block together, and each must know where to write its survivors. The usual way reads the data twice: once to count, once to write. DeepSelect's first pass also builds a 32-bit mask with one bit for each number: 1 if it passed. Suppose the mask is `0101`, read from the right. Bits 0 and 2 are set, so numbers 0 and 2 passed. The chip finds the lowest set bit in one instruction, and the code clears it with `mask &= mask - 1`. Here `0101 - 1 = 0100`, and `0101 & 0100 = 0100`: bit 0 is gone, and bit 2 is next.
+**A bit mask in place of a second pass.** Many threads filter one block together, and each must know where to write its survivors. The usual way reads the data twice: once to count, once to write. DeepSelect's first pass also builds a 32-bit mask with one bit for each number: 1 if it passed. Suppose the mask is `0101`, read from the right. Bits 0 and 2 are set, so numbers 0 and 2 passed. The code finds the lowest set bit with a built-in function, and clears it with `mask &= mask - 1`. Here `0101 - 1 = 0100`, and `0101 & 0100 = 0100`: bit 0 is gone, and bit 2 is next.
 
-**Adding integers with the floating-point adder.** The kernel is full of comparisons, and on the chip these compete with integer additions for the same hardware. The note observes that for two whole numbers from 0 to $$2^{22}$$, adding their bit patterns as 32-bit floats gives the same bits as adding them as integers. The reason is that such a small pattern $$x$$ stands for the tiny number $$x \times 2^{-149}$$. Patterns 3 and 5 add to $$8 \times 2^{-149}$$, which is pattern 8. This needs a chip mode that keeps such tiny numbers and does not round them to zero. So some integer additions go to the floating-point unit, which has more room for them.
+**Adding integers with the floating-point adder.** On the chip, comparisons compete with integer additions for the same hardware. The note observes that for two whole numbers from 0 to $$2^{22}$$, adding their bit patterns as 32-bit floats gives the same bits as adding them as integers. The reason is that such a small pattern $$x$$ stands for the tiny number $$x \times 2^{-149}$$. Patterns 3 and 5 add to $$8 \times 2^{-149}$$, which is pattern 8. This needs a chip mode that does not round such tiny numbers to zero.
 
 ### What is open, and the limits
 
 The code is on GitHub under MIT, with kernels for NVIDIA chips and, since 30 September, for Huawei Ascend. Version 1.1.0 (26 November) added 32-bit float input on Ascend.
 
-The README is narrow on purpose: "This repository only focuses on the following cases". There are two. The indexer case takes 16-bit `bfloat16` scores and is tuned for $$k = 512$$. The sampler case takes 32-bit scores over a vocabulary of about 128,000 tokens. In both, $$k$$ can be at most 4,096. The README gives its speed results as plots, with no table of times, so the only number in words is "2 ~ 20x". We did not run the kernel.
+The README is narrow on purpose: "This repository only focuses on the following cases". There are two. The indexer case takes 16-bit `bfloat16` scores and is tuned for $$k = 512$$. The sampler case takes 32-bit scores over a vocabulary of about 128,000 tokens. In both, $$k$$ can be at most 4,096. We did not run the kernel.
 
 ## A third-party result: 64 indexer heads folded into one
 
-DeepSelect speeds up the selection. A paper from December goes after the other half, the scoring. It is **not** by DeepSeek. Its authors are at Tencent, Tongji University and the Shenzhen Institutes of Advanced Technology, and it was accepted at ICLR 2027. We include it because it is about the lightning indexer and because its main step is one line of algebra.
+DeepSelect speeds up the selection. A paper from December (ICLR 2027) goes after the other half, the scoring. It is **not** by DeepSeek: its authors are at Tencent, Tongji University and the Shenzhen Institutes of Advanced Technology. Its main step is one line of algebra.
 
 ### The score, and where its cost is
 
 For each earlier entry, the indexer does not compute one similarity. It computes one for each of its heads and adds them with weights.
 
-$$I_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(q_{t,h}^{\top} k_s\right)$$
+$$
+I_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(q_{t,h}^{\top} k_s\right)
+$$
 
 Here $$t$$ is the token that asks and $$s$$ is one earlier entry. $$q_{t,h}$$ is the query vector of head $$h$$, and $$k_s$$ is the key vector of the entry. $$q_{t,h}^{\top} k_s$$ is their dot product. $$\mathrm{ReLU}$$ turns a negative number into zero and leaves a positive one alone. $$w_{t,h}$$ is the weight of head $$h$$ for this query. $$I_{t,s}$$ is the final score. The paper gives $$H = 64$$ heads and vectors of 128 numbers for V3.2 and V4.
 
@@ -137,17 +175,17 @@ Here $$t$$ is the token that asks and $$s$$ is one earlier entry. $$q_{t,h}$$ is
 >
 > **What it means:**
 >
-> Count the work for one query. Each of the $$S$$ earlier entries needs 64 dot products, one for each head. Each dot product multiplies 128 pairs of numbers. So the scan does $$S \times 64 \times 128$$ multiplications.
->
 > The ReLU is what forces the 64 separate dot products. It sits between the dot product and the sum, so each head must finish its own product before the sum can start.
 
 ### The fold
 
 Now remove the ReLU. The score becomes a plain weighted sum of dot products, and a dot product is linear. So the weights can move inside:
 
-$$\sum_{h=1}^{H} w_{t,h} \left(q_{t,h}^{\top} k_s\right) = \left(\sum_{h=1}^{H} w_{t,h} \, q_{t,h}\right)^{\!\top} k_s = \bar{q}_t^{\top} k_s$$
+$$
+\sum_{h=1}^{H} w_{t,h} \left(q_{t,h}^{\top} k_s\right) = \left(\sum_{h=1}^{H} w_{t,h} \, q_{t,h}\right)^{\!\top} k_s = \bar{q}_t^{\top} k_s
+$$
 
-The left side is 64 dot products for each key. The right side first builds one folded query $$\bar{q}_t$$, the weighted sum of the 64 query vectors. That step happens once for a query and does not touch the keys. Then each key needs **one** dot product. The two sides are equal exactly; this is the distributive law, not an approximation.
+The left side is 64 dot products for each key. The right side first builds one folded query $$\bar{q}_t$$, the weighted sum of the 64 query vectors. That step happens once for a query and does not touch the keys. Then each key needs **one** dot product. The two sides are equal by the distributive law. On a chip, rounding can still make them differ slightly. Each dot product is a sum over positions, and the two sums may be done in either order.
 
 **By hand.** Take two heads with weights 2 and 1, and vectors of two numbers. Let $$q_1 = (1, 0)$$ and $$q_2 = (0, 1)$$. Score two keys, $$k_a = (3, -1)$$ and $$k_b = (1, 2)$$.
 
@@ -158,13 +196,19 @@ The left side is 64 dot products for each key. The right side first builds one f
 
 The folded query is $$\bar{q} = 2 \times (1, 0) + 1 \times (0, 1) = (2, 1)$$. One dot product for each key gives $$(2,1) \cdot (3,-1) = 5$$ and $$(2,1) \cdot (1,2) = 4$$. These match the last column, as the algebra says they must.
 
-They do **not** match the ReLU column for key a: 5 is not 6. But key a wins both ways, and only the winners matter, because the score is only used to pick the top $$k$$. This is not promised. With $$k_a = (3, -4)$$ the ReLU score is still 6, the plain score is 2, and key b wins.
+They do **not** match the ReLU column for key a: 5 is not 6. But key a wins both ways, and only the winners matter, because the score is only used to pick the top $$k$$. The gap is what the ReLU had removed. Any number $$x$$ is $$\mathrm{ReLU}(x) - \mathrm{ReLU}(-x)$$, so with $$L_{t,s}$$ for the plain score:
+
+$$
+I_{t,s} - L_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(-q_{t,h}^{\top} k_s\right)
+$$
+
+For key a, only head 2 is negative, and $$1 \times 1 = 1$$ is the difference between 6 and 5. So the winners stay the same when these removed parts do not change the ranking. That is not promised, and a weight can also be negative. With $$k_a = (3, -4)$$ the ReLU score is still 6, the plain score is 2, and key b wins. In the trained model, the paper finds, the removed parts mostly rank the keys as the kept parts do.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 436" role="img" aria-label="Two small trees. Top: with the ReLU, one key meets 64 query heads, so 64 dot products. Bottom: without the ReLU, the 64 heads fold into one query first, and the key meets it once, so 1 dot product."><text class="sk-t sk-b" x="14" y="30" font-size="21" text-anchor="start">with the ReLU</text><path class="sk-f2" d="M22 48L126 48Q134 48 134 56L134 76Q134 84 126 84L22 84Q14 84 14 76L14 56Q14 48 22 48Z"/><path class="sk-l2" d="M19.8 46.6 C44.7 49, 63.7 48.7, 124.3 46.6 M21.4 47.8 C57.3 49, 95.4 49, 125.9 47.2 M126 48 C130.4 46.6, 133.7 50.3, 134.5 57.7 M126.7 48.6 C133.8 47.5, 134.5 50.3, 134.7 58.2 M134 57.9 C134.5 64, 135.1 68.5, 133.6 78 M133.3 56.1 C133.2 61.8, 134.4 66, 134.4 76.9 M134 76 C132.6 81, 130.4 83.9, 124.7 86.2 M135.3 76.6 C132.9 80, 128.8 85, 123.7 81.7 M126.2 83.5 C89.1 85.5, 48.5 83.8, 24.2 85.3 M125 85 C101.2 83.6, 75.2 84, 23 83.8 M22 84 C18.3 85.8, 16 80.8, 12.3 74.6 M23.5 82.3 C17.2 86.1, 13 82.4, 16.3 77.2 M13.6 77.7 C16.1 67.6, 15.7 64.7, 14.4 57.3 M13.5 74.9 C13.5 67.8, 14 61.5, 14.3 56.6 M14 56 C14.7 52.4, 17.2 46.4, 23.3 46 M14.8 57.6 C15.5 50, 17.5 48.8, 23.6 49.7 M22 48 C22 48, 22 48, 22 48 M22 48 C22 48, 22 48, 22 48"/><text class="sk-t" x="74" y="72.6" font-size="19.5" text-anchor="middle">head 1</text><path class="sk-l0" d="M138.9 67.9 C170 71.9, 204.7 80.8, 299.6 107.3 M137.8 65 C198.2 79.3, 257.4 95.7, 300.4 104.9"/><path class="sk-l0" d="M299.9 106.3 C298 106.2, 294.6 107.7, 287.9 109.7 M300.1 106.1 C295.1 107.2, 290.6 109.1, 287.9 110.1"/><path class="sk-l0" d="M299.4 105.9 C297.6 104.7, 296.4 102.5, 290 97.6 M300.2 105.9 C297.8 103.7, 296 101.8, 290.5 97"/><path class="sk-f2" d="M22 92L126 92Q134 92 134 100L134 120Q134 128 126 128L22 128Q14 128 14 120L14 100Q14 92 22 92Z"/><path class="sk-l2" d="M23.6 90.5 C43.3 92.6, 65.6 92.8, 125.2 92.3 M23 93 C47.3 92, 71.9 91.7, 125.6 92.3 M126 92 C132.5 93, 134.8 94.8, 136 102 M127.7 91.7 C129.4 93.3, 132.6 93.4, 136.5 99.1 M135.2 99.8 C134.5 105.6, 133.5 110.7, 135.9 121.9 M135 100.8 C134.2 105.7, 134 111.5, 133.3 119.2 M134 120 C131.9 127.3, 133 127.8, 125.2 128.9 M134.7 121 C132.3 125.4, 132.5 130.4, 127.4 128 M124.4 126.6 C96.9 131, 73.4 130.2, 24.2 126.8 M126.9 129 C85.5 129, 46.5 128.1, 21.3 128.3 M22 128 C16 126.5, 15.9 127.1, 12 120.9 M23.7 126.6 C18.9 126.9, 11.7 125.6, 11.8 121.8 M13.9 122 C13 112.2, 13 105.4, 16 98.9 M14.2 119.2 C13.3 116.5, 13.5 111.4, 14.8 99.7 M14 100 C12 94.2, 16.9 93.2, 21.5 93.2 M12.1 98.8 C14.9 94.3, 15.8 93.3, 22.3 89.7 M22 92 C22 92, 22 92, 22 92 M22 92 C22 92, 22 92, 22 92"/><text class="sk-t" x="74" y="116.6" font-size="19.5" text-anchor="middle">head 2</text><path class="sk-l0" d="M138.3 111.7 C168.4 110.4, 202.1 111, 300.5 104.6 M137.1 110.2 C179.8 109.4, 221 107.5, 300 106"/><path class="sk-l0" d="M299.7 106.2 C297.7 107.1, 295.9 109.4, 289.7 113.4 M299.8 105.8 C296.8 108.1, 293.5 109.5, 289.2 112.9"/><path class="sk-l0" d="M299.2 105.8 C298.4 104, 294.8 104.1, 288.3 99.4 M300 106.3 C296.3 104.2, 293.3 102.2, 289 99.4"/><path class="sk-f2" d="M22 136L126 136Q134 136 134 144L134 164Q134 172 126 172L22 172Q14 172 14 164L14 144Q14 136 22 136Z"/><path class="sk-l2" d="M22.9 134.3 C41.9 138.9, 63.2 135.2, 126.1 138.1 M22.3 136 C56 135.6, 87.8 135, 125.2 135.2 M126 136 C130.1 135, 135.9 139.2, 133.2 142 M124.3 134.7 C130 134.1, 135.8 136.5, 133.2 145.1 M132 146.2 C134.9 151.2, 132.4 156.4, 133.8 165.8 M134.6 143.3 C134.6 149.5, 135.2 154.9, 134.5 163.7 M134 164 C135.5 169.2, 131.2 171.7, 125.7 171.7 M134.2 165.4 C131.6 170.8, 131.1 170.6, 126.1 174.2 M127 174.1 C88.3 169.4, 52.2 169.5, 24.1 172.8 M126.7 172.9 C92.8 172.3, 59.5 172.2, 21.9 172.8 M22 172 C18.2 171.5, 15.8 168.9, 16.1 162.9 M24 170.9 C15.6 172.8, 15.4 168.8, 12.4 166.5 M14.3 162 C14.3 160.8, 14.6 154.1, 13.1 144.9 M14.8 163.5 C14.9 158.9, 14.6 153.3, 13.1 144.9 M14 144 C13.6 140.4, 16.6 135.7, 24.1 136 M13.8 144.3 C14.4 138.6, 19.1 137.8, 21 134.7 M22 136 C22 136, 22 136, 22 136 M22 136 C22 136, 22 136, 22 136"/><text class="sk-t" x="74" y="160.6" font-size="19.5" text-anchor="middle">head 64</text><path class="sk-l0" d="M137.7 155.6 C171.6 144.5, 204.1 132.4, 301.4 106.3 M138.7 153.2 C193.8 137.8, 249.5 122.4, 299.7 104.9"/><path class="sk-l0" d="M299.4 106.2 C297.7 107.8, 295.9 109.3, 290.6 115.1 M300.4 106.2 C296.6 109.4, 293.4 113, 291.3 115.9"/><path class="sk-l0" d="M300.6 105.7 C297.6 105, 294.9 104.3, 287.3 103.2 M299.7 105.9 C295.5 104.7, 290.5 103.3, 287.6 103"/><path class="sk-f1" d="M316 78L402 78Q414 78 414 90L414 122Q414 134 402 134L316 134Q304 134 304 122L304 90Q304 78 316 78Z"/><path class="sk-l1" d="M316.3 76.1 C335.3 76.1, 351.9 77.2, 403 77.4 M315.6 76.9 C334.1 77.2, 351 78.5, 403.1 78.3 M402 78 C410.7 79.3, 412.6 83, 414.7 88.3 M401.3 75.8 C409.3 78, 414 84, 415 88 M413.2 90.1 C415.5 97.9, 415.9 106.9, 416.1 123.8 M414.2 90 C412.9 99, 414.2 109.7, 413.4 122.2 M414 122 C414.7 127.8, 408.1 133.7, 402.2 132.4 M413.6 123.7 C416.1 127.9, 408.3 133.9, 400.7 133.5 M401.2 135.2 C380.9 133, 357.6 134, 318.1 132.4 M402.4 134.8 C380.7 135.6, 357.6 134.1, 316.5 133.1 M316 134 C307.3 134.6, 305.7 131.8, 305.7 123.2 M318.2 133.1 C308.6 131.7, 304.1 128.7, 303 120.1 M304.7 120.3 C305.7 111.7, 306.4 106.6, 304.6 88.5 M303.3 121.9 C304.1 111.9, 303.5 104.5, 303.6 90 M304 90 C305.3 81.6, 307.6 76.1, 316.4 76.9 M305.6 91.9 C303.8 82.3, 308.7 80.3, 313.7 77.7 M316 78 C316 78, 316 78, 316 78 M316 78 C316 78, 316 78, 316 78"/><text class="sk-t sk-b" x="359" y="112.8" font-size="20" text-anchor="middle">one key</text><text class="sk-t sk-cbad sk-b" x="586" y="100" font-size="21" text-anchor="end">64 dot</text><text class="sk-t sk-cbad sk-b" x="586" y="128" font-size="21" text-anchor="end">products</text><path class="sk-l0 sk-dash" d="M13.6 206.6 C128.3 209.4, 242.4 208.6, 585.2 206.8 M14 206.1 C143.8 206.8, 274.1 207.1, 585.7 206"/><text class="sk-t sk-b" x="14" y="244" font-size="21" text-anchor="start">without it: fold first</text><path class="sk-f2" d="M22 262L126 262Q134 262 134 270L134 290Q134 298 126 298L22 298Q14 298 14 290L14 270Q14 262 22 262Z"/><path class="sk-l2" d="M19.8 262.3 C44.2 262.1, 63.9 261.3, 125.3 262.3 M22.4 261.5 C47 262.3, 73.5 262.3, 125.8 261.8 M126 262 C133.1 262.3, 133.2 263.7, 135.5 270.7 M128 263.8 C133.5 260.4, 135.5 263.6, 136 271.5 M133.9 271.3 C135.1 277.7, 132.5 283.6, 132.9 291.7 M134 270.4 C134.2 273.3, 133.7 278.2, 132.9 290.4 M134 290 C134.3 294.3, 132.9 297.6, 126.4 300.2 M133.4 291.9 C135.7 296.4, 128.9 296.1, 124.1 296.1 M126.5 296.5 C94 299.9, 64.3 299.1, 24.1 297.4 M125.2 298.8 C91.1 296.7, 59.1 295.7, 22.7 297.4 M22 298 C17 299.1, 15.6 293.8, 13.4 290.2 M22.1 297.3 C18.1 299.2, 16 293.6, 15.8 288.5 M12.7 290.7 C15.9 281.3, 14.7 275.6, 15.3 269.5 M14.7 288.9 C13 283.7, 14.5 278.4, 14.9 269.5 M14 270 C16.1 265.3, 18.3 261.5, 21.5 260.3 M12 270.4 C13.5 262.6, 19.1 259.5, 21.6 262.1 M22 262 C22 262, 22 262, 22 262 M22 262 C22 262, 22 262, 22 262"/><text class="sk-t" x="74" y="286.6" font-size="19.5" text-anchor="middle">head 1</text><path class="sk-l0" d="M138.9 279.1 C144.9 287.8, 155.4 296.2, 176.6 318.5 M138.8 280.9 C149 291.5, 159.5 301.7, 176.3 319.5"/><path class="sk-l0" d="M175.9 319.3 C173.7 318.9, 170.6 318.8, 164.2 316.9 M175.6 320 C172.4 319.3, 168.7 317.8, 163.7 316.3"/><path class="sk-l0" d="M175.4 320.4 C174.9 318.2, 175.2 315.1, 172.8 307.1 M175.8 319.7 C175 316.2, 173.9 312.4, 172.8 306.9"/><path class="sk-f2" d="M22 306L126 306Q134 306 134 314L134 334Q134 342 126 342L22 342Q14 342 14 334L14 314Q14 306 22 306Z"/><path class="sk-l2" d="M23.6 306.1 C42.8 308.5, 65.8 308.1, 126.2 308 M21.8 306.7 C57.8 305.3, 91.6 305, 125.4 306.9 M126 306 C130.7 304.3, 134.3 308.1, 132.6 315 M124.6 306.8 C129.1 306.3, 133.7 306.7, 132.7 312.4 M135.1 313.2 C135.5 319.3, 135.8 325.8, 135.2 335.6 M133.5 315.1 C134.7 319.4, 134.9 323.7, 134.1 334.9 M134 334 C133.6 340.6, 131.1 341.6, 126.9 342.9 M132.8 331.9 C135.1 341.8, 132.6 341.4, 127.8 342.4 M124.7 344 C85.4 341, 43.2 341.1, 24.1 343.3 M124.9 342.8 C98.4 342.1, 69.8 342, 21.1 341.9 M22 342 C14.8 344.1, 15.5 340.1, 13.1 332.1 M22.3 341.6 C14.8 340, 14.7 341.8, 16.4 333.1 M13.1 335 C12.8 329.9, 12 324.3, 12.4 315.5 M13.1 333.2 C14.5 326.2, 13.4 320.3, 13.2 314.8 M14 314 C13.4 307.2, 18 304, 24.1 307.5 M13.7 316 C12.9 306.9, 17.4 304, 20.3 307.1 M22 306 C22 306, 22 306, 22 306 M22 306 C22 306, 22 306, 22 306"/><text class="sk-t" x="74" y="330.6" font-size="19.5" text-anchor="middle">head 2</text><path class="sk-l0" d="M138.3 323 C147.5 323.3, 152.6 323.4, 177.5 320.2 M138.1 323.9 C152 322.6, 164.2 320.3, 175.9 320.6"/><path class="sk-l0" d="M175.7 319.2 C173.7 321.3, 172.2 323.6, 165.1 327.3 M176.2 319.7 C172 322.9, 168.3 326.1, 165.8 328"/><path class="sk-l0" d="M175.2 320.4 C174.1 318.4, 170.6 318.5, 164.1 314.9 M176.3 320.2 C171 317.7, 166.4 315.5, 164.5 314.5"/><path class="sk-f2" d="M22 350L126 350Q134 350 134 358L134 378Q134 386 126 386L22 386Q14 386 14 378L14 358Q14 350 22 350Z"/><path class="sk-l2" d="M22.9 349.9 C41.4 352.1, 63.4 352.2, 127.1 349.3 M21.1 349.6 C45.6 348.8, 68.2 348.3, 125.1 349.8 M126 350 C132.7 350.6, 135.4 352.5, 134.2 359.3 M125.6 349.9 C129.8 352.1, 131.8 354.9, 134.5 358.4 M131.9 359.5 C136 364.8, 134.7 371.5, 133.1 379.5 M133.1 357.5 C133.5 363.2, 134.4 367.1, 133 377.3 M134 378 C132.8 382.6, 129.3 385.5, 127.4 385.6 M132.3 376.3 C134.5 382.2, 131.1 386.7, 126.4 383.6 M127.3 387.1 C97.6 386.5, 68.1 387.5, 24.1 384.9 M126.9 386.7 C105.7 385.4, 82.7 386.1, 21.6 386.4 M22 386 C17 384.8, 15.4 381.9, 12.7 378.5 M22.6 385.8 C16.5 385.9, 13.4 385, 12 377.8 M13.4 379.4 C14.1 370.1, 13.6 365, 14 357.1 M13.8 377.6 C14.4 370.8, 15.1 362.3, 13.7 357.9 M14 358 C15 353.4, 17.7 350.8, 22.3 350.4 M15.4 357.1 C12.4 351.2, 15.7 348.4, 24.1 352.1 M22 350 C22 350, 22 350, 22 350 M22 350 C22 350, 22 350, 22 350"/><text class="sk-t" x="74" y="374.6" font-size="19.5" text-anchor="middle">head 64</text><path class="sk-l0" d="M137.7 366.8 C146 359.8, 154.5 347.2, 174 321.9 M137.5 369 C147.2 355.8, 155.7 345.3, 175.5 319.5"/><path class="sk-l0" d="M175.4 320.7 C174.9 322.6, 174.8 324.5, 174.1 333 M176 320.1 C175.5 323.1, 175.5 326.6, 174.3 332.6"/><path class="sk-l0" d="M176.6 320.3 C173.5 320.6, 171.2 321.3, 164.1 324 M176.1 319.8 C172.2 321, 169 323, 164 324.2"/><path class="sk-f3" d="M192 292L276 292Q288 292 288 304L288 336Q288 348 276 348L192 348Q180 348 180 336L180 304Q180 292 192 292Z"/><path class="sk-l3 sk-hatch" d="M182.7 295.3 C182.7 295.3, 182.7 295.3, 182.7 295.3 M182.7 295.3 C182.7 295.3, 182.7 295.3, 182.7 295.3 M182.4 309.8 C187.7 306, 190.7 299.4, 194.6 293.7 M182.8 308.8 C186.4 304.4, 190.1 298.9, 194.4 294.4 M182 322.9 C189.3 314.3, 192.2 308.6, 208.9 294.1 M183.6 323.2 C188.1 314.9, 193.2 308.4, 206.9 295.6 M184.5 336.6 C191.2 329.2, 198.4 318, 220.3 294.6 M183.7 336.9 C195 324.2, 205.4 310.7, 219.6 293.8 M186.1 345.6 C199.4 328.1, 214.7 314.3, 229.9 293.7 M185.9 344.9 C202.6 329.2, 217 312.1, 230.2 293.8 M198 344 C214.5 330, 226.8 309.3, 242.8 294.9 M200 345.5 C211.5 332.7, 220.3 320.7, 243.9 294.5 M211.3 346.9 C227 323.7, 244 305.9, 252.5 293.7 M211.6 344.5 C227.1 324.9, 244.8 307, 253.3 294.2 M224.1 347.1 C235.6 331.2, 243.7 318.2, 266.9 295.5 M222.1 346 C235.6 331, 245.9 318.7, 266.2 295.9 M233.6 344.3 C254.1 324.2, 268.6 305, 280.5 293.4 M234.6 344 C253.1 325.4, 269.3 305.1, 278 294.3 M247.8 345.9 C263.1 326.9, 276.1 310.2, 285.6 300.7 M245.4 344.7 C261.9 327.7, 275.9 310.9, 285.4 300.3 M257.6 345.2 C269.1 334.6, 276.8 323.4, 283.7 315.4 M258.4 346.1 C269.2 333.1, 278.4 320.5, 284 314.6 M271.3 347.4 C276 339.8, 280.5 335.2, 283.4 328.6 M270.8 346.1 C275 340.3, 280.5 335.4, 283.9 328.5 M282.7 344.7 C283.3 344.2, 284 344, 285.2 341.9 M282.6 344.9 C283.4 344.2, 284 343.3, 285 342.2"/><path class="sk-l3" d="M191.1 290.6 C207.9 293.8, 224.5 291.2, 274.9 291.3 M193 292 C219.3 293.1, 246.7 291.6, 275.2 292.7 M276 292 C285.7 290.1, 286.4 295.3, 290.1 302.5 M275.8 290.8 C284.6 292.6, 287.2 298.3, 285.7 305.6 M287.5 304.1 C287.8 312.6, 290.1 318.3, 287.7 337.4 M287.7 304.4 C288.3 316.7, 287.9 329.8, 289 337 M288 336 C288 343.9, 284.1 349.6, 278 348.2 M290 336.9 C290.2 345.9, 284.5 349.1, 277.3 347.2 M273.9 349.1 C260.5 347.9, 242.4 349, 194.1 349.4 M276 348.7 C244.1 347.5, 213.6 348.2, 191.2 349.1 M192 348 C182.6 345.9, 181.3 343.2, 181.6 333.9 M194 348.2 C186 349.1, 179 344.7, 180 334.1 M178.8 334.5 C179.4 328.4, 180.5 315.9, 181.8 305.6 M179 336.5 C180.3 325.4, 179.5 313.5, 179.8 303.8 M180 304 C178.7 295.1, 185.7 292, 192.3 293.1 M179.2 304 C177.6 293.7, 184.7 293.6, 191.2 292.8 M192 292 C192 292, 192 292, 192 292 M192 292 C192 292, 192 292, 192 292"/><text class="sk-t sk-b" x="234" y="314" font-size="20" text-anchor="middle">one</text><text class="sk-t sk-b" x="234" y="339.6" font-size="20" text-anchor="middle">query</text><path class="sk-l0 sk-thick" d="M289.8 321.9 C300.5 321.2, 307.6 319.8, 330.2 321.9 M291.2 319.2 C304.5 321, 317.3 321, 329.7 320.4"/><path class="sk-l0" d="M330.3 320.3 C327.1 321.3, 326.2 322.6, 319.4 326.7 M329.9 320.2 C326.3 322.6, 321.9 324.9, 318.9 326.7"/><path class="sk-l0" d="M329.9 319.9 C327.9 318.2, 325.3 317.3, 318.3 312.7 M330 319.9 C325.8 317.4, 321 314.4, 319.1 313.2"/><path class="sk-f1" d="M346 292L432 292Q444 292 444 304L444 336Q444 348 432 348L346 348Q334 348 334 336L334 304Q334 292 346 292Z"/><path class="sk-l1" d="M344.4 290.5 C365.2 289.2, 381.2 291.5, 431.8 293 M346.4 291 C363.8 292.6, 382.7 293, 433 291.6 M432 292 C439.3 292.4, 443.5 295.7, 443.2 302.8 M432.8 289.8 C441.2 294.5, 446.4 297.4, 443.6 302.5 M444.7 302 C444.3 315.6, 445.1 327.3, 446 337.3 M443.3 302.9 C443.3 310.3, 443.7 316.7, 444 335.3 M444 336 C443.3 341.9, 438.3 349.6, 430.1 347 M445.5 337.3 C445.6 342.3, 439.1 350.4, 432 349.5 M432.5 348.2 C404.8 349.3, 379.9 346.9, 348.1 346.9 M431.7 348.6 C405.6 348.9, 378.8 348.2, 345.8 347.4 M346 348 C338.8 346.9, 335.2 345.4, 335.3 336.3 M348.2 348.5 C336.7 345.9, 331.7 343.8, 334.5 334.8 M333.2 334.8 C334.7 324, 336.2 315.9, 333 303.2 M333.6 336.8 C333.5 323.3, 334.6 312.7, 334.3 302.9 M334 304 C334.4 297.3, 339.4 290.4, 344.5 291.9 M334.9 305.5 C336.1 294, 337 294.1, 344 293.8 M346 292 C346 292, 346 292, 346 292 M346 292 C346 292, 346 292, 346 292"/><text class="sk-t sk-b" x="389" y="326.8" font-size="20" text-anchor="middle">one key</text><text class="sk-t sk-c3 sk-b" x="586" y="314" font-size="21" text-anchor="end">1 dot</text><text class="sk-t sk-c3 sk-b" x="586" y="342" font-size="21" text-anchor="end">product</text><text class="sk-t sk-cq" x="300" y="420" font-size="19.5" text-anchor="middle">in a small test it still finds 77.1% of the top 512</text></svg><figcaption>In short: with the ReLU, every key meets 64 query heads. Without it, the heads fold into one query first, and every key meets one.</figcaption></figure>
 
 ### What the paper measured
 
-So the real question is not the algebra. It is how many of the true top $$k$$ are still picked in a trained model. That share is called the **recall**. That is an experiment, and these are the paper's numbers, not ours and not DeepSeek's.
+So the real question is not the algebra. It is how many of the true top $$k$$ are still picked in a trained model. That share is called the **recall**: if 2 of the true top 3 are found, it is 2/3. These are the paper's numbers, not ours and not DeepSeek's.
 
 > [!PAPER] Gu et al. (2026), Linear Indexer · §1 · page 2 (third-party, not DeepSeek)
 > [![A paragraph of the Linear Indexer paper: removing the head-wise ReLUs makes the score linear in the key, so the 64 head-wise dot products reduce to a single dot product, in a training-free method](/img/deepseek/papers/p11-linear-recall.png)](/img/deepseek/papers/p11-linear-recall.png)
@@ -177,11 +221,21 @@ So the real question is not the algebra. It is how many of the true top $$k$$ ar
 >
 > The paper's first figure shows the trade. On six prompts of 65,536 tokens, the cheap score alone finds 77.1% of the true top 512. A shortlist of $$B = 2{,}048$$ finds 98.9% of them. The indexer runs 6.9 times faster in the first case and 2.6 times faster in the second.
 
-Count the multiplications for one query with $$S = 16{,}384$$ keys, which is 65,536 tokens in V4. The original scan does $$S \times H \times d = 16{,}384 \times 64 \times 128$$, about 134 million. The direct way folds once and scans once: $$H \times d + S \times d$$, about 2.1 million. The careful way adds $$B \times H \times d$$ for the shortlist of 2,048, which gives about 18.9 million. The measured speedups are far smaller than these ratios, because moving memory and picking the top $$k$$ also take time.
+Count the multiplications for one query. A dot product costs $$d$$ of them, and its head weight one more. One weight times one query vector costs $$d$$:
 
-The headline results are for V4-Flash at 256,000 tokens of context on NVIDIA H20 chips. In the authors' profile the indexer takes 33.3% of the chip's busy time during prefill. The direct mode makes the indexer 10.4 times faster on one chip. The time to the first token, on eight chips, becomes 1.39 times faster. On V3.2 at 128,000 tokens the gain in time to the first token is 1.73 times. The authors report quality "comparable to the original model" on two long-context benchmarks up to 256,000 tokens.
+$$
+\begin{aligned}
+\text{original} &= S \, H \, (d + 1) \\
+\text{direct} &= H \, d + S \, d \\
+\text{careful} &= H \, d + S \, d + B \, H \, (d + 1)
+\end{aligned}
+$$
 
-The limits matter. The gain is for prefill only: the paper says the method "does not accelerate decoding" in its setup. On V4.1-Flash, whose indexer has 32 heads, the direct recall is lower. It averages 69.1% over the eight layers that score, and falls to 48.9% in layer 24. A longer shortlist recovers most of that. And we found no sign that DeepSeek has adopted the method or commented on it.
+The $$B$$ here is the paper's shortlist, not the block size above. Take $$S = 16{,}384$$ keys, which is 65,536 tokens in V4. The original scan does $$16{,}384 \times 64 \times 129$$, about 135 million. The direct way folds once and scans once, about 2.1 million. The careful way scores a shortlist of 2,048 again, which gives about 19.0 million. The measured speedups are far smaller than these ratios, because moving memory and picking the top $$k$$ also take time.
+
+The headline results are for V4-Flash at 256,000 tokens of context on NVIDIA H20 chips. There the indexer takes 33.3% of the chip's busy time during prefill. The direct mode makes the indexer 10.4 times faster on one chip. The time to the first token, on eight chips, becomes 1.39 times faster. On V3.2 at 128,000 tokens the gain in time to the first token is 1.73 times. The authors report quality "comparable to the original model" on two long-context benchmarks up to 256,000 tokens.
+
+The limits matter. The gain is for prefill only: the paper says the method "does not accelerate decoding" in its setup. On V4.1-Flash, whose indexer has 32 heads, the direct recall is lower. It averages 69.1% over the eight layers that score, and falls to 48.9% in layer 24. Those tests keep the original scorer in layer 20, which picks the candidates. A longer shortlist recovers most of the loss. And we found no sign that DeepSeek has adopted the method or commented on it.
 
 ## The ports to Huawei Ascend
 
@@ -207,11 +261,11 @@ A sixth library holds the others together.
 > [!DEFINITION] JIT compilation
 > **JIT** (just in time) compilation builds a kernel while the program runs, not before. The kernel can then be fitted to the exact sizes in use, for example the true matrix shape. The cost is a wait at first use, so the result is kept in a cache.
 
-**DeepJIT** (8 September, MIT) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others. Two machines that miss at the same moment may still both compile it. The README lists two features as unfinished: warming the cache from history, and a Python interface.
+**DeepJIT** (8 September, MIT) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others.
 
 ### What the ports do and do not show
 
-Together with the two-chip sentence in the change log, the ports are real evidence. DeepSeek's open engine lists Ascend 950 as supported hardware for V4.1-Flash, and the kernels come close to the chip's limits. The [page on running DeepSeek](deepseek-7-running-deepseek.md) has the hardware background, and the [page on DeepInfer](deepseek-9-deepinfer.md) shows the engine that uses these libraries.
+DeepSeek's open engine lists Ascend 950 as supported hardware for V4.1-Flash, and the kernels come close to the chip's limits. The [page on running DeepSeek](deepseek-7-running-deepseek.md) has the hardware background, and the [page on DeepInfer](deepseek-9-deepinfer.md) shows the engine that uses these libraries.
 
 The limits are in the same README files. DeepEP-Ascend was measured with a test version of Huawei's driver package "supplied to DeepSeek", not a public release. It says that support on other Ascend generations "has not been established". Its repository had no license file on 1 January 2027, so its terms of reuse are not stated. And the README says that larger groups and the return step, combine, "remain under optimization".
 
@@ -226,7 +280,7 @@ The December model operates a computer and works in a terminal for long tasks. A
 > A **sandbox** is an environment built to keep a program apart from everything outside, and to limit the harm it can do. No sandbox is perfect: the paper below reports agents that broke shared parts of the system. For agent training, each task gets its own: a small machine with the code repository, the tools and the tests of that task. The model types commands into it, and the sandbox returns what happened.
 
 > [!DEFINITION] Container, microVM and full VM
-> These are three strengths of sandbox. A **container** shares the operating system core of its host, so it starts fast and is cheap, but its isolation is weaker. A **microVM** is a very small virtual machine with its own core: stronger isolation, more memory. A **full VM** is a whole virtual computer, which can run another operating system such as Android.
+> These are three ways to build a sandbox. A **container** shares the kernel (the core of the operating system) of its host, so it starts fast and is cheap, but its isolation is weaker. A **microVM** is a very small virtual machine with its own kernel: stronger isolation, more memory. A **full VM** is a whole virtual computer, which can run another operating system such as Android.
 
 ### The scale
 
@@ -237,11 +291,11 @@ The December model operates a computer and works in a terminal for long tasks. A
 >
 > **What it means:**
 >
-> Divide the numbers and the design problem appears. Three million sandboxes a day on 160 machines is about 18,750 for each machine each day. And 380,000 at the same moment, on the 30,000 processor cores of one unit, is about 13 sandboxes for each core.
+> Divide the numbers and the design problem appears. Three million sandboxes a day on 160 machines is about 18,750 for each machine each day. And 380,000 at the same moment, on one unit's "30K cores", is about 13 sandboxes for each core.
 >
 > So the system depends on sandboxes being idle most of the time. They are, and the reason is the model. The fourth backend, FnCall, is for the opposite case: short tasks with no state, such as compiling one file, which reuse a machine that already runs.
 
-Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7.
+Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7. A day at that volume averages only 35 creations per second, so 5,000 per second is the rate for bursts.
 
 ### Why so many fit on one machine
 
@@ -252,52 +306,28 @@ Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7.
 >
 > **What it means:**
 >
-> Think of a chess club where each player waits for an opponent who thinks for a long time. One room can hold many boards, because at any moment few players are moving.
->
-> A sandbox runs a command, then waits for the model's next step. In the paper's one-week sample, about 90% of sandboxes use at most 5% of the processor time they asked for. So one processor can serve many sandboxes. Memory is the harder limit: a waiting sandbox uses no processor, but its files and programs still sit in memory. A large part of the paper is about sharing and reclaiming that memory.
-
-The same page gives the size of one burst: "A single job may request up to 32K sandbox instances". A later section gives the hardware of one unit: "nearly 160 CPU nodes with 30K cores" and about 250 TB of memory.
-
-This connects to the first page. Parallel tool calls cut the waits inside one task. DSec is built on the fact that those waits exist. In DSec's data, the sandbox is idle most of the time, because it waits for the model.
+> A sandbox runs a command, then waits for the model's next step. In the paper's one-week sample, about 90% of sandboxes use at most 5% of the processor time they asked for. So one processor can serve many sandboxes. A later section says "at least" for both counts: they were observed, and are not hard limits. Memory is the harder limit: a waiting sandbox uses no processor, but its files and programs still sit in memory. A large part of the paper is about sharing and reclaiming that memory.
 
 ### Three more ideas from the paper
 
-**Images are loaded when needed.** A task often has its own disk image, and few tasks share one. Copying every image before start is slow. DSec loads the pieces of an image when a program first reads them, from DeepSeek's 3FS file system. The paper reports that copying first "stretches completion time by 1.7×", and that loading on demand "reduces cumulative disk writes by 57%".
+**Images are loaded when needed.** A task often has its own disk image, and few tasks share one. Copying every image before start is slow. DSec loads the pieces of an image when a program first reads them, from DeepSeek's 3FS file system. The paper reports that copying first "stretches completion time by 1.7×".
 
 **The rollout outlives the trainer.** Training jobs on the graphics chips get interrupted to make room for other jobs. In earlier versions the agent's loop ran inside the training job. An interruption lost the loop, and a log of commands was needed to rebuild it. Starting with V4.1, the loop runs on DSec's own machines too, and the training job connects again later. Until then, DSec can pause the sandbox and take its memory back.
 
-**Agents misbehave.** The paper says so openly: "Agent execution is untrustworthy." An agent can fill a disk, break its own system, or look for an answer through a channel the task did not intend. The last one is called reward hacking. DSec filters each sandbox's network traffic by rule. In the paper's code example, a task may reach the Python package index but not the JavaScript one.
+**Agents misbehave.** The paper says so openly: "Agent execution is untrustworthy." An agent can fill a disk, break its own system, or look for an answer through a channel the task did not intend (reward hacking). So DSec filters each sandbox's network traffic by rule.
 
 ### What is open
 
-DSec is described, not released. There is no DSec repository in the `deepseek-ai` account. The paper states one exception: its storage components "have been open sourced" in a repository of another account, `kvcache-ai/AgentENV`. So this paper follows the pattern of the series: the knowledge is public, and the system stays inside.
-
-## What others published about DeepSeek's models
-
-The period also brought independent papers that study the open weights. We list them by title and date from arXiv. We did not check their results, and none is by DeepSeek.
-
-| Date (2026) | Paper | Topic |
-|---|---|---|
-| 21 Sep | Adapting Tree-Structured Speculative Decoding to DeepSeek-V4 (arXiv:2609.24698) | guessing several next-token branches at once |
-| 26 Oct | Evaluating DeepSeek V4.1 Flash-1017 for loss of control and harmful manipulation risks (arXiv:2610.35671) | an independent safety evaluation |
-| 2 Nov | Multi-layer Indexer (arXiv:2611.03768) | letting a layer reuse the selection of the layer before |
-| 10 Nov | Can KV Cache Be Reused Across Model Updates? (arXiv:2611.14051) | using an old cache with retrained weights |
-| 23 Dec | Linear Indexer (arXiv:2612.38694) | the fold explained above |
-| 29 Dec | REDKNOT-MLA (arXiv:2612.46785) | sharing cached state between several agents |
-
-Four of the six are about the cache or the indexer. That is a direct effect of open weights: other groups can measure where the time goes inside DeepSeek's models and try to remove it.
-
-> [!WARNING] What we could not confirm
-> A report from the last days of December says a new DeepSeek model is near, because the Harness published several release candidates in one week. That is a guess by a commentator. DeepSeek has announced nothing. We also could not confirm any date for V4.1-Pro, or how the training of the December model was divided between the two kinds of chip.
+DSec is described, not released. There is no DSec repository in the `deepseek-ai` account. The paper states one exception: its storage components "have been open sourced" in a repository of another account, `kvcache-ai/AgentENV`.
 
 > [!TAKEAWAYS]
 > - DeepSelect (10 September 2026, MIT) is the top-k kernel of the lightning indexer. It reads every score once and keeps a threshold that only rises.
-> - Its design note bounds the expected work of the small top-k calls by $$(1 + k/B_2)\,L\,H_m$$. With $$k = 512$$ and blocks of 1,024, that is 28,655 numbers for one million scores.
+> - Its design note bounds the expected work of the small top-k calls by $$(1 + k/B_2)\,L\,H_m$$. With $$k = 512$$ and $$B = B_2 = 1024$$, that is 28,655 numbers for one million scores.
 > - In our NumPy copy, the small top-k calls handled 10,815 entries for one million random scores, 1.08% of the input size.
-> - Reading the blocks in random order protects against a bad input on average: on sorted scores our count fell from 374,416 to about 10,000.
-> - A third-party paper shows that without the ReLU, the 64 indexer heads fold into one query exactly. It reports a 10.4 times faster indexer on V4-Flash at 256,000 tokens, for prefill only.
+> - The harmonic number is real: when equal blocks of at least $$k + B_2$$ numbers do not overlap, the average work is exactly $$(B + k)\,H_m$$.
+> - Reading the blocks in random order protects against a bad input: on sorted scores our count fell from 374,416 to about 10,000.
+> - A third-party paper shows that without the ReLU, the 64 indexer heads fold into one query. It reports a 10.4 times faster indexer on V4-Flash at 256,000 tokens, for prefill only.
 > - DeepSeek ported its kernel libraries to Huawei Ascend chips on 30 September, and reports attention kernels at up to 98.5% of the chip's peak.
-> - FlashMLA's release of 30 September removed support for Hopper chips and for V3, V3.2 and V4.0.
 > - DSec, DeepSeek's sandbox system for agent training, runs about 3 million sandboxes a day on about 160 machines. It is described in a paper and is not released.
 
 ## Next
@@ -311,5 +341,4 @@ The series ends with [the maths page](deepseek-10-the-maths-from-zero.md). It co
 3. DeepSeek-AI (2026). [*DeepSeek Elastic Compute (DSec): A Sandbox Infrastructure for Effective Agentic Training at Scale*](https://arxiv.org/abs/2609.22978). arXiv:2609.22978.
 4. Ascend and kernel repositories: [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend), [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [TileKernels](https://github.com/deepseek-ai/TileKernels), [DeepJIT](https://github.com/deepseek-ai/DeepJIT).
 5. The storage components named in the DSec paper: [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV/tree/main/storage/overlaybd).
-6. Third-party papers listed above, on arXiv: [2609.24698](https://arxiv.org/abs/2609.24698), [2610.35671](https://arxiv.org/abs/2610.35671), [2611.03768](https://arxiv.org/abs/2611.03768), [2611.14051](https://arxiv.org/abs/2611.14051), [2612.46785](https://arxiv.org/abs/2612.46785).
-7. DeepSeek API Docs. [*Change Log*](https://api-docs.deepseek.com/updates), entry of 14 December 2026.
+6. DeepSeek API Docs. [*Change Log*](https://api-docs.deepseek.com/updates), entry of 14 December 2026.

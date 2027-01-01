@@ -201,7 +201,7 @@ def table5():
     b.append(text(20, H - 18, 'Above the line: models that were not distilled from R1. Below: the six students. '
                   'Source: arXiv v1, Table 5.', 't-muted'))
     return svg(W, H, 'Grouped bar chart of Table 5. For each of ten models, a bar for AIME 2024 pass@1 and a bar for '
-               'MATH-500 pass@1. Every distilled model except the 1.5B beats o1-mini on MATH-500; the 1.5B still beats '
+               'MATH-500 pass@1. Every distilled model except the 1.5B and the Llama 8B beats o1-mini on MATH-500; the 1.5B still beats '
                'GPT-4o and Sonnet 3.5 on both maths tests.', b)
 
 
@@ -333,8 +333,8 @@ def loss_curve():
         yl = T + 20 if nm == 'base' else T + 40
         b.append(f'<rect class="{cls.replace("l", "s")}" x="{X(n - 1) - 4:.1f}" y="{yl - 9}" width="10" height="10" rx="2"/>')
         b.append(text(X(n - 1) + 10, yl, f'{nm}: mean {sum(r["curve_base" if nm == "base" else "curve_distill"]) / n:.3f}', 't-note'))
-    return svg(W, H, 'Two lines of per-token loss along the first real R1 trace. The base model line stays well above the '
-               'distilled model line from start to end.', b)
+    return svg(W, H, 'Two lines of per-token loss along the first real R1 trace. The base model line is above the '
+               'distilled model line on average, and the two lines cross in places.', b)
 
 
 # ---------------------------------------------------------------- 8. our run: accuracy and length, base vs distilled

@@ -1,0 +1,196 @@
+[
+ {
+  "id": "pass1",
+  "name": "pass@1 as an average",
+  "tex": [
+   "\\text{pass@1} = \\frac{1}{k}\\sum_{i=1}^{k} p_i"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, §3, page 12",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It scores one sampled answer, and it is steadier than one greedy answer.",
+  "at": "evaluation-setup",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "bern-var",
+  "name": "Variance of a right-or-wrong score",
+  "tex": [
+   "\\text{Var} = p\\,(1 - p)^2 + (1 - p)\\,p^2 = p\\,(1 - p)"
+  ],
+  "kind": "standard",
+  "source": "Variance of one yes-or-no trial; used by Miller (2024), §2",
+  "url": "https://arxiv.org/abs/2411.00640",
+  "matters": "It is the seed of every error bar on these pages.",
+  "at": "error-bars-how-far-can-you-trust-798",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "score-se",
+  "name": "Standard error of a benchmark score",
+  "tex": [
+   "\\text{SE} = \\sqrt{\\frac{p\\,(1 - p)}{n}}"
+  ],
+  "kind": "paper",
+  "source": "Miller (2024), Eq. 2",
+  "url": "https://arxiv.org/abs/2411.00640",
+  "matters": "Without it a gap of 0.6 points on 30 problems looks like a win.",
+  "at": "error-bars-how-far-can-you-trust-798",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "se-two-lucks",
+  "name": "Question luck and answer luck",
+  "tex": [
+   "\\text{SE}^2 = \\frac{1}{n}\\left[\\text{Var}(x) + \\frac{\\text{mean of } x(1 - x)}{k}\\right]"
+  ],
+  "kind": "paper",
+  "source": "Miller (2024), §3.1",
+  "url": "https://arxiv.org/abs/2411.00640",
+  "matters": "It says when more samples help, and when only more questions help.",
+  "at": "error-bars-how-far-can-you-trust-798",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "se-gap",
+  "name": "Standard error of a difference",
+  "tex": [
+   "\\text{SE}_{A - B} = \\sqrt{\\text{SE}_A^2 + \\text{SE}_B^2}"
+  ],
+  "kind": "standard",
+  "source": "Variances of independent scores add; Miller (2024), §4.1",
+  "url": "https://arxiv.org/abs/2411.00640",
+  "matters": "It decides whether R1 and o1-1217 can be told apart on AIME.",
+  "at": "error-bars-how-far-can-you-trust-798",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "pass-at-k",
+  "name": "Unbiased pass@k",
+  "tex": [
+   "\\text{pass@}k = 1 - \\frac{\\binom{n-c}{k}}{\\binom{n}{k}}"
+  ],
+  "kind": "paper",
+  "source": "Chen et al. (2021), Codex, Eq. 1, one problem",
+  "url": "https://arxiv.org/abs/2107.03374",
+  "matters": "It scores a user who may try k times, with no bias from few samples.",
+  "at": "passk-the-general-form",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "pass-at-k-product",
+  "name": "pass@k as a product",
+  "tex": [
+   "\\frac{\\binom{n-c}{k}}{\\binom{n}{k}} = \\prod_{i=n-c+1}^{n} \\left(1 - \\frac{k}{i}\\right)"
+  ],
+  "kind": "paper",
+  "source": "Chen et al. (2021), Codex, Figure 3",
+  "url": "https://arxiv.org/abs/2107.03374",
+  "matters": "It avoids numbers of 59 digits, so ordinary floats are enough.",
+  "at": "passk-the-general-form",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "majority",
+  "name": "The majority vote",
+  "tex": [
+   "\\hat{a} = \\arg\\max_{a} \\sum_{i=1}^{k} \\mathbf{1}(a_i = a)"
+  ],
+  "kind": "paper",
+  "source": "Wang et al. (2022), Self-Consistency, §2",
+  "url": "https://arxiv.org/abs/2203.11171",
+  "matters": "It turns 71.0 into 86.7 for R1-Zero, and it can also hide a common mistake.",
+  "at": "the-majority-vote",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "length-controlled",
+  "name": "Win rate with the length taken out",
+  "tex": [
+   "P(\\text{win}) = \\text{logistic}\\Big( \\theta + \\phi \\, \\tanh(\\ell) \\Big), \\qquad \\text{logistic}(u) = \\frac{1}{1 + e^{-u}}"
+  ],
+  "kind": "paper",
+  "source": "Dubois et al. (2024), Eq. 1, without the difficulty term",
+  "url": "https://arxiv.org/abs/2404.04475",
+  "matters": "Without it a model can win a judge over with long answers.",
+  "at": "deepseek-r1-evaluation",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "elo",
+  "name": "Win chance from a rating gap",
+  "tex": [
+   "P(\\text{A beats B}) = \\frac{10^{R_A/400}}{10^{R_A/400} + 10^{R_B/400}} = \\frac{1}{1 + 10^{(R_B - R_A)/400}}"
+  ],
+  "kind": "paper",
+  "source": "Chatbot Arena (2024), Eq. 2, in the chess scale",
+  "url": "https://arxiv.org/abs/2403.04132",
+  "matters": "It says what a gap of 32 rating points means: almost a fair coin.",
+  "at": "deepseek-r1-evaluation",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "prm-product",
+  "name": "One score from many step scores",
+  "tex": [
+   "\\text{score} = \\prod_{t=1}^{m} r_t"
+  ],
+  "kind": "paper",
+  "source": "Lightman et al. (2023), Let's Verify Step by Step, §2.6",
+  "url": "https://arxiv.org/abs/2305.20050",
+  "matters": "It shows why a long and careful answer can score below a short bad one.",
+  "at": "process-reward-models",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "puct",
+  "name": "Which branch the search takes",
+  "tex": [
+   "a^{*} = \\arg\\max_a \\big[\\, Q(a) + U(a) \\,\\big], \\qquad U(a) = c \\, P(a) \\, \\frac{\\sqrt{\\sum_b N(b)}}{1 + N(a)}"
+  ],
+  "kind": "paper",
+  "source": "AlphaGo Zero (2017), Methods, Select",
+  "url": "https://doi.org/10.1038/nature24270",
+  "matters": "Without the bonus the search would never test a branch that started badly.",
+  "at": "monte-carlo-tree-search",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "q-mean",
+  "name": "The mean value of a branch",
+  "tex": [
+   "Q(a) = \\frac{W(a)}{N(a)}"
+  ],
+  "kind": "paper",
+  "source": "AlphaGo Zero (2017), Methods, Backup",
+  "url": "https://doi.org/10.1038/nature24270",
+  "matters": "It is the part of the rule that learns from the search.",
+  "at": "monte-carlo-tree-search",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "tree-size",
+  "name": "Size of the search trees",
+  "tex": [],
+  "kind": "count",
+  "source": "Our count; Go and chess sizes from the AlphaGo paper",
+  "url": "",
+  "matters": "It puts the exponentially larger search space of the paper into digits.",
+  "at": "monte-carlo-tree-search",
+  "main": false,
+  "ok": true
+ }
+]

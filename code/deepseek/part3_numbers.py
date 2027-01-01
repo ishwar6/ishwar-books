@@ -8,9 +8,12 @@ Every input number comes from the DeepSeek-V3 Technical Report (arXiv 2412.19437
   4. checks of the cost paragraph (GPU hours, days on 2,048 GPUs, dollars)
   5. the 6ND compute estimate and the implied speed per GPU
   6. pipeline bubbles: the Table 2 formulas with toy numbers, a toy GPipe / 1F1B simulation, and a toy schedule
-     that feeds micro-batches from both ends (plain chunks, no overlap, no split backward)
+     that feeds micro-batches from both ends (plain chunks, no overlap, no split backward); then ZB1P and the step
+     list of the released DualPipe code, replayed with the same toy times
   7. a rough memory budget per GPU under the parallelism plan
   8. FP8 E4M3 by hand: the value of a code, and four numbers rounded step by step (pure Python, no torch)
+  9. YaRN: how much slower each pair of the RoPE key turns, by the paper's ramp and by the released code's ramp
+  10. one small optimizer step on a BF16 and on an FP32 weight
 Run: ~/.venvs/attn/bin/python part3_numbers.py  ->  results/part3_numbers_stdout.txt, results/part3_numbers.json
 """
 import math
@@ -254,6 +257,112 @@ for S2, MA, MB in [(4, 8, 0), (4, 4, 4), (8, 10, 10), (16, 16, 16)]:
 log('   Table 2 formula for the full DualPipe with the same toy times, PP = 4: (4/2 - 1)(3 + 2 - 3) = 2')
 OUT['sim_two'] = two
 
+# 6d. the released DualPipe schedule and ZB1P, replayed with toy times
+def dualpipe_steps(rank, S, N):
+    """The eight steps of DualPipe.step() in github.com/deepseek-ai/DualPipe (dualpipe/dualpipe.py) for one GPU.
+    Phase 0 is the direction that enters at the near end. F, B: full chunks. O: backward for input. W: backward for
+    weights. FB: a forward and a backward chunk that run overlapped."""
+    half, near = S // 2, min(rank, S - 1 - rank)
+    middle, out = rank in (half - 1, half), []
+    out += [('F', 0)] * ((half - near - 1) * 2)                                     # step 1
+    out += [('F', 0), ('F', 1)] * (near + 1)                                        # step 2
+    out += [('O', 1), ('W',), ('F', 1)] * (half - near - 1)                         # step 3
+    for i in range(N // 2 - S + near + 1):                                          # step 4, the main part
+        out += [('F', 0), ('B', 1)] if i == 0 and middle else [('FB', 0, 1)]
+        out.append(('FB', 1, 0))
+    out += [('B', 1), ('FB', 1, 0)] * (half - near - 1)                             # step 5
+    zb = False
+    for i in range(near + 1):                                                       # step 6
+        zb = zb or (i == (near + 1) // 2 and near % 2 == 1)
+        out.append(('O' if zb else 'B', 1))
+        zb = zb or (i == (near + 1) // 2 and near % 2 == 0)
+        out.append(('O' if zb else 'B', 0))
+    out += [('W',), ('O', 0)] * (half - near - 1)                                   # step 7
+    return out + [('W',)] * (near + 1)                                              # step 8
+
+
+def replay_dualpipe(S, N, F=1, B=2, W=1, FB=3):
+    """Run those lists. A chunk starts when its GPU is free and its input has arrived; sending takes no extra time.
+    Returns the total time, the idle time of each GPU and the most micro-batches whose activations a GPU holds."""
+    dur, prog = {'F': F, 'B': B, 'O': B - W, 'W': W, 'FB': FB}, [dualpipe_steps(r, S, N) for r in range(S)]
+    pc, free, busy, end = [0] * S, [0.0] * S, [0.0] * S, {}
+    count = [{'F': [0, 0], 'B': [0, 0]} for _ in range(S)]
+    held_from = [{} for _ in range(S)]
+    while any(pc[r] < len(prog[r]) for r in range(S)):
+        moved = False
+        for r in range(S):
+            while pc[r] < len(prog[r]):
+                o = prog[r][pc[r]]
+                parts = [('F', o[1]), ('B', o[2])] if o[0] == 'FB' else [] if o[0] == 'W' else [('F' if o[0] == 'F' else 'B', o[1])]
+                need, made = [], []
+                for kind, phase in parts:
+                    way = phase ^ (r >= S // 2)                                     # 0: left to right, 1: right to left
+                    m, before, after = count[r][kind][way], (r - 1, r + 1)[way], (r + 1, r - 1)[way]
+                    if kind == 'F' and 0 <= before < S:
+                        need.append(('F', way, m, before))
+                    if kind == 'B':
+                        need.append(('B', way, m, after) if 0 <= after < S else ('F', way, m, r))
+                    made.append((kind, way, m, r))
+                if any(x not in end for x in need):
+                    break
+                start = max([free[r]] + [end[x] for x in need])
+                free[r] = start + dur[o[0]]
+                busy[r] += dur[o[0]]
+                for x in made:
+                    end[x] = free[r]
+                    count[r][x[0]][x[1]] += 1
+                    held_from[r].setdefault(x[1:3], []).append(start if x[0] == 'F' else free[r])
+                pc[r] += 1
+                moved = True
+        assert moved, 'the schedule is stuck'
+    held = [max(sum(a <= t < b for a, b in v.values()) for t in {a for a, _ in v.values()}) for v in held_from]
+    assert all(count[r][k][w] == N // 2 for r in range(S) for k in 'FB' for w in (0, 1))
+    return max(free), [max(free) - b for b in busy], max(held)
+
+
+def zb1p(S, M, F=1, B=2, W=1):
+    """1F1B with a split backward (ZeroBubble's ZB-H1): the weight parts of the last backwards wait and fill the end."""
+    prog = []
+    for d in range(S):
+        f = min(S - d, M)
+        o, late = [('F', m) for m in range(f)], []
+        for m in range(M):
+            o.append(('O', m))
+            late.append(m)
+            if len(late) > d:                       # GPU d keeps d weight parts back, one for each wait at the end
+                o.append(('W', late.pop(0)))
+            if f < M:
+                o.append(('F', f))
+                f += 1
+        prog.append(o + [('W', m) for m in late])
+    dur, end, free, busy, pc = {'F': F, 'O': B - W, 'W': W}, {}, [0.0] * S, [0.0] * S, [0] * S
+    while any(pc[d] < len(prog[d]) for d in range(S)):
+        moved = False
+        for d in range(S):
+            while pc[d] < len(prog[d]):
+                k, m = prog[d][pc[d]]
+                dep = {'F': ('F', m, d - 1) if d else None, 'O': ('O', m, d + 1) if d < S - 1 else ('F', m, d), 'W': ('O', m, d)}[k]
+                if dep and dep not in end:
+                    break
+                end[(k, m, d)] = free[d] = max(free[d], end.get(dep, 0)) + dur[k]
+                busy[d] += dur[k]
+                pc[d] += 1
+                moved = True
+        assert moved, 'the schedule is stuck'
+    return max(free), [max(free) - b for b in busy]
+
+
+log('')
+log('6d. The two split-backward schedules, replayed with F = 1, B = 2 (of which W = 1), F&B = 3')
+OUT['replay'] = {}
+for S3 in (4, 8, 16):
+    zspan, zidle = zb1p(S3, 2 * S3)
+    dspan, didle, held = replay_dualpipe(S3, 2 * S3)
+    assert max(zidle) - min(zidle) < 1e-9 and max(didle) - min(didle) < 1e-9
+    log(f'   {S3:>2} stages, {2 * S3} micro-batches: idle time per GPU  ZB1P {zidle[0]:g} (formula {(S3 - 1) * 1})   '
+        f'DualPipe {didle[0]:g} (formula {(S3 // 2 - 1) * 2}), activations held {held}')
+    OUT['replay'][S3] = {'zb1p': zidle[0], 'dualpipe': didle[0], 'held': held}
+
 # ---------------- 7. memory per GPU ----------------
 d, inter, moe_inter, vocab = 7168, 18432, 2048, 129280
 mla = 187_107_328                              # MLA weights per layer (dossier 02, section 7, from the config)
@@ -312,4 +421,38 @@ log(f'   0.01 with scale 224: 2.24 -> {hand["2.24"]:g} -> back {hand["2.24"] / 2
 log(f'   0.01 with scale 0.448: 0.00448 -> {hand["0.00448"]:g} -> back {hand["0.00448"] / 0.448:.7f} '
     f'(error {abs(hand["0.00448"] / 0.448 - 0.01) / 0.01:.1%})')
 OUT['fp8_hand'] = hand
+
+# ---------------- 9. YaRN: the 32 rotation speeds of V3 ----------------
+DIM, BASE, L0, SCALE, ALPHA, BETA = 64, 10000, 4096, 40, 1, 32   # config.json and V3 p.23
+lo = math.floor(DIM * math.log(L0 / (BETA * 2 * math.pi)) / (2 * math.log(BASE)))
+hi = math.ceil(DIM * math.log(L0 / (ALPHA * 2 * math.pi)) / (2 * math.log(BASE)))
+log('')
+log('9. YaRN on the 32 pairs of the RoPE key (a turn is one full rotation)')
+log(f'   released code: pairs 0 to {lo} keep their speed, pairs {hi} to 31 turn 40 times slower, the rest are blended')
+log('   pair   tokens for a turn   turns in 4,096   times slower: paper, code   turns at 131,072: before, after (code)')
+OUT['yarn'] = {'low': lo, 'high': hi, 'pairs': {}}
+for k in (0, 10, 16, 23, 31):
+    th = BASE ** (-2 * k / DIM)
+    lam, r = 2 * math.pi / th, L0 * th / (2 * math.pi)
+    g = min(1, max(0, (r - ALPHA) / (BETA - ALPHA)))
+    gc = 1 - min(1, max(0, (k - lo) / (hi - lo)))
+    slow, slowc = 1 / ((1 - g) / SCALE + g), 1 / ((1 - gc) / SCALE + gc)
+    log(f'   {k:>4} {lam:>19,.1f} {r:>16,.3f} {slow:>20.1f} {slowc:>6.1f} {131072 / lam:>26,.2f} {131072 / lam / slowc:>10,.2f}')
+    OUT['yarn']['pairs'][k] = [lam, r, g, slow, slowc, 131072 / lam, 131072 / lam / slowc]
+
+
+# ---------------- 10. a small update in BF16 and in FP32 ----------------
+def to_bits(x, p):
+    """Round to p significant bits (BF16 has 8, FP32 has 24), ties to even."""
+    e = math.floor(math.log2(abs(x))) - p + 1
+    return round(x / 2.0 ** e) * 2.0 ** e
+
+
+log('')
+log('10. One weight near 0.006 and one optimizer step: does the step survive the rounding?')
+w0 = to_bits(0.006, 8)
+log(f'   the BF16 number nearest to 0.006 is {w0:.6f}; the marks there are 2^-15 = {2.0 ** -15:.7f} apart')
+for lr in (LR_MAX, LR_END):
+    log(f'   a step of {lr:.7f}: a BF16 weight moves by {abs(to_bits(w0 - lr, 8) - w0):.7f}, an FP32 weight by {abs(to_bits(w0 - lr, 24) - w0):.7f}')
+log(f'   power-of-two scale, largest number 1,000: 0.25 x 1,000 = 250 -> FP8 {e4m3(250.0)[0]:g} -> back {e4m3(250.0)[0] / 0.25:g}')
 save('part3_numbers', OUT)

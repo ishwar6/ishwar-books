@@ -4,7 +4,7 @@ description: "The memory each DeepSeek model and file needs, and the sum behind 
 date: 2026-11-10
 tags: [deepseek, inference, hardware, gpu, quantization, moe, serving]
 series: "DeepSeek, From the Ground Up"
-series_part: 19
+series_part: 23
 motif: grid
 accent: "#4fb3a9"
 ---
@@ -67,7 +67,7 @@ It is a memory test only. It does not say that the model is fast, or that a tool
 
 The 10% is our own rule, and it is an estimate. Engines keep buffers, and the operating system needs room. A long conversation needs more cache than 32K tokens.
 
-A Mac has one more limit. By default, macOS lets the GPU use only a part of the memory. For the 404 GB file of R1, the reviewer had to raise that limit to 448 GB with a Terminal command. Our need of 407.2 GB is below 448 GB, so do the same step before you load such a file.
+A Mac has one more limit. By default, macOS lets the GPU use only a part of the memory. For the 404 GB file of R1, the reviewer had to raise that limit to 448 GB with a Terminal command. Our need of 407.2 GB is below 448 GB. The default differs between machines, so read the limit that your tool prints, and raise it only if you must.
 
 The names in the left column are file names, and they hide the real number of bits. "Q4_K_M" is not 4.00 bits, and "IQ1_S" is not 1 bit. The next sections open these names.
 
@@ -86,7 +86,7 @@ $$
 M_{\text{weights}} = N \times \frac{b}{8}
 $$
 
-Here $$M_{\text{weights}}$$ is the memory in bytes, $$N$$ is the number of weights, and $$b$$ is the number of bits for each weight. The division by 8 turns bits into bytes.
+Here $$M_{\text{weights}}$$ is the memory in bytes, $$N$$ is the number of weights, and $$b$$ is the number of bits for each weight. The division by 8 turns bits into bytes. The rule is plain counting, so it needs no proof: $$N$$ numbers of $$b$$ bits are $$N \times b$$ bits, and 8 bits make one byte.
 
 A tiny example first. A model of 1,000 weights at 16 bits takes $$1{,}000 \times 16 / 8 = 2{,}000$$ bytes. The same model at 4 bits takes $$1{,}000 \times 4 / 8 = 500$$ bytes, a quarter of the size.
 
@@ -118,7 +118,7 @@ $$
 b_{\text{eff}} = \frac{8 \times S}{N}
 $$
 
-$$b_{\text{eff}}$$ is the effective number of bits per weight. $$S$$ is the size of the file in bytes, and $$N$$ is again the number of weights. The 8 turns bytes back into bits.
+$$b_{\text{eff}}$$ is the effective number of bits per weight. $$S$$ is the size of the file in bytes, and $$N$$ is again the number of weights. The 8 turns bytes back into bits. It is the first rule solved for $$b$$: write $$S$$ for the memory, multiply both sides by 8, and divide both sides by $$N$$. Without this check, a file name such as "4-bit" can hide 20% more memory than you planned for.
 
 A tiny example: a file of 500 bytes that holds 1,000 weights spends $$8 \times 500 / 1{,}000 = 4$$ bits on each weight. For the real 4-bit file of V3: $$8 \times 404.9 \times 10^9 / (671 \times 10^9) = 4.83$$ bits. The script does this for every file:
 
@@ -172,7 +172,7 @@ $$
 S_{\text{GiB}} = \frac{S_{\text{bytes}}}{2^{30}}
 $$
 
-$$S_{\text{bytes}}$$ is the size in bytes and $$S_{\text{GiB}}$$ is the same size in gibibytes. A tiny example: a file of 2,147,483,648 bytes is $$2{,}147{,}483{,}648 / 1{,}073{,}741{,}824 = 2$$ GiB, but 2.147 GB. For the real file: $$140.2 \times 10^9 / 2^{30} = 130.6$$ GiB.
+$$S_{\text{bytes}}$$ is the size in bytes and $$S_{\text{GiB}}$$ is the same size in gibibytes. The two units are definitions, listed by [NIST](https://physics.nist.gov/cuu/Units/binary.html). A tiny example: a file of 2,147,483,648 bytes is $$2{,}147{,}483{,}648 / 1{,}073{,}741{,}824 = 2$$ GiB, but 2.147 GB. For the real file: $$140.2 \times 10^9 / 2^{30} = 130.6$$ GiB.
 
 ```text
 == 2. The GB versus GiB trap ==
@@ -201,9 +201,9 @@ $$
 M_{\text{cache}} = B_{\text{token}} \times T
 $$
 
-$$M_{\text{cache}}$$ is the cache in bytes, $$B_{\text{token}}$$ is the bytes kept for one token, and $$T$$ is the number of tokens in the conversation. A tiny example: 36 bytes per token and 10 tokens give 360 bytes.
+$$M_{\text{cache}}$$ is the cache in bytes, $$B_{\text{token}}$$ is the bytes kept for one token, and $$T$$ is the number of tokens in the conversation. It is a plain product, because every token leaves notes of the same size. A tiny example: 36 bytes per token and 10 tokens give 360 bytes.
 
-The hard part is $$B_{\text{token}}$$. It depends on the attention design. DeepSeek changed that design three times, and each change shrank the cache.
+The hard part is $$B_{\text{token}}$$. It depends on the attention design. DeepSeek changed that design three times after V3, and the cache of one token fell each time.
 
 ### One token in V3
 
@@ -214,6 +214,8 @@ B_{\text{token}} = (d_c + d_R) \times L \times s
 $$
 
 Read it left to right. $$B_{\text{token}}$$ is the KV cache in bytes for one token. $$d_c$$ is the size of the compressed vector (512). $$d_R$$ is the size of the shared position key (64). $$L$$ is the number of layers. $$s$$ is the bytes per stored number (2 for BF16).
+
+The count comes from the paper that introduced MLA. [DeepSeek-V2, §2.1.3](https://arxiv.org/abs/2405.04434) says that the cache holds $$(d_c + d_h^R)\, l$$ numbers for each token. Our $$d_R$$ is its $$d_h^R$$, and our $$L$$ is its $$l$$. We add $$s$$ to turn numbers into bytes. The number of heads is not in the formula, because all heads share the one compressed vector. That is the whole saving.
 
 Tiny example: a toy model with $$d_c = 4$$, $$d_R = 2$$, 3 layers and BF16 stores $$(4+2) \times 3 \times 2 = 36$$ bytes per token. For real V3: $$(512 + 64) \times 61 \times 2 = 70{,}272$$ bytes per token, about 69 KiB. One conversation of 32,768 tokens then needs $$70{,}272 \times 32{,}768 = 2{,}302{,}672{,}896$$ bytes, which is the 2.30 GB in the first table.
 
@@ -236,13 +238,13 @@ $$
 B_{\text{token}} = 2 \times L \times h_{kv} \times d_h \times s
 $$
 
-The 2 counts the key and the value. $$L$$ is the number of layers and $$h_{kv}$$ is the number of key-value heads. $$d_h$$ is the size of one head, and $$s$$ is the bytes per stored number.
+The 2 counts the key and the value. $$L$$ is the number of layers and $$h_{kv}$$ is the number of key-value heads. $$d_h$$ is the size of one head, and $$s$$ is the bytes per stored number. Table 1 of the [DeepSeek-V2 paper](https://arxiv.org/abs/2405.04434) gives the same count, $$2\, n_g\, d_h\, l$$ numbers, where $$n_g$$ is our $$h_{kv}$$. Sharing one key and value between all heads is an idea [from 2019](https://arxiv.org/abs/1911.02150); [the GQA paper](https://arxiv.org/abs/2305.13245) (2023) made it one for each group.
 
 Tiny example: 2 layers, 1 key-value head of size 4, and 2 bytes per number give $$2 \times 2 \times 1 \times 4 \times 2 = 32$$ bytes per token. For the real Llama-8B distill: $$2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$$ bytes per token. That is 1.87 times more than the 671B V3 needs.
 
 ### One token in V3.2, V4 and V4.1
 
-V3.2 keeps MLA but stores the cache in 8-bit numbers, and it adds a small key for its sparse-attention scorer. DeepSeek's FlashMLA kernels define the row: 656 bytes for the MLA entry, plus 128 bytes and a 4-byte scale for the scorer. The 656 bytes are 512 for the compressed vector, 16 for its scales, and 128 for the position key, which stays in BF16. So one token costs $$61 \times (656 + 128 + 4) = 48{,}068$$ bytes. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) explains the scorer.
+V3.2 keeps MLA but stores the cache in 8-bit numbers, and it adds a small key for its sparse-attention scorer. DeepSeek's FlashMLA kernels define the row: 656 bytes for the MLA entry, plus 128 bytes and a 4-byte scale for the scorer. The 656 bytes are 512 for the compressed vector, 16 for its scales, and 128 for the position key, which stays in BF16. So one token costs $$61 \times (656 + 128 + 4) = 48{,}068$$ bytes. The saving against V3 comes from the smaller numbers, because the scorer key itself adds bytes. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) explains the scorer.
 
 V4 stores less than one entry per token. Some layers keep one entry for every 4 tokens, and others keep one entry for every 128 tokens. Two of the 43 layers of V4-Flash keep neither.
 
@@ -250,7 +252,9 @@ $$
 B_{\text{token}} = n_{4} \times \frac{652}{4} + n_{128} \times \frac{584}{128}
 $$
 
-$$n_{4}$$ is the number of layers that keep one entry for every 4 tokens (the CSA layers of [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md)). Each such entry is 652 bytes: a 584-byte row plus a 68-byte scorer key. $$n_{128}$$ is the number of layers that keep one 584-byte entry for every 128 tokens (the HCA layers).
+$$n_{4}$$ is the number of layers that keep one entry for every 4 tokens (the CSA layers of [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md)). Each such entry is 652 bytes: a 584-byte row plus a 68-byte scorer key. The row holds 448 numbers in FP8, 64 position numbers in BF16 (128 bytes), and 8 bytes for 7 scales and a filler. $$n_{128}$$ is the number of layers that keep one 584-byte entry for every 128 tokens (the HCA layers).
+
+We derived this formula from the row sizes; the V4 report does not print it. One entry serves 4 tokens, so each token pays a quarter of its 652 bytes. In the other layers each token pays 1/128 of 584 bytes. Add the layers, and you have the sum.
 
 Tiny example: a toy model with 2 layers of the first kind and 1 layer of the second kind stores $$2 \times 163 + 1 \times 4.5625 = 330.6$$ bytes per token. The formula is an average over a long text, because entries come in whole blocks. V4-Flash has 21 and 20 such layers: $$21 \times 163 + 20 \times 4.5625 = 3{,}514$$ bytes. V4-Pro has 30 and 31: $$30 \times 163 + 31 \times 4.5625 = 5{,}031$$ bytes.
 
@@ -260,7 +264,9 @@ $$
 B_{\text{token}} = \left(\frac{3}{2} + 1\right) \times (288 + 68) = 890
 $$
 
-Here $$3/2$$ is the entries that three layers add per token, and 1 is the entry of the fourth layer. By hand: $$2.5 \times 356 = 890$$ bytes. That equals the figure in the V4.1 report. The layer list comes from the model's `config.json`. If these formulas are new to you, [the maths page](deepseek-10-the-maths-from-zero.md) builds them in smaller steps.
+Here $$3/2$$ is the entries that three layers add per token, and 1 is the entry of the fourth layer. The 288 bytes are $$512 / 2 = 256$$ for 512 numbers, because an FP4 number takes half a byte, plus $$512 / 16 = 32$$ for scales. Every 16 numbers share one scale of 1 byte. The [FlashMLA README](https://github.com/deepseek-ai/FlashMLA) prints this layout. The 68 bytes are $$128 / 2 = 64$$ for the scorer key plus 4 for its scales.
+
+By hand: $$2.5 \times 356 = 890$$ bytes. That equals the figure in the V4.1 report. The layer list comes from the model's `config.json`. If these formulas are new to you, [the maths page](deepseek-10-the-maths-from-zero.md) builds them in smaller steps.
 
 ```python
 def mla_bf16(c):
@@ -305,6 +311,8 @@ checks against published numbers:
 
 The checks at the bottom matter. Our numbers for V3, V3.2 and V4-Flash match the numbers DeepSeek published, byte for byte. V4-Pro has no published per-token figure, so 5,031 bytes is our estimate. It gives 10.5% of V3.2, and the V4 report says "10%". The V4 and V4.1 numbers leave out a small extra state: the last 128 tokens of every layer, plus tokens that wait to be compressed. That state has a fixed size and does not grow with the prompt.
 
+These rows are the formats of DeepSeek's own kernels. Another engine can store the same entries with more bits. By default, llama.cpp keeps 16-bit numbers, so a long V4 or V4.1 conversation needs several times more there. For V4.1 that is $$2.5 \times (512 + 128) \times 2 = 3{,}200$$ bytes per token.
+
 <figure class="fig"><svg viewBox="0 0 760 374" role="img" aria-label="KV cache bytes per token on a log scale, from about 5 MB for a naive cache down to 890 bytes for V4.1-Flash."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">KV cache per token (log scale)</text><line class="edge-dim" x1="295.5" y1="36" x2="295.5" y2="316"/><text class="t-muted" x="295.5" y="332.0" text-anchor="middle">1 KB</text><line class="edge-dim" x1="382.6" y1="36" x2="382.6" y2="328"/><text class="t-muted" x="382.6" y="346.0" text-anchor="middle">10 KB</text><line class="edge-dim" x1="469.7" y1="36" x2="469.7" y2="316"/><text class="t-muted" x="469.7" y="332.0" text-anchor="middle">100 KB</text><line class="edge-dim" x1="556.7" y1="36" x2="556.7" y2="328"/><text class="t-muted" x="556.7" y="346.0" text-anchor="middle">1 MB</text><text class="t-tick" x="240.0" y="61.0" text-anchor="end">naive multi-head (V3 shape)</text><g class="mark"><title>naive multi-head (V3 shape): 4,997,120 B</title><rect class="s3" x="250" y="44" width="367.6" height="24" rx="4"/></g><text class="t-val" x="625.6" y="61.0" text-anchor="start">4,997,120 B</text><text class="t-tick" x="240.0" y="95.0" text-anchor="end">R1-Distill-Llama-70B (GQA)</text><g class="mark"><title>R1-Distill-Llama-70B (GQA): 327,680 B</title><rect class="s3" x="250" y="78" width="264.5" height="24" rx="4"/></g><text class="t-val" x="522.5" y="95.0" text-anchor="start">327,680 B</text><text class="t-tick" x="240.0" y="129.0" text-anchor="end">R1-Distill-Llama-8B (GQA)</text><g class="mark"><title>R1-Distill-Llama-8B (GQA): 131,072 B</title><rect class="s3" x="250" y="112" width="229.9" height="24" rx="4"/></g><text class="t-val" x="487.9" y="129.0" text-anchor="start">131,072 B</text><text class="t-tick" x="240.0" y="163.0" text-anchor="end">V3 / R1 / V3.1 (MLA, BF16)</text><g class="mark"><title>V3 / R1 / V3.1 (MLA, BF16): 70,272 B</title><rect class="s1" x="250" y="146" width="206.3" height="24" rx="4"/></g><text class="t-val" x="464.3" y="163.0" text-anchor="start">70,272 B</text><text class="t-tick" x="240.0" y="197.0" text-anchor="end">V3.2 (FP8 MLA + indexer)</text><g class="mark"><title>V3.2 (FP8 MLA + indexer): 48,068 B</title><rect class="s1" x="250" y="180" width="192.0" height="24" rx="4"/></g><text class="t-val" x="450.0" y="197.0" text-anchor="start">48,068 B</text><text class="t-tick" x="240.0" y="231.0" text-anchor="end">V4-Pro (CSA + HCA), estimate</text><g class="mark"><title>V4-Pro (CSA + HCA), estimate: 5,031 B</title><rect class="s2" x="250" y="214" width="106.6" height="24" rx="4"/></g><text class="t-val" x="364.6" y="231.0" text-anchor="start">5,031 B</text><text class="t-tick" x="240.0" y="265.0" text-anchor="end">V4-Flash (CSA + HCA)</text><g class="mark"><title>V4-Flash (CSA + HCA): 3,514 B</title><rect class="s2" x="250" y="248" width="93.0" height="24" rx="4"/></g><text class="t-val" x="351.0" y="265.0" text-anchor="start">3,514 B</text><text class="t-tick" x="240.0" y="299.0" text-anchor="end">V4.1-Flash (CSA2, FP4)</text><g class="mark"><title>V4.1-Flash (CSA2, FP4): 890 B</title><rect class="s2" x="250" y="282" width="41.1" height="24" rx="4"/></g><text class="t-val" x="299.1" y="299.0" text-anchor="start">890 B</text><line class="axis" x1="250" y1="311.0" x2="670" y2="311.0"/><text class="t-muted" x="250.0" y="364.0" text-anchor="start">bytes per token, log scale: each grid step is 10x</text></svg><figcaption>KV cache bytes per token on a log scale. A naive multi-head cache for V3's shape would need about 5 MB per token; MLA brings it to 70 KB, V3.2 to 48 KB, V4 to 3.5 to 5 KB, and V4.1-Flash to 890 bytes.</figcaption></figure>
 
 Two lessons sit in this table. The small 8B Llama distill needs 1.87 times more cache per token than the 671B V3. And V4.1-Flash keeps a one-million-token conversation in 0.93 GB, less than V3 needs for 16K tokens.
@@ -313,6 +321,8 @@ Two lessons sit in this table. The small 8B Llama distill needs 1.87 times more 
 > **An old file gets the old, big cache.** llama.cpp added MLA in April 2025, and it needs files converted after that. The R1 files of January 2025 still load, but the engine then keeps a full cache for each head.
 >
 > That is $$4{,}997{,}120 \times 32{,}768 = 163.7$$ GB for 32K tokens. With the old 404.4 GB file the need is 568.1 GB, and a 512 GB Mac fails. One independent test on a Mac measured 157,380 MiB, which is 165.0 GB. A new file has the key `attention.key_length_mla` in its header. We checked: the R1-0528 files have it, and the first R1 files do not.
+>
+> Ollama's 4-bit files of V2 and V2-Lite are old too. Their caches for 32K tokens are 161.1 GB and 9.1 GB, not 2.26 and 1.02. So V2-Lite needs 18.0 GB and does not pass on a 16 GB laptop.
 
 ## The third part: room to work, and the whole bill
 
@@ -324,7 +334,7 @@ $$
 N \times \frac{b}{8} + B_{\text{token}} \times T \le 0.9 \times M_{\text{machine}}
 $$
 
-The left side is the weights plus the cache of one conversation. $$M_{\text{machine}}$$ is the memory of the machine, and 0.9 is the share we allow ourselves to fill. With a real file, replace the first term by the file size.
+The left side is the weights plus the cache of one conversation. $$M_{\text{machine}}$$ is the memory of the machine, and 0.9 is the share we allow ourselves to fill. With a real file, replace the first term by the file size. This test is ours: the two terms are the two formulas above, and the 0.9 is a choice. A larger share would pass more machines on paper and fail more of them when the engine starts.
 
 A tiny example. A file of 8 GB and a cache of 1 GB need 9 GB. A machine of 10 GB allows $$0.9 \times 10 = 9$$ GB, so it just passes. A machine of 8 GB allows 7.2 GB and fails.
 
@@ -338,7 +348,7 @@ $$
 M_{\text{cache}} = B_{\text{token}} \times (T_1 + T_2 + \dots + T_q)
 $$
 
-$$T_1$$ to $$T_q$$ are the tokens of each conversation, prompt and answer together. A tiny example: two conversations of 10 and 20 tokens at 36 bytes per token need $$36 \times 30 = 1{,}080$$ bytes. For V3, 16 conversations of 32K tokens need $$16 \times 2.303 = 36.8$$ GB. Conversations that share the same start can share that part of the cache, so a real server may need less.
+$$T_1$$ to $$T_q$$ are the tokens of each conversation, prompt and answer together. It is the cache formula used once for each conversation, with the common factor $$B_{\text{token}}$$ taken out. A tiny example: two conversations of 10 and 20 tokens at 36 bytes per token need $$36 \times 30 = 1{,}080$$ bytes. For V3, 16 conversations of 32K tokens need $$16 \times 2.303 = 36.8$$ GB. Conversations that share the same start can share that part of the cache, so a real server may need less.
 
 The script applies the same test to every setup and nine machines:
 
@@ -361,8 +371,8 @@ V3/R1 UD-Q2_K_XL                  253.4    281.6         -         -         -  
 V3/R1 UD-IQ1_S                    187.8    208.7         -         -         -         -       yes       yes       yes       yes       yes
 V3.2 FP8 official                 691.1    767.9         -         -         -         -         -         -       yes       yes       yes
 V2 BF16 official                  473.8    526.4         -         -         -         -         -       yes       yes       yes       yes
-V2 4-bit (Ollama)                 135.3    150.3         -         -         -         -       yes       yes       yes       yes       yes
-V2-Lite 4-bit (Ollama)              9.9     11.0       yes       yes       yes       yes       yes       yes       yes       yes       yes
+V2 4-bit (Ollama), no MLA         294.0    326.6         -         -         -         -       yes       yes       yes       yes       yes
+V2-Lite 4-bit (Ollama), no MLA     18.0     20.0         -       yes       yes       yes       yes       yes       yes       yes       yes
 V4-Pro-0813 official              893.0    992.2         -         -         -         -         -         -       yes       yes       yes
 V4-Flash-0731 official            167.0    185.6         -         -         -         -       yes       yes       yes       yes       yes
 V4-Flash preview official         159.7    177.5         -         -         -         -       yes       yes       yes       yes       yes
@@ -382,13 +392,13 @@ Distill-Qwen-7B Q4_K_M              6.6      7.3       yes       yes       yes  
 
 Four notes keep the grid honest.
 
-The 8x H100 column is the famous gap. Eight H100 GPUs have 640 GB, and the native V3 file is 688.6 GB. That is why every guide says V3 in FP8 needs either 8 H200s (1,128 GB) or two H100 nodes. The same column says V4.1-Flash fits 8x H100 by memory. In practice the vLLM recipe for V4.1-Flash names one 8-GPU H200 node or newer GPUs, so memory is not the only gate.
+The 8x H100 column is the famous gap. Eight H100 GPUs have 640 GB, and the native V3 file is 688.6 GB. That is why guides for V3 in FP8 name 8 H200s (1,128 GB) or two H100 nodes. The same column says V4.1-Flash fits 8x H100 by memory. The vLLM recipe for V4.1-Flash agrees, but it moves the large n-gram tables to the memory of the host to leave room.
 
-The V4.1 row marked "no Engram" needs a word. V4.1-Flash stores a large "Engram" memory of n-gram tables ([the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) explains it). It reads only a few rows per token, so the tables can stay on an SSD. Unsloth's UD-IQ1_S file is 233.0 GB: 110.6 GB of Engram tables and 122.4 GB of other weights. Our row puts all 122.4 GB in memory, and by our rule that is just too much for a 128 GB box.
+The V4.1 row marked "no Engram" needs a word. V4.1-Flash stores a large "Engram" memory of n-gram tables ([the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) explains it). It reads only a few rows per token, so the tables can stay on an SSD. Unsloth's UD-IQ1_S file is 233.0 GB: 110.6 GB of Engram tables and 122.4 GB of other weights. Our row puts all 122.4 GB in memory, and by our rule that is just too much for a 128 GB box. If the box really has 128 GiB (137.4 GB), it just passes, because our grid counts in decimal GB.
 
 Unsloth's own guide for V4.1-Flash-1214 goes further. It keeps only a cache of recently used experts in memory and says about 64 GB of RAM plus VRAM is enough for that file. That is Unsloth's claim, and the guide gives no speed for it. [The next page](deepseek-speed-and-home-tools.md#go-deeper-experts-can-live-in-different-places) explains why this can work at all.
 
-The distills are a different kind of model. They are Qwen 2.5 and Llama 3 models, fine-tuned on R1's answers. They have no MLA and no experts. They fit laptops because they are small, not because of DeepSeek's architecture.
+The distills are a different kind of model. They are Qwen 2.5 and Llama 3 models, and one later Qwen3 8B, fine-tuned on R1's answers. They have no MLA and no experts. They fit laptops because they are small, not because of DeepSeek's architecture.
 
 That is the whole memory sum. The file size, plus the cache of your longest conversation, must stay within about 90% of the machine. A model that passes this test is a good candidate, not a promise. The engine must still find room on every single GPU for its part, and some engines reserve cache for the longest context at the start. Whether the model then writes fast enough to use is a different question, with a different number behind it.
 
@@ -406,10 +416,10 @@ That is the whole memory sum. The file size, plus the cache of your longest conv
 > - File names hide the real bits. Q4_K_M averages 4.83 bits on V3, and the "1.58-bit" file averages 1.67.
 > - "131 GB" is 131 GiB: 140.2 GB divided by 2^30 bytes. Always check which unit a size uses.
 > - The cache is bytes per token times tokens. V3 keeps 70,272 bytes per token, less than the 8B Llama distill at 131,072.
-> - V4-Flash needs 3,514 bytes per token and V4.1-Flash needs 890, so 1M tokens fit in 0.93 GB.
+> - In DeepSeek's own cache format, V4-Flash needs 3,514 bytes per token and V4.1-Flash 890, so 1M tokens fit in 0.93 GB.
 > - The fit test is weights plus the cache of one conversation, within 90% of the machine. The 4-bit V3 needs 407.2 GB, so a 512 GB Mac passes and a 128 GB machine does not.
 > - Use a file with MLA data. The R1 files of January 2025 need 163.7 GB of cache for 32K tokens, against 2.30 GB.
-> - The native V3 file does not fit eight H100 GPUs (640 GB). It needs eight H200 GPUs (1,128 GB) or two H100 nodes.
+> - The native V3 file does not fit eight H100 GPUs (640 GB). Eight H200 GPUs (1,128 GB) or two H100 nodes hold it.
 
 ## Next
 

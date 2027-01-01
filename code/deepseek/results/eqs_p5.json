@@ -1,0 +1,375 @@
+[
+ {
+  "id": "prefill-pairs",
+  "name": "The number of (query, key) pairs in a prompt",
+  "tex": [
+   "P(L) = 1 + 2 + \\dots + L = \\frac{L\\,(L+1)}{2}"
+  ],
+  "kind": "standard",
+  "source": "Arithmetic series; the pairs are counted from causal attention (Vaswani et al., 2017)",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "matters": "Twice the prompt means about four times the attention work, so long prompts become the main cost.",
+  "at": "prefill-the-pairs-grow-with-the-square",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "price-of-a-pair",
+  "name": "Multiply-adds for one pair, in the two forms of MLA",
+  "tex": [
+   "c_{\\text{MQA}} = 128 \\times (576 + 512) = 139{,}264\n\\qquad\nc_{\\text{MHA}} = 128 \\times (192 + 128) = 40{,}960"
+  ],
+  "kind": "count",
+  "source": "Our count, with the sizes of the V3.2-Exp configuration file",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/config_671B_v3.2.json",
+  "matters": "The two forms differ 3.4 times in price, so prefill and decode save different amounts with sparse attention.",
+  "at": "the-real-numbers-for-deepseek-v3",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "decode-flops",
+  "name": "Attention FLOPs for one new token, all layers",
+  "tex": [
+   "F_{\\text{decode}}(L) = 2 \\times 61 \\times 139{,}264 \\times L"
+  ],
+  "kind": "count",
+  "source": "Our count, with the sizes of the V3.2-Exp configuration file",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/config_671B_v3.2.json",
+  "matters": "At 128K tokens, attention costs 30 times the rest of the model for each new token.",
+  "at": "the-real-numbers-for-deepseek-v3",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "indexer-score",
+  "name": "The score of the lightning indexer",
+  "tex": [
+   "I_{t,s} = \\sum_{j=1}^{H^I} w^I_{t,j} \\cdot \\mathrm{ReLU}\\big(q^I_{t,j} \\cdot k^I_s\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 1",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "It ranks every earlier token for a 17th of the price of reading it, so the large attention can skip most of them.",
+  "at": "part-1-the-lightning-indexer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "indexer-needs-relu",
+  "name": "Without ReLU, all heads of the indexer are one head",
+  "tex": [
+   "\\sum_{j} w_j \\,(q_j \\cdot k) = \\sum_{j} (w_j\\, q_j) \\cdot k = \\Big(\\sum_{j} w_j\\, q_j\\Big) \\cdot k"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the linearity of the dot product",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "It shows that 64 heads without a function like ReLU would rank tokens no better than a single head.",
+  "at": "part-1-the-lightning-indexer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dsa-output",
+  "name": "Attention over the top-k tokens only",
+  "tex": [
+   "u_t = \\mathrm{Attn}\\big(h_t,\\ \\{\\, c_s \\mid I_{t,s} \\in \\text{Top-}k(I_{t,:}) \\,\\}\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 2",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "The expensive attention reads at most 2,048 tokens, however long the conversation is.",
+  "at": "part-2-top-k-selection-shared-by-all-heads",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "sparse-softmax",
+  "name": "The softmax over the chosen tokens",
+  "tex": [
+   "a_s = \\frac{e^{z_s}}{\\sum_{r \\in S_t} e^{z_r}}\n\\qquad\nu = \\sum_{s \\in S_t} a_s\\, v_s"
+  ],
+  "kind": "standard",
+  "source": "Scaled dot-product attention (Vaswani et al., 2017), Eq. 1, on a subset",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "matters": "The index scores only choose; the weights still come from the full attention scores of the model.",
+  "at": "part-2-top-k-selection-shared-by-all-heads",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mla-score",
+  "name": "The attention score of MLA, on the latent itself",
+  "tex": [
+   "z_s = \\frac{\\big(W^{UK\\top} q^{C}\\big) \\cdot c_s \\;+\\; q^{R} \\cdot k^{R}_s}{\\sqrt{192}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Eqs. 16 to 18, with the matrix moved to the query",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "All heads can score the same stored entry, so one read of a chosen token feeds 128 heads.",
+  "at": "part-2-top-k-selection-shared-by-all-heads",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "kept-share",
+  "name": "Sparse weights are the full weights divided by their share",
+  "tex": [
+   "a_s = \\frac{\\bar a_s}{m}\n\\qquad\nm = \\sum_{r \\in S_t} \\bar a_r"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the softmax",
+  "url": "",
+  "matters": "It ties the sparse output to one number, the share of attention weight that the selection keeps.",
+  "at": "part-2-top-k-selection-shared-by-all-heads",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "skip-error",
+  "name": "The error of skipping tokens",
+  "tex": [
+   "u_{\\text{full}} - u = (1 - m)\\,\\big(u_{\\text{rest}} - u\\big)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the softmax",
+  "url": "",
+  "matters": "The error follows the attention weight that was skipped, so the indexer must find weight and not a count of tokens.",
+  "at": "part-2-top-k-selection-shared-by-all-heads",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dsa-bill",
+  "name": "The cost of one new token, full and sparse",
+  "tex": [
+   "C_{\\text{full}}(t) = c_{\\text{main}} \\times t\n\\qquad\nC_{\\text{DSA}}(t) = c_{\\text{idx}} \\times t \\;+\\; c_{\\text{main}} \\times \\min(t, k)",
+   "C_{\\text{full}} = 139{,}264 \\times 48 = 6{,}684{,}672",
+   "C_{\\text{DSA}} = 8{,}192 \\times 48 + 139{,}264 \\times 6 = 393{,}216 + 835{,}584 = 1{,}228{,}800",
+   "C_{\\text{full}} = 139{,}264 \\times 131{,}072 = 18{,}253{,}611{,}008",
+   "C_{\\text{DSA}} = 8{,}192 \\times 131{,}072 + 139{,}264 \\times 2{,}048 = 1{,}073{,}741{,}824 + 285{,}212{,}672 = 1{,}358{,}954{,}496"
+  ],
+  "kind": "derived",
+  "source": "Our count; the paper gives only O(L²) and O(Lk), in §2.3",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "The indexer still pays for every token, so DSA makes the growth cheaper but does not remove it.",
+  "at": "one-new-token",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "dsa-ceiling",
+  "name": "How many times cheaper, and the ceiling of 17",
+  "tex": [
+   "\\frac{C_{\\text{full}}(t)}{C_{\\text{DSA}}(t)} = \\frac{c_{\\text{main}}\\, t}{c_{\\text{idx}}\\, t + c_{\\text{main}}\\, k} = \\frac{1}{\\dfrac{c_{\\text{idx}}}{c_{\\text{main}}} + \\dfrac{k}{t}}"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the two costs",
+  "url": "",
+  "matters": "At long context the price of the indexer sets the limit, so a smaller k helps less than a cheaper scorer.",
+  "at": "one-new-token",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sparse-pairs",
+  "name": "Pairs of the main attention for a whole prompt",
+  "tex": [
+   "P_k(L) = \\frac{k\\,(k+1)}{2} + (L - k) \\times k \\qquad \\text{for } L \\ge k",
+   "P_k = \\frac{2{,}048 \\times 2{,}049}{2} + 129{,}024 \\times 2{,}048 = 2{,}098{,}176 + 264{,}241{,}152 = 266{,}339{,}328"
+  ],
+  "kind": "derived",
+  "source": "Our sum of min(t, k); the paper writes it as O(Lk), in §2.3",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "The main attention of a 128K prompt falls from 8.6 billion pairs to 266 million in each layer.",
+  "at": "a-whole-prompt",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "prompt-flops",
+  "name": "Attention FLOPs of a whole prompt",
+  "tex": [
+   "F_{\\text{full}}(L) = 2 \\times 61 \\times c_{\\text{MHA}} \\times P(L)\n\\qquad\nF_{\\text{DSA}}(L) = 2 \\times 61 \\times \\big(c_{\\text{idx}} \\times P(L) + c_{\\text{MQA}} \\times P_k(L)\\big)"
+  ],
+  "kind": "derived",
+  "source": "Our count; which mode runs where: V3.2, Appendix A and §2.3",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "A short prompt costs more with DSA, so the saving starts only at long prompts.",
+  "at": "a-whole-prompt",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "masked-or-sparse",
+  "name": "Where V3.2 changes from the masked pass to the sparse pass",
+  "tex": [
+   "(40{,}960 + 8{,}192) \\times t = 8{,}192 \\times t + 139{,}264 \\times 2{,}048\n\\quad\\Longrightarrow\\quad\nt = \\frac{285{,}212{,}672}{40{,}960} = 6{,}963"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; the masked mode is in V3.2, §2.3",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "It explains the bend near 6,700 tokens in the measured prefill cost of DeepSeek.",
+  "at": "where-dsa-starts-to-pay",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "break-even-token",
+  "name": "From which position a token is cheaper with DSA",
+  "tex": [
+   "40{,}960 \\times t = 8{,}192 \\times t + 139{,}264 \\times 2{,}048\n\\quad\\Longrightarrow\\quad\nt = \\frac{285{,}212{,}672}{32{,}768} = 8{,}704"
+  ],
+  "kind": "derived",
+  "source": "Our derivation",
+  "url": "",
+  "matters": "Tokens before this position cost more than on the older dense model, by our count.",
+  "at": "where-dsa-starts-to-pay",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "break-even-prompt",
+  "name": "From which length a whole prompt is cheaper with DSA",
+  "tex": [
+   "(40{,}960 - 8{,}192) \\times \\frac{L\\,(L+1)}{2} = 139{,}264 \\times \\Big(k\\,L - \\frac{k\\,(k-1)}{2}\\Big)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the two totals",
+  "url": "",
+  "matters": "A prompt wins at about twice the length of a single token, because its early tokens cost more.",
+  "at": "where-dsa-starts-to-pay",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bytes-read",
+  "name": "Cache bytes read for one new token",
+  "tex": [
+   "B_{\\text{full}}(t) = 656 \\times t\n\\qquad\nB_{\\text{DSA}}(t) = 132 \\times t + 656 \\times \\min(t, k)"
+  ],
+  "kind": "derived",
+  "source": "Our count; the indexer row from the V3.2-Exp code, the 656-byte row from the FlashMLA README",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/model.py",
+  "matters": "Decode waits for memory, so fewer bytes read is the saving that a user of a long chat gets.",
+  "at": "dsa-saves-compute-and-reads-not-storage",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "indexer-target",
+  "name": "The target of the indexer: the mean attention of all heads",
+  "tex": [
+   "p_{t,s} = \\frac{\\sum_{h} a^{(h)}_{t,s}}{\\sum_{r}\\sum_{h} a^{(h)}_{t,r}} = \\frac{1}{128}\\sum_{h=1}^{128} a^{(h)}_{t,s}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, §2.1.1 (in words: sum over heads, then L1-normalise)",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "All heads share one selection, so the indexer must learn what the heads want together.",
+  "at": "stage-1-dense-warm-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "indexer-loss",
+  "name": "The KL loss that trains the indexer",
+  "tex": [
+   "\\mathcal{L}^I = \\sum_t D_{\\mathrm{KL}}\\big(p_{t,:} \\,\\big\\|\\, \\mathrm{Softmax}(I_{t,:})\\big)\n\\qquad\nD_{\\mathrm{KL}}(p \\,\\|\\, q) = \\sum_s p_s \\ln \\frac{p_s}{q_s}",
+   "D_{\\mathrm{KL}}(p \\,\\|\\, q) = 0.7 \\ln\\tfrac{0.7}{0.5} + 0.2 \\ln\\tfrac{0.2}{0.3} + 0.1 \\ln\\tfrac{0.1}{0.2} = 0.2355 - 0.0811 - 0.0693 = 0.0851"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 3; the measure is from Kullback and Leibler (1951)",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "The top-k cut passes no gradient, so without this loss the indexer would never learn what to pick.",
+  "at": "stage-1-dense-warm-up",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "indexer-gradient",
+  "name": "The slope of the KL loss for one index score",
+  "tex": [
+   "\\frac{\\partial D_{\\mathrm{KL}}}{\\partial I_s} = -\\sum_r p_r\\,\\big([r = s] - q_s\\big) = -p_s + q_s \\sum_r p_r = q_s - p_s"
+  ],
+  "kind": "standard",
+  "source": "The softmax and cross-entropy gradient; derived on the page and on the maths page",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "Training stops moving a score exactly when the share of the indexer equals the share of the model.",
+  "at": "stage-1-dense-warm-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "indexer-loss-sparse",
+  "name": "The KL loss on the selected tokens only",
+  "tex": [
+   "\\mathcal{L}^I = \\sum_t D_{\\mathrm{KL}}\\big(p_{t,S_t} \\,\\big\\|\\, \\mathrm{Softmax}(I_{t,S_t})\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 4",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "A token that was not picked gives no signal here, so the indexer must pick well before this stage starts.",
+  "at": "stage-2-sparse-training",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "nsa-gates",
+  "name": "The gated sum of the three branches of NSA",
+  "tex": [
+   "o^*_t = \\sum_{c \\,\\in\\, \\{\\text{cmp},\\, \\text{slc},\\, \\text{win}\\}} g^c_t \\cdot \\mathrm{Attn}\\big(q_t,\\ \\tilde K^c_t,\\ \\tilde V^c_t\\big)"
+  ],
+  "kind": "paper",
+  "source": "NSA, Eq. 5",
+  "url": "https://arxiv.org/abs/2502.11089",
+  "matters": "The gates are smooth numbers, so all three branches learn together and each token gets its own mix.",
+  "at": "the-gated-sum",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "nsa-compression",
+  "name": "One summary key for each block",
+  "tex": [
+   "\\tilde K^{\\text{cmp}}_t = \\Big\\{\\, \\varphi\\big(k_{id+1\\,:\\,id+l}\\big) \\;\\Big|\\; 0 \\le i \\le \\Big\\lfloor \\frac{t - l}{d} \\Big\\rfloor \\Big\\}"
+  ],
+  "kind": "paper",
+  "source": "NSA, Eq. 7",
+  "url": "https://arxiv.org/abs/2502.11089",
+  "matters": "The query sees the whole past at one key for each 16 tokens, so nothing is fully hidden from it.",
+  "at": "branch-1-compression",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "nsa-importance",
+  "name": "The importance of a selection block",
+  "tex": [
+   "b_j = \\sum_{m=0}^{l'/d - 1}\\ \\sum_{n=0}^{l/d - 1} p_{\\,(l'/d)\\,j \\,-\\, m \\,-\\, n}",
+   "b_j = p_{4j-4} + 2\\,p_{4j-3} + 2\\,p_{4j-2} + 2\\,p_{4j-1} + p_{4j}"
+  ],
+  "kind": "paper",
+  "source": "NSA, Eq. 9; the short form is ours, with the sizes of §4.1",
+  "url": "https://arxiv.org/abs/2502.11089",
+  "matters": "The scores are left over from the compression branch, so NSA chooses its blocks without a second scorer.",
+  "at": "branch-2-selection-in-whole-blocks",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "nsa-keys",
+  "name": "How many keys one query of NSA reads",
+  "tex": [
+   "N_t = \\frac{t}{d} + n\\,l' + w",
+   "N_t = \\frac{8{,}192}{16} + 16 \\times 64 + 512 = 512 + 1{,}024 + 512 = 2{,}048",
+   "N_t = \\frac{65{,}536}{16} + 16 \\times 64 + 512 = 4{,}096 + 1{,}024 + 512 = 5{,}632"
+  ],
+  "kind": "paper",
+  "source": "NSA, Eq. 6 with §5.2; the results are in Table 4",
+  "url": "https://arxiv.org/abs/2502.11089",
+  "matters": "Decode is limited by reading, so this count is the expected speed-up of the paper, 11.6 times at 64K.",
+  "at": "how-many-keys-one-query-reads",
+  "main": true,
+  "ok": true
+ }
+]

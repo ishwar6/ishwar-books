@@ -6,8 +6,8 @@ Across many layers the streams are multiplied by the PRODUCT of all those matric
   1. HC  : H = I + noise          (unconstrained, learned near the identity; small errors compound)
   2. mHC : H = Sinkhorn-Knopp(exp(raw))   (projected to a doubly stochastic matrix: rows and columns sum to 1)
 
-and measures the "Amax gain" the mHC paper uses (arXiv 2512.24880, page 6): the largest absolute row sum of the
-composite mapping (forward signal) and the largest absolute column sum (backward gradient).
+and measures the "Amax gain" the mHC paper uses (arXiv 2512.24880, page 6): the largest absolute value of the row sums
+of the composite mapping (forward signal) and of its column sums (backward gradient).
 It also runs the tiny 2 x 2 Sinkhorn example from the text and checks our NumPy Sinkhorn against a PyTorch version.
 Run:  ~/.venvs/attn/bin/python part6_mhc_toy.py
 """
@@ -38,8 +38,9 @@ def sinkhorn_torch(raw, iters=20):
 
 
 def gains(P):
-    """Amax gain: worst-case growth of a forward signal (row sums) and of a backward gradient (column sums)."""
-    return np.abs(P).sum(axis=1).max(), np.abs(P).sum(axis=0).max()
+    """Amax gain as the mHC paper defines it (page 6): the largest absolute value of a row sum (forward signal)
+    and of a column sum (backward gradient). The absolute value is taken AFTER the sum."""
+    return np.abs(P.sum(axis=1)).max(), np.abs(P.sum(axis=0)).max()
 
 
 # ---- 1. the tiny example in the text --------------------------------------------------------------------------
@@ -103,6 +104,14 @@ for l in range(depth):
 log(f'\n4) one signal, streams {x0.tolist()} (mean {x0.mean():.2f}, norm {np.linalg.norm(x0):.2f}), after {depth} layers:')
 log(f'   HC : streams [{", ".join(f"{v:,.1f}" for v in x_hc)}], mean {x_hc.mean():,.2f}, norm {np.linalg.norm(x_hc):,.1f}')
 log(f'   mHC: streams [{", ".join(f"{v:.3f}" for v in x_m)}], mean {x_m.mean():.3f}, norm {np.linalg.norm(x_m):.3f}')
+
+# ---- 3. how fast Sinkhorn-Knopp converges: the error shrinks by (p - q)^2 in each round of a 2 x 2 matrix --------
+log('\n5) 2 x 2 limit [[p, q], [q, p]]: predicted factor per round (p - q)^2, and the column error after 20 rounds')
+for name, E in (('the example', [[1.0, 3.0], [1.0, 1.0]]), ('close to a permutation', [[100.0, 3.0], [1.0, 100.0]])):
+    lim = sinkhorn(np.log(E), 5000); p, q = lim[0]
+    e = [np.abs(sinkhorn(np.log(E), t).sum(axis=0) - 1).max() for t in (1, 2, 3, 20)]
+    log(f'   {name:23s}: p = {p:.3f}, q = {q:.3f}, factor {(p - q) ** 2:.4f} (1 in {1 / (p - q) ** 2:.2f}); '
+        f'column error after 1, 2, 3, 20 rounds: {", ".join(f"{v:.2g}" for v in e)}')
 
 save('part6_mhc_toy', dict(depth=depth, n=n, eps=eps, hc_median=med['HC'].tolist(), hc_max=mx['HC'].tolist(),
                            mhc_median=med['mHC'].tolist(), mhc_max=mx['mHC'].tolist(),

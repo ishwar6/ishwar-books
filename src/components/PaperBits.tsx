@@ -9,11 +9,11 @@ const arxivPdf = (id: string) => `https://arxiv.org/pdf/${id}`
 
 /** "8 parts + background": the unnumbered Background page is not one of the parts. */
 const partCount = (paper: Paper) => {
-  const n = paper.parts.filter((p) => p.partNumber != null).length
+  const n = new Set(paper.parts.flatMap((p) => p.partNumber != null ? [Math.floor(p.partNumber)] : [])).size
   return `${n} ${n === 1 ? 'part' : 'parts'}${n < paper.parts.length ? ' + background' : ''}`
 }
 /** Part 1, even when a Background page sorts before it. */
-export const firstPart = (paper: Paper): PageMeta | undefined => paper.parts.find((p) => p.partNumber === 1) ?? paper.parts[0]
+export const firstPart = (paper: Paper): PageMeta | undefined => paper.parts.find((p) => p.partNumber != null) ?? paper.parts[0]
 
 export const accentStyle = (paper: Paper) => ({ '--paper': paper.accent } as CSSProperties)
 

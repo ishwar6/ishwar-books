@@ -1,0 +1,96 @@
+[
+ {
+  "id": "total-params",
+  "name": "Every weight the model stores",
+  "tex": [
+   "N_{\\text{total}} = N_{\\text{always}} + (E + s)\\, P\\, L_{\\text{moe}}"
+  ],
+  "kind": "derived",
+  "source": "Our own count from config.json",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
+  "matters": "The total decides how much memory the model needs, used or not.",
+  "at": "how-671b-becomes-37b",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "active-params",
+  "name": "The weights that work on one token",
+  "tex": [
+   "N_{\\text{active}} = N_{\\text{always}} + (k + s)\\, P\\, L_{\\text{moe}}"
+  ],
+  "kind": "derived",
+  "source": "Our own count; the V3 weight notes give 36.6B without the embedding",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md",
+  "matters": "The active size decides how much work each token costs, and so the speed.",
+  "at": "how-671b-becomes-37b",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "idle-params",
+  "name": "The weights that sit idle for one token",
+  "tex": [
+   "N_{\\text{total}} - N_{\\text{active}} = (E - k)\\, P\\, L_{\\text{moe}}"
+  ],
+  "kind": "derived",
+  "source": "Our own subtraction of the two counts",
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
+  "matters": "These are the weights you must store but do not compute with.",
+  "at": "how-671b-becomes-37b",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "active-share",
+  "name": "The share of the model that one token uses",
+  "tex": [
+   "\\text{share} = \\frac{N_{\\text{active}}}{N_{\\text{total}}}"
+  ],
+  "kind": "derived",
+  "source": "Our division of the published sizes",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It compares models of different size, and it falls with each DeepSeek generation.",
+  "at": "the-share-of-the-model-that-one-token-uses",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "api-bill",
+  "name": "The bill for calling a model",
+  "tex": [
+   "C = \\frac{T_{\\text{hit}}\\, p_{\\text{hit}} + T_{\\text{miss}}\\, p_{\\text{miss}} + T_{\\text{out}}\\, p_{\\text{out}}}{10^{6}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek API docs, Models & Pricing, Deduction Rules",
+  "url": "https://api-docs.deepseek.com/quick_start/pricing",
+  "matters": "Three kinds of tokens have prices up to 200 times apart, so the mix decides the bill.",
+  "at": "how-a-bill-is-counted",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "training-cost",
+  "name": "GPU hours times the price of an hour (inline)",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek-V3 report, Table 1; R1 in Nature",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "The famous price covers one training run at a rental price, and nothing else.",
+  "at": "2024-experts-latent-attention-and-v3",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v2-cache-saving",
+  "name": "How much smaller the cache of V2 is (inline)",
+  "tex": [],
+  "kind": "derived",
+  "source": "DeepSeek-V2, abstract and Table 1",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "Part of the famous 93.3% comes from fewer bits and not from the new attention.",
+  "at": "2024-experts-latent-attention-and-v3",
+  "main": false,
+  "ok": true
+ }
+]

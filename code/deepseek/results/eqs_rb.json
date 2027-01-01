@@ -1,0 +1,432 @@
+[
+ {
+  "id": "next-token-loss",
+  "name": "The next-token cross-entropy",
+  "tex": [
+   "\\mathcal{L} = -\\frac{1}{T-1}\\sum_{t=1}^{T-1} \\log p_\\theta(x_{t+1} \\mid x_1, \\dots, x_t)"
+  ],
+  "kind": "paper",
+  "source": "Radford et al. 2018 (GPT-1), Eq. 1, with a minus sign and a mean",
+  "url": "https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf",
+  "matters": "It lets plain text be its own answer key, so no person has to label it.",
+  "at": "how-a-language-model-learns",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "chain-rule-of-text",
+  "name": "The probability of a text, token by token",
+  "tex": [
+   "p_\\theta(x_2, \\dots, x_T \\mid x_1) = \\prod_{t=1}^{T-1} p_\\theta(x_{t+1} \\mid x_1, \\dots, x_t)"
+  ],
+  "kind": "standard",
+  "source": "Chain rule of probability",
+  "url": "https://en.wikipedia.org/wiki/Chain_rule_(probability)",
+  "matters": "It is why a model that only guesses the next token still gives a probability to whole texts.",
+  "at": "where-the-logarithm-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "perplexity",
+  "name": "Perplexity",
+  "tex": [
+   "\\text{perplexity} = e^{\\mathcal{L}}"
+  ],
+  "kind": "standard",
+  "source": "Standard definition (natural-log loss)",
+  "url": "https://en.wikipedia.org/wiki/Perplexity",
+  "matters": "It turns a loss, which has no feel, into a number of equally likely choices.",
+  "at": "the-loss-in-code",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sft-loss",
+  "name": "The fine-tuning loss, on the response only",
+  "tex": [
+   "\\mathcal{L}_{\\text{SFT}} = -\\frac{\\sum_{t=1}^{T-1} m_{t+1} \\log p_\\theta(x_{t+1} \\mid x_1, \\dots, x_t)}{\\sum_{t=1}^{T-1} m_{t+1}}"
+  ],
+  "kind": "derived",
+  "source": "Our formula for the usual masked loss (PyTorch ignore_index)",
+  "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html",
+  "matters": "Without the mask, a long prompt takes most of the training signal away from the answer.",
+  "at": "supervised-fine-tuning-from-base-model-to-chat-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "majority-vote",
+  "name": "The majority vote (self-consistency)",
+  "tex": [
+   "\\hat{a} = \\arg\\max_{a} \\sum_{i=1}^{k} \\mathbb{1}[a_i = a]"
+  ],
+  "kind": "paper",
+  "source": "Wang et al. 2022, Section 2 (their m is our k)",
+  "url": "https://arxiv.org/abs/2203.11171",
+  "matters": "It turns many unreliable samples into one steadier answer, with no training.",
+  "at": "chain-of-thought-let-the-model-write-its-steps",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "sum-over-paths",
+  "name": "An answer collects all the paths that lead to it",
+  "tex": [
+   "P(a \\mid x) = \\sum_{z} P(z, a \\mid x)"
+  ],
+  "kind": "paper",
+  "source": "Wang et al. 2022, Section 2, in words (\"marginalization\")",
+  "url": "https://arxiv.org/abs/2203.11171",
+  "matters": "It says why the vote counts answers and not whole solutions.",
+  "at": "chain-of-thought-let-the-model-write-its-steps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "expected-reward",
+  "name": "The goal: the expected reward",
+  "tex": [
+   "J(\\theta) = \\mathbb{E}_{y \\sim \\pi_\\theta(\\cdot \\mid x)}\\big[\\, r(x, y) \\,\\big]"
+  ],
+  "kind": "paper",
+  "source": "Williams 1992, Section 3 (written E{r | W})",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "Everything in RL follows from this choice: raise the mean score, not the score of one lucky answer.",
+  "at": "reinforcement-learning-in-the-words-of-a-language-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "reinforce",
+  "name": "REINFORCE with a baseline",
+  "tex": [
+   "\\nabla_\\theta J = \\mathbb{E}\\big[\\, (r(x, y) - b)\\, \\nabla_\\theta \\log \\pi_\\theta(y \\mid x) \\,\\big],\n\\qquad\n\\log \\pi_\\theta(y \\mid x) = \\sum_t \\log \\pi_\\theta(y_t \\mid x, y_{<t})"
+  ],
+  "kind": "paper",
+  "source": "Williams 1992, Eq. 11 and Theorem 2; Sutton and Barto, Eq. 13.11",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "The reward can come from any program, because nobody has to take its slope.",
+  "at": "reinforcement-learning-in-the-words-of-a-language-model",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "move-1",
+  "name": "Move 1: the slope passes the reward by",
+  "tex": [
+   "\\nabla_\\theta J = \\sum_y r(x, y)\\, \\nabla_\\theta \\pi_\\theta(y \\mid x)"
+  ],
+  "kind": "standard",
+  "source": "Sutton and Barto, Section 13.2 (policy gradient theorem), for one reward at the end",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "It separates the reward, which has no slope, from the probability, which has one.",
+  "at": "where-the-formula-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "move-2",
+  "name": "Move 2: the log-derivative step",
+  "tex": [
+   "\\nabla_\\theta J = \\sum_y \\pi_\\theta(y \\mid x)\\, r(x, y)\\, \\nabla_\\theta \\log \\pi_\\theta(y \\mid x) = \\mathbb{E}\\big[\\, r(x, y)\\, \\nabla_\\theta \\log \\pi_\\theta(y \\mid x) \\,\\big]"
+  ],
+  "kind": "standard",
+  "source": "Sutton and Barto, Section 13.3",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "Without it the sum runs over every possible answer and cannot be sampled.",
+  "at": "where-the-formula-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "move-3",
+  "name": "Move 3: a baseline adds zero on average",
+  "tex": [
+   "\\sum_y \\pi_\\theta(y \\mid x)\\, b\\, \\nabla_\\theta \\log \\pi_\\theta(y \\mid x) = b \\sum_y \\nabla_\\theta \\pi_\\theta(y \\mid x) = b\\, \\nabla_\\theta \\sum_y \\pi_\\theta(y \\mid x) = b\\, \\nabla_\\theta 1 = 0"
+  ],
+  "kind": "standard",
+  "source": "Sutton and Barto, Section 13.4, after Eq. 13.10",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "It is the licence to subtract a baseline: the noise changes and the direction does not.",
+  "at": "where-the-formula-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "softmax-slope",
+  "name": "The slope of a softmax log-probability",
+  "tex": [
+   "\\frac{\\partial \\log \\pi(a)}{\\partial \\theta_j} = \\mathbb{1}[a = j] - \\pi(j)"
+  ],
+  "kind": "standard",
+  "source": "Sutton and Barto, Eq. 13.9 with one feature for each action",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "It is the update in full: up for the chosen answer, down for all the others.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "exact-gradient",
+  "name": "The exact gradient of the four-answer game",
+  "tex": [
+   "\\frac{\\partial J}{\\partial \\theta_j} = \\pi(j)\\, \\big(r(j) - J\\big)"
+  ],
+  "kind": "derived",
+  "source": "Move 2 with the softmax slope",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "It shows that an answer rises only if its reward is above the mean.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "reinforce-variance",
+  "name": "The noise of one REINFORCE estimate",
+  "tex": [
+   "\\text{Var} = \\sum_a \\pi(a)\\, (r(a) - b)^2\\, \\lVert \\nabla \\log \\pi(a) \\rVert^2 - \\lVert \\nabla J \\rVert^2"
+  ],
+  "kind": "derived",
+  "source": "Mean of the square minus the square of the mean",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "Noise decides whether training works: with the shift and no baseline, 112 of 200 runs failed.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bradley-terry",
+  "name": "The chance that one answer beats another",
+  "tex": [
+   "P(y_w \\succ y_l) = \\frac{e^{r_w}}{e^{r_w} + e^{r_l}} = \\frac{1}{1 + e^{-(r_w - r_l)}} = \\sigma(r_w - r_l)"
+  ],
+  "kind": "paper",
+  "source": "Christiano et al. 2017, Eq. 1 (Bradley and Terry, 1952)",
+  "url": "https://arxiv.org/abs/1706.03741",
+  "matters": "It lets a model learn a score from choices, when nobody can give a score directly.",
+  "at": "from-a-ranking-to-a-loss",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "preference-loss",
+  "name": "The loss of the reward model and its push",
+  "tex": [
+   "\\ell = -\\log \\sigma(r_w - r_l), \\qquad \\frac{\\partial \\ell}{\\partial r_w} = -\\big(1 - \\sigma(r_w - r_l)\\big)"
+  ],
+  "kind": "paper",
+  "source": "Ouyang et al. 2022 (InstructGPT), Eq. 1, for one pair; the slope is ours",
+  "url": "https://arxiv.org/abs/2203.02155",
+  "matters": "The push fades when a pair is already ranked right, so hard pairs do the teaching.",
+  "at": "from-a-ranking-to-a-loss",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "rlhf-reward",
+  "name": "The RLHF reward with its KL penalty",
+  "tex": [
+   "R(x, y) = r_\\theta(x, y) - \\beta \\log \\frac{\\pi^{RL}(y \\mid x)}{\\pi^{SFT}(y \\mid x)}"
+  ],
+  "kind": "paper",
+  "source": "Ouyang et al. 2022 (InstructGPT), Eq. 2, without the pre-training term",
+  "url": "https://arxiv.org/abs/2203.02155",
+  "matters": "Without the penalty the policy drifts to odd texts that fool the reward model.",
+  "at": "step-3-raise-the-score-but-stay-close",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "kl-by-token",
+  "name": "The penalty splits over the tokens",
+  "tex": [
+   "\\log \\frac{\\pi^{RL}(y \\mid x)}{\\pi^{SFT}(y \\mid x)} = \\sum_t \\log \\frac{\\pi^{RL}(y_t \\mid x, y_{<t})}{\\pi^{SFT}(y_t \\mid x, y_{<t})}"
+  ],
+  "kind": "derived",
+  "source": "Chain rule of probability; the per-token form is DeepSeekMath, Eq. 2",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It gives every token its own price, so the feedback does not wait for the end.",
+  "at": "step-3-raise-the-score-but-stay-close",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "kl-divergence",
+  "name": "KL divergence",
+  "tex": [
+   "\\text{KL}(p \\,\\|\\, q) = \\sum_y p(y) \\log \\frac{p(y)}{q(y)} \\ge 0"
+  ],
+  "kind": "standard",
+  "source": "Kullback and Leibler, 1951",
+  "url": "https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence",
+  "matters": "It makes the leash a cost on average, even when single tokens earn a bonus.",
+  "at": "step-3-raise-the-score-but-stay-close",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "kl-proof",
+  "name": "Why KL is never below zero",
+  "tex": [
+   "-\\text{KL}(p \\,\\|\\, q) = \\sum_y p(y) \\log \\frac{q(y)}{p(y)} \\le \\sum_y p(y) \\Big(\\frac{q(y)}{p(y)} - 1\\Big) = \\sum_y q(y) - \\sum_y p(y) = 1 - 1 = 0"
+  ],
+  "kind": "standard",
+  "source": "Gibbs' inequality",
+  "url": "https://en.wikipedia.org/wiki/Gibbs%27_inequality",
+  "matters": "It proves that drifting away can never pay on average.",
+  "at": "step-3-raise-the-score-but-stay-close",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "critic-advantage",
+  "name": "The advantage with a critic",
+  "tex": [
+   "\\hat{A}_t = (r_t + r_{t+1} + \\dots + r_T) - V(s_t)"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. 2017 (PPO), Eq. 10, with gamma = 1 and no value after the end",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without a good prediction in V, every token of a good answer gets the same large, noisy push.",
+  "at": "the-critic-a-learned-baseline",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "critic-loss",
+  "name": "How the critic learns",
+  "tex": [
+   "L^{V}_t = \\big(V(s_t) - (r_t + r_{t+1} + \\dots + r_T)\\big)^2"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. 2017 (PPO), Section 5, the squared-error loss in Eq. 9",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "It is the bill for the baseline: a second large network that must be trained.",
+  "at": "the-critic-a-learned-baseline",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ppo-ratio",
+  "name": "The probability ratio of PPO",
+  "tex": [
+   "r_t(\\theta) = \\frac{\\pi_\\theta(a_t \\mid s_t)}{\\pi_{\\theta_{old}}(a_t \\mid s_t)}"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. 2017 (PPO), Section 3",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "It lets one batch of samples serve several update steps.",
+  "at": "ppo-small-safe-steps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "importance-sampling",
+  "name": "Why the ratio corrects old samples",
+  "tex": [
+   "\\sum_a \\pi_{\\theta_{old}}(a \\mid s_t)\\, \\frac{\\pi_\\theta(a \\mid s_t)}{\\pi_{\\theta_{old}}(a \\mid s_t)}\\, A(a) = \\sum_a \\pi_\\theta(a \\mid s_t)\\, A(a)"
+  ],
+  "kind": "standard",
+  "source": "Importance sampling; used in PPO, Eq. 6",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without it, an average over old samples describes the old policy, not the new one.",
+  "at": "ppo-small-safe-steps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ppo-clip",
+  "name": "The PPO clip, for one token",
+  "tex": [
+   "L_t = \\min\\big(r_t(\\theta)\\, \\hat{A}_t,\\ \\text{clip}(r_t(\\theta), 1 - \\epsilon, 1 + \\epsilon)\\, \\hat{A}_t\\big), \\qquad \\text{clip}(r, l, h) = \\min(\\max(r, l), h)"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. 2017 (PPO), Eq. 7, before the mean",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without it, repeated steps on one batch can wreck the policy.",
+  "at": "ppo-small-safe-steps",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "ppo-memory",
+  "name": "The memory of the four models",
+  "tex": [
+   "\\text{memory} = \\underbrace{16N}_{\\text{policy}} + \\underbrace{16N}_{\\text{critic}} + \\underbrace{2N}_{\\text{reference}} + \\underbrace{2N}_{\\text{reward model}} = 36N \\text{ bytes}"
+  ],
+  "kind": "count",
+  "source": "Bytes per parameter from the ZeRO paper (16 trained); the sum is ours",
+  "url": "https://arxiv.org/abs/1910.02054",
+  "matters": "The critic is 44% of the bill, and it is the part that GRPO removes.",
+  "at": "the-cost-four-models-in-memory",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "softmax",
+  "name": "Softmax, and the cost of one token",
+  "tex": [
+   "p_j = \\frac{e^{z_j}}{\\sum_{i=1}^{V} e^{z_i}}, \\qquad -\\log p_j = \\log \\sum_{i=1}^{V} e^{z_i} - z_j"
+  ],
+  "kind": "standard",
+  "source": "Standard definition",
+  "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.softmax.html",
+  "matters": "It turns any list of scores into shares that add up to 1, so the loss can be computed.",
+  "at": "the-loss-in-code",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "best-baseline",
+  "name": "The baseline with the least noise",
+  "tex": [
+   "b^* = \\frac{\\sum_a w_a\\, r(a)}{\\sum_a w_a}, \\qquad w_a = \\pi(a)\\, \\lVert \\nabla \\log \\pi(a) \\rVert^2"
+  ],
+  "kind": "derived",
+  "source": "The slope of the variance formula set to zero",
+  "url": "http://incompleteideas.net/book/the-book-2nd.html",
+  "matters": "It shows that the mean reward is a good baseline and not the best one.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "reinforce-step",
+  "name": "One training step with a running baseline",
+  "tex": [
+   "\\theta_{n+1} = \\theta_n + \\eta\\, (r_n - b_n)\\, \\nabla_\\theta \\log \\pi_{\\theta_n}(a_n), \\qquad b_{n+1} = b_n + \\alpha\\, (r_n - b_n)"
+  ],
+  "kind": "paper",
+  "source": "Williams 1992, Section 2 and Eq. 10 (his gamma is our alpha)",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "It is the whole training loop: two lines turn a score into learning.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "group-mean",
+  "name": "The factor of a group mean that holds the answer itself",
+  "tex": [],
+  "kind": "derived",
+  "source": "Our expansion of GRPO, without the division by the spread",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It tells when the free-baseline proof fails, and that here the harm is only a shorter step.",
+  "at": "why-a-baseline-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "kl-reward-slope",
+  "name": "A reward that contains the policy",
+  "tex": [],
+  "kind": "derived",
+  "source": "The slope of the RLHF reward, with move 3",
+  "url": "https://arxiv.org/abs/2203.02155",
+  "matters": "It is why the code may treat the rewards of a batch as fixed numbers.",
+  "at": "step-3-raise-the-score-but-stay-close",
+  "main": false,
+  "ok": true
+ }
+]

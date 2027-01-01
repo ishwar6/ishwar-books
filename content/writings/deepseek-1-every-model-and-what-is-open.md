@@ -52,7 +52,7 @@ The rest of the series follows the practical questions. [The page on running Dee
 
 Every model in the table above from V2 on has two sizes, such as "671B total, 37B active". This is the most important idea for reading DeepSeek's numbers.
 
-An older model is **dense**: every parameter works on every token. A newer DeepSeek model is a **mixture of experts**.
+An older model is **dense**: every block of the network works on every token. A newer DeepSeek model is a **mixture of experts**.
 
 > [!DEFINITION] Mixture of experts (MoE)
 > A **mixture of experts** replaces one large block of the network with many small blocks, called **experts**. A small **router** picks a few experts for each token. Only those experts run. Some DeepSeek models also have **shared experts** that every token uses.
@@ -79,9 +79,9 @@ Think of a hospital. A dense model is one doctor who must know everything and se
 
 The two sizes answer two different questions.
 
-The total size answers "will it fit?". Every stored weight needs memory, used or not. V3 ships its weights as 8-bit numbers, one byte each. So 671B weights need about $$671\text{B} \times 1 \text{ byte} = 671 \text{ GB}$$ of memory, far more than one GPU holds.
+The total size answers "will it fit?". Every stored weight needs memory, used or not. V3 ships almost all its weights as 8-bit numbers, one byte each. So 671B weights need about $$671\text{B} \times 1 \text{ byte} = 671 \text{ GB}$$ of memory, far more than one GPU holds.
 
-This is a lower limit. The download also has a small extra module, and a running model needs memory for its cache. [The page on running DeepSeek](deepseek-7-running-deepseek.md) does this arithmetic with care.
+This is a lower limit. The real download is 688.6 GB, because it also has a small extra module, some 16-bit weights and scale factors. And a running model needs memory for its cache. [The page on running DeepSeek](deepseek-7-running-deepseek.md) does this arithmetic with care.
 
 The active size answers "how much work is one token?". The work grows with the weights that the token passes through. V3 multiplies with about 37B weights for each token, not with 671B. The real speed also depends on the length of the context, the memory and the links between GPUs.
 
@@ -93,21 +93,35 @@ The two sizes follow from a simple count: the part that always runs, plus the ex
 
 The always-on part holds attention, the word embeddings, the output layer, the first few dense layers and the routers. The expert part holds many experts in each MoE layer.
 
-$$N_{\text{total}} = N_{\text{always}} + (E + s)\, P\, L_{\text{moe}}$$
+$$
+N_{\text{total}} = N_{\text{always}} + (E + s)\, P\, L_{\text{moe}}
+$$
 
-$$N_{\text{active}} = N_{\text{always}} + (k + s)\, P\, L_{\text{moe}}$$
+$$
+N_{\text{active}} = N_{\text{always}} + (k + s)\, P\, L_{\text{moe}}
+$$
 
 Read them left to right. $$N_{\text{always}}$$ is the number of parameters that every token uses. $$E$$ is the number of routed experts in one MoE layer, and $$k$$ is how many of them the router picks per token. $$s$$ is the number of shared experts. $$P$$ is the size of one expert, and $$L_{\text{moe}}$$ is the number of MoE layers. The two lines differ in one symbol only: $$E$$ in the first, $$k$$ in the second.
 
-A tiny example first. Take a model with 10 always-on parameters, 2 MoE layers, and 4 routed experts of 5 parameters each, with no shared expert. The router picks 1 expert per token. Total: $$10 + 4 \times 5 \times 2 = 50$$. Active: $$10 + 1 \times 5 \times 2 = 20$$. The model stores 50 numbers but each token touches 20.
+These formulas are our own count, not an equation of a paper. One MoE layer stores $$E + s$$ experts of $$P$$ numbers, so it holds $$(E + s)\, P$$. All $$L_{\text{moe}}$$ layers have the same shape, so multiply by $$L_{\text{moe}}$$ and add the part outside the experts. For the active size, repeat the count with the $$k + s$$ experts that run.
+
+Subtract the second line from the first. The always-on part and the shared experts cancel, and what is left is the part that sits idle:
+
+$$
+N_{\text{total}} - N_{\text{active}} = (E - k)\, P\, L_{\text{moe}}
+$$
+
+A tiny example first. Take a model with 10 always-on parameters, 2 MoE layers, and 4 routed experts of 5 parameters each, with no shared expert. The router picks 1 expert per token. Total: $$10 + 4 \times 5 \times 2 = 50$$. Active: $$10 + 1 \times 5 \times 2 = 20$$. The model stores 50 numbers, each token touches 20, and the idle part is $$(4 - 1) \times 5 \times 2 = 30$$.
 
 Now the real DeepSeek-V3, with values from its `config.json` file. One expert has three weight matrices. Two go from width 7,168 down to 2,048 and one goes back up, so each has $$7168 \times 2048$$ numbers and $$P = 3 \times 7168 \times 2048 = 44{,}040{,}192$$. There are $$E = 256$$ routed experts, $$s = 1$$ shared expert and $$k = 8$$. There are $$L_{\text{moe}} = 58$$ MoE layers, because the first 3 of the 61 layers are dense.
 
-The expert part is $$257 \times 44.04\text{M} \times 58 = 656.5\text{B}$$ in total, but only $$9 \times 44.04\text{M} \times 58 = 23.0\text{B}$$ per token. The always-on part comes from the same file. In billions, attention has 11.41, and the input embedding and the output layer have 0.93 each. The three dense layers have 1.19 and the routers have 0.11. Together that is $$11.41 + 0.93 + 0.93 + 1.19 + 0.11 = 14.57$$, or 14.56B before rounding each term.
+The expert part is $$257 \times 44.04\text{M} \times 58 = 656.5\text{B}$$ in total, but only $$9 \times 44.04\text{M} \times 58 = 23.0\text{B}$$ per token. The always-on part comes from the same file. Attention, for example, has seven tensors in each layer, counted on [the V3 architecture page](deepseek-2-the-v3-architecture.md). They hold 187,107,328 weights, and 61 layers make 11.41 billion.
 
-So the total is $$14.6 + 656.5 = 671.1$$, which is 671.0B without the rounding. The active count is $$14.6 + 23.0 = 37.6\text{B}$$.
+In billions, the input embedding and the output layer have 0.93 each ($$129{,}280 \times 7{,}168$$). The three dense layers have 1.19 and the routers have 0.11. Together that is $$11.41 + 0.93 + 0.93 + 1.19 + 0.11 = 14.57$$, or 14.56B before rounding each term.
 
-One correction brings the active count closer to the truth. The input embedding is a table with one row for each word piece, and a token reads one row of it, not all 0.93B numbers. Without that table the active count is $$37.55 - 0.93 = 36.6\text{B}$$. DeepSeek's own notes on the V3 weights also say 36.6B, and the paper rounds it to 37B.
+So the total is $$14.6 + 656.5 = 671.1$$, which is 671.0B without the rounding. The active count is $$14.6 + 23.0 = 37.6\text{B}$$. The idle experts are $$248 \times 44.04\text{M} \times 58 = 633.5\text{B}$$, which you must store but do not compute with.
+
+One correction brings the active count closer to the truth. The input embedding is a table with one row for each word piece, and a token reads one row of it, not all 0.93B numbers. Without that table the active count is $$37.55 - 0.93 = 36.6\text{B}$$, and the idle part grows to 634.4B. DeepSeek's own notes on the V3 weights also say 36.6B, and the paper rounds it to 37B.
 
 The assumption under the formula is that every token goes through all $$L_{\text{moe}}$$ MoE layers. That holds for V2 and V3. In V4.1 it breaks. A token still uses the same number of experts in each layer, but most prompt tokens go through only half of the layers. The last row of the next table shows the result. [The V3 architecture page](deepseek-2-the-v3-architecture.md) opens the always-on part, and [the maths page](deepseek-10-the-maths-from-zero.md) builds this count step by step.
 
@@ -115,9 +129,13 @@ The assumption under the formula is that every token goes through all $$L_{\text
 
 One more number makes the two sizes easy to compare: the share of the stored weights that works on one token.
 
-$$\text{share} = \frac{N_{\text{active}}}{N_{\text{total}}}$$
+$$
+\text{share} = \frac{N_{\text{active}}}{N_{\text{total}}}
+$$
 
 Both symbols are the two sizes from above, so the share is a number between 0 and 1. In the tiny model it is $$20 / 50 = 0.4$$, or 40%. For V3 with the published sizes it is $$37 / 671 = 0.055$$, or 5.5%. With our own count it is $$36.6 / 671.0 = 0.055$$, the same 5.5%.
+
+Why not lower? In the experts alone, a token uses 9 of 257, which is 3.5%. The always-on part, apart from the embedding table, is used by every token, and it lifts the share to 5.5%.
 
 | Model | Stored | Works on one token | Share |
 |---|---|---|---|
@@ -128,11 +146,13 @@ Both symbols are the two sizes from above, so the share is a number between 0 an
 | V4-Pro | 1.6T | 49B | 3.1% |
 | V4.1-Flash (552B backbone) | 552B | 8B when it reads, 16B when it writes | 1.4%, 2.9% |
 
-The sizes are the published ones, from the abstracts of the papers. The shares are our division. The trend is in the last column: the share falls with each generation. The stored size does not always grow, because V4-Flash is a smaller model than V3. The V4.1-Flash shares are shares of the backbone, without its lookup tables.
+The sizes are the published ones, from the abstracts of the papers. For the dense model we write 100%, although it too reads only one row of its embedding table. The shares are our division. The trend is in the last column: the share falls with each generation. The stored size does not always grow, because V4-Flash is a smaller model than V3. The V4.1-Flash shares are shares of the backbone, without its lookup tables.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ds_p1_floor"></div><figcaption>Each tile is one billion parameters, and all six floors have the same scale. One token arrives, and only the tiles that work on it rise. In the dense 67B model all 67 tiles rise. In V3, 37 of 671 rise. In V4-Pro, 49 of 1,600 rise. In V4.1-Flash, 8 tiles rise when the model reads and 16 when it writes, and its 196 tiles of lookup tables stand apart.</figcaption></figure>
 
-V4.1-Flash needs a word of explanation. Its layers form two halves. When the model reads your prompt, most prompt tokens go only through the first half, so they use about 8B parameters each. When it writes its answer, each new token goes through both halves, so it uses about 16B. The reading phase is called prefill and the writing phase is called decode; [Prefill and decode](llm-inference-1-prefill-and-decode.md) explains both.
+V4.1-Flash needs a word of explanation. Its layers form two halves. When the model reads a long prompt, most prompt tokens go only through the first half, so they use about 8B parameters each. The last tokens of a prompt go through both halves, so a short prompt saves little.
+
+When the model writes its answer, each new token goes through both halves, so it uses about 16B. The reading phase is called prefill and the writing phase is called decode; [Prefill and decode](llm-inference-1-prefill-and-decode.md) explains both.
 
 ## What "open" can mean
 
@@ -142,7 +162,7 @@ V4.1-Flash needs a word of explanation. Its layers form two halves. When the mod
 
 An analogy helps. A compiled program is a file that runs, but you cannot easily read or rebuild it. Its source code is what programmers edit, and anyone with the source can rebuild the program. Model weights are like the compiled program. The training data and training code are like the source.
 
-There is a twist. With ordinary software, a program cannot be changed much without its source. With a model, you can change the weights directly: fine-tune them, prune them, quantize them or distill them. So weights alone give you far more freedom than a compiled program does. That is why open weights are so useful, even without the full recipe.
+There is a twist. With ordinary software, a program cannot be changed much without its source. With a model, you can change the weights directly: fine-tune them, prune them or quantize them. You can also train a smaller model on its answers. So weights alone give you far more freedom than a compiled program does. That is why open weights are so useful, even without the full recipe.
 
 > [!DEFINITION] Open weights
 > A model has **open weights** when anyone can download its trained parameters and use them under a published license. Open weights let you run, study and fine-tune the model. They do not let you rebuild it from scratch.

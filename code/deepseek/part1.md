@@ -52,7 +52,7 @@ The rest of the series follows the practical questions. [The page on running Dee
 
 Every model in the table above from V2 on has two sizes, such as "671B total, 37B active". This is the most important idea for reading DeepSeek's numbers.
 
-An older model is **dense**: every parameter works on every token. A newer DeepSeek model is a **mixture of experts**.
+An older model is **dense**: every block of the network works on every token. A newer DeepSeek model is a **mixture of experts**.
 
 > [!DEFINITION] Mixture of experts (MoE)
 > A **mixture of experts** replaces one large block of the network with many small blocks, called **experts**. A small **router** picks a few experts for each token. Only those experts run. Some DeepSeek models also have **shared experts** that every token uses.
@@ -79,9 +79,9 @@ Think of a hospital. A dense model is one doctor who must know everything and se
 
 The two sizes answer two different questions.
 
-The total size answers "will it fit?". Every stored weight needs memory, used or not. V3 ships its weights as 8-bit numbers, one byte each. So 671B weights need about $$671\text{B} \times 1 \text{ byte} = 671 \text{ GB}$$ of memory, far more than one GPU holds.
+The total size answers "will it fit?". Every stored weight needs memory, used or not. V3 ships almost all its weights as 8-bit numbers, one byte each. So 671B weights need about $$671\text{B} \times 1 \text{ byte} = 671 \text{ GB}$$ of memory, far more than one GPU holds.
 
-This is a lower limit. The download also has a small extra module, and a running model needs memory for its cache. [The page on running DeepSeek](deepseek-7-running-deepseek.md) does this arithmetic with care.
+This is a lower limit. The real download is 688.6 GB, because it also has a small extra module, some 16-bit weights and scale factors. And a running model needs memory for its cache. [The page on running DeepSeek](deepseek-7-running-deepseek.md) does this arithmetic with care.
 
 The active size answers "how much work is one token?". The work grows with the weights that the token passes through. V3 multiplies with about 37B weights for each token, not with 671B. The real speed also depends on the length of the context, the memory and the links between GPUs.
 
@@ -93,21 +93,35 @@ The two sizes follow from a simple count: the part that always runs, plus the ex
 
 The always-on part holds attention, the word embeddings, the output layer, the first few dense layers and the routers. The expert part holds many experts in each MoE layer.
 
-$$N_{\text{total}} = N_{\text{always}} + (E + s)\, P\, L_{\text{moe}}$$
+$$
+N_{\text{total}} = N_{\text{always}} + (E + s)\, P\, L_{\text{moe}}
+$$
 
-$$N_{\text{active}} = N_{\text{always}} + (k + s)\, P\, L_{\text{moe}}$$
+$$
+N_{\text{active}} = N_{\text{always}} + (k + s)\, P\, L_{\text{moe}}
+$$
 
 Read them left to right. $$N_{\text{always}}$$ is the number of parameters that every token uses. $$E$$ is the number of routed experts in one MoE layer, and $$k$$ is how many of them the router picks per token. $$s$$ is the number of shared experts. $$P$$ is the size of one expert, and $$L_{\text{moe}}$$ is the number of MoE layers. The two lines differ in one symbol only: $$E$$ in the first, $$k$$ in the second.
 
-A tiny example first. Take a model with 10 always-on parameters, 2 MoE layers, and 4 routed experts of 5 parameters each, with no shared expert. The router picks 1 expert per token. Total: $$10 + 4 \times 5 \times 2 = 50$$. Active: $$10 + 1 \times 5 \times 2 = 20$$. The model stores 50 numbers but each token touches 20.
+These formulas are our own count, not an equation of a paper. One MoE layer stores $$E + s$$ experts of $$P$$ numbers, so it holds $$(E + s)\, P$$. All $$L_{\text{moe}}$$ layers have the same shape, so multiply by $$L_{\text{moe}}$$ and add the part outside the experts. For the active size, repeat the count with the $$k + s$$ experts that run.
+
+Subtract the second line from the first. The always-on part and the shared experts cancel, and what is left is the part that sits idle:
+
+$$
+N_{\text{total}} - N_{\text{active}} = (E - k)\, P\, L_{\text{moe}}
+$$
+
+A tiny example first. Take a model with 10 always-on parameters, 2 MoE layers, and 4 routed experts of 5 parameters each, with no shared expert. The router picks 1 expert per token. Total: $$10 + 4 \times 5 \times 2 = 50$$. Active: $$10 + 1 \times 5 \times 2 = 20$$. The model stores 50 numbers, each token touches 20, and the idle part is $$(4 - 1) \times 5 \times 2 = 30$$.
 
 Now the real DeepSeek-V3, with values from its `config.json` file. One expert has three weight matrices. Two go from width 7,168 down to 2,048 and one goes back up, so each has $$7168 \times 2048$$ numbers and $$P = 3 \times 7168 \times 2048 = 44{,}040{,}192$$. There are $$E = 256$$ routed experts, $$s = 1$$ shared expert and $$k = 8$$. There are $$L_{\text{moe}} = 58$$ MoE layers, because the first 3 of the 61 layers are dense.
 
-The expert part is $$257 \times 44.04\text{M} \times 58 = 656.5\text{B}$$ in total, but only $$9 \times 44.04\text{M} \times 58 = 23.0\text{B}$$ per token. The always-on part comes from the same file. In billions, attention has 11.41, and the input embedding and the output layer have 0.93 each. The three dense layers have 1.19 and the routers have 0.11. Together that is $$11.41 + 0.93 + 0.93 + 1.19 + 0.11 = 14.57$$, or 14.56B before rounding each term.
+The expert part is $$257 \times 44.04\text{M} \times 58 = 656.5\text{B}$$ in total, but only $$9 \times 44.04\text{M} \times 58 = 23.0\text{B}$$ per token. The always-on part comes from the same file. Attention, for example, has seven tensors in each layer, counted on [the V3 architecture page](deepseek-2-the-v3-architecture.md). They hold 187,107,328 weights, and 61 layers make 11.41 billion.
 
-So the total is $$14.6 + 656.5 = 671.1$$, which is 671.0B without the rounding. The active count is $$14.6 + 23.0 = 37.6\text{B}$$.
+In billions, the input embedding and the output layer have 0.93 each ($$129{,}280 \times 7{,}168$$). The three dense layers have 1.19 and the routers have 0.11. Together that is $$11.41 + 0.93 + 0.93 + 1.19 + 0.11 = 14.57$$, or 14.56B before rounding each term.
 
-One correction brings the active count closer to the truth. The input embedding is a table with one row for each word piece, and a token reads one row of it, not all 0.93B numbers. Without that table the active count is $$37.55 - 0.93 = 36.6\text{B}$$. DeepSeek's own notes on the V3 weights also say 36.6B, and the paper rounds it to 37B.
+So the total is $$14.6 + 656.5 = 671.1$$, which is 671.0B without the rounding. The active count is $$14.6 + 23.0 = 37.6\text{B}$$. The idle experts are $$248 \times 44.04\text{M} \times 58 = 633.5\text{B}$$, which you must store but do not compute with.
+
+One correction brings the active count closer to the truth. The input embedding is a table with one row for each word piece, and a token reads one row of it, not all 0.93B numbers. Without that table the active count is $$37.55 - 0.93 = 36.6\text{B}$$, and the idle part grows to 634.4B. DeepSeek's own notes on the V3 weights also say 36.6B, and the paper rounds it to 37B.
 
 The assumption under the formula is that every token goes through all $$L_{\text{moe}}$$ MoE layers. That holds for V2 and V3. In V4.1 it breaks. A token still uses the same number of experts in each layer, but most prompt tokens go through only half of the layers. The last row of the next table shows the result. [The V3 architecture page](deepseek-2-the-v3-architecture.md) opens the always-on part, and [the maths page](deepseek-10-the-maths-from-zero.md) builds this count step by step.
 
@@ -115,9 +129,13 @@ The assumption under the formula is that every token goes through all $$L_{\text
 
 One more number makes the two sizes easy to compare: the share of the stored weights that works on one token.
 
-$$\text{share} = \frac{N_{\text{active}}}{N_{\text{total}}}$$
+$$
+\text{share} = \frac{N_{\text{active}}}{N_{\text{total}}}
+$$
 
 Both symbols are the two sizes from above, so the share is a number between 0 and 1. In the tiny model it is $$20 / 50 = 0.4$$, or 40%. For V3 with the published sizes it is $$37 / 671 = 0.055$$, or 5.5%. With our own count it is $$36.6 / 671.0 = 0.055$$, the same 5.5%.
+
+Why not lower? In the experts alone, a token uses 9 of 257, which is 3.5%. The always-on part, apart from the embedding table, is used by every token, and it lifts the share to 5.5%.
 
 | Model | Stored | Works on one token | Share |
 |---|---|---|---|
@@ -128,11 +146,13 @@ Both symbols are the two sizes from above, so the share is a number between 0 an
 | V4-Pro | 1.6T | 49B | 3.1% |
 | V4.1-Flash (552B backbone) | 552B | 8B when it reads, 16B when it writes | 1.4%, 2.9% |
 
-The sizes are the published ones, from the abstracts of the papers. The shares are our division. The trend is in the last column: the share falls with each generation. The stored size does not always grow, because V4-Flash is a smaller model than V3. The V4.1-Flash shares are shares of the backbone, without its lookup tables.
+The sizes are the published ones, from the abstracts of the papers. For the dense model we write 100%, although it too reads only one row of its embedding table. The shares are our division. The trend is in the last column: the share falls with each generation. The stored size does not always grow, because V4-Flash is a smaller model than V3. The V4.1-Flash shares are shares of the backbone, without its lookup tables.
 
 {{SCENE:ds_p1_floor|Each tile is one billion parameters, and all six floors have the same scale. One token arrives, and only the tiles that work on it rise. In the dense 67B model all 67 tiles rise. In V3, 37 of 671 rise. In V4-Pro, 49 of 1,600 rise. In V4.1-Flash, 8 tiles rise when the model reads and 16 when it writes, and its 196 tiles of lookup tables stand apart.}}
 
-V4.1-Flash needs a word of explanation. Its layers form two halves. When the model reads your prompt, most prompt tokens go only through the first half, so they use about 8B parameters each. When it writes its answer, each new token goes through both halves, so it uses about 16B. The reading phase is called prefill and the writing phase is called decode; [Prefill and decode](llm-inference-1-prefill-and-decode.md) explains both.
+V4.1-Flash needs a word of explanation. Its layers form two halves. When the model reads a long prompt, most prompt tokens go only through the first half, so they use about 8B parameters each. The last tokens of a prompt go through both halves, so a short prompt saves little.
+
+When the model writes its answer, each new token goes through both halves, so it uses about 16B. The reading phase is called prefill and the writing phase is called decode; [Prefill and decode](llm-inference-1-prefill-and-decode.md) explains both.
 
 ## What "open" can mean
 
@@ -142,7 +162,7 @@ V4.1-Flash needs a word of explanation. Its layers form two halves. When the mod
 
 An analogy helps. A compiled program is a file that runs, but you cannot easily read or rebuild it. Its source code is what programmers edit, and anyone with the source can rebuild the program. Model weights are like the compiled program. The training data and training code are like the source.
 
-There is a twist. With ordinary software, a program cannot be changed much without its source. With a model, you can change the weights directly: fine-tune them, prune them, quantize them or distill them. So weights alone give you far more freedom than a compiled program does. That is why open weights are so useful, even without the full recipe.
+There is a twist. With ordinary software, a program cannot be changed much without its source. With a model, you can change the weights directly: fine-tune them, prune them or quantize them. You can also train a smaller model on its answers. So weights alone give you far more freedom than a compiled program does. That is why open weights are so useful, even without the full recipe.
 
 > [!DEFINITION] Open weights
 > A model has **open weights** when anyone can download its trained parameters and use them under a published license. Open weights let you run, study and fine-tune the model. They do not let you rebuild it from scratch.
@@ -288,7 +308,7 @@ The DeepSeek LLM paper states its open stance in one sentence.
 >
 > "From scratch" is the key word. In 2023 many open models were fine-tuned copies of LLaMA. DeepSeek trained its own model from random numbers, on its own data, with its own tokenizer.
 >
-> "As much information as possible" is a promise about information, not about every artifact. The paper gives scaling laws, learning rates, batch sizes and data mixtures in detail. It does not ship the data or the training program. That split, generous with knowledge and closed on the full recipe, holds for every model in this part.
+> "As much information as possible" is a promise about information, not about every artifact. The paper gives scaling laws, learning rates and batch sizes in detail. It describes the data mostly in words. It does not ship the data or the training program. That split, generous with knowledge and closed on the full recipe, holds for every model in this part.
 
 ### 2024: experts, latent attention and V3
 
@@ -307,7 +327,7 @@ In May 2024, **DeepSeek-V2** joined the two new ideas into one large model.
 >
 > Compare V2 with the 67B dense model from six months earlier. V2 stores 3.5 times as many parameters but uses less than a third as many per token. Its context is 32 times longer: 128K tokens against 4K.
 >
-> The middle of the abstract names the second invention, Multi-head Latent Attention (MLA). It shrinks the KV cache, the memory that a model keeps for every token it has read. The abstract says the cache is 93.3% smaller than in the 67B model. By our count, that number also includes storing the cache in about 6 bits per number. With 16-bit numbers in both models, the saving is 82.2%. A small KV cache is what makes long context and cheap serving possible. MLA has its own page on this site: [MQA, GQA and MLA](attention-2-mqa-gqa-mla.md).
+> The middle of the abstract names the second invention, Multi-head Latent Attention (MLA). It shrinks the KV cache, the memory that a model keeps for every token it has read. The abstract says the cache is 93.3% smaller than in the 67B model. That number also includes storing the cache in about 6 bits per number. With 16-bit numbers, the 67B model keeps $$2 \times 95 \times 8 \times 128 \times 2 = 389{,}120$$ bytes per token. V2 keeps $$60 \times (512 + 64) \times 2 = 69{,}120$$, which is 82.2% less. At 6 bits V2 keeps 25,920 bytes, which is 93.3% less. [The page on running DeepSeek](deepseek-7-running-deepseek.md#one-token-in-v3) derives both formulas. A small KV cache is what makes long context and cheap serving possible. MLA has its own page on this site: [MQA, GQA and MLA](attention-2-mqa-gqa-mla.md).
 >
 > The last line matters for this part. "Checkpoints are available" means the weights are downloadable. It says nothing about training code or data, and neither was released.
 
@@ -320,9 +340,9 @@ V2 was too big for most researchers to run. So DeepSeek also released a small si
 >
 > **What it means:**
 >
-> V2-Lite is the model to start with if you want to study DeepSeek's architecture on your own machine. With 16-bit numbers its weights take about 31 GB, which fits on one large GPU. It has the same MLA attention and the same kind of experts as the big model. Only the sizes are smaller.
+> V2-Lite is the model to start with if you want to study DeepSeek's architecture on your own machine. With 16-bit numbers its weights take about 31 GB, which fits on one large GPU. It keeps the compressed cache of MLA and the same kind of experts as the big model. Two details are simpler: it does not compress the queries, and its router is a plain top-k choice.
 
-The rest of 2024 filled in the line. **DeepSeek-Coder-V2** (June) continued training a V2 checkpoint on code. **DeepSeek-V2.5** (September) merged the chat and code models into one. **Prover-V1** (May) and **Prover-V1.5** (August) proved maths theorems in the Lean language. **Janus** (October) and **JanusFlow** (November) generated and understood images in one model. **DeepSeek-VL2** (December) was a vision model built on experts. On 20 November a web-only preview called R1-Lite-Preview showed DeepSeek's first long-reasoning model; its weights were never released.
+The rest of 2024 filled in the line. **Prover-V1** (May) and **Prover-V1.5** (August) proved maths theorems in the Lean language. **DeepSeek-Coder-V2** (June) continued training a V2 checkpoint on code. **DeepSeek-V2.5** (September) merged the chat and code models into one. **Janus** (October) and **JanusFlow** (November) generated and understood images in one model. **DeepSeek-VL2** (December) was a vision model built on experts. On 20 November a web-only preview called R1-Lite-Preview showed DeepSeek's first long-reasoning model; its weights were never released.
 
 Then, on 26 December 2024, came **DeepSeek-V3**. Its abstract is quoted in [Part 1](deepseek-1-every-model-and-what-is-open.md#two-sizes-for-one-model): 671B total parameters, 37B active. It was pre-trained "on 14.8 trillion diverse and high-quality tokens" and "requires only 2.788M H800 GPU hours for its full training".
 
@@ -341,9 +361,9 @@ The GPU-hour number became famous. The cost is the hours times the price of one 
 
 ### 2025: reasoning, the MIT switch and sparse attention
 
-On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small amount of supervised data first. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
+On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small supervised start, and later a second supervised stage and more reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
 
-The reasoning training was cheap next to the base model. The later Nature version of the R1 paper gives its cost: 147K H800 GPU hours. At the same $2 per GPU hour, that is $$147\text{K} \times \$2 = \$294\text{K}$$. That is on top of V3's base training, not a replacement for it.
+The reasoning training was cheap next to the base model. The later Nature version of the R1 paper gives its cost: 147K H800 GPU hours. That is 101K for R1-Zero, 5K for making the supervised data and 41K for R1. At the same $2 per GPU hour, that is $$147\text{K} \times \$2 = \$294\text{K}$$. That is on top of V3's base training, not a replacement for it.
 
 R1 came with six small distilled models: smaller open models fine-tuned on answers from the R1 training pipeline.
 
@@ -360,7 +380,7 @@ R1 came with six small distilled models: smaller open models fine-tuned on answe
 
 The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) improved V3 and moved the V3 line to the MIT license. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
 
-On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, looks at the whole text, and each token then reads at most 2,048 of the tokens before it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
+On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, scores all the text so far, and each token then reads at most 2,048 tokens of it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
 
 ### 2026: V4, V4.1 and a million tokens
 
@@ -443,7 +463,8 @@ Here is the main line, plus the most useful small models, in one table. Sizes co
 | Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) | MIT plus the base model's license |
 | Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K | MIT |
 | Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K | unclear (MIT file, card cites DeepSeek License) |
-| May 2025 | DeepSeek-R1-0528 (and Qwen3-8B distill) | 671B / 37B | 128K | MIT |
+| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K | MIT |
+| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) | MIT (built on Qwen3-8B-Base, Apache-2.0) |
 | Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K | MIT |
 | Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K | MIT |
 | Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) | Apache-2.0 |
@@ -500,14 +521,14 @@ ctx(config) is max_position_embeddings; the model cards state the context the mo
 
 DeepSeek-V3 share of weights one token uses: 5.6%  (37.6B of 671.0B)
 DeepSeek-V4-Flash experts alone: 278.1B, which is 98% of the published 284B
-Config files read: 14, total size 21.4 KB
+Config files read: 14, total size 21.4 KiB
 ```
 
-Read the output column by column. For every dense, V2 and V3 model, the counted total rounds to the published total. So the published sizes are not marketing round numbers; they follow from the shapes in the files.
+Read the output column by column. For every dense, V2 and V3 model, the counted total rounds to the published total. V3.2 is the exception, explained below. So the published sizes are not marketing round numbers; they follow from the shapes in the files.
 
 The active column counts the whole input embedding, so V3 shows 37.6B and not the 36.6B of Part 1. It also has one small mismatch: V2-Lite counts 2.7B, while the paper says 2.4B. Without the input embedding, a table of 0.21B in V2-Lite, the count is 2.45B, close to the paper's number. The paper does not say which parts it counts, so this is our reading.
 
-Three more lessons hide in the output. First, R1 and V3.1 have the same shape as V3; they differ in training, not in size. V3.2 has the same layers and experts, plus a small attention scorer of about 0.85B that this count leaves out.
+Three more lessons hide in the output. First, R1 and V3.1 have the same shape as V3; they differ in training, not in size. V3.2 has the same layers and experts, plus a small attention scorer of about 0.85B that this count leaves out. With it, V3.2 has 671.9B weights.
 
 Second, the `max_position_embeddings` field is not the context length: V2-Lite's config says 160K, but its paper says 32K. Trust the card. Third, in V4-Flash the experts alone are 98% of all weights, so almost all of a modern DeepSeek model is experts.
 
@@ -537,7 +558,7 @@ Which model should you look at? It depends on what you want to do.
 
 > [!TAKEAWAYS]
 > - Every main DeepSeek model from V2 on is a mixture of experts; R1 and V3.1 have the same shape as V3 and differ only in training. V3.2 adds a small attention scorer.
-> - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives.
+> - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives. V3.2 has 0.85B more for its scorer.
 > - V4-Pro (1.6T / 49B) is the largest DeepSeek model; V4.1-Flash has a 552B backbone plus 196B of Engram tables.
 > - V3's famous cost, $5.576M, is 2.788M GPU hours at $2 each. It covers the final training run only.
 > - The newest main model on 1 January 2027 is V4.1-Flash-1214, with the same `config.json` as the September model. No V4.1-Pro weights are public.
@@ -577,7 +598,7 @@ The grid in Part 1 had three columns. The matrix has nine rows, one for each mai
 
 ### Weights and the three licenses
 
-Every DeepSeek main model has downloadable weights on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format, while the V4 chat models store their experts in 4-bit FP4 (the V4 Base models are FP8). [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
+Every DeepSeek main model has downloadable weights on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format, while the V4 chat models store their routed experts in 4-bit FP4 (the V4 Base models are FP8). [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
 
 {{FIG:licenses|When each kind of weight license first appeared on a DeepSeek model: the DeepSeek License from October 2023, MIT from R1 in January 2025 and for the V3 line from V3-0324, Apache-2.0 for some specialised models from late 2025, and MIT for all of V4.}}
 
@@ -593,7 +614,7 @@ DeepSeek's practice here improved over time. For DeepSeek LLM 67B, no special co
 
 For V3, DeepSeek published a short **reference implementation** in PyTorch, in the `inference/` folder of the GitHub repository. It has the model (`model.py`), a text generator, the FP8 kernels and a tool to convert FP8 weights to 16-bit. R1 uses the same code, because it has the same architecture. V3.2, V4 and V4.1 ship their own `inference/` folders inside the Hugging Face repositories.
 
-V3.2, V4 and V4.1 also ship an `encoding/` folder. Most models describe their chat format as a small template file. DeepSeek ships Python code that turns a conversation into tokens, and later also the `deepseek-recipe` library in Rust and Python. If you write your own serving code, use this encoder; a home-made template can silently break tool calls or thinking mode.
+V3.2, V4 and V4.1 also ship an `encoding/` folder. Most models describe their chat format as a small template file. DeepSeek ships Python code that turns a conversation into the exact prompt text, which the tokenizer then cuts into tokens, and later also the `deepseek-recipe` library in Rust and Python. If you write your own serving code, use this encoder; a home-made template can silently break tool calls or thinking mode.
 
 Since October 2026 the V4.1-Flash repositories also ship a template file, `chat_template.jinja`. The card of V4.1-Flash-1214 says the file is "for reference only", and that the `encoding` code decides when the two differ.
 
@@ -683,7 +704,7 @@ The V3 paper ends with a line that explains why DeepSeek publishes so much.
 >
 > "Longtermism" appears in DeepSeek's first paper title, its release notes and its V4 announcement. The bet seems to be that sharing ideas brings more back, in bug fixes, engine support and reputation, than it costs. The papers and weights fit that bet, and they cost DeepSeek little once the model is trained.
 >
-> Note the words, though: "open-source models". DeepSeek uses "open source" in the everyday sense of "downloadable". By the OSI definition, its models are open weights. Both statements can be true; they use one word with two meanings.
+> Note the words, though: "open-source models". DeepSeek uses "open source" in the everyday sense of "downloadable". By the OSI definition, its models are not open source AI; they are what this series calls open weights. Both statements can be true; they use one word with two meanings.
 
 ## The open infrastructure
 
@@ -767,17 +788,23 @@ The API also grew beyond the model. On 13 November 2026 DeepSeek opened the tool
 
 ### How a bill is counted
 
-The bill for calling a model has three kinds of tokens. Each kind has its own price for one million tokens. The tools have separate prices: a search costs $0.75 per 1,000 requests, for example.
+The bill for calling a model has three kinds of tokens. Each kind has its own price for one million tokens. The tools have separate prices: a direct call to the Search API costs $0.75 per 1,000 requests, for example. A search that the model itself starts on the server adds only its tokens.
 
-$$C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}$$
+$$
+C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}
+$$
 
 $$C$$ is the cost in dollars. $$T_{\text{hit}}$$ is the number of input tokens that were a cache hit. $$T_{\text{miss}}$$ is the number of input tokens that were a cache miss. $$T_{\text{out}}$$ is the number of output tokens, and the tokens of the thinking text count too. Each $$p$$ is the price of one million tokens of that kind. The division by $$10^{6}$$ turns "per million tokens" into "per token".
+
+The rule is DeepSeek's: the [pricing page](https://api-docs.deepseek.com/quick_start/pricing) says "the expense = number of tokens × price". We wrote it out for the three kinds of tokens. If you forget the first term's low price, you overestimate the bill of an agent, which sends the same context again and again.
 
 A tiny example: one job reads 2 million new tokens and writes 1 million. With an input price of $0.30 and an output price of $1.20, the cost is $$(2{,}000{,}000 \times 0.30 + 1{,}000{,}000 \times 1.20) / 10^{6} = 0.60 + 1.20 = \$1.80$$.
 
 Now a real case, with the peak prices of `deepseek-flash`, as listed on 1 January 2027. Say an app sends 10,000 requests a day. Each request has 2,000 input tokens, of which 1,500 are a cached system prompt, and 500 output tokens. Per day that is 15M cache-hit tokens, 5M cache-miss tokens and 5M output tokens.
 
-The bill is $$15 \times 0.006 + 5 \times 0.30 + 5 \times 1.20 = 0.09 + 1.50 + 6.00 = \$7.59$$ per day. This is the bill if every request comes in peak hours. At off-peak hours it would be half, about $3.80. In this example output is most of the bill, and the cached prompt costs almost nothing. An app that reads long new documents and writes little would pay mostly for input.
+The bill is $$15 \times 0.006 + 5 \times 0.30 + 5 \times 1.20 = 0.09 + 1.50 + 6.00 = \$7.59$$ per day. This is the bill if every request comes in peak hours. At off-peak hours it would be half, about $3.80. The 1,500 hits are an assumption, because the cache is "best-effort". With no hit at all, the day costs $$20 \times 0.30 + 5 \times 1.20 = \$12.00$$.
+
+In this example output is most of the bill, and the cached prompt costs almost nothing. An app that reads long new documents and writes little would pay mostly for input.
 
 ### Prices over time
 
@@ -800,7 +827,7 @@ All prices below are in US dollars per one million tokens. They come from DeepSe
 | 16 Aug 2026, peak (still the price on 1 Jan 2027) | V4-Pro-0813 | $0.044 | $1.32 | $3.96 |
 | 10 Sep 2026, peak (still the price on 1 Jan 2027) | V4.1-Flash (`deepseek-flash`) | $0.006 | $0.30 | $1.20 |
 
-The 24 April 2026 rows show the launch prices. Two days later, on 26 April 2026, DeepSeek cut every cache-hit price to one tenth, so the V4-Flash cache hit became $0.0028. V4-Pro was sold at 75% off from its launch. On 22 May DeepSeek wrote "We are making our discount permanent!", but the price list of August replaced that price. From 16 August 2026, prices have a peak and an off-peak level: "Off-peak rates are half of the peak rates". Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday, except on Chinese public holidays. An earlier off-peak discount (16:30 to 00:30 UTC) ran in 2025 and ended on 5 September 2025.
+The 24 April 2026 rows show the launch prices. Two days later, on 26 April 2026, DeepSeek cut every cache-hit price to one tenth, so the V4-Flash cache hit became $0.0028. V4-Pro was sold at 75% off from 25 April, [one day after its launch](https://www.ithome.com/0/943/528.htm). On 22 May DeepSeek wrote "We are making our discount permanent!", but the price list of August replaced that price. From 16 August 2026, prices have a peak and an off-peak level: "Off-peak rates are half of the peak rates". Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday, except on Chinese public holidays. An earlier off-peak discount (16:30 to 00:30 UTC) ran in 2025 and ended on 5 September 2025.
 
 The two October and December updates of V4.1-Flash did not change the price. The change log of 14 December 2026 says "The API calling method and pricing remain unchanged".
 

@@ -44,6 +44,17 @@
       "group": "attention",
       "route": "writings/attention-1-self-attention#first-words-become-numbers",
       "also": [
+        "writings/attention-all-words-at-once",
+        "writings/attention-what-real-heads-learn",
+        "writings/attention-the-cost-and-flashattention",
+        "writings/attention-where-it-came-from",
+        "writings/attention-maths-scores-and-softmax",
+        "writings/attention-maths-scaling-and-gradients",
+        "writings/attention-every-equation",
+        "writings/attention-every-equation-2",
+        "writings/attention-revise-on-one-map",
+        "writings/attention-revise-the-maths",
+        "writings/attention-revise-with-cards",
         "papers/transformer/part-3-attention"
       ],
       "blurb": "Each token looks at other tokens and mixes in what it finds. Every Transformer builds on this idea."
@@ -52,7 +63,7 @@
       "id": "multi-head",
       "label": "Multi-head attention",
       "group": "attention",
-      "route": "writings/attention-1-self-attention#many-heads-instead-of-one",
+      "route": "writings/attention-many-heads#many-heads-instead-of-one",
       "needs": [
         "self-attention"
       ],
@@ -63,16 +74,31 @@
       "label": "MQA, GQA, MLA",
       "group": "attention",
       "route": "writings/attention-2-mqa-gqa-mla#the-memory-problem-the-kv-cache",
+      "also": [
+        "writings/attention-gqa",
+        "writings/attention-mla",
+        "writings/attention-mla-position-key",
+        "writings/attention-smaller-caches",
+        "writings/attention-maths-memory-and-compute",
+        "writings/attention-maths-work-and-sparse"
+      ],
       "needs": [
         "multi-head"
       ],
-      "blurb": "Ways to share keys and values across heads so the KV cache gets smaller."
+      "blurb": "Ways to share or compress keys and values across heads, so the KV cache gets smaller."
     },
     {
       "id": "sliding-sparse",
       "label": "Sliding-window and sparse attention",
       "group": "attention",
       "route": "writings/attention-3-sliding-window-sparse#sliding-window-attention-swa",
+      "also": [
+        "writings/attention-what-a-window-reaches",
+        "writings/attention-local-and-global-layers",
+        "writings/attention-sparse-attention-dsa",
+        "writings/attention-train-a-lightning-indexer",
+        "writings/attention-the-sparse-family"
+      ],
       "needs": [
         "self-attention"
       ],
@@ -83,6 +109,15 @@
       "label": "Linear attention and hybrids",
       "group": "attention",
       "route": "writings/attention-4-linear-hybrid#linear-attention-remove-softmax-get-a-fixed-size-memory",
+      "also": [
+        "writings/attention-the-delta-rule",
+        "writings/attention-gated-deltanet-and-kda",
+        "writings/attention-hybrid-models",
+        "writings/attention-state-space-models",
+        "writings/attention-three-small-models",
+        "writings/attention-what-models-use-now",
+        "writings/attention-maths-linear-memory"
+      ],
       "needs": [
         "self-attention"
       ],
@@ -106,11 +141,17 @@
       "id": "position-embeddings",
       "label": "Position embeddings",
       "group": "attention",
-      "route": "papers/transformer/part-2-the-architecture#positional-encoding",
+      "route": "writings/attention-position-before-rope",
+      "also": [
+        "papers/transformer/part-2-the-architecture",
+        "writings/attention-rope",
+        "writings/attention-longer-than-trained",
+        "writings/attention-maths-position"
+      ],
       "needs": [
         "self-attention"
       ],
-      "blurb": "Attention has no sense of order, so a vector for each position is added to every token."
+      "blurb": "Attention has no sense of order, so a model adds a place to each word, or turns its question and label by an angle."
     },
     {
       "id": "bert",
@@ -853,9 +894,9 @@
       "blurb": "A model with 671 billion parameters that uses 37 billion of them for each token, taken apart block by block.",
       "also": [
         "writings/deepseek-keeping-the-experts-busy",
-        "writings/deepseek-mla-multi-token-prediction-and-the-count",
+        "writings/deepseek-mla-multi-token-prediction-and-the-count", "writings/deepseek-multi-token-prediction-and-the-count",
         "writings/deepseek-the-maths-of-the-model",
-        "writings/deepseek-10-the-maths-from-zero"
+        "writings/deepseek-10-the-maths-from-zero", "writings/deepseek-the-maths-of-one-training-step", "writings/deepseek-every-main-equation"
       ]
     },
     {
@@ -869,7 +910,8 @@
       ],
       "blurb": "A small scorer picks the earlier tokens that matter, so a new token reads a selection and not the whole conversation.",
       "also": [
-        "writings/deepseek-what-sparse-attention-saves",
+        "papers/deepseek-v32",
+        "writings/deepseek-what-sparse-attention-saves", "writings/deepseek-sparse-attention-measured-and-trained", "writings/deepseek-the-maths-of-saving-work",
         "writings/deepseek-nsa-the-parent-of-sparse-attention",
         "writings/deepseek-late-2026-kernels-chips-and-sandboxes"
       ]
@@ -1077,7 +1119,7 @@
       "blurb": "How a model read 14.8 trillion tokens on 2,048 GPUs, with 8-bit numbers and a plan to hide the network.",
       "also": [
         "writings/deepseek-dualpipe-and-the-training-cluster",
-        "writings/deepseek-fp8-training"
+        "writings/deepseek-fp8-training", "writings/deepseek-fp8-sums-and-mixed-precision"
       ]
     },
     {
@@ -1102,7 +1144,7 @@
         "papers/deepseek-r1/demo",
         "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch",
         "writings/deepseek-the-grpo-objective-r1-zero-and-r1",
-        "writings/deepseek-the-maths-of-learning-to-reason"
+        "writings/deepseek-the-maths-of-learning-to-reason", "writings/deepseek-the-maths-of-the-grpo-objective"
       ],
       "blurb": "Sample a group of answers to one question, score them, and push the model toward the better ones."
     },
@@ -1116,7 +1158,7 @@
         "grpo"
       ],
       "also": [
-        "writings/deepseek-4-r1-and-reasoning-by-rl",
+        "writings/deepseek-4-r1-and-reasoning-by-rl", "writings/deepseek-r1-zero-and-the-four-stages-of-r1",
         "papers/deepseek-r1",
         "writings/deepseek-distilling-r1-its-cost-and-what-came-after"
       ],

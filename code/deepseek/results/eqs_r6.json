@@ -1,0 +1,209 @@
+[
+ {
+  "id": "soft-targets",
+  "name": "Softmax with a temperature",
+  "tex": [
+   "q_i = \\frac{\\exp(z_i / T)}{\\sum_j \\exp(z_j / T)}"
+  ],
+  "kind": "paper",
+  "source": "Hinton et al. (2015), Eq. 1",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "Without it a sure teacher shows only its first choice, and the student learns nothing from the rest.",
+  "at": "the-temperature-and-the-slope-it-leaves",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "soft-target-slope",
+  "name": "Slope of the soft-target loss",
+  "tex": [
+   "\\frac{\\partial C}{\\partial z_i} = \\frac{1}{T}\\,(q_i - p_i) \\approx \\frac{1}{N T^2}\\,(z_i - v_i)"
+  ],
+  "kind": "paper",
+  "source": "Hinton et al. (2015), Eq. 2 and 4",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "It explains the factor T squared; without it the soft part of a mixed loss almost disappears.",
+  "at": "the-temperature-and-the-slope-it-leaves",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "mixed-loss",
+  "name": "Hard labels and soft targets in one loss",
+  "tex": [
+   "L = (1 - \\alpha)\\,\\Big[ - \\log q^{(1)}_{\\text{right}} \\Big] + \\alpha \\, T^2 \\, C"
+  ],
+  "kind": "derived",
+  "source": "Our equation for the words of Hinton et al. (2015), §2",
+  "url": "https://arxiv.org/abs/1503.02531",
+  "matters": "Without the factor T squared the soft part would hardly move the student.",
+  "at": "the-temperature-and-the-slope-it-leaves",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "word-kd",
+  "name": "Word-level distillation loss",
+  "tex": [
+   "\\mathcal{L}_{\\text{word}} = - \\sum_{v} p_T(v) \\, \\log p_S(v)",
+   "-(0.7 \\ln 0.5 + 0.2 \\ln 0.3 + 0.1 \\ln 0.2) = 0.485 + 0.241 + 0.161 = 0.887"
+  ],
+  "kind": "paper",
+  "source": "Kim and Rush (2016), §3.1, one position of L_WORD-KD",
+  "url": "https://arxiv.org/abs/1606.07947",
+  "matters": "The student sees the whole list of the teacher, not one token, at each position.",
+  "at": "the-two-losses-side-by-side",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "seq-token",
+  "name": "Sequence-level loss at one position",
+  "tex": [
+   "\\mathcal{L}_{\\text{seq}} = - \\log p_S(\\hat{y})"
+  ],
+  "kind": "paper",
+  "source": "Kim and Rush (2016), §3.2, one token of the approximation",
+  "url": "https://arxiv.org/abs/1606.07947",
+  "matters": "It needs only the teacher's text, so the student may use another tokenizer.",
+  "at": "the-two-losses-side-by-side",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sampled-is-word",
+  "name": "The sampled loss equals the word-level loss on average",
+  "tex": [
+   "\\sum_{\\hat{y}} p_T(\\hat{y}) \\, \\big[ - \\log p_S(\\hat{y}) \\big] = - \\sum_{v} p_T(v) \\, \\log p_S(v) = \\mathcal{L}_{\\text{word}}"
+  ],
+  "kind": "derived",
+  "source": "Ours, from the definition of a mean",
+  "url": "https://arxiv.org/abs/1606.07947",
+  "matters": "It is the reason why sampled text can replace the teacher's probabilities.",
+  "at": "the-two-losses-side-by-side",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "ce-entropy-kl",
+  "name": "Cross-entropy is entropy plus KL divergence",
+  "tex": [
+   "- \\sum_{v} p_T(v) \\log p_S(v) = \\underbrace{- \\sum_{v} p_T(v) \\log p_T(v)}_{\\text{entropy of the teacher}} + \\underbrace{\\sum_{v} p_T(v) \\log \\frac{p_T(v)}{p_S(v)}}_{\\text{KL divergence}}"
+  ],
+  "kind": "standard",
+  "source": "Cover and Thomas, Elements of Information Theory, chapter 2",
+  "url": "https://onlinelibrary.wiley.com/doi/book/10.1002/047174882X",
+  "matters": "It gives the floor of the loss: a loss of 0.8 may already be a perfect copy.",
+  "at": "what-the-student-is-really-asked-to-do",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "answer-chain",
+  "name": "Log-probability of a whole answer",
+  "tex": [
+   "\\log p_S(y \\mid x) = \\sum_{t} \\log p_S(y_t \\mid x, y_{<t})"
+  ],
+  "kind": "standard",
+  "source": "Chain rule of probability; Kim and Rush (2016), §3.2",
+  "url": "https://arxiv.org/abs/1606.07947",
+  "matters": "It turns the loss of a whole answer into the ordinary next-token loss.",
+  "at": "from-one-token-to-a-whole-answer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "seq-kd",
+  "name": "Sequence-level distillation over all answers",
+  "tex": [
+   "\\mathcal{L}_{\\text{SEQ-KD}} = - \\sum_{y} p_T(y \\mid x) \\, \\log p_S(y \\mid x)"
+  ],
+  "kind": "paper",
+  "source": "Kim and Rush (2016), §3.2, L_SEQ-KD",
+  "url": "https://arxiv.org/abs/1606.07947",
+  "matters": "This is what R1 approximates with sampled answers, because nobody can compute the full sum.",
+  "at": "from-one-token-to-a-whole-answer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "filter",
+  "name": "What the correctness filter does to the target",
+  "tex": [
+   "p_{\\text{kept}}(y \\mid x) = \\frac{p_T(y \\mid x)}{\\sum_{y' \\text{ right}} p_T(y' \\mid x)} \\quad \\text{for a right answer } y, \\text{ and 0 for a wrong one}"
+  ],
+  "kind": "derived",
+  "source": "Ours, a conditional probability; the filter is DeepSeek-R1 v1, §2.3.3",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "The student copies the teacher's right answers, so its target is better than the teacher.",
+  "at": "from-one-token-to-a-whole-answer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "list-bytes",
+  "name": "Storage of full lists against token ids",
+  "tex": [],
+  "kind": "count",
+  "source": "Our count, with the vocabulary of DeepSeek-V3",
+  "url": "",
+  "matters": "It shows why nobody ships the probabilities of 800k long answers.",
+  "at": "from-one-token-to-a-whole-answer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cosine-decay",
+  "name": "Cosine decay of the learning rate",
+  "tex": [
+   "\\eta(s) = \\eta_{\\min} + \\frac{1}{2}\\,(\\eta_{\\max} - \\eta_{\\min})\\,\\big(1 + \\cos(\\pi s)\\big)"
+  ],
+  "kind": "paper",
+  "source": "Loshchilov and Hutter (2016), Eq. 5",
+  "url": "https://arxiv.org/abs/1608.03983",
+  "matters": "Large steps early move the student; small steps at the end let it settle.",
+  "at": "distillation-fine-tune-small-models-on-r1s-answers",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sft-loss",
+  "name": "The SFT loss of the students",
+  "tex": [
+   "\\mathcal{L}_{\\text{SFT}} = - \\frac{1}{N} \\sum_{t \\in \\text{response}} \\log p_\\theta\\left(y_t \\mid y_{<t}\\right)"
+  ],
+  "kind": "standard",
+  "source": "The next-token loss; DeepSeek-R1 v1, §2.4 names it only as SFT",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It is the only training signal of the six distilled models.",
+  "at": "the-loss-of-distillation-written-out",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "table5-se",
+  "name": "Largest standard error of a score in Table 5",
+  "tex": [
+   "\\text{SE} \\le \\sqrt{\\frac{p\\,(1 - p)}{n}}"
+  ],
+  "kind": "standard",
+  "source": "Miller (2024), Eq. 2, used as an upper limit",
+  "url": "https://arxiv.org/abs/2411.00640",
+  "matters": "On 30 problems a gap of 3 points between two students is noise.",
+  "at": "how-much-of-table-5-is-noise",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "paired-gain",
+  "name": "The gain of the distilled model, problem by problem",
+  "tex": [],
+  "kind": "count",
+  "source": "Our saved answers, results/part6_eval_gen.jsonl, part6_regrade.json",
+  "url": "",
+  "matters": "The range contains 0, so our small run does not prove the gain.",
+  "at": "our-table-5-on-a-laptop",
+  "main": false,
+  "ok": true
+ }
+]

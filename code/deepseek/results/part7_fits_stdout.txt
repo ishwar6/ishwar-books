@@ -74,8 +74,8 @@ V3/R1 UD-Q2_K_XL                  253.4    281.6         -         -         -  
 V3/R1 UD-IQ1_S                    187.8    208.7         -         -         -         -       yes       yes       yes       yes       yes
 V3.2 FP8 official                 691.1    767.9         -         -         -         -         -         -       yes       yes       yes
 V2 BF16 official                  473.8    526.4         -         -         -         -         -       yes       yes       yes       yes
-V2 4-bit (Ollama)                 135.3    150.3         -         -         -         -       yes       yes       yes       yes       yes
-V2-Lite 4-bit (Ollama)              9.9     11.0       yes       yes       yes       yes       yes       yes       yes       yes       yes
+V2 4-bit (Ollama), no MLA         294.0    326.6         -         -         -         -       yes       yes       yes       yes       yes
+V2-Lite 4-bit (Ollama), no MLA     18.0     20.0         -       yes       yes       yes       yes       yes       yes       yes       yes
 V4-Pro-0813 official              893.0    992.2         -         -         -         -         -         -       yes       yes       yes
 V4-Flash-0731 official            167.0    185.6         -         -         -         -       yes       yes       yes       yes       yes
 V4-Flash preview official         159.7    177.5         -         -         -         -       yes       yes       yes       yes       yes

@@ -1,0 +1,26 @@
+== our functions against the equations (float64, seed 0)
+group_advantages, 1,000 random groups of 8: largest difference from Eq. 3 0.0e+00
+grpo_loss, 50 random batches of 8 answers: largest difference from the two plain sums 4.4e-16
+its slope for each log-probability: from the formula 2.2e-16, from small moves 1.1e-10
+
+== the whole path on a tiny random model
+5,488 weights, 4 answers of 6, 3, 1 and 5 tokens
+per_token_logps against a full softmax of each row alone, no padding: largest difference 3.2e-07
+gradient of the loss for all weights: size 1.3637; slopes along 20 random directions differ from small moves by at most 1.8e-05
+slices of 3 and 1 answers against one batch of 4: largest gradient difference 1.1e-16
+
+== one group by hand: rewards 2, 0, 1, 0, epsilon 0.2, beta 0.04, reference = old policy
+  answer 1: advantage +1.3054, token losses [-1.5637, -1.4358, -1.1747], mean -1.3914
+  answer 2: advantage -0.7833, token losses [0.6295, 0.8618], mean +0.7456
+  answer 3: advantage +0.2611, token losses [-0.2611, -0.312, -0.287, -0.2348], mean -0.2737
+  answer 4: advantage -0.7833, token losses [1.0195], mean +1.0195
+loss, grpo_loss +0.0250
+without the mask +0.2221, one mean over all 10 tokens -0.2758
+
+== the step
+first AdamW step for the gradients 0.5, -0.5, 0.0005, -0.0005: ['-3.000e-06', '3.000e-06', '-3.000e-06', '3.000e-06']
+clip_grad_norm_ to 1 of the gradient (3, 4): [0.6, 0.8]
+
+== the held-out scores
+base: 0.100 -> 0.040 on 200: gap -0.060, standard error 0.0253, gap / error -2.37; first 40 questions (the saved ones): 0 became right, 3 became wrong
+instruct: 0.165 -> 0.390 on 200: gap +0.225, standard error 0.0433, gap / error +5.19; first 40 questions (the saved ones): 9 became right, 4 became wrong

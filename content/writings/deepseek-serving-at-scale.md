@@ -4,12 +4,12 @@ description: "Separate machines for reading and writing, 288 expert slots on 144
 date: 2026-11-10
 tags: [deepseek, inference, hardware, gpu, quantization, moe, serving]
 series: "DeepSeek, From the Ground Up"
-series_part: 22
+series_part: 26
 motif: grid
 accent: "#4fb3a9"
 ---
 
-On one day in February 2025, DeepSeek served its chat models on an average of 226.75 server nodes, each with eight H800 GPUs. In that one day the fleet read 608 billion input tokens and wrote 168 billion output tokens. Each user still saw 20 to 22 tokens per second.
+On one day in February 2025, DeepSeek served its chat models on an average of 226.75 server nodes, each with eight H800 GPUs. In that one day the fleet read 608 billion input tokens and wrote 168 billion output tokens. A user got 20 to 22 tokens per second on average.
 
 [The page before this one](deepseek-gpu-recipes-and-open-libraries.md) served DeepSeek from one node of eight GPUs. This page shows what changes when the service has hundreds of nodes. Every number here is DeepSeek's own, from its papers and from an overview it published in February 2025, unless the text names another source.
 
@@ -20,7 +20,7 @@ Four terms from the earlier pages are used here. V3 is a mixture of experts: eac
 
 ## One model, two kinds of machine
 
-A chat service does two different jobs. Reading a long prompt is one big parallel computation, called prefill. Writing the answer is a long series of small steps, one token at a time, for thousands of users. It is called decode. On the same GPU, the two jobs get in each other's way: a big prefill pauses everybody's decode.
+A chat service does two different jobs. Reading a long prompt is one big parallel computation, called prefill. Writing the answer is a long series of small steps, one token at a time, for thousands of users. It is called decode. On the same GPU, the two jobs get in each other's way: a big prefill pauses everybody's decode. Engines can cut the prefill into chunks, which softens the problem but does not remove it.
 
 > [!DEFINITION] Prefill/decode disaggregation
 > Running prefill and decode on different groups of machines. The prefill group reads a prompt, builds its KV cache, and sends that cache to the decode group, which writes the answer. Each group gets the parallel layout that suits its job.
@@ -105,6 +105,8 @@ $$
 
 $$t_{\text{trip}}$$ is the time of one dispatch and one combine. $$s_{\text{out}}$$ is the bytes per number on the way out (1, for FP8) and $$s_{\text{back}}$$ on the way back (2, for BF16). $$n$$ is the tokens a GPU handles in one micro-batch, $$k$$ is the experts each token visits, and $$d$$ is the size of the vector. $$W$$ is the speed of the wire in bytes per second.
 
+It is bytes divided by speed. One token's vector has $$d$$ numbers and goes to $$k$$ experts, so $$n$$ tokens send $$n \times k \times d$$ numbers. Each number costs $$s_{\text{out}}$$ bytes on the way out and $$s_{\text{back}}$$ on the way back. The paper prints this sum with its numbers filled in ([§2.3.2](https://arxiv.org/abs/2505.09343)); the letters are ours. It leaves out the delay of the network itself.
+
 A tiny example: 1 token, 1 expert, a vector of 1,000 numbers and a wire of 3,000 bytes per second give $$(1 + 2) \times 1{,}000 / 3{,}000 = 1$$ second. The paper's numbers are 32 tokens, 9 experts (8 routed and 1 shared), a vector of about 7,000 numbers and 50 GB/s. That gives $$3 \times 32 \times 9 \times 7{,}000 / (50 \times 10^9) = 120.96$$ microseconds.
 
 Then the time for one token, which the paper calls TPOT (time per output token):
@@ -132,17 +134,49 @@ CX7 400Gbps InfiniBand, 50 GB/s   : one exchange  120.96 us, x2 micro-batches x 
 GB200 NVL72, 900 GB/s             : one exchange    6.72 us, x2 micro-batches x 61 layers =   0.82 ms ->  1219.8 tok/s
 ```
 
-The paper rounds 67.8 down to 67. In production, DeepSeek's users got an average of 20 to 22 tokens per second, about a third of this ideal.
+The paper rounds 67.8 down to 67. In production, DeepSeek's users got an average of 20 to 22 tokens per second, about a third of this ideal. The ideal is for the paper's layout. Production kept the shared expert on every GPU, so less crossed the wire and its own limit was somewhat higher.
 
 ## One day of numbers, and the 545%
 
 The overview ends with 24 hours of statistics, from 12:00 on 27 February 2025 to 12:00 the next day, Beijing time. V3 and R1 together peaked at 278 nodes and averaged 226.75 nodes of 8 H800s. Of the 608 billion input tokens, 342 billion (56.3%) hit DeepSeek's on-disk KV cache, so their prefill was skipped. Only the other 266 billion had to be read. Each node delivered about 73.7k input tokens per second in prefill (counting cache hits) or about 14.8k output tokens per second in decode.
 
+### How many nodes read, and how many write
+
+DeepSeek did not publish how the nodes were divided between the two jobs. The numbers above let us work it out. A job of $$T$$ tokens in one day, on nodes that each handle $$x$$ tokens per second, needs $$T / (86{,}400 \times x)$$ nodes, because a day has 86,400 seconds. Add the two jobs:
+
+$$
+n_{\text{nodes}} = \frac{T_{\text{in}}}{86{,}400 \times x_{\text{in}}} + \frac{T_{\text{out}}}{86{,}400 \times x_{\text{out}}}
+$$
+
+$$T_{\text{in}}$$ and $$T_{\text{out}}$$ are the input and output tokens of the day. $$x_{\text{in}}$$ and $$x_{\text{out}}$$ are the speeds of one node at each job. A tiny example: 864,000 tokens to read at 10 per second need 1 node, and 864,000 to write at 5 per second need 2, so 3 in total.
+
+For DeepSeek's day, reading needs $$608 \times 10^9 / (86{,}400 \times 73{,}700) = 95.5$$ nodes. Writing needs $$168 \times 10^9 / (86{,}400 \times 14{,}800) = 131.4$$ nodes. The sum is 226.9, and DeepSeek reports an average of 226.75. So the published numbers agree with each other. By this sum of ours, about 58% of the fleet was writing, although it produced only 22% of the tokens.
+
+### What the cache on disk saves
+
+Let $$h$$ be the share of input tokens that hit the cache. The GPUs read only the rest:
+
+$$
+T_{\text{read}} = (1 - h) \times T_{\text{in}}
+$$
+
+With $$h = 342 / 608 = 0.5625$$, that is $$0.4375 \times 608 = 266$$ billion tokens. If half of 10 tokens hit, 5 are left to read. Without the cache, the same day would need $$608 / 266 = 2.3$$ times as many tokens read by GPUs. This is also why an agent that keeps the start of its prompt unchanged costs so much less to serve.
+
 <figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="A funnel. 608 billion input tokens enter in one day. 342 billion, 56.3%, are already in the cache on disk and leave to the side. 266 billion go on to be read by a GPU."><path class="sk-f1" d="M52 14L548 14Q560 14 560 26L560 62Q560 74 548 74L52 74Q40 74 40 62L40 26Q40 14 52 14Z"/><path class="sk-l1" d="M51.1 13.4 C152 15.6, 250.5 15.5, 547.3 13.4 M51.8 13.9 C224.9 16.5, 398.9 16.5, 548 13.7 M548 14 C555.1 12.6, 559.7 17.7, 560.5 27.7 M548.7 14.6 C558.4 13.5, 560.5 17.7, 560.7 28.2 M560 27.9 C560.6 39, 561.2 48.4, 559.6 64 M559.3 26.1 C559 36.1, 560.3 44.6, 560.4 62.9 M560 62 C558.6 69.7, 555.1 73.9, 546.7 76.2 M561.3 62.6 C558.9 68.7, 553.5 75, 545.7 71.7 M548.1 73.8 C367.3 76, 185.2 75.3, 52.9 74.5 M547.6 74.4 C428 73.2, 307.5 73.3, 52.4 73.9 M52 74 C45.6 75.8, 42 69.5, 38.3 60.6 M53.5 72.3 C44.5 76.1, 39 71.1, 42.3 63.2 M39.6 63.7 C42.1 48.3, 41.7 40, 40.4 27.3 M39.5 60.9 C39.4 47.9, 39.8 35.6, 40.3 26.6 M40 26 C40.7 19.7, 44.5 12.4, 53.3 12 M40.8 27.6 C41.5 17.3, 44.8 14.8, 53.6 15.7 M52 14 C52 14, 52 14, 52 14 M52 14 C52 14, 52 14, 52 14"/><text class="sk-t sk-b" x="300" y="50.8" font-size="20" text-anchor="middle">608 billion input tokens</text><path class="sk-f0" d="M60 92L540 92L400 250L200 250Z"/><path class="sk-l0" d="M60.4 92.8 C155.8 90, 252.8 90.4, 539.8 92.5 M59.9 91.6 C238.2 90.5, 415.8 91.2, 540.2 91.5 M538.3 92 C489.9 146.9, 443.8 201.6, 401.1 249.1 M539.4 92.6 C491.4 147.4, 441.1 201.4, 400.2 249.8 M398.4 250.3 C333.2 252.6, 270.4 252.3, 200.7 248.8 M399.5 249.9 C358.8 248.9, 316.5 250.7, 200.5 249.3 M200.2 249.8 C157.4 206, 114.3 157.2, 58.8 92.3 M200.7 251 C157.5 200.2, 114.1 151.2, 60.5 92.9"/><text class="sk-t" x="300" y="140" font-size="20" text-anchor="middle">is it in the cache</text><text class="sk-t" x="300" y="168" font-size="20" text-anchor="middle">on disk?</text><path class="sk-l3" d="M469.8 175.9 C476.8 181.5, 502.6 196.2, 510.9 210.5 C519.1 224.7, 517.7 252.9, 519.3 261.5 M468.6 175 C475.6 180.3, 501.6 194.6, 510.3 209.1 C519.1 223.7, 519.5 253.7, 521.2 262.3"/><path class="sk-l3" d="M519.4 261.9 C518.3 260.3, 517.7 257.6, 513.3 251.2 M520.2 261.9 C518.4 259.2, 517.4 256.8, 513.8 250.6"/><path class="sk-l3" d="M520.6 261.5 C521.6 260.2, 523.6 258.1, 527.2 251.5 M520.3 262.4 C522.1 259.8, 523.9 257.2, 527.3 251.5"/><text class="sk-t sk-c3 sk-b" x="590" y="292" font-size="20" text-anchor="end">342 billion: yes</text><text class="sk-t sk-cq" x="590" y="320" font-size="19.5" text-anchor="end">56.3%, no prefill</text><path class="sk-l0 sk-thick" d="M300.3 255.7 C297.2 266.8, 298.4 281, 300.5 316.6 M299.1 254.2 C300.5 271.2, 300.3 286.7, 300 318"/><path class="sk-l0" d="M299.7 318.2 C298.7 315.5, 297.7 314.2, 294 307.3 M299.8 317.8 C298.1 315.1, 296 311.5, 293.5 306.8"/><path class="sk-l0" d="M299.2 317.8 C302 315.1, 302 314.2, 306.3 306.7 M300 318.3 C301.7 314.9, 304.1 311.5, 307 306.7"/><path class="sk-f2" d="M162 324L438 324Q450 324 450 336L450 372Q450 384 438 384L162 384Q150 384 150 372L150 336Q150 324 162 324Z"/><path class="sk-l2 sk-hatch" d="M153.3 326.7 C153.3 326.7, 153.3 326.7, 153.3 326.7 M153.3 326.7 C153.3 326.7, 153.3 326.7, 153.3 326.7 M154 341.4 C155.9 335.8, 161.3 331.4, 164.6 326.3 M152.8 341.5 C156.7 334.9, 162.6 331.6, 164.7 327.1 M152.9 354.7 C161.2 342.9, 171.3 333.8, 178.8 328.7 M152.7 353.6 C158.8 347.6, 165.6 340.2, 175.9 327.6 M154.9 367.1 C163 355.7, 175.6 343, 188.2 328.5 M153.3 368.2 C161.7 357.2, 172.2 347.5, 188.5 326 M155.6 379.8 C169.2 361, 186.1 343.5, 202.3 328.8 M154.1 380.4 C171.1 361.5, 191.4 339.8, 199.9 326.8 M167.1 381.8 C177.6 366.5, 194.6 347.4, 214.7 326.1 M165.9 380.6 C183.9 360, 200.3 340.7, 213.3 326.7 M178.3 383.4 C188.1 369.2, 197.6 359.3, 222.8 325.5 M176.6 380.7 C189.4 365.9, 203.5 349.2, 224.2 326 M190.7 379.8 C198.6 369.6, 212.3 358.8, 236.5 325.4 M189.8 382.5 C207.8 360.7, 227.1 340, 237.2 327.6 M203.2 383.2 C213.9 371, 222.6 355.7, 248 325.6 M201 380.9 C214 365.4, 229.3 347.7, 248.5 327 M212.9 383.2 C226.4 369.4, 233.6 356.6, 259.3 328.5 M212.4 381.8 C226.8 365.2, 242.5 348.4, 259.6 327.1 M223.5 383.1 C242.7 360.8, 258.9 341.5, 273.9 325.8 M224.5 381 C241.7 362.4, 256.6 343.5, 273.2 326.2 M239.1 381.7 C246.7 368.7, 258.5 355.1, 283.3 326.3 M236.5 380.7 C246.8 369.4, 257.3 356.8, 285.3 327.3 M250.7 382.5 C265 365.9, 278.7 345.4, 295.4 329.1 M249.3 382 C263 364.1, 276.9 348.7, 296.1 327.1 M258.9 381.6 C278.4 362, 295.7 338.7, 306.8 325.3 M260.2 380.8 C278.4 362.8, 293.4 342.6, 307.3 326.2 M274.7 380.7 C290.2 361.3, 308.9 339.1, 318.6 327.8 M272.6 381.1 C283 367.8, 294.1 355.6, 321 326.3 M285.1 383.5 C300.4 361.9, 317.7 340.3, 330.8 325 M284.8 380.4 C298.5 366, 312.3 350, 332.3 327.4 M297 379.1 C314.4 364.3, 329.7 342.9, 344.6 328.4 M296.5 381.2 C314.5 359.6, 331.2 339, 345 327.3 M308.5 380.4 C325 359.8, 341.9 344.1, 357.3 325.1 M309.7 381.7 C323.2 364.2, 338 345.9, 355.3 326.3 M322.2 381.5 C331.4 368.9, 340.6 361.4, 365.4 325.5 M320.4 380.9 C336.1 362.7, 352.2 344.5, 366.7 327.3 M332.4 379.6 C343.5 367.9, 356 356.2, 379.8 325.4 M333 381.4 C344.5 368.8, 356 355, 378.9 326.1 M343.9 380.4 C354.7 370.6, 364.6 354.9, 389.8 327.6 M344.2 380.5 C359.5 363.2, 375.5 344.1, 390.8 328.1 M354.9 380.5 C372.9 361.2, 393.5 340, 405.4 325.5 M357.2 382.2 C366.1 369.3, 376.6 357.2, 402.4 325.9 M370 381.7 C384.4 365.6, 396 347.1, 415.3 324.8 M369.4 380.3 C383.9 363.4, 399.2 346.9, 414.6 327.7 M380 382.2 C390.2 365.7, 406.6 352.9, 426.7 327 M380.8 382.2 C393.7 364.6, 409.9 347.5, 428.2 326.3 M391.4 382.4 C400.2 367, 411.4 358.8, 441 328 M391.5 382.3 C403.2 367.8, 413.5 355.2, 439.7 328.2 M402.7 379.7 C413 369.8, 421.4 358.1, 448.3 329.7 M402.8 380.4 C416.7 366, 430.2 350, 447.5 332.6 M416.6 379.3 C428.3 369.4, 437.8 353.9, 447.6 347.2 M416.4 381.8 C421.6 373.1, 428.6 366.8, 446.2 344.2 M428.5 380.1 C433.5 373.3, 441.6 364.9, 447.4 358.5 M427.9 381.2 C435.5 374, 440.4 365.8, 446 359.3 M439.9 380.6 C442 378.6, 442.8 376.7, 447 372.3 M439.6 380.7 C442.4 378.5, 444.4 374.9, 446.7 372.5"/><path class="sk-l2" d="M161.8 325.2 C218 323.8, 273.3 321.9, 439.1 324.2 M162.5 323.3 C256.3 324.3, 350.9 325, 437.8 323.2 M438 324 C447.4 322.4, 447.8 327.5, 449.6 335.1 M439.9 322.5 C446.1 323.9, 450.1 326.9, 449.7 336.3 M448.3 334.3 C448.9 344.9, 451.5 354.8, 448.2 373.8 M449.4 335.5 C448.7 344.4, 449.4 352.5, 449.1 372.9 M450 372 C449.1 378.3, 445.4 385.9, 437.8 385.5 M450.1 371.3 C450 378.1, 447.9 381.7, 440.3 385.5 M437.5 382.9 C332.5 386.7, 230.1 386.1, 163.7 385 M438 384.7 C340.5 386, 242.2 385.2, 161.2 384.7 M162 384 C156.1 386, 151.8 377.9, 150.9 370.4 M160.7 382.9 C153.3 384.1, 152.3 379.3, 149.8 372.2 M149.3 371.2 C148.3 357.5, 149.8 345.1, 149.4 337.4 M149.3 372.2 C149.2 359.3, 150.1 345.3, 150.9 335.6 M150 336 C150 325.9, 154.9 324.4, 161.5 325.9 M150.3 335.6 C150.2 326.8, 154.8 323.4, 164.5 325.4 M162 324 C162 324, 162 324, 162 324 M162 324 C162 324, 162 324, 162 324"/><text class="sk-t sk-b" x="300" y="360.8" font-size="20" text-anchor="middle">266 billion: read</text></svg><figcaption>In short: of 608 billion input tokens in one day, 342 billion were already in the cache on disk. Only 266 billion had to be read by a GPU.</figcaption></figure>
 
-The overview gives one more figure: the average KV cache length for each output token was 4,989 tokens. So a typical token was written with about 5,000 tokens of conversation behind it. At V3's 70,272 bytes per token, that is $$4{,}989 \times 70{,}272 = 350.6$$ MB of notes for one conversation in flight. The multiplication is ours, and it shows why a small cache matters when a node writes hundreds of conversations at once.
+The overview gives one more figure: the average KV cache length for each output token was 4,989 tokens. So a typical token was written with about 5,000 tokens of conversation behind it. At V3's 70,272 bytes per token, that is $$4{,}989 \times 70{,}272 = 350.6$$ MB of notes for one conversation in flight.
 
-Then it does a famous sum. If every token had been billed at R1's API prices, the day's revenue would have been $562,027 against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
+How many conversations does one node write at once? Each user gets $$v$$ tokens per second, and the node writes $$x_{\text{out}}$$ in total, so:
+
+$$
+q = \frac{x_{\text{out}}}{v}
+$$
+
+A tiny example: a node that writes 100 tokens per second for users who each get 20 serves 5 of them. For DeepSeek, $$14{,}800 / 21 = 705$$ conversations on each node, or about 88 on each GPU. Their notes take $$88 \times 350.6 \text{ MB} = 30.9$$ GB, a large part of the 80 GB on an H800. Both sums are ours, and they use the average speed. They show why a small cache matters: with a cache five times larger, those users would not fit.
+
+### The famous sum
+
+The overview ends with a sum about money. If every token had been billed at R1's API prices, the day's revenue would have been $562,027 against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
 
 $$
 m = \frac{R - C}{C}
@@ -150,7 +184,15 @@ $$
 
 $$m$$ is DeepSeek's number, $$R$$ is the theoretical revenue for the day and $$C$$ is the cost. A tiny example: a lemonade stand that spends $10 and takes $30 gives $$(30 - 10)/10 = 200\%$$.
 
-This compares profit with cost, which most people call a markup. The usual profit margin divides by revenue instead, and it can never pass 100%. The lemonade stand has a margin of $$20/30 = 66.7\%$$, and DeepSeek's day has 84.5%. The real inputs, recomputed:
+DeepSeek does not print the formula. We found it by trying: with its own inputs, only profit over cost gives 545%. The revenue is [the API bill](deepseek-open-code-data-and-api.md#how-a-bill-is-counted) of the whole day.
+
+This compares profit with cost, which most people call a markup. The usual profit margin divides by revenue instead, and it can never pass 100%. One turns into the other:
+
+$$
+\frac{R - C}{R} = \frac{m}{1 + m}
+$$
+
+The reason: $$m = R/C - 1$$, so $$R = (1 + m)\,C$$. The profit $$R - C$$ is then $$m\,C$$. Divide the two, and $$C$$ cancels. The lemonade stand has $$m = 2$$ and a margin of $$2/3 = 66.7\%$$. DeepSeek's day has $$5.45 / 6.45 = 84.5\%$$. The real inputs, recomputed:
 
 ```text
 == 4. Feb 27-28 2025, 24 hours of V3 + R1 on H800 ==
@@ -171,9 +213,9 @@ Our revenue is $73 higher than DeepSeek's because the token counts in the overvi
 > [!WARNING]
 > The 545% is a theoretical number, and DeepSeek says so. Its own caveats: V3 is priced well below R1, web and app use are free, and night-time discounts apply, so "actual revenue is substantially lower". Our own caveats: $2 per GPU-hour is an assumed rental price, not DeepSeek's real cost. And the sum leaves out training, research, staff, storage and the network. Read it as "serving at this scale is cheap per token", not as a company profit.
 
-For anyone planning a service, the most useful number is per GPU. Decode gave about 1,850 output tokens per second per H800, while each user still saw 20 to 22 tokens per second. That is roughly 700 conversations being written at once on every 8-GPU node.
+For anyone planning a service, the most useful number is per GPU. Decode gave about 1,850 output tokens per second per H800, while a user got 20 to 22 tokens per second on average. That is roughly 700 conversations being written at once on every 8-GPU node.
 
-Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims. The SGLang team also wrote that this serving costs $0.20 for a million output tokens on its rented cluster.
+Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. The team tested the two jobs one at a time. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims. The SGLang team also wrote that this serving costs $0.20 for a million output tokens on its rented cluster.
 
 ## V4 and V4.1: a smaller cache on disk
 
@@ -188,7 +230,7 @@ The V4 report says DeepSeek's inference framework "largely inherits" from V3's, 
 >
 > **What it means:**
 >
-> In a chat, each new message resends the whole conversation so far. Without a stored cache, the server would read it all again. With the cache on disk, it reads only the new message and a short tail that was not compressed yet. The 56.3% cache-hit rate in February 2025 shows how much work that saves.
+> In a chat, each new message resends the whole conversation so far. Without a stored cache, the server would read it all again. With the cache on disk, it reads the new message and a short tail that was not compressed yet. If the sliding-window entries were not stored, it also reads some recent tokens again to rebuild them. The 56.3% cache-hit rate in February 2025 shows how much work that saves.
 >
 > V4's compressed cache is small enough to store cheaply. The awkward part is the uncompressed sliding window of recent tokens, which is 8 times larger than the compressed entries. Storing it all wastes SSD space; storing none of it means recomputing.
 
@@ -201,7 +243,7 @@ The V4 report says DeepSeek's inference framework "largely inherits" from V3's, 
 >
 > Two changes multiply. The sliding-window entries leave the SSD cache, which almost halves it. They move to a short-lived pool in each machine's RAM, about 10% of host memory, kept for minutes. The global entries also shrink to a quarter, through the V4.1 architecture and FP4. Half times a quarter gives the 1/8.
 >
-> A user can come back to a long conversation three days later, and the server still skips almost all of the prefill. Almost, because the window entries are gone after some minutes. The server then reads only the last 128 tokens again to rebuild them, and it accepts a close but not exact copy. The report calls this SWA Bounded Replay.
+> By this design, a user can come back to a long conversation three days later, and the server still skips almost all of the prefill. The public API promises less: its guide calls the cache "best-effort". Almost, because the window entries are gone after some minutes. The server then reads only the last 128 tokens again to rebuild them, and it accepts a close but not exact copy. The report calls this SWA Bounded Replay.
 
 ## DeepInfer: the production engine, opened
 
@@ -225,7 +267,7 @@ The open release is limited. It supports one model, V4.1-Flash, and one mode, of
 > - In one day of February 2025, 56.3% of 608 billion input tokens hit the cache on disk. Their prefill was skipped.
 > - One 8-GPU decode node wrote about 14,800 tokens per second, shared by about 700 conversations. That is 1,850 for each H800.
 > - The 545% is profit over cost; over revenue it is 84.5%. It assumes every token was billed at R1 prices and $2 per GPU-hour. DeepSeek itself says real revenue was "substantially lower".
-> - DeepSeek has kept caches on disk since August 2024. V4 stores the compressed entries. V4.1 cuts that stored cache to 1/8 and keeps it for over 72 hours.
+> - DeepSeek has kept caches on disk since August 2024. V4 stores the compressed entries. V4.1 cuts that stored cache to 1/8 and is designed to keep it for over 72 hours.
 > - DeepInfer, the production engine, is open since October 2026, for one model and for offline inference only.
 
 ## Next

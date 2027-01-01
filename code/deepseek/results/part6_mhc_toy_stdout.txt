@@ -16,15 +16,19 @@
 
 3) n = 4 streams, 120 mixing layers (a 60-block model: attention + MoE per block), noise scale 0.2, 5 seeds
    layer   HC gain (median / max of seeds)   mHC gain (median / max)
-       1            1.8 /          2.3         1.000 /  1.000
-      10            4.9 /          8.8         1.000 /  1.000
-      30            7.1 /         14.1         1.000 /  1.000
-      60           50.1 /         98.1         1.000 /  1.000
-      90          165.3 /        330.5         1.000 /  1.000
-     120          439.0 /        661.7         1.000 /  1.000
+       1            1.5 /          1.9         1.000 /  1.000
+      10            3.1 /          4.7         1.000 /  1.000
+      30            4.3 /         14.1         1.000 /  1.000
+      60           15.8 /         37.1         1.000 /  1.000
+      90           55.5 /        211.6         1.000 /  1.000
+     120          210.6 /        420.5         1.000 /  1.000
    largest single-layer spectral norm: HC 1.824, mHC 1.000104
    NumPy Sinkhorn vs PyTorch log-domain Sinkhorn: largest difference 4.4e-16
 
 4) one signal, streams [3.0, -1.0, 2.0, 0.0] (mean 1.00, norm 3.74), after 120 layers:
    HC : streams [147.4, 171.0, -649.8, 86.8], mean -61.15, norm 693.4
    mHC: streams [1.000, 1.000, 1.000, 1.000], mean 1.000, norm 2.000
+
+5) 2 x 2 limit [[p, q], [q, p]]: predicted factor per round (p - q)^2, and the column error after 20 rounds
+   the example            : p = 0.366, q = 0.634, factor 0.0718 (1 in 13.93); column error after 1, 2, 3, 20 rounds: 0.067, 0.0048, 0.00034, 0
+   close to a permutation : p = 0.983, q = 0.017, factor 0.9331 (1 in 1.07); column error after 1, 2, 3, 20 rounds: 0.018, 0.017, 0.016, 0.0047

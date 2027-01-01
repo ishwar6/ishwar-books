@@ -1,0 +1,210 @@
+[
+ {
+  "id": "r4-pass1",
+  "name": "pass@1, the mean grade",
+  "tex": [
+   "\\text{pass@1} = \\frac{1}{k}\\sum_{i=1}^{k} p_i"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, §3 (unnumbered)",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "One run of a sampled model is a coin toss; the mean of many is a score.",
+  "at": "how-the-scores-are-counted",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r4-lead",
+  "name": "The lead of the right answer in a vote",
+  "tex": [
+   "\\mathbb{E}[D] = k\\,(p - w), \\qquad \\operatorname{Var}[D] = k\\,\\big(p + w - (p - w)^2\\big) ."
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the mean and variance of independent votes",
+  "url": "",
+  "matters": "The lead grows like k and its wobble like the root of k, so many votes make the winner clear.",
+  "at": "when-a-vote-beats-one-answer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-vote",
+  "name": "When a vote of many answers is right",
+  "tex": [
+   "\\lim_{k \\to \\infty} P(\\text{the vote is right}) = \\begin{cases} 1 & \\text{if } p > \\max_j w_j \\\\ 0 & \\text{if } p < \\max_j w_j \\end{cases}"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, from the lead above",
+  "url": "",
+  "matters": "The right answer needs no majority; it must only beat each single wrong value.",
+  "at": "when-a-vote-beats-one-answer",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r4-var",
+  "name": "The variance of one grade",
+  "tex": [
+   "\\operatorname{Var}[X] = p - p^2 = p(1 - p) = \\tfrac{1}{4} - \\left(p - \\tfrac{1}{2}\\right)^2 \\le \\tfrac{1}{4} ."
+  ],
+  "kind": "standard",
+  "source": "Variance of a Bernoulli variable",
+  "url": "https://en.wikipedia.org/wiki/Bernoulli_distribution",
+  "matters": "It caps the noise of any right-or-wrong score, whatever the model is.",
+  "at": "how-noisy-is-one-score",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-se",
+  "name": "The standard error of a benchmark score",
+  "tex": [
+   "\\operatorname{SE}(S) = \\frac{1}{30}\\sqrt{\\sum_{j=1}^{30} \\frac{p_j(1 - p_j)}{m}} \\;\\le\\; \\sqrt{\\frac{0.25}{30\\,m}} .",
+   "\\sqrt{\\frac{0.25}{30}} = 0.091 , \\qquad \\sqrt{\\frac{0.25}{30 \\times 16}} = 0.023 ."
+  ],
+  "kind": "standard",
+  "source": "Standard error of a mean of independent grades",
+  "url": "https://en.wikipedia.org/wiki/Standard_error",
+  "matters": "With one answer per problem a score can move nine points by chance alone.",
+  "at": "how-noisy-is-one-score",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r4-reweight",
+  "name": "One small step on a softmax over whole answers",
+  "tex": [
+   "p_i' = \\frac{p_i\\, e^{\\eta A_i}}{Z}, \\qquad Z = \\sum_j p_j\\, e^{\\eta A_j} ."
+  ],
+  "kind": "derived",
+  "source": "Our toy model: add the step size times the advantage to each score of a softmax",
+  "url": "",
+  "matters": "It turns \"make good answers more likely\" into a formula that keeps the chances at one.",
+  "at": "one-equation-for-the-drift",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-drift",
+  "name": "The drift of the mean answer length",
+  "tex": [
+   "\\Delta\\,\\mathbb{E}[L] \\;\\approx\\; \\eta\\,\\big(\\mathbb{E}[A L] - \\mathbb{E}[A]\\,\\mathbb{E}[L]\\big) = \\eta\\,\\operatorname{Cov}(A, L) ."
+  ],
+  "kind": "derived",
+  "source": "Our derivation, first order in the step size",
+  "url": "",
+  "matters": "It says when RL makes answers longer without any reward for length.",
+  "at": "one-equation-for-the-drift",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r4-token",
+  "name": "The push on one token of an answer",
+  "tex": [
+   "\\frac{\\partial J_{\\text{reward}}}{\\partial \\ell_{i,t}} = \\frac{A_i\\, \\rho_{i,t}}{G\\,|o_i|} = \\frac{A_i}{G\\,|o_i|} ."
+  ],
+  "kind": "derived",
+  "source": "Our slope of the reward part of DeepSeekMath, Eq. 3",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "Dividing by the length punishes a long wrong answer less for each token.",
+  "at": "one-equation-for-the-drift",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-square",
+  "name": "Square twice",
+  "tex": [
+   "a - \\sqrt{a + x} = x^2 \\quad\\Longrightarrow\\quad \\sqrt{a + x} = a - x^2 .",
+   "a + x = (a - x^2)^2 = a^2 - 2a x^2 + x^4 \\quad\\Longrightarrow\\quad x^4 - 2a x^2 - x + (a^2 - a) = 0 ."
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Table 3",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "Squaring removes the roots, but it also lets false solutions in.",
+  "at": "solve-it-yourself",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-vieta",
+  "name": "The sum of the four roots (Vieta)",
+  "tex": [
+   "(x - r_1)(x - r_2)(x - r_3)(x - r_4) = x^4 - (r_1 + r_2 + r_3 + r_4)\\,x^3 + \\dots"
+  ],
+  "kind": "standard",
+  "source": "Vieta's formulas",
+  "url": "https://en.wikipedia.org/wiki/Vieta%27s_formulas",
+  "matters": "It gives the tempting wrong answer, a sum of zero.",
+  "at": "solve-it-yourself",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-factor",
+  "name": "Read the quartic as a quadratic in a",
+  "tex": [
+   "a^2 - (2x^2 + 1)\\,a + (x^4 - x) = 0 .",
+   "a = \\frac{(2x^2 + 1) \\pm (2x + 1)}{2} \\quad\\Longrightarrow\\quad a = x^2 + x + 1 \\ \\text{ or } \\ a = x^2 - x .",
+   "(x^2 + x + 1 - a)\\,(x^2 - x - a) = 0 ."
+  ],
+  "kind": "derived",
+  "source": "Our factoring of the quartic in Table 3",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It splits a hard quartic into two easy quadratics.",
+  "at": "solve-it-yourself",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-answer",
+  "name": "The only real solution",
+  "tex": [
+   "x = \\frac{\\sqrt{4a - 3} - 1}{2} ."
+  ],
+  "kind": "derived",
+  "source": "Our solution of the problem in Table 3 (the paper cuts the answer)",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "Three of the four roots are false, so each root must be checked in the first equation.",
+  "at": "solve-it-yourself",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r4-wait",
+  "name": "The sum behind our real \"Wait\"",
+  "tex": [],
+  "kind": "count",
+  "source": "Our run, problem 20",
+  "url": "",
+  "matters": "The model lost and repaired one sign in a one-line sum.",
+  "at": "a-real-wait-from-our-run",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-density",
+  "name": "Reflection words against answer length",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek-R1 long version, Figures 1b and 9a, read from the PDF",
+  "url": "https://arxiv.org/abs/2501.12948v2",
+  "matters": "The words rose less than the length, so they became rarer for each token.",
+  "at": "reflection-and-new-approaches",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r4-groups",
+  "name": "The covariance inside one group of answers",
+  "tex": [],
+  "kind": "derived",
+  "source": "Our run, results/r1_part4_cov.json",
+  "url": "",
+  "matters": "Averages over all problems gave the wrong sign for the base model.",
+  "at": "one-equation-for-the-drift",
+  "main": false,
+  "ok": true
+ }
+]

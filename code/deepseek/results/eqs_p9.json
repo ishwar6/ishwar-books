@@ -1,0 +1,114 @@
+[
+ {
+  "id": "vote",
+  "name": "Two questions answered with one smallest value",
+  "tex": [
+   "\\text{ALL} = \\min_g v_g, \\qquad \\text{ANY} = 1 - \\min_g (1 - v_g)"
+  ],
+  "kind": "derived",
+  "source": "our formulas for the code of csrc/engine/scheduler.hpp, lines 353-364",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/csrc/engine/scheduler.hpp",
+  "matters": "All GPUs must run the same kind of step, or the expert layers wait for a missing partner.",
+  "at": "the-scheduler-never-mixes-prefill-and-decode",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "token-bytes",
+  "name": "Bytes of cache for each token of context",
+  "tex": [
+   "\\text{bytes for each token} = \\sum_{\\ell \\in \\text{owners}} \\frac{b_{\\text{main}} + b_{\\text{index}}}{r_\\ell}"
+  ],
+  "kind": "derived",
+  "source": "our sum of the sizing rules in deepinfer/worker/cache_engine.py; total as in the V4.1 paper",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/deepinfer/worker/cache_engine.py",
+  "matters": "This number decides how many tokens of context fit in the memory of one GPU.",
+  "at": "the-size-of-one-token-as-an-equation",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "ring-size",
+  "name": "The places in one sliding-window ring",
+  "tex": [
+   "n = w + b, \\qquad b = 3k + 1"
+  ],
+  "kind": "paper",
+  "source": "DeepInfer, get_runtime_backtracking_tokens in deepinfer/environ.py, lines 232-235",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/deepinfer/environ.py",
+  "matters": "With too few places, a wrong guess writes over a token that the window still needs.",
+  "at": "the-other-half-of-the-bill-one-fixed-slot",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "slot-size",
+  "name": "The bytes of one state slot",
+  "tex": [
+   "\\text{slot} = L \\times n \\times 528 + c"
+  ],
+  "kind": "derived",
+  "source": "our sum of the sizing rules in deepinfer/worker/cache_engine.py",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/deepinfer/worker/cache_engine.py",
+  "matters": "The slot is paid for each running sequence, so it limits how many can run at once.",
+  "at": "the-other-half-of-the-bill-one-fixed-slot",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "expert-balance",
+  "name": "How uneven the expert work is",
+  "tex": [
+   "\\text{moe\\_lb} = \\frac{\\max_g L_g}{\\frac{1}{G} \\sum_{g=1}^{G} L_g}"
+  ],
+  "kind": "paper",
+  "source": "DeepInfer, inference deployment Q&A (\"slowest rank / mean\")",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/doc/inference_deployment_qa.md",
+  "matters": "Every GPU waits for the slowest one, so an uneven load costs time in every expert layer.",
+  "at": "the-balancer-and-its-one-number",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "draft-survival",
+  "name": "The chance that a guess is still alive",
+  "tex": [
+   "a_{r,j} = \\prod_{i=1}^{j} c_{r,i}"
+  ],
+  "kind": "paper",
+  "source": "DSpark, Algorithm 1, line 2",
+  "url": "https://arxiv.org/abs/2607.05147",
+  "matters": "The check of a late guess is wasted as soon as an earlier guess is refused.",
+  "at": "two-equations",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "throughput",
+  "name": "Expected tokens for each second, as a function of the checks",
+  "tex": [
+   "\\Theta(B) = \\tau(B) \\cdot \\mathrm{SPS}(B), \\qquad \\tau(B) = R + \\sum_{\\text{chosen } (r, j)} a_{r,j}"
+  ],
+  "kind": "paper",
+  "source": "DSpark, §3.2.2 and Algorithm 1, page 8",
+  "url": "https://arxiv.org/abs/2607.05147",
+  "matters": "To check every guess looks free, but on a busy server it takes places from other users.",
+  "at": "two-equations",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "chart-throughput",
+  "name": "How the decode charts compute tokens for each second",
+  "tex": [
+   "\\tau = 1 + k \\cdot a, \\qquad \\text{tokens/s for each GPU} = \\mathrm{SPS} \\times R \\times \\tau"
+  ],
+  "kind": "paper",
+  "source": "DeepInfer, examples/README.md, line 179",
+  "url": "https://github.com/deepseek-ai/DeepInfer/blob/cdd32f0ce5827ccdb817745d961d27c5353ec61e/examples/README.md",
+  "matters": "The charts rest on an assumed 75% acceptance, so real traffic can give lower numbers.",
+  "at": "what-deepseek-reports",
+  "main": false,
+  "ok": true
+ }
+]

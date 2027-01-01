@@ -66,6 +66,11 @@
    16 stages, 16 + 16 micro-batches total time 117, idle time per device 21 = 18% of the run ((S/2-1)(F+B) = 21)
    Table 2 formula for the full DualPipe with the same toy times, PP = 4: (4/2 - 1)(3 + 2 - 3) = 2
 
+6d. The two split-backward schedules, replayed with F = 1, B = 2 (of which W = 1), F&B = 3
+    4 stages, 8 micro-batches: idle time per GPU  ZB1P 3 (formula 3)   DualPipe 2 (formula 2), activations held 5
+    8 stages, 16 micro-batches: idle time per GPU  ZB1P 7 (formula 7)   DualPipe 6 (formula 6), activations held 9
+   16 stages, 32 micro-batches: idle time per GPU  ZB1P 15 (formula 15)   DualPipe 14 (formula 14), activations held 17
+
 7. Rough memory budget per GPU (DERIVED; our reading of the plan, not a number from the paper)
    parameters outside the routed experts: 17.5B   routed experts: 665.2B   (main model 671.0B + MTP module)
    per GPU: 2.18B non-expert + 1.30B routed-expert parameters = 3.48B (4 routed experts per layer per GPU)
@@ -82,3 +87,18 @@
     0.00448 -> 2 x 2^-9 = 0.00390625   (error 12.8%)
    0.01 with scale 224: 2.24 -> 2.25 -> back 0.010045 (error 0.4%)
    0.01 with scale 0.448: 0.00448 -> 0.00390625 -> back 0.0087193 (error 12.8%)
+
+9. YaRN on the 32 pairs of the RoPE key (a turn is one full rotation)
+   released code: pairs 0 to 10 keep their speed, pairs 23 to 31 turn 40 times slower, the rest are blended
+   pair   tokens for a turn   turns in 4,096   times slower: paper, code   turns at 131,072: before, after (code)
+      0                 6.3          651.899                  1.0    1.0                  20,860.76  20,860.76
+     10               111.7           36.659                  1.0    1.0                   1,173.09   1,173.09
+     16               628.3            6.519                  5.0    1.8                     208.61     114.73
+     23             4,711.7            0.869                 40.0   40.0                      27.82       0.70
+     31            47,117.2            0.087                 40.0   40.0                       2.78       0.07
+
+10. One weight near 0.006 and one optimizer step: does the step survive the rounding?
+   the BF16 number nearest to 0.006 is 0.006012; the marks there are 2^-15 = 0.0000305 apart
+   a step of 0.0002200: a BF16 weight moves by 0.0002136, an FP32 weight by 0.0002200
+   a step of 0.0000073: a BF16 weight moves by 0.0000000, an FP32 weight by 0.0000073
+   power-of-two scale, largest number 1,000: 0.25 x 1,000 = 250 -> FP8 256 -> back 1024

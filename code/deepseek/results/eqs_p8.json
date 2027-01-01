@@ -1,0 +1,226 @@
+[
+ {
+  "id": "group-advantage",
+  "name": "The group comparison of GRPO, as code computes it",
+  "tex": [
+   "\\hat{A}_i = \\frac{r_i - \\operatorname{mean}(r_1, \\ldots, r_G)}{\\operatorname{std}(r_1, \\ldots, r_G) + \\epsilon}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, §4.1.2; the epsilon is from code such as TRL",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "The group replaces a second large network that would have to predict the score.",
+  "at": "grpo-is-born",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "pass-at-k",
+  "name": "Pass@K: at least one of K samples is right",
+  "tex": [
+   "\\text{Pass@}K = 1 - (1 - p)^K"
+  ],
+  "kind": "derived",
+  "source": "Derived here; DeepSeekMath, Figure 7, measures it by counting",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It shows what a model can find, even when its usual answer is wrong.",
+  "at": "rl-enhances-majk-but-not-passk",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "maj-at-k",
+  "name": "Maj@K with two possible answers",
+  "tex": [
+   "\\text{Maj@}K = \\sum_{j > K/2} \\binom{K}{j}\\, p^{j} (1-p)^{K-j}"
+  ],
+  "kind": "standard",
+  "source": "Binomial distribution, Condorcet (1785); DeepSeekMath, Figure 7, measures it by counting",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "A vote makes the favourite answer stronger, so it helps only a model that is usually right.",
+  "at": "rl-enhances-majk-but-not-passk",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "sharpen",
+  "name": "Sharpening a distribution",
+  "tex": [
+   "p'_a = \\frac{p_a^{\\alpha}}{\\sum_b p_b^{\\alpha}}"
+  ],
+  "kind": "derived",
+  "source": "Our toy, not a formula of the paper; the same as sampling at temperature 1 / alpha",
+  "url": "",
+  "matters": "It moves Maj@K and Pass@K in different directions without teaching the model anything.",
+  "at": "rl-enhances-majk-but-not-passk",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "verifier-score",
+  "name": "The score reward of the verifier",
+  "tex": [
+   "R_{\\text{score}}(s', s) = 1 - |s' - s|"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath-V2, Eq. 1",
+  "url": "https://arxiv.org/abs/2511.22570",
+  "matters": "It pays a grader for agreeing with experts, and a near miss more than a full miss.",
+  "at": "the-problem-a-right-answer-is-not-a-right-proof",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "verifier-reward",
+  "name": "The verifier is also paid for its reasons",
+  "tex": [
+   "R_V = R_{\\text{format}} \\times R_{\\text{score}} \\times R_{\\text{meta}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath-V2, Eq. 3",
+  "url": "https://arxiv.org/abs/2511.22570",
+  "matters": "Without the last factor, a right score with invented reasons gets the full reward.",
+  "at": "the-problem-a-right-answer-is-not-a-right-proof",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "generator-reward",
+  "name": "The reward of the proof writer",
+  "tex": [
+   "R = R_{\\text{format}} \\times \\left(0.76\\, s + 0.24\\, (1 - |s' - s|)\\, m\\right)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath-V2, Eq. 5 and 6 joined",
+  "url": "https://arxiv.org/abs/2511.22570",
+  "matters": "It pays for an honest note about gaps, so the model learns to look for them.",
+  "at": "the-problem-a-right-answer-is-not-a-right-proof",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "tree-score",
+  "name": "How RMaxTS picks a branch",
+  "tex": [
+   "Q(s, a) = \\frac{W_\\gamma(s, a)}{N_\\gamma(s, a)} + \\sqrt{\\frac{2 \\ln \\sum_{a'} N_\\gamma(s, a')}{N_\\gamma(s, a)}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-Prover-V1.5, Eq. 7 to 9, after UCB1 (Auer et al., 2002)",
+  "url": "https://arxiv.org/abs/2408.08152",
+  "matters": "Without the bonus, the search stays with the first branch that paid.",
+  "at": "how-the-tree-search-picks-its-next-step",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "grm-sum",
+  "name": "Adding up the judgements of a reward model",
+  "tex": [
+   "S_i = \\sum_{j=1}^{K} s_{ij}"
+  ],
+  "kind": "paper",
+  "source": "SPCT / DeepSeek-GRM, Eq. 14",
+  "url": "https://arxiv.org/abs/2504.02495",
+  "matters": "A count of wins forgets by how much an answer won; a sum keeps it.",
+  "at": "grm-and-spct-a-judge-for-answers-no-program-can-check",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "vl2-tiles",
+  "name": "The tiles of one image",
+  "tex": [
+   "\\text{tiles} = c \\times r + 1"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-VL2, §2, page 5: (1 + m x n) tiles",
+  "url": "https://arxiv.org/abs/2412.10302",
+  "matters": "Each tile is one pass through the vision encoder, so this is the encoder's cost.",
+  "at": "vl2-tiles-of-any-shape",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "vl2-tokens",
+  "name": "The vision tokens of one image in VL2",
+  "tex": [
+   "N = \\underbrace{14 \\times 15}_{\\text{thumbnail}} + \\underbrace{1}_{\\text{separator}} + (r \\times 14) \\times (c \\times 14 + 1)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-VL2, §2, page 5",
+  "url": "https://arxiv.org/abs/2412.10302",
+  "matters": "These places come out of the same context window as the text.",
+  "at": "vl2-tiles-of-any-shape",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "ocr-ratio",
+  "name": "The optical compression ratio",
+  "tex": [
+   "\\text{ratio} = \\frac{N_{\\text{text}}}{N_{\\text{vision}}}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-OCR, §4.1 and Table 2",
+  "url": "https://arxiv.org/abs/2510.18234",
+  "matters": "It is the number that decides how much of the text comes back.",
+  "at": "deepseek-ocr-a-page-as-a-picture",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ocr-tokens",
+  "name": "The vision tokens of one page in DeepSeek-OCR",
+  "tex": [
+   "N_{\\text{vision}} = \\frac{(\\text{side} / 16)^2}{16}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-OCR, §3.2.1 and Table 1",
+  "url": "https://arxiv.org/abs/2510.18234",
+  "matters": "It fixes the price of a page before a word of it is read.",
+  "at": "deepencoder-cheap-first-careful-second",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "ocr-places",
+  "name": "The places that a page takes in the decoder",
+  "tex": [
+   "N_{\\text{places}} = g \\times (g + 1) + 1"
+  ],
+  "kind": "count",
+  "source": "Counted from the released code, which adds a new-line token to each row and one separator",
+  "url": "https://github.com/deepseek-ai/DeepSeek-OCR",
+  "matters": "The real saving in context is a little smaller than the ratio in the paper.",
+  "at": "deepencoder-cheap-first-careful-second",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ocr-valid",
+  "name": "The tokens that cover a page that is not square",
+  "tex": [
+   "N_{\\text{valid}} = \\left\\lceil N_{\\text{actual}} \\times \\left(1 - \\frac{\\max(w, h) - \\min(w, h)}{\\max(w, h)}\\right) \\right\\rceil"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-OCR, Eq. 1",
+  "url": "https://arxiv.org/abs/2510.18234",
+  "matters": "Padding costs tokens too: an A4 page wastes about 29% of them.",
+  "at": "go-deeper-an-optical-compression-calculator",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "esft-token",
+  "name": "How much a task uses an expert",
+  "tex": [
+   "r_i = \\frac{n_i}{T \\times K}"
+  ],
+  "kind": "paper",
+  "source": "ESFT, Eq. 7, for samples of equal length",
+  "url": "https://arxiv.org/abs/2407.01906",
+  "matters": "It finds the few experts that are worth training for one task.",
+  "at": "go-deeper-esft-fine-tune-only-the-experts-a-task-uses",
+  "main": false,
+  "ok": true
+ }
+]

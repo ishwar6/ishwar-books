@@ -1,4 +1,4 @@
-/** The numbers of the scenes of the three maths pages. Every value equals code/deepseek/results/part10_check.json. */
+/** The numbers of the scenes of the six maths pages. Every value equals code/deepseek/results/part10_check.json. */
 export const softmax = (z: number[]) => { const e = z.map(Math.exp), s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s) }
 /** Rung 3: the first score moves, the other two stay at 1 and 0. */
 export const REST = [1, 0], FIRST = [-1, 0, 1, 2, 3, 4]
@@ -23,3 +23,19 @@ export const A = Math.SQRT2
 export const clip = (rho: number, eps: number) => Math.min(1 + eps, Math.max(1 - eps, rho))
 export const term = (rho: number, a: number, eps: number) => Math.min(rho * a, clip(rho, eps) * a)
 export const RATIOS = [0.5, 0.8, 1, 1.1, 1.2, 1.5], EPS = [0.1, 0.2, 0.3]
+
+/** Rung 1: the arrow q and five arrows k. The dot product is |q| = 3 times the shadow of k on the line of q. */
+export type Vec = [number, number, number]
+export const Q: Vec = [1, 2, 2]
+export const ARROWS: [string, string, Vec][] = [['near', 'Near', [2, 2, 1]], ['same', 'Same way', [1, 2, 2]], ['right', 'Right angle', [2, 1, -2]], ['opposite', 'Opposite', [-1, -2, -2]], ['long', 'Near, twice as long', [4, 4, 2]]]
+export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const len = (a: Vec) => Math.sqrt(dot(a, a))
+
+/** Rung 5: the scores after n training steps with learning rate `eta` from (2, 1, 0); token 1 is right. */
+export const STEPS = [0, 1, 2, 5], RATES = [0.5, 1, 2]
+export const loss = (z: number[]) => -Math.log(softmax(z)[0])
+export function walk(n: number, eta: number) {
+  const path = [[2, 1, 0]]
+  for (let i = 0; i < n; i++) { const z = path[i], p = softmax(z); path.push(z.map((v, j) => v - eta * (p[j] - (j ? 0 : 1)))) }
+  return path
+}

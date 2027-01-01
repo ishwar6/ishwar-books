@@ -1,0 +1,340 @@
+[
+ {
+  "id": "r2-average-reward",
+  "name": "The average reward of the model",
+  "tex": [
+   "J(\\theta) = \\sum_{o} \\pi_\\theta(o \\mid q)\\, r(o)"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), the performance measure E{r | W}",
+  "url": "https://link.springer.com/article/10.1007/BF00992696",
+  "matters": "It is the number that training should raise; without it there is nothing to take a gradient of.",
+  "at": "from-a-score-to-a-gradient",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-log-trick",
+  "name": "The log puts the chance back in front",
+  "tex": [
+   "\\nabla_\\theta\\, \\pi_\\theta(o \\mid q) = \\pi_\\theta(o \\mid q)\\, \\nabla_\\theta \\log \\pi_\\theta(o \\mid q)"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), proof of Theorem 1 (Appendix A)",
+  "url": "https://link.springer.com/article/10.1007/BF00992696",
+  "matters": "Without it the gradient is not an average over sampled answers, and nobody can list all answers.",
+  "at": "from-a-score-to-a-gradient",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-reinforce",
+  "name": "The policy gradient (REINFORCE)",
+  "tex": [
+   "\\nabla_\\theta J = \\sum_{o} \\pi_\\theta(o \\mid q)\\, r(o)\\, \\nabla_\\theta \\log \\pi_\\theta(o \\mid q) \\;\\approx\\; \\frac{1}{N}\\sum_{i=1}^{N} r(o_i)\\, \\nabla_\\theta \\log \\pi_\\theta(o_i \\mid q)",
+   "0.2 \\times 1 \\times 0.8 \\;+\\; 0.8 \\times 0 \\times (-0.2) = 0.16"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), Theorem 1",
+  "url": "https://link.springer.com/article/10.1007/BF00992696",
+  "matters": "It lets a score that has no gradient, such as right or wrong, change the weights of a network.",
+  "at": "from-a-score-to-a-gradient",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-baseline",
+  "name": "A baseline takes away nothing on average",
+  "tex": [
+   "\\sum_{o} \\pi_\\theta(o \\mid q)\\, b\\, \\nabla_\\theta \\log \\pi_\\theta(o \\mid q) = b \\sum_{o} \\nabla_\\theta\\, \\pi_\\theta(o \\mid q) = b\\, \\nabla_\\theta \\sum_{o} \\pi_\\theta(o \\mid q) = b\\, \\nabla_\\theta 1 = 0"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), Theorem 1: (r - b) times the gradient of the log is unbiased",
+  "url": "https://link.springer.com/article/10.1007/BF00992696",
+  "matters": "It allows \"better than usual\" in place of the raw reward, which cuts the noise of the updates.",
+  "at": "the-baseline-why-it-is-allowed-and-why-it-helps",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-gae",
+  "name": "The advantage of PPO (generalized advantage estimation)",
+  "tex": [
+   "\\delta_t = r_t + \\gamma V_{t+1} - V_t, \\qquad A_t = \\sum_{l=0}^{T-t} (\\gamma\\lambda)^l\\, \\delta_{t+l}"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. (2015), GAE, Eq. 16; PPO, Eq. 11 and 12",
+  "url": "https://arxiv.org/abs/1506.02438",
+  "matters": "It is how PPO turns the guesses of a second network into a push for each token; GRPO removes it.",
+  "at": "ppo-and-its-critic",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-gae-one",
+  "name": "With lambda = 1 the critic is a plain baseline",
+  "tex": [
+   "A_t = (V_{t+1} - V_t) + (V_{t+2} - V_{t+1}) + \\dots + (r - V_T) = r - V_t"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. (2015), GAE, Eq. 18, with gamma = 1 and one final reward",
+  "url": "https://arxiv.org/abs/1506.02438",
+  "matters": "It shows that PPO and GRPO do the same thing, reward minus baseline, with a different baseline.",
+  "at": "ppo-and-its-critic",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-memory",
+  "name": "The memory of PPO and of GRPO",
+  "tex": [],
+  "kind": "count",
+  "source": "Our count: 16 bytes for each trained parameter, 2 for each frozen one",
+  "url": "",
+  "matters": "The critic of a model as large as V3 alone would fill 135 GPUs of 80 GB.",
+  "at": "ppo-and-its-critic",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-eq1",
+  "name": "The GRPO objective, as R1 prints it",
+  "tex": [
+   "\\mathcal{J}_{GRPO}(\\theta) = \\mathbb{E}\\Big[q \\sim P(Q),\\ \\{o_i\\}_{i=1}^{G} \\sim \\pi_{\\theta_{old}}(O \\mid q)\\Big]\n\\frac{1}{G}\\sum_{i=1}^{G}\\left( \\min\\!\\left( \\frac{\\pi_\\theta(o_i \\mid q)}{\\pi_{\\theta_{old}}(o_i \\mid q)} A_i,\\ \\text{clip}\\!\\left(\\frac{\\pi_\\theta(o_i \\mid q)}{\\pi_{\\theta_{old}}(o_i \\mid q)}, 1-\\varepsilon, 1+\\varepsilon\\right) A_i \\right) - \\beta\\, \\mathbb{D}_{KL}\\!\\left(\\pi_\\theta \\,\\|\\, \\pi_{ref}\\right) \\right)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Eq. 1",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It is the whole training rule of R1-Zero in one line: raise the better answers, in small steps, near the start.",
+  "at": "equation-1-term-by-term",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-importance",
+  "name": "Importance sampling: old answers, new model",
+  "tex": [
+   "J(\\theta) = \\sum_{o} \\pi_\\theta(o \\mid q)\\, r(o) = \\sum_{o} \\pi_{\\theta_{old}}(o \\mid q)\\, \\frac{\\pi_\\theta(o \\mid q)}{\\pi_{\\theta_{old}}(o \\mid q)}\\, r(o)",
+   "\\rho_i = \\frac{\\pi_\\theta(o_i \\mid q)}{\\pi_{\\theta_{old}}(o_i \\mid q)}",
+   "0.20 \\times 1.25 \\times 1 \\;+\\; 0.80 \\times 0.9375 \\times 0 = 0.25"
+  ],
+  "kind": "paper",
+  "source": "The ratio: PPO, §3, and R1 v1, Eq. 1; the derivation is the standard one of importance sampling",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Long answers are slow to sample; the ratio lets one batch serve several updates without describing the wrong model.",
+  "at": "the-ratio-how-much-more-likely-is-this-answer-now",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-ratio-slope",
+  "name": "The gradient of the ratio is the policy gradient at ratio 1",
+  "tex": [
+   "\\nabla_\\theta\\, \\rho_i = \\frac{\\nabla_\\theta\\, \\pi_\\theta(o_i \\mid q)}{\\pi_{\\theta_{old}}(o_i \\mid q)} = \\rho_i\\, \\nabla_\\theta \\log \\pi_\\theta(o_i \\mid q)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; PPO, §3, states that the objectives agree to first order at ratio 1",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "It ties Equation 1 to REINFORCE: the first step on a batch is a plain policy gradient step.",
+  "at": "the-ratio-how-much-more-likely-is-this-answer-now",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-clip",
+  "name": "The clip and the min as two simple cases",
+  "tex": [
+   "\\min\\!\\big(\\rho A,\\ \\text{clip}(\\rho, 1-\\varepsilon, 1+\\varepsilon)\\, A\\big) = \\begin{cases} A \\cdot \\min(\\rho,\\ 1+\\varepsilon) & \\text{if } A > 0 \\\\ A \\cdot \\max(\\rho,\\ 1-\\varepsilon) & \\text{if } A < 0 \\\\ 0 & \\text{if } A = 0 \\end{cases}"
+  ],
+  "kind": "derived",
+  "source": "Left side: PPO, Eq. 7. The two cases are our derivation (PPO shows them in its Figure 1)",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without the clip one lucky batch can move a probability very far; without the min, mistakes would be forgiven too.",
+  "at": "the-clip-and-the-min-small-safe-steps",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-per-token",
+  "name": "The GRPO objective for each token, as the code computes it",
+  "tex": [
+   "\\mathcal{J}_{GRPO}(\\theta) = \\mathbb{E}\\left[ \\frac{1}{G}\\sum_{i=1}^{G} \\frac{1}{|o_i|}\\sum_{t=1}^{|o_i|} \\Big( \\min\\!\\big(\\rho_{i,t} A_i,\\ \\text{clip}(\\rho_{i,t}, 1-\\varepsilon, 1+\\varepsilon)\\, A_i\\big) - \\beta\\, \\mathbb{D}_{KL}\\!\\left(\\pi_\\theta \\,\\|\\, \\pi_{ref}\\right) \\Big) \\right], \\qquad \\rho_{i,t} = \\frac{\\pi_\\theta(o_{i,t} \\mid q, o_{i,<t})}{\\pi_{\\theta_{old}}(o_{i,t} \\mid q, o_{i,<t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 3, with the token advantage of its §4.1.2",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "A clip on the whole answer would cut almost every long answer; a clip on each token does not.",
+  "at": "the-papers-ratio-is-for-a-whole-answer-code-uses-tokens",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-token-sum",
+  "name": "The gradient of a whole answer is a sum over its tokens",
+  "tex": [
+   "\\nabla_\\theta \\log \\pi_\\theta(o_i \\mid q) = \\sum_{t=1}^{|o_i|} \\nabla_\\theta \\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,<t})"
+  ],
+  "kind": "derived",
+  "source": "The chain rule of probability; the length effect: Liu et al. (2025), §3.1",
+  "url": "https://arxiv.org/abs/2503.20783",
+  "matters": "It shows what the mean over tokens changes: a token of a long wrong answer is punished less.",
+  "at": "the-papers-ratio-is-for-a-whole-answer-code-uses-tokens",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-k3",
+  "name": "Equation 2: a KL estimate for one sample",
+  "tex": [
+   "k_3(x) = x - \\log x - 1, \\qquad x = \\frac{\\pi_{ref}(o)}{\\pi_\\theta(o)}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Eq. 2; DeepSeekMath, Eq. 4; from Schulman (2020)",
+  "url": "http://joschu.net/blog/kl-approx.html",
+  "matters": "The exact KL is a sum over every possible answer; this needs only the answers that were sampled anyway.",
+  "at": "equation-2-a-kl-that-is-never-negative",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-k3-unbiased",
+  "name": "The average of k3 is the KL",
+  "tex": [
+   "\\sum_{o} \\pi_\\theta(o)\\left(\\frac{\\pi_{ref}(o)}{\\pi_\\theta(o)} - 1 - \\log\\frac{\\pi_{ref}(o)}{\\pi_\\theta(o)}\\right) = \\underbrace{\\sum_{o} \\pi_{ref}(o)}_{=\\,1} - \\underbrace{\\sum_{o} \\pi_\\theta(o)}_{=\\,1} + \\sum_{o} \\pi_\\theta(o) \\log\\frac{\\pi_\\theta(o)}{\\pi_{ref}(o)} = \\mathbb{D}_{KL}(\\pi_\\theta \\,\\|\\, \\pi_{ref})"
+  ],
+  "kind": "derived",
+  "source": "Our steps; the claim: DeepSeekMath, §4.1.1, and Schulman (2020)",
+  "url": "http://joschu.net/blog/kl-approx.html",
+  "matters": "A cheap estimate is only useful if it is right on average; this also shows that the samples must come from the policy.",
+  "at": "equation-2-a-kl-that-is-never-negative",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-k3-positive",
+  "name": "Why k3 is never negative",
+  "tex": [
+   "k_3'(x) = 1 - \\frac{1}{x}, \\qquad k_3(1) = 1 - \\log 1 - 1 = 0"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; Schulman (2020) uses the same fact, log x is at most x - 1",
+  "url": "http://joschu.net/blog/kl-approx.html",
+  "matters": "A penalty that can be negative would sometimes pay a token for moving away from the reference.",
+  "at": "equation-2-a-kl-that-is-never-negative",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-k3-small",
+  "name": "k1 and k3 close to the reference",
+  "tex": [
+   "k_1(1+u) \\approx -u, \\qquad k_3(1+u) \\approx \\tfrac{1}{2}u^2"
+  ],
+  "kind": "derived",
+  "source": "Our derivation, the series of the logarithm",
+  "url": "",
+  "matters": "It explains the low noise: near the reference one value of k3 is tiny, while k1 jumps to both sides.",
+  "at": "equation-2-a-kl-that-is-never-negative",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-k3-gradient",
+  "name": "The gradient of k3 belongs to the swapped KL",
+  "tex": [
+   "\\nabla_\\theta\\, k_3 = (1 - x)\\, \\nabla_\\theta \\log \\pi_\\theta(o), \\qquad \\sum_{o} \\pi_\\theta(o)\\, (1 - x)\\, \\nabla_\\theta \\log \\pi_\\theta(o) = -\\sum_{o} \\pi_{ref}(o)\\, \\nabla_\\theta \\log \\pi_\\theta(o) = \\nabla_\\theta\\, \\mathbb{D}_{KL}(\\pi_{ref} \\,\\|\\, \\pi_\\theta)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; DeepSeek-V3.2, §3.1, reports the biased gradient and Eq. 7 repairs it",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "Far from the reference the term pulls with the wrong force, which DeepSeek-V3.2 later had to correct.",
+  "at": "the-gradient-of-equation-2-is-a-different-kl",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-ppo-kl",
+  "name": "The KL penalty inside the reward of PPO",
+  "tex": [
+   "r_t = r_\\varphi(q, o_{\\le t}) - \\beta \\log\\frac{\\pi_\\theta(o_t \\mid q, o_{<t})}{\\pi_{ref}(o_t \\mid q, o_{<t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 2",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "PPO adds these fees over the answer, so a long chain of thought pays more than a short one.",
+  "at": "why-the-kl-goes-into-the-loss-not-into-the-reward",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-eq3",
+  "name": "The advantage of one answer in its group",
+  "tex": [
+   "A_i = \\frac{r_i - \\text{mean}}{\\text{std}}, \\qquad \\text{mean} = \\frac{1}{G}\\sum_{j=1}^{G} r_j, \\qquad \\text{std} = \\sqrt{\\frac{1}{G}\\sum_{j=1}^{G} (r_j - \\text{mean})^2}",
+   "A_1 = \\frac{1 - 0.5}{0.5} = +1, \\qquad A_2 = \\frac{0 - 0.5}{0.5} = -1, \\qquad A_3 = -1, \\qquad A_4 = +1"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-R1 v1, Eq. 3; DeepSeekMath, §4.1.2. The papers do not say whether the std divides by G",
+  "url": "https://arxiv.org/abs/2501.12948v1",
+  "matters": "It replaces a second network as large as the model with an average over a few answers.",
+  "at": "equation-3-the-group-is-the-baseline",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "r2-pass-rate",
+  "name": "The two advantages for rewards of 0 and 1",
+  "tex": [
+   "A_{\\text{right}} = \\frac{1-\\hat{p}}{\\sqrt{\\hat{p}(1-\\hat{p})}} = \\sqrt{\\frac{1-\\hat{p}}{\\hat{p}}}, \\qquad A_{\\text{wrong}} = \\frac{-\\hat{p}}{\\sqrt{\\hat{p}(1-\\hat{p})}} = -\\sqrt{\\frac{\\hat{p}}{1-\\hat{p}}}"
+  ],
+  "kind": "derived",
+  "source": "Our derivation from Eq. 3",
+  "url": "",
+  "matters": "It shows at a glance that a rare success gets a large push and a common one a small push.",
+  "at": "a-shortcut-for-rewards-of-0-and-1",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-own-mean",
+  "name": "The group mean is the mean of the others, times a factor",
+  "tex": [
+   "r_i - \\frac{1}{G}\\sum_{j=1}^{G} r_j = \\frac{G-1}{G}\\left( r_i - \\frac{1}{G-1}\\sum_{j \\ne i} r_j \\right)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; the condition on the baseline: Williams (1992), after Eq. 9",
+  "url": "",
+  "matters": "The baseline contains the answer it judges, which breaks the proof; this shows that only the size of the push changes.",
+  "at": "what-the-group-mean-does-to-the-average-push",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-unit-size",
+  "name": "The average squared advantage is 1",
+  "tex": [
+   "\\frac{1}{G}\\sum_{i=1}^{G} A_i^2 = \\frac{1}{\\text{std}^2} \\cdot \\frac{1}{G}\\sum_{i=1}^{G} (r_i - \\text{mean})^2 = \\frac{\\text{std}^2}{\\text{std}^2} = 1"
+  ],
+  "kind": "derived",
+  "source": "Our derivation from Eq. 3",
+  "url": "",
+  "matters": "Every question speaks with the same loudness, whatever points its reward uses.",
+  "at": "why-divide-by-the-standard-deviation",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-std-push",
+  "name": "The push of one group, with and without the division",
+  "tex": [
+   "\\text{without the division: } \\hat{p}(1-\\hat{p}) = \\text{std}^2, \\qquad \\text{with it: } \\frac{\\text{std}^2}{\\text{std}} = \\text{std}"
+  ],
+  "kind": "derived",
+  "source": "Our derivation; the effect: Liu et al. (2025), §3.1, \"difficulty bias\"",
+  "url": "https://arxiv.org/abs/2503.20783",
+  "matters": "The division makes nearly solved and nearly hopeless questions count more; DeepSeek-V3.2 later dropped it.",
+  "at": "why-divide-by-the-standard-deviation",
+  "main": false,
+  "ok": true
+ }
+]

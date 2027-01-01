@@ -20,7 +20,7 @@ This page covers code and maths. The next two pages cover [proofs](deepseek-8-th
 > [!TIP] The whole idea in one minute
 > DeepSeek built a specialised model for each hard skill. **Coder** learned from whole repositories and learned to fill gaps in code. **DeepSeekMath** mined the web for maths and introduced **GRPO**, a cheaper reinforcement learning method. In its own test, this RL made the most common answer right more often. It did not raise the chance that at least one of many answers is right.
 >
-> **DeepSeekMath-V2** learned to grade its own proofs. The **Prover** models write proofs that a computer program, Lean 4, checks line by line. **VL2** and **Janus** look at images; Janus can also draw them. **DeepSeek-OCR** asks a strange question: can a picture of a page hold the same text in ten times fewer tokens? On clean test pages, at under ten times compression, about 97% of the text came back right on average.
+> **DeepSeekMath-V2** learned to grade its own proofs. The **Prover** models write proofs that a computer program, Lean 4, checks line by line. **VL2** and **Janus** look at images; Janus can also draw them. **DeepSeek-OCR** asks a strange question: can a picture of a page hold the same text in ten times fewer tokens? On clean test pages, at under ten times compression, the average precision of the text it read back was about 97%.
 
 {{SK:d8_tree|In short: each side model tested one idea, and the main line took the ideas that worked. The dashed arrow marks an idea that moved without its parts: V4.1 reads images with a new encoder.}}
 
@@ -48,7 +48,7 @@ The table below lists every family, on this page and the next two.
 | Janus, JanusFlow, Janus-Pro | Oct 2024 to Jan 2025 | 1B to 7B | Two image encoders: one to understand, one to draw | DeepSeek License (some tags say MIT) |
 | DeepSeek-OCR, OCR 2 | Oct 2025, Jan 2026 | about 3B, MoE decoder | Text stored as images: optical compression | MIT; OCR 2 Apache 2.0 |
 | ESFT | Jul 2024 | V2-Lite architecture | Fine-tune only the experts a task uses | DeepSeek License file in the code repository; no tag on Hugging Face |
-| GRM / SPCT | Apr 2025 | 27B (on Gemma-2) | A reward model that writes principles and critiques | Gemma license; hosted outside the DeepSeek org (see the page on proofs) |
+| GRM / SPCT | Apr 2025 | 27B (on Gemma-2), 16B (on V2-Lite) | A reward model that writes principles and critiques | Gemma license (27B), DeepSeek license (16B); hosted outside the DeepSeek org (see the page on proofs) |
 
 Dates come from the Hugging Face API and arXiv. We checked the list again on 1 January 2027. The deepseek-ai organisation has no new specialised model after DeepSeek-OCR 2. Its newest repository, DeepSeek-V4.1-Flash-1214, is a main-line model. Part 1 has the full catalogue ([Part 1](deepseek-1-every-model-and-what-is-open.md)).
 
@@ -78,7 +78,7 @@ It is not always possible. If A imports B and B imports A, one of them must come
 >
 > This is a topological sort, the same thing a build tool does when it decides what to compile first. The paper's algorithm has one twist: it picks the file with the fewest unmet dependencies, not only files with zero. A strict sort would stop at a cycle; this one goes on.
 
-The finished corpus had 87 programming languages and 798 GB of cleaned source code (paper Table 1, page 6). The training mix was 87% source code, 10% English text about code and 3% Chinese text. Every model saw 2 trillion tokens. Before training, any file that shared a 10-word string with HumanEval, MBPP, GSM8K or MATH was removed. This keeps the test questions out of the training data.
+The finished corpus had 87 programming languages and 798 GB of cleaned source code (paper Table 1, page 6). The training mix was 87% source code, 10% English text about code and 3% Chinese text. Every model saw 2 trillion tokens. Before training, any file that shared a 10-word string with HumanEval, MBPP, GSM8K or MATH was removed. This keeps exact copies of the test questions out of the training data. A reworded question can still pass.
 
 ### Fill-in-the-middle
 
@@ -100,7 +100,7 @@ There is a cost: a sample in FIM order does not teach plain left-to-right writin
 >
 > The page before this one shows the trade-off. With FIM on 100% of samples, the model is best at filling gaps and worst at plain completion. With 0%, the reverse. Half and half keeps most of both skills.
 >
-> The template at the bottom is what an editor plugin sends at run time. The code above the cursor is the prefix; the code below is the suffix. What the model writes after the end marker is the grey suggestion.
+> The template at the bottom shows the order that an editor plugin sends at run time. The names are schematic; the released model has its own special tokens, such as `<｜fim▁begin｜>`. The code above the cursor is the prefix; the code below is the suffix. What the model writes after the end marker is the grey suggestion.
 
 The models came in 1.3B, 6.7B and 33B sizes (plus a 5.7B variant), all dense, with a 16K context. On HumanEval, the 33B base model scored 56.1% and the 6.7B base scored 49.4%. The 6.7B base beat CodeLlama-Base 34B (48.2%), a model five times larger. After instruction tuning, the 33B scored 79.3%, against 76.2% for GPT-3.5-Turbo and 84.1% for GPT-4 (paper Table 3, greedy decoding).
 
@@ -176,7 +176,9 @@ The base model scored 64.2% on GSM8K and 36.2% on MATH. The pipeline later colle
 
 DeepSeekMath then trained the model with reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) builds GRPO in full; here is only the part that matters for this story.
 
-The standard method, PPO, needs a second network called a value model. Its job is to guess how good a partial answer will turn out. The training then knows whether an answer was better or worse than expected. The paper says the value model is "typically another model of comparable size", so it costs a lot of memory and compute (page 13).
+GRPO is short for Group Relative Policy Optimization. The *policy* is the model itself: the probabilities it gives to the next token.
+
+The standard method, PPO (Proximal Policy Optimization), uses a second network called a value model. Its job is to guess how good a partial answer will turn out. The training then knows whether an answer was better or worse than expected. The paper says the value model is "typically another model of comparable size", so it costs a lot of memory and compute (page 13).
 
 GRPO removes the value model. It does not remove the judge. DeepSeekMath still trained a separate **reward model**, starting from DeepSeekMath-Base 7B, to score the finished answers (page 15).
 
@@ -197,13 +199,17 @@ $$
 \hat{A}_i = \frac{r_i - \operatorname{mean}(r_1, \ldots, r_G)}{\operatorname{std}(r_1, \ldots, r_G) + \epsilon}
 $$
 
-Here $$\hat{A}_i$$ is the **advantage** of answer $$i$$: how much better it was than its group. The mean is the group's average reward, and std (the standard deviation) is the spread of the rewards. The $$\epsilon$$ is a tiny positive number that code adds, for example 0.0001 in the TRL library; the paper's formula leaves it out. Training pushes up the probability of answers with a positive advantage and pushes down the others.
+Here $$\hat{A}_i$$ is the **advantage** of answer $$i$$: how much better it was than its group. The mean is the group's average reward, and std (the standard deviation) is the spread of the rewards. The $$\epsilon$$ is a tiny positive number that code adds, for example 0.0001 in the TRL library. The paper's formula (DeepSeekMath, §4.1.2) leaves it out.
+
+Training pushes up the probability of answers with a positive advantage and pushes down those with a negative one. An advantage of 0 gives no push.
 
 A worked example: four answers to one question, scored 1 for right and 0 for wrong: $$r = (1, 0, 0, 1)$$. The mean is 0.5 and the standard deviation is 0.5. So, leaving out the tiny $$\epsilon$$, the two right answers get $$\hat{A} = (1 - 0.5)/0.5 = +1$$, and the two wrong ones get $$-1$$.
 
-Check the 0.5 by hand. Each reward is 0.5 away from the mean, so each squared distance is 0.25. The average of the four is 0.25, and its square root is 0.5.
+Check the 0.5 by hand. Each reward is 0.5 away from the mean, so each squared distance is 0.25. The average of the four is 0.25, and its square root is 0.5. TRL divides the sum by $$G - 1 = 3$$ instead of 4, so its spread is 0.577 and its advantages are ±0.866.
 
-Now take four wrong answers: $$r = (0, 0, 0, 0)$$. The mean is 0 and the spread is 0, so without $$\epsilon$$ the formula is 0/0. With it, every advantage is 0. A group whose answers all get the same reward teaches nothing, because there is nothing to compare. [The maths page](deepseek-10-the-maths-from-zero.md) builds the rest of GRPO from zero.
+Now take four wrong answers: $$r = (0, 0, 0, 0)$$. The mean is 0 and the spread is 0, so without $$\epsilon$$ the formula is 0/0. With it, every advantage is 0. A group whose answers all get the same reward gives no push from the reward, because there is nothing to compare. Only the KL term of GRPO, which [holds the model near a reference copy](deepseek-the-grpo-objective-r1-zero-and-r1.md#the-kl-leash), still acts.
+
+Why may we subtract the group's mean at all? [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md#where-the-rule-comes-from) derives that. [The maths page](deepseek-10-the-maths-from-zero.md) builds the rest of GRPO from zero.
 
 The RL data was about 144K questions in the style of GSM8K and MATH. With GRPO, DeepSeekMath-Instruct 7B went from 46.8% to 51.7% on MATH, and from 82.9% to 88.2% on GSM8K. With 64 samples and a majority vote, the RL model reached 60.9% on MATH. GRPO then trained V2-Chat, Coder-V2, R1 and V4.
 
@@ -214,13 +220,13 @@ The most quoted result of the paper is not a score. It is a question the authors
 > [!DEFINITION] Pass@K and Maj@K
 > Sample $$K$$ answers to one question. **Pass@K** counts the question as solved if at least one of the $$K$$ answers is right. **Maj@K** counts it as solved only if the most common answer is right. Pass@K measures what the model can find. Maj@K measures what the model says most often.
 
-Say a model gives the right answer to a question with probability $$p$$. The chance that at least one of $$K$$ independent samples is right is:
+The paper measures both numbers by counting and prints no formula. Two short formulas, which we derive here, show how they behave. Say a model gives the right answer to a question with probability $$p$$. The chance that at least one of $$K$$ independent samples is right is:
 
 $$
 \text{Pass@}K = 1 - (1 - p)^K
 $$
 
-Read it from the inside out. $$1 - p$$ is the chance that one sample is wrong. $$(1-p)^K$$ is the chance that all $$K$$ are wrong. One minus that is the chance that at least one is right. With $$p = 0.3$$ and $$K = 4$$: $$1 - 0.7^4 = 1 - 0.2401 = 0.76$$. A model that is right only 30% of the time still finds the answer in four tries 76% of the time.
+Read it from the inside out. $$1 - p$$ is the chance that one sample is wrong. The samples do not depend on each other, so their chances multiply: $$(1-p)^K$$ is the chance that all $$K$$ are wrong. One minus that is the chance that at least one is right. With $$p = 0.3$$ and $$K = 4$$: $$1 - 0.7^4 = 1 - 0.2401 = 0.76$$. A model that is right only 30% of the time still finds the answer in four tries 76% of the time.
 
 Majority voting asks a harder question: do the right answers win the vote? Take the smallest case, a question with only two possible answers, right and wrong. With an odd $$K$$ there are no ties. The vote is right when more than half of the samples are right:
 
@@ -228,13 +234,17 @@ $$
 \text{Maj@}K = \sum_{j > K/2} \binom{K}{j}\, p^{j} (1-p)^{K-j}
 $$
 
-Here $$j$$ is how many of the $$K$$ samples are right. The term $$p^{j}(1-p)^{K-j}$$ is the chance of one exact pattern with $$j$$ right answers. The term $$\binom{K}{j}$$ counts how many such patterns exist. The sum keeps only the cases where the right answers are the majority.
+Here $$j$$ is how many of the $$K$$ samples are right. The term $$p^{j}(1-p)^{K-j}$$ is the chance of one exact pattern with $$j$$ right answers. The term $$\binom{K}{j}$$ ("K choose j") counts how many such patterns exist. Two patterns cannot happen at once, so their chances add up.
+
+The sum keeps only the cases where the right answers are the majority.
 
 Work it by hand with $$p = 0.6$$ and $$K = 3$$. Three right answers can happen in 1 way: $$0.6^3 = 0.216$$. Two right answers can happen in 3 ways: $$3 \times 0.6^2 \times 0.4 = 0.432$$. The vote is right in these two cases, so Maj@3 is $$0.216 + 0.432 = 0.648$$. Pass@3 for the same model is $$1 - 0.4^3 = 0.936$$.
 
 {{SK:d8_votes|In short: with three samples and a 0.6 chance each, at least one sample is right 93.6% of the time, but the vote is right only 64.8% of the time.}}
 
 Now change one number. With $$p = 0.4$$, Maj@3 is $$0.4^3 + 3 \times 0.4^2 \times 0.6 = 0.064 + 0.288 = 0.352$$. That is lower than one sample alone. A vote makes the favourite answer stronger, right or wrong. With 33 samples, the vote is right 87.9% of the time at $$p = 0.6$$ and only 12.1% at $$p = 0.4$$. Pass@33 is above 99.9% in both cases (`code/deepseek/part8_vote_by_hand.py`, exact arithmetic).
+
+This effect of a vote is old. It is known as Condorcet's jury theorem, from 1785.
 
 The two-answer formula is a teaching case. Real maths questions have many possible wrong answers, so the paper and our toy below count real votes. The lesson is the same: Pass@K rewards a model that is sometimes right, and Maj@K rewards a model that is usually right.
 
@@ -262,7 +272,17 @@ The two-answer formula is a teaching case. Real maths questions have many possib
 >
 > They also name a possible reason: the RL questions came from instruction data the model had already seen. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) shows what changed with R1.
 
-We can see the mechanism in a toy. Give each of 2,000 made-up questions a probability over five answers, one of them right. That is the "instruct" model. Then sharpen every distribution: square each probability and renormalise. That is the "RL" model. Sharpening moves probability toward whatever answer was already the favourite.
+We can see the mechanism in a toy. Give each of 2,000 made-up questions a probability over five answers, one of them right. That is the "instruct" model. Then sharpen every distribution: square each probability and divide by the sum of the squares. That is the "RL" model:
+
+$$
+p'_a = \frac{p_a^{\alpha}}{\sum_b p_b^{\alpha}}
+$$
+
+$$p_a$$ is the probability of answer $$a$$ before, and $$p'_a$$ the one after. The sum runs over all five answers $$b$$. $$\alpha$$ (alpha) sets the strength; we chose 2. This is our toy, not a formula of the paper. In this toy, where a whole answer is one draw, it is the same as sampling at temperature $$1/\alpha$$, here 0.5. A real model applies the temperature at every token, and that can give other numbers.
+
+By hand, for the probabilities 0.5, 0.2, 0.15, 0.1 and 0.05. The squares are 0.25, 0.04, 0.0225, 0.01 and 0.0025, and they add up to 0.325. So the first answer goes from 0.5 to $$0.25 / 0.325 = 0.77$$.
+
+The quotient of two answers shows why the favourite wins. Before, it is $$0.5 / 0.2 = 2.5$$. After, the sum cancels and it is $$2.5^2 = 6.25$$. Every lead grows, and the order of the answers never changes.
 
 {{FIG:sharpen|Sharpening on two questions. When the right answer is already the favourite (A), squaring and renormalising lifts it from 0.50 to 0.77. When the right answer is second (B), the same operation lowers it from 0.25 to 0.21.}}
 
@@ -301,7 +321,9 @@ The split at the bottom is the whole story. On questions where the model already
 
 Maj@K needs more care. With very many samples, the vote picks the most likely answer, and sharpening never changes which answer that is. So both Maj@K curves head for the same limit: the share of questions in the first group, $$1{,}093 / 2{,}000 = 54.65\%$$. At 64 samples they are close to it but not there yet (53.8% and 54.4%).
 
-With few samples, the vote can still pick another answer. Take Question B from the figure, where the right answer has probability 0.25 and is only second. With three samples and random tie-breaks, the right answer still wins the vote 23.75% of the time. After sharpening, it wins only 14.6% of the time (`part8_vote_by_hand.py`). Sharpening makes a small vote behave more like a large one. In this toy, that is why Maj@K rises.
+With few samples, the vote can still pick another answer. Take Question B from the figure, where the right answer has probability 0.25 and is only second. With three samples and random tie-breaks, the right answer still wins the vote 23.75% of the time. (At least two of three votes: 15.6%. A three-way tie won by luck adds the rest.)
+
+After sharpening, it wins only 14.6% of the time (`part8_vote_by_hand.py`). Sharpening makes a small vote behave more like a large one. In this toy, that is why Maj@K rises.
 
 > [!WARNING] What the toy does and does not show
 > The toy is pure sharpening, so the most likely answer never changes, and Maj@K before and after has the same limit. In the paper, the RL model's Maj@K stays ahead even at K = 64. Its Pass@K at large K roughly matches the instruct model instead of dropping. Real RL is not only sharpening. The toy shows the direction of the effect, not its size.
@@ -312,7 +334,7 @@ That is the main idea of this page, complete. Code has tests and maths has answe
 > - DeepSeek-Coder trained on whole repositories sorted by their imports, with fill-in-the-middle on half of the samples.
 > - Coder-V2 continued a V2 checkpoint with 6T more tokens, reached 338 languages and 128K context, and merged into V2.5.
 > - DeepSeekMath mined 120B maths tokens from Common Crawl with a four-round fastText loop, and introduced GRPO. GRPO drops the value model, not the reward model.
-> - Its RL "enhances Maj@K but not Pass@K". The authors read this as more consistent answers, not new abilities. Our sharpening toy also lifts Maj@K, but it lowers Pass@K.
+> - Its RL "enhances Maj@K but not Pass@K". The authors read this as more consistent answers, not new abilities. Our sharpening toy also lifts Maj@K, but it lowers Pass@K from 4 samples up to the 64 we tested.
 > - A vote makes the favourite answer stronger: at a 0.6 chance, Maj@3 is 0.648; at 0.4 it is 0.352.
 > - GRPO later trained V2-Chat, Coder-V2, R1 and V4, and Coder-V2 was merged into V2.5.
 
@@ -345,7 +367,7 @@ description: "How DeepSeek trains models to write proofs: Lean 4 as the judge, P
 
 One number first. DeepSeek-Prover-V2 proves 88.9% of the problems in a standard competition benchmark, with up to 8,192 tries at each one. A program checks every line.
 
-A maths answer is one number, and one comparison checks it. A proof is a chain of steps, and every step must be right. DeepSeek tried three judges. The Prover line uses a program, Lean 4. DeepSeekMath-V2 uses a trained model for proofs in words. GRM is a trained judge for tasks with no fixed answer at all.
+A final answer in maths is short, and a program can compare it with the right one. A proof is a chain of steps, and every step must be right. DeepSeek tried three judges. The Prover line uses a program, Lean 4. DeepSeekMath-V2 uses a trained model for proofs in words. GRM is a trained judge for tasks with no fixed answer at all.
 
 ### What a formal proof is
 
@@ -383,7 +405,7 @@ A tactic is only a helper that builds the proof. What Lean trusts is a small cor
 
 But "Lean gave no error" does not yet mean "proved". Behind `sorry` is an axiom called `sorryAx`, a statement that Lean takes as true without proof, and it can prove anything. So the program around Lean must make a second check: no `sorry` anywhere, and no axiom that nobody agreed to.
 
-The released Prover-V1.5 code keeps two separate flags for this. `pass` means Lean reported no error. `complete` means `pass`, and also no `sorry` left. Only a complete proof counts.
+The released Prover-V1.5 code keeps two separate flags for this. `pass` means Lean reported no error. `complete` means `pass`, and also no `sorry` left. Only a complete proof counts. The code looks for `sorry` in Lean's messages. It does not list the axioms, so a stricter check would also run Lean's `#print axioms`.
 
 With that second check, the reward is hard to argue with: the proof is complete, or it is not. To see this in miniature, our script plays Lean's role for one inequality, $$(a+b)^2 \ge 4ab$$. A proof is a list of steps. Each step names a rule, and SymPy does the algebra (`code/deepseek/part8_proof_checker.py`).
 
@@ -446,7 +468,7 @@ By 2025, general models such as DeepSeek-V3 could reason about maths informally 
 
 {{FIG:prover_v2|The Prover-V2 cold-start pipeline. V3 turns a hard theorem into subgoals; the 7B prover proves each one; Lean checks the stitched proof; the result plus V3's reasoning becomes training data for the RL stage.}}
 
-After this cold start, the 671B model (built on DeepSeek-V3) was trained with RL, again with Lean as the judge. A 7B version was made from Prover-V1.5-Base with its context extended from 4K to 32K tokens. The headline: 88.9% on miniF2F-test with 8,192 samples per problem, and 37.1% on ProofNet-test with 1,024 samples.
+After this cold start, the 671B model (built on DeepSeek-V3) was trained with RL, again with Lean as the judge. Early in training there was one more reward: it punished a proof that left out the smaller steps (lemmas) of its own plan (page 5). A 7B version was made from Prover-V1.5-Base with its context extended from 4K to 32K tokens. The headline: 88.9% on miniF2F-test with 8,192 samples per problem, and 37.1% on ProofNet-test with 1,024 samples.
 
 ### When the proof is in words: a model as the judge
 
@@ -465,15 +487,15 @@ Answer-checking rewards have a blind spot. A model can reach the right number by
 DeepSeekMath-V2 (November 2025) attacks this directly. It is built on DeepSeek-V3.2-Exp-Base, so it is a 671B-class MoE model, and its weights are Apache 2.0. The plan has three roles, all played in the end by one model.
 
 > [!DEFINITION] Verifier
-> A model that reads a problem and a proposed proof, lists the issues it finds, and gives a score. In DeepSeekMath-V2 the score is 0 (wrong), 0.5 (has gaps) or 1 (complete and rigorous).
+> A model that reads a problem and a proposed proof, lists the issues it finds, and gives a score. In DeepSeekMath-V2 the score is 0 (wrong), 0.5 (sound, with minor errors or missing details) or 1 (complete and rigorous).
 
-The verifier was trained with RL on 17,503 contest proof problems, with proofs scored by experts. The first part of its reward pays it for matching their score:
+The verifier was trained with RL on proofs for 17,503 contest problems. Experts scored a sample of those proofs. The first part of its reward pays it for matching their score (the paper's equation 1):
 
 $$
 R_{\text{score}}(s', s) = 1 - |s' - s|
 $$
 
-Here $$s$$ is the expert's score and $$s'$$ is the verifier's score. If the expert says 0.5 and the verifier says 1, the reward is $$1 - 0.5 = 0.5$$. If they agree, the reward is 1. A format check multiplies this, so the verifier must also write its findings in a fixed shape.
+Here $$s$$ is the expert's score and $$s'$$ is the verifier's score. If the expert says 0.5 and the verifier says 1, the reward is $$1 - 0.5 = 0.5$$. If they agree, the reward is 1. The bars mean "distance without a sign". This shape is a choice. A plain "same or not" would pay 0 for both misses, but here a near miss (0.5 for a 1) earns more than a full miss (0 for a 1). A format check multiplies this, so the verifier must also write its findings in a fixed shape.
 
 {{SK:d8_dial|In short: the verifier's score sits on a dial with three stops. The expert said 0.5, the verifier said 1, so the score reward is 0.5.}}
 
@@ -488,13 +510,13 @@ Here $$s$$ is the expert's score and $$s'$$ is the verifier's score. If the expe
 >
 > Meta-verification reads the verifier's report and asks: do these issues exist, and do they justify this score? This matters because the verifier becomes the reward for the proof writer.
 
-The meta-verifier gives the report its own score, 0, 0.5 or 1. The improved verifier is then paid the product of three numbers:
+The meta-verifier gives the report its own score, 0, 0.5 or 1. The improved verifier is then paid the product of three numbers (equation 3):
 
 $$
 R_V = R_{\text{format}} \times R_{\text{score}} \times R_{\text{meta}}
 $$
 
-Here $$R_{\text{format}}$$ is 1 if the report has the fixed shape and 0 if not. $$R_{\text{score}}$$ is the score match from above, and $$R_{\text{meta}}$$ is the score of the report. Because they multiply, one zero removes everything. The referee with the right card and an invented foul gets $$1 \times 1 \times 0 = 0$$. In the paper, the average quality of the reports rose from 0.85 to 0.96, with the same accuracy on the scores (page 4).
+Here $$R_{\text{format}}$$ is 1 if the report has the fixed shape and 0 if not. $$R_{\text{score}}$$ is the score match from above, and $$R_{\text{meta}}$$ is the score of the report. Because they multiply, one zero removes everything. The referee with the right card and an invented foul gets $$1 \times 1 \times 0 = 0$$. With a sum in place of the product, the same report would still earn two points of three. In the paper, the average quality of the reports rose from 0.85 to 0.96, with the same accuracy on the scores (page 4).
 
 {{FIG:mathv2|The DeepSeekMath-V2 loop. The generator writes a proof and its own critique; the verifier scores the proof; the meta-verifier checks the reasons. The generator's reward is a weighted sum: 0.76 for the proof and 0.24 for the self-check. Hard new proofs, labelled by many independent checks, retrain the verifier.}}
 
@@ -504,11 +526,11 @@ $$
 R = R_{\text{format}} \times \left(0.76\, s + 0.24\, (1 - |s' - s|)\, m\right)
 $$
 
-Here $$s$$ is the verifier's score for the proof, and $$s'$$ is the score the generator gave itself. The number $$m$$ is the meta-verification score of the self-analysis. $$R_{\text{format}}$$ is again 1 or 0. The weights 0.76 and 0.24 are the paper's, and they add up to 1 (equations 5 and 6, page 5).
+Here $$s$$ is the verifier's score for the proof, and $$s'$$ is the score the generator gave itself. The number $$m$$ is the meta-verification score of the self-analysis. $$R_{\text{format}}$$ is again 1 or 0. The weights 0.76 and 0.24 are the paper's, and they add up to 1. The formula joins its equations 5 and 6 (page 5); the paper writes $$ms$$ for our $$m$$, and gives no derivation of the weights.
 
-Take a proof with gaps, so $$s = 0.5$$, in the right format. An honest generator says $$s' = 0.5$$ and explains why, with $$m = 1$$. Its reward is $$0.76 \times 0.5 + 0.24 \times 1 \times 1 = 0.38 + 0.24 = 0.62$$.
+Take a sound proof with a few missing details, so $$s = 0.5$$, in the right format. An honest generator says $$s' = 0.5$$ and explains why, with $$m = 1$$. Its reward is $$0.76 \times 0.5 + 0.24 \times 1 \times 1 = 0.38 + 0.24 = 0.62$$.
 
-A generator that claims $$s' = 1$$ for the same proof gets at most $$0.38 + 0.24 \times 0.5 = 0.50$$. If the claim also earns $$m = 0$$, only 0.38 is left. A complete proof with an honest check gets the full $$0.76 + 0.24 = 1$$. So the best plan is to find and fix the mistakes before stopping.
+A generator that claims $$s' = 1$$ for the same proof gets at most $$0.38 + 0.24 \times 0.5 = 0.50$$. If the claim also earns $$m = 0$$, only 0.38 is left. A complete proof with an honest check gets the full $$0.76 + 0.24 = 1$$. For a wrong proof, $$s = 0$$, an honest "0" with good reasons still earns 0.24, and a false claim of 1 earns 0. So honesty pays when the judges are right, and a better proof pays more. The best plan is to find and fix the mistakes before stopping.
 
 The last part keeps the loop going. As the generator gets better, its proofs get harder to judge. So DeepSeek spends more compute on verification, with many independent checks of the same proof. These checks label hard new proofs, which retrain the verifier. The paper calls the difference the "generation-verification gap": checking is easier than writing, and they keep it that way.
 
@@ -519,7 +541,7 @@ The last part keeps the loop going. As the generator gets better, its proofs get
 >
 > **What it means:**
 >
-> These scores come from heavy search: 64 candidate proofs with 64 verifications each. Up to 16 rounds of refinement run until a proof passes all 64 checks. Human experts graded the final proofs.
+> These scores come from heavy search: 64 candidate proofs with 64 verifications each. A round of refinement takes the best 64 proofs, pairs each with 8 of its reviews, and writes 512 new proofs. Up to 16 rounds run until a proof passes all 64 checks: at most 64 + 16 × 512 = 8,256 proofs for one problem. Human experts graded the final proofs.
 >
 > The same search solved 5 of 6 problems on IMO 2025 (83.3% of points). The last highlighted sentence is the honest one: search can polish a proof, but it cannot always find the key idea.
 
@@ -554,6 +576,24 @@ Read the scores with their budgets. "Single-pass" means that each proof is writt
 | Tree search, two prompt styles mixed | 32 x 6,400 = 204,800 model generations | 63.5% |
 
 The numbers are from Table 1 of the paper (page 15). From 128 to 102,400 tries is 800 times more work, for 8.6 points more. On ProofNet, a set of undergraduate theorems, the model with tree search reached 25.3% on the test set, with 4 x 6,400 = 25,600 generations per problem (Table 2).
+
+### How the tree search picks its next step
+
+A search tree holds unfinished proofs. At each one, the search must choose: go on from a branch that paid before, or try one that it hardly knows. RMaxTS gives each branch a score and follows the highest (the paper's equation 7). To stop here and write a new continuation is one of the choices too, with a score of its own (equation 1).
+
+$$
+Q(s, a) = \frac{W_\gamma(s, a)}{N_\gamma(s, a)} + \sqrt{\frac{2 \ln \sum_{a'} N_\gamma(s, a')}{N_\gamma(s, a)}}
+$$
+
+$$s$$ is a proof state and $$a$$ a branch that leaves it. $$N_\gamma$$ counts the visits to the branch, and $$W_\gamma$$ adds up the rewards they brought. A visit brings 1 if it adds a new proof state to the tree, and 0 if not. The sum over $$a'$$ counts the visits to all branches of $$s$$.
+
+So the first term is the average reward so far. The second is a bonus for what is not known yet. With no visits, the formula would divide by 0, so the released code never lets the count below the root go under 0.01.
+
+Take $$\gamma = 1$$, where every visit counts fully. Branch A had 8 visits and 2 rewards, and branch B had 2 visits and 1 reward. The visits add up to 10, and $$\ln 10 = 2.303$$. A scores $$0.25 + \sqrt{4.605 / 8} = 1.01$$. B scores $$0.5 + \sqrt{4.605 / 2} = 2.02$$, so the search tries B.
+
+Where does the root come from? It is the UCB1 rule of Auer et al. (2002). Take $$n$$ independent rewards between 0 and 1. By Hoeffding's inequality, their average lies more than $$u$$ below the true one with a chance of at most $$e^{-2nu^2}$$. UCB1 wants this chance to shrink as $$t^{-4}$$, where $$t$$ is the number of all visits. Set $$e^{-2nu^2} = t^{-4}$$, take logarithms, and $$2nu^2 = 4 \ln t$$. So $$u = \sqrt{2 \ln t / n}$$, the second term. [Auer et al.](https://doi.org/10.1023/A:1013689704352) prove that the rule works well in the long run.
+
+DeepSeek adds the discount $$\gamma = 0.99$$. A visit with $$k$$ newer visits to the same branch counts only $$0.99^k$$: after 100 newer visits, 0.37. New proof states get rarer as the tree grows, so old rewards promise too much. In the paper's test, the search was only about as good as no search when either the discount or the reward for new states was removed (§4.3).
 
 ### Prover-V2 on PutnamBench: two corrections
 
@@ -597,19 +637,19 @@ For "write a polite reply" or "summarise this contract", no rule can check the a
 > [!DEFINITION] Generative reward model (GRM)
 > A reward model that writes text: first the principles it will judge by, then a critique of each answer, then a score. Because it writes, you can sample it several times and combine the verdicts.
 
-SPCT (Self-Principled Critique Tuning, April 2025) trains such a model in two phases. First, a cold start: fine-tune on judgements whose scores matched the known preference, and reject the rest. Then online RL with a simple rule-based reward: did the model's scores pick the better answer?
+SPCT (Self-Principled Critique Tuning, April 2025) trains such a model in two phases. First, a cold start: fine-tune on judgements whose scores matched the known preference, and reject the rest. Then online RL with GRPO and a simple rule-based reward: $$+1$$ if the model scores the best answer strictly above all others, and $$-1$$ if not (the paper's equation 11). With only one answer, its score must equal the known score.
 
-The twist is at inference. Sample the GRM many times and combine the judgements. The paper calls this voting, but for this model it is a sum of scores:
+The twist is at inference. Sample the GRM many times and combine the judgements. The paper calls this voting, but for this model it is a sum of scores (its equation 14):
 
 $$
 S_i = \sum_{j=1}^{K} s_{ij}
 $$
 
-Here $$s_{ij}$$ is the score that judgement $$j$$ gives to answer $$i$$, $$K$$ is the number of judgements, and $$S_i$$ is the total. The answer with the highest total wins.
+Here $$s_{ij}$$ is the score from 1 to 10 that judgement $$j$$ gives to answer $$i$$, $$K$$ is the number of judgements, and $$S_i$$ is the total. The answer with the highest total wins.
 
-A sum is not a count of wins. Say three judgements give answer A the scores 6, 6 and 1, and answer B the scores 5, 5 and 10. A wins two of the three judgements, but the totals are 13 for A and 20 for B, so B is chosen.
+A sum is not a count of wins. Say three judgements give answer A the scores 6, 6 and 1, and answer B the scores 5, 5 and 10. A wins two of the three judgements, but the totals are 13 for A and 20 for B, so B is chosen. That is the reason for a sum: a count of wins forgets by how much an answer won. The price is that one extreme judgement can decide.
 
-A second "meta" reward model can rate the judgements first. Then only the best half is added up: 16 of 32. On the paper's combined benchmark (RewardBench, PPE and RMB), DeepSeek-GRM-27B went from 69.9 (one sample) to 71.0 (32 samples) and 72.8 (32 samples, best 16 kept). GPT-4o scored 71.3 and Nemotron-4-340B-Reward 70.5 in the same table.
+A second "meta" reward model can rate the judgements first. Then only the best half is added up: 16 of 32. On the paper's combined benchmark (RewardBench, PPE and RMB), DeepSeek-GRM-27B went from 67.9 (one sample) to 71.0 (32 samples) and 72.8 (32 samples, best 16 kept). With greedy decoding, which always takes the likeliest token, one judgement scored 69.9. GPT-4o scored 71.3 and Nemotron-4-340B-Reward 70.5 in the same table.
 
 > [!WARNING] Where the GRM weights live
 > The GRM-27B is post-trained from Google's Gemma-2-27B, not from a DeepSeek model. The weights are not in the deepseek-ai organisation (checked 1 January 2027). The first page of the paper links to a collection under the Hugging Face user BBQGOD. So that collection is the authors' own release, only hosted outside the DeepSeek account. The 27B model there has a Gemma license.
@@ -620,17 +660,17 @@ DeepSeek-V4 uses a generative reward model for hard-to-check tasks, and the poli
 > - DeepSeekMath-V2 rewards a proof writer through a verifier that is itself checked; with heavy search it scored 118/120 on Putnam 2024.
 > - Prover-V2 lets V3 split a theorem into `sorry` subgoals for a 7B prover, and reaches 88.9% on miniF2F-test. On PutnamBench, cite 47 (paper), not 49 (README).
 > - A checker is a program, and RL finds its bugs: the 7B prover learned to use a Lean 4.9.0 interface bug.
-> - Lean 4 checks a formal proof, and a second check makes sure that no `sorry` is left. The reward is 1 or 0 with no partial credit.
-- Read a prover's score with its budget: Prover-V1.5 needed 102,400 tries per problem for 60.2%, and got 51.6% with 128.
+> - Lean 4 checks a formal proof, and a second check makes sure that no `sorry` is left. That reward is 1 or 0 with no partial credit.
+> - Read a prover's score with its budget: Prover-V1.5 needed 102,400 tries per problem for 60.2%, and got 51.6% with 128.
 > - DeepSeekMath-V2's verifier is paid for matching the expert's score, multiplied by a score for its reasons. The generator is paid 0.76 for the proof and 0.24 for an honest self-check.
-> - GRM writes principles and a critique before its score. Adding up 32 judgements lifts it from 69.9 to 71.0, and a meta filter to 72.8.
+> - GRM writes principles and a critique before its score. Adding up 32 judgements lifts it from 67.9 to 71.0, and a meta filter to 72.8.
 
 **Next:** [the page on the vision models](deepseek-8-the-specialised-models.md#vision-an-image-is-a-budget-of-tokens) cuts an image into tiles, and stores a page of text as a small picture.
 
 <details>
 <summary>Research notes: sources, versions and things we could not confirm</summary>
 
-- Paper versions used: Coder 2401.14196v2, Coder-V2 2406.11931v1, DeepSeekMath 2402.03300v3, DeepSeekMath-V2 2511.22570v1, Prover 2405.14333v1, Prover-V1.5 2408.08152v1, Prover-V2 2504.21801v2, VL 2403.05525v2, VL2 2412.10302v1, Janus 2410.13848v1, JanusFlow 2411.07975v2, Janus-Pro 2501.17811v1, OCR 2510.18234v1, OCR 2 2601.20552v1, ESFT 2407.01906v2, GRM 2504.02495v3, DSpark 2607.05147v1. Page numbers in the boxes are 1-based PDF pages of these versions.
+- Paper versions used: DeepSeekMath-V2 2511.22570v1, Prover 2405.14333v1, Prover-V1.5 2408.08152v1, Prover-V2 2504.21801v2, GRM 2504.02495v3. Page numbers in the boxes are 1-based PDF pages of these versions.
 - Prover-V2 licenses are mixed: the Hugging Face LICENSE file is MIT, but the card says the model is subject to the DeepSeek Model License. Janus repositories carry an MIT tag while their cards point to the DeepSeek Model License. We treat both as DeepSeek License.
 - The Lean snippets were not compiled here. `sq_nonneg` and `linarith` are standard Mathlib names, but the exact form may need small changes across Mathlib versions.
 
@@ -641,6 +681,7 @@ DeepSeek-V4 uses a generative reward model for hard-to-check tasks, and the poli
 - Xin et al., [DeepSeek-Prover](https://arxiv.org/abs/2405.14333) (2024); [DeepSeek-Prover-V1.5](https://arxiv.org/abs/2408.08152) (2024) and [code](https://github.com/deepseek-ai/DeepSeek-Prover-V1.5); Ren et al., [DeepSeek-Prover-V2](https://arxiv.org/abs/2504.21801) (2025) and [code](https://github.com/deepseek-ai/DeepSeek-Prover-V2).
 - Shao et al., [DeepSeekMath-V2](https://arxiv.org/abs/2511.22570) (2025) and [weights](https://huggingface.co/deepseek-ai/DeepSeek-Math-V2).
 - Liu et al., [Inference-Time Scaling for Generalist Reward Modeling](https://arxiv.org/abs/2504.02495) (2025) and the [collection of weights that the paper links](https://huggingface.co/collections/BBQGOD/deepseek-grm-68b4681169dbb97fd30614b5).
+- Auer, Cesa-Bianchi and Fischer, [Finite-time Analysis of the Multiarmed Bandit Problem](https://doi.org/10.1023/A:1013689704352) (2002). The UCB1 rule.
 - The [Lean reference on axioms](https://lean-lang.org/doc/reference/latest/Axioms/), and the [Prover-V1.5 verifier code](https://github.com/deepseek-ai/DeepSeek-Prover-V1.5/blob/main/prover/lean/verifier.py) with its `pass` and `complete` flags.
 
 <!--PAGE
@@ -666,7 +707,7 @@ To read an image, a vision encoder cuts it into small square patches and turns e
 > [!DEFINITION] Vision encoder, SigLIP and SAM
 > A **vision encoder** turns an image into a sequence of vectors. **SigLIP** (from Google) and **CLIP** (from OpenAI) are trained to match images with their captions, so their vectors carry meaning ("a dog on grass"). **SAM** (from Meta) is trained to outline objects, so its vectors carry fine detail and edges.
 
-DeepSeek-VL (March 2024) came in two sizes. The 1.3B model uses SigLIP alone, at 384 x 384 pixels. The 7B model uses both encoders: SigLIP at 384 x 384 for meaning, and SAM-B (the small SAM) at 1024 x 1024 for detail. The design goal of both was to keep the language model strong, so it mixed plain text data into training from the start.
+DeepSeek-VL (March 2024) came in two sizes. The 1.3B model uses SigLIP alone, at 384 x 384 pixels. The 7B model uses both encoders: SigLIP at 384 x 384 for meaning, and SAM-B (the small SAM) at 1024 x 1024 for detail. The design goal of both was to keep the language model strong, so plain text stayed in the training mix. First only the adaptor was trained, with both other parts frozen. Then the language model was trained too, on images and plain text together (§3.2).
 
 ### VL2: tiles of any shape
 
@@ -691,7 +732,7 @@ $$
 
 The $$+1$$ is the thumbnail. A grid of 4 columns and 2 rows gives $$4 \times 2 + 1 = 9$$ tiles. The code sends them through SigLIP together, as one batch. With more than two images in a prompt, the released code turns the tiling off: each image then gets one tile and the thumbnail.
 
-Then count the tokens. The total number of vision tokens for the same grid is:
+Then count the tokens. The total for the same grid is (page 5 of the paper, which writes $$m_i$$ for our $$r$$ and $$n_i$$ for our $$c$$):
 
 $$
 N = \underbrace{14 \times 15}_{\text{thumbnail}} + \underbrace{1}_{\text{separator}} + (r \times 14) \times (c \times 14 + 1)
@@ -701,7 +742,7 @@ Here 14 x 15 is the thumbnail's 14 rows of 14 tokens plus one new-line token eac
 
 For the 4 x 2 grid, the tile term is $$(2 \times 14) \times (4 \times 14 + 1) = 28 \times 57 = 1{,}596$$. The total is $$210 + 1 + 1{,}596 = 1{,}807$$ tokens.
 
-Which grid does a 1920 x 1080 screenshot get? The released code tries every grid. For each one, it scales the image to fit inside the grid and counts the pixels that are left.
+Which grid does a 1920 x 1080 screenshot get? The released code tries every grid. For each one, it scales the image to fit inside the grid and counts the pixels that are left. The count never goes above the pixels of the original. So enlarging gains nothing, and a small photo stays in one tile.
 
 Take the 4 x 2 grid, which is 1536 x 768 pixels. The scale is the smaller of $$1536 / 1920 = 0.8$$ and $$768 / 1080 = 0.711$$. So the image becomes 1365 x 768, which is 1,048,320 pixels. A 3 x 2 grid keeps only 1152 x 648 = 746,496 pixels, so 4 x 2 wins.
 
@@ -725,7 +766,7 @@ Grid choice for 1920 x 1080: scale = min(grid width / 1920, grid height / 1080);
 
 The panorama and the receipt both have 9 tiles, but 1,807 and 1,835 tokens. The receipt's grid is 4 tiles tall, so it has 56 rows of tokens; the panorama has 28. Every row ends in one new-line token, and that is the difference of 28.
 
-The panorama holds a second surprise. Its shape is 3:1, so a 3 x 1 grid would need no padding. The released code picks 4 x 2, because its rule is "keep the most detail first, then waste the least". The paper's sentence describes only the second half of that rule. For most images the two agree.
+The panorama holds a second surprise. Its shape is 3:1, so a 3 x 1 grid would need no padding. The released code picks 4 x 2, because its rule is "keep the most detail first, then waste the least". The paper's sentence describes only the second half of that rule. The two can differ: for the 1920 x 1080 screenshot, a 2 x 1 grid would waste less, but 4 x 2 keeps more detail.
 
 {{SCENE:ds_p8_tiles|DeepSeek-VL2 cuts an image into 384-pixel tiles and adds one thumbnail of the whole image. Each tile becomes 196 tokens, and every row of tokens ends in a new-line token. A small photo costs 421 tokens, a 1920 x 1080 screenshot 1,807, a tall receipt 1,835 and a phone photo 2,017.}}
 
@@ -764,7 +805,7 @@ The encoder must take a high-resolution page, keep memory low and output few tok
 >
 > The order is the idea. SAM sees the full page in thousands of patches, mostly through small windows of 14 x 14 patches. In the released code, 8 of its 12 blocks use windows. The other 4 look at all the patches at once, so this part is not free. It stays affordable because SAM is small (80M parameters).
 >
-> The convolution then squeezes 16 patches into one token. Only after that comes CLIP, the larger network (300M). All its attention is global, but on 16 times fewer tokens.
+> The convolution then leaves one token for every 16 patches. Only after that comes CLIP, the larger network (300M). All its attention is global, but on 16 times fewer tokens.
 >
 > It is skimming, then reading. The decoder on the right is a 3B MoE model with 570M parameters active per token.
 
@@ -776,7 +817,7 @@ $$
 
 Here side is the width of the square page image in pixels. The inner 16 is the patch size: each patch is 16 x 16 pixels. The outer 16 is the squeeze of the convolution layers.
 
-Check it by hand. A 1024-pixel side holds $$1024 / 16 = 64$$ patches, so the page holds 64 x 64 = 4,096 patches (paper page 5). The two convolution layers each halve the width and the height, so 4,096 becomes $$4{,}096 / 16 = 256$$ tokens. The paper calls this the Base mode. Its other modes are Tiny (a 512-pixel side, 64 tokens), Small (640, 100 tokens) and Large (1280, 400 tokens).
+Check it by hand. A 1024-pixel side holds $$1024 / 16 = 64$$ patches, so the page holds 64 x 64 = 4,096 patches (paper page 5). Two convolution layers each halve the width and the height. That leaves a quarter of the tokens twice, $$4 \times 4 = 16$$ times fewer, so 4,096 becomes $$4{,}096 / 16 = 256$$ tokens. The paper calls this the Base mode. Its other modes are Tiny (a 512-pixel side, 64 tokens), Small (640, 100 tokens) and Large (1280, 400 tokens).
 
 The decoder's input is a little longer than that. The released code adds one new-line token after each row of vision tokens, and one separator at the end. For a square of $$g$$ x $$g$$ vision tokens, the number of places in the decoder's input is:
 
@@ -792,7 +833,9 @@ So on our 995-token page, Small mode really saves $$995 / 111 = 8.96$$x of the c
 
 {{SCENE:ds_p8_ocr|One page, counted two ways. As text, page 10 of the DeepSeek-OCR paper is 995 tokens. As a picture, it is 64, 100, 256 or 400 vision tokens: 16 patches become one token. At 100 tokens the page is 9.95 times smaller by the paper's count, or 8.96 times with the new-line and separator tokens. The paper measured 96.8% average precision on 14 pages of that length.}}
 
-How much text comes back? The paper tested this on 100 English pages of 600 to 1,300 text tokens. It reports the average precision of each group of pages. That is not the chance that a page comes back with no mistake: at 97%, a page of 1,000 tokens can still hold many small errors.
+How much text comes back? The paper tested this on 100 English pages of 600 to 1,300 text tokens. It reports the average precision of each group of pages. Precision is the share of the words the model wrote that are right. So it does not count words that the model left out, and the paper does not say how it matched the words.
+
+It is also not the chance that a page comes back with no mistake: at 97%, a page of 1,000 tokens can still hold many small errors.
 
 > [!PAPER] Wei et al. (2025), DeepSeek-OCR · Table 2 · page 10
 > [![Table 2 of the DeepSeek-OCR paper: precision and compression with 64 and 100 vision tokens for Fox pages of 600 to 1300 text tokens, highlighting 96.5% at 10.5x and 59.1% at 19.7x](/img/deepseek/papers/p8-ocr-table2.png)](/img/deepseek/papers/p8-ocr-table2.png)
@@ -807,7 +850,7 @@ How much text comes back? The paper tested this on 100 English pages of 600 to 1
 
 {{FIG:ocr_curve|DeepSeek-OCR precision against compression, from Table 2 of the paper. Every point below 10x is at 96.8% or more. Past 15x, precision with 64 tokens falls quickly, to 59.1% at 19.7x.}}
 
-{{SK:d8_line|In short: with 64 vision tokens, pages at 10.5x compression come back 96.5% right on average, and pages at 19.7x only 59.1% right. Stay under about 10x.}}
+{{SK:d8_line|In short: with 64 vision tokens, pages at 10.5x compression come back with 96.5% precision on average, and pages at 19.7x with only 59.1%. Stay under about 10x.}}
 
 The paper ends with a bolder thought. At nearly 20x, the paper notes that "precision can still approach 60%" (page 12), and the authors connect that to forgetting. Recent context could stay as text and old context as ever smaller, blurrier images: exact when fresh, faded but cheap when old. This is a research idea, not a feature of any released chat model.
 
@@ -827,7 +870,7 @@ Understanding wants meaning: "two cats on a red sofa". Drawing wants exact layou
 > [!DEFINITION] VQ tokenizer
 > A "vector-quantised" image tokenizer. It cuts an image into patches and replaces each patch with the ID of the closest entry in a fixed codebook. An image becomes a short list of discrete codes, like words, that a language model can predict one at a time. A decoder turns codes back into pixels.
 
-{{FIG:janus|Janus routes images through two separate encoders: SigLIP when the task is to understand an image, and a VQ tokenizer when the task is to draw one. Both feed one transformer, which has a text head and an image head.}}
+{{FIG:janus|Janus routes images through two separate encoders: SigLIP when the task is to understand an image, and a VQ tokenizer that turns training images into codes when the task is to draw one. Both feed one transformer, which has a text head and an image head.}}
 
 > [!PAPER] Chen et al. (2025), Janus-Pro · Figure 3 · page 3
 > [![Figure 3 of the Janus-Pro paper: an understanding encoder and a generation encoder feeding one auto-regressive transformer, with a text de-tokenizer and an image decoder](/img/deepseek/papers/p8-januspro-arch.png)](/img/deepseek/papers/p8-januspro-arch.png)
@@ -838,7 +881,7 @@ Understanding wants meaning: "two cats on a red sofa". Drawing wants exact layou
 >
 > On the left, an image comes in through the understanding encoder and text comes out. On the right, text comes in and image codes come out. The transformer in the middle is shared: one set of weights learns both directions, and only the doors in and out are separate.
 
-So each encoder is chosen for what the transformer must do with it. SigLIP gives rich, continuous vectors, which are good for answering questions. The VQ tokenizer gives codes from a fixed list. They hold less nuance, but a language model can predict them exactly as it predicts words. Read with the first; write with the second.
+So each encoder is chosen for what the transformer must do with it. SigLIP gives rich, continuous vectors, which are good for answering questions. The VQ tokenizer gives codes from a fixed list. They hold less nuance, but a language model can predict them exactly as it predicts words. To draw, the model predicts 576 codes, one for each cell of a 24 x 24 grid, and a VQ decoder turns them into pixels. Read with the first; write with the second.
 
 Codes are a choice, not a law. A model can also predict continuous vectors one after another, if it gets a different output layer and a different loss. Li et al. (2024) did this with a small diffusion model as the loss. Janus chose codes because they fit the usual next-token training.
 
@@ -862,7 +905,7 @@ $$
 N_{\text{valid}} = \left\lceil N_{\text{actual}} \times \left(1 - \frac{\max(w, h) - \min(w, h)}{\max(w, h)}\right) \right\rceil
 $$
 
-Here $$N_{\text{actual}}$$ is the token count of the mode, and $$w$$ and $$h$$ are the width and the height of the page. The fraction is the share of the square that is padding. The outer brackets round up to a whole token.
+Here $$N_{\text{actual}}$$ is the token count of the mode, and $$w$$ and $$h$$ are the width and the height of the page. The fraction is the share of the square that is padding. The outer brackets round up to a whole token. The bracket in the middle is only the short side divided by the long side: $$1 - (\max - \min)/\max = \min/\max$$.
 
 Take an A4 page, 210 x 297 mm. The padding share is $$(297 - 210) / 297$$, about 0.293, so the share that covers the page is $$210 / 297$$, about 0.707. At Base mode that is $$256 \times 210 / 297 = 181.01$$, which rounds up to 182. Keep the fraction until the end: with the rounded 0.707, the product is 180.99, and the answer would be 181.
 
@@ -909,7 +952,7 @@ OCR paper, page 12 (text and Table 4): bucket 1000-1100 -> 79.3% with 64 tokens,
 == 6. A newspaper page: the paper says 4,000 to 5,000 text tokens (p12) ==
 4000 text tokens: Tiny 62.5x, Small 40.0x, Base 15.6x, Large 10.0x
 5000 text tokens: Tiny 78.1x, Small 50.0x, Base 19.5x, Large 12.5x
-Under 10x needs at least 400 to 500 vision tokens, which is why the paper uses Gundam modes for newspapers.
+Under 10x needs more than 400 to 500 vision tokens, which is why the paper uses Gundam modes for newspapers.
 
 == 7. Places in the decoder's input: g rows of g tokens and 1 new-line token, then 1 separator (released code) ==
 Tiny   g =  8:  64 vision tokens,  73 places, page 10 is 13.63x smaller
@@ -918,7 +961,7 @@ Base   g = 16: 256 vision tokens, 273 places, page 10 is 3.64x smaller
 Large  g = 20: 400 vision tokens, 421 places, page 10 is 2.36x smaller
 ```
 
-Read it top to bottom. Section 1: the simple rule reproduces all four native modes of the paper exactly. Section 2: a tall page padded into a square wastes about a third of its tokens. Our 182 valid tokens at Base match the paper's own "256(182)" in its Table 3.
+Read it top to bottom. Section 1: the simple rule reproduces all four native modes of the paper exactly. Section 2: a tall page padded into a square wastes about 29% of its tokens. Our 182 valid tokens at Base match the paper's own "256(182)" in its Table 3.
 
 Sections 3 to 5: a page of a research paper holds 761 to 1,061 text tokens. At Small mode (100 vision tokens), that is 7.6x to 10.6x. The paper measured 91.5% to 97.3% precision in those ranges.
 
@@ -965,7 +1008,7 @@ $$
 r_i = \frac{n_i}{T \times K}
 $$
 
-Here $$n_i$$ is how many tokens were sent to expert $$i$$, $$T$$ is the number of tokens, and $$K$$ is how many experts each token uses. If 30 of 100 tokens go to an expert and $$K = 6$$, its score is $$30 / (100 \times 6) = 0.05$$. The scores of all the experts in one layer add up to 1.
+Here $$n_i$$ is how many tokens were sent to expert $$i$$, $$T$$ is the number of tokens, and $$K$$ is how many experts each token uses. If 30 of 100 tokens go to an expert and $$K = 6$$, its score is $$30 / (100 \times 6) = 0.05$$. This is equation 7 of the paper, for samples of equal length. Each token picks $$K$$ experts, so all the $$n_i$$ of a layer add up to $$T \times K$$. That is why the scores add up to 1.
 
 Then, in each layer, sort the experts by score. Take them from the top until their scores add up to a threshold: 0.2 for ESFT-Token and 0.1 for ESFT-Gate in the paper. Fine-tune only these experts, and freeze everything else, including attention and the shared experts.
 
@@ -975,7 +1018,7 @@ The backbone had the DeepSeek-V2-Lite architecture. Results are the average over
 |---|---|---|
 | No fine-tuning | 33.6 | 62.4 |
 | Full fine-tuning | 51.0 | 58.8 |
-| LoRA | 44.9 | 59.1 |
+| LoRA (trains small added matrices only) | 44.9 | 59.1 |
 | ESFT-Token | 49.4 | 61.5 |
 | ESFT-Gate | 50.2 | 60.6 |
 
@@ -1019,7 +1062,7 @@ The flow also ran the other way: V3 is the base of Prover-V2-671B, and V3.2-Exp-
 | Janus family | yes | yes | no | described only |
 | DeepSeek-OCR, OCR 2 | yes (MIT; Apache 2.0) | yes, with vLLM | no | described only |
 | ESFT | 13 checkpoints | yes (MIT) | yes (MIT) | small task datasets |
-| GRM | yes, linked from the paper, outside the deepseek-ai organisation | no | no | no |
+| GRM | yes, linked from the paper, outside the deepseek-ai organisation | usage examples | no | no |
 
 The pattern from [Part 1](deepseek-1-every-model-and-what-is-open.md) holds. DeepSeek opens weights and inference code, but never pre-training code or data. Its released training code is narrow: the Coder fine-tuning script, ESFT and the DeepSpec drafters.
 
@@ -1037,12 +1080,12 @@ The pattern from [Part 1](deepseek-1-every-model-and-what-is-open.md) holds. Dee
 <details>
 <summary>Research notes: sources, versions and things we could not confirm</summary>
 
-- Paper versions used: Coder 2401.14196v2, Coder-V2 2406.11931v1, DeepSeekMath 2402.03300v3, DeepSeekMath-V2 2511.22570v1, Prover 2405.14333v1, Prover-V1.5 2408.08152v1, Prover-V2 2504.21801v2, VL 2403.05525v2, VL2 2412.10302v1, Janus 2410.13848v1, JanusFlow 2411.07975v2, Janus-Pro 2501.17811v1, OCR 2510.18234v1, OCR 2 2601.20552v1, ESFT 2407.01906v2, GRM 2504.02495v3, DSpark 2607.05147v1. Page numbers in the boxes are 1-based PDF pages of these versions.
+- Paper versions used: VL 2403.05525v2, VL2 2412.10302v1, Janus 2410.13848v1, JanusFlow 2411.07975v2, Janus-Pro 2501.17811v1, OCR 2510.18234v1, OCR 2 2601.20552v1, ESFT 2407.01906v2, DSpark 2607.05147v1. Page numbers in the boxes are 1-based PDF pages of these versions.
 - Release dates are Hugging Face repository creation dates, which are not always announcement dates. The DeepSeek news page dates V4-Flash-Vision-Exp to 21 August 2026; its repository creation date is 31 August 2026.
 - Licenses checked through the GitHub API on 1 January 2027. The DeepSeek-OCR-2 repository has an Apache-2.0 `LICENSE.txt` (added 27 January 2026). The ESFT repository has `LICENSE-CODE` (MIT) and `LICENSE-MODEL` (the DeepSeek License Agreement), both from its first commit. The first version of this page said these files could not be found. That was wrong.
 - Model list checked on 1 January 2027 against the Hugging Face API (107 repositories in deepseek-ai) and the GitHub organisation. There is no new specialised model after DeepSeek-OCR 2, and the arXiv versions listed above are still the latest.
 - The VL2 grid choice in our script follows the released code (`select_best_resolution` in `deepseek_vl2/models/processing_deepseek_vl_v2.py`), which keeps the most effective resolution first and the least waste second. The paper text describes least padding only. Every grid with at most 9 tiles is a candidate, as the paper states. The shipped `processor_config.json` of deepseek-ai/deepseek-vl2 lists the same 23 grids (read 1 January 2027).
-- The OCR calculator uses the DeepSeek-V2-Lite tokenizer as a stand-in. DeepSeek-OCR's tokenizer has about 129K entries, so real text-token counts differ by a few percent.
+- The OCR calculator uses the DeepSeek-V2-Lite tokenizer as a stand-in. DeepSeek-OCR's tokenizer has about 129K entries, so real text-token counts differ. We did not measure by how much.
 - DeepSeek-V4.1-Flash and vision: the model card of deepseek-ai/DeepSeek-V4.1-Flash (read 1 January 2027) has the pipeline tag image-text-to-text and a paragraph "Multimodal architecture". The cards of the 1017 and 1214 updates carry the same tag. The card of V4-Flash-Vision-Exp does not name its encoder, so a link between that model and the older vision models is still not confirmed.
 
 </details>

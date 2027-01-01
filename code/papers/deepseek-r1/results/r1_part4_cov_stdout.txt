@@ -1,0 +1,28 @@
+Qwen2.5-Math-1.5B: 12 problems with mixed results; right answers are longer in 10, shorter in 2; mean covariance +56.8 tokens, median +73.0
+  problem 132: 6 of 8 right, mean length right 336, wrong 71, covariance +114.6
+  problem 183: 6 of 8 right, mean length right 744, wrong 817, covariance -31.8
+  problem 197: 6 of 8 right, mean length right 998, wrong 494, covariance +218.2
+  problem 207: 7 of 8 right, mean length right 361, wrong 117, covariance +80.8
+  problem 215: 6 of 8 right, mean length right 436, wrong 309, covariance +55.0
+  problem 244: 7 of 8 right, mean length right 829, wrong 771, covariance +19.2
+  problem 248: 1 of 8 right, mean length right 1208, wrong 1848, covariance -211.5
+  problem 298: 6 of 8 right, mean length right 1041, wrong 776, covariance +114.7
+  problem 388: 6 of 8 right, mean length right 329, wrong 156, covariance +75.0
+  problem 424: 7 of 8 right, mean length right 420, wrong 219, covariance +66.5
+  problem 456: 5 of 8 right, mean length right 589, wrong 442, covariance +71.1
+  problem 495: 6 of 8 right, mean length right 547, wrong 292, covariance +110.3
+  problems where a right answer has no finished wrong answer against it: 8
+  only answers with a final answer: 8 mixed problems, right answers longer in 8
+DeepSeek-R1-Distill-Qwen-1.5B: 9 problems with mixed results; right answers are longer in 0, shorter in 9; mean covariance -178.1 tokens, median -198.8
+  problem  20: 5 of 8 right, mean length right 1603, wrong 2048, covariance -215.5
+  problem 132: 7 of 8 right, mean length right 1520, wrong 2048, covariance -174.7
+  problem 155: 3 of 8 right, mean length right 1459, wrong 2048, covariance -285.3
+  problem 215: 3 of 8 right, mean length right 1676, wrong 2048, covariance -180.1
+  problem 244: 2 of 8 right, mean length right 2000, wrong 2048, covariance -20.6
+  problem 298: 2 of 8 right, mean length right 1930, wrong 2048, covariance -51.3
+  problem 388: 6 of 8 right, mean length right 1552, wrong 2048, covariance -214.9
+  problem 455: 5 of 8 right, mean length right 1508, wrong 2048, covariance -261.4
+  problem 495: 4 of 8 right, mean length right 1650, wrong 2048, covariance -198.8
+  problems where a right answer has no finished wrong answer against it: 12
+  only answers with a final answer: 0 mixed problems, right answers longer in 0
+cons@16 curve: 18 of 43 points are not a whole number of 30 problems; largest distance from a step of 1/150: 0.033 points

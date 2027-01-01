@@ -4,7 +4,7 @@ description: "Why a 671B model can write faster than a 70B one, the speed ceilin
 date: 2026-11-10
 tags: [deepseek, inference, hardware, gpu, quantization, moe, serving]
 series: "DeepSeek, From the Ground Up"
-series_part: 20
+series_part: 24
 motif: grid
 accent: "#4fb3a9"
 ---
@@ -54,7 +54,7 @@ $$
 R_{\text{token}} = N_{\text{exp}} \times \frac{b_{\text{exp}}}{8} + N_{\text{rest}} \times \frac{b_{\text{rest}}}{8}
 $$
 
-$$R_{\text{token}}$$ is the bytes read to write one token. $$N_{\text{exp}}$$ is the expert weights that one token uses, and $$b_{\text{exp}}$$ is their average bits. $$N_{\text{rest}}$$ and $$b_{\text{rest}}$$ are the same two numbers for the weights that every token uses.
+$$R_{\text{token}}$$ is the bytes read to write one token. $$N_{\text{exp}}$$ is the expert weights that one token uses, and $$b_{\text{exp}}$$ is their average bits. $$N_{\text{rest}}$$ and $$b_{\text{rest}}$$ are the same two numbers for the weights that every token uses. This is the weight rule from the page before, used once for each group and only on the weights that are read.
 
 A tiny example: 1,000 expert weights at 4 bits and 500 other weights at 8 bits are $$500 + 500 = 1{,}000$$ bytes. For the real file we read the list of tensors inside R1-0528 Q4_K_M. Its experts average 4.82 bits and the rest averages 5.15 bits. So $$20.43 \times 4.82 / 8 + 16.19 \times 5.15 / 8 = 12.31 + 10.42$$, which is 22.7 GB for each token.
 
@@ -63,13 +63,15 @@ For the dense 70B distill at Q4_K_M, every weight is active. One token reads the
 > [!DEFINITION] Memory bandwidth
 > How many bytes per second the memory can deliver to the processor. Apple gives 819 GB/s for the M3 Ultra. One CPU socket with 8 channels of DDR5-4800 memory has about 8 x 38.4 = 307 GB/s.
 
-Divide the two and you get a ceiling for one user:
+Now ask how long one token takes. Moving $$R_{\text{token}}$$ bytes at $$W$$ bytes per second takes at least $$R_{\text{token}} / W$$ seconds. The tokens in one second are 1 divided by that time, which turns the fraction over. That is the ceiling for one user:
 
 $$
 \text{tokens per second} \le \frac{W}{R_{\text{token}}}
 $$
 
 $$W$$ is the memory bandwidth in bytes per second, and $$R_{\text{token}}$$ is the bytes read for one token. It is an ideal ceiling, not a forecast: real systems also read the KV cache, run attention, and never reach full bandwidth.
+
+The idea is older than language models. It is the memory side of the [roofline model](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.pdf) (Williams, Waterman and Patterson, 2008). There, speed is at most the smaller of two limits: the peak speed of the chip, and bandwidth times the work done for each byte. Here the work is counted in tokens, and one byte buys $$1 / R_{\text{token}}$$ of a token. Without this rule you might buy a faster chip and see no change, because the memory was the limit.
 
 Tiny example: memory that delivers 100 GB/s, and a model that reads 10 GB per token, can write at most 10 tokens per second. Now the real numbers from `part7_serving.py`:
 
@@ -150,15 +152,15 @@ Its tutorial for V3 and R1 at Q4_K_M uses two Intel Xeon Gold 6454S CPUs with 32
 |---|---|---|---|
 | llama.cpp, same CPUs, 8 experts | 500 | 10.31 | 4.51 |
 | KTransformers V0.2, 8 experts | 500 | 82.94 | 12.21 |
-| KTransformers V0.2, 6 experts | 500 | 97.32 | 13.69 |
+| KTransformers V0.3 preview, 6 experts | 500 | 97.32 | 13.69 |
 | KTransformers V0.2.1, RTX 4090, 8 experts | 7,678 | 80 | 12.4 |
-| KTransformers V0.2.1, RTX 4090, 6 experts | 7,678 | 101 | 13.9 |
+| KTransformers V0.3 preview, RTX 4090, 6 experts | 7,678 | 101 | 13.9 |
 | V0.3 preview (AMX), 8 experts | 2K | 255.26 | not given |
 
 The last row is a different test. It converts the BF16 weights to INT8 for the CPU and INT4 for the GPU, needs 644 GB of RAM, and uses one to four GPUs.
 
 > [!WARNING]
-> "6 experts" means the engine uses 6 experts per token instead of the 8 the model was trained with. That is a change to the model's computation, a trade of some quality for speed. Compare 8-expert numbers with 8-expert numbers.
+> "6 experts" means the engine uses 6 experts per token instead of the 8 the model was trained with. That is a change to the model's computation, and it can cost quality. Its makers report no change in their own tests. Compare 8-expert numbers with 8-expert numbers.
 
 KTransformers also runs V4-Flash-0731 on one RTX 5090 (32 GB) with an x86 CPU and at least 200 GB of RAM, and reports "20+ tok/s" decode. On a single Huawei Ascend die (61.3 GB) with 229 GB of host RAM, it reports 18.32 to 20.48 tokens per second. It notes that "Decode is host-memory-bandwidth bound". As of 1 January 2027, its README lists no support for V4.1-Flash.
 
@@ -176,6 +178,8 @@ The reported speeds are good for short prompts and much worse for long ones. A r
 | 12,384 tokens | 58.82 tok/s, 211 s | 6.67 tok/s |
 
 The test log gives the times: 65.46 and 210.53 seconds. They show the weak spot. A Mac has the bandwidth for decode but much less raw compute than a data-centre GPU. So a long document takes minutes before the first word appears. Short demos hide this.
+
+The slower writing has a second cause. This tester's file kept the old, big cache, and every new token reads that cache too. At 12,384 tokens it is $$4{,}997{,}120 \times 12{,}384 = 61.9$$ GB. With the 22.7 GB of weights, a token reads 84.6 GB, and the ceiling falls from 36.0 to $$819 / 84.6 = 9.7$$ tokens per second. A file with MLA data would add only 0.87 GB.
 
 For V4-Flash, the project DwarfStar (`ds4`, by antirez) publishes its own Metal and CUDA measurements of a 2-bit file:
 
@@ -222,7 +226,7 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 | V4.1-Flash at home | ds4 with SSD streaming on a 128 GB machine, or the Unsloth GGUF | 341 GiB of disk for ds4; 233.0 GB for UD-IQ1_S | about 9.3 tok/s on one DGX Spark (ds4 project); none from Unsloth |
 
 > [!TIP] In production
-> Pick by the job, not by the model's fame. For a product, the API is cheaper than any hardware you can buy for most volumes. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
+> Pick by the job, not by the model's fame. For a product, start with the API and compare its bill with the cost of hardware at your own volume. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
 
 <details><summary>Research notes: what we could not verify on this page</summary>
 

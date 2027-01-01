@@ -4,7 +4,7 @@ description: "How 2,048 H800 GPUs shared one model: pipeline and expert parallel
 date: 2026-11-10
 tags: [deepseek, training, fp8, parallelism, llm]
 series: "DeepSeek, From the Ground Up"
-series_part: 8
+series_part: 9
 motif: grid
 accent: "#5b9cf5"
 ---
@@ -110,7 +110,15 @@ $$
 
 $$PP$$ is the number of pipeline stages. $$F$$ is the time of one forward chunk, and $$B$$ is the time of one backward chunk. A chunk is the work of one stage on one micro-batch.
 
-Check it by hand with the toy: 4 stages, $$F = 1$$ and $$B = 2$$ give $$(4 - 1) \times (1 + 2) = 9$$ units. The last GPU waits 3 units at the start and 6 at the end, and the simulator also measured 9. For V3's 16 stages with the same toy times, the rule gives $$15 \times 3 = 45$$ units. More micro-batches make the useful work longer, so the bubble becomes a smaller share. It never goes away.
+Check it by hand with the toy: 4 stages, $$F = 1$$ and $$B = 2$$ give $$(4 - 1) \times (1 + 2) = 9$$ units. The last GPU waits 3 units at the start and 6 at the end, and the simulator also measured 9. For V3's 16 stages with the same toy times, the rule gives $$15 \times 3 = 45$$ units. The rule is the first row of Table 2 in the V3 report, shown below, and it goes back to the pipeline papers before it.
+
+More micro-batches make the useful work longer, so the bubble becomes a smaller share. With $$m$$ micro-batches, a GPU works for $$m(F + B)$$ units, so the idle share is
+
+$$
+\text{idle share} = \frac{\text{bubble}}{m(F + B) + \text{bubble}} = \frac{PP - 1}{m + PP - 1}
+$$
+
+The toy has $$m = 8$$ and gives $$3 / 11 = 27\%$$, as the simulator printed. With 80 micro-batches it is $$3 / 83 = 3.6\%$$. But 16 stages with 8 micro-batches waste $$15 / 23 = 65\%$$. So a long pipeline needs many micro-batches or a better schedule. The share never reaches zero.
 
 ### The network problem
 
@@ -126,6 +134,14 @@ V3 has a second, bigger problem. Each mixture-of-experts layer sends every token
 > A 1:1 ratio means the GPU spends as long waiting for the network as it spends computing. Run naively, half the cluster's time is waiting. That is far worse than the bubble.
 >
 > The way out is an old one: do two things at once. A GPU can compute on some of its cores while other cores drive the network. The trick is to always have something to compute while the network is busy. A forward chunk of one micro-batch and a backward chunk of another are independent, so one can send while the other computes.
+
+How much can that save? Take one pair, a forward and a backward chunk. Say the pair computes for $$C$$ units and sends for $$N$$ units. In turn, the two times add. At the same time, only the longer one counts:
+
+$$
+T_{\text{in turn}} = C + N, \qquad T_{\text{overlapped}} = \max(C, N)
+$$
+
+With $$C = N = 3$$, a pair takes 6 units in turn. In a long overlapped run, each pair adds 3. At DeepSeek's ratio of 1:1, a perfect overlap halves the time, and that is the best case. If sending took twice as long as computing, 3 against 6, the network would still set the pace: 9 units would only fall to 6. This is our own simple model of a long run. A short run also pays for its ends, where a chunk has no partner. So the two pairs in the figure below take 8 units, not 6.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 430" role="img" aria-label="A balance with two pans of equal weight: computing on one side, sending over the network on the other. The ratio is about 1 to 1. Below it: done in turn, half of the time is waiting; overlapped, the sending hides under the computing."><text class="sk-t sk-b" x="300" y="30" font-size="22" text-anchor="middle">one chunk of work on V3's cluster</text><path class="sk-l0 sk-thick" d="M88.8 111.3 C175 113.8, 258.1 113.7, 509.1 111.3 M89.7 111.9 C236.2 114.7, 383.9 114.7, 510 111.6"/><path class="sk-f0" d="M300 112L276 196L324 196Z"/><path class="sk-l0" d="M300.9 113.9 C295 128.2, 292.5 146, 275.6 197.3 M299.8 111 C290.8 142.8, 280.9 175.5, 276.4 194.9 M274.1 196 C291 195.3, 309 196.4, 325.2 194.9 M275.3 196.7 C293.7 196, 308.4 195, 324.3 195.8 M322.3 196.3 C315.3 169.5, 310 141.7, 300.8 110.6 M323.4 195.8 C320.3 177.6, 314.3 162.2, 300.6 111.3"/><path class="sk-l0" d="M129.7 112.7 C131.4 115.1, 129 122.1, 130.9 135.5 M130.2 112.4 C129.9 120.7, 130.8 131, 130.9 136.9"/><path class="sk-l0" d="M468.4 111.6 C468.9 118.6, 470.7 122.4, 467.9 138.1 M470.6 111.6 C469.6 116.2, 470.1 121.6, 469.1 136.6"/><path class="sk-f1" d="M52 136L208 136Q220 136 220 148L220 184Q220 196 208 196L52 196Q40 196 40 184L40 148Q40 136 52 136Z"/><path class="sk-l1" d="M53.6 134.5 C83.7 136.4, 116.4 136.6, 207.2 136.3 M53 137 C89.6 135.5, 126.3 135.2, 207.6 136.3 M208 136 C217.1 137, 220.8 140.1, 222 150 M209.7 135.7 C214 137.3, 218.6 138.7, 222.5 147.1 M221.2 147.8 C220.3 157.2, 219.3 166, 221.9 185.9 M221 148.8 C220.3 158.2, 220.2 168.5, 219.3 183.2 M220 184 C217.9 194, 217.7 195.8, 207.2 196.9 M220.7 185 C218.3 192.1, 217.1 198.4, 209.4 196 M206.4 194.6 C165.4 199.7, 128.4 198.9, 54.2 194.8 M208.9 197 C147.7 197.1, 89 196.2, 51.3 196.3 M52 196 C43.4 194.5, 41.9 193.7, 38 184.9 M53.7 194.6 C46.2 194.9, 37.7 192.3, 37.8 185.8 M39.9 186 C39 170.2, 39 157.2, 42 146.9 M40.2 183.2 C39.5 177.1, 39.6 168.7, 40.8 147.7 M40 148 C38 139.5, 44.2 137.2, 51.5 137.2 M38.1 146.8 C40.9 139.6, 43.1 137.3, 52.3 133.7 M52 136 C52 136, 52 136, 52 136 M52 136 C52 136, 52 136, 52 136"/><text class="sk-t sk-b" x="130" y="160" font-size="20" text-anchor="middle">compute</text><text class="sk-t sk-cq" x="130" y="185.6" font-size="19.5" text-anchor="middle">GPU arithmetic</text><path class="sk-f2" d="M392 136L548 136Q560 136 560 148L560 184Q560 196 548 196L392 196Q380 196 380 184L380 148Q380 136 392 136Z"/><path class="sk-l2" d="M392.3 137.7 C421.2 137.1, 453.6 138.5, 548.5 134.6 M391.1 136.2 C432.3 136.5, 472 135.5, 548 136 M548 136 C555.4 136.5, 561.1 139.1, 558 146.8 M548.8 135.4 C555.5 134, 562 139.8, 557.9 146.3 M561.5 148.4 C558.2 160.6, 558 175.7, 560.3 185.9 M559.8 149 C560.5 156.4, 560.5 164.8, 560.2 184.4 M560 184 C559.9 192.4, 557.2 198, 547.3 194.4 M560.6 182.9 C560.6 193.7, 554.3 197.4, 546.5 195.3 M549.2 195.5 C505.3 197, 461.8 195.3, 394.2 195.3 M548.3 196.9 C513.8 195.9, 480 196.3, 392.6 196.4 M392 196 C383.9 196.9, 381.9 192.1, 381.2 184.4 M390.5 194.6 C381.6 194.1, 378.6 192.1, 379.2 183.5 M378.9 182.8 C381.3 169.7, 378.1 157.4, 377.9 147.4 M380.9 183.9 C379.1 173.5, 380.3 160.6, 380.4 148.5 M380 148 C378.4 140.1, 385.3 137.9, 393.3 134.7 M378.6 146 C380.8 138.4, 386.5 134.9, 390.7 136.4 M392 136 C392 136, 392 136, 392 136 M392 136 C392 136, 392 136, 392 136"/><text class="sk-t sk-b" x="470" y="160" font-size="20" text-anchor="middle">send</text><text class="sk-t sk-cq" x="470" y="185.6" font-size="19.5" text-anchor="middle">over the network</text><text class="sk-t sk-cbad sk-b" x="300" y="92" font-size="22" text-anchor="middle">about 1 : 1</text><path class="sk-l0 sk-dash" d="M13.6 222.2 C128.4 219.7, 243.2 220.7, 586.7 222.5 M13.8 221.8 C172.6 223.4, 331.2 222.8, 586.2 221.9"/><text class="sk-t sk-cbad sk-b" x="14" y="256" font-size="21" text-anchor="start">in turn</text><path class="sk-f1" d="M156 236L246 236Q252 236 252 242L252 264Q252 270 246 270L156 270Q150 270 150 264L150 242Q150 236 156 236Z"/><path class="sk-l1" d="M153.8 235.4 C175.7 234.3, 190 238.1, 244.8 235.4 M155.9 236.8 C182 237.6, 210 237.6, 247 235.5 M246 236 C250.4 235.5, 253.7 239.5, 250.8 243.2 M245.1 235 C252.3 237.5, 250.5 239.8, 250.8 243.9 M254.1 243.6 C250.6 248.3, 251.8 249.8, 253.4 265.9 M251.6 241.1 C251.7 249.3, 252 256.4, 251.6 264.7 M252 264 C251.5 269.5, 250.3 272, 245.5 272.2 M252.3 263.1 C252.3 267.9, 247.5 269.6, 243.9 267.9 M244.1 271.2 C216.1 269.5, 185.7 270.4, 158.1 270.3 M245.1 270.9 C220.2 271.5, 195.1 270.1, 156.9 270.7 M156 270 C153 271.5, 151.8 269.2, 148.9 263.4 M156.8 268.8 C150.5 271.6, 150.5 267.7, 152.1 263.8 M151.3 265.2 C152.3 256.9, 151.5 254, 148.7 242.4 M150.1 262.9 C150.3 256.1, 149.1 248.5, 149.5 242.1 M150 242 C149.2 239.2, 150.9 235, 156.4 234.1 M149.4 243 C150.5 239.1, 151.1 235.2, 156.6 236.9 M156 236 C156 236, 156 236, 156 236 M156 236 C156 236, 156 236, 156 236"/><path class="sk-f2" d="M264 236L354 236Q360 236 360 242L360 264Q360 270 354 270L264 270Q258 270 258 264L258 242Q258 236 264 236Z"/><path class="sk-l2" d="M264.9 234.3 C281.1 238.7, 299.6 235, 354.1 238.1 M264.3 236 C293.5 235.7, 320.9 235.1, 353.2 235.2 M354 236 C356.7 235, 361.9 238.5, 359.2 240 M352.3 234.7 C356.7 234.1, 361.8 235.8, 359.2 243.1 M358 244.2 C360.9 249.9, 358.4 255.8, 359.8 265.8 M360.6 241.3 C360.6 248.1, 361.2 254.1, 360.5 263.7 M360 264 C361.5 267.9, 357.9 269.7, 353.7 269.7 M360.2 265.4 C357.6 269.5, 357.7 268.6, 354.1 272.2 M355 272.1 C321.2 267.5, 290.1 267.6, 266.1 270.8 M354.7 270.9 C325.3 270.2, 296.4 270.1, 263.9 270.8 M264 270 C261.5 269.5, 259.8 267.6, 260.1 262.9 M266 268.9 C258.9 270.8, 259.4 267.5, 256.4 266.5 M258.3 262 C258.3 260.4, 258.7 253.2, 257.1 242.9 M258.8 263.5 C258.9 258.4, 258.6 252.3, 257.1 242.9 M258 242 C257.6 239.7, 259.9 235.7, 266.1 236 M257.8 242.3 C258.4 238, 262.5 237.8, 263 234.7 M264 236 C264 236, 264 236, 264 236 M264 236 C264 236, 264 236, 264 236"/><path class="sk-f1" d="M372 236L462 236Q468 236 468 242L468 264Q468 270 462 270L372 270Q366 270 366 264L366 242Q366 236 372 236Z"/><path class="sk-l1" d="M371.7 237.6 C391 236.4, 409.2 233.9, 463.4 236.3 M372.7 235.2 C402.8 236.1, 433.9 237.1, 461.7 234.9 M462 236 C467.4 234.4, 465.8 237.5, 467.6 241.1 M463.9 234.5 C466.1 235.9, 468.1 236.9, 467.7 242.3 M466.3 240.3 C466.8 247, 469.5 253.1, 466.2 265.8 M467.4 241.5 C466.8 247, 467.5 251.7, 467.1 264.9 M468 264 C467.1 266.3, 465.4 271.9, 461.8 271.5 M468.1 263.3 C468 266.1, 467.9 267.7, 464.3 271.5 M461.4 268.6 C426.3 272.4, 394.6 271.6, 374.1 271.3 M462.1 270.9 C430.4 271.1, 397.6 270.1, 370.9 271 M372 270 C370.1 272, 367.8 265.9, 366.9 262.4 M370.7 268.9 C367.3 270.1, 368.3 267.3, 365.8 264.2 M365.3 263.2 C364.3 255, 365.8 247.9, 365.4 243.4 M365.3 264.2 C365.2 256.4, 366 247.4, 366.9 241.6 M366 242 C366 235.9, 368.9 236.4, 371.5 237.9 M366.3 241.6 C366.2 236.8, 368.8 235.4, 374.5 237.4 M372 236 C372 236, 372 236, 372 236 M372 236 C372 236, 372 236, 372 236"/><path class="sk-f2" d="M480 236L570 236Q576 236 576 242L576 264Q576 270 570 270L480 270Q474 270 474 264L474 242Q474 236 480 236Z"/><path class="sk-l2" d="M478.4 236.4 C496.4 236.4, 514.3 235.1, 568.4 234.5 M481.1 236.5 C512.1 236.6, 544.8 236.9, 570.1 236.9 M570 236 C573.7 233.9, 574.1 236.5, 575.9 242.3 M571 234.3 C575.5 237.6, 574.4 237.9, 576.1 241.5 M574.6 240.9 C577.1 248.6, 576.1 250.3, 577 265.8 M576.4 241.7 C575.8 250.3, 576.7 260.4, 576 263.9 M576 264 C577.1 269.1, 573 269.7, 569.9 269 M575.9 265.6 C578.4 267.7, 573 271.8, 569.4 270.9 M567.9 269.4 C553.8 270.5, 535.1 268.8, 482.1 271.8 M569.4 270.9 C535.5 269.8, 501.1 270.2, 480.2 271.1 M480 270 C474.2 270, 475.7 268.7, 473.7 261.9 M479.9 269 C475.7 269.3, 472.2 267.1, 475.2 261.8 M472.3 264.3 C474.6 258.4, 473 247, 473.8 243.9 M474 264.8 C473.7 258.7, 473.3 251.2, 474.4 242.5 M474 242 C474.5 236.5, 478 237.1, 481.3 235.4 M474.7 240.9 C474.1 235.6, 475.1 238, 480.9 235.2 M480 236 C480 236, 480 236, 480 236 M480 236 C480 236, 480 236, 480 236"/><text class="sk-t sk-c3 sk-b" x="14" y="330" font-size="21" text-anchor="start">overlapped</text><path class="sk-f1" d="M156 298L246 298Q252 298 252 304L252 326Q252 332 246 332L156 332Q150 332 150 326L150 304Q150 298 156 298Z"/><path class="sk-l1" d="M157.6 297.3 C174.3 296.1, 191.9 296, 245.7 299.2 M155.3 297.7 C191.6 296.7, 225.8 296.4, 246.6 298.6 M246 298 C248 299.8, 250.4 302, 252.3 305.5 M246.2 296.1 C247.9 296.3, 253.7 300.9, 252.6 302.8 M250.9 303.5 C251.1 312.1, 250.7 318.4, 251.3 327.8 M251.2 303.8 C252.1 311.1, 251 320, 252.8 325 M252 326 C250.7 329.4, 248.5 333.9, 246 332.9 M251.8 325.5 C251.7 331.3, 251.2 332.9, 247.6 332.2 M246.7 332.3 C226.9 332.9, 207.6 334.8, 158.1 329.9 M247 332.9 C226.6 332.7, 206.3 332.2, 155.2 331 M156 332 C150.7 330.1, 151.7 329, 148.5 327.7 M157 331.1 C152.2 330.5, 149.2 328.9, 147.6 326.5 M151.7 327.5 C148.6 319.4, 148.2 312.6, 150.2 302 M150.7 325.2 C149.6 318.7, 150.3 308.2, 150 303.1 M150 304 C150.9 299, 150.6 299.8, 154.6 299.4 M151.1 302.2 C149.9 301.5, 154.4 297.6, 155.3 299.9 M156 298 C156 298, 156 298, 156 298 M156 298 C156 298, 156 298, 156 298"/><path class="sk-f2" d="M156 338L246 338Q252 338 252 344L252 366Q252 372 246 372L156 372Q150 372 150 366L150 344Q150 338 156 338Z"/><path class="sk-l2" d="M156.3 336.1 C176.1 336.1, 193.5 337.2, 247 337.4 M155.6 336.9 C174.9 337.2, 192.6 338.5, 247.1 338.3 M246 338 C250.7 339.3, 250.6 341, 252.7 342.3 M245.3 335.8 C249.3 338, 252 342, 253 342 M251.2 344.1 C253.4 349.3, 253.8 355.6, 254.1 367.8 M252.2 344 C250.9 350, 252.2 357.7, 251.4 366.2 M252 366 C252.7 367.8, 248.1 371.7, 246.2 370.4 M251.6 367.7 C254.1 367.9, 248.3 371.9, 244.7 371.5 M245.2 373.2 C223.9 371, 199.6 372, 158.1 370.4 M246.4 372.8 C223.7 373.6, 199.6 372.2, 156.5 371.1 M156 372 C151.3 372.6, 151.7 371.8, 151.7 367.2 M158.2 371.1 C152.6 369.7, 150.1 368.7, 149 364.1 M150.7 364.3 C151.6 358.5, 152.3 356.1, 150.6 342.5 M149.3 365.9 C150.2 358.8, 149.6 354.3, 149.6 344 M150 344 C151.3 339.6, 151.6 336.1, 156.4 336.9 M151.6 345.9 C149.8 340.3, 152.7 340.3, 153.7 337.7 M156 338 C156 338, 156 338, 156 338 M156 338 C156 338, 156 338, 156 338"/><path class="sk-f1" d="M264 298L354 298Q360 298 360 304L360 326Q360 332 354 332L264 332Q258 332 258 326L258 304Q258 298 264 298Z"/><path class="sk-l1" d="M263.1 299.4 C281.6 300.5, 298.7 298.5, 351.9 300 M264 298.3 C284.2 297.6, 305.7 298.3, 353.3 298.1 M354 298 C357 298.8, 358.9 300, 361.1 303.5 M352.5 300 C358.8 299.7, 358.2 297.9, 361.5 306.3 M359.6 304.7 C358.7 310.8, 359.8 321.7, 360.5 327.7 M359 304.2 C359.8 308.9, 361.3 315.3, 360.3 325.2 M360 326 C358.3 330.6, 360 333.9, 354.3 332.3 M359.5 325.6 C359.4 329.5, 358.5 331, 354.9 330.8 M356 334.1 C329 331.4, 304.1 331.5, 266.1 330.9 M353.8 332.8 C328.8 332.3, 300.8 332.2, 263.5 331.3 M264 332 C259.8 330.6, 259.7 330.2, 258.6 326.7 M262.9 331.2 C261 334, 259 328.5, 258.4 326.8 M257.7 325.5 C257.5 321.9, 259.5 315.2, 259 303 M258 326.5 C258.7 316.8, 256.9 309.3, 257.1 304.9 M258 304 C259.7 300.1, 260.6 296.8, 266.1 298.8 M260 305.1 C257.7 299.1, 259.1 297.9, 265.2 300.4 M264 298 C264 298, 264 298, 264 298 M264 298 C264 298, 264 298, 264 298"/><path class="sk-f2" d="M264 338L354 338Q360 338 360 344L360 366Q360 372 354 372L264 372Q258 372 258 366L258 344Q258 338 264 338Z"/><path class="sk-l2" d="M261.8 338.3 C283.4 338.2, 300.3 337.3, 353.3 338.3 M264.4 337.5 C285.5 338.1, 308.5 338.1, 353.8 337.8 M354 338 C359.7 338.3, 359.2 339, 361.5 344.7 M356 339.8 C360.2 336.4, 361.5 339, 362 345.5 M359.9 345.3 C361 352.4, 358.4 358.9, 358.9 367.7 M360 344.4 C360.2 347.7, 359.7 353, 358.9 366.4 M360 366 C360.3 369, 359.6 371.6, 354.4 374.2 M359.4 367.9 C361.7 371.1, 355.6 370.1, 352.1 370.1 M354.5 370.5 C326.1 373.9, 300.6 373.1, 266.1 371.4 M353.2 372.8 C323.7 370.8, 296.3 369.8, 264.7 371.4 M264 372 C260.4 373.1, 259.6 368.5, 257.4 366.2 M264.1 371.3 C261.5 373.2, 260 368.3, 259.8 364.5 M256.7 366.7 C259.9 356.5, 258.7 350, 259.3 343.5 M258.7 364.9 C257 359.1, 258.5 353.2, 258.9 343.5 M258 344 C260.1 340.7, 261.6 337.5, 263.5 336.3 M256 344.4 C257.5 337.9, 262.4 335.5, 263.6 338.1 M264 338 C264 338, 264 338, 264 338 M264 338 C264 338, 264 338, 264 338"/><text class="sk-t sk-cq" x="390" y="322" font-size="19.5" text-anchor="start">compute</text><text class="sk-t sk-cq" x="366" y="362" font-size="19.5" text-anchor="start">send, at the same time</text><text class="sk-t sk-b" x="300" y="412" font-size="20" text-anchor="middle">The GPU never waits for the network.</text></svg><figcaption>In short: on V3's cluster, sending takes as long as computing. Done one after the other, half of the time is waiting. DualPipe puts the sending of one chunk under the computing of another.</figcaption></figure>
 
@@ -150,7 +166,15 @@ The name DualPipe comes from the full schedule. Micro-batches enter from both en
 
 Why does that help? In a one-way pipeline, the last GPU has nothing to do until the first micro-batch reaches it. With a second copy of the model that runs the other way, the last GPU holds stage 1 of that copy. It starts at time zero.
 
-We tested this on the same toy: 4 GPUs, 8 micro-batches, forward 1 unit, backward 2. Half of the micro-batches enter at the left and half at the right. The chunks are plain: no overlap with the network, and no other trick.
+The two copies read different micro-batches, so they get different gradients. Before the update, the matching stages add their gradients together, as [DeepSeek's example](https://github.com/deepseek-ai/DualPipe/blob/main/examples/example_dualpipe.py) does:
+
+$$
+g = g_{\rightarrow} + g_{\leftarrow}
+$$
+
+$$g_{\rightarrow}$$ is the gradient of a weight from the left-to-right copy, and $$g_{\leftarrow}$$ is the one from the right-to-left copy. If they are 2 and 6, both copies use 8, or 4 if the loss is an average over the two halves. Without this step, the copies would drift apart into two different models.
+
+We tested the two directions on the same toy: 4 GPUs, 8 micro-batches, forward 1 unit, backward 2. Half of the micro-batches enter at the left and half at the right. The chunks are plain: no overlap with the network, and no other trick.
 
 ```
 6c. Toy schedule fed from BOTH ends (plain chunks: no overlap, no split backward), F = 1, B = 2
@@ -174,7 +198,14 @@ $$
 \text{bubble}_{\text{two ends, plain}} = \left(\frac{PP}{2} - 1\right)(F + B)
 $$
 
-The reason is distance. A micro-batch that enters at one end meets the other stream in the middle. So no GPU is more than half a pipeline away from fresh work. By hand: $$(4/2 - 1) \times 3 = 3$$ for 4 stages and $$(16/2 - 1) \times 3 = 21$$ for 16, and the simulator agrees with both. This rule is our fit to our toy. The report prints a different, stronger formula, because the real DualPipe adds two more tricks.
+The reason is distance, and we can derive it. Take one of the two GPUs in the middle. The nearest end is $$PP/2 - 1$$ stages away.
+
+1. At the start, its first input must cross those stages, one forward each. It waits at least $$(PP/2 - 1) F$$.
+2. At the end, its last gradient must still cross the same number of stages on its way out, one backward each. So it stops at least $$(PP/2 - 1) B$$ before the step is over.
+3. Add the two waits, and you get the rule as the least possible idle time of this GPU.
+4. Every GPU has the same amount of work in the same total time. So every GPU has the same idle time.
+
+Our toy reaches this minimum. By hand: $$(4/2 - 1) \times 3 = 3$$ for 4 stages and $$(16/2 - 1) \times 3 = 21$$ for 16, and the simulator agrees with both. The rule is ours, for plain chunks. The report prints a smaller bubble, because the real DualPipe adds two more tricks.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · Figure 5 and Table 2 · page 13
 > [![Figure 5: the DualPipe schedule for 8 devices and 20 micro-batches, with forward cells in orange, backward in green and blue, and overlapped pairs outlined](/img/deepseek/papers/p3-fig5.png)](/img/deepseek/papers/p3-fig5.png)
@@ -184,7 +215,7 @@ The reason is distance. A micro-batch that enters at one end meets the other str
 >
 > **What it means:**
 >
-> In Figure 5, device 0 starts with micro-batches 0 to 6 of the forward direction, while device 7 starts the reverse direction. They meet in the middle, and from then on almost every cell is a double cell: a forward and a backward overlapped. The white gaps are the remaining bubbles, and there are few.
+> In Figure 5, device 0 starts with micro-batches 0 to 6 of the forward direction, while device 7 starts the reverse direction. The step has three phases. It fills up with plain forwards. In the middle, most cells are double: a forward and a backward overlapped. At the end it drains with plain backwards and leftover weight parts. The white gaps are the remaining bubbles, and there are few.
 >
 > The price is in the table: two copies of the parameters. The report says this "does not significantly increase the memory consumption since we use a large EP size". Our memory budget near the end of this page agrees: expert weights shrink 64 times, so a second stage on each GPU costs little.
 
@@ -194,9 +225,18 @@ $$
 \text{1F1B: } (PP-1)(F+B) \qquad \text{ZB1P: } (PP-1)(F+B-2W) \qquad \text{DualPipe: } \left(\frac{PP}{2}-1\right)(F\&B+B-3W)
 $$
 
-Two symbols are new. $$W$$ is the time of the "backward for weights" part of a backward chunk. It can be moved into a gap, so it is subtracted. $$F\&B$$ is the time of one forward chunk and one backward chunk that run overlapped on one GPU, as in Figure 4. ZB1P is the schedule of the ZeroBubble paper. The first bracket of the DualPipe formula is the "half the stages" factor that our toy measured.
+Two symbols are new. $$W$$ is the time of the "backward for weights" part of a backward chunk. $$F\&B$$ is the time of one forward chunk and one backward chunk that run overlapped on one GPU, as in Figure 4. ZB1P is the schedule that the [ZeroBubble paper](https://arxiv.org/abs/2401.10241) calls ZB-H1 (its Table 2). That paper writes $$T_B$$ for the input part alone, so its $$T_F + T_B - T_W$$ is the same number as $$F + B - 2W$$ here.
 
-The report does not print real values of $$F$$, $$B$$ and $$W$$, so we use toy times. Take $$F = 1$$, $$B = 2$$, of which $$W = 1$$ is the weight part. Assume no gain from overlapping compute, so $$F\&B = F + B = 3$$.
+Why is $$W$$ subtracted twice? Look again at the last GPU of a one-way pipeline.
+
+- **Once, because the gradient travels faster.** The stage before needs only the input part, which takes $$B - W$$. So the last gradient crosses the $$PP - 1$$ other stages in $$(PP - 1)(B - W)$$.
+- **Once more, because the weight parts fill the wait.** The last GPU keeps $$PP - 1$$ of its weight parts for the end. It does them while that gradient travels, so $$(PP - 1)W$$ of the wait becomes work.
+
+Together with the wait $$(PP - 1)F$$ at the start, that leaves $$(PP - 1)(F + B - 2W)$$.
+
+The report prints the DualPipe formula with no derivation. Its first bracket is the "half the stages" factor that we just derived. For the second bracket we have no short proof, so we tested it. We copied the list of steps from [DeepSeek's released code](https://github.com/deepseek-ai/DualPipe) and replayed it with toy times.
+
+The report does not print real values of $$F$$, $$B$$ and $$W$$. Take $$F = 1$$, $$B = 2$$, of which $$W = 1$$ is the weight part. Assume no gain from overlapping compute, so $$F\&B = F + B = 3$$.
 
 | Schedule | Formula with the toy times | 4 stages | 16 stages (V3) |
 |---|---|---|---|
@@ -205,7 +245,16 @@ The report does not print real values of $$F$$, $$B$$ and $$W$$, so we use toy t
 | Two ends, plain chunks (our toy) | $$(PP/2-1) \times 3$$ | 3 | 21 |
 | DualPipe | $$(PP/2-1) \times (3 + 2 - 3)$$ | 2 | 14 |
 
-Check one cell by hand: DualPipe at 16 stages is $$(16/2 - 1) \times (3 + 2 - 3) = 7 \times 2 = 14$$ units. Against ZB1P, the gain in the formula looks small: 14 against 15. The large gain is the network time that Figure 4 hides, and the bubble formulas do not show it.
+Check one cell by hand: DualPipe at 16 stages is $$(16/2 - 1) \times (3 + 2 - 3) = 7 \times 2 = 14$$ units. The replay gives the same numbers, for every GPU:
+
+```
+6d. The two split-backward schedules, replayed with F = 1, B = 2 (of which W = 1), F&B = 3
+    4 stages, 8 micro-batches: idle time per GPU  ZB1P 3 (formula 3)   DualPipe 2 (formula 2), activations held 5
+    8 stages, 16 micro-batches: idle time per GPU  ZB1P 7 (formula 7)   DualPipe 6 (formula 6), activations held 9
+   16 stages, 32 micro-batches: idle time per GPU  ZB1P 15 (formula 15)   DualPipe 14 (formula 14), activations held 17
+```
+
+The last column is the $$PP + 1$$ of Table 2, for 4, 8 and 16 stages. With uneven times, for example an input part longer than a forward, the chunks no longer line up. The replay can then differ from the formula. Against ZB1P, the gain in the formula looks small: 14 against 15. The large gain is the network time that Figure 4 hides, and the bubble formulas do not show it.
 
 DeepSeek open-sourced DualPipe in February 2025. The repository also has DualPipeV, a "cut-in-half" variant that the README credits to Sea AI Lab. Its table gives DualPipeV the same bubble formula on half the devices.
 
@@ -233,7 +282,7 @@ The custom kernels behind this became DeepEP, an open-source library for expert-
 
 Without tensor parallelism, each GPU must hold more of the model. Our script makes a rough budget. It assumes even stages, and two stages on each GPU because of DualPipe's two copies. It uses the formats the report states: BF16 weights, 32-bit gradients and master weights, BF16 AdamW moments.
 
-The budget counts the model state only, in bytes:
+The budget counts the model state only, in bytes. The formula is ours:
 
 $$
 \text{bytes on a GPU} = P \times (2 + 4) + \frac{P_{\text{shared}} \times 8}{128} + \frac{P_{\text{expert}} \times 8}{2}
@@ -241,7 +290,7 @@ $$
 
 $$P$$ is the number of parameters a GPU holds. Each one needs 2 bytes for its BF16 weight and 4 for its 32-bit gradient. The optimizer state needs 8 more bytes: 4 for the master weight and 2 for each of the two AdamW moments. ZeRO-1 divides that state by the number of copies. $$P_{\text{shared}}$$, the part outside the routed experts, has 128 copies in a stage. $$P_{\text{expert}}$$, the routed experts, has 2.
 
-A small example: 1B parameters with no sharing need $$10^9 \times (6 + 8) = 14$$ GB. For one V3 GPU, the counts come from two divisions. The shared part is $$17.45\text{B} \times 2/16 = 2.18\text{B}$$, for two stages of 16. The expert part is $$665.2\text{B} \times 2/(16 \times 64) = 1.30\text{B}$$, because experts are also split 64 ways. The script does the rest:
+A small example: 1B parameters with no sharing need $$10^9 \times (6 + 8) = 14$$ GB. For V3, count the routed experts first. There are 58 expert layers, and the multi-token prediction module adds one more. Each has 256 experts of three matrices: $$59 \times 256 \times 3 \times 7{,}168 \times 2{,}048 = 665.2\text{B}$$. Everything else, mostly attention, adds 17.45B. For one GPU, two divisions follow. The shared part is $$17.45\text{B} \times 2/16 = 2.18\text{B}$$, for two stages of 16. The expert part is $$665.2\text{B} \times 2/(16 \times 64) = 1.30\text{B}$$, because experts are also split 64 ways. The script does the rest:
 
 ```
 7. Rough memory budget per GPU (DERIVED; our reading of the plan, not a number from the paper)
@@ -284,7 +333,7 @@ The report does name three ways in which DeepSeek saved memory.
 > - Each token crosses InfiniBand to **at most 4 nodes**, and 20 of a GPU's processing units are enough to move the data.
 > - Our rough budget puts the model state at **26.2 GB** on each GPU. Routed experts are 97% of the parameters, but each GPU holds only 4 of 256.
 
-**Next.** The schedule saves time. The number format saves time, memory and network at once. [FP8 training](deepseek-fp8-training.md) shows how V3 did most of its arithmetic on one-byte numbers without breaking the run.
+**Next.** The schedule saves time. The number format saves time, memory and network at once. [The page on FP8](deepseek-fp8-training.md) shows how V3 did most of its arithmetic on one-byte numbers without breaking the run.
 
 ## References
 

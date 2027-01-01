@@ -71,7 +71,7 @@ const clip = (s, n = 220) => (s && s.length > n ? s.slice(0, s.lastIndexOf(' ', 
 // words of prose only: code blocks, figures/SVG and other HTML don't count toward reading time
 const readingMinutes = (body) =>
   Math.max(1, Math.round(body.replace(/```[\s\S]*?```/g, '').replace(/<figure[\s\S]*?<\/figure>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '')
-    .replace(/<\/?[a-zA-Z][^>]*>/g, ' ').split(/\s+/).filter(Boolean).length / 220))
+    .replace(/<\/?[a-zA-Z][\w-]*(?:\s[^<>]*)?\/?>/g, ' ').split(/\s+/).filter(Boolean).length / 220))
 const toDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : undefined)
 
 // ---------- pass 1: discover pages ----------
@@ -150,7 +150,7 @@ for (const dir of paperDirs) {
     pages.push(page)
   }
   // a page with `label:` and no `part:` (e.g. label: Background) is outside the numbering and comes first
-  paper.parts.sort((a, b) => (a.data.part ?? (a.data.label ? 0 : 1e9)) - (b.data.part ?? (b.data.label ? 0 : 1e9)) || natural(a.slug, b.slug))
+  paper.parts.sort((a, b) => (a.data.part ?? (a.data.label ? (a.data.order ?? 0) / 100 : 1e9)) - (b.data.part ?? (b.data.label ? (b.data.order ?? 0) / 100 : 1e9)) || natural(a.slug, b.slug))
 }
 
 const competitions = []
@@ -524,7 +524,8 @@ const metaOf = (p) => {
 function partLabelOf(p) { return p.data.label ?? `Part ${p.data.part}` }
 function partOfOf(p) {
   if (p.data.label) return p.data.label
-  const n = papers.find((x) => x.slug === p.paper)?.parts.filter((x) => x.data.part).length   // numbered parts only
+  // numbered parts only; Part 2.1 and Part 2.2 are two pages of one part
+  const n = new Set(papers.find((x) => x.slug === p.paper)?.parts.filter((x) => x.data.part).map((x) => Math.floor(x.data.part))).size
   return `Part ${p.data.part} of ${n}`
 }
 const paperShort = (slug) => papers.find((x) => x.slug === slug)?.data.short ?? pretty(slug)

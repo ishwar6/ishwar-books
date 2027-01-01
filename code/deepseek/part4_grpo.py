@@ -185,7 +185,7 @@ def grpo_loss_torch(logp_new, logp_old, logp_ref, A, mask, eps=EPS, beta=BETA):
     ratio = (logp_new - logp_old).exp()                                  # (G, T)
     surr = torch.minimum(ratio * A[:, None], ratio.clamp(1 - eps, 1 + eps) * A[:, None])
     x = (logp_ref - logp_new).exp()                                      # pi_ref / pi_theta
-    kl = x - (logp_ref - logp_new) - 1                                   # k3, always >= 0
+    kl = x - (logp_ref - logp_new) - 1                                   # k3, >= 0 up to rounding
     per_token = (surr - beta * kl) * mask
     per_answer = per_token.sum(dim=1) / mask.sum(dim=1)                  # 1/|o_i| sum_t
     return -per_answer.mean()                                            # 1/G sum_i, negated

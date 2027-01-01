@@ -1,4 +1,4 @@
-"""Figures for Part 4. Paper numbers come from Table 2 and the text of section 2.2.4 (v1); our numbers come from
+"""Figures for Part 4. Paper numbers come from Table 2, section 2.2.4 (v1) and the plot coordinates in results/r1_part4_plots.json; our numbers come from
 results/r1_part4.json (r1_part4_analyze.py). Writes results/figs_part4.json (key -> svg string).
 Colours come only from CSS classes, so the figures follow the dark, dim and light themes."""
 import json, os
@@ -61,45 +61,58 @@ F['p4_table2'] = svg(20 + 3 * pw + 2 * gx + 10, 76 + 2 * ph + gy + 30,
                      '83.3, 86.7. MATH-500: 90.0, 94.8, 95.9. GPQA Diamond: 60.0, 77.3, 73.3. LiveCodeBench: 53.8, 63.4, '
                      '50.0. Codeforces rating: 1820, 1843, 1444.', b)
 
-# ---------- 3. sketch of Figure 2 from the stated numbers ----------
+# ---------- 3. Figure 2 redrawn from the coordinates in the PDF (r1_part4_plots.py) ----------
+PL = json.load(open(os.path.join(HERE, 'results', 'r1_part4_plots.json')))
 b = []
-L, T, pw, ph = 70, 40, 470, 230
+L, T, pw, ph = 62, 44, 500, 250
 Y = lambda v: T + ph - v / 100 * ph
+X = lambda s: L + s / 10400 * pw
 for t in [0, 20, 40, 60, 80, 100]:
     b += [f'<line class="grid" x1="{L}" y1="{Y(t):.1f}" x2="{L + pw}" y2="{Y(t):.1f}"/>', text(L - 8, Y(t) + 4, f'{t}%', 't-tick', 'end')]
+for t in [0, 2000, 4000, 6000, 8000, 10000]:
+    b.append(text(X(t), T + ph + 18, f'{t:,}', 't-tick', 'middle'))
 b.append(f'<line class="axis" x1="{L}" y1="{T + ph}" x2="{L + pw}" y2="{T + ph}"/>')
-b.append(f'<line class="base-line" x1="{L}" y1="{Y(74.4):.1f}" x2="{L + pw}" y2="{Y(74.4):.1f}"/>')
-b.append(f'<line class="base-line" x1="{L}" y1="{Y(83.3):.1f}" x2="{L + pw}" y2="{Y(83.3):.1f}"/>')
-b.append(f'<line class="l1"{DASH} x1="{L + 10}" y1="{Y(15.6):.1f}" x2="{L + pw - 10}" y2="{Y(71.0):.1f}"/>')
-for v, xx, cls in [(15.6, L + 10, 's1'), (71.0, L + pw - 10, 's1'), (86.7, L + pw - 10, 's2')]:
-    b.append(f'<circle class="{cls} ring" cx="{xx}" cy="{Y(v):.1f}" r="6"/>')
-b.append(text(L + 20, Y(15.6) + 4, 'pass@1 at the start: 15.6%', 't-note'))
-b.append(text(L + pw - 20, Y(71.0) + 30, 'pass@1 at the end: 71.0%', 't-note', 'end'))
-b.append(text(L + pw - 20, Y(86.7) - 10, 'majority vote at the end: 86.7%', 't-note', 'end'))
-b.append(text(L + pw + 6, Y(74.4) + 4, 'o1-0912 pass@1 74.4%', 't-tick'))
-b.append(text(L + pw + 6, Y(83.3) + 4, 'o1-0912 cons@64 83.3%', 't-tick'))
-b.append(text(L + pw / 2, T + ph + 24, 'RL training steps (start to end, thousands of steps)', 't-tick', 'middle'))
-b.append(text(L - 60, T - 16, 'AIME 2024 accuracy', 't-tick'))
-F['p4_fig2_sketch'] = svg(L + pw + 170, T + ph + 40,
-                          'Sketch of Figure 2 from the numbers in the text: pass@1 on AIME 2024 rises from 15.6 percent to 71.0 '
-                          'percent during RL; majority voting reaches 86.7 percent at the end; dashed reference lines at 74.4 and '
-                          '83.3 percent for OpenAI o1-0912. The straight line only joins two points; the real curve is in the screenshot.', b)
+b.append(f'<line class="base-line" x1="{L}" y1="{Y(PL["human"]):.1f}" x2="{L + pw}" y2="{Y(PL["human"]):.1f}"/>')
+b.append(f'<line class="base-line" x1="{X(8200):.1f}" y1="{T - 10}" x2="{X(8200):.1f}" y2="{T + ph}"/>')
+for key, cls, dot, nm in [('cons16', 'l2', 's2', 'cons@16'), ('pass1', 'l1', 's1', 'pass@1')]:
+    b.append(f'<polyline class="{cls}" points="' + ' '.join(f'{X(s):.1f},{Y(v):.1f}' for s, v in PL[key]) + '"/>')
+    for s, v in PL[key]:
+        b.append(f'<g class="mark"><title>step {s:,}, {nm}: {v:.1f}%</title><circle class="{dot}" cx="{X(s):.1f}" cy="{Y(v):.1f}" r="3.2"/></g>')
+b.append(text(X(8200) - 6, T - 16, 'step 8,200: length limit doubles', 't-tick', 'end'))
+b.append(text(L + pw + 8, Y(86.7) + 4, 'vote of 16: 86.7%', 't-note'))
+b.append(text(L + pw + 8, Y(77.3) + 4, 'pass@1: 77.3%', 't-note'))
+b.append(text(L + pw + 8, Y(PL['human']) + 4, 'human average: 37.8%', 't-tick'))
+b.append(text(X(8400) - 2, Y(71.0) + 32, '71.0%: v1 ends here', 't-note', 'start'))
+b.append(text(X(200) + 12, Y(15.6) + 6, '15.6% at step 200', 't-note'))
+b.append(text(L + pw / 2, T + ph + 38, 'RL steps', 't-tick', 'middle'))
+F['p4_fig2_sketch'] = svg(L + pw + 170, T + ph + 48,
+                          'AIME 2024 accuracy of R1-Zero during training, redrawn from the coordinates in the PDF. Pass@1 goes from 15.6 '
+                          'percent at step 200 to 71.0 percent at step 8,400, where v1 ends, and 77.3 percent at step 10,000. The vote of '
+                          '16 reaches 86.7 percent. The human average is 37.8 percent.', b)
 
-# ---------- 4. sketch of Figure 3: hundreds to thousands ----------
+# ---------- 4. Figure 3 redrawn: the smoothed length curve ----------
 b = []
-L, T, pw, ph = 70, 40, 470, 200
+L, T, pw, ph = 70, 44, 500, 220
+Y = lambda v: T + ph - v / 15000 * ph
+X = lambda s: L + s / 10400 * pw
+for t in [0, 5000, 10000, 15000]:
+    b += [f'<line class="grid" x1="{L}" y1="{Y(t):.1f}" x2="{L + pw}" y2="{Y(t):.1f}"/>', text(L - 8, Y(t) + 4, f'{t:,}', 't-tick', 'end')]
+for t in [0, 2000, 4000, 6000, 8000, 10000]:
+    b.append(text(X(t), T + ph + 18, f'{t:,}', 't-tick', 'middle'))
 b.append(f'<line class="axis" x1="{L}" y1="{T + ph}" x2="{L + pw}" y2="{T + ph}"/>')
-b.append(f'<line class="axis" x1="{L}" y1="{T}" x2="{L}" y2="{T + ph}"/>')
-pts = ' '.join(f'{L + 10 + i * (pw - 20) / 40:.1f},{T + ph - 14 - (ph - 40) * (i / 40) ** 1.25:.1f}' for i in range(41))
-b.append(f'<polyline class="l1" points="{pts}"/>')
-b.append(text(L + 18, T + ph - 60, 'hundreds of tokens', 't-note'))
-b.append(text(L + pw - 14, T + 18, 'thousands of tokens', 't-note', 'end'))
-b.append(text(L + pw / 2, T + ph + 24, 'RL training steps', 't-tick', 'middle'))
-b.append(text(L - 60, T - 16, 'average length of a response', 't-tick'))
-b.append(text(L + pw - 14, T + ph - 20, 'no length reward, no instruction to think longer', 't-muted', 'end'))
-F['p4_fig3_sketch'] = svg(L + pw + 30, T + ph + 40,
-                          'Sketch of the shape of Figure 3: the average response length grows during RL from hundreds of tokens '
-                          'to thousands of tokens, with no length reward. The shape is drawn by hand; the real curve is in the screenshot.', b)
+b.append(f'<line class="base-line" x1="{X(8200):.1f}" y1="{T - 10}" x2="{X(8200):.1f}" y2="{T + ph}"/>')
+b.append('<polyline class="l1" points="' + ' '.join(f'{X(s):.1f},{Y(v):.1f}' for s, v in PL['length']) + '"/>')
+for s, v in PL['length']:
+    b.append(f'<g class="mark"><title>near step {s:,}: {v:,.0f} tokens</title><circle class="s1" cx="{X(s):.1f}" cy="{Y(v):.1f}" r="3.2"/></g>')
+b.append(text(X(8200) - 6, T - 16, 'step 8,200: length limit doubles', 't-tick', 'end'))
+b.append(text(X(0) + 8, Y(529) - 14, '529', 't-note'))
+b.append(text(X(5000), Y(5196) - 14, '5,196', 't-note', 'middle'))
+b.append(text(X(8500) + 10, Y(11612) + 16, '11,612', 't-note'))
+b.append(text(L + pw / 2, T + ph + 38, 'RL steps', 't-tick', 'middle'))
+b.append(text(L - 60, T - 16, 'tokens per answer', 't-tick'))
+F['p4_fig3_sketch'] = svg(L + pw + 40, T + ph + 48,
+                          'Average response length of R1-Zero, redrawn from the coordinates in the PDF, one point for every 500 steps: 529 tokens at '
+                          'the start, about 5,200 near step 5,000, about 8,900 near step 8,000 and 11,612 near step 8,500.', b)
 
 # ---------- 5. why a correctness reward favours more thinking: a group of 4 answers ----------
 b = []

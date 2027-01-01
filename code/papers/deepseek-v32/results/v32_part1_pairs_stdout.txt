@@ -1,0 +1,13 @@
+== How many pairs does full attention compare? ==
+  tokens   full attention  read 2,048 each   ratio
+   1,024          524,800          524,800    1.0x
+   4,096        8,390,656        6,292,480    1.3x
+  16,384      134,225,920       31,458,304    4.3x
+  65,536    2,147,516,416      132,121,600   16.3x
+ 131,072    8,590,000,128      266,339,328   32.3x
+
+== Time full attention, one head of size 64, on mps ==
+  2,048 tokens:     0.97 ms
+  4,096 tokens:     3.44 ms   3.5x the line above
+  8,192 tokens:    13.42 ms   3.9x the line above
+ 16,384 tokens:    71.86 ms   5.4x the line above

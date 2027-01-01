@@ -69,7 +69,7 @@ for i, r in enumerate(rows):
 F['kvgen'] = svg(W, T + 5 * 50 + 14, 'Global KV cache per token across five DeepSeek generations, from 389,120 bytes for the 67B model to 890 bytes for V4.1-Flash.', b)
 
 # 3. what one query sees in a CSA layer and an HCA layer ------------------------------------------------------
-b = [text(20, 24, 'One query at position 40. What it can read in each kind of layer', 't-title')]
+b = [text(20, 24, 'One query at the end of the strip. What it can read in each kind of layer', 't-title')]
 N, cw, xs = 40, 13.5, 30
 def tokens(y, label):
     out = [text(xs, y - 8, label, 't-note')]
@@ -91,7 +91,7 @@ b.append(text(xs + (N - 4) * cw, y + 61, 'window', 't-tick', 'middle'))
 y = 166
 b += tokens(y, 'HCA (ratio 128): one entry per 128 tokens, all of them read, no indexer')
 b.append(f'<rect class="box-1" x="{xs:.1f}" y="{y + 24}" width="{N * cw - 2:.1f}" height="18" rx="4"/>')
-b.append(text(xs + N * cw / 2, y + 37, 'one heavily compressed entry (stands for 128 tokens)', 't-tick', 'middle'))
+b.append(text(xs + N * cw / 2, y + 37, 'one heavily compressed entry (drawn over 40 tokens, really 128)', 't-tick', 'middle'))
 b.append(f'<rect class="box-2" x="{xs + (N - 8) * cw:.1f}" y="{y + 48}" width="{8 * cw - 2:.1f}" height="18" rx="4"/>')
 b.append(text(xs + (N - 4) * cw, y + 61, 'window', 't-tick', 'middle'))
 b.append(text(20, 268, 'Drawn small: the real window is 128 tokens, V4-Flash keeps top-512 CSA entries, V4-Pro top-1024.', 't-muted'))

@@ -1,0 +1,10 @@
+first AdamW step: 494,032,768 weights, 0.7332 of them moved by 0.9 to 1.1 learning rates, largest move 1.272
+the batch of the TRL check: 694 real tokens, loss 64.6983
+largest ratios (current policy / old policy):
+  answer 7, token 1 ' First': advantage -1.2246, probability at sampling 0.325, after step 1 8.56e-06, after step 2 0.198, ratio 2.311e+04
+  answer 4, token 1 ' First': advantage -0.7833, probability at sampling 0.184, after step 1 9e-06, after step 2 0.123, ratio 1.362e+04
+  answer 2, token 1 ' First': advantage -0.7833, probability at sampling 0.184, after step 1 9e-06, after step 2 0.123, ratio 1.362e+04
+  answer 6, token 1 ' In': advantage +0.0000, probability at sampling 0.0277, after step 1 0.000584, after step 2 0.0248, ratio 42.48
+  answer 6, token 2 ' the': advantage +0.0000, probability at sampling 0.0208, after step 1 0.00124, after step 2 0.024, ratio 19.37
+part of the loss from the largest token 36.8500, from the largest three 64.6324, all clipped terms 64.6882
+median ratio 0.9959, tokens with a ratio between 0.8 and 1.2: 0.8718

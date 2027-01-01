@@ -21,7 +21,7 @@ The grid in Part 1 had three columns. The matrix has nine rows, one for each mai
 
 ### Weights and the three licenses
 
-Every DeepSeek main model has downloadable weights on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format, while the V4 chat models store their experts in 4-bit FP4 (the V4 Base models are FP8). [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
+Every DeepSeek main model has downloadable weights on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format, while the V4 chat models store their routed experts in 4-bit FP4 (the V4 Base models are FP8). [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
 
 <figure class="fig"><svg viewBox="0 0 860 250" role="img" aria-label="A timeline of DeepSeek weight licenses: DeepSeek License from October 2023, MIT from R1 in January 2025, Apache-2.0 from late 2025"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="axis" x1="30" y1="200" x2="830" y2="200"/><line class="axis" x1="90.4" y1="200" x2="90.4" y2="206"/><text class="t-tick" x="90.4" y="222.0" text-anchor="middle">2024</text><line class="axis" x1="330.8" y1="200" x2="330.8" y2="206"/><text class="t-tick" x="330.8" y="222.0" text-anchor="middle">2025</text><line class="axis" x1="570.6" y1="200" x2="570.6" y2="206"/><text class="t-tick" x="570.6" y="222.0" text-anchor="middle">2026</text><line class="axis" x1="810.3" y1="200" x2="810.3" y2="206"/><text class="t-tick" x="810.3" y="222.0" text-anchor="middle">2027</text><line class="grid" x1="44.4" y1="68" x2="44.4" y2="200"/><circle class="s1 ring" cx="44.4" cy="200" r="6"/><text class="t-title" x="50.4" y="60.0" text-anchor="start">DeepSeek License v1.0</text><text class="t-muted" x="50.4" y="77.0" text-anchor="start">commercial use allowed, use list in Attachment A</text><line class="grid" x1="343.3" y1="112" x2="343.3" y2="200"/><circle class="s1 ring" cx="343.3" cy="200" r="6"/><text class="t-title" x="349.3" y="104.0" text-anchor="start">R1: MIT</text><text class="t-muted" x="349.3" y="121.0" text-anchor="start">"including ... distillation"</text><line class="grid" x1="384.7" y1="156" x2="384.7" y2="200"/><circle class="s1 ring" cx="384.7" cy="200" r="6"/><text class="t-title" x="390.7" y="148.0" text-anchor="start">V3-0324: MIT</text><text class="t-muted" x="390.7" y="165.0" text-anchor="start">the V3 line follows</text><line class="grid" x1="547.6" y1="68" x2="547.6" y2="200"/><circle class="s1 ring" cx="547.6" cy="200" r="6"/><text class="t-title" x="553.6" y="60.0" text-anchor="start">Math-V2: Apache-2.0</text><text class="t-muted" x="553.6" y="77.0" text-anchor="start">then OCR 2, Engram code, DeepInfer</text><line class="grid" x1="644.8" y1="156" x2="644.8" y2="200"/><circle class="s1 ring" cx="644.8" cy="200" r="6"/><text class="t-title" x="650.8" y="148.0" text-anchor="start">V4: MIT</text><text class="t-muted" x="650.8" y="165.0" text-anchor="start">base models too</text><text class="t-tick" x="30.0" y="22.0" text-anchor="start">Weight licenses: the dates when each kind first appeared on a DeepSeek model</text></svg><figcaption>When each kind of weight license first appeared on a DeepSeek model: the DeepSeek License from October 2023, MIT from R1 in January 2025 and for the V3 line from V3-0324, Apache-2.0 for some specialised models from late 2025, and MIT for all of V4.</figcaption></figure>
 
@@ -37,7 +37,7 @@ DeepSeek's practice here improved over time. For DeepSeek LLM 67B, no special co
 
 For V3, DeepSeek published a short **reference implementation** in PyTorch, in the `inference/` folder of the GitHub repository. It has the model (`model.py`), a text generator, the FP8 kernels and a tool to convert FP8 weights to 16-bit. R1 uses the same code, because it has the same architecture. V3.2, V4 and V4.1 ship their own `inference/` folders inside the Hugging Face repositories.
 
-V3.2, V4 and V4.1 also ship an `encoding/` folder. Most models describe their chat format as a small template file. DeepSeek ships Python code that turns a conversation into tokens, and later also the `deepseek-recipe` library in Rust and Python. If you write your own serving code, use this encoder; a home-made template can silently break tool calls or thinking mode.
+V3.2, V4 and V4.1 also ship an `encoding/` folder. Most models describe their chat format as a small template file. DeepSeek ships Python code that turns a conversation into the exact prompt text, which the tokenizer then cuts into tokens, and later also the `deepseek-recipe` library in Rust and Python. If you write your own serving code, use this encoder; a home-made template can silently break tool calls or thinking mode.
 
 Since October 2026 the V4.1-Flash repositories also ship a template file, `chat_template.jinja`. The card of V4.1-Flash-1214 says the file is "for reference only", and that the `encoding` code decides when the two differ.
 
@@ -127,7 +127,7 @@ The V3 paper ends with a line that explains why DeepSeek publishes so much.
 >
 > "Longtermism" appears in DeepSeek's first paper title, its release notes and its V4 announcement. The bet seems to be that sharing ideas brings more back, in bug fixes, engine support and reputation, than it costs. The papers and weights fit that bet, and they cost DeepSeek little once the model is trained.
 >
-> Note the words, though: "open-source models". DeepSeek uses "open source" in the everyday sense of "downloadable". By the OSI definition, its models are open weights. Both statements can be true; they use one word with two meanings.
+> Note the words, though: "open-source models". DeepSeek uses "open source" in the everyday sense of "downloadable". By the OSI definition, its models are not open source AI; they are what this series calls open weights. Both statements can be true; they use one word with two meanings.
 
 ## The open infrastructure
 
@@ -211,17 +211,23 @@ The API also grew beyond the model. On 13 November 2026 DeepSeek opened the tool
 
 ### How a bill is counted
 
-The bill for calling a model has three kinds of tokens. Each kind has its own price for one million tokens. The tools have separate prices: a search costs $0.75 per 1,000 requests, for example.
+The bill for calling a model has three kinds of tokens. Each kind has its own price for one million tokens. The tools have separate prices: a direct call to the Search API costs $0.75 per 1,000 requests, for example. A search that the model itself starts on the server adds only its tokens.
 
-$$C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}$$
+$$
+C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}
+$$
 
 $$C$$ is the cost in dollars. $$T_{\text{hit}}$$ is the number of input tokens that were a cache hit. $$T_{\text{miss}}$$ is the number of input tokens that were a cache miss. $$T_{\text{out}}$$ is the number of output tokens, and the tokens of the thinking text count too. Each $$p$$ is the price of one million tokens of that kind. The division by $$10^{6}$$ turns "per million tokens" into "per token".
+
+The rule is DeepSeek's: the [pricing page](https://api-docs.deepseek.com/quick_start/pricing) says "the expense = number of tokens × price". We wrote it out for the three kinds of tokens. If you forget the first term's low price, you overestimate the bill of an agent, which sends the same context again and again.
 
 A tiny example: one job reads 2 million new tokens and writes 1 million. With an input price of $0.30 and an output price of $1.20, the cost is $$(2{,}000{,}000 \times 0.30 + 1{,}000{,}000 \times 1.20) / 10^{6} = 0.60 + 1.20 = \$1.80$$.
 
 Now a real case, with the peak prices of `deepseek-flash`, as listed on 1 January 2027. Say an app sends 10,000 requests a day. Each request has 2,000 input tokens, of which 1,500 are a cached system prompt, and 500 output tokens. Per day that is 15M cache-hit tokens, 5M cache-miss tokens and 5M output tokens.
 
-The bill is $$15 \times 0.006 + 5 \times 0.30 + 5 \times 1.20 = 0.09 + 1.50 + 6.00 = \$7.59$$ per day. This is the bill if every request comes in peak hours. At off-peak hours it would be half, about $3.80. In this example output is most of the bill, and the cached prompt costs almost nothing. An app that reads long new documents and writes little would pay mostly for input.
+The bill is $$15 \times 0.006 + 5 \times 0.30 + 5 \times 1.20 = 0.09 + 1.50 + 6.00 = \$7.59$$ per day. This is the bill if every request comes in peak hours. At off-peak hours it would be half, about $3.80. The 1,500 hits are an assumption, because the cache is "best-effort". With no hit at all, the day costs $$20 \times 0.30 + 5 \times 1.20 = \$12.00$$.
+
+In this example output is most of the bill, and the cached prompt costs almost nothing. An app that reads long new documents and writes little would pay mostly for input.
 
 ### Prices over time
 
@@ -244,7 +250,7 @@ All prices below are in US dollars per one million tokens. They come from DeepSe
 | 16 Aug 2026, peak (still the price on 1 Jan 2027) | V4-Pro-0813 | $0.044 | $1.32 | $3.96 |
 | 10 Sep 2026, peak (still the price on 1 Jan 2027) | V4.1-Flash (`deepseek-flash`) | $0.006 | $0.30 | $1.20 |
 
-The 24 April 2026 rows show the launch prices. Two days later, on 26 April 2026, DeepSeek cut every cache-hit price to one tenth, so the V4-Flash cache hit became $0.0028. V4-Pro was sold at 75% off from its launch. On 22 May DeepSeek wrote "We are making our discount permanent!", but the price list of August replaced that price. From 16 August 2026, prices have a peak and an off-peak level: "Off-peak rates are half of the peak rates". Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday, except on Chinese public holidays. An earlier off-peak discount (16:30 to 00:30 UTC) ran in 2025 and ended on 5 September 2025.
+The 24 April 2026 rows show the launch prices. Two days later, on 26 April 2026, DeepSeek cut every cache-hit price to one tenth, so the V4-Flash cache hit became $0.0028. V4-Pro was sold at 75% off from 25 April, [one day after its launch](https://www.ithome.com/0/943/528.htm). On 22 May DeepSeek wrote "We are making our discount permanent!", but the price list of August replaced that price. From 16 August 2026, prices have a peak and an off-peak level: "Off-peak rates are half of the peak rates". Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday, except on Chinese public holidays. An earlier off-peak discount (16:30 to 00:30 UTC) ran in 2025 and ended on 5 September 2025.
 
 The two October and December updates of V4.1-Flash did not change the price. The change log of 14 December 2026 says "The API calling method and pricing remain unchanged".
 

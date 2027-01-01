@@ -1,0 +1,537 @@
+[
+ {
+  "id": "gpu-hours",
+  "name": "GPU hours from tokens",
+  "tex": [
+   "H = r \\times D",
+   "H = 180\\text{K} \\times 14.8 = 2{,}664\\text{K GPU hours}"
+  ],
+  "kind": "count",
+  "source": "Our letters for the sum in V3, Section 1 and Table 1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It turns the one measured rate of the report into the size of the whole run.",
+  "at": "from-tokens-to-gpu-hours",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "days",
+  "name": "Days on the clock",
+  "tex": [
+   "\\text{days} = \\frac{H}{G \\times 24}"
+  ],
+  "kind": "count",
+  "source": "Our letters; V3, Section 1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "GPU hours do not say how long a run took; the number of GPUs does.",
+  "at": "from-gpu-hours-to-days",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dollars",
+  "name": "The price of the run",
+  "tex": [
+   "\\text{cost} = H \\times p",
+   "\\text{cost} = 2{,}788{,}000 \\times \\$2 = \\$5{,}576{,}000"
+  ],
+  "kind": "count",
+  "source": "Our letters; V3, Table 1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It shows that the famous $5.576M is a measurement times an assumed price.",
+  "at": "from-gpu-hours-to-dollars",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "tokens-per-gpu-hour",
+  "name": "The rate turned round",
+  "tex": [
+   "\\text{tokens for each GPU hour} = \\frac{10^{12}}{r}"
+  ],
+  "kind": "count",
+  "source": "Our own; checked with Zhao et al. 2025, Table 4",
+  "url": "https://arxiv.org/abs/2505.09343",
+  "matters": "It gives a speed that a separate measurement of DeepSeek can confirm.",
+  "at": "the-same-rate-turned-round",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "six-n-d",
+  "name": "The compute of training",
+  "tex": [
+   "C \\approx 6 \\, N \\, D",
+   "C \\approx 6 \\times 37 \\times 10^{9} \\times 14.8 \\times 10^{12} \\approx 3.3 \\times 10^{24} \\text{ FLOPs}"
+  ],
+  "kind": "paper",
+  "source": "Kaplan et al. 2020, Section 2.1 (C = 6NBS)",
+  "url": "https://arxiv.org/abs/2001.08361",
+  "matters": "It checks the claimed GPU hours without trusting the report.",
+  "at": "does-the-compute-add-up",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "speed",
+  "name": "The speed each GPU must reach",
+  "tex": [
+   "\\text{speed} = \\frac{C}{H \\times 3{,}600}"
+  ],
+  "kind": "count",
+  "source": "Our own",
+  "url": "",
+  "matters": "A speed above the peak of the chip would show that the claim is impossible.",
+  "at": "does-the-compute-add-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "warm-up",
+  "name": "The learning-rate warm-up",
+  "tex": [
+   "\\eta_n = \\eta_{\\max} \\times \\frac{n}{2{,}000}, \\qquad n \\le 2{,}000"
+  ],
+  "kind": "derived",
+  "source": "Our formula for the words of V3, Section 4.2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Full-size steps from random weights go in badly measured directions.",
+  "at": "the-schedule-learning-rate-and-batch-size",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cosine",
+  "name": "The cosine decay of the learning rate",
+  "tex": [
+   "\\eta(t) = \\eta_{\\min} + \\frac{1}{2}\\left(\\eta_{\\max} - \\eta_{\\min}\\right)\\left(1 + \\cos\\frac{\\pi t}{T_{d}}\\right)"
+  ],
+  "kind": "paper",
+  "source": "SGDR, Eq. 5; the numbers from V3, Section 4.2",
+  "url": "https://arxiv.org/abs/1608.03983",
+  "matters": "It sets the size of every step for 4.3T of the 14.8T tokens.",
+  "at": "the-schedule-learning-rate-and-batch-size",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "steps",
+  "name": "Tokens in a step and number of steps",
+  "tex": [
+   "\\text{tokens in a step} = \\text{batch size} \\times \\text{sequence length}, \\qquad \\text{steps} = \\frac{\\text{tokens}}{\\text{tokens in a step}}"
+  ],
+  "kind": "count",
+  "source": "Our own; batch and length from V3, Section 4.2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It gives the number of updates, which the report does not print.",
+  "at": "the-schedule-learning-rate-and-batch-size",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ramp-steps",
+  "name": "Steps while the batch grows",
+  "tex": [
+   "\\text{steps in the ramp} = \\int_0^{D_r} \\frac{dD}{L \\, b(D)} = \\frac{D_r}{L \\, (b_1 - b_0)} \\, \\ln\\frac{b_1}{b_0}"
+  ],
+  "kind": "derived",
+  "source": "Our own; the straight ramp is our assumption",
+  "url": "",
+  "matters": "Small early batches cost more steps; ignoring them undercounts the run.",
+  "at": "the-schedule-learning-rate-and-batch-size",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "rope-speeds",
+  "name": "The speed of each pair and the length of its turn",
+  "tex": [
+   "\\theta_k = 10{,}000^{-2k/64}, \\qquad \\lambda_k = \\frac{2\\pi}{\\theta_k}"
+  ],
+  "kind": "paper",
+  "source": "YaRN, Section 2.1 and Eq. 8; base and size from the V3 config",
+  "url": "https://arxiv.org/abs/2309.00071",
+  "matters": "It shows which pairs a longer input takes to angles never seen in training.",
+  "at": "which-rotations-yarn-slows-down",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "turns",
+  "name": "Turns of a pair in the training window",
+  "tex": [
+   "r_k = \\frac{L}{\\lambda_k}"
+  ],
+  "kind": "paper",
+  "source": "YaRN, Eq. 10",
+  "url": "https://arxiv.org/abs/2309.00071",
+  "matters": "A pair with less than one turn has met only a part of the circle.",
+  "at": "which-rotations-yarn-slows-down",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "yarn-speeds",
+  "name": "The slowed speeds of YaRN",
+  "tex": [
+   "\\gamma_k = \\min\\left(1, \\max\\left(0, \\frac{r_k - \\alpha}{\\beta - \\alpha}\\right)\\right), \\qquad \\theta'_k = (1 - \\gamma_k) \\frac{\\theta_k}{s} + \\gamma_k \\, \\theta_k"
+  ],
+  "kind": "paper",
+  "source": "YaRN, Eq. 11 and 13; constants from V3, Section 4.3",
+  "url": "https://arxiv.org/abs/2309.00071",
+  "matters": "Without it, the slow pairs reach angles that the model never saw.",
+  "at": "which-rotations-yarn-slows-down",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "yarn-code-ramp",
+  "name": "The ramp of the released code",
+  "tex": [
+   "\\gamma^{\\text{code}}_k = \\min\\left(1, \\max\\left(0, \\frac{23 - k}{23 - 10}\\right)\\right)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3 code, inference/model.py, precompute_freqs_cis",
+  "url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py",
+  "matters": "It is the ramp that the released model really uses, and it differs from the paper.",
+  "at": "which-rotations-yarn-slows-down",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "yarn-factor",
+  "name": "The attention factor of YaRN",
+  "tex": [
+   "\\sqrt{t} = 0.1 \\ln s + 1"
+  ],
+  "kind": "paper",
+  "source": "V3, Section 4.3; YaRN, Eq. 15, writes the left side as the root of 1/t",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Without it, attention over a long input gets flatter than in training.",
+  "at": "sharper-scores-for-longer-inputs",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bubble-1f1b",
+  "name": "The bubble of a one-way pipeline",
+  "tex": [
+   "\\text{bubble}_{\\text{1F1B}} = (PP - 1)(F + B)"
+  ],
+  "kind": "paper",
+  "source": "V3, Table 2; ZeroBubble, Table 2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Every GPU of the pipeline waits this long in every step.",
+  "at": "the-bubble-problem",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "idle-share",
+  "name": "The idle share of a pipeline",
+  "tex": [
+   "\\text{idle share} = \\frac{\\text{bubble}}{m(F + B) + \\text{bubble}} = \\frac{PP - 1}{m + PP - 1}"
+  ],
+  "kind": "derived",
+  "source": "Our own, from the bubble rule",
+  "url": "",
+  "matters": "It says how many micro-batches a long pipeline needs.",
+  "at": "the-bubble-problem",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "overlap",
+  "name": "Computing and sending at the same time",
+  "tex": [
+   "T_{\\text{in turn}} = C + N, \\qquad T_{\\text{overlapped}} = \\max(C, N)"
+  ],
+  "kind": "derived",
+  "source": "Our simple model of V3, Section 3.2.1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "At a ratio of 1 to 1, it is the difference between half speed and full speed.",
+  "at": "the-network-problem",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "bubble-two-ends",
+  "name": "The bubble with two ends, plain chunks",
+  "tex": [
+   "\\text{bubble}_{\\text{two ends, plain}} = \\left(\\frac{PP}{2} - 1\\right)(F + B)"
+  ],
+  "kind": "derived",
+  "source": "Our own derivation; the idea of two directions is in V3, Section 3.2.1",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Feeding both ends alone cuts the wait to less than half.",
+  "at": "feeding-the-pipeline-from-both-ends",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mirror-gradients",
+  "name": "One gradient from two copies",
+  "tex": [
+   "g = g_{\\rightarrow} + g_{\\leftarrow}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek, the DualPipe example, check of the gradients",
+  "url": "https://github.com/deepseek-ai/DualPipe/blob/main/examples/example_dualpipe.py",
+  "matters": "Without it, the two copies drift apart into two different models.",
+  "at": "feeding-the-pipeline-from-both-ends",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bubble-dualpipe",
+  "name": "The three bubbles of Table 2",
+  "tex": [
+   "\\text{1F1B: } (PP-1)(F+B) \\qquad \\text{ZB1P: } (PP-1)(F+B-2W) \\qquad \\text{DualPipe: } \\left(\\frac{PP}{2}-1\\right)(F\\&B+B-3W)"
+  ],
+  "kind": "paper",
+  "source": "V3, Table 2; ZB1P from ZeroBubble, Table 2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It shows what a split backward and two directions save, in the same units.",
+  "at": "feeding-the-pipeline-from-both-ends",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "memory",
+  "name": "The model state on one GPU",
+  "tex": [
+   "\\text{bytes on a GPU} = P \\times (2 + 4) + \\frac{P_{\\text{shared}} \\times 8}{128} + \\frac{P_{\\text{expert}} \\times 8}{2}"
+  ],
+  "kind": "derived",
+  "source": "Our own; formats from V3, Section 3.3.3, layout from Section 3.2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "It shows that a GPU can hold two stages, which DualPipe needs.",
+  "at": "how-much-memory-does-the-model-state-take",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "e4m3",
+  "name": "The value of an FP8 byte",
+  "tex": [
+   "x = (-1)^{S} \\times 2^{E - 7} \\times \\left(1 + \\frac{M}{8}\\right)"
+  ],
+  "kind": "paper",
+  "source": "FP8 Formats for Deep Learning, Table 1",
+  "url": "https://arxiv.org/abs/2209.05433",
+  "matters": "It fixes the few values that a byte can stand for, and so how far each number must move.",
+  "at": "what-eight-bits-can-hold",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "e4m3-small",
+  "name": "The band below the smallest normal number",
+  "tex": [
+   "x = (-1)^{S} \\times 2^{-6} \\times \\frac{M}{8} = (-1)^{S} \\times M \\times 2^{-9}"
+  ],
+  "kind": "paper",
+  "source": "FP8 Formats for Deep Learning, Table 1",
+  "url": "https://arxiv.org/abs/2209.05433",
+  "matters": "It gives zero a code and sets the size below which a number is lost.",
+  "at": "what-eight-bits-can-hold",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "fp8-error",
+  "name": "The largest rounding error",
+  "tex": [
+   "\\frac{|\\mathrm{fp8}(x) - x|}{|x|} \\le \\frac{1}{16} = 6.25\\%"
+  ],
+  "kind": "derived",
+  "source": "Our own, from the format",
+  "url": "",
+  "matters": "It says how coarse the arithmetic is, for small and large numbers alike.",
+  "at": "rounding-a-number-by-hand",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "scale",
+  "name": "Scale, round, scale back",
+  "tex": [
+   "s = \\frac{448}{\\max_{i \\in G} |x_i|}, \\qquad q_i = \\mathrm{fp8}(s \\, x_i), \\qquad \\hat{x}_i = \\frac{q_i}{s}"
+  ],
+  "kind": "paper",
+  "source": "V3, Section 3.3.2, in words; the letters are ours",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Without a scale, activations fall outside the narrow window of FP8.",
+  "at": "why-one-scale-for-a-whole-tensor-breaks",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "power-scale",
+  "name": "A scale that is a power of two",
+  "tex": [
+   "s_2 = 2^{\\lfloor \\log_2 s \\rfloor}"
+  ],
+  "kind": "derived",
+  "source": "Our formula for \"integral power of 2\" in V3, Section 3.3.3",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Such a scale changes only the exponent, so scaling adds no error of its own.",
+  "at": "why-one-scale-for-a-whole-tensor-breaks",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "scale-bytes",
+  "name": "What the scales cost",
+  "tex": [
+   "\\text{bytes for each number} = 1 + \\frac{4}{n}"
+  ],
+  "kind": "count",
+  "source": "Our own; a 4-byte scale is our assumption",
+  "url": "",
+  "matters": "It shows why a group cannot be as small as one number.",
+  "at": "what-the-scales-cost",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "three-gemms",
+  "name": "The three products of a linear layer",
+  "tex": [
+   "Y = X W, \\qquad G_X = G \\, W^{\\top}, \\qquad G_W = X^{\\top} G"
+  ],
+  "kind": "standard",
+  "source": "Backpropagation; the names from V3, Section 3.3.1 and Figure 6",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "These products are almost all the arithmetic, so they are what FP8 speeds up.",
+  "at": "the-three-products-of-a-linear-layer",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "relative-error",
+  "name": "The relative error of a list",
+  "tex": [
+   "\\text{error} = \\frac{\\lVert \\hat{x} - x \\rVert}{\\lVert x \\rVert}"
+  ],
+  "kind": "standard",
+  "source": "The usual relative error in the Euclidean norm",
+  "url": "https://en.wikipedia.org/wiki/Relative_change",
+  "matters": "One number lets us compare the three ways to group the scales.",
+  "at": "our-experiment-one-scale-against-small-groups",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "row-error",
+  "name": "The mean error of the rows",
+  "tex": [
+   "\\text{row error} = \\frac{1}{R} \\sum_{i=1}^{R} \\frac{\\lVert \\hat{x}_i - x_i \\rVert}{\\lVert x_i \\rVert}"
+  ],
+  "kind": "derived",
+  "source": "Our own measure, as in part3_fp8.py",
+  "url": "",
+  "matters": "One error for the whole matrix would hide that the small rows are gone.",
+  "at": "our-experiment-one-scale-against-small-groups",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "lost-to-zero",
+  "name": "Which numbers become zero",
+  "tex": [
+   "|x| < \\frac{2^{-10} \\times A}{448} = \\frac{A}{458{,}752}"
+  ],
+  "kind": "derived",
+  "source": "Our own, from the format and the scale",
+  "url": "",
+  "matters": "It predicts how much of a tensor one outlier erases.",
+  "at": "our-experiment-one-scale-against-small-groups",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dot",
+  "name": "The dot product",
+  "tex": [
+   "y = \\sum_{k=1}^{K} a_k \\, b_k"
+  ],
+  "kind": "standard",
+  "source": "Textbook definition",
+  "url": "https://en.wikipedia.org/wiki/Dot_product",
+  "matters": "Every output of a matrix product is such a sum, thousands of terms long.",
+  "at": "the-second-problem-adding-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "one-addition",
+  "name": "The loss in one narrow addition",
+  "tex": [
+   "\\text{loss in one addition} < 2^{e-13} \\le \\frac{|y|}{2^{13}} = \\frac{|y|}{8{,}192}"
+  ],
+  "kind": "derived",
+  "source": "Our own, for the 14 bits of V3, Section 3.3.2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "The loss grows with the running sum, so long sums must be cut into pieces.",
+  "at": "the-second-problem-adding-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sum-error",
+  "name": "The error of a sum, against its terms",
+  "tex": [
+   "\\text{error} = \\frac{|\\hat{y} - y|}{\\sum_{k} |a_k \\, b_k|}"
+  ],
+  "kind": "standard",
+  "source": "The usual error measure for sums (compare Higham, Accuracy and Stability of Numerical Algorithms, Chapter 4)",
+  "url": "https://epubs.siam.org/doi/book/10.1137/1.9780898718027",
+  "matters": "Dividing by the result would explode when the terms cancel.",
+  "at": "the-second-problem-adding-up",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "scaled-sum",
+  "name": "A sum of pieces with their own scales",
+  "tex": [
+   "\\hat{y} = \\sum_{g} \\frac{\\sum_{k \\in g} q^{a}_{k} \\, q^{b}_{k}}{s^{a}_{g} \\, s^{b}_{g}}"
+  ],
+  "kind": "derived",
+  "source": "Our equation for the words of V3, Section 3.3.2",
+  "url": "https://arxiv.org/abs/2412.19437",
+  "matters": "Adding the pieces before scaling back gives a wrong answer.",
+  "at": "why-128-fits-both-ideas",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "adamw-step",
+  "name": "One step of AdamW",
+  "tex": [
+   "\\Delta w = -\\eta \\left( \\frac{\\hat m}{\\sqrt{\\hat v} + \\epsilon} + \\lambda w \\right)"
+  ],
+  "kind": "paper",
+  "source": "AdamW, Algorithm 2, line 12, in the PyTorch form",
+  "url": "https://arxiv.org/abs/1711.05101",
+  "matters": "Its size is about the learning rate, whatever the size of the gradient.",
+  "at": "the-adamw-step-and-why-master-weights-stay-wide",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "lost-step",
+  "name": "When a step rounds away",
+  "tex": [
+   "|\\Delta w| < \\frac{\\text{gap}}{2}"
+  ],
+  "kind": "derived",
+  "source": "Our own, from rounding to the nearest number",
+  "url": "",
+  "matters": "With 16-bit master weights, the last steps of the run would change nothing.",
+  "at": "the-adamw-step-and-why-master-weights-stay-wide",
+  "main": false,
+  "ok": true
+ }
+]

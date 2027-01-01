@@ -472,11 +472,11 @@
    "smallest": "8x H100"
   },
   {
-   "setup": "V2 4-bit (Ollama)",
-   "weights": 133.0,
-   "kv": 2.26,
-   "need": 135.3,
-   "min_memory": 150.3,
+   "setup": "V2 4-bit (Ollama), no MLA",
+   "weights": 132.9,
+   "kv": 161.06,
+   "need": 294.0,
+   "min_memory": 326.6,
    "fits": [
     false,
     false,
@@ -491,13 +491,13 @@
    "smallest": "512GB Mac"
   },
   {
-   "setup": "V2-Lite 4-bit (Ollama)",
+   "setup": "V2-Lite 4-bit (Ollama), no MLA",
    "weights": 8.9,
-   "kv": 1.02,
-   "need": 9.9,
-   "min_memory": 11.0,
+   "kv": 9.06,
+   "need": 18.0,
+   "min_memory": 20.0,
    "fits": [
-    true,
+    false,
     true,
     true,
     true,
@@ -507,7 +507,7 @@
     true,
     true
    ],
-   "smallest": "16GB lap"
+   "smallest": "24GB GPU"
   },
   {
    "setup": "V4-Pro-0813 official",

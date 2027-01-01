@@ -155,7 +155,7 @@ def reflect_m1(text):
 
 
 def reflect_m2(text):
-    """Split into lower-case word tokens and count with Counter; two-word phrases from pairs of tokens."""
+    """Split into lower-case word tokens and count with Counter; the three-word phrase from runs of three tokens."""
     toks = re.findall(r"[a-z]+(?:-[a-z]+)?", text.lower())
     c1 = Counter(toks)
     c2 = Counter(zip(toks, toks[1:], toks[2:]))

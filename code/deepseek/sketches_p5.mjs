@@ -89,6 +89,21 @@ draw('d5_swap', 350, 'Before and after, both in the FP8 format. Without the inde
   s.text(300, 332, 'Same FP8 format: less reading, more storage.', { size: 21, bold: true })
 })
 
+// kind: paired columns, to scale (200 units = a share of 1), with a push for each pair
+draw('d5_teach', 400, 'Three pairs of columns to scale. Token 1: the teacher gives 0.7 and the indexer 0.5, so the score is pushed up. Token 2: 0.2 against 0.3, pushed down. Token 3: 0.1 against 0.2, pushed down.', (s) => {
+  s.text(14, 30, 'the share of each token', { size: 22, bold: true, anchor: 'start' })
+  s.box(330, 12, 26, 24, 4, [], { r: 4 }).text(364, 32, 'teacher', { size: 20, anchor: 'start' }).box(462, 12, 26, 24, 2, [], { r: 4 }).text(496, 32, 'indexer', { size: 20, anchor: 'start' })
+  ;[[0.7, 0.5], [0.2, 0.3], [0.1, 0.2]].forEach(([p, q], k) => {
+    const x = 34 + k * 192, y = 270, h = 240
+    s.box(x, y - p * h, 62, p * h, 4, [], { r: 4 }).box(x + 72, y - q * h, 62, q * h, 2, [], { r: 4 })
+    s.text(x + 31, y - p * h - 10, String(p), { size: 20, bold: true }).text(x + 103, y - q * h - 10, String(q), { size: 20, bold: true })
+    s.text(x + 67, 300, `token ${k + 1}`, { size: 20 })
+    const up = p > q
+    s.arrow(x + 10, up ? 372 : 330, x + 10, up ? 330 : 372, up ? 3 : 'bad', { thick: true }).text(x + 26, 358, up ? 'push up' : 'push down', { size: 20, bold: true, c: up ? 3 : 'bad', anchor: 'start' })
+  })
+  s.line(14, 270, 586, 270, 0)
+})
+
 // kind: a tree, or fan-out (the three branches of NSA)
 draw('d5_fan', 380, 'A fan-out. One query looks at the past through three branches: summaries of blocks, 16 whole blocks, and the last 512 tokens. Each branch has a gate between 0 and 1, and the gated outputs are added into one output.', (s) => {
   s.box(14, 150, 110, 64, 2, ['*query'])

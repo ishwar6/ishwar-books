@@ -15,9 +15,9 @@ The table is correct, and it is easy to misread. It counts one run on **2,048 GP
 
 [The page on the V3 architecture](deepseek-2-the-v3-architecture.md) took the model apart: 671B parameters, of which 37B work on each token. This page is about the run that trained it. First we work out the bill by hand and test it against the laws of arithmetic. Then we follow the run itself: the data, the learning rate and the stretch to long inputs.
 
-Two more pages finish the story. [The cluster and DualPipe](deepseek-dualpipe-and-the-training-cluster.md) shows how 2,048 GPUs shared one model. [FP8 training](deepseek-fp8-training.md) shows how most of the arithmetic ran on one-byte numbers.
+Three more pages finish the story. [The cluster and DualPipe](deepseek-dualpipe-and-the-training-cluster.md) shows how 2,048 GPUs shared one model. [FP8 numbers](deepseek-fp8-training.md) shows what one byte can hold. [FP8 sums](deepseek-fp8-sums-and-mixed-precision.md) shows how to add such numbers up, and what stays in a wider format.
 
-{{SK:d3_map|The path of this page. The first two stops are about the number in the headlines. The next three follow the run from the data to a 128K-token window. The two boxes at the bottom are the two pages that come after this one.}}
+{{SK:d3_map|The path of this page. The first two stops are about the number in the headlines. The next three follow the run from the data to a 128K-token window. The three boxes at the bottom are the pages that come after this one.}}
 
 > [!TIP] The whole idea in one minute
 > V3 was pre-trained on **14.8T tokens** on **2,048 NVIDIA H800** GPUs. The H800 is a version of the H100 with slower links between GPUs. The run took **2.788M GPU hours**. The $5.576M is that number times an assumed rental price of $2. It leaves out research and test runs, and it does not say what DeepSeek really spent on machines, people and data.
@@ -45,7 +45,7 @@ Pre-training is next-token prediction with a cross-entropy loss. The [training o
 >
 > The last sentence is the important one, and many headlines dropped it. The design of V3 came out of many smaller test runs: MLA or not, how many experts, FP8 or BF16. None of that work is in the $5.576M.
 
-Four small equations turn tokens into dollars. Each one is a multiplication or a division, and you can check every line with a phone calculator.
+Four small equations turn tokens into dollars. The report does this sum in a sentence and prints no formula, so the letters are ours. You can check every line with a phone calculator.
 
 ### From tokens to GPU hours
 
@@ -137,14 +137,14 @@ These lines are our arithmetic, but DeepSeek later published a measurement to te
 > [!DEFINITION] Ablation
 > A test run that removes or changes one part of a design to see if the part matters. A lab runs many of them, at smaller scale, before the final run.
 
-The report excludes "prior research and ablation experiments" in so many words. V3 needed many of them. The FP8 test runs on models of 16B and 230B parameters, on [the FP8 page](deepseek-fp8-training.md), are two examples.
+The report excludes "prior research and ablation experiments" in so many words. V3 needed many of them. The FP8 test runs on models of 16B and 230B parameters, on [the page on FP8 sums](deepseek-fp8-sums-and-mixed-precision.md), are two examples.
 
 {{FIG:cost|What the $5.576M counts and what it does not. Only the GPU hours of the final run, at an assumed rental price, are inside. The paper names research and ablations as excluded. The other items on the right are our reading. A rental price can include power, cooling and wear, but the report gives no breakdown of the $2.}}
 
 Two more things are outside, and they are less obvious. First, V3's reasoning training data came from "an internal DeepSeek-R1 model" (report, pages 28 and 29). The cost of that model is not in the 5K post-training hours. Second, the R1 paper later gave its own cost: $294K for R1-Zero and R1 on top of the V3 base. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) covers that number and what it excludes.
 
 > [!WARNING] Third-party estimates are not DeepSeek's numbers
-> The analysts at SemiAnalysis (31 January 2025) estimated that DeepSeek has access to about 50,000 Hopper GPUs and server spending of about $1.6B. These are **estimates by an outside firm**, not confirmed by DeepSeek. The hardware is also shared with other work, so the estimates are not a training cost either. Dario Amodei, the head of a competing lab, wrote in January 2025 that V3 was "an expected point on an ongoing cost reduction curve". Both are opinions about the context. Neither changes what the table measures.
+> The analysts at SemiAnalysis (31 January 2025) estimated that DeepSeek has access to about 50,000 Hopper GPUs and server spending of about $1.6B. These are **estimates by an outside firm**, not confirmed by DeepSeek. The hardware is also shared with other work, so the estimates are not a training cost either. They do not change what the table measures.
 
 So the honest reading is narrow. The table says what the final run would cost on rented H800s at $2 an hour. The next section asks if 2.788M GPU hours is a believable amount of work for this model.
 
@@ -152,13 +152,19 @@ So the honest reading is narrow. The table says what the final run would cost on
 
 The bill rests on one measured number, the GPU hours. Can we check 2,664K GPU hours from first principles? There is a well-known rule of thumb for the arithmetic of training.
 
-Every parameter that a token touches does one multiply and one add in the forward pass. Those are 2 floating-point operations (**FLOPs**). The backward pass does about twice the forward work: one product for the gradient of the input, one for the gradient of the weight. So each parameter costs about 6 FLOPs for each token.
+In a matrix product, every weight does one multiply and one add for each token in the forward pass. Those are 2 floating-point operations (**FLOPs**). The backward pass does about twice the forward work: one product for the gradient of the input, one for the gradient of the weight. So each weight costs about 6 FLOPs for each token.
 
 $$
 C \approx 6 \, N \, D
 $$
 
-$$C$$ is the total compute in FLOPs. $$N$$ is the number of parameters each token uses. For a mixture-of-experts model that is the **active** parameters, not the total. $$D$$ is the number of training tokens. The rule ignores attention's own arithmetic, which grows with sequence length, and some small extras.
+$$C$$ is the total compute in FLOPs. $$N$$ is the number of parameters each token uses. For a mixture-of-experts model that is the **active** parameters, not the total. $$D$$ is the number of training tokens. The rule ignores attention's own arithmetic, which grows with sequence length, and it treats all 37B as matrix weights. An embedding is really a table, and a token only reads one row of it.
+
+The rule comes from OpenAI's paper on scaling laws ([Kaplan et al., 2020](https://arxiv.org/abs/2001.08361), Section 2.1), which writes the tokens as batch size times steps.
+
+You can count the 6 on a small matrix. Take 2 inputs, 3 outputs and so 6 weights. Forward, each output needs 2 multiplies and 2 adds, if we count the add that starts the sum from zero. That is $$3 \times 4 = 12$$ operations, 2 for each weight.
+
+Backward, the gradient of the 2 inputs needs $$2 \times 6 = 12$$. The gradient of the 6 weights needs a multiply and an add each, so 12 more. The total is 36, which is 6 for each weight.
 
 A tiny example: a dense model of 1B parameters on 1B tokens needs about $$6 \times 10^9 \times 10^9 = 6 \times 10^{18}$$ FLOPs. For V3, with 37B active parameters and 14.8T tokens:
 
@@ -200,8 +206,6 @@ Is 19% of the FP8 peak low? Not for this job. Attention, normalisation, the gate
 
 DeepSeek's own measurement agrees. The same Table 4 lists **385 TFLOPS** for each GPU, or 38.94% of the BF16 peak. That counts only the half of the attention scores that a left-to-right model needs. Our line from the 250 GFLOPs figure gives 386 TFLOPS and 39%.
 
-Epoch AI, a research group, ran the 6ND sum in January 2025 and put the use of the GPUs at "around 23%". Its share looks higher than our 17% only because it assumed the slower PCIe card, with a peak of $$1.5 \times 10^{15}$$ FP8 operations a second. The hardware paper says that DeepSeek uses the SXM version.
-
 The useful conclusion is the reverse one: the claimed GPU hours are physically reasonable. They need no hidden extra compute, and they are not so small that they need a miracle.
 
 > [!WARNING] This check has error bars
@@ -228,8 +232,6 @@ DeepSeek says little about its data, but what it says is specific. The report ch
 
 {{FIG:fim|Fill-in-the-middle in the PSM order of the V3 report. The file is cut in three, and the middle moves to the end, so ordinary next-token training learns to complete a gap. V3 does this to 10% of documents.}}
 
-The tokenizer paragraph hides a small fix. Some new tokens join punctuation with a line break. That compresses text, but a prompt that ends without a line break then looks unusual to the model. So during training, DeepSeek randomly splits some joined tokens back into two, and the model learns both forms.
-
 <details><summary>Research notes: what the R1 paper later added about the data</summary>
 
 The Nature version of the R1 paper (arXiv 2501.12948 v2, Supplementary A.1, page 13) adds a disclosure about the V3 base: "we exclusively use plain web pages and e-books, without incorporating any synthetic data." It then admits that "some web pages contain a significant number of OpenAI-model-generated answers", so the base model may learn from other models indirectly. The same document gives the knowledge cutoff of V3-Base as July 2024 and describes 10-gram decontamination that removed about six million potential maths texts (page 40). None of this is in the V3 report itself.
@@ -254,17 +256,29 @@ A training run does not use one learning rate from start to end. V3's starts wit
 >
 > The batch ramp follows the same logic from the other side. Early on, the weights are bad and almost any batch points in a useful direction, so small, cheap batches are enough. Later, the useful signal is subtle and noisy, and a bigger batch averages away more noise. The report does not say how the batch grows: in steps or in a straight line.
 
-The cosine part has a standard formula. The report names the curve but does not print it, so this is the usual form:
+The warm-up is a straight line. After $$n$$ steps, the learning rate is
+
+$$
+\eta_n = \eta_{\max} \times \frac{n}{2{,}000}, \qquad n \le 2{,}000
+$$
+
+$$\eta_{\max} = 2.2 \times 10^{-4}$$ is the full rate. At step 500 it is a quarter of that, $$5.5 \times 10^{-5}$$. The report gives the words and the numbers, and the formula is ours. Without a warm-up, the first steps would be full-size steps in directions measured on random weights.
+
+The cosine part has a standard formula. The report names the curve but does not print it, so this is the usual form, from Equation 5 of [SGDR](https://arxiv.org/abs/1608.03983) (Loshchilov and Hutter, 2016):
 
 $$
 \eta(t) = \eta_{\min} + \frac{1}{2}\left(\eta_{\max} - \eta_{\min}\right)\left(1 + \cos\frac{\pi t}{T_{d}}\right)
 $$
 
-Here $$\eta(t)$$ is the learning rate after $$t$$ tokens of the decay phase. $$\eta_{\max} = 2.2 \times 10^{-4}$$ is where it starts and $$\eta_{\min} = 2.2 \times 10^{-5}$$ is where it ends. $$T_d = 4.3\text{T}$$ is the length of the decay. At $$t = 0$$ the cosine is 1 and $$\eta = \eta_{\max}$$; at $$t = T_d$$ it is $$-1$$ and $$\eta = \eta_{\min}$$.
+Here $$\eta(t)$$ is the learning rate after $$t$$ tokens of the decay phase. $$\eta_{\max}$$ is where it starts and $$\eta_{\min} = 2.2 \times 10^{-5}$$ is where it ends. $$T_d = 4.3\text{T}$$ is the length of the decay.
+
+You can build it from the cosine in three moves. Over the decay, $$\cos(\pi t / T_d)$$ falls from 1 to $$-1$$. Add 1 and take half, and it falls from 1 to 0. Multiply by the gap $$\eta_{\max} - \eta_{\min}$$ and add the floor $$\eta_{\min}$$, and it falls from the first rate to the last.
+
+The curve is a choice, not a law. A straight line would also join the two rates, but it turns sharply at both ends. The cosine is flat there, so the brake goes on and comes off gently.
 
 Check the middle by hand. At $$t = T_d / 2$$ the cosine is 0, so $$\eta = 2.2 \times 10^{-5} + 0.5 \times 1.98 \times 10^{-4} = 1.21 \times 10^{-4}$$. Our script prints the same value at 12.15T tokens. The four parts, with the warm-up inside the first, also add up: 10 + 4.3 + 0.333 + 0.167 = 14.8T tokens.
 
-{{FIG:schedule|The two schedules of V3's pre-training, drawn from the numbers on pages 22 and 23. The warm-up of 2,000 steps is only about 0.2% of the run, so it looks like a vertical line. The learning rate then stays flat until 10T tokens and brakes along a cosine. The batch grows five times over the first 469B tokens; the report does not give the shape of that ramp.}}
+{{FIG:schedule|The two schedules of V3's pre-training, drawn from the numbers on pages 22 and 23. The warm-up of 2,000 steps covers only about 0.2% of the tokens if the batch ramp is a straight line, so it looks vertical. The learning rate then stays flat until 10T tokens and brakes along a cosine. The batch grows five times over the first 469B tokens; the report does not give the shape of that ramp.}}
 
 How many steps did the run take? The report does not say, but the batch sizes let us estimate it. One step reads a batch of sequences, so
 
@@ -272,15 +286,17 @@ $$
 \text{tokens in a step} = \text{batch size} \times \text{sequence length}, \qquad \text{steps} = \frac{\text{tokens}}{\text{tokens in a step}}
 $$
 
-A small example: a batch of 2 sequences of 4 tokens is 8 tokens in a step, so 80 tokens take 10 steps. At V3's full batch, a step holds $$15{,}360 \times 4{,}096 = 62{,}914{,}560$$ tokens. The 14.331T tokens after the ramp take $$14.331 \times 10^{12} / 62{,}914{,}560 = 227{,}785$$ steps. The ramp needs one more formula, because the batch changes while the tokens go by. Assume that it grows in a straight line with the tokens read (the report does not say):
+A small example: a batch of 2 sequences of 4 tokens is 8 tokens in a step, so 80 tokens take 10 steps. At V3's full batch, a step holds $$15{,}360 \times 4{,}096 = 62{,}914{,}560$$ tokens. The 14.331T tokens after the ramp take $$14.331 \times 10^{12} / 62{,}914{,}560 = 227{,}785$$ steps.
+
+The ramp needs one more formula, because the batch changes while the tokens go by. Assume that it grows in a straight line with the tokens read (the report does not say). Then after $$D$$ tokens of the ramp, the batch is $$b(D) = b_0 + (b_1 - b_0) D / D_r$$. A small piece of $$dD$$ tokens takes $$dD / (L \, b(D))$$ steps. The integral adds all the pieces, and the integral of one over a straight line is a logarithm:
 
 $$
-\text{steps in the ramp} = \frac{D_r}{L \, (b_1 - b_0)} \, \ln\frac{b_1}{b_0}
+\text{steps in the ramp} = \int_0^{D_r} \frac{dD}{L \, b(D)} = \frac{D_r}{L \, (b_1 - b_0)} \, \ln\frac{b_1}{b_0}
 $$
 
-$$D_r$$ is the tokens in the ramp and $$L$$ is the sequence length. $$b_0$$ and $$b_1$$ are the first and last batch sizes, and $$\ln$$ is the natural logarithm. The logarithm is there because small batches use up more steps for each token than large ones. A small case: 80 tokens, sequences of 4, and a batch that grows from 1 to 2 give $$80 / (4 \times 1) \times 0.693 = 13.9$$ steps. That lies between the 20 steps of batch 1 and the 10 of batch 2.
+$$D_r$$ is the tokens in the ramp and $$L$$ is the sequence length. $$b_0$$ and $$b_1$$ are the first and last batch sizes, and $$\ln$$ is the natural logarithm. This formula is our own. A small case: 80 tokens, sequences of 4, and a batch that grows from 1 to 2 give $$80 / (4 \times 1) \times 0.693 = 13.9$$ steps. That lies between the 20 steps of batch 1 and the 10 of batch 2.
 
-For V3, $$\ln(15{,}360 / 3{,}072) = \ln 5 = 1.609$$, so the ramp takes $$469 \times 10^{9} / (4{,}096 \times 12{,}288) \times 1.609 = 14{,}997$$ steps. That gives about **243,000 steps** for the whole run.
+For V3, $$\ln(15{,}360 / 3{,}072) = \ln 5 = 1.6094$$, so the ramp takes $$469 \times 10^{9} / (4{,}096 \times 12{,}288) \times 1.6094 = 14{,}997$$ steps. That gives about **243,000 steps** for the whole run.
 
 ```
 2. Tokens per optimizer step
@@ -290,7 +306,9 @@ For V3, $$\ln(15{,}360 / 3{,}072) = \ln 5 = 1.609$$, so the ramp takes $$469 \ti
    total: about 242,782 steps
 ```
 
-The same paragraph sets the other knobs. AdamW with $$\beta_1 = 0.9$$, $$\beta_2 = 0.95$$ and weight decay 0.1, gradient clipping at 1.0, initial weights with standard deviation 0.006. Two knobs from [the architecture page](deepseek-2-the-v3-architecture.md) also change during the run. The multi-token prediction loss weight drops from 0.3 to 0.1 after 10T tokens. The bias update speed of the aux-loss-free balancer is 0.001 until 14.3T tokens, then 0. So the balancing biases stop moving for the last 500B tokens.
+The same paragraph sets the other knobs. The optimizer is AdamW with $$\beta_1 = 0.9$$, $$\beta_2 = 0.95$$ and weight decay 0.1. [The page on FP8 sums](deepseek-fp8-sums-and-mixed-precision.md#the-adamw-step-and-why-master-weights-stay-wide) writes out its step. Gradients are clipped at a norm of 1.0, and the initial weights have a standard deviation of 0.006.
+
+Two knobs from [the architecture page](deepseek-2-the-v3-architecture.md) also change during the run. The multi-token prediction loss weight drops from 0.3 to 0.1 after 10T tokens. The bias update speed of the aux-loss-free balancer is 0.001 until 14.3T tokens, then 0. So the balancing biases stop moving for the last 500B tokens.
 
 ## Stretching the context to 128K tokens
 
@@ -312,7 +330,47 @@ A model trained at 4K positions has never seen the RoPE angles of position 100,0
 >
 > The decoupled key ties back to MLA on [the architecture page](deepseek-2-the-v3-architecture.md). In MLA, position lives in a small separate part of 64 numbers. The query has such a part and the key has one. Both rotate, and the released code gives both the same stretched angles. The rest of the query and the key does not rotate, so it needs no stretching. The learning rate is the final one of pre-training, so the model changes gently.
 
-A long input spreads attention over many more tokens, so each score counts for less. YaRN makes up for that with one fixed factor that makes the scores larger. The report gives it as
+### Which rotations YaRN slows down
+
+The position key of V3 has 64 numbers, and RoPE rotates them as 32 pairs. Each pair turns at its own speed, like the hands of a clock. Pair $$k$$, counted from 0 to 31, turns by an angle $$\theta_k$$ for each token, so one full turn takes $$\lambda_k$$ tokens:
+
+$$
+\theta_k = 10{,}000^{-2k/64}, \qquad \lambda_k = \frac{2\pi}{\theta_k}
+$$
+
+Pair 0 has $$\theta_0 = 1$$, so a full turn takes $$2\pi = 6.3$$ tokens. Pair 31 needs 47,117 tokens. The question is what each pair has seen in training. Count its turns in a window of $$L = 4{,}096$$ tokens:
+
+$$
+r_k = \frac{L}{\lambda_k}
+$$
+
+Pair 0 made 652 turns, so its angles cover the whole circle closely. A longer input adds only angles between the known ones. Pair 31 made only 0.087 of a turn. Two tokens 131,072 apart differ by 2.78 turns, far outside the small arc the model saw. So the slow pairs must be slowed further, and the fast ones left alone, because they tell near tokens apart.
+
+YaRN writes that rule with a weight $$\gamma_k$$ that says how much of the old speed to keep:
+
+$$
+\gamma_k = \min\left(1, \max\left(0, \frac{r_k - \alpha}{\beta - \alpha}\right)\right), \qquad \theta'_k = (1 - \gamma_k) \frac{\theta_k}{s} + \gamma_k \, \theta_k
+$$
+
+$$\theta'_k$$ is the new speed, and $$s = 40$$ is the scale. The limits are $$\alpha = 1$$ turn and $$\beta = 32$$ turns. Below 1 turn, $$\gamma_k = 0$$ and the pair turns 40 times slower. Above 32 turns, $$\gamma_k = 1$$ and nothing changes. In between, the pair gets a mix.
+
+These are Equations 8, 10, 11 and 13 of [the YaRN paper](https://arxiv.org/abs/2309.00071), and the V3 report gives the three constants. The limits are a choice, found by experiment on Llama models.
+
+By hand, for pair 16: $$\theta_{16} = 0.01$$, $$\lambda_{16} = 628.3$$ and $$r_{16} = 6.52$$. So $$\gamma_{16} = 5.52 / 31 = 0.178$$, and the new speed is $$0.822 \times 0.00025 + 0.178 \times 0.01 = 0.00199$$. That is 5.0 times slower. Pair 31 now makes $$2.78 / 40 = 0.07$$ of a turn over 131,072 tokens, less than the 0.087 it knew.
+
+{{SK:d3_yarn|In short: 32 pairs, from fast to slow. The released code leaves the first 11 pairs alone, blends 12, and slows the last 9 by 40 times. Only the slow pairs leave the arc they saw in training.}}
+
+DeepSeek's released code uses the same two ends but a different ramp between them. It rounds the limits to pairs 10 and 23 and falls in a straight line with the pair number, not with the turns:
+
+$$
+\gamma^{\text{code}}_k = \min\left(1, \max\left(0, \frac{23 - k}{23 - 10}\right)\right)
+$$
+
+Pair 16 gets $$\gamma = 7/13 = 0.538$$. It keeps $$0.538 + 0.462 / 40 = 0.55$$ of its speed, so it turns 1.8 times slower, not 5.0.
+
+### Sharper scores for longer inputs
+
+A long input spreads attention over many more tokens, so each one gets a smaller share. YaRN makes up for that with one fixed factor that multiplies the scores. The report gives it as
 
 $$
 \sqrt{t} = 0.1 \ln s + 1
@@ -320,9 +378,11 @@ $$
 
 $$s$$ is the scale of the stretch, which DeepSeek sets to 40. $$\ln$$ is the natural logarithm. $$\sqrt{t}$$ is the factor that the query side and the key side each get. A check with a round number: for $$s = 1$$, no stretch, $$\ln 1 = 0$$ and the factor is exactly 1. For $$s = 40$$, $$\ln 40 = 3.689$$, so the factor is $$0.1 \times 3.689 + 1 = 1.369$$.
 
-A score is a product of a query and a key, so the factor enters twice. The released inference code (`model.py`) multiplies every attention score by its square, $$1.369^2 = 1.874$$. It does so when the model is set up for a window longer than 4,096 tokens. The report does not say why $$s$$ is 40 and not 32, the ratio of 128K to 4K.
+There is no derivation behind the 0.1. The YaRN authors tried many scales on LLaMA models, looked for the factor with the best result, and fitted this curve (Section 3.3, Equation 15). They write the left side as $$\sqrt{1/t}$$, because their $$t$$ divides the scores. The V3 report prints $$\sqrt{t}$$. The number is the same.
 
-These two phases cost 119K GPU hours for about 126B tokens. With the first equation of this page turned round, that is $$119\text{K} / 0.1258 = 946\text{K}$$ GPU hours per trillion tokens, 5.3 times the pre-training rate. The report does not explain the gap. Our reading is that attention costs grow with the length of a sequence.
+A score is a product of a query and a key, so the factor enters twice. The released inference code (`model.py`) multiplies every attention score by its square, $$1.369^2 = 1.874$$. The gaps between scores grow, and softmax turns gaps into shares. For two scores 0 and 1, the second token's share rises from 73.1% to 86.7%. It does so when the model is set up for a window longer than 4,096 tokens. The report does not say why $$s$$ is 40 and not 32, the ratio of 128K to 4K.
+
+These two phases cost 119K GPU hours for about 126B tokens. With the first equation of this page turned round, that is $$119\text{K} / 0.1258 = 946\text{K}$$ GPU hours per trillion tokens, 5.3 times the pre-training rate. The report does not explain the gap. Attention costs grow with the length of a sequence, but that is not all of it. By our count of V3's attention scores, the arithmetic for each token grows only about 3.3 times.
 
 The V3.1 model card, months later, gives a useful cross-check. It says the 32K phase "has been increased 10-fold to 630B tokens" and the 128K phase "extended by 3.3x to 209B tokens". Our numbers give 10.0 and 3.32 times the V3 phases.
 
@@ -347,7 +407,9 @@ The V3.1 model card, months later, gives a useful cross-check. It says the 32K p
 - DeepSeek-V3.1 model card: [huggingface.co/deepseek-ai/DeepSeek-V3.1](https://huggingface.co/deepseek-ai/DeepSeek-V3.1)
 - DeepSeek-V3 inference code, `model.py`: [github.com/deepseek-ai/DeepSeek-V3](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py)
 - NVIDIA H100 specifications: [nvidia.com/en-us/data-center/h100](https://www.nvidia.com/en-us/data-center/h100/)
-- Third-party views: [SemiAnalysis, DeepSeek Debates](https://newsletter.semianalysis.com/p/deepseek-debates); [Dario Amodei, On DeepSeek and Export Controls](https://www.darioamodei.com/post/on-deepseek-and-export-controls); [Epoch AI, What went into training DeepSeek-R1?](https://epoch.ai/gradient-updates/what-went-into-training-deepseek-r1)
+- Third-party views: [SemiAnalysis, DeepSeek Debates](https://newsletter.semianalysis.com/p/deepseek-debates)
+- Kaplan et al. (2020). Scaling Laws for Neural Language Models. [arXiv 2001.08361](https://arxiv.org/abs/2001.08361)
+- Loshchilov and Hutter (2016). SGDR: Stochastic Gradient Descent with Warm Restarts. [arXiv 1608.03983](https://arxiv.org/abs/1608.03983)
 - Our scripts: `code/deepseek/part3_numbers.py`, `figs_part3.py`, `shots_part3.py`, `sketches_p3.mjs`
 
 <!--PAGE
@@ -457,7 +519,15 @@ $$
 
 $$PP$$ is the number of pipeline stages. $$F$$ is the time of one forward chunk, and $$B$$ is the time of one backward chunk. A chunk is the work of one stage on one micro-batch.
 
-Check it by hand with the toy: 4 stages, $$F = 1$$ and $$B = 2$$ give $$(4 - 1) \times (1 + 2) = 9$$ units. The last GPU waits 3 units at the start and 6 at the end, and the simulator also measured 9. For V3's 16 stages with the same toy times, the rule gives $$15 \times 3 = 45$$ units. More micro-batches make the useful work longer, so the bubble becomes a smaller share. It never goes away.
+Check it by hand with the toy: 4 stages, $$F = 1$$ and $$B = 2$$ give $$(4 - 1) \times (1 + 2) = 9$$ units. The last GPU waits 3 units at the start and 6 at the end, and the simulator also measured 9. For V3's 16 stages with the same toy times, the rule gives $$15 \times 3 = 45$$ units. The rule is the first row of Table 2 in the V3 report, shown below, and it goes back to the pipeline papers before it.
+
+More micro-batches make the useful work longer, so the bubble becomes a smaller share. With $$m$$ micro-batches, a GPU works for $$m(F + B)$$ units, so the idle share is
+
+$$
+\text{idle share} = \frac{\text{bubble}}{m(F + B) + \text{bubble}} = \frac{PP - 1}{m + PP - 1}
+$$
+
+The toy has $$m = 8$$ and gives $$3 / 11 = 27\%$$, as the simulator printed. With 80 micro-batches it is $$3 / 83 = 3.6\%$$. But 16 stages with 8 micro-batches waste $$15 / 23 = 65\%$$. So a long pipeline needs many micro-batches or a better schedule. The share never reaches zero.
 
 ### The network problem
 
@@ -473,6 +543,14 @@ V3 has a second, bigger problem. Each mixture-of-experts layer sends every token
 > A 1:1 ratio means the GPU spends as long waiting for the network as it spends computing. Run naively, half the cluster's time is waiting. That is far worse than the bubble.
 >
 > The way out is an old one: do two things at once. A GPU can compute on some of its cores while other cores drive the network. The trick is to always have something to compute while the network is busy. A forward chunk of one micro-batch and a backward chunk of another are independent, so one can send while the other computes.
+
+How much can that save? Take one pair, a forward and a backward chunk. Say the pair computes for $$C$$ units and sends for $$N$$ units. In turn, the two times add. At the same time, only the longer one counts:
+
+$$
+T_{\text{in turn}} = C + N, \qquad T_{\text{overlapped}} = \max(C, N)
+$$
+
+With $$C = N = 3$$, a pair takes 6 units in turn. In a long overlapped run, each pair adds 3. At DeepSeek's ratio of 1:1, a perfect overlap halves the time, and that is the best case. If sending took twice as long as computing, 3 against 6, the network would still set the pace: 9 units would only fall to 6. This is our own simple model of a long run. A short run also pays for its ends, where a chunk has no partner. So the two pairs in the figure below take 8 units, not 6.
 
 {{SK:d3_balance|In short: on V3's cluster, sending takes as long as computing. Done one after the other, half of the time is waiting. DualPipe puts the sending of one chunk under the computing of another.}}
 
@@ -497,7 +575,15 @@ The name DualPipe comes from the full schedule. Micro-batches enter from both en
 
 Why does that help? In a one-way pipeline, the last GPU has nothing to do until the first micro-batch reaches it. With a second copy of the model that runs the other way, the last GPU holds stage 1 of that copy. It starts at time zero.
 
-We tested this on the same toy: 4 GPUs, 8 micro-batches, forward 1 unit, backward 2. Half of the micro-batches enter at the left and half at the right. The chunks are plain: no overlap with the network, and no other trick.
+The two copies read different micro-batches, so they get different gradients. Before the update, the matching stages add their gradients together, as [DeepSeek's example](https://github.com/deepseek-ai/DualPipe/blob/main/examples/example_dualpipe.py) does:
+
+$$
+g = g_{\rightarrow} + g_{\leftarrow}
+$$
+
+$$g_{\rightarrow}$$ is the gradient of a weight from the left-to-right copy, and $$g_{\leftarrow}$$ is the one from the right-to-left copy. If they are 2 and 6, both copies use 8, or 4 if the loss is an average over the two halves. Without this step, the copies would drift apart into two different models.
+
+We tested the two directions on the same toy: 4 GPUs, 8 micro-batches, forward 1 unit, backward 2. Half of the micro-batches enter at the left and half at the right. The chunks are plain: no overlap with the network, and no other trick.
 
 ```
 6c. Toy schedule fed from BOTH ends (plain chunks: no overlap, no split backward), F = 1, B = 2
@@ -521,7 +607,14 @@ $$
 \text{bubble}_{\text{two ends, plain}} = \left(\frac{PP}{2} - 1\right)(F + B)
 $$
 
-The reason is distance. A micro-batch that enters at one end meets the other stream in the middle. So no GPU is more than half a pipeline away from fresh work. By hand: $$(4/2 - 1) \times 3 = 3$$ for 4 stages and $$(16/2 - 1) \times 3 = 21$$ for 16, and the simulator agrees with both. This rule is our fit to our toy. The report prints a different, stronger formula, because the real DualPipe adds two more tricks.
+The reason is distance, and we can derive it. Take one of the two GPUs in the middle. The nearest end is $$PP/2 - 1$$ stages away.
+
+1. At the start, its first input must cross those stages, one forward each. It waits at least $$(PP/2 - 1) F$$.
+2. At the end, its last gradient must still cross the same number of stages on its way out, one backward each. So it stops at least $$(PP/2 - 1) B$$ before the step is over.
+3. Add the two waits, and you get the rule as the least possible idle time of this GPU.
+4. Every GPU has the same amount of work in the same total time. So every GPU has the same idle time.
+
+Our toy reaches this minimum. By hand: $$(4/2 - 1) \times 3 = 3$$ for 4 stages and $$(16/2 - 1) \times 3 = 21$$ for 16, and the simulator agrees with both. The rule is ours, for plain chunks. The report prints a smaller bubble, because the real DualPipe adds two more tricks.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · Figure 5 and Table 2 · page 13
 > [![Figure 5: the DualPipe schedule for 8 devices and 20 micro-batches, with forward cells in orange, backward in green and blue, and overlapped pairs outlined](/img/deepseek/papers/p3-fig5.png)](/img/deepseek/papers/p3-fig5.png)
@@ -531,7 +624,7 @@ The reason is distance. A micro-batch that enters at one end meets the other str
 >
 > **What it means:**
 >
-> In Figure 5, device 0 starts with micro-batches 0 to 6 of the forward direction, while device 7 starts the reverse direction. They meet in the middle, and from then on almost every cell is a double cell: a forward and a backward overlapped. The white gaps are the remaining bubbles, and there are few.
+> In Figure 5, device 0 starts with micro-batches 0 to 6 of the forward direction, while device 7 starts the reverse direction. The step has three phases. It fills up with plain forwards. In the middle, most cells are double: a forward and a backward overlapped. At the end it drains with plain backwards and leftover weight parts. The white gaps are the remaining bubbles, and there are few.
 >
 > The price is in the table: two copies of the parameters. The report says this "does not significantly increase the memory consumption since we use a large EP size". Our memory budget near the end of this page agrees: expert weights shrink 64 times, so a second stage on each GPU costs little.
 
@@ -541,9 +634,18 @@ $$
 \text{1F1B: } (PP-1)(F+B) \qquad \text{ZB1P: } (PP-1)(F+B-2W) \qquad \text{DualPipe: } \left(\frac{PP}{2}-1\right)(F\&B+B-3W)
 $$
 
-Two symbols are new. $$W$$ is the time of the "backward for weights" part of a backward chunk. It can be moved into a gap, so it is subtracted. $$F\&B$$ is the time of one forward chunk and one backward chunk that run overlapped on one GPU, as in Figure 4. ZB1P is the schedule of the ZeroBubble paper. The first bracket of the DualPipe formula is the "half the stages" factor that our toy measured.
+Two symbols are new. $$W$$ is the time of the "backward for weights" part of a backward chunk. $$F\&B$$ is the time of one forward chunk and one backward chunk that run overlapped on one GPU, as in Figure 4. ZB1P is the schedule that the [ZeroBubble paper](https://arxiv.org/abs/2401.10241) calls ZB-H1 (its Table 2). That paper writes $$T_B$$ for the input part alone, so its $$T_F + T_B - T_W$$ is the same number as $$F + B - 2W$$ here.
 
-The report does not print real values of $$F$$, $$B$$ and $$W$$, so we use toy times. Take $$F = 1$$, $$B = 2$$, of which $$W = 1$$ is the weight part. Assume no gain from overlapping compute, so $$F\&B = F + B = 3$$.
+Why is $$W$$ subtracted twice? Look again at the last GPU of a one-way pipeline.
+
+- **Once, because the gradient travels faster.** The stage before needs only the input part, which takes $$B - W$$. So the last gradient crosses the $$PP - 1$$ other stages in $$(PP - 1)(B - W)$$.
+- **Once more, because the weight parts fill the wait.** The last GPU keeps $$PP - 1$$ of its weight parts for the end. It does them while that gradient travels, so $$(PP - 1)W$$ of the wait becomes work.
+
+Together with the wait $$(PP - 1)F$$ at the start, that leaves $$(PP - 1)(F + B - 2W)$$.
+
+The report prints the DualPipe formula with no derivation. Its first bracket is the "half the stages" factor that we just derived. For the second bracket we have no short proof, so we tested it. We copied the list of steps from [DeepSeek's released code](https://github.com/deepseek-ai/DualPipe) and replayed it with toy times.
+
+The report does not print real values of $$F$$, $$B$$ and $$W$$. Take $$F = 1$$, $$B = 2$$, of which $$W = 1$$ is the weight part. Assume no gain from overlapping compute, so $$F\&B = F + B = 3$$.
 
 | Schedule | Formula with the toy times | 4 stages | 16 stages (V3) |
 |---|---|---|---|
@@ -552,7 +654,16 @@ The report does not print real values of $$F$$, $$B$$ and $$W$$, so we use toy t
 | Two ends, plain chunks (our toy) | $$(PP/2-1) \times 3$$ | 3 | 21 |
 | DualPipe | $$(PP/2-1) \times (3 + 2 - 3)$$ | 2 | 14 |
 
-Check one cell by hand: DualPipe at 16 stages is $$(16/2 - 1) \times (3 + 2 - 3) = 7 \times 2 = 14$$ units. Against ZB1P, the gain in the formula looks small: 14 against 15. The large gain is the network time that Figure 4 hides, and the bubble formulas do not show it.
+Check one cell by hand: DualPipe at 16 stages is $$(16/2 - 1) \times (3 + 2 - 3) = 7 \times 2 = 14$$ units. The replay gives the same numbers, for every GPU:
+
+```
+6d. The two split-backward schedules, replayed with F = 1, B = 2 (of which W = 1), F&B = 3
+    4 stages, 8 micro-batches: idle time per GPU  ZB1P 3 (formula 3)   DualPipe 2 (formula 2), activations held 5
+    8 stages, 16 micro-batches: idle time per GPU  ZB1P 7 (formula 7)   DualPipe 6 (formula 6), activations held 9
+   16 stages, 32 micro-batches: idle time per GPU  ZB1P 15 (formula 15)   DualPipe 14 (formula 14), activations held 17
+```
+
+The last column is the $$PP + 1$$ of Table 2, for 4, 8 and 16 stages. With uneven times, for example an input part longer than a forward, the chunks no longer line up. The replay can then differ from the formula. Against ZB1P, the gain in the formula looks small: 14 against 15. The large gain is the network time that Figure 4 hides, and the bubble formulas do not show it.
 
 DeepSeek open-sourced DualPipe in February 2025. The repository also has DualPipeV, a "cut-in-half" variant that the README credits to Sea AI Lab. Its table gives DualPipeV the same bubble formula on half the devices.
 
@@ -580,7 +691,7 @@ The custom kernels behind this became DeepEP, an open-source library for expert-
 
 Without tensor parallelism, each GPU must hold more of the model. Our script makes a rough budget. It assumes even stages, and two stages on each GPU because of DualPipe's two copies. It uses the formats the report states: BF16 weights, 32-bit gradients and master weights, BF16 AdamW moments.
 
-The budget counts the model state only, in bytes:
+The budget counts the model state only, in bytes. The formula is ours:
 
 $$
 \text{bytes on a GPU} = P \times (2 + 4) + \frac{P_{\text{shared}} \times 8}{128} + \frac{P_{\text{expert}} \times 8}{2}
@@ -588,7 +699,7 @@ $$
 
 $$P$$ is the number of parameters a GPU holds. Each one needs 2 bytes for its BF16 weight and 4 for its 32-bit gradient. The optimizer state needs 8 more bytes: 4 for the master weight and 2 for each of the two AdamW moments. ZeRO-1 divides that state by the number of copies. $$P_{\text{shared}}$$, the part outside the routed experts, has 128 copies in a stage. $$P_{\text{expert}}$$, the routed experts, has 2.
 
-A small example: 1B parameters with no sharing need $$10^9 \times (6 + 8) = 14$$ GB. For one V3 GPU, the counts come from two divisions. The shared part is $$17.45\text{B} \times 2/16 = 2.18\text{B}$$, for two stages of 16. The expert part is $$665.2\text{B} \times 2/(16 \times 64) = 1.30\text{B}$$, because experts are also split 64 ways. The script does the rest:
+A small example: 1B parameters with no sharing need $$10^9 \times (6 + 8) = 14$$ GB. For V3, count the routed experts first. There are 58 expert layers, and the multi-token prediction module adds one more. Each has 256 experts of three matrices: $$59 \times 256 \times 3 \times 7{,}168 \times 2{,}048 = 665.2\text{B}$$. Everything else, mostly attention, adds 17.45B. For one GPU, two divisions follow. The shared part is $$17.45\text{B} \times 2/16 = 2.18\text{B}$$, for two stages of 16. The expert part is $$665.2\text{B} \times 2/(16 \times 64) = 1.30\text{B}$$, because experts are also split 64 ways. The script does the rest:
 
 ```
 7. Rough memory budget per GPU (DERIVED; our reading of the plan, not a number from the paper)
@@ -631,7 +742,7 @@ The report does name three ways in which DeepSeek saved memory.
 > - Each token crosses InfiniBand to **at most 4 nodes**, and 20 of a GPU's processing units are enough to move the data.
 > - Our rough budget puts the model state at **26.2 GB** on each GPU. Routed experts are 97% of the parameters, but each GPU holds only 4 of 256.
 
-**Next.** The schedule saves time. The number format saves time, memory and network at once. [FP8 training](deepseek-fp8-training.md) shows how V3 did most of its arithmetic on one-byte numbers without breaking the run.
+**Next.** The schedule saves time. The number format saves time, memory and network at once. [The page on FP8](deepseek-fp8-training.md) shows how V3 did most of its arithmetic on one-byte numbers without breaking the run.
 
 ## References
 
@@ -644,13 +755,13 @@ The report does name three ways in which DeepSeek saved memory.
 
 <!--PAGE
 slug: deepseek-fp8-training
-title: "FP8: How DeepSeek-V3 Trained on One-Byte Numbers"
-description: "FP8 from the bits up: what one byte can hold, why one scale for a tensor breaks, 1 x 128 tiles, FP32 sums every 128 products, and what later models changed."
+title: "FP8: What One Byte Can Hold, and Why Groups Need Scales"
+description: "FP8 from the bits up: what one byte can hold, how to round by hand, why one scale for a whole tensor breaks, and how 1 x 128 tiles repair it."
 -->
 
 [The page before this one](deepseek-dualpipe-and-the-training-cluster.md) showed how 2,048 GPUs shared the training of DeepSeek-V3. This page is about the numbers inside those GPUs. Most of V3's matrix products ran on numbers that take **one byte**, where the usual formats take two or four.
 
-One byte can hold only 256 different values. So the question of this page is how a 671B-parameter model can learn from arithmetic that coarse. We build the format from its bits, break it with one large number, and then repair it the way DeepSeek did. Two small experiments on a laptop CPU show each step.
+One byte can hold only 256 different values. So the question of this page is how a 671B-parameter model can learn from arithmetic that coarse. We build the format from its bits, break it with one large number, and then repair it the way DeepSeek did. A small experiment on a laptop CPU shows each step. [The page after this one](deepseek-fp8-sums-and-mixed-precision.md) adds such numbers up.
 
 ## Why train in 8 bits
 
@@ -663,21 +774,28 @@ The reason is speed and space. The report says FP8 "theoretically doubles the co
 A floating-point number is scientific notation in binary: a sign, an exponent and a mantissa. The exponent says which power of two the number is near. The mantissa says how far it is above that power.
 
 > [!DEFINITION] FP32, BF16 and FP8
-> **FP32** uses 32 bits: 8 for the exponent, 23 for the mantissa. **BF16** uses 16 bits: the same 8-bit exponent, so the same range, but only 7 mantissa bits. **FP8** uses 8 bits in two common forms. **E4M3** has 4 exponent and 3 mantissa bits, and its largest number is 448. **E5M2** has 5 and 2: more range, less precision.
+> **FP32** uses 32 bits: 8 for the exponent, 23 for the mantissa. **BF16** uses 16 bits: the same 8-bit exponent, so almost the same range, but only 7 mantissa bits. **FP8** uses 8 bits in two common forms. **E4M3** has 4 exponent and 3 mantissa bits, and its largest number is 448. **E5M2** has 5 and 2: more range, less precision.
 
 {{FIG:formats|The bits of four number formats. Every bit of exponent buys range and every bit of mantissa buys precision. FP8 E4M3 can hold numbers up to 448, with only 8 steps between 1 and 2.}}
 
-V3 uses E4M3 for all its FP8 numbers. Its eight bits are one sign bit, four exponent bits and three mantissa bits, and they stand for this number:
+V3 uses E4M3 for all its FP8 numbers. The format comes from a paper by NVIDIA, Arm and Intel ([Micikevicius et al., 2022](https://arxiv.org/abs/2209.05433), Table 1). Its eight bits are one sign bit, four exponent bits and three mantissa bits, and they stand for this number:
 
 $$
 x = (-1)^{S} \times 2^{E - 7} \times \left(1 + \frac{M}{8}\right)
 $$
 
-$$S$$ is the sign bit, 0 or 1. $$E$$ is the four exponent bits read as a whole number, from 1 to 15. $$M$$ is the three mantissa bits read as a whole number, from 0 to 7. So $$M/8$$ moves the value in steps of one eighth between one power of two and the next.
+$$S$$ is the sign bit, 0 or 1. $$E$$ is the four exponent bits read as a whole number, from 1 to 15. $$M$$ is the three mantissa bits read as a whole number, from 0 to 7. So $$M/8$$ moves the value in steps of one eighth between one power of two and the next. The $$-7$$ is a choice called the bias. It puts 1 near the middle of the range, so the format has room for both large and small numbers.
 
 Try the byte `0 1000 100`. The sign is 0, so the number is positive. $$E = 8$$ gives $$2^{8-7} = 2$$. $$M = 4$$ gives $$1 + 4/8 = 1.5$$. The number is $$2 \times 1.5 = 3$$.
 
-Two limits follow from the same equation. The largest value has $$E = 15$$ and $$M = 6$$: $$2^{8} \times 1.75 = 448$$. (The code with $$M = 7$$ is kept for "not a number".) The smallest normal value has $$E = 1$$ and $$M = 0$$: $$2^{-6} = 0.015625$$. Below that, $$E = 0$$ marks a special band with plain steps of $$2^{-9} = 0.00195$$, down to zero.
+Two limits follow from the same equation. The largest value has $$E = 15$$ and $$M = 6$$: $$2^{8} \times 1.75 = 448$$. (The code with $$M = 7$$ is kept for "not a number".) The smallest normal value has $$E = 1$$ and $$M = 0$$: $$2^{-6} = 0.015625$$. 
+Below that, the code $$E = 0$$ marks a special band. Here the leading 1 is dropped, and the power stays at $$2^{-6}$$:
+
+$$
+x = (-1)^{S} \times 2^{-6} \times \frac{M}{8} = (-1)^{S} \times M \times 2^{-9}
+$$
+
+The values are plain steps of $$2^{-9} = 0.00195$$, from $$M = 7$$ down to 0. For example, the byte `0 0000 010` is $$2 \times 0.00195 = 0.0039$$. Without this band, zero would have no code, and the values would jump from 0.0156 straight to nothing.
 
 ### Rounding a number by hand
 
@@ -715,17 +833,27 @@ A. FP8 E4M3 (4 exponent bits, 3 mantissa bits)
    between 1 and 2 there are only 8 steps: 1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 2
 ```
 
-Two kinds of damage show up. First, every normal number moves by up to half a step. A step is one eighth of the power of two below the number, so the error is at most $$1/16 = 6.25\%$$ of the number. Second, very small numbers fall off the bottom: 0.0001 becomes 0.
+Two kinds of damage show up. First, a number moves to the nearest mark. Second, very small numbers fall off the bottom: 0.0001 becomes 0.
+
+The first kind has a limit, for every normal number up to 448:
+
+$$
+\frac{|\mathrm{fp8}(x) - x|}{|x|} \le \frac{1}{16} = 6.25\%
+$$
+
+Three moves show why. Let $$p$$ be the power of two just below $$|x|$$. The marks near $$x$$ are $$p/8$$ apart. The nearest mark is at most half a step away, so the move is at most $$p/16$$. And $$|x|$$ is at least $$p$$, so the move divided by $$|x|$$ is at most $$1/16$$.
+
+The worst real case is 1.0625, halfway between 1 and 1.125: it moves by 0.0625, which is 5.9%. So the error follows the size of the number. That is why FP8 can hold 0.02 and 400 in one format.
 
 ## Why one scale for a whole tensor breaks
 
-FP8 has a narrow window of sizes, from about 0.002 to 448. Real activations do not sit in that window by themselves. So before a group of numbers is stored, every number in it is multiplied by one shared **scale** that moves the largest one to 448. This is called **quantization**. To read the numbers back, divide by the same scale.
+FP8 has a narrow window of sizes, from about 0.002 to 448. Real activations do not sit in that window by themselves. So before a group of numbers is stored, every number in it is multiplied by one shared **scale** that moves the largest one to 448. This is called **quantization**. To read the numbers back, divide by the same scale. The report describes this rule in words (Section 3.3.2), and the letters are ours:
 
 $$
 s = \frac{448}{\max_{i \in G} |x_i|}, \qquad q_i = \mathrm{fp8}(s \, x_i), \qquad \hat{x}_i = \frac{q_i}{s}
 $$
 
-$$G$$ is the group that shares one scale. $$x_i$$ is one number of the group, and the bars mean its size without the sign. $$s$$ is the scale, chosen so that the largest number in the group lands on 448. $$\mathrm{fp8}$$ is the rounding of the last section. $$q_i$$ is the stored one-byte number, and $$\hat{x}_i$$ is what comes back.
+$$G$$ is the group that shares one scale. $$x_i$$ is one number of the group, and the bars mean its size without the sign. $$s$$ is the scale, chosen so that the largest number in the group lands on 448. $$\mathrm{fp8}$$ is the rounding of the last section. $$q_i$$ is the stored one-byte number, and $$\hat{x}_i$$ is what comes back. If every number in the group is 0, the bottom would be 0. Code therefore puts a tiny floor under it, such as $$10^{-12}$$ in our script.
 
 Work it for a group of four numbers: 0.5, −1.2, 2.0 and 0.01. Follow the smallest one.
 
@@ -768,7 +896,44 @@ The number, the format and the rounding did not change. Only the company changed
 
 {{FIG:scaling|Who shares a scale with an outlier. With one scale per tensor, every number does. With 1 × 128 tiles, only the numbers in the outlier's row-piece do; with 128 × 128 blocks, its whole block does.}}
 
-One detail returns later on this page. DeepSeek also uses scales that are a power of two, because such a scale changes only the exponent and adds no rounding of its own. The largest number then lands somewhere between 224 and 448. For 1,000, the plain scale is 0.448 and the largest power of two below it is $$2^{-2} = 0.25$$. So 1,000 is stored as 250. V3 uses these scales for the FP8 activations it saves or sends (report, page 18).
+One detail returns later on this page. DeepSeek also uses scales that are a power of two, because such a scale changes only the exponent and adds no rounding of its own:
+
+$$
+s_2 = 2^{\lfloor \log_2 s \rfloor}
+$$
+
+$$s$$ is the plain scale from before, and the half brackets mean "round down to a whole number". Rounding down keeps the largest number inside the range: it lands above 224 and at most at 448. For a largest number of 1,000, the plain scale is 0.448. Its $$\log_2$$ is $$-1.16$$, which rounds down to $$-2$$, so $$s_2 = 2^{-2} = 0.25$$. Then 1,000 becomes 250. The nearest FP8 value is 256, and it comes back as $$256 / 0.25 = 1{,}024$$, an error of 2.4%. All of that error is the FP8 rounding, and none comes from the scale. V3 uses these scales for some of the activations it saves or sends (report, page 18). The report gives the rule in words; the formula is ours.
+
+### What the scales cost
+
+Smaller groups mean more scales to store. If one scale takes 4 bytes and serves $$n$$ numbers of one byte, the bytes for each number are
+
+$$
+\text{bytes for each number} = 1 + \frac{4}{n}
+$$
+
+For a 1 × 128 tile that is $$1 + 4/128 = 1.031$$, so the scales add 3.1%. For a 128 × 128 block, $$n = 16{,}384$$ and they add 0.02%. A private scale for every number would need 5 bytes, more than plain FP32. The report does not state the format of its scales, so the 4 bytes are our assumption. This sum is ours too. It shows why a group cannot be tiny, and the page on FP8 sums gives a second reason for 128.
+
+## The three products of a linear layer
+
+FP8 is for matrix products, so here are the ones that a layer needs. The experiment below uses the second one.
+
+> [!DEFINITION] GEMM
+> General matrix multiply: the product of two matrices, the operation that fills most of a transformer's time. A linear layer needs three in training. **Fprop** is the forward product. **Dgrad** gives the gradient for the layer's input. **Wgrad** gives the gradient for its weights.
+
+The three products, for a layer with input $$X$$, weights $$W$$ and output $$Y$$:
+
+$$
+Y = X W, \qquad G_X = G \, W^{\top}, \qquad G_W = X^{\top} G
+$$
+
+$$G$$ is the gradient that arrives from the next layer. $$G_X$$ is the gradient for the input, and $$G_W$$ is the gradient for the weights. In order, they are Fprop, Dgrad and Wgrad.
+
+The two backward products come from the chain rule. One output is $$Y_{ij} = \sum_k X_{ik} W_{kj}$$. Raise the input $$X_{ik}$$ by a tiny $$\delta$$, and output $$Y_{ij}$$ moves by $$W_{kj} \delta$$. $$G_{ij}$$ says how much the loss moves for each unit of $$Y_{ij}$$, so the loss moves by $$G_{ij} W_{kj} \delta$$. The gradient is that move divided by $$\delta$$: $$G_{ij} W_{kj}$$. Input $$X_{ik}$$ feeds every output $$j$$ of its row, so add over $$j$$: $$\sum_j G_{ij} W_{kj}$$. That sum is entry $$(i, k)$$ of $$G W^{\top}$$. The same steps for the weight $$W_{kj}$$ add over the tokens $$i$$, which gives $$\sum_i X_{ik} G_{ij}$$, entry $$(k, j)$$ of $$X^{\top} G$$. Look at what each product adds over. Fprop adds over the channels $$k$$ of one token, so a 1 × 128 tile fits it. Wgrad adds over the tokens $$i$$ of one channel, so it needs groups of 128 tokens with one scale: 128 × 1 tiles. The old scales do not fit the new groups, so V3 must scale those activations again.
+
+These are the standard equations of backpropagation, and the names of the three products are the report's.
+
+Try the smallest case: one token with two channels, $$X = [2, 3]$$, weights 4 and 5 in one column, and $$G = 2$$. Fprop gives $$2 \times 4 + 3 \times 5 = 23$$. Dgrad gives $$2 \times [4, 5] = [8, 10]$$. Wgrad gives $$2 \times [2, 3]$$, so 4 and 6.
 
 ## Our experiment: one scale against small groups
 
@@ -785,7 +950,7 @@ def per_tile(x, n=128):
 
 The reshape cuts each row into pieces of 128. `amax` finds the largest size in each piece. Each piece gets its own scale. The shared function then clamps, casts to FP8 and divides the scale back out.
 
-We measure the damage with one number, the relative error of the ordinary numbers:
+We measure the damage with one number, the relative error of the ordinary numbers. This is the standard measure for a list:
 
 $$
 \text{error} = \frac{\lVert \hat{x} - x \rVert}{\lVert x \rVert}
@@ -817,13 +982,21 @@ $$
 |x| < \frac{2^{-10} \times A}{448} = \frac{A}{458{,}752}
 $$
 
-$$A$$ is the largest size in the group. For $$A = 1{,}000$$, only numbers below 0.0022 are lost. For $$A = 100{,}000$$, everything below 0.218 is lost, and random normal numbers are often that small.
+$$A$$ is the largest size in the group. This holds for the plain scale $$448/A$$. For any other scale $$s$$, such as a power of two, the limit is $$2^{-10}/s$$. For $$A = 1{,}000$$, only numbers below 0.0022 are lost. For $$A = 100{,}000$$, everything below 0.218 is lost. A table of the normal distribution says that 17.3% of random normal numbers are that small. Our experiment lost 17.28%.
 
 The counts explain the three results. With one scale, all 131,071 other numbers share a scale with the outlier. With blocks, the 16,383 others of its 128 × 128 block do. With tiles, only the 127 others of its tile do.
 
 Second, a harder and more realistic case. In gradients, whole rows (tokens) can differ in size by many powers of ten. Appendix B.2 of the report calls these "token-correlated outliers". We multiply each row by $$10^{u}$$, with $$u$$ random between $$-S$$ and 0. So at $$S = 6$$, the smallest rows can be a million times smaller than the largest.
 
-The table calls this matrix $$G$$, for gradient. $$W$$ is a weight matrix, and $$W^{\top}$$ is $$W$$ with rows and columns swapped. In the backward pass, a linear layer multiplies $$G$$ by $$W^{\top}$$, so the right half measures that product. There, $$W$$ is always stored with 128 × 128 block scales, as in V3, and only the scales of $$G$$ change.
+One number for the whole matrix would hide the small rows, because the large rows fill the sum. So here we take the error of each row and then the average over the $$R$$ rows:
+
+$$
+\text{row error} = \frac{1}{R} \sum_{i=1}^{R} \frac{\lVert \hat{x}_i - x_i \rVert}{\lVert x_i \rVert}
+$$
+
+$$x_i$$ is row $$i$$ and $$\hat{x}_i$$ is what came back. Take two rows with one number each, 100 and 1, that come back as 100 and 0. The error of the whole list is $$1 / \sqrt{100^2 + 1^2} = 1\%$$. The row error is $$(0\% + 100\%) / 2 = 50\%$$, and it shows that a row is gone.
+
+The table calls this matrix $$G$$, for gradient. $$W$$ is a weight matrix, and $$W^{\top}$$ is $$W$$ with rows and columns swapped. The product $$G W^{\top}$$ is Dgrad, so the right half measures that product. There, $$W$$ is always stored with 128 × 128 block scales, as in V3, and only the scales of $$G$$ change.
 
 ```
 C. Rows (tokens) of very different sizes: row i is multiplied by 10**u, u uniform in [-S, 0]
@@ -854,6 +1027,31 @@ The report learned the same lesson the hard way, in an appendix:
 >
 > Blocks would have been simpler. A block can be transposed for the backward pass without re-scaling, while a 1 × 128 tile must become a 128 × 1 tile. DeepSeek tried the simple way, and a 16B model diverged: its loss blew up and never came back. Our part C shows how that could happen, on random numbers. One huge token row sets the scale for 127 quiet rows, and the quiet rows lose their detail or drop to zero.
 
+> [!TAKEAWAYS]
+> - **FP8 E4M3** stores a sign and a normal size of $$2^{E-7} \times (1 + M/8)$$: eight steps between two powers of two, nothing above 448, and a rounding error of at most 6.25% for a normal number.
+> - Before storing, a group of numbers is multiplied by one **scale** that moves its largest number to 448. A power-of-two scale moves it to between 224 and 448, and adds no rounding of its own.
+> - One outlier in a group pushes every other number towards zero. With the plain scale, numbers smaller than the outlier divided by 458,752 become exactly zero.
+> - V3 gives each **1 × 128** activation tile and each **128 × 128** weight block its own scale. In our CPU test, tiles kept 2.6% error where one scale reached 31%.
+> - Block scales for activation gradients made a 16B model diverge. The report blames outliers that follow whole tokens.
+
+**Next.** The numbers are stored well. Now they must be multiplied and added, thousands at a time. [FP8 sums](deepseek-fp8-sums-and-mixed-precision.md) shows how the chip loses small numbers in a long sum, how V3 stops that, and which parts never went to FP8.
+
+## References
+
+- DeepSeek-AI (2024). DeepSeek-V3 Technical Report. [arXiv 2412.19437](https://arxiv.org/abs/2412.19437)
+- Micikevicius et al. (2022). FP8 Formats for Deep Learning. [arXiv 2209.05433](https://arxiv.org/abs/2209.05433)
+- Our scripts: `code/deepseek/part3_fp8.py`, `part3_numbers.py`, `figs_part3.py`, `shots_part3.py`, `sketches_p3.mjs`
+
+<!--PAGE
+slug: deepseek-fp8-sums-and-mixed-precision
+title: "FP8 Sums: How DeepSeek-V3 Kept One-Byte Training Exact Enough"
+description: "Why a long FP8 sum loses small numbers, the move to FP32 every 128 products, what stays in a wider format, and how later models were trained."
+-->
+
+[The page before this one](deepseek-fp8-training.md) stored numbers in one byte and gave each group of 128 its own scale. This page puts those numbers to work in matrix products. It is the last of four pages on how DeepSeek-V3 was trained.
+
+Two questions carry the page. How do you add thousands of coarse products without losing the small ones? And which numbers must never be coarse? Then we look at whether the run held, and at how the later models changed the recipe.
+
 ## The second problem: adding up
 
 A matrix product is a long sum. Each output number is a dot product: multiply pairs, then add up thousands of products.
@@ -862,7 +1060,7 @@ $$
 y = \sum_{k=1}^{K} a_k \, b_k
 $$
 
-$$a_k$$ and $$b_k$$ are the two numbers of pair $$k$$, and $$K$$ is how many pairs there are. In the report's test, $$K$$ = 4,096. The products of FP8 numbers are fine. The running sum needs more care, because the chip keeps only the top bits of it.
+$$a_k$$ and $$b_k$$ are the two numbers of pair $$k$$, and $$K$$ is how many pairs there are. This is the textbook dot product. In the report's test, $$K$$ = 4,096. The products of FP8 numbers are fine. The running sum needs more care, because the chip keeps only the top bits of it.
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §3.3.2 · page 17
 > [![The Increasing Accumulation Precision paragraph, with limited to retaining around 14 bits, maximum relative error of nearly 2% and copied to FP32 registers on CUDA Cores highlighted](/img/deepseek/papers/p3-accum.png)](/img/deepseek/papers/p3-accum.png)
@@ -881,7 +1079,15 @@ A tiny version, with decimal digits. Say the register keeps 3 significant digits
 - **All in the narrow register.** $$100 + 0.4 = 100.4$$, which is cut to 100. The same happens ten times. The result is 100. The true sum is 104, so the error is $$4 / 104 = 3.8\%$$.
 - **In pieces.** Add the ten small products in a fresh register: 0.4, 0.8, 1.2, up to 4.0. Every one fits in 3 digits. Then add that subtotal to a wide total: $$100 + 4 = 104$$. The error is zero.
 
-The real chip keeps about 14 significant bits, which is one part in $$2^{14} = 16{,}384$$. So an addition can lose anything smaller than about 0.006% of the running sum, and 4,096 additions can lose that again and again. The ISCA paper (page 6) names the format: **FP22**, with 1 sign bit, 8 exponent bits and 13 mantissa bits. The chip lines up 32 products at a time to the largest one and cuts off the bits below.
+How much can one addition lose? Take a simple register that keeps the top 14 bits of each result and cuts the rest. If the running sum $$y$$ lies between $$2^{e}$$ and $$2^{e+1}$$, the last bit it keeps is worth $$2^{e-13}$$. Everything below that bit is cut:
+
+$$
+\text{loss in one addition} < 2^{e-13} \le \frac{|y|}{2^{13}} = \frac{|y|}{8{,}192}
+$$
+
+For a sum of 1,000, $$e = 9$$, because 1,000 lies between 512 and 1,024. The last bit is worth $$2^{-4} = 0.0625$$, so a product of 0.05 disappears. That is up to about 0.012% of the sum each time, and 4,096 additions can lose it again and again. A short sum of 128 products stays small, so its last bit is worth less. This bound is ours, and it is for the simple register.
+
+The real chip differs in one way. The ISCA paper (page 6) names its format: **FP22**, with 1 sign bit, 8 exponent bits and 13 mantissa bits. It lines up 32 products at a time to the largest one and cuts off the bits below, and only then adds. So the loss follows the largest product, not the result. In $$1 - 1 + 2^{-16}$$, the last term is cut before the sum, and the result is 0. When large terms cancel, the error can be the whole answer.
 
 {{SK:d3_loop|In short: a loop. Add 128 products in the fast, narrow register. Copy the subtotal to a wide FP32 total. Clear the register and go round again, 32 times for 4,096 products.}}
 
@@ -917,7 +1123,10 @@ Moving the subtotal every 128 terms cuts the worst error of our 4,096 trials abo
 
 ### Why 128 fits both ideas
 
-The two repairs meet in one number. Products are added in pieces of 128, and scales also change every 128 numbers. Each piece has its own scales, so each subtotal must be scaled back before it joins the total:
+The two repairs meet in one number. Products are added in pieces of 128, and scales also change every 128 numbers. Each piece has its own scales, so each subtotal must be scaled back before it joins the total. The report says this in words, and the equation is ours. It takes two moves:
+
+1. A stored number is close to the true number times its scale. So $$a_k \approx q^{a}_{k} / s^{a}_{g}$$ and $$b_k \approx q^{b}_{k} / s^{b}_{g}$$, and the product of a pair is $$q^{a}_{k} q^{b}_{k} / (s^{a}_{g} s^{b}_{g})$$.
+2. Inside one piece, all 128 pairs share the same two scales. A shared divisor can be taken out of the sum:
 
 $$
 \hat{y} = \sum_{g} \frac{\sum_{k \in g} q^{a}_{k} \, q^{b}_{k}}{s^{a}_{g} \, s^{b}_{g}}
@@ -931,28 +1140,19 @@ Take two pieces with subtotals 80 and 120. Their scale products are 8 and 4. The
 
 FP8 is not used everywhere. Figure 6 shows the plan for one linear layer.
 
-> [!DEFINITION] GEMM
-> General matrix multiply: the product of two matrices, the operation that fills most of a transformer's time. A linear layer needs three in training. **Fprop** is the forward product. **Dgrad** gives the gradient for the layer's input. **Wgrad** gives the gradient for its weights.
-
-The three products, for a layer with input $$X$$, weights $$W$$ and output $$Y$$:
-
-$$
-Y = X W, \qquad G_X = G \, W^{\top}, \qquad G_W = X^{\top} G
-$$
-
-$$G$$ is the gradient that arrives from the next layer. $$G_X$$ is the gradient for the input, and $$G_W$$ is the gradient for the weights. In order, they are Fprop, Dgrad and Wgrad.
-
-Try the smallest case: one token with two channels, $$X = [2, 3]$$, weights 4 and 5 in one column, and $$G = 2$$. Fprop gives $$2 \times 4 + 3 \times 5 = 23$$. Dgrad gives $$2 \times [4, 5] = [8, 10]$$. Wgrad gives $$2 \times [2, 3]$$, so 4 and 6.
+The three products of that layer, **Fprop**, **Dgrad** and **Wgrad**, are on [the page before](deepseek-fp8-training.md#the-three-products-of-a-linear-layer).
 
 > [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · Figure 6 and §3.3.1 · page 15
 > [![Figure 6: the three GEMMs of a linear layer, Fprop, Dgrad and Wgrad, each taking FP8 inputs and accumulating in FP32, with BF16 inputs and outputs and FP32 master weights, weight gradients and optimizer states](/img/deepseek/papers/p3-fig6.png)](/img/deepseek/papers/p3-fig6.png)
 > [![Page 15: original precision kept for the embedding module, the output head, MoE gating modules, normalization operators and attention operators, highlighted](/img/deepseek/papers/p3-fp8-keep.png)](/img/deepseek/papers/p3-fp8-keep.png)
 >
-> **What it says:** all three GEMMs of a linear layer run in FP8: Fprop (forward), Dgrad (gradient for the input) and Wgrad (gradient for the weights). Each one sums in FP32. The original precision, BF16 or FP32, is kept for "the embedding module, the output head, MoE gating modules, normalization operators, and attention operators".
+> **What it says:** all three GEMMs of a linear layer run in FP8: Fprop (forward), Dgrad (gradient for the input) and Wgrad (gradient for the weights). Figure 6 shows each one with a sum in FP32. The original precision, BF16 or FP32, is kept for "the embedding module, the output head, MoE gating modules, normalization operators, and attention operators".
 >
 > **What it means:**
 >
 > The rule is: FP8 where the arithmetic is, high precision where the risk is. The linear layers hold almost all the FLOPs, so they go to FP8. The parts that are cheap or touchy stay wide. The gate picks experts, and a small rounding error there would send a token to the wrong expert. Normalisation divides by a computed size. The output head turns numbers into probabilities over 128K tokens.
+>
+> The FP32 sum is the two-step sum of this page: 128 products in the narrow register, then FP32.
 >
 > Note the converters in the figure, marked "To FP8" and "To BF16". Every arrow is a cast with its own fine-grained scale. The master copy of every weight stays in FP32, and the FP8 weights are made from it. Some FP8 activations live longer: V3 saves them for the backward pass or sends them to other GPUs.
 
@@ -960,7 +1160,7 @@ The rest of the precision plan, from §3.3.3 (page 18), fits in a table:
 
 | Item | Format in V3 | Why |
 |---|---|---|
-| Linear layer products (Fprop, Dgrad, Wgrad) | FP8 E4M3 inputs, FP32 sums | Most of the arithmetic |
+| Linear layer products (Fprop, Dgrad, Wgrad) | FP8 E4M3 inputs; 128 products in the narrow register, then FP32 | Most of the arithmetic |
 | Master weights, weight gradients | FP32 | Small updates must not round away |
 | AdamW first and second moments | BF16 | Report: no "observable performance degradation" |
 | Activations saved for backward | FP8, tile-scaled | Memory |
@@ -969,6 +1169,37 @@ The rest of the precision plan, from §3.3.3 (page 18), fits in a table:
 | Token dispatch to experts | FP8 | Halves network traffic |
 | Combine back from experts | BF16 | Report: kept to "preserve training precision" |
 | Embedding, output head, gate, norms, attention | BF16 or FP32 | Sensitive or cheap |
+
+### The AdamW step, and why master weights stay wide
+
+The table keeps the master weights in FP32, because small updates must not round away. The training rule shows how small an update is. V3 uses **AdamW**. For one weight $$w$$, a step is
+
+$$
+\Delta w = -\eta \left( \frac{\hat m}{\sqrt{\hat v} + \epsilon} + \lambda w \right)
+$$
+
+$$\eta$$ is the learning rate. $$\hat m$$ is a running average of the weight's gradient, and $$\hat v$$ is one of its square. The hats mean that both are corrected for their start at zero. $$\epsilon$$ is a tiny number that stops a division by zero, and $$\lambda = 0.1$$ is the weight decay. The rule comes from the [AdamW paper](https://arxiv.org/abs/1711.05101), Algorithm 2, line 12. We write it as PyTorch does, where the learning rate also multiplies the decay. The V3 report gives the constants and no equation. [The maths page](deepseek-10-the-maths-from-zero.md#the-step-that-deepseek-v3-takes) builds the two averages step by step.
+
+The point here is the size. If the gradient is always 2, then $$\hat m = 2$$ and $$\hat v = 4$$, and the fraction is $$2 / \sqrt{4} = 1$$, if we leave out the tiny $$\epsilon$$. If it is always 200, the fraction is $$200 / \sqrt{40{,}000} = 1$$ again. The gradient's size cancels. So for a small weight, a step is about as large as the learning rate, or smaller when the gradient changes sign.
+
+Now compare that step with the gap between two neighbouring numbers of the format. Rounding goes to the nearest mark, so a weight that sits on a mark stays there when
+
+$$
+|\Delta w| < \frac{\text{gap}}{2}
+$$
+
+This is our own reading of the rounding rule. V3's weights start at random with a standard deviation of 0.006. Near 0.006, BF16 numbers are $$2^{-15} = 0.0000305$$ apart. At the end of the run the learning rate is only 0.0000073, and half a gap is 0.0000153:
+
+```
+10. One weight near 0.006 and one optimizer step: does the step survive the rounding?
+   the BF16 number nearest to 0.006 is 0.006012; the marks there are 2^-15 = 0.0000305 apart
+   a step of 0.0002200: a BF16 weight moves by 0.0002136, an FP32 weight by 0.0002200
+   a step of 0.0000073: a BF16 weight moves by 0.0000000, an FP32 weight by 0.0000073
+```
+
+A BF16 weight of this size would stay where it is, step after step, and the end of the run would teach it nothing. For a smaller weight, the marks are closer. Near 0.001, half a gap is only 0.0000038, and the same step survives. So BF16 would freeze the larger weights first. The FP32 master copy adds up the small steps, and the FP8 copy moves when they reach a mark.
+
+{{SK:d3_zoom|In short: a zoom on the BF16 numbers near 0.006. The marks are 0.0000305 apart, and one late step is 0.0000073. The BF16 weight falls back to its old mark. The FP32 weight keeps the step.}}
 
 Did it work? The report checked FP8 against BF16 before trusting it.
 
@@ -1030,31 +1261,28 @@ DeepSeek did not train every later model from scratch. The table collects what e
 | V3.1 (Aug 2025) | The V3 base checkpoint | 630B at 32K and 209B at 128K | 128K | FP8 with UE8M0 scales | Not stated |
 | V3.2 (Dec 2025) | The base checkpoint of V3.1-Terminus | 2.1B indexer warm-up, then 943.7B with sparse attention | 128K | Not restated | Not stated |
 | V4-Flash / V4-Pro (Apr 2026) | Random weights | 32T / 33T | 4K growing to 1M during pre-training | FP8 framework; experts prepared for FP4 in post-training | Not stated |
-| V4.1-Flash (Sep 2026) | Random weights | 45T multimodal tokens | 64K, then 1M | Released file: FP4 experts, FP8 for most other weights, BF16 or FP32 for the rest | Not stated |
+| V4.1-Flash (Sep 2026) | Random weights | 45T multimodal tokens | 64K, then 1M | Released file: FP4 experts, FP8 for most other weights, BF16 or FP32 for the rest | NVIDIA and Ascend 950DT; counts and cost not stated |
 
-Sources: V3.1 model card; V3.2 report (arXiv 2512.02556, page 4); V4 report (arXiv 2606.19348, pages 5 and 25); V4.1-Flash report (arXiv 2609.19969, page 22).
+Sources: V3.1 model card; V3.2 report (arXiv 2512.02556, page 4); V4 report (arXiv 2606.19348, pages 5 and 25); V4.1-Flash report (arXiv 2609.19969, page 22) and the [API change log](https://api-docs.deepseek.com/updates/) of 14 December 2026.
 
 Three changes stand out. First, V3.1 and V3.2 continue training V3's weights; they are not new pre-training runs. V3.1 also changed the form of the FP8 scales to UE8M0, in which every scale is a power of two. Its model card says this is for "compatibility with microscaling data formats". V3.2 added sparse attention ([the page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md)) in about 946B more tokens.
 
-Second, V4 is a new run, and the recipe changed a lot. It trains on twice the data and uses the Muon optimizer for most weights instead of AdamW alone. It grows the sequence length to 1M tokens during pre-training. Its routed experts are served in FP4, a 4-bit format. They learn it in post-training: the FP32 master weight is rounded to FP4, turned back into FP8, and used in an FP8 product. So the training arithmetic is still FP8, and it can "fully reuse the existing FP8 training framework" (V4 report, pages 33 and 34). V4.1-Flash keeps a fixed batch of 100.6 million tokens and reports training "with no instability".
+Second, V4 is a new run, and the recipe changed a lot. It trains on twice the data and uses the Muon optimizer for most weights instead of AdamW alone. It grows the sequence length to 1M tokens during pre-training. Its routed experts are served in FP4, a 4-bit format. They learn it in post-training: the FP32 master weight is rounded to FP4, turned back into FP8, and used in an FP8 product. So the gradient steps of the experts still use FP8 arithmetic, and it can "fully reuse the existing FP8 training framework" (V4 report, pages 33 and 34). V4's sparse-attention indexer is the exception: its scores are computed in FP4. V4.1-Flash keeps a fixed batch of 100.6 million tokens and reports training "with no instability".
 
 Third, the reports of V3.2, V4 and V4.1 and the card of V3.1 give no GPU hours. Only R1 has a second public table: 147K GPU hours on top of the V3 base, or $294K (R1 paper, page 37). Any cost you read for V4 is somebody's estimate.
 
-We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-1017 and V4.1-Flash-1214 (14 December 2026), come with release notes and no new report. The notes give no training tokens, no hardware and no cost. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what they do say. The training libraries are still maintained: the DeepGEMM news of 26 November 2026 lists faster fused kernels for expert layers and stochastic rounding for FP8 products.
+We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-1017 and V4.1-Flash-1214 (14 December 2026), come with release notes and no new report. The change log says that V4.1-Flash "was jointly trained on NVIDIA and Ascend 950DT GPUs". It gives no training tokens, no number of chips and no cost. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what they do say. The training libraries are still maintained: the DeepGEMM news of 26 November 2026 lists faster fused kernels for expert layers and stochastic rounding for FP8 products.
 
 **That is the whole of V3's training.** A bill of GPU hours, a plan that fits a weak link, a schedule that hides the network, and one-byte numbers with a scale for each small group.
 
 > [!TAKEAWAYS]
-> - **FP8 E4M3** stores a number as $$2^{E-7} \times (1 + M/8)$$: eight steps between two powers of two, nothing above 448, and a rounding error of at most 6.25% for a normal number.
-> - Before storing, a group of numbers is multiplied by one **scale** that moves its largest number to 448, or between 224 and 448 for a power-of-two scale. One outlier in the group pushes every other number towards zero.
-> - V3 gives each **1 × 128** activation tile and each **128 × 128** weight block its own scale. In our CPU test, tiles kept 2.6% error where one scale reached 31%.
-> - Block scales for activation gradients made a 16B model diverge. The report blames outliers that follow whole tokens.
 > - The H800 keeps only about 14 significant bits when it adds FP8 products. V3 scales each subtotal back and moves the subtotal to **FP32 every 128** products.
+> - An AdamW step is about as large as the learning rate. Late in the run that is smaller than half a BF16 gap for weights near 0.006 and above, so the **master weights stay in FP32**.
 > - The embedding, the output head, the gate, the norms and attention stay in BF16 or FP32. On two smaller models, the FP8 loss stayed within **0.25%** of BF16.
 > - The report claims **no irrecoverable loss spikes and no rollbacks**. V4's report, by contrast, describes spikes and rollbacks.
 > - V3.1 and V3.2 continued V3's weights. V4 is a new run with FP4 experts. DeepSeek has published no GPU hours for V3.1, V3.2, V4 or V4.1.
 
-**Next.** The run on these pages made **V3-Base**. Two families grew from it. V3, the chat model, is the base plus 5K GPU hours of post-training. R1, which made DeepSeek famous a month later, started from the same base and used reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains GRPO, R1-Zero, the four-stage R1 pipeline and the $294K figure. The equations of the whole series, from zero, are on [the maths page](deepseek-10-the-maths-from-zero.md).
+**Next.** The run on these pages made **V3-Base**. Two families grew from it. V3, the chat model, is the base plus 5K GPU hours of post-training. It learned from 1.5M example conversations in two passes, this time with a mask between packed examples. Then came reinforcement learning with GRPO (report, Section 5). R1, which made DeepSeek famous a month later, started from the same base and used reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains GRPO, R1-Zero, the four-stage R1 pipeline and the $294K figure. The equations of the whole series, from zero, are on [the maths page](deepseek-10-the-maths-from-zero.md).
 
 ## References
 
@@ -1063,6 +1291,8 @@ We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-101
 - DeepSeek-AI (2026). DeepSeek-V4. [arXiv 2606.19348](https://arxiv.org/abs/2606.19348)
 - DeepSeek-AI (2026). DeepSeek-V4.1-Flash. [arXiv 2609.19969](https://arxiv.org/abs/2609.19969)
 - DeepSeek-V3.1 model card: [huggingface.co/deepseek-ai/DeepSeek-V3.1](https://huggingface.co/deepseek-ai/DeepSeek-V3.1)
+- Loshchilov and Hutter (2017). Decoupled Weight Decay Regularization (AdamW). [arXiv 1711.05101](https://arxiv.org/abs/1711.05101)
+- Zhao et al. (2025). Insights into DeepSeek-V3 (ISCA 2025). [arXiv 2505.09343](https://arxiv.org/abs/2505.09343)
 - Code: [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [DualPipe](https://github.com/deepseek-ai/DualPipe), [DeepEP](https://github.com/deepseek-ai/DeepEP), [3FS](https://github.com/deepseek-ai/3FS)
 - DeepSeek API news, 14 December 2026: [DeepSeek-V4.1-Flash-1214 Release](https://api-docs.deepseek.com/news/news261214)
 - Our scripts: `code/deepseek/part3_fp8.py`, `part3_numbers.py`, `figs_part3.py`, `shots_part3.py`, `sketches_p3.mjs`

@@ -1,0 +1,11 @@
+== Let Qwen/Qwen2.5-0.5B read only k earlier tokens ==
+text: Wikipedia (WikiText-2 test), 8 pieces of 2,048 tokens; scored on the second half of each piece
+check: library attention 2.3498, our attention with nothing cut 2.3498
+     k  share read         best       recent recent + 1st       random
+    16       1.0%        2.643        6.298        3.658        8.691
+    32       2.1%        2.496        5.438        3.190        8.282
+    64       4.2%        2.413        4.874        2.948        8.145
+   128       8.3%        2.371        4.468        2.779        7.827
+   256      16.7%        2.354        4.103        2.655        7.213
+   512      33.3%        2.349        3.848        2.506        5.886
+   all      100.0%        2.350   (lower is better)

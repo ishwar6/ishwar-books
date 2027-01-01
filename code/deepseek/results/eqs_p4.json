@@ -1,0 +1,305 @@
+[
+ {
+  "id": "policy-gradient",
+  "name": "The policy gradient with a baseline",
+  "tex": [
+   "\\nabla_\\theta J(\\theta) = \\mathbb{E}_{o \\sim \\pi_\\theta}\\Big[\\big(r(o) - b\\big)\\,\\nabla_\\theta \\log \\pi_\\theta(o \\mid q)\\Big]"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), REINFORCE; PPO, Eq. 1",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "It turns a score that has no slope of its own into a direction for every weight.",
+  "at": "the-policy-gradient-one-rule-that-turns-a-score-into-learning",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "average-reward",
+  "name": "The average reward, the number that training raises",
+  "tex": [
+   "J(\\theta) = \\sum_{o} \\pi_\\theta(o \\mid q)\\; r(o)"
+  ],
+  "kind": "standard",
+  "source": "Definition of an expected value; Williams (1992)",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "It says exactly what training should make larger, before any rule for doing it.",
+  "at": "where-the-rule-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "log-derivative",
+  "name": "The log-derivative step",
+  "tex": [
+   "\\nabla_\\theta J = \\sum_{o} r(o)\\,\\nabla_\\theta \\pi_\\theta(o \\mid q) = \\sum_{o} \\pi_\\theta(o \\mid q)\\; r(o)\\,\\nabla_\\theta \\log \\pi_\\theta(o \\mid q)"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992)",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "Without it the slope needs a list of all possible answers, and no such list can be made.",
+  "at": "where-the-rule-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "baseline-zero",
+  "name": "A baseline changes nothing on average",
+  "tex": [
+   "\\mathbb{E}_{o \\sim \\pi_\\theta}\\big[b\\,\\nabla_\\theta \\log \\pi_\\theta(o \\mid q)\\big] = b \\sum_{o} \\nabla_\\theta \\pi_\\theta(o \\mid q) = b\\,\\nabla_\\theta 1 = 0"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992)",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "It allows any fixed point of comparison, so noise can go down with no change of direction.",
+  "at": "where-the-rule-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "baseline-noise",
+  "name": "What the baseline does to the noise, and the factor (G - 1) / G",
+  "tex": [],
+  "kind": "derived",
+  "source": "Our calculation; the exact size with the group mean is not discussed in the papers",
+  "url": "",
+  "matters": "With no baseline the same quality of push needs about twelve times as many samples.",
+  "at": "why-the-baseline-matters",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "td-credit",
+  "name": "The credit of one token from a value model",
+  "tex": [
+   "\\delta_t = r_t + V(s_{t+1}) - V(s_t)"
+  ],
+  "kind": "paper",
+  "source": "PPO, Eq. 12, with discount 1",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "It is how PPO spreads one reward at the end over all the tokens before it.",
+  "at": "where-the-baseline-came-from-before-ppos-value-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "gae",
+  "name": "Generalised advantage estimation",
+  "tex": [
+   "\\hat{A}_t = \\delta_t + \\lambda\\,\\delta_{t+1} + \\lambda^2\\,\\delta_{t+2} + \\cdots"
+  ],
+  "kind": "paper",
+  "source": "Schulman et al. (2015), Eq. 16; PPO, Eq. 11, with discount 1",
+  "url": "https://arxiv.org/abs/1506.02438",
+  "matters": "Its lambda decides how much PPO depends on a value model that is hard to train.",
+  "at": "where-the-baseline-came-from-before-ppos-value-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "grpo-advantage",
+  "name": "The advantage of one answer in its group",
+  "tex": [
+   "\\hat{A}_i = \\frac{r_i - \\operatorname{mean}(r_1, \\ldots, r_G)}{\\operatorname{std}(r_1, \\ldots, r_G)}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, §4.1.2; R1 (Nature version), Eq. 3",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "Without the group mean, every answer with a positive reward is pushed up, good or bad.",
+  "at": "the-advantage-by-hand",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "grpo-objective",
+  "name": "The GRPO objective",
+  "tex": [
+   "\\mathcal{J}(\\theta) = \\frac{1}{G}\\sum_{i=1}^{G}\\frac{1}{|o_i|}\\sum_{t=1}^{|o_i|}\\Big\\{\\min\\big[\\rho_{i,t}\\hat{A}_{i,t},\\ \\operatorname{clip}(\\rho_{i,t},1-\\varepsilon,1+\\varepsilon)\\,\\hat{A}_{i,t}\\big]-\\beta\\,\\mathbb{D}_{KL}\\big[\\pi_\\theta\\,\\|\\,\\pi_{ref}\\big]\\Big\\}",
+   "\\rho_{i,t} = \\frac{\\pi_\\theta(o_{i,t}\\mid q, o_{i,\\lt t})}{\\pi_{\\theta_{old}}(o_{i,t}\\mid q, o_{i,\\lt t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 3",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It is the whole loss: which way to push, how far, and how close to stay to a reference.",
+  "at": "the-full-objective-a-clip-and-a-leash",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "importance-sampling",
+  "name": "Old samples stand in for new ones",
+  "tex": [
+   "\\mathbb{E}_{o \\sim \\pi_\\theta}\\big[f(o)\\big] = \\sum_{o} \\pi_{\\theta_{old}}(o)\\,\\frac{\\pi_\\theta(o)}{\\pi_{\\theta_{old}}(o)}\\,f(o) = \\mathbb{E}_{o \\sim \\pi_{\\theta_{old}}}\\big[\\rho(o)\\,f(o)\\big]"
+  ],
+  "kind": "standard",
+  "source": "Importance sampling; PPO, Eq. 6 uses it",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without the ratio, a costly group of answers could serve for only one update.",
+  "at": "where-the-ratio-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "clip",
+  "name": "The clipped term of PPO",
+  "tex": [
+   "\\min\\big[\\rho\\,\\hat{A},\\ \\operatorname{clip}(\\rho,\\,1-\\varepsilon,\\,1+\\varepsilon)\\,\\hat{A}\\big]"
+  ],
+  "kind": "paper",
+  "source": "PPO, Eq. 7",
+  "url": "https://arxiv.org/abs/1707.06347",
+  "matters": "Without it, one old group of answers could pull the model arbitrarily far.",
+  "at": "the-clip",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "k3",
+  "name": "The KL estimate from one sampled token",
+  "tex": [
+   "\\mathbb{D}_{KL}\\big[\\pi_\\theta\\,\\|\\,\\pi_{ref}\\big] \\approx \\frac{\\pi_{ref}(o_{i,t})}{\\pi_\\theta(o_{i,t})} - \\log\\frac{\\pi_{ref}(o_{i,t})}{\\pi_\\theta(o_{i,t})} - 1"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 4, after Schulman (2020)",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It prices the distance to the reference without a sum over the whole vocabulary.",
+  "at": "the-kl-leash",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "kl",
+  "name": "The KL divergence",
+  "tex": [
+   "\\mathbb{D}_{KL}\\big[\\pi_\\theta\\,\\|\\,\\pi_{ref}\\big] = \\sum_j \\pi_\\theta(j)\\,\\log\\frac{\\pi_\\theta(j)}{\\pi_{ref}(j)}"
+  ],
+  "kind": "standard",
+  "source": "Kullback and Leibler (1951)",
+  "url": "https://doi.org/10.1214/aoms/1177729694",
+  "matters": "It is the distance that the leash keeps short, and k3 only estimates it.",
+  "at": "the-kl-leash",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "k3-zero-part",
+  "name": "The part that k3 adds is zero on average",
+  "tex": [
+   "\\mathbb{E}_{o \\sim \\pi_\\theta}[x - 1] = \\sum_j \\pi_\\theta(j)\\,\\frac{\\pi_{ref}(j)}{\\pi_\\theta(j)} - 1 = \\sum_j \\pi_{ref}(j) - 1 = 0"
+  ],
+  "kind": "standard",
+  "source": "Schulman (2020), Approximating KL Divergence",
+  "url": "http://joschu.net/blog/kl-approx.html",
+  "matters": "It is why k3 can be never negative and still be right on average.",
+  "at": "the-kl-leash",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "grpo-token-gradient",
+  "name": "The weight of the push on one token",
+  "tex": [
+   "\\nabla_\\theta\\Big(\\rho\\,\\hat{A} - \\beta\\,(x - \\log x - 1)\\Big) = \\Big[\\hat{A} + \\beta\\,(x - 1)\\Big]\\,\\nabla_\\theta \\log \\pi_\\theta"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 20 and 21",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "It shows in one number how the reward and the leash compete for each token.",
+  "at": "the-kl-leash",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "ppo-kl-reward",
+  "name": "The KL fee inside the reward of PPO",
+  "tex": [
+   "r_t = r_\\varphi(q, o_{\\le t}) - \\beta \\log\\frac{\\pi_\\theta(o_t \\mid q, o_{\\lt t})}{\\pi_{ref}(o_t \\mid q, o_{\\lt t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 2, after Ouyang et al. (2022)",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "Fees inside the reward add up over the tokens, so long answers can look expensive.",
+  "at": "the-kl-leash",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "language-reward",
+  "name": "The language consistency reward",
+  "tex": [],
+  "kind": "paper",
+  "source": "R1 (Nature version), Eq. 7",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It buys reasoning in one language at the price of a slightly lower score.",
+  "at": "two-rewards-of-r1-that-had-a-price",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "sft-loss",
+  "name": "The loss of learning from a teacher's text",
+  "tex": [
+   "\\mathcal{L}_{SFT} = -\\frac{1}{|o|}\\sum_{t=1}^{|o|} \\log \\pi_\\theta(o_t \\mid q, o_{\\lt t})"
+  ],
+  "kind": "paper",
+  "source": "DeepSeekMath, Eq. 6 (there without the minus sign, to be maximised)",
+  "url": "https://arxiv.org/abs/2402.03300",
+  "matters": "Every token of a good answer is pushed up, even for a question the student never solves.",
+  "at": "distillation-small-models-learn-more-by-copying",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v32-kl",
+  "name": "The corrected KL estimate of V3.2",
+  "tex": [
+   "\\mathbb{D}_{KL}\\big[\\pi_\\theta\\,\\|\\,\\pi_{ref}\\big] \\approx \\rho_{i,t}\\,\\big(x - \\log x - 1\\big), \\qquad x = \\frac{\\pi_{ref}(o_{i,t})}{\\pi_\\theta(o_{i,t})}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 7",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "The slope of plain k3 grows without limit on tokens that the model has almost dropped.",
+  "at": "four-changes-that-keep-big-rl-stable",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v32-mask",
+  "name": "Off-policy sequence masking",
+  "tex": [
+   "M_i = 0 \\quad \\text{if} \\quad \\hat{A}_i < 0 \\ \\text{ and } \\ \\frac{1}{|o_i|}\\sum_{t=1}^{|o_i|}\\log\\frac{\\pi_{old}(o_{i,t})}{\\pi_\\theta(o_{i,t})} > \\delta, \\qquad M_i = 1 \\ \\text{otherwise}"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V3.2, Eq. 9",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "A bad answer that today's model would not write can push the training in a wrong direction.",
+  "at": "four-changes-that-keep-big-rl-stable",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "opd",
+  "name": "On-policy distillation from many teachers",
+  "tex": [
+   "\\mathcal{L}_{OPD}(\\theta) = \\sum_{i=1}^{N} w_i\\,\\mathbb{D}_{KL}\\big(\\pi_\\theta \\,\\|\\, \\pi_{E_i}\\big)"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V4, Eq. 29",
+  "url": "https://arxiv.org/abs/2606.19348",
+  "matters": "It merges the specialists into one model, on the student's own text and its own mistakes.",
+  "at": "v4-on-policy-distillation-from-many-teachers",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r1-cost",
+  "name": "The GPU hours and the price of R1",
+  "tex": [],
+  "kind": "count",
+  "source": "R1 (Nature version), Supplementary B.4.4 and Table 7; the share is our arithmetic",
+  "url": "https://arxiv.org/abs/2501.12948",
+  "matters": "It shows that $294K buys only the last step on top of a base model.",
+  "at": "the-nature-version-cost-data-and-safety",
+  "main": false,
+  "ok": true
+ }
+]

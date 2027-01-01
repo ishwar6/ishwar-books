@@ -7,7 +7,7 @@ const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
 // 1. a path: the three stops of this page, and the three pages after it
-draw('d4_map', 446, 'The path of the page. One: learn from a score, with no worked examples. Two: the group is the baseline, which is GRPO. Three: a reward that a program checks. Then the next pages: the clip, the leash, R1-Zero and R1; then the small copies, the cost and what came after R1.', (s) => {
+draw('d4_map', 516, 'The path of the page. One: learn from a score, with no worked examples. Two: the group is the baseline, which is GRPO. Three: a reward that a program checks. Then the next pages: the clip and the leash; then R1-Zero and R1; then the small copies, the cost and what came after R1.', (s) => {
   const rows = [
     ['Learn from a score', 'no worked examples', 0],
     ['The group is the baseline', 'this is GRPO', 3],
@@ -20,7 +20,18 @@ draw('d4_map', 446, 'The path of the page. One: learn from a score, with no work
   })
   s.line(10, 246, 590, 246, 0, { dash: true })
   s.text(10, 280, 'the next pages', { size: 21, bold: true, anchor: 'start' })
-  ;[['*a clip, a leash, R1-Zero and R1', '~15.6% to 77.9% on AIME 2024'], ['*small copies, the cost, after R1', '~distillation, V3.2, V4 and V4.1']].forEach((l, k) => s.box(10, 296 + k * 70, 580, 60, 1, l))
+  ;[['*a clip and a leash', '~the whole loss, by hand and in code'], ['*R1-Zero and R1', '~15.6% to 77.9% on AIME 2024'], ['*small copies, the cost, after R1', '~distillation, V3.2, V4 and V4.1']].forEach((l, k) => s.box(10, 296 + k * 70, 580, 60, 1, l))
+})
+
+// a small table: old probability times ratio is the new probability
+draw('d4_ratio', 296, 'A table with two rows. The answer 56 has the old probability 0.25, times the ratio 1.6, which gives the new probability 0.4. The answer 54 has the old probability 0.75, times the ratio 0.8, which gives the new probability 0.6.', (s) => {
+  ;[['old model', 172], ['ratio', 340], ['new model', 508]].forEach(([l, x]) => s.text(x, 32, l, { size: 21, bold: true }))
+  ;[['56', '0.25', '1.6', '0.4', 2], ['54', '0.75', '0.8', '0.6', 1]].forEach(([a, o, q, n, c], i) => {
+    const y = 52 + i * 92
+    s.text(40, y + 44, a, { size: 25, bold: true, c })
+    s.box(108, y, 128, 70, 0, [o]).text(260, y + 42, '×', { size: 26 }).box(284, y, 112, 70, 3, ['*' + q]).text(420, y + 42, '=', { size: 26 }).box(444, y, 128, 70, c, ['*' + n], { hatch: true })
+  })
+  s.text(300, 268, 'above 1: count it more. below 1: count it less.', { size: 20, c: 'q' })
 })
 
 // 2. a number line: four rewards, their mean, and the two advantages that are not zero
@@ -112,10 +123,10 @@ draw('d4_fan', 400, 'A fan. On the left, specialist teachers for maths, code, lo
 })
 
 // 8. bars to scale: the share of post-training
-draw('d4_budget', 360, 'Three bars drawn to scale: post-training as a share of the pre-training cost. V3: under 0.2%, a bar too thin to see. R1 on top of V3: about 5%. V3.2: more than 10%, the longest bar.', (s) => {
+draw('d4_budget', 360, 'Three bars drawn to scale: post-training as a share of the pre-training cost. V3: under 0.2%, a bar too thin to see. R1 on top of V3: about 5.5%. V3.2: more than 10%, the longest bar.', (s) => {
   const X0 = 150, PER = 38   // 38 units for one percent
   s.text(300, 30, 'post-training, as a share of pre-training', { size: 21, bold: true })
-  ;[['V3', 0.2, 'under 0.2%', 0], ['R1', 5, 'about 5%', 1], ['V3.2', 10, 'more than 10%', 3]].forEach(([name, v, label, c], k) => {
+  ;[['V3', 0.2, 'under 0.2%', 0], ['R1', 5, 'about 5.5%', 1], ['V3.2', 10, 'more than 10%', 3]].forEach(([name, v, label, c], k) => {
     const y = 62 + k * 84
     s.text(X0 - 14, y + 34, name, { size: 22, bold: true, anchor: 'end' })
     s.box(X0, y + 8, Math.max(8, v * PER), 44, c, [], { r: 5, hatch: c === 3 })

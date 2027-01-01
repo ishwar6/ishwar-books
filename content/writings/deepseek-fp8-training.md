@@ -1,17 +1,17 @@
 ---
-title: "FP8: How DeepSeek-V3 Trained on One-Byte Numbers"
-description: "FP8 from the bits up: what one byte can hold, why one scale for a tensor breaks, 1 x 128 tiles, FP32 sums every 128 products, and what later models changed."
+title: "FP8: What One Byte Can Hold, and Why Groups Need Scales"
+description: "FP8 from the bits up: what one byte can hold, how to round by hand, why one scale for a whole tensor breaks, and how 1 x 128 tiles repair it."
 date: 2026-11-10
 tags: [deepseek, training, fp8, parallelism, llm]
 series: "DeepSeek, From the Ground Up"
-series_part: 9
+series_part: 10
 motif: grid
 accent: "#5b9cf5"
 ---
 
 [The page before this one](deepseek-dualpipe-and-the-training-cluster.md) showed how 2,048 GPUs shared the training of DeepSeek-V3. This page is about the numbers inside those GPUs. Most of V3's matrix products ran on numbers that take **one byte**, where the usual formats take two or four.
 
-One byte can hold only 256 different values. So the question of this page is how a 671B-parameter model can learn from arithmetic that coarse. We build the format from its bits, break it with one large number, and then repair it the way DeepSeek did. Two small experiments on a laptop CPU show each step.
+One byte can hold only 256 different values. So the question of this page is how a 671B-parameter model can learn from arithmetic that coarse. We build the format from its bits, break it with one large number, and then repair it the way DeepSeek did. A small experiment on a laptop CPU shows each step. [The page after this one](deepseek-fp8-sums-and-mixed-precision.md) adds such numbers up.
 
 ## Why train in 8 bits
 
@@ -24,21 +24,28 @@ The reason is speed and space. The report says FP8 "theoretically doubles the co
 A floating-point number is scientific notation in binary: a sign, an exponent and a mantissa. The exponent says which power of two the number is near. The mantissa says how far it is above that power.
 
 > [!DEFINITION] FP32, BF16 and FP8
-> **FP32** uses 32 bits: 8 for the exponent, 23 for the mantissa. **BF16** uses 16 bits: the same 8-bit exponent, so the same range, but only 7 mantissa bits. **FP8** uses 8 bits in two common forms. **E4M3** has 4 exponent and 3 mantissa bits, and its largest number is 448. **E5M2** has 5 and 2: more range, less precision.
+> **FP32** uses 32 bits: 8 for the exponent, 23 for the mantissa. **BF16** uses 16 bits: the same 8-bit exponent, so almost the same range, but only 7 mantissa bits. **FP8** uses 8 bits in two common forms. **E4M3** has 4 exponent and 3 mantissa bits, and its largest number is 448. **E5M2** has 5 and 2: more range, less precision.
 
 <figure class="fig"><svg viewBox="0 0 720 360" role="img" aria-label="Bit layouts of FP32, BF16, FP8 E5M2 and FP8 E4M3, with the largest number each can hold."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Bits of each number format: sign, exponent (range), mantissa (precision)</text><text class="t-note" x="20.0" y="64.0" text-anchor="start">FP32</text><rect class="box-2" x="110.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="125.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="140.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="155.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="170.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="185.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="200.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="215.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="230.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="245.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="260.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="275.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="290.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="305.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="320.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="335.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="350.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="365.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="380.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="395.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="410.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="425.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="440.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="455.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="470.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="485.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="500.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="515.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="530.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="545.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="560.0" y="48.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="575.0" y="48.0" width="13.0" height="24.0" rx="2"/><text class="t-tick" x="110.0" y="90.0" text-anchor="start">32 bits (1 sign, 8 exponent, 23 mantissa); largest number about 3.4 x 10³⁸</text><text class="t-note" x="20.0" y="128.0" text-anchor="start">BF16</text><rect class="box-2" x="110.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="125.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="140.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="155.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="170.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="185.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="200.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="215.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="230.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="245.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="260.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="275.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="290.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="305.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="320.0" y="112.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="335.0" y="112.0" width="13.0" height="24.0" rx="2"/><text class="t-tick" x="110.0" y="154.0" text-anchor="start">16 bits (1 sign, 8 exponent, 7 mantissa); largest number about 3.4 x 10³⁸</text><text class="t-note" x="20.0" y="192.0" text-anchor="start">FP8 E5M2</text><rect class="box-2" x="110.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="125.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="140.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="155.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="170.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="185.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="200.0" y="176.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="215.0" y="176.0" width="13.0" height="24.0" rx="2"/><text class="t-tick" x="110.0" y="218.0" text-anchor="start">8 bits (1 sign, 5 exponent, 2 mantissa); largest number 57,344</text><text class="t-note" x="20.0" y="256.0" text-anchor="start">FP8 E4M3</text><rect class="box-2" x="110.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="125.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="140.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="155.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-1" x="170.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="185.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="200.0" y="240.0" width="13.0" height="24.0" rx="2"/><rect class="box-3" x="215.0" y="240.0" width="13.0" height="24.0" rx="2"/><text class="t-tick" x="110.0" y="282.0" text-anchor="start">8 bits (1 sign, 4 exponent, 3 mantissa); largest number 448</text><rect class="box-2" x="110.0" y="312.0" width="13.0" height="13.0" rx="2"/><text class="t-tick" x="128.0" y="323.0" text-anchor="start">sign</text><rect class="box-1" x="180.0" y="312.0" width="13.0" height="13.0" rx="2"/><text class="t-tick" x="198.0" y="323.0" text-anchor="start">exponent: how big</text><rect class="box-3" x="330.0" y="312.0" width="13.0" height="13.0" rx="2"/><text class="t-tick" x="348.0" y="323.0" text-anchor="start">mantissa: how exact</text><text class="t-muted" x="20.0" y="350.0" text-anchor="start">FP8 E4M3 has only 8 steps between 1 and 2; FP32 has about 8 million.</text></svg><figcaption>The bits of four number formats. Every bit of exponent buys range and every bit of mantissa buys precision. FP8 E4M3 can hold numbers up to 448, with only 8 steps between 1 and 2.</figcaption></figure>
 
-V3 uses E4M3 for all its FP8 numbers. Its eight bits are one sign bit, four exponent bits and three mantissa bits, and they stand for this number:
+V3 uses E4M3 for all its FP8 numbers. The format comes from a paper by NVIDIA, Arm and Intel ([Micikevicius et al., 2022](https://arxiv.org/abs/2209.05433), Table 1). Its eight bits are one sign bit, four exponent bits and three mantissa bits, and they stand for this number:
 
 $$
 x = (-1)^{S} \times 2^{E - 7} \times \left(1 + \frac{M}{8}\right)
 $$
 
-$$S$$ is the sign bit, 0 or 1. $$E$$ is the four exponent bits read as a whole number, from 1 to 15. $$M$$ is the three mantissa bits read as a whole number, from 0 to 7. So $$M/8$$ moves the value in steps of one eighth between one power of two and the next.
+$$S$$ is the sign bit, 0 or 1. $$E$$ is the four exponent bits read as a whole number, from 1 to 15. $$M$$ is the three mantissa bits read as a whole number, from 0 to 7. So $$M/8$$ moves the value in steps of one eighth between one power of two and the next. The $$-7$$ is a choice called the bias. It puts 1 near the middle of the range, so the format has room for both large and small numbers.
 
 Try the byte `0 1000 100`. The sign is 0, so the number is positive. $$E = 8$$ gives $$2^{8-7} = 2$$. $$M = 4$$ gives $$1 + 4/8 = 1.5$$. The number is $$2 \times 1.5 = 3$$.
 
-Two limits follow from the same equation. The largest value has $$E = 15$$ and $$M = 6$$: $$2^{8} \times 1.75 = 448$$. (The code with $$M = 7$$ is kept for "not a number".) The smallest normal value has $$E = 1$$ and $$M = 0$$: $$2^{-6} = 0.015625$$. Below that, $$E = 0$$ marks a special band with plain steps of $$2^{-9} = 0.00195$$, down to zero.
+Two limits follow from the same equation. The largest value has $$E = 15$$ and $$M = 6$$: $$2^{8} \times 1.75 = 448$$. (The code with $$M = 7$$ is kept for "not a number".) The smallest normal value has $$E = 1$$ and $$M = 0$$: $$2^{-6} = 0.015625$$. 
+Below that, the code $$E = 0$$ marks a special band. Here the leading 1 is dropped, and the power stays at $$2^{-6}$$:
+
+$$
+x = (-1)^{S} \times 2^{-6} \times \frac{M}{8} = (-1)^{S} \times M \times 2^{-9}
+$$
+
+The values are plain steps of $$2^{-9} = 0.00195$$, from $$M = 7$$ down to 0. For example, the byte `0 0000 010` is $$2 \times 0.00195 = 0.0039$$. Without this band, zero would have no code, and the values would jump from 0.0156 straight to nothing.
 
 ### Rounding a number by hand
 
@@ -76,17 +83,27 @@ A. FP8 E4M3 (4 exponent bits, 3 mantissa bits)
    between 1 and 2 there are only 8 steps: 1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 2
 ```
 
-Two kinds of damage show up. First, every normal number moves by up to half a step. A step is one eighth of the power of two below the number, so the error is at most $$1/16 = 6.25\%$$ of the number. Second, very small numbers fall off the bottom: 0.0001 becomes 0.
+Two kinds of damage show up. First, a number moves to the nearest mark. Second, very small numbers fall off the bottom: 0.0001 becomes 0.
+
+The first kind has a limit, for every normal number up to 448:
+
+$$
+\frac{|\mathrm{fp8}(x) - x|}{|x|} \le \frac{1}{16} = 6.25\%
+$$
+
+Three moves show why. Let $$p$$ be the power of two just below $$|x|$$. The marks near $$x$$ are $$p/8$$ apart. The nearest mark is at most half a step away, so the move is at most $$p/16$$. And $$|x|$$ is at least $$p$$, so the move divided by $$|x|$$ is at most $$1/16$$.
+
+The worst real case is 1.0625, halfway between 1 and 1.125: it moves by 0.0625, which is 5.9%. So the error follows the size of the number. That is why FP8 can hold 0.02 and 400 in one format.
 
 ## Why one scale for a whole tensor breaks
 
-FP8 has a narrow window of sizes, from about 0.002 to 448. Real activations do not sit in that window by themselves. So before a group of numbers is stored, every number in it is multiplied by one shared **scale** that moves the largest one to 448. This is called **quantization**. To read the numbers back, divide by the same scale.
+FP8 has a narrow window of sizes, from about 0.002 to 448. Real activations do not sit in that window by themselves. So before a group of numbers is stored, every number in it is multiplied by one shared **scale** that moves the largest one to 448. This is called **quantization**. To read the numbers back, divide by the same scale. The report describes this rule in words (Section 3.3.2), and the letters are ours:
 
 $$
 s = \frac{448}{\max_{i \in G} |x_i|}, \qquad q_i = \mathrm{fp8}(s \, x_i), \qquad \hat{x}_i = \frac{q_i}{s}
 $$
 
-$$G$$ is the group that shares one scale. $$x_i$$ is one number of the group, and the bars mean its size without the sign. $$s$$ is the scale, chosen so that the largest number in the group lands on 448. $$\mathrm{fp8}$$ is the rounding of the last section. $$q_i$$ is the stored one-byte number, and $$\hat{x}_i$$ is what comes back.
+$$G$$ is the group that shares one scale. $$x_i$$ is one number of the group, and the bars mean its size without the sign. $$s$$ is the scale, chosen so that the largest number in the group lands on 448. $$\mathrm{fp8}$$ is the rounding of the last section. $$q_i$$ is the stored one-byte number, and $$\hat{x}_i$$ is what comes back. If every number in the group is 0, the bottom would be 0. Code therefore puts a tiny floor under it, such as $$10^{-12}$$ in our script.
 
 Work it for a group of four numbers: 0.5, −1.2, 2.0 and 0.01. Follow the smallest one.
 
@@ -129,7 +146,44 @@ The number, the format and the rounding did not change. Only the company changed
 
 <figure class="fig"><svg viewBox="0 0 720 290" role="img" aria-label="Three ways to group numbers for FP8 scaling. With one scale, the outlier sets the scale of every number; with tiles or blocks it sets the scale of only its own group."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">Who shares a scale? One outlier (red) in an 8 x 8 corner of a tensor</text><text class="t-label" x="20.0" y="54.0" text-anchor="start">one scale for the tensor</text><rect class="box-2" x="20.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="20.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="42.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="64.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="86.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="108.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="130.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="152.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="174.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="waste" x="130.0" y="108.0" width="20" height="20" rx="2"/><text class="t-label" x="260.0" y="54.0" text-anchor="start">1 x 128 tiles (activations)</text><rect class="box-1" x="260.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="348.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="370.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="392.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="414.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="260.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="282.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="304.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="326.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="348.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="370.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="392.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="414.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="waste" x="370.0" y="108.0" width="20" height="20" rx="2"/><line class="axis" x1="259.0" y1="63.0" x2="435.0" y2="63.0"/><line class="axis" x1="259.0" y1="85.0" x2="435.0" y2="85.0"/><line class="axis" x1="259.0" y1="107.0" x2="435.0" y2="107.0"/><line class="axis" x1="259.0" y1="129.0" x2="435.0" y2="129.0"/><line class="axis" x1="259.0" y1="151.0" x2="435.0" y2="151.0"/><line class="axis" x1="259.0" y1="173.0" x2="435.0" y2="173.0"/><line class="axis" x1="259.0" y1="195.0" x2="435.0" y2="195.0"/><line class="axis" x1="259.0" y1="217.0" x2="435.0" y2="217.0"/><line class="axis" x1="259.0" y1="239.0" x2="435.0" y2="239.0"/><line class="axis" x1="347.0" y1="63.0" x2="347.0" y2="239.0"/><text class="t-label" x="500.0" y="54.0" text-anchor="start">128 x 128 blocks (weights)</text><rect class="box-1" x="500.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="588.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="610.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="632.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="654.0" y="64.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="588.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="610.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="632.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="654.0" y="86.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="588.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="610.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="632.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="654.0" y="108.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="588.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="610.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="632.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-2" x="654.0" y="130.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="588.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="610.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="632.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="654.0" y="152.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="588.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="610.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="632.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="654.0" y="174.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="588.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="610.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="632.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="654.0" y="196.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="500.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="522.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="544.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="566.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="588.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="610.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="632.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="box-1" x="654.0" y="218.0" width="20.0" height="20.0" rx="2"/><rect class="waste" x="610.0" y="108.0" width="20" height="20" rx="2"/><line class="axis" x1="499.0" y1="151.0" x2="675.0" y2="151.0"/><line class="axis" x1="587.0" y1="63.0" x2="587.0" y2="239.0"/><text class="t-tick" x="20.0" y="276.0" text-anchor="start">Orange = numbers whose scale the outlier sets. A group here is 4 cells wide; in V3 it is 128 numbers.</text></svg><figcaption>Who shares a scale with an outlier. With one scale per tensor, every number does. With 1 × 128 tiles, only the numbers in the outlier's row-piece do; with 128 × 128 blocks, its whole block does.</figcaption></figure>
 
-One detail returns later on this page. DeepSeek also uses scales that are a power of two, because such a scale changes only the exponent and adds no rounding of its own. The largest number then lands somewhere between 224 and 448. For 1,000, the plain scale is 0.448 and the largest power of two below it is $$2^{-2} = 0.25$$. So 1,000 is stored as 250. V3 uses these scales for the FP8 activations it saves or sends (report, page 18).
+One detail returns later on this page. DeepSeek also uses scales that are a power of two, because such a scale changes only the exponent and adds no rounding of its own:
+
+$$
+s_2 = 2^{\lfloor \log_2 s \rfloor}
+$$
+
+$$s$$ is the plain scale from before, and the half brackets mean "round down to a whole number". Rounding down keeps the largest number inside the range: it lands above 224 and at most at 448. For a largest number of 1,000, the plain scale is 0.448. Its $$\log_2$$ is $$-1.16$$, which rounds down to $$-2$$, so $$s_2 = 2^{-2} = 0.25$$. Then 1,000 becomes 250. The nearest FP8 value is 256, and it comes back as $$256 / 0.25 = 1{,}024$$, an error of 2.4%. All of that error is the FP8 rounding, and none comes from the scale. V3 uses these scales for some of the activations it saves or sends (report, page 18). The report gives the rule in words; the formula is ours.
+
+### What the scales cost
+
+Smaller groups mean more scales to store. If one scale takes 4 bytes and serves $$n$$ numbers of one byte, the bytes for each number are
+
+$$
+\text{bytes for each number} = 1 + \frac{4}{n}
+$$
+
+For a 1 × 128 tile that is $$1 + 4/128 = 1.031$$, so the scales add 3.1%. For a 128 × 128 block, $$n = 16{,}384$$ and they add 0.02%. A private scale for every number would need 5 bytes, more than plain FP32. The report does not state the format of its scales, so the 4 bytes are our assumption. This sum is ours too. It shows why a group cannot be tiny, and the page on FP8 sums gives a second reason for 128.
+
+## The three products of a linear layer
+
+FP8 is for matrix products, so here are the ones that a layer needs. The experiment below uses the second one.
+
+> [!DEFINITION] GEMM
+> General matrix multiply: the product of two matrices, the operation that fills most of a transformer's time. A linear layer needs three in training. **Fprop** is the forward product. **Dgrad** gives the gradient for the layer's input. **Wgrad** gives the gradient for its weights.
+
+The three products, for a layer with input $$X$$, weights $$W$$ and output $$Y$$:
+
+$$
+Y = X W, \qquad G_X = G \, W^{\top}, \qquad G_W = X^{\top} G
+$$
+
+$$G$$ is the gradient that arrives from the next layer. $$G_X$$ is the gradient for the input, and $$G_W$$ is the gradient for the weights. In order, they are Fprop, Dgrad and Wgrad.
+
+The two backward products come from the chain rule. One output is $$Y_{ij} = \sum_k X_{ik} W_{kj}$$. Raise the input $$X_{ik}$$ by a tiny $$\delta$$, and output $$Y_{ij}$$ moves by $$W_{kj} \delta$$. $$G_{ij}$$ says how much the loss moves for each unit of $$Y_{ij}$$, so the loss moves by $$G_{ij} W_{kj} \delta$$. The gradient is that move divided by $$\delta$$: $$G_{ij} W_{kj}$$. Input $$X_{ik}$$ feeds every output $$j$$ of its row, so add over $$j$$: $$\sum_j G_{ij} W_{kj}$$. That sum is entry $$(i, k)$$ of $$G W^{\top}$$. The same steps for the weight $$W_{kj}$$ add over the tokens $$i$$, which gives $$\sum_i X_{ik} G_{ij}$$, entry $$(k, j)$$ of $$X^{\top} G$$. Look at what each product adds over. Fprop adds over the channels $$k$$ of one token, so a 1 × 128 tile fits it. Wgrad adds over the tokens $$i$$ of one channel, so it needs groups of 128 tokens with one scale: 128 × 1 tiles. The old scales do not fit the new groups, so V3 must scale those activations again.
+
+These are the standard equations of backpropagation, and the names of the three products are the report's.
+
+Try the smallest case: one token with two channels, $$X = [2, 3]$$, weights 4 and 5 in one column, and $$G = 2$$. Fprop gives $$2 \times 4 + 3 \times 5 = 23$$. Dgrad gives $$2 \times [4, 5] = [8, 10]$$. Wgrad gives $$2 \times [2, 3]$$, so 4 and 6.
 
 ## Our experiment: one scale against small groups
 
@@ -146,7 +200,7 @@ def per_tile(x, n=128):
 
 The reshape cuts each row into pieces of 128. `amax` finds the largest size in each piece. Each piece gets its own scale. The shared function then clamps, casts to FP8 and divides the scale back out.
 
-We measure the damage with one number, the relative error of the ordinary numbers:
+We measure the damage with one number, the relative error of the ordinary numbers. This is the standard measure for a list:
 
 $$
 \text{error} = \frac{\lVert \hat{x} - x \rVert}{\lVert x \rVert}
@@ -178,13 +232,21 @@ $$
 |x| < \frac{2^{-10} \times A}{448} = \frac{A}{458{,}752}
 $$
 
-$$A$$ is the largest size in the group. For $$A = 1{,}000$$, only numbers below 0.0022 are lost. For $$A = 100{,}000$$, everything below 0.218 is lost, and random normal numbers are often that small.
+$$A$$ is the largest size in the group. This holds for the plain scale $$448/A$$. For any other scale $$s$$, such as a power of two, the limit is $$2^{-10}/s$$. For $$A = 1{,}000$$, only numbers below 0.0022 are lost. For $$A = 100{,}000$$, everything below 0.218 is lost. A table of the normal distribution says that 17.3% of random normal numbers are that small. Our experiment lost 17.28%.
 
 The counts explain the three results. With one scale, all 131,071 other numbers share a scale with the outlier. With blocks, the 16,383 others of its 128 × 128 block do. With tiles, only the 127 others of its tile do.
 
 Second, a harder and more realistic case. In gradients, whole rows (tokens) can differ in size by many powers of ten. Appendix B.2 of the report calls these "token-correlated outliers". We multiply each row by $$10^{u}$$, with $$u$$ random between $$-S$$ and 0. So at $$S = 6$$, the smallest rows can be a million times smaller than the largest.
 
-The table calls this matrix $$G$$, for gradient. $$W$$ is a weight matrix, and $$W^{\top}$$ is $$W$$ with rows and columns swapped. In the backward pass, a linear layer multiplies $$G$$ by $$W^{\top}$$, so the right half measures that product. There, $$W$$ is always stored with 128 × 128 block scales, as in V3, and only the scales of $$G$$ change.
+One number for the whole matrix would hide the small rows, because the large rows fill the sum. So here we take the error of each row and then the average over the $$R$$ rows:
+
+$$
+\text{row error} = \frac{1}{R} \sum_{i=1}^{R} \frac{\lVert \hat{x}_i - x_i \rVert}{\lVert x_i \rVert}
+$$
+
+$$x_i$$ is row $$i$$ and $$\hat{x}_i$$ is what came back. Take two rows with one number each, 100 and 1, that come back as 100 and 0. The error of the whole list is $$1 / \sqrt{100^2 + 1^2} = 1\%$$. The row error is $$(0\% + 100\%) / 2 = 50\%$$, and it shows that a row is gone.
+
+The table calls this matrix $$G$$, for gradient. $$W$$ is a weight matrix, and $$W^{\top}$$ is $$W$$ with rows and columns swapped. The product $$G W^{\top}$$ is Dgrad, so the right half measures that product. There, $$W$$ is always stored with 128 × 128 block scales, as in V3, and only the scales of $$G$$ change.
 
 ```
 C. Rows (tokens) of very different sizes: row i is multiplied by 10**u, u uniform in [-S, 0]
@@ -215,215 +277,18 @@ The report learned the same lesson the hard way, in an appendix:
 >
 > Blocks would have been simpler. A block can be transposed for the backward pass without re-scaling, while a 1 × 128 tile must become a 128 × 1 tile. DeepSeek tried the simple way, and a 16B model diverged: its loss blew up and never came back. Our part C shows how that could happen, on random numbers. One huge token row sets the scale for 127 quiet rows, and the quiet rows lose their detail or drop to zero.
 
-## The second problem: adding up
-
-A matrix product is a long sum. Each output number is a dot product: multiply pairs, then add up thousands of products.
-
-$$
-y = \sum_{k=1}^{K} a_k \, b_k
-$$
-
-$$a_k$$ and $$b_k$$ are the two numbers of pair $$k$$, and $$K$$ is how many pairs there are. In the report's test, $$K$$ = 4,096. The products of FP8 numbers are fine. The running sum needs more care, because the chip keeps only the top bits of it.
-
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §3.3.2 · page 17
-> [![The Increasing Accumulation Precision paragraph, with limited to retaining around 14 bits, maximum relative error of nearly 2% and copied to FP32 registers on CUDA Cores highlighted](/img/deepseek/papers/p3-accum.png)](/img/deepseek/papers/p3-accum.png)
-> [![The end of the paragraph: setting NC = 128 elements, equivalent to 4 WGMMAs, is the minimal interval that improves precision without substantial overhead; and E4M3 on all tensors, highlighted](/img/deepseek/papers/p3-nc128.png)](/img/deepseek/papers/p3-nc128.png)
->
-> **What it says:** the FP8 matrix units of the H800 add up with a precision "limited to retaining around 14 bits", far below FP32. For two random matrices with inner size 4,096, this gives "a maximum relative error of nearly 2%". The fix: every so often, the partial sums are "copied to FP32 registers on CUDA Cores". "Setting $$N_C$$ = 128 elements, equivalent to 4 WGMMAs" is the smallest interval that helps without much slowdown. The page also says V3 uses E4M3 "on all tensors".
->
-> **What it means:**
->
-> Picture adding up a long shopping list on a calculator that shows only four digits. The first items are fine. But once the total is in the thousands, small items like 0.35 vanish in the rounding, and the error grows with every line. The fix is to add 128 lines on the small calculator, write the subtotal on paper in full, clear the calculator, and continue.
->
-> The cost is that Tensor Cores must stop and hand partial sums to slower CUDA Cores. DeepSeek hides that too: on the H800, two groups of threads take turns, so one copies while the other multiplies. The same stop is the moment to divide out the scales of each group, which we come to below.
-
-A tiny version, with decimal digits. Say the register keeps 3 significant digits. The running sum is 100, and ten more products of 0.4 arrive.
-
-- **All in the narrow register.** $$100 + 0.4 = 100.4$$, which is cut to 100. The same happens ten times. The result is 100. The true sum is 104, so the error is $$4 / 104 = 3.8\%$$.
-- **In pieces.** Add the ten small products in a fresh register: 0.4, 0.8, 1.2, up to 4.0. Every one fits in 3 digits. Then add that subtotal to a wide total: $$100 + 4 = 104$$. The error is zero.
-
-The real chip keeps about 14 significant bits, which is one part in $$2^{14} = 16{,}384$$. So an addition can lose anything smaller than about 0.006% of the running sum, and 4,096 additions can lose that again and again. The ISCA paper (page 6) names the format: **FP22**, with 1 sign bit, 8 exponent bits and 13 mantissa bits. The chip lines up 32 products at a time to the largest one and cuts off the bits below.
-
-<figure class="fig sketch"><svg viewBox="0 0 600 430" role="img" aria-label="A loop with three stops. Add 128 products in the narrow register that keeps about 14 bits. Copy the subtotal to a wide FP32 total. Clear the register. Go round 32 times for 4,096 products."><text class="sk-t sk-b" x="300" y="30" font-size="22" text-anchor="middle">adding 4,096 products</text><path class="sk-f1" d="M182 52L418 52Q430 52 430 64L430 118Q430 130 418 130L182 130Q170 130 170 118L170 64Q170 52 182 52Z"/><path class="sk-l1" d="M180.2 50.8 C230.8 53.7, 276.5 53.4, 416.6 50.8 M181.5 51.9 C263.6 54.3, 347.5 54.3, 417.9 51.3 M418 52 C425.1 50.6, 429.7 55.7, 430.5 65.7 M418.7 52.6 C428.4 51.5, 430.5 55.7, 430.7 66.2 M430 65.9 C430.7 82.5, 431.3 97.5, 429.6 120 M429.3 64.1 C428.8 79, 430.1 92.2, 430.4 118.9 M430 118 C428.6 125.7, 425.1 129.9, 416.7 132.2 M431.3 118.6 C428.9 124.7, 423.5 131, 415.7 127.7 M418.1 129.6 C332.7 132.2, 244.4 130.8, 183.8 131.1 M417.2 130.8 C361.2 129.2, 303.3 129.5, 182.8 129.8 M182 130 C175.6 131.8, 172 125.5, 168.3 116.6 M183.5 128.3 C174.5 132.1, 169 127.1, 172.3 119.2 M169.6 119.7 C172.1 98.3, 171.7 84.1, 170.4 65.3 M169.5 116.9 C169.2 97.3, 169.7 78.3, 170.3 64.6 M170 64 C170.7 57.7, 174.5 50.4, 183.3 50 M170.8 65.6 C171.5 55.3, 174.8 52.8, 183.6 53.7 M182 52 C182 52, 182 52, 182 52 M182 52 C182 52, 182 52, 182 52"/><text class="sk-t sk-b" x="300" y="85" font-size="20" text-anchor="middle">add 128 products</text><text class="sk-t sk-cq" x="300" y="110.6" font-size="19.5" text-anchor="middle">narrow, keeps 14 bits</text><path class="sk-f4" d="M378 232L574 232Q586 232 586 244L586 298Q586 310 574 310L378 310Q366 310 366 298L366 244Q366 232 378 232Z"/><path class="sk-l4 sk-hatch" d="M369.2 234.8 C369.2 234.8, 369.2 234.8, 369.2 234.8 M369.2 234.8 C369.2 234.8, 369.2 234.8, 369.2 234.8 M369.6 250 C371.2 246.4, 376.4 241.8, 381.9 235.6 M368.4 248.4 C373 244.3, 376.1 239.2, 381.2 235.2 M370.2 263.4 C373.5 256.6, 379.5 250, 391.8 233.9 M368.3 262.1 C377.2 251.2, 388.1 240.8, 392.9 234.7 M370.5 278 C383.8 261.5, 397.7 246.1, 403.3 236.1 M369 276.8 C383.2 262, 394.6 246.6, 405.5 235.5 M368.3 292.1 C385 275.2, 398.8 254.3, 416.8 233 M369.4 289.2 C380 279.5, 390.1 267.2, 417.2 235.2 M367.6 303.5 C384.7 287.2, 400.5 271.9, 430.5 237 M370 304.3 C384.3 287.5, 397.2 271.5, 427.9 235.2 M372.7 311.6 C393.9 290.3, 414 265.6, 441.6 232.8 M374.6 311.1 C390.9 292.8, 406.8 272.5, 439.8 233.7 M384.9 311.7 C398.3 294.5, 411.7 279.9, 451.6 233.7 M386.2 312.3 C408.9 284.7, 431.6 259.2, 451.5 235.9 M396.6 311.7 C411.4 297.6, 426.3 279.5, 466 236.9 M397.1 310.5 C421.3 283.6, 444.4 258.1, 464.5 234.4 M409.4 311 C433.8 285.8, 455.9 257.9, 474.7 236.1 M409.7 311.7 C427.2 290.7, 445.5 269, 475.8 236.1 M420.1 311.5 C435.8 291, 453.5 274.1, 486.9 233.4 M421.9 312 C438.3 294.9, 452 277.7, 488.7 234.4 M435.2 311.5 C452 293.7, 469.2 273.3, 501.3 234.8 M435.1 310 C447.9 294, 463.5 277.1, 500.3 234.2 M445.9 313.7 C465 288.8, 485.2 266.2, 512.3 234.9 M445.9 312.4 C468.8 286.4, 492.1 260.4, 511.9 235.5 M458.2 311.7 C474.7 295.3, 487.8 275, 523.9 233.8 M457.2 311.8 C479.8 286, 501.1 261, 522.7 235 M469.3 310.3 C495.1 280.4, 522.9 250.4, 536.7 236.9 M470.5 312.5 C491.4 285.4, 516 258.8, 536.3 234.7 M480.2 312.3 C501.8 285, 522.2 261.5, 549.7 235.3 M481.7 312.3 C506 283.5, 529.7 255, 547.1 234.4 M492.4 313.1 C508.3 295.3, 525.1 276.4, 560.6 237.1 M492.7 311.1 C513.7 287.7, 535.4 265.2, 559.5 235.5 M504.7 313.1 C518.2 294.9, 533.7 280.8, 570.7 235 M505.3 312.1 C524 292.4, 541.2 270.1, 571.3 234.7 M517.1 312.6 C535.4 291.7, 556.5 270.3, 581.8 236.6 M516.5 311 C533.5 293.3, 550.4 273.6, 583.2 235.5 M528.7 310.9 C549.1 287.8, 572.6 264.3, 584.1 246.9 M529.4 310.5 C548.2 287.1, 569.1 264.5, 583.9 249.6 M542.3 310.1 C553.4 297.2, 561 285.8, 584.7 261.8 M541.5 310.7 C557.9 292.2, 573.4 273.6, 583.1 263.6 M551.4 309.8 C564.5 299.9, 574.4 285, 582.7 274.7 M554 311.4 C565.2 297.1, 577.1 285.7, 584.3 277.4 M564.8 309.8 C571.8 303.8, 576.7 299.4, 583.3 289.1 M565.1 310.5 C571.3 302.7, 579.4 296, 582.5 289.8 M576.3 312.8 C578.3 309, 580.9 308.2, 583.1 304.6 M576.6 311.8 C578 309.7, 579.6 308.6, 583.2 303.9"/><path class="sk-l4" d="M377.7 232.7 C418.4 230.8, 455.3 232.9, 574.9 231.5 M378.2 232.4 C454.8 231.6, 532.6 232.5, 574.9 232.9 M574 232 C582.1 234, 586.3 238.1, 587.3 243.7 M573 232.1 C582.2 229.9, 588.1 237.7, 587.6 244.7 M586.6 242.7 C587.1 263.1, 584.7 284.6, 586.8 300 M585 244.5 C586.1 264.5, 585.5 285.3, 585.9 296.9 M586 298 C584.3 306.8, 580.2 309.8, 572.9 311.6 M587 298.8 C584.6 307.9, 583.9 309.2, 576.1 311.3 M575.5 311.3 C531.8 311.1, 490.7 312, 380.2 307.8 M574 311 C513.8 309.1, 452.7 309.9, 377.1 310.1 M378 310 C368.3 308, 368 306.6, 366.4 300 M377.4 308.4 C371.4 310.5, 366.8 306.7, 366.1 299.5 M367.9 297.7 C363.7 283.2, 365.7 271.6, 367.2 241.9 M366.9 298.2 C366.5 276.9, 366.8 255.9, 365.5 244.1 M366 244 C367.5 234.4, 368.2 231.8, 378.4 233.8 M367.7 244.2 C367.2 238, 372.5 233.1, 376.4 234.2 M378 232 C378 232, 378 232, 378 232 M378 232 C378 232, 378 232, 378 232"/><text class="sk-t sk-b" x="476" y="265" font-size="20" text-anchor="middle">copy the subtotal</text><text class="sk-t sk-cq" x="476" y="290.6" font-size="19.5" text-anchor="middle">to a wide FP32 total</text><path class="sk-f0" d="M26 232L222 232Q234 232 234 244L234 298Q234 310 222 310L26 310Q14 310 14 298L14 244Q14 232 26 232Z"/><path class="sk-l0" d="M24.4 231.6 C63.9 236.3, 104.9 235.3, 219.9 234.1 M26.6 231.6 C67.2 232.8, 109.5 233.2, 221.1 232.6 M222 232 C228.4 233.5, 234.6 237.1, 235.7 244.8 M220.1 231.9 C231.7 231.6, 234.4 233.7, 236 243.9 M234.9 243.2 C231.7 258, 234.4 277.4, 233.1 300 M234 244.6 C233.2 261.8, 235 279.9, 234.7 298.2 M234 298 C234.3 305.2, 232.1 312, 221 309 M234.9 296.7 C234.9 304.5, 229 308.2, 221.2 310.7 M221.9 312.1 C174.4 307.9, 130.2 307.9, 28.2 308.3 M221.3 311 C155.3 310.1, 86.6 310, 26.3 310.2 M26 310 C16.8 310.4, 15.9 305, 13.2 299.5 M26.6 308.5 C19.8 309.7, 15.8 306.5, 15.5 297.2 M14.9 298.8 C15.3 287.9, 14.1 273.2, 15.6 242.4 M13.4 298.8 C15.2 282.1, 14.3 265.5, 13 245 M14 244 C16 235, 17.2 232.5, 28.2 231.3 M16.1 243.5 C15.1 236.8, 18.8 230.7, 27.9 231.9 M26 232 C26 232, 26 232, 26 232 M26 232 C26 232, 26 232, 26 232"/><text class="sk-t sk-b" x="124" y="265" font-size="20" text-anchor="middle">clear the register</text><text class="sk-t sk-cq" x="124" y="290.6" font-size="19.5" text-anchor="middle">start from zero</text><path class="sk-l0 sk-thick" d="M434.2 104.7 C444.2 112.4, 481.7 130.6, 492.7 150.9 C503.8 171.3, 499.1 214.4, 500.4 226.9 M433.2 104.2 C443.5 112, 483.4 129.2, 494.5 149.4 C505.6 169.6, 498.9 212.7, 500 225.5"/><path class="sk-l0" d="M500.1 226.6 C498.4 223.5, 497.9 221.6, 495.4 213.4 M499.7 226.1 C498.9 223.2, 497.5 219.8, 495.2 213.9"/><path class="sk-l0" d="M499.7 226.2 C501.7 223.6, 503.7 222.6, 509.1 216.5 M499.8 225.8 C502.3 223.5, 504.4 220.2, 508.6 216"/><path class="sk-l0 sk-thick" d="M359.8 275.4 C339.3 273.9, 311.2 277.7, 238.8 275.4 M361.9 276.8 C324.6 274.9, 289.3 274.9, 241 275.5"/><path class="sk-l0" d="M240.3 275.4 C241.9 275.3, 244.3 272.6, 251.2 270 M240.1 276 C243.8 273.9, 246.8 271.5, 250.9 269"/><path class="sk-l0" d="M239.9 276.6 C242.6 277.6, 244.8 278, 251.6 282.8 M240.2 275.7 C243.8 278.3, 247.7 280.9, 251 282.3"/><path class="sk-l0 sk-thick" d="M99.5 225.3 C100.8 212.7, 95.7 170.4, 106.8 150.1 C117.9 129.7, 156.1 111.1, 165.9 103.3 M100.9 227 C102.2 214.5, 95.4 171.4, 106.2 150.9 C116.9 130.4, 155.4 111.8, 165.3 103.9"/><path class="sk-l0" d="M166.6 103.7 C164.6 105.7, 163 107.8, 158.4 115.1 M165.7 103.9 C163.6 108, 160.5 112, 158.7 114.9"/><path class="sk-l0" d="M166.1 103.3 C164.2 102.9, 161.4 103, 153.5 102.2 M165.9 103.6 C163.5 103.5, 160.6 103.6, 153.5 102.5"/><text class="sk-t sk-c3 sk-b" x="300" y="190" font-size="22" text-anchor="middle">32 times</text><text class="sk-t sk-cq" x="300" y="216" font-size="20" text-anchor="middle">round</text><path class="sk-l0 sk-dash" d="M13.6 338.6 C128.3 341.4, 242.4 340.6, 585.2 338.8 M14 338.1 C143.8 338.8, 274.1 339.1, 585.7 338"/><text class="sk-t" x="300" y="374" font-size="20" text-anchor="middle">Small sums lose little in a narrow register.</text><text class="sk-t sk-b" x="300" y="404" font-size="20" text-anchor="middle">Only the wide total holds the large sum.</text></svg><figcaption>In short: a loop. Add 128 products in the fast, narrow register. Copy the subtotal to a wide FP32 total. Clear the register and go round again, 32 times for 4,096 products.</figcaption></figure>
-
-We cannot run the H800's Tensor Cores on a laptop, so we built a model of the idea. Our accumulator keeps only 14 significant bits and cuts off the rest after every addition. It adds products one at a time, not 32 together as the chip does. We add 4,096 products of FP8-rounded random numbers, for 4,096 dot products, two ways:
-
-```python
-for k in range(K):
-    low = keep_bits(low + prod[:, k])                 # (1) everything in the narrow accumulator
-    part = keep_bits(part + prod[:, k])               # (2) narrow accumulator for 128 terms...
-    if (k + 1) % 128 == 0:
-        total = (total + part).float().double()       # ...then moved into an FP32 total
-        part.zero_()
-```
-
-```
-D. SIMULATION: 4,096 dot products of length K = 4,096 (FP8-rounded random inputs)
-   narrow accumulator for all 4,096 terms   max error 0.4638%   mean error 0.0643%
-   narrow for 128 terms, then FP32          max error 0.0045%   mean error 0.0009%
-   (error = |result - exact sum| / sum of |terms|, so it does not blow up when the sum is near zero)
-```
-
-The error here is measured against the size of the terms, not of the result:
-
-$$
-\text{error} = \frac{|\hat{y} - y|}{\sum_{k} |a_k \, b_k|}
-$$
-
-$$\hat{y}$$ is the result of the narrow sum and $$y$$ is the exact sum. The bottom adds the sizes of all products. In the tiny example above, the bottom is $$100 + 10 \times 0.4 = 104$$, and the error is $$4 / 104 = 3.8\%$$. Dividing by the result itself would explode when positive and negative products cancel to a sum near zero.
-
-<figure class="fig"><svg viewBox="0 0 720 210" role="img" aria-label="Simulated accumulation error: 0.46% worst case when all 4,096 products go through the narrow accumulator, 0.0045% when the partial sum moves to FP32 every 128 products."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">SIMULATION: adding up 4,096 products with a 14-bit accumulator</text><text class="t-tick t-strong" x="20.0" y="66.0" text-anchor="start">narrow sum of all 4,096</text><g class="mark"><title>narrow sum of all 4,096: max 0.4638%</title><rect class="s2" x="220" y="50" width="260.0" height="22" rx="3"/></g><text class="t-val" x="488.0" y="66.0" text-anchor="start">worst 0.4638%   mean 0.0643%</text><text class="t-tick t-strong" x="20.0" y="126.0" text-anchor="start">narrow for 128, then FP32</text><g class="mark"><title>narrow for 128, then FP32: max 0.0045%</title><rect class="s1" x="220" y="110" width="3.0" height="22" rx="3"/></g><text class="t-val" x="231.0" y="126.0" text-anchor="start">worst 0.0045%   mean 0.0009%</text><text class="t-tick" x="20.0" y="176.0" text-anchor="start">Error = |result - exact sum| / (sum of |terms|), over 4,096 dot products. A model of the idea,</text><text class="t-tick" x="20.0" y="196.0" text-anchor="start">not the H800 circuit. The V3 report does not say how its "nearly 2%" is measured.</text></svg><figcaption>Our simulation of a 14-bit accumulator. Adding all 4,096 products in it gives a worst-case error of 0.46%; moving the subtotal to FP32 every 128 products cuts it about 100 times. This is a model of the effect, not of the chip.</figcaption></figure>
-
-Moving the subtotal every 128 terms cuts the worst error of our 4,096 trials about 100 times. Do not set our 0.46% beside the report's "nearly 2%". The report does not say what it divides by, and its circuit is not our plain cut-off. Only the direction of the result carries over.
-
-### Why 128 fits both ideas
-
-The two repairs meet in one number. Products are added in pieces of 128, and scales also change every 128 numbers. Each piece has its own scales, so each subtotal must be scaled back before it joins the total:
-
-$$
-\hat{y} = \sum_{g} \frac{\sum_{k \in g} q^{a}_{k} \, q^{b}_{k}}{s^{a}_{g} \, s^{b}_{g}}
-$$
-
-$$g$$ counts the pieces of 128 products. $$q^{a}_{k}$$ and $$q^{b}_{k}$$ are the stored one-byte numbers of pair $$k$$. $$s^{a}_{g}$$ and $$s^{b}_{g}$$ are the two scales of piece $$g$$, and $$\hat{y}$$ is the finished sum.
-
-Take two pieces with subtotals 80 and 120. Their scale products are 8 and 4. The answer is $$80/8 + 120/4 = 10 + 30 = 40$$. Adding first gives 200, and no single scale can turn that into the right answer for every input. So the chip must stop at each piece anyway, and the move to FP32 comes at the same stop.
-
-## What stays in higher precision
-
-FP8 is not used everywhere. Figure 6 shows the plan for one linear layer.
-
-> [!DEFINITION] GEMM
-> General matrix multiply: the product of two matrices, the operation that fills most of a transformer's time. A linear layer needs three in training. **Fprop** is the forward product. **Dgrad** gives the gradient for the layer's input. **Wgrad** gives the gradient for its weights.
-
-The three products, for a layer with input $$X$$, weights $$W$$ and output $$Y$$:
-
-$$
-Y = X W, \qquad G_X = G \, W^{\top}, \qquad G_W = X^{\top} G
-$$
-
-$$G$$ is the gradient that arrives from the next layer. $$G_X$$ is the gradient for the input, and $$G_W$$ is the gradient for the weights. In order, they are Fprop, Dgrad and Wgrad.
-
-Try the smallest case: one token with two channels, $$X = [2, 3]$$, weights 4 and 5 in one column, and $$G = 2$$. Fprop gives $$2 \times 4 + 3 \times 5 = 23$$. Dgrad gives $$2 \times [4, 5] = [8, 10]$$. Wgrad gives $$2 \times [2, 3]$$, so 4 and 6.
-
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · Figure 6 and §3.3.1 · page 15
-> [![Figure 6: the three GEMMs of a linear layer, Fprop, Dgrad and Wgrad, each taking FP8 inputs and accumulating in FP32, with BF16 inputs and outputs and FP32 master weights, weight gradients and optimizer states](/img/deepseek/papers/p3-fig6.png)](/img/deepseek/papers/p3-fig6.png)
-> [![Page 15: original precision kept for the embedding module, the output head, MoE gating modules, normalization operators and attention operators, highlighted](/img/deepseek/papers/p3-fp8-keep.png)](/img/deepseek/papers/p3-fp8-keep.png)
->
-> **What it says:** all three GEMMs of a linear layer run in FP8: Fprop (forward), Dgrad (gradient for the input) and Wgrad (gradient for the weights). Each one sums in FP32. The original precision, BF16 or FP32, is kept for "the embedding module, the output head, MoE gating modules, normalization operators, and attention operators".
->
-> **What it means:**
->
-> The rule is: FP8 where the arithmetic is, high precision where the risk is. The linear layers hold almost all the FLOPs, so they go to FP8. The parts that are cheap or touchy stay wide. The gate picks experts, and a small rounding error there would send a token to the wrong expert. Normalisation divides by a computed size. The output head turns numbers into probabilities over 128K tokens.
->
-> Note the converters in the figure, marked "To FP8" and "To BF16". Every arrow is a cast with its own fine-grained scale. The master copy of every weight stays in FP32, and the FP8 weights are made from it. Some FP8 activations live longer: V3 saves them for the backward pass or sends them to other GPUs.
-
-The rest of the precision plan, from §3.3.3 (page 18), fits in a table:
-
-| Item | Format in V3 | Why |
-|---|---|---|
-| Linear layer products (Fprop, Dgrad, Wgrad) | FP8 E4M3 inputs, FP32 sums | Most of the arithmetic |
-| Master weights, weight gradients | FP32 | Small updates must not round away |
-| AdamW first and second moments | BF16 | Report: no "observable performance degradation" |
-| Activations saved for backward | FP8, tile-scaled | Memory |
-| Input of the linear after attention | Custom E5M6 | Attention's backward needs it; precision-sensitive |
-| SwiGLU input in MoE | FP8, output recomputed | Memory |
-| Token dispatch to experts | FP8 | Halves network traffic |
-| Combine back from experts | BF16 | Report: kept to "preserve training precision" |
-| Embedding, output head, gate, norms, attention | BF16 or FP32 | Sensitive or cheap |
-
-Did it work? The report checked FP8 against BF16 before trusting it.
-
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §3.3 · page 15
-> [![The FP8 introduction on page 15, with tile-wise grouping with 1 x Nc elements, block-wise grouping with Nc x Nc, and relative loss error remains consistently below 0.25% highlighted](/img/deepseek/papers/p3-fp8-025.png)](/img/deepseek/papers/p3-fp8-025.png)
->
-> **What it says:** on two smaller models similar to V2-Lite and V2, each trained for about 1T tokens, "the relative loss error of our FP8-training model remains consistently below 0.25%" compared with BF16, "a level well within the acceptable range of training randomness".
->
-> **What it means:**
->
-> Before betting a two-month run on FP8, DeepSeek ran the same models twice, once in each format, and compared the loss curves. Appendix B.1 gives the sizes: about 16B parameters on 1.33T tokens, and about 230B on 0.9T tokens. A gap under 0.25% is small enough, in the report's judgement, to pass as the normal randomness of training.
->
-> This is a test at a smaller scale. The 671B run itself has no BF16 twin. The evidence for full size is the model's results and the stability claim below.
-
-The FP8 kernels became DeepGEMM, released in February 2025. The report itself says its tile-and-block design is "highly consistent with the idea of microscaling formats", which NVIDIA's Blackwell GPUs support in hardware.
-
-> [!TIP] In production
-> The main training libraries behind V3 are public, from DeepSeek's Open-Source Week in February 2025. They are **DualPipe** (the schedule), **DeepEP** (expert-parallel all-to-all), **DeepGEMM** (FP8 GEMMs) and **3FS** (the file system). The released V3 checkpoint also ships in FP8 E4M3 with 128 × 128 block scales, the same block size that training used for weights.
-
-## Did it hold?
-
-A cheap number format is only worth something if the run finishes cleanly.
-
-### No irrecoverable loss spikes, no rollbacks
-
-> [!PAPER] DeepSeek-AI (2024), DeepSeek-V3 Technical Report · §1 · page 4
-> [![Page 4: during pre-training on 14.8T high-quality and diverse tokens, we did not encounter any irrecoverable loss spikes or have to roll back, highlighted](/img/deepseek/papers/p3-stable.png)](/img/deepseek/papers/p3-stable.png)
->
-> **What it says:** "The pre-training process is remarkably stable. Throughout the entire training process, we did not encounter any irrecoverable loss spikes or have to roll back."
->
-> **What it means:**
->
-> In a long run, the loss sometimes jumps up suddenly. Usually it recovers. Sometimes it does not, and the team must reload a checkpoint from hours or days before, change something and try again. That is a **rollback**, and each one burns GPU time that a cost table may or may not show.
->
-> The word "irrecoverable" matters. The sentence does not say the loss never jumped. It says no jump needed a rollback. The report shows no loss curve for the 14.8T-token run, so this is a statement we cannot check.
-
-The claim matters because FP8 was new at this scale. A stable run also supports the cost table: 2,664K hours for one clean pass.
-
-### When stability is not free: V4
-
-V3's clean run is easier to value next to a run that was not clean. The V4 report is open about trouble:
-
-> [!PAPER] DeepSeek-AI (2026), DeepSeek-V4 · §4.2.3 · page 26
-> [![Section 4.2.3 of the V4 report: we encountered notable instability challenges during training; simple rollbacks could temporarily restore the training state; the occurrence of spikes is consistently tied to outliers in the MoE layers, highlighted](/img/deepseek/papers/p3-v4-instability.png)](/img/deepseek/papers/p3-v4-instability.png)
->
-> **What it says:** "We encountered notable instability challenges during training." Rollbacks "could temporarily restore the training state" but did not stop spikes from coming back. The spikes are "consistently tied to outliers in the MoE layers".
->
-> **What it means:**
->
-> V4 is bigger: 1.6T parameters for V4-Pro. It also trains with a new optimizer and new attention. Spikes came back, and DeepSeek fixed them with two tricks, described in the V4 report. One computes the routing from slightly older weights only when a spike starts; the other clamps SwiGLU values. The lesson for V3: its stability was real, but not automatic. The next, larger model did not get it for free.
-
-## How V3.1, V3.2 and V4 were trained differently
-
-DeepSeek did not train every later model from scratch. The table collects what each source states; where a cell is empty, the source does not say.
-
-| Model | Starting point | New training tokens | Context | Precision | Hardware and cost |
-|---|---|---|---|---|---|
-| V3 (Dec 2024) | Random weights | 14.8T at 4K, plus 2 × 62.9B for long context | 128K | FP8, 1 × 128 and 128 × 128 scales | 2,048 H800; 2.788M GPU hours |
-| V3.1 (Aug 2025) | The V3 base checkpoint | 630B at 32K and 209B at 128K | 128K | FP8 with UE8M0 scales | Not stated |
-| V3.2 (Dec 2025) | The base checkpoint of V3.1-Terminus | 2.1B indexer warm-up, then 943.7B with sparse attention | 128K | Not restated | Not stated |
-| V4-Flash / V4-Pro (Apr 2026) | Random weights | 32T / 33T | 4K growing to 1M during pre-training | FP8 framework; experts prepared for FP4 in post-training | Not stated |
-| V4.1-Flash (Sep 2026) | Random weights | 45T multimodal tokens | 64K, then 1M | Released file: FP4 experts, FP8 for most other weights, BF16 or FP32 for the rest | Not stated |
-
-Sources: V3.1 model card; V3.2 report (arXiv 2512.02556, page 4); V4 report (arXiv 2606.19348, pages 5 and 25); V4.1-Flash report (arXiv 2609.19969, page 22).
-
-Three changes stand out. First, V3.1 and V3.2 continue training V3's weights; they are not new pre-training runs. V3.1 also changed the form of the FP8 scales to UE8M0, in which every scale is a power of two. Its model card says this is for "compatibility with microscaling data formats". V3.2 added sparse attention ([the page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md)) in about 946B more tokens.
-
-Second, V4 is a new run, and the recipe changed a lot. It trains on twice the data and uses the Muon optimizer for most weights instead of AdamW alone. It grows the sequence length to 1M tokens during pre-training. Its routed experts are served in FP4, a 4-bit format. They learn it in post-training: the FP32 master weight is rounded to FP4, turned back into FP8, and used in an FP8 product. So the training arithmetic is still FP8, and it can "fully reuse the existing FP8 training framework" (V4 report, pages 33 and 34). V4.1-Flash keeps a fixed batch of 100.6 million tokens and reports training "with no instability".
-
-Third, the reports of V3.2, V4 and V4.1 and the card of V3.1 give no GPU hours. Only R1 has a second public table: 147K GPU hours on top of the V3 base, or $294K (R1 paper, page 37). Any cost you read for V4 is somebody's estimate.
-
-We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-1017 and V4.1-Flash-1214 (14 December 2026), come with release notes and no new report. The notes give no training tokens, no hardware and no cost. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what they do say. The training libraries are still maintained: the DeepGEMM news of 26 November 2026 lists faster fused kernels for expert layers and stochastic rounding for FP8 products.
-
-**That is the whole of V3's training.** A bill of GPU hours, a plan that fits a weak link, a schedule that hides the network, and one-byte numbers with a scale for each small group.
-
 > [!TAKEAWAYS]
-> - **FP8 E4M3** stores a number as $$2^{E-7} \times (1 + M/8)$$: eight steps between two powers of two, nothing above 448, and a rounding error of at most 6.25% for a normal number.
-> - Before storing, a group of numbers is multiplied by one **scale** that moves its largest number to 448, or between 224 and 448 for a power-of-two scale. One outlier in the group pushes every other number towards zero.
+> - **FP8 E4M3** stores a sign and a normal size of $$2^{E-7} \times (1 + M/8)$$: eight steps between two powers of two, nothing above 448, and a rounding error of at most 6.25% for a normal number.
+> - Before storing, a group of numbers is multiplied by one **scale** that moves its largest number to 448. A power-of-two scale moves it to between 224 and 448, and adds no rounding of its own.
+> - One outlier in a group pushes every other number towards zero. With the plain scale, numbers smaller than the outlier divided by 458,752 become exactly zero.
 > - V3 gives each **1 × 128** activation tile and each **128 × 128** weight block its own scale. In our CPU test, tiles kept 2.6% error where one scale reached 31%.
 > - Block scales for activation gradients made a 16B model diverge. The report blames outliers that follow whole tokens.
-> - The H800 keeps only about 14 significant bits when it adds FP8 products. V3 scales each subtotal back and moves the subtotal to **FP32 every 128** products.
-> - The embedding, the output head, the gate, the norms and attention stay in BF16 or FP32. On two smaller models, the FP8 loss stayed within **0.25%** of BF16.
-> - The report claims **no irrecoverable loss spikes and no rollbacks**. V4's report, by contrast, describes spikes and rollbacks.
-> - V3.1 and V3.2 continued V3's weights. V4 is a new run with FP4 experts. DeepSeek has published no GPU hours for V3.1, V3.2, V4 or V4.1.
 
-**Next.** The run on these pages made **V3-Base**. Two families grew from it. V3, the chat model, is the base plus 5K GPU hours of post-training. R1, which made DeepSeek famous a month later, started from the same base and used reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains GRPO, R1-Zero, the four-stage R1 pipeline and the $294K figure. The equations of the whole series, from zero, are on [the maths page](deepseek-10-the-maths-from-zero.md).
+**Next.** The numbers are stored well. Now they must be multiplied and added, thousands at a time. [FP8 sums](deepseek-fp8-sums-and-mixed-precision.md) shows how the chip loses small numbers in a long sum, how V3 stops that, and which parts never went to FP8.
 
 ## References
 
 - DeepSeek-AI (2024). DeepSeek-V3 Technical Report. [arXiv 2412.19437](https://arxiv.org/abs/2412.19437)
-- DeepSeek-AI (2025). DeepSeek-V3.2. [arXiv 2512.02556](https://arxiv.org/abs/2512.02556)
-- DeepSeek-AI (2026). DeepSeek-V4. [arXiv 2606.19348](https://arxiv.org/abs/2606.19348)
-- DeepSeek-AI (2026). DeepSeek-V4.1-Flash. [arXiv 2609.19969](https://arxiv.org/abs/2609.19969)
-- DeepSeek-V3.1 model card: [huggingface.co/deepseek-ai/DeepSeek-V3.1](https://huggingface.co/deepseek-ai/DeepSeek-V3.1)
-- Code: [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [DualPipe](https://github.com/deepseek-ai/DualPipe), [DeepEP](https://github.com/deepseek-ai/DeepEP), [3FS](https://github.com/deepseek-ai/3FS)
-- DeepSeek API news, 14 December 2026: [DeepSeek-V4.1-Flash-1214 Release](https://api-docs.deepseek.com/news/news261214)
+- Micikevicius et al. (2022). FP8 Formats for Deep Learning. [arXiv 2209.05433](https://arxiv.org/abs/2209.05433)
 - Our scripts: `code/deepseek/part3_fp8.py`, `part3_numbers.py`, `figs_part3.py`, `shots_part3.py`, `sketches_p3.mjs`
+

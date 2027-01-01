@@ -69,7 +69,7 @@ The DeepSeek LLM paper states its open stance in one sentence.
 >
 > "From scratch" is the key word. In 2023 many open models were fine-tuned copies of LLaMA. DeepSeek trained its own model from random numbers, on its own data, with its own tokenizer.
 >
-> "As much information as possible" is a promise about information, not about every artifact. The paper gives scaling laws, learning rates, batch sizes and data mixtures in detail. It does not ship the data or the training program. That split, generous with knowledge and closed on the full recipe, holds for every model in this part.
+> "As much information as possible" is a promise about information, not about every artifact. The paper gives scaling laws, learning rates and batch sizes in detail. It describes the data mostly in words. It does not ship the data or the training program. That split, generous with knowledge and closed on the full recipe, holds for every model in this part.
 
 ### 2024: experts, latent attention and V3
 
@@ -88,7 +88,7 @@ In May 2024, **DeepSeek-V2** joined the two new ideas into one large model.
 >
 > Compare V2 with the 67B dense model from six months earlier. V2 stores 3.5 times as many parameters but uses less than a third as many per token. Its context is 32 times longer: 128K tokens against 4K.
 >
-> The middle of the abstract names the second invention, Multi-head Latent Attention (MLA). It shrinks the KV cache, the memory that a model keeps for every token it has read. The abstract says the cache is 93.3% smaller than in the 67B model. By our count, that number also includes storing the cache in about 6 bits per number. With 16-bit numbers in both models, the saving is 82.2%. A small KV cache is what makes long context and cheap serving possible. MLA has its own page on this site: [MQA, GQA and MLA](attention-2-mqa-gqa-mla.md).
+> The middle of the abstract names the second invention, Multi-head Latent Attention (MLA). It shrinks the KV cache, the memory that a model keeps for every token it has read. The abstract says the cache is 93.3% smaller than in the 67B model. That number also includes storing the cache in about 6 bits per number. With 16-bit numbers, the 67B model keeps $$2 \times 95 \times 8 \times 128 \times 2 = 389{,}120$$ bytes per token. V2 keeps $$60 \times (512 + 64) \times 2 = 69{,}120$$, which is 82.2% less. At 6 bits V2 keeps 25,920 bytes, which is 93.3% less. [The page on running DeepSeek](deepseek-7-running-deepseek.md#one-token-in-v3) derives both formulas. A small KV cache is what makes long context and cheap serving possible. MLA has its own page on this site: [MQA, GQA and MLA](attention-2-mqa-gqa-mla.md).
 >
 > The last line matters for this part. "Checkpoints are available" means the weights are downloadable. It says nothing about training code or data, and neither was released.
 
@@ -101,9 +101,9 @@ V2 was too big for most researchers to run. So DeepSeek also released a small si
 >
 > **What it means:**
 >
-> V2-Lite is the model to start with if you want to study DeepSeek's architecture on your own machine. With 16-bit numbers its weights take about 31 GB, which fits on one large GPU. It has the same MLA attention and the same kind of experts as the big model. Only the sizes are smaller.
+> V2-Lite is the model to start with if you want to study DeepSeek's architecture on your own machine. With 16-bit numbers its weights take about 31 GB, which fits on one large GPU. It keeps the compressed cache of MLA and the same kind of experts as the big model. Two details are simpler: it does not compress the queries, and its router is a plain top-k choice.
 
-The rest of 2024 filled in the line. **DeepSeek-Coder-V2** (June) continued training a V2 checkpoint on code. **DeepSeek-V2.5** (September) merged the chat and code models into one. **Prover-V1** (May) and **Prover-V1.5** (August) proved maths theorems in the Lean language. **Janus** (October) and **JanusFlow** (November) generated and understood images in one model. **DeepSeek-VL2** (December) was a vision model built on experts. On 20 November a web-only preview called R1-Lite-Preview showed DeepSeek's first long-reasoning model; its weights were never released.
+The rest of 2024 filled in the line. **Prover-V1** (May) and **Prover-V1.5** (August) proved maths theorems in the Lean language. **DeepSeek-Coder-V2** (June) continued training a V2 checkpoint on code. **DeepSeek-V2.5** (September) merged the chat and code models into one. **Janus** (October) and **JanusFlow** (November) generated and understood images in one model. **DeepSeek-VL2** (December) was a vision model built on experts. On 20 November a web-only preview called R1-Lite-Preview showed DeepSeek's first long-reasoning model; its weights were never released.
 
 Then, on 26 December 2024, came **DeepSeek-V3**. Its abstract is quoted in [Part 1](deepseek-1-every-model-and-what-is-open.md#two-sizes-for-one-model): 671B total parameters, 37B active. It was pre-trained "on 14.8 trillion diverse and high-quality tokens" and "requires only 2.788M H800 GPU hours for its full training".
 
@@ -122,9 +122,9 @@ The GPU-hour number became famous. The cost is the hours times the price of one 
 
 ### 2025: reasoning, the MIT switch and sparse attention
 
-On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small amount of supervised data first. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
+On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small supervised start, and later a second supervised stage and more reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
 
-The reasoning training was cheap next to the base model. The later Nature version of the R1 paper gives its cost: 147K H800 GPU hours. At the same $2 per GPU hour, that is $$147\text{K} \times \$2 = \$294\text{K}$$. That is on top of V3's base training, not a replacement for it.
+The reasoning training was cheap next to the base model. The later Nature version of the R1 paper gives its cost: 147K H800 GPU hours. That is 101K for R1-Zero, 5K for making the supervised data and 41K for R1. At the same $2 per GPU hour, that is $$147\text{K} \times \$2 = \$294\text{K}$$. That is on top of V3's base training, not a replacement for it.
 
 R1 came with six small distilled models: smaller open models fine-tuned on answers from the R1 training pipeline.
 
@@ -141,7 +141,7 @@ R1 came with six small distilled models: smaller open models fine-tuned on answe
 
 The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) improved V3 and moved the V3 line to the MIT license. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
 
-On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, looks at the whole text, and each token then reads at most 2,048 of the tokens before it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
+On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, scores all the text so far, and each token then reads at most 2,048 tokens of it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
 
 ### 2026: V4, V4.1 and a million tokens
 
@@ -224,7 +224,8 @@ Here is the main line, plus the most useful small models, in one table. Sizes co
 | Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) | MIT plus the base model's license |
 | Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K | MIT |
 | Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K | unclear (MIT file, card cites DeepSeek License) |
-| May 2025 | DeepSeek-R1-0528 (and Qwen3-8B distill) | 671B / 37B | 128K | MIT |
+| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K | MIT |
+| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) | MIT (built on Qwen3-8B-Base, Apache-2.0) |
 | Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K | MIT |
 | Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K | MIT |
 | Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) | Apache-2.0 |
@@ -281,14 +282,14 @@ ctx(config) is max_position_embeddings; the model cards state the context the mo
 
 DeepSeek-V3 share of weights one token uses: 5.6%  (37.6B of 671.0B)
 DeepSeek-V4-Flash experts alone: 278.1B, which is 98% of the published 284B
-Config files read: 14, total size 21.4 KB
+Config files read: 14, total size 21.4 KiB
 ```
 
-Read the output column by column. For every dense, V2 and V3 model, the counted total rounds to the published total. So the published sizes are not marketing round numbers; they follow from the shapes in the files.
+Read the output column by column. For every dense, V2 and V3 model, the counted total rounds to the published total. V3.2 is the exception, explained below. So the published sizes are not marketing round numbers; they follow from the shapes in the files.
 
 The active column counts the whole input embedding, so V3 shows 37.6B and not the 36.6B of Part 1. It also has one small mismatch: V2-Lite counts 2.7B, while the paper says 2.4B. Without the input embedding, a table of 0.21B in V2-Lite, the count is 2.45B, close to the paper's number. The paper does not say which parts it counts, so this is our reading.
 
-Three more lessons hide in the output. First, R1 and V3.1 have the same shape as V3; they differ in training, not in size. V3.2 has the same layers and experts, plus a small attention scorer of about 0.85B that this count leaves out.
+Three more lessons hide in the output. First, R1 and V3.1 have the same shape as V3; they differ in training, not in size. V3.2 has the same layers and experts, plus a small attention scorer of about 0.85B that this count leaves out. With it, V3.2 has 671.9B weights.
 
 Second, the `max_position_embeddings` field is not the context length: V2-Lite's config says 160K, but its paper says 32K. Trust the card. Third, in V4-Flash the experts alone are 98% of all weights, so almost all of a modern DeepSeek model is experts.
 
@@ -318,7 +319,7 @@ Which model should you look at? It depends on what you want to do.
 
 > [!TAKEAWAYS]
 > - Every main DeepSeek model from V2 on is a mixture of experts; R1 and V3.1 have the same shape as V3 and differ only in training. V3.2 adds a small attention scorer.
-> - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives.
+> - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives. V3.2 has 0.85B more for its scorer.
 > - V4-Pro (1.6T / 49B) is the largest DeepSeek model; V4.1-Flash has a 552B backbone plus 196B of Engram tables.
 > - V3's famous cost, $5.576M, is 2.788M GPU hours at $2 each. It covers the final training run only.
 > - The newest main model on 1 January 2027 is V4.1-Flash-1214, with the same `config.json` as the September model. No V4.1-Pro weights are public.

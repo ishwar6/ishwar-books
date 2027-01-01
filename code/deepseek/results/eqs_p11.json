@@ -1,0 +1,192 @@
+[
+ {
+  "id": "parallel-calls",
+  "name": "The time of a task with tool calls",
+  "tex": [
+   "T = R \\times (t_{\\text{start}} + t_{\\text{tool}}) + C \\times t_{\\text{write}}"
+  ],
+  "kind": "derived",
+  "source": "Our own sum over the turns",
+  "url": "",
+  "matters": "Every round trip pays the start and the wait again, so many small turns are mostly waiting.",
+  "at": "why-one-call-at-a-time-is-slow",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "parallel-saving",
+  "name": "The seconds that parallel calls save",
+  "tex": [
+   "T_{\\text{one by one}} - T_{\\text{parallel}} = (C - 1) \\times (t_{\\text{start}} + t_{\\text{tool}})"
+  ],
+  "kind": "derived",
+  "source": "Our own subtraction of the two cases",
+  "url": "",
+  "matters": "The saving comes from the waits alone; a model that writes faster does not get more of it.",
+  "at": "why-one-call-at-a-time-is-slow",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "agent-cache-bill",
+  "name": "The input bill of a 100-step agent (inline)",
+  "tex": [],
+  "kind": "count",
+  "source": "DeepSeek pricing page, read 1 January 2027",
+  "url": "https://api-docs.deepseek.com/quick_start/pricing",
+  "matters": "A hit costs one fiftieth of a miss, so the cache decides the price of an agent.",
+  "at": "the-new-prices",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "entries-per-block",
+  "name": "How many numbers enter from the i-th block",
+  "tex": [
+   "\\mathbb{E}[A_i] \\le \\frac{L}{i}"
+  ],
+  "kind": "paper",
+  "source": "DeepSelect deep dive, \"Expected Upper Bound\"",
+  "url": "https://github.com/deepseek-ai/DeepSelect/blob/main/docs/DeepSelect-deep-dive.md",
+  "matters": "It is the step that turns a random order into less and less work for each new block.",
+  "at": "where-the-bound-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "entries-in-all",
+  "name": "How many numbers enter in the whole scan",
+  "tex": [
+   "\\mathbb{E}[A] \\le \\frac{L}{1} + \\frac{L}{2} + \\dots + \\frac{L}{m} = L \\, H_m"
+  ],
+  "kind": "paper",
+  "source": "DeepSelect deep dive, \"Expected Upper Bound\"",
+  "url": "https://github.com/deepseek-ai/DeepSelect/blob/main/docs/DeepSelect-deep-dive.md",
+  "matters": "The count grows with the logarithm of the input length, not with the length.",
+  "at": "where-the-bound-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "w-from-a",
+  "name": "From entries to work",
+  "tex": [
+   "W = A + k R \\le \\left(1 + \\frac{k}{B_2}\\right) A"
+  ],
+  "kind": "paper",
+  "source": "DeepSelect deep dive, \"Expected Upper Bound\"",
+  "url": "https://github.com/deepseek-ai/DeepSelect/blob/main/docs/DeepSelect-deep-dive.md",
+  "matters": "A small trigger compacts too often and carries the same survivors again and again.",
+  "at": "where-the-bound-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "deepselect-bound",
+  "name": "The bound on the work of the small top-k calls",
+  "tex": [
+   "\\begin{gathered}\n\\mathbb{E}[W] \\le \\left(1 + \\frac{k}{B_2}\\right) L \\, H_m \\\\\nm = \\left\\lceil \\frac{N}{B} \\right\\rceil, \\quad L = k + B + B_2 \\\\\nH_m = \\sum_{i=1}^{m} \\frac{1}{i}\n\\end{gathered}"
+  ],
+  "kind": "paper",
+  "source": "DeepSelect deep dive, the boxed bound",
+  "url": "https://github.com/deepseek-ai/DeepSelect/blob/main/docs/DeepSelect-deep-dive.md",
+  "matters": "It promises that no fixed list of scores is slow on average, however long the context is.",
+  "at": "the-bound-read-slowly",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "bound-reached",
+  "name": "An input on which the harmonic number is exact",
+  "tex": [
+   "\\mathbb{E}[W] = (B + k) \\, H_m"
+  ],
+  "kind": "derived",
+  "source": "Our own case, checked over every order",
+  "url": "",
+  "matters": "It shows that the logarithm is real work and not only a weakness of the proof.",
+  "at": "where-the-bound-comes-from",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mask-and-float",
+  "name": "Clearing the lowest bit, and adding with the floating-point adder (inline)",
+  "tex": [],
+  "kind": "paper",
+  "source": "DeepSelect deep dive, \"Implementation\"",
+  "url": "https://github.com/deepseek-ai/DeepSelect/blob/main/docs/DeepSelect-deep-dive.md",
+  "matters": "The kernel reads its data once and moves additions away from the busiest unit.",
+  "at": "how-the-kernel-makes-the-filter-fast",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "indexer-score",
+  "name": "The score of the lightning indexer",
+  "tex": [
+   "I_{t,s} = \\sum_{h=1}^{H} w_{t,h} \\, \\mathrm{ReLU}\\!\\left(q_{t,h}^{\\top} k_s\\right)"
+  ],
+  "kind": "paper",
+  "source": "Linear Indexer, Eq. 1 (from DeepSeek-V3.2)",
+  "url": "https://arxiv.org/abs/2612.38694",
+  "matters": "The ReLU between the product and the sum forces one dot product for each head and key.",
+  "at": "the-score-and-where-its-cost-is",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "fold",
+  "name": "Many heads fold into one query",
+  "tex": [
+   "\\sum_{h=1}^{H} w_{t,h} \\left(q_{t,h}^{\\top} k_s\\right) = \\left(\\sum_{h=1}^{H} w_{t,h} \\, q_{t,h}\\right)^{\\!\\top} k_s = \\bar{q}_t^{\\top} k_s"
+  ],
+  "kind": "paper",
+  "source": "Linear Indexer, section 1",
+  "url": "https://arxiv.org/abs/2612.38694",
+  "matters": "It replaces 64 dot products for each key by one, with no error of its own.",
+  "at": "the-fold",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "relu-gap",
+  "name": "What the fold loses when the ReLU is dropped",
+  "tex": [
+   "I_{t,s} - L_{t,s} = \\sum_{h=1}^{H} w_{t,h} \\, \\mathrm{ReLU}\\!\\left(-q_{t,h}^{\\top} k_s\\right)"
+  ],
+  "kind": "derived",
+  "source": "Our own step; the paper splits the ReLU in another way in its Eq. 2",
+  "url": "https://arxiv.org/abs/2612.38694",
+  "matters": "If these parts change the ranking, the cheap score picks the wrong entries.",
+  "at": "the-fold",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "fold-cost",
+  "name": "Multiplications for one query",
+  "tex": [
+   "\\begin{aligned}\n\\text{original} &= S \\, H \\, (d + 1) \\\\\n\\text{direct} &= H \\, d + S \\, d \\\\\n\\text{careful} &= H \\, d + S \\, d + B \\, H \\, (d + 1)\n\\end{aligned}"
+  ],
+  "kind": "derived",
+  "source": "Our own count; the paper gives O(SHd) for the original",
+  "url": "https://arxiv.org/abs/2612.38694",
+  "matters": "The scan is the part that grows with the context, and only the fold takes H out of it.",
+  "at": "what-the-paper-measured",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dsec-density",
+  "name": "Sandboxes for each machine and core (inline)",
+  "tex": [],
+  "kind": "count",
+  "source": "DSec paper, abstract and hardware section",
+  "url": "https://arxiv.org/abs/2609.22978",
+  "matters": "More sandboxes than cores can only work because most of them are waiting.",
+  "at": "the-scale",
+  "main": false,
+  "ok": true
+ }
+]

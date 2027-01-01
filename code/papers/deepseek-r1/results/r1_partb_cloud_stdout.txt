@@ -1,0 +1,5 @@
+== 200 dots; one dot = the mean of 100 REINFORCE estimates; the true gradient has length 0.142
+  rewards +0, baseline 0.0000: exact mean [-0.0552, -0.0335, 0.1222, -0.0335]  exact variance 0.1217  mean distance of a dot from the true gradient 0.028  dots that point away from it 0/200
+  rewards +5, baseline 0.0000: exact mean [-0.0552, -0.0335, 0.1222, -0.0335]  exact variance 19.5188  mean distance of a dot from the true gradient 0.412  dots that point away from it 50/200
+  rewards +5, baseline 5.1425: exact mean [-0.0552, -0.0335, 0.1222, -0.0335]  exact variance 0.0959  mean distance of a dot from the true gradient 0.027  dots that point away from it 0/200
+  the baseline with the lowest variance here: 0.1974 (the mean reward is 0.1425); its variance 0.0937

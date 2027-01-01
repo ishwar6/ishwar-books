@@ -1,0 +1,55 @@
+{
+ "part-1-the-big-idea": {
+  "centre": "V3.2 in short",
+  "say": "The whole page: three problems, one answer to each, and a test which shows that a few well-chosen tokens are enough.",
+  "branches": [
+   {
+    "t": "Problem 1: long texts",
+    "c": "bad",
+    "n": [
+     "each word looks at every earlier word",
+     "131,072 tokens: 8.59 billion pairs"
+    ]
+   },
+   {
+    "t": "Problem 2: little practice",
+    "c": "bad",
+    "n": [
+     "open models spend too little after pre-training"
+    ]
+   },
+   {
+    "t": "Problem 3: weak with tools",
+    "c": "bad",
+    "n": [
+     "they follow instructions less well"
+    ]
+   },
+   {
+    "t": "Answer 1: read less",
+    "c": 3,
+    "n": [
+     "read only 2,048 chosen tokens",
+     "0.27 billion pairs: 32 times fewer"
+    ]
+   },
+   {
+    "t": "Answers 2 and 3: practise",
+    "c": 3,
+    "n": [
+     "stable practice, over 10% of the pre-training cost",
+     "1,800+ small worlds with tools"
+    ]
+   },
+   {
+    "t": "Our test: 64 tokens each",
+    "c": 1,
+    "n": [
+     "loss with all tokens: 2.35",
+     "the best 64: 2.41",
+     "64 random: 8.15"
+    ]
+   }
+  ]
+ }
+}

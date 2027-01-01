@@ -16,7 +16,7 @@ The one new architecture of these months came in September. After that, DeepSeek
 > [!TIP] The whole idea in one minute
 > From September to December 2026 DeepSeek released one new model generation, V4.1-Flash (10 September), and two retrained updates of it (17 October and 14 December). All three have open weights under the MIT license.
 >
-> The API got cheaper in September. Then it grew sideways: a search engine, file reading, speech, and in December a guide for letting the model use a desktop. The December model calls several tools at once, and that is where most of its speed comes from.
+> The API got cheaper in September. Then it grew sideways: a search engine, file reading, speech, and in December a guide for letting the model use a desktop. The December model calls several tools at once, so an agent waits for fewer round trips.
 >
 > Under the models, DeepSeek released kernels and libraries for Huawei Ascend chips, and said V4.1-Flash "was jointly trained on NVIDIA and Ascend 950DT GPUs". There was no V4.1-Pro, no new reasoning model and no new dataset.
 
@@ -40,6 +40,7 @@ We read four places on 1 January 2027. They are the repositories of the `deepsee
 | 16 Oct | DeepInfer | serving engine | Apache 2.0 |
 | 17 Oct | **DeepSeek-V4.1-Flash-1017** | model update | MIT |
 | 17 Oct | Search API and Fetch API | API | |
+| 20 Oct | deepseek-recipe 0.2.0, which changes the API of every package | library update | MIT |
 | 31 Oct | dsh-superagent-prototype | research prototype of a coding agent | MIT |
 | 13 Nov | Application APIs: web search, file input, link reading, safety check, OCR, speech | API | |
 | 13 Nov | chat-demo | demo chat client | MIT |
@@ -72,9 +73,9 @@ The prices below took effect at 04:00 UTC on 10 September 2026. They were still 
 
 Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC on weekdays, except Chinese public holidays. All other hours are off-peak, at half the price.
 
-A small example shows what the cache-hit price means. Take an agent that works for 100 steps on a context of 200,000 tokens. It sends that context 100 times, which is 20 million input tokens. If every token were a cache miss at peak price, the input would cost 20 times $0.30, which is $6.00. If every token is a cache hit, it costs 20 times $0.006, which is $0.12.
+A small example shows what the cache-hit price means. Take an agent that works for 100 steps on a context of 200,000 tokens. It sends that context 100 times, which is 20 million input tokens. The bill is tokens times price ([the full formula](deepseek-1-every-model-and-what-is-open.md#how-a-bill-is-counted)). If every token were a cache miss at peak price, the input would cost 20 times $0.30, which is $6.00. If every token is a cache hit, it costs 20 times $0.006, which is $0.12.
 
-Both are limits. The first request can never be a hit. With one miss and 99 hits, the input costs 0.2 × $0.30 + 19.8 × $0.006 = $0.1788, before any new tokens.
+Both are limits. Assume the cache holds nothing of this context when the task starts. Then the first request is a miss. With one miss and 99 hits, the input costs 0.2 × $0.30 + 19.8 × $0.006 = $0.1788, before any new tokens.
 
 The hit price is one fiftieth of the miss price. But a hit is not guaranteed. The API documents say that the start of the request must match a stored piece exactly, and that the cache works on a "best-effort" basis. Change an early line of the prompt, and the text after it is a miss.
 
@@ -97,11 +98,13 @@ What DeepSeek did publish is a table of scores. All of them are its own measurem
 | HLE, without tools | 36.8 | 42.6 |
 | Terminal-Bench 4.0 | 31.2 | 42.3 |
 | DeepSWE v1.1 | 74.2 | 77.0 |
-| ProgramBench | 20.3 | 29.1 |
+| ProgramBench (September: Almost@1) | 20.3 | 29.1 |
 | NL2Repo-Bench | 65.4 | 68.2 |
 | Agents' Last Exam | 31.8 | 35.4 |
 
-Compare down a column with care, because the rows use different units. Terminal-Bench counts tasks solved on the first try. DeepSWE counts resolved issues, and NL2Repo-Bench has its own score. The test programs can differ too. September's card names DeepSeek's own harness for Terminal-Bench 4.0, and October's card names a third-party one. September's card also gives 64.0 for NL2Repo-Bench, not the 65.4 of the later table.
+Compare down a column with care, because the rows use different units. Terminal-Bench counts tasks solved on the first try. DeepSWE counts resolved issues, and NL2Repo-Bench has its own score.
+
+For ProgramBench, September's card names the metric Almost@1, which also counts nearly complete solutions; October's card names none. The harness, the program that runs the model through the test, can differ too. September's card names DeepSeek's own harness for Terminal-Bench 4.0, and October's card names a third-party one. September's card also gives 64.0 for NL2Repo-Bench, not the 65.4 of the later table.
 
 The card adds that the update "reduces task execution time and output length". A shorter output lowers that part of the bill.
 
@@ -116,7 +119,7 @@ Each of the two costs $0.75 for 1,000 successful requests. So one search costs $
 
 ## November: the app's features become an API
 
-DeepSeek's chat app does more than run a model. It searches the web, reads files and links, and checks content. A developer who wanted the same from the API had to build that loop. The code calls the model, runs the search, puts the results into the context, and calls the model again.
+DeepSeek's chat app does more than run a model. It searches the web, reads files and links, and checks content. Since October, server-side search also worked inside some coding tools. A developer who wanted the same in their own program had to build that loop. The code calls the model, runs the search, puts the results into the context, and calls the model again.
 
 The release of 13 November puts that loop on DeepSeek's servers for every API user. A request turns a feature on with a parameter, and the service does the rest. The change log lists five features for `deepseek-flash`:
 
@@ -124,7 +127,7 @@ The release of 13 November puts that loop on DeepSeek's servers for every API us
 2. **Deep thinking search.** With thinking on, the model searches and reads links over many reasoning steps.
 3. **File input.** PDFs, Office files and images go into the context after text extraction or layout parsing.
 4. **Link reading.** With the tool `deepseek_read_url` on, the service fetches the links in the user's message.
-5. **Safety check.** The service reviews input and output. It blocks the request with an error, or ends the answer with a refusal marker, sometimes after part of the text was already streamed.
+5. **Safety check.** The service reviews input and output. It blocks the request with an error, or ends the answer with a refusal marker, sometimes after part of the text was already streamed. The [safety guide](https://api-docs.deepseek.com/guides/safety/) explains its levels.
 
 Five services are also separate APIs with their own prices.
 
@@ -163,15 +166,27 @@ With one call in each turn, the agent needs six round trips. Each one costs 4 + 
 
 The same arithmetic as a formula:
 
-$$T = R \times (t_{\text{start}} + t_{\text{tool}}) + C \times t_{\text{write}}$$
+$$
+T = R \times (t_{\text{start}} + t_{\text{tool}}) + C \times t_{\text{write}}
+$$
 
 Here $$T$$ is the wall-clock time of the six reads. $$R$$ is the number of round trips. $$t_{\text{start}}$$ is the time to start one turn, and $$t_{\text{tool}}$$ is the wait for its tools. $$C$$ is the number of calls, and $$t_{\text{write}}$$ is the time to write one. One at a time, $$R = 6$$ and $$T = 6 \times (4 + 2) + 6 \times 1 = 42$$ seconds. In parallel, $$R = 1$$ and $$T = 1 \times (4 + 2) + 6 \times 1 = 12$$ seconds.
 
-The formula assumes that every turn and every read takes the same time, which is never exactly true. It is our own simplification, not DeepSeek's.
+It comes from adding up the turns. A turn that writes $$c$$ calls lasts $$t_{\text{start}} + c \times t_{\text{write}} + t_{\text{tool}}$$. Over $$R$$ turns, the start and the wait are paid $$R$$ times. The writing is paid once for each call, and all the turns together write $$C$$ calls.
+
+Now take the parallel time, with $$R = 1$$, from the time with one call in each turn, with $$R = C$$. The writing cancels:
+
+$$
+T_{\text{one by one}} - T_{\text{parallel}} = (C - 1) \times (t_{\text{start}} + t_{\text{tool}})
+$$
+
+For six reads that is $$5 \times 6 = 30$$ seconds, which is 42 minus 12. So the saving grows with the number of calls and with the wait of each turn. Faster writing does not change it.
+
+The formula assumes that every turn and every read takes the same time, which is never exactly true. It also assumes that the machine can run all the reads at once. It is our own simplification, not DeepSeek's.
 
 {{SK:d11_calls|In short: the six file reads of the example. One call in each turn costs six round trips and 42 seconds; six calls in one turn cost one round trip and 12 seconds.}}
 
-Notice what did **not** change: the model writes six calls in both cases. That is the claim on the model card. The new model "keeps total output length comparable while using parallel tool calling to substantially reduce tool-call round trips and wait time". So the clock time falls while the output stays about the same. The bill is a separate question: it also depends on the input, which each round trip sends again.
+Notice what did **not** change: in our example the model writes six calls in both cases. The model card makes a related claim about length. The new model "keeps total output length comparable while using parallel tool calling to substantially reduce tool-call round trips and wait time". So the clock time falls while the output stays about the same. The bill is a separate question: it also depends on the input, which each round trip sends again.
 
 Parallel calls only help when the calls do not depend on each other. Six file reads are independent. "Read the file, then edit the line you found" is not, because the second call needs the result of the first.
 
@@ -229,9 +244,9 @@ That is the main story, complete: one new generation, two retrained updates, and
 
 ## Go deeper: DeepSeek Harness and the super-agent prototype
 
-DeepSeek Harness (`dsh`) is DeepSeek's own agent harness, open under the MIT license since August 2026. Its README says it is "in developer preview" and warns, in capital letters, that there will be breaking changes. The 50 pre-releases of the period carry it from version 0.1.2 to 0.4.1.
+DeepSeek Harness (`dsh`) is DeepSeek's own agent harness, open under the MIT license since August 2026. Its README says it is "in developer preview" and warns, in capital letters, that there will be breaking changes. The 50 pre-releases of the period carry it from version 0.1.2-alpha.4 to 0.4.1-alpha.1.
 
-Three of those versions matter for the models above. Version 0.1.6-alpha.1, on 15 September, added experimental computer use, three months before a model was trained for it. The October note asks users to "upgrade to DeepSeek Harness v0.2.1-rc.1 or later" for the October model. And the Computer Use guide says "Starting with DSH 0.3.0-rc.3, Computer Use is on by default."
+Three of those versions matter for the models above. Version 0.1.6-alpha.1, on 15 September, added experimental computer use, three months before a model was trained for it. The October note asks users to "upgrade to DeepSeek Harness v0.2.1-rc.1 or later" for the October model. And the Computer Use guide says "Starting with DSH 0.3.0-rc.3, Computer Use is on by default." Since 0.4.1-alpha.1, on 29 December, the Minimal mode leaves it out by default.
 
 On 31 October DeepSeek added a second repository, **dsh-superagent-prototype**. Its first line sets the terms: "Research prototype for reference only, not an official DeepSeek product." It is a coding agent for one GitHub repository. It listens to GitHub, and to the chat tool Feishu if you want. When an allowed person asks it for work, it works in its own session. It answers where it was asked, for example with a pull request.
 
@@ -256,9 +271,27 @@ The pattern of the whole series holds here too. Weights, kernels and papers are 
 
 For someone who serves the model, one file matters. The October card says "This release does not include a Jinja-format chat template." The December release includes one, but "for reference only". In both cases the Python encoder in the `encoding` folder, or deepseek-recipe, decides how a conversation becomes tokens.
 
+## What others published about DeepSeek's models
+
+The period also brought independent papers that study the open weights. We list them by title and date from arXiv. We did not check their results, and none is by DeepSeek.
+
+| Date (2026) | Paper | Topic |
+|---|---|---|
+| 21 Sep | Adapting Tree-Structured Speculative Decoding to DeepSeek-V4 (arXiv:2609.24698) | guessing several next-token branches at once |
+| 26 Oct | Evaluating DeepSeek V4.1 Flash-1017 for loss of control and harmful manipulation risks (arXiv:2610.35671) | an independent safety evaluation |
+| 2 Nov | Multi-layer Indexer (arXiv:2611.03768) | letting a layer reuse the selection of the layer before |
+| 10 Nov | Can KV Cache Be Reused Across Model Updates? (arXiv:2611.14051) | using an old cache with retrained weights |
+| 23 Dec | Linear Indexer (arXiv:2612.38694) | folding 64 scoring heads into one; the next page explains it |
+| 29 Dec | REDKNOT-MLA (arXiv:2612.46785) | sharing cached state between several agents |
+
+Four of the six are about the cache or the indexer. That is a direct effect of open weights: other groups can measure where the time goes inside DeepSeek's models and try to remove it.
+
+> [!WARNING] What we could not confirm
+> A report from the last days of December says a new DeepSeek model is near, because the Harness published several release candidates in one week. That is a guess by a commentator. DeepSeek has announced nothing. We also could not confirm any date for V4.1-Pro, or how the training of the December model was divided between the two kinds of chip.
+
 > [!TAKEAWAYS]
 > - From September to December 2026 DeepSeek released one new generation, V4.1-Flash (10 September), and two retrained updates, -1017 (17 October) and -1214 (14 December). All are MIT.
-> - The three models share one `config.json`. The gains come from training, not from a new shape.
+> - The three models share one `config.json`. So the higher scores do not come from a new shape.
 > - Since 10 September `deepseek-flash` costs $0.30 for a million input tokens and $1.20 for a million output tokens at peak. A cache hit costs $0.006. Off-peak is half.
 > - DeepSeek announced the end of V4-Pro in the API for 14 September and then kept it, in the change log entry dated 10 September. V4.1-Pro is named once, with no date.
 > - The API gained search and fetch (17 October), server-side search, files, links and speech (13 November), and image search (25 December).
@@ -281,6 +314,7 @@ The [next page](#deepselect-the-top-k-kernel-of-the-lightning-indexer) goes unde
 5. DeepSeek-AI (2026). [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969). arXiv:2609.19969.
 6. Repositories: [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness), [dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype), [chat-demo](https://github.com/deepseek-ai/chat-demo), [deepseek-recipe](https://github.com/deepseek-ai/deepseek-recipe), [DeepInfer](https://github.com/deepseek-ai/DeepInfer).
 7. The lists we read: [deepseek-ai on GitHub](https://github.com/deepseek-ai) and [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai).
+8. Third-party papers listed above, on arXiv: [2612.38694](https://arxiv.org/abs/2612.38694), [2609.24698](https://arxiv.org/abs/2609.24698), [2610.35671](https://arxiv.org/abs/2610.35671), [2611.03768](https://arxiv.org/abs/2611.03768), [2611.14051](https://arxiv.org/abs/2611.14051), [2612.46785](https://arxiv.org/abs/2612.46785).
 
 <!--PAGE
 slug: deepseek-late-2026-kernels-chips-and-sandboxes
@@ -288,20 +322,20 @@ title: "Under the Late-2026 Models: The Top-k Kernel, Huawei Chips and Training 
 description: "DeepSelect and its bound worked by hand, a trick that folds 64 indexer heads into one, DeepSeek's ports to Huawei Ascend, and the DSec sandbox system."
 -->
 
-The [page before this one](#every-release-by-date) lists what DeepSeek released from September to December 2026. Three of those releases have a mechanism that is worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day. This page takes them one at a time, with every equation worked by hand.
+The [page before this one](#every-release-by-date) lists what DeepSeek released from September to December 2026. Three of those releases have a mechanism worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day.
 
-A number to start with. A sparse attention layer must pick the 512 best entries out of a very long list of scores. DeepSeek's new method for that job reads each score once. In our copy of it, with one million random scores, the slow part of the work handled only 10,815 entries. That is 1.08% of the input size.
+A number to start with. A sparse attention layer must pick the best entries, 512 of them in V4-Flash, out of a very long list of scores. DeepSeek's new method for that job reads each score once. In our copy of it, with one million random scores, the small top-k calls after that handled only 10,815 entries. That is 1.08% of the input size.
 
 ## DeepSelect: the top-k kernel of the lightning indexer
 
-DeepSeek Sparse Attention has two steps. A small scorer, the lightning indexer, gives every earlier entry a score. Then the model keeps the $$k$$ entries with the highest scores and reads only those. The [page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md#part-1-the-lightning-indexer) builds both steps from zero.
+DeepSeek Sparse Attention has two steps. A small scorer, the lightning indexer, gives every earlier entry a score. Then the model keeps the $$k$$ entries with the highest scores and reads only those, plus, in V4, a short window of recent tokens. The [page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md#part-1-the-lightning-indexer) builds both steps from zero.
 
 The second step has a name of its own.
 
 > [!DEFINITION] Top-k selection
 > **Top-k selection** takes a list of $$N$$ numbers and returns the $$k$$ largest, with their positions. It does not need to sort the whole list. It only needs the right set of $$k$$.
 
-That sounds like a small job. It is not, at this size. V3.2 keeps $$k = 2{,}048$$ single tokens. V4 keeps $$k = 512$$ entries, where one entry stands for four tokens, so a million tokens give about 250,000 scores. The choice is made again for every new token, in every layer that runs an indexer. In V4.1 fewer layers do: some reuse the choice of a layer before them, and the later indexers search a short list of 16,384 candidates. The scoring is matrix arithmetic, which graphics chips do very well. The selection is comparing and moving numbers, which they do less well. So the selection can become the slow step.
+That sounds like a small job. It is not, at this size. V3.2 keeps $$k = 2{,}048$$ single tokens. V4-Flash keeps $$k = 512$$ entries and V4-Pro 1,024, where one entry stands for four tokens, so a million tokens give about 250,000 scores. The choice is made again for every new token, in every layer that runs an indexer. In V4.1 fewer layers do: some reuse the choice of a layer before them, and the later indexers search a short list of 16,384 candidates. The scoring is matrix arithmetic, which graphics chips do very well. The selection is comparing and moving numbers, which they do less well. So the selection can become the slow step.
 
 DeepSelect is DeepSeek's answer, released on 10 September 2026 under the MIT license. Its README says it is "the TopK kernel used in DeepSeek Sparse Attention" for V3.2, V4 and V4.1, and for the sampler, and that it "achieves 2 ~ 20x speedup compared to vanilla `torch.topk`".
 
@@ -315,7 +349,7 @@ DeepSelect does this with three steps, which its design note calls scan, filter 
 2. **Filter.** Keep a number only if it is above the current bar, the threshold $$T$$. Put it in a small buffer of candidates.
 3. **Compact.** When the buffer holds $$k + B_2$$ numbers or more, run a small top-k on the buffer alone. Keep its best $$k$$. Set $$T$$ to the smallest of them.
 
-At the start $$T$$ is minus infinity, so the first block passes whole. Right after each compaction, $$T$$ is the $$k$$-th largest value seen so far. Until the next one it stays where it is, so it can be a little too low, but never too high. It can only rise.
+Assume finite scores and $$k \le N$$. At the start $$T$$ is minus infinity, so the first block passes whole. Right after each compaction, $$T$$ is the $$k$$-th largest value seen so far. Until the next one it stays where it is, so it can be a little too low, but never too high. It can only rise.
 
 ### A worked example
 
@@ -337,7 +371,7 @@ The answer is right: 10 and 9 are the two largest of the twelve. Now count the w
 
 ### Why the blocks come in a random order
 
-The example was kind. Suppose the scores came sorted from smallest to largest. Then every new number beats the bar, every number enters the buffer, and the filter saves nothing.
+Suppose the scores came sorted from smallest to largest. Then every new number beats the bar, every number enters the buffer, and the filter saves nothing.
 
 The design note answers this with one move: read the **blocks** in a random order. Inside a block the memory is still read in one piece, which is fast. If the order is drawn fresh, no fixed input is bad on average. A single unlucky order is still possible.
 
@@ -349,7 +383,13 @@ We checked this with our own copy of the algorithm (below). On 250,000 sorted sc
 
 The design note proves how much work the small top-k calls can expect. In words: the expected work grows with the size of the buffer and with the **logarithm** of the input length, not with the input length itself.
 
-$$\mathbb{E}[W] \le \left(1 + \frac{k}{B_2}\right) L \, H_m, \qquad m = \left\lceil \frac{N}{B} \right\rceil, \qquad L = k + B + B_2, \qquad H_m = \sum_{i=1}^{m} \frac{1}{i}$$
+$$
+\begin{gathered}
+\mathbb{E}[W] \le \left(1 + \frac{k}{B_2}\right) L \, H_m \\
+m = \left\lceil \frac{N}{B} \right\rceil, \quad L = k + B + B_2 \\
+H_m = \sum_{i=1}^{m} \frac{1}{i}
+\end{gathered}
+$$
 
 Read it from left to right.
 
@@ -359,13 +399,43 @@ Read it from left to right.
 - $$H_m$$ is the **harmonic number**: 1 + 1/2 + 1/3 and so on, down to $$1/m$$. It grows very slowly. For large $$m$$ it is close to $$\ln m + 0.577$$.
 - The factor $$1 + k/B_2$$ pays for the $$k$$ survivors that each compaction carries into the next one.
 
-**Where the harmonic number comes from.** Look at the $$i$$-th block in the random order. A number can enter the buffer only if it is among the top $$L$$ of everything read so far. Those top $$L$$ numbers are spread over $$i$$ blocks, and the order is random, so this block holds at most $$L/i$$ of them on average. Add that up over all blocks: $$L/1 + L/2 + \dots + L/m = L \, H_m$$. So the count $$A$$ of numbers that enter the buffer is, on average, at most $$L \, H_m$$.
+### Where the bound comes from
 
-**Where the factor comes from.** Each compaction inside the loop removes at least $$B_2$$ numbers. If there are $$R$$ of them, then $$R \times B_2 \le A$$. Each one also hands its $$k$$ survivors to the next call, which counts them again. So $$W = A + kR$$, and that is at most $$A \times (1 + k/B_2)$$. In the toy, $$A = 7$$ and $$R = 2$$, so $$W = 7 + 2 \times 2 = 11$$.
+The proof is the design note's, in smaller steps. Every average is over the random order of the blocks; the scores themselves are fixed.
 
-**The toy by hand.** For the 12 scores, $$m = 12/4 = 3$$ blocks. $$L = 2 + 4 + 2 = 8$$. $$H_3 = 1 + 1/2 + 1/3 = 1.833$$. The factor is $$1 + 2/2 = 2$$. So the bound is $$2 \times 8 \times 1.833 = 29.3$$. Our count was $$W = 11$$, well under it. With so few numbers the bound is loose; it is even larger than the input.
+**Step 1: who can enter the buffer.** Take a number $$x$$ that enters while the $$i$$-th block is read. It is above the bar. Every number that was read earlier and is no longer in the buffer is at or below the bar, so it is smaller than $$x$$. Numbers as large as $$x$$ can therefore sit in two places only: the buffer, with fewer than $$k + B_2$$ numbers, and this block, with at most $$B$$. That is fewer than $$L$$ in total. So $$x$$ is among the top $$L$$ of the $$i$$ blocks read so far.
 
-**The real settings.** The design note suggests $$B = B_2 = 1024$$ for $$k = 512$$. Then the factor is $$1 + 512/1024 = 1.5$$, and $$L = 512 + 1024 + 1024 = 2{,}560$$. For one million scores, $$m = \lceil 1{,}000{,}000 / 1024 \rceil = 977$$ blocks, and $$H_{977} = 7.4622$$. The bound is $$1.5 \times 2{,}560 \times 7.4622 = 28{,}655$$ numbers. That is under 3% of the input. Make the input four times longer and $$H_m$$ grows by only $$\ln 4 = 1.39$$.
+**Step 2: how many enter from one block.** Look at those $$i$$ blocks as a set. Their top $$L$$ numbers are spread over them in some fixed way. The order is random, so each of the $$i$$ blocks is equally likely to be the one that was read last. On average the last block then holds a share $$1/i$$ of the top $$L$$. With $$A_i$$ for the count that enters from the $$i$$-th block:
+
+$$
+\mathbb{E}[A_i] \le \frac{L}{i}
+$$
+
+**Step 3: add the blocks.** Let $$A$$ be the count of all numbers that enter. The average of a sum is the sum of the averages, so the harmonic number appears:
+
+$$
+\mathbb{E}[A] \le \frac{L}{1} + \frac{L}{2} + \dots + \frac{L}{m} = L \, H_m
+$$
+
+**Step 4: from $$A$$ to $$W$$.** Let $$R$$ be the number of compactions inside the loop. Each starts with at least $$k + B_2$$ numbers and keeps $$k$$, so it removes at least $$B_2$$. A number is removed only once, so $$R \times B_2 \le A$$. Each number is counted in $$W$$ when it first goes into a small top-k. The $$k$$ survivors of each compaction are counted again in the next small top-k, which may be the final one. So:
+
+$$
+W = A + k R \le \left(1 + \frac{k}{B_2}\right) A
+$$
+
+Take the average of both sides, put in step 3, and the bound is there. Equal scores do no harm: a number that only ties with the bar is thrown away, and step 1 still holds.
+
+**The toy by hand.** For the 12 scores, $$A = 7$$ and $$R = 2$$, so $$W = 7 + 2 \times 2 = 11$$, as we counted. The three blocks can be read in six orders, and $$W$$ is 11 in three of them and 10 in the other three. So the true average is 10.5. For the bound, $$m = 12/4 = 3$$, $$L = 2 + 4 + 2 = 8$$ and $$H_3 = 1 + 1/2 + 1/3 = 1.833$$. The factor is $$1 + 2/2 = 2$$, and the bound is $$2 \times 8 \times 1.833 = 29.3$$. With so few numbers it is loose.
+
+**Can the bound be reached?** Nearly. Suppose the blocks do not overlap: all of one block is above all of the next. Let every block hold the same number $$B$$, at least $$k + B_2$$. Then a block enters whole if it is the best one so far, and not at all if it is not. The $$i$$-th block is the best of $$i$$ with chance $$1/i$$, so the average is exact:
+
+$$
+\mathbb{E}[W] = (B + k) \, H_m
+$$
+
+With $$k = 1$$, $$B_2 = 100$$ and $$B = 100{,}000$$, the bound is only 1.1% above this. So the harmonic number is not a weakness of the proof. For such an input the work really grows that way. This case is ours; we checked it, and the bound, by trying every order of many small inputs.
+
+**The real settings.** The design note suggests $$B = B_2 = 1024$$ for $$k = 512$$. Then the factor is $$1 + 512/1024 = 1.5$$, and $$L = 512 + 1024 + 1024 = 2{,}560$$. For one million scores, $$m = \lceil 1{,}000{,}000 / 1024 \rceil = 977$$ blocks, and $$H_{977} = 7.4622$$. The bound is $$1.5 \times 2{,}560 \times 7.4622 = 28{,}655$$ numbers. That is under 3% of the input. Make the input four times longer and $$H_m$$ grows by only about $$\ln 4 = 1.39$$.
 
 ### Our own run
 
@@ -379,33 +449,35 @@ Random scores (float32, standard normal), k = 512, B = B2 = 1024, 20 random bloc
  1,000,000    977     7,743    10,815   10,987    28,655    1.08%
 ```
 
-Column `A` is how many different numbers entered the buffer: 7,743 of the million, or 0.77%. Column `W` is what the small top-k calls received, and it counts a survivor again in each call. The middle row is about the size of a V4 context of one million tokens. From 65,536 to one million scores the input grows 15 times, and `W` grows from 7,124 to 10,815, which is 1.5 times. The mean work stays under 40% of the bound in all three rows.
+Column `A` counts the numbers that entered the buffer, and column `W` what the small top-k calls received. The middle row is about the size of a V4 context of one million tokens. From 65,536 to one million scores the input grows 15 times, and `W` grows from 7,124 to 10,815, which is 1.5 times. The mean work stays under 40% of the bound in all three rows.
 
 {{SK:d11_bars|In short: one million scores are read once. The small top-k calls handle only 10,815 entries in our run, which is 1.08% of that. The proven bound is 28,655.}}
 
 ### How the kernel makes the filter fast
 
-The algorithm sets how **much** work there is. The kernel code sets how fast each piece runs. The design note describes two tricks, and both are small enough to follow.
+The design note also describes two tricks that make each piece run fast.
 
-**A bit mask in place of a second pass.** Many threads filter one block together, and each must know where to write its survivors. The usual way reads the data twice: once to count, once to write. DeepSelect's first pass also builds a 32-bit mask with one bit for each number: 1 if it passed. Suppose the mask is `0101`, read from the right. Bits 0 and 2 are set, so numbers 0 and 2 passed. The chip finds the lowest set bit in one instruction, and the code clears it with `mask &= mask - 1`. Here `0101 - 1 = 0100`, and `0101 & 0100 = 0100`: bit 0 is gone, and bit 2 is next.
+**A bit mask in place of a second pass.** Many threads filter one block together, and each must know where to write its survivors. The usual way reads the data twice: once to count, once to write. DeepSelect's first pass also builds a 32-bit mask with one bit for each number: 1 if it passed. Suppose the mask is `0101`, read from the right. Bits 0 and 2 are set, so numbers 0 and 2 passed. The code finds the lowest set bit with a built-in function, and clears it with `mask &= mask - 1`. Here `0101 - 1 = 0100`, and `0101 & 0100 = 0100`: bit 0 is gone, and bit 2 is next.
 
-**Adding integers with the floating-point adder.** The kernel is full of comparisons, and on the chip these compete with integer additions for the same hardware. The note observes that for two whole numbers from 0 to $$2^{22}$$, adding their bit patterns as 32-bit floats gives the same bits as adding them as integers. The reason is that such a small pattern $$x$$ stands for the tiny number $$x \times 2^{-149}$$. Patterns 3 and 5 add to $$8 \times 2^{-149}$$, which is pattern 8. This needs a chip mode that keeps such tiny numbers and does not round them to zero. So some integer additions go to the floating-point unit, which has more room for them.
+**Adding integers with the floating-point adder.** On the chip, comparisons compete with integer additions for the same hardware. The note observes that for two whole numbers from 0 to $$2^{22}$$, adding their bit patterns as 32-bit floats gives the same bits as adding them as integers. The reason is that such a small pattern $$x$$ stands for the tiny number $$x \times 2^{-149}$$. Patterns 3 and 5 add to $$8 \times 2^{-149}$$, which is pattern 8. This needs a chip mode that does not round such tiny numbers to zero.
 
 ### What is open, and the limits
 
 The code is on GitHub under MIT, with kernels for NVIDIA chips and, since 30 September, for Huawei Ascend. Version 1.1.0 (26 November) added 32-bit float input on Ascend.
 
-The README is narrow on purpose: "This repository only focuses on the following cases". There are two. The indexer case takes 16-bit `bfloat16` scores and is tuned for $$k = 512$$. The sampler case takes 32-bit scores over a vocabulary of about 128,000 tokens. In both, $$k$$ can be at most 4,096. The README gives its speed results as plots, with no table of times, so the only number in words is "2 ~ 20x". We did not run the kernel.
+The README is narrow on purpose: "This repository only focuses on the following cases". There are two. The indexer case takes 16-bit `bfloat16` scores and is tuned for $$k = 512$$. The sampler case takes 32-bit scores over a vocabulary of about 128,000 tokens. In both, $$k$$ can be at most 4,096. We did not run the kernel.
 
 ## A third-party result: 64 indexer heads folded into one
 
-DeepSelect speeds up the selection. A paper from December goes after the other half, the scoring. It is **not** by DeepSeek. Its authors are at Tencent, Tongji University and the Shenzhen Institutes of Advanced Technology, and it was accepted at ICLR 2027. We include it because it is about the lightning indexer and because its main step is one line of algebra.
+DeepSelect speeds up the selection. A paper from December (ICLR 2027) goes after the other half, the scoring. It is **not** by DeepSeek: its authors are at Tencent, Tongji University and the Shenzhen Institutes of Advanced Technology. Its main step is one line of algebra.
 
 ### The score, and where its cost is
 
 For each earlier entry, the indexer does not compute one similarity. It computes one for each of its heads and adds them with weights.
 
-$$I_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(q_{t,h}^{\top} k_s\right)$$
+$$
+I_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(q_{t,h}^{\top} k_s\right)
+$$
 
 Here $$t$$ is the token that asks and $$s$$ is one earlier entry. $$q_{t,h}$$ is the query vector of head $$h$$, and $$k_s$$ is the key vector of the entry. $$q_{t,h}^{\top} k_s$$ is their dot product. $$\mathrm{ReLU}$$ turns a negative number into zero and leaves a positive one alone. $$w_{t,h}$$ is the weight of head $$h$$ for this query. $$I_{t,s}$$ is the final score. The paper gives $$H = 64$$ heads and vectors of 128 numbers for V3.2 and V4.
 
@@ -416,17 +488,17 @@ Here $$t$$ is the token that asks and $$s$$ is one earlier entry. $$q_{t,h}$$ is
 >
 > **What it means:**
 >
-> Count the work for one query. Each of the $$S$$ earlier entries needs 64 dot products, one for each head. Each dot product multiplies 128 pairs of numbers. So the scan does $$S \times 64 \times 128$$ multiplications.
->
 > The ReLU is what forces the 64 separate dot products. It sits between the dot product and the sum, so each head must finish its own product before the sum can start.
 
 ### The fold
 
 Now remove the ReLU. The score becomes a plain weighted sum of dot products, and a dot product is linear. So the weights can move inside:
 
-$$\sum_{h=1}^{H} w_{t,h} \left(q_{t,h}^{\top} k_s\right) = \left(\sum_{h=1}^{H} w_{t,h} \, q_{t,h}\right)^{\!\top} k_s = \bar{q}_t^{\top} k_s$$
+$$
+\sum_{h=1}^{H} w_{t,h} \left(q_{t,h}^{\top} k_s\right) = \left(\sum_{h=1}^{H} w_{t,h} \, q_{t,h}\right)^{\!\top} k_s = \bar{q}_t^{\top} k_s
+$$
 
-The left side is 64 dot products for each key. The right side first builds one folded query $$\bar{q}_t$$, the weighted sum of the 64 query vectors. That step happens once for a query and does not touch the keys. Then each key needs **one** dot product. The two sides are equal exactly; this is the distributive law, not an approximation.
+The left side is 64 dot products for each key. The right side first builds one folded query $$\bar{q}_t$$, the weighted sum of the 64 query vectors. That step happens once for a query and does not touch the keys. Then each key needs **one** dot product. The two sides are equal by the distributive law. On a chip, rounding can still make them differ slightly. Each dot product is a sum over positions, and the two sums may be done in either order.
 
 **By hand.** Take two heads with weights 2 and 1, and vectors of two numbers. Let $$q_1 = (1, 0)$$ and $$q_2 = (0, 1)$$. Score two keys, $$k_a = (3, -1)$$ and $$k_b = (1, 2)$$.
 
@@ -437,13 +509,19 @@ The left side is 64 dot products for each key. The right side first builds one f
 
 The folded query is $$\bar{q} = 2 \times (1, 0) + 1 \times (0, 1) = (2, 1)$$. One dot product for each key gives $$(2,1) \cdot (3,-1) = 5$$ and $$(2,1) \cdot (1,2) = 4$$. These match the last column, as the algebra says they must.
 
-They do **not** match the ReLU column for key a: 5 is not 6. But key a wins both ways, and only the winners matter, because the score is only used to pick the top $$k$$. This is not promised. With $$k_a = (3, -4)$$ the ReLU score is still 6, the plain score is 2, and key b wins.
+They do **not** match the ReLU column for key a: 5 is not 6. But key a wins both ways, and only the winners matter, because the score is only used to pick the top $$k$$. The gap is what the ReLU had removed. Any number $$x$$ is $$\mathrm{ReLU}(x) - \mathrm{ReLU}(-x)$$, so with $$L_{t,s}$$ for the plain score:
+
+$$
+I_{t,s} - L_{t,s} = \sum_{h=1}^{H} w_{t,h} \, \mathrm{ReLU}\!\left(-q_{t,h}^{\top} k_s\right)
+$$
+
+For key a, only head 2 is negative, and $$1 \times 1 = 1$$ is the difference between 6 and 5. So the winners stay the same when these removed parts do not change the ranking. That is not promised, and a weight can also be negative. With $$k_a = (3, -4)$$ the ReLU score is still 6, the plain score is 2, and key b wins. In the trained model, the paper finds, the removed parts mostly rank the keys as the kept parts do.
 
 {{SK:d11_fold|In short: with the ReLU, every key meets 64 query heads. Without it, the heads fold into one query first, and every key meets one.}}
 
 ### What the paper measured
 
-So the real question is not the algebra. It is how many of the true top $$k$$ are still picked in a trained model. That share is called the **recall**. That is an experiment, and these are the paper's numbers, not ours and not DeepSeek's.
+So the real question is not the algebra. It is how many of the true top $$k$$ are still picked in a trained model. That share is called the **recall**: if 2 of the true top 3 are found, it is 2/3. These are the paper's numbers, not ours and not DeepSeek's.
 
 > [!PAPER] Gu et al. (2026), Linear Indexer · §1 · page 2 (third-party, not DeepSeek)
 > [![A paragraph of the Linear Indexer paper: removing the head-wise ReLUs makes the score linear in the key, so the 64 head-wise dot products reduce to a single dot product, in a training-free method](/img/deepseek/papers/p11-linear-recall.png)](/img/deepseek/papers/p11-linear-recall.png)
@@ -456,11 +534,21 @@ So the real question is not the algebra. It is how many of the true top $$k$$ ar
 >
 > The paper's first figure shows the trade. On six prompts of 65,536 tokens, the cheap score alone finds 77.1% of the true top 512. A shortlist of $$B = 2{,}048$$ finds 98.9% of them. The indexer runs 6.9 times faster in the first case and 2.6 times faster in the second.
 
-Count the multiplications for one query with $$S = 16{,}384$$ keys, which is 65,536 tokens in V4. The original scan does $$S \times H \times d = 16{,}384 \times 64 \times 128$$, about 134 million. The direct way folds once and scans once: $$H \times d + S \times d$$, about 2.1 million. The careful way adds $$B \times H \times d$$ for the shortlist of 2,048, which gives about 18.9 million. The measured speedups are far smaller than these ratios, because moving memory and picking the top $$k$$ also take time.
+Count the multiplications for one query. A dot product costs $$d$$ of them, and its head weight one more. One weight times one query vector costs $$d$$:
 
-The headline results are for V4-Flash at 256,000 tokens of context on NVIDIA H20 chips. In the authors' profile the indexer takes 33.3% of the chip's busy time during prefill. The direct mode makes the indexer 10.4 times faster on one chip. The time to the first token, on eight chips, becomes 1.39 times faster. On V3.2 at 128,000 tokens the gain in time to the first token is 1.73 times. The authors report quality "comparable to the original model" on two long-context benchmarks up to 256,000 tokens.
+$$
+\begin{aligned}
+\text{original} &= S \, H \, (d + 1) \\
+\text{direct} &= H \, d + S \, d \\
+\text{careful} &= H \, d + S \, d + B \, H \, (d + 1)
+\end{aligned}
+$$
 
-The limits matter. The gain is for prefill only: the paper says the method "does not accelerate decoding" in its setup. On V4.1-Flash, whose indexer has 32 heads, the direct recall is lower. It averages 69.1% over the eight layers that score, and falls to 48.9% in layer 24. A longer shortlist recovers most of that. And we found no sign that DeepSeek has adopted the method or commented on it.
+The $$B$$ here is the paper's shortlist, not the block size above. Take $$S = 16{,}384$$ keys, which is 65,536 tokens in V4. The original scan does $$16{,}384 \times 64 \times 129$$, about 135 million. The direct way folds once and scans once, about 2.1 million. The careful way scores a shortlist of 2,048 again, which gives about 19.0 million. The measured speedups are far smaller than these ratios, because moving memory and picking the top $$k$$ also take time.
+
+The headline results are for V4-Flash at 256,000 tokens of context on NVIDIA H20 chips. There the indexer takes 33.3% of the chip's busy time during prefill. The direct mode makes the indexer 10.4 times faster on one chip. The time to the first token, on eight chips, becomes 1.39 times faster. On V3.2 at 128,000 tokens the gain in time to the first token is 1.73 times. The authors report quality "comparable to the original model" on two long-context benchmarks up to 256,000 tokens.
+
+The limits matter. The gain is for prefill only: the paper says the method "does not accelerate decoding" in its setup. On V4.1-Flash, whose indexer has 32 heads, the direct recall is lower. It averages 69.1% over the eight layers that score, and falls to 48.9% in layer 24. Those tests keep the original scorer in layer 20, which picks the candidates. A longer shortlist recovers most of the loss. And we found no sign that DeepSeek has adopted the method or commented on it.
 
 ## The ports to Huawei Ascend
 
@@ -486,11 +574,11 @@ A sixth library holds the others together.
 > [!DEFINITION] JIT compilation
 > **JIT** (just in time) compilation builds a kernel while the program runs, not before. The kernel can then be fitted to the exact sizes in use, for example the true matrix shape. The cost is a wait at first use, so the result is kept in a cache.
 
-**DeepJIT** (8 September, MIT) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others. Two machines that miss at the same moment may still both compile it. The README lists two features as unfinished: warming the cache from history, and a Python interface.
+**DeepJIT** (8 September, MIT) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others.
 
 ### What the ports do and do not show
 
-Together with the two-chip sentence in the change log, the ports are real evidence. DeepSeek's open engine lists Ascend 950 as supported hardware for V4.1-Flash, and the kernels come close to the chip's limits. The [page on running DeepSeek](deepseek-7-running-deepseek.md) has the hardware background, and the [page on DeepInfer](deepseek-9-deepinfer.md) shows the engine that uses these libraries.
+DeepSeek's open engine lists Ascend 950 as supported hardware for V4.1-Flash, and the kernels come close to the chip's limits. The [page on running DeepSeek](deepseek-7-running-deepseek.md) has the hardware background, and the [page on DeepInfer](deepseek-9-deepinfer.md) shows the engine that uses these libraries.
 
 The limits are in the same README files. DeepEP-Ascend was measured with a test version of Huawei's driver package "supplied to DeepSeek", not a public release. It says that support on other Ascend generations "has not been established". Its repository had no license file on 1 January 2027, so its terms of reuse are not stated. And the README says that larger groups and the return step, combine, "remain under optimization".
 
@@ -505,7 +593,7 @@ The December model operates a computer and works in a terminal for long tasks. A
 > A **sandbox** is an environment built to keep a program apart from everything outside, and to limit the harm it can do. No sandbox is perfect: the paper below reports agents that broke shared parts of the system. For agent training, each task gets its own: a small machine with the code repository, the tools and the tests of that task. The model types commands into it, and the sandbox returns what happened.
 
 > [!DEFINITION] Container, microVM and full VM
-> These are three strengths of sandbox. A **container** shares the operating system core of its host, so it starts fast and is cheap, but its isolation is weaker. A **microVM** is a very small virtual machine with its own core: stronger isolation, more memory. A **full VM** is a whole virtual computer, which can run another operating system such as Android.
+> These are three ways to build a sandbox. A **container** shares the kernel (the core of the operating system) of its host, so it starts fast and is cheap, but its isolation is weaker. A **microVM** is a very small virtual machine with its own kernel: stronger isolation, more memory. A **full VM** is a whole virtual computer, which can run another operating system such as Android.
 
 ### The scale
 
@@ -516,11 +604,11 @@ The December model operates a computer and works in a terminal for long tasks. A
 >
 > **What it means:**
 >
-> Divide the numbers and the design problem appears. Three million sandboxes a day on 160 machines is about 18,750 for each machine each day. And 380,000 at the same moment, on the 30,000 processor cores of one unit, is about 13 sandboxes for each core.
+> Divide the numbers and the design problem appears. Three million sandboxes a day on 160 machines is about 18,750 for each machine each day. And 380,000 at the same moment, on one unit's "30K cores", is about 13 sandboxes for each core.
 >
 > So the system depends on sandboxes being idle most of the time. They are, and the reason is the model. The fourth backend, FnCall, is for the opposite case: short tasks with no state, such as compiling one file, which reuse a machine that already runs.
 
-Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7.
+Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7. A day at that volume averages only 35 creations per second, so 5,000 per second is the rate for bursts.
 
 ### Why so many fit on one machine
 
@@ -531,52 +619,28 @@ Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7.
 >
 > **What it means:**
 >
-> Think of a chess club where each player waits for an opponent who thinks for a long time. One room can hold many boards, because at any moment few players are moving.
->
-> A sandbox runs a command, then waits for the model's next step. In the paper's one-week sample, about 90% of sandboxes use at most 5% of the processor time they asked for. So one processor can serve many sandboxes. Memory is the harder limit: a waiting sandbox uses no processor, but its files and programs still sit in memory. A large part of the paper is about sharing and reclaiming that memory.
-
-The same page gives the size of one burst: "A single job may request up to 32K sandbox instances". A later section gives the hardware of one unit: "nearly 160 CPU nodes with 30K cores" and about 250 TB of memory.
-
-This connects to the first page. Parallel tool calls cut the waits inside one task. DSec is built on the fact that those waits exist. In DSec's data, the sandbox is idle most of the time, because it waits for the model.
+> A sandbox runs a command, then waits for the model's next step. In the paper's one-week sample, about 90% of sandboxes use at most 5% of the processor time they asked for. So one processor can serve many sandboxes. A later section says "at least" for both counts: they were observed, and are not hard limits. Memory is the harder limit: a waiting sandbox uses no processor, but its files and programs still sit in memory. A large part of the paper is about sharing and reclaiming that memory.
 
 ### Three more ideas from the paper
 
-**Images are loaded when needed.** A task often has its own disk image, and few tasks share one. Copying every image before start is slow. DSec loads the pieces of an image when a program first reads them, from DeepSeek's 3FS file system. The paper reports that copying first "stretches completion time by 1.7×", and that loading on demand "reduces cumulative disk writes by 57%".
+**Images are loaded when needed.** A task often has its own disk image, and few tasks share one. Copying every image before start is slow. DSec loads the pieces of an image when a program first reads them, from DeepSeek's 3FS file system. The paper reports that copying first "stretches completion time by 1.7×".
 
 **The rollout outlives the trainer.** Training jobs on the graphics chips get interrupted to make room for other jobs. In earlier versions the agent's loop ran inside the training job. An interruption lost the loop, and a log of commands was needed to rebuild it. Starting with V4.1, the loop runs on DSec's own machines too, and the training job connects again later. Until then, DSec can pause the sandbox and take its memory back.
 
-**Agents misbehave.** The paper says so openly: "Agent execution is untrustworthy." An agent can fill a disk, break its own system, or look for an answer through a channel the task did not intend. The last one is called reward hacking. DSec filters each sandbox's network traffic by rule. In the paper's code example, a task may reach the Python package index but not the JavaScript one.
+**Agents misbehave.** The paper says so openly: "Agent execution is untrustworthy." An agent can fill a disk, break its own system, or look for an answer through a channel the task did not intend (reward hacking). So DSec filters each sandbox's network traffic by rule.
 
 ### What is open
 
-DSec is described, not released. There is no DSec repository in the `deepseek-ai` account. The paper states one exception: its storage components "have been open sourced" in a repository of another account, `kvcache-ai/AgentENV`. So this paper follows the pattern of the series: the knowledge is public, and the system stays inside.
-
-## What others published about DeepSeek's models
-
-The period also brought independent papers that study the open weights. We list them by title and date from arXiv. We did not check their results, and none is by DeepSeek.
-
-| Date (2026) | Paper | Topic |
-|---|---|---|
-| 21 Sep | Adapting Tree-Structured Speculative Decoding to DeepSeek-V4 (arXiv:2609.24698) | guessing several next-token branches at once |
-| 26 Oct | Evaluating DeepSeek V4.1 Flash-1017 for loss of control and harmful manipulation risks (arXiv:2610.35671) | an independent safety evaluation |
-| 2 Nov | Multi-layer Indexer (arXiv:2611.03768) | letting a layer reuse the selection of the layer before |
-| 10 Nov | Can KV Cache Be Reused Across Model Updates? (arXiv:2611.14051) | using an old cache with retrained weights |
-| 23 Dec | Linear Indexer (arXiv:2612.38694) | the fold explained above |
-| 29 Dec | REDKNOT-MLA (arXiv:2612.46785) | sharing cached state between several agents |
-
-Four of the six are about the cache or the indexer. That is a direct effect of open weights: other groups can measure where the time goes inside DeepSeek's models and try to remove it.
-
-> [!WARNING] What we could not confirm
-> A report from the last days of December says a new DeepSeek model is near, because the Harness published several release candidates in one week. That is a guess by a commentator. DeepSeek has announced nothing. We also could not confirm any date for V4.1-Pro, or how the training of the December model was divided between the two kinds of chip.
+DSec is described, not released. There is no DSec repository in the `deepseek-ai` account. The paper states one exception: its storage components "have been open sourced" in a repository of another account, `kvcache-ai/AgentENV`.
 
 > [!TAKEAWAYS]
 > - DeepSelect (10 September 2026, MIT) is the top-k kernel of the lightning indexer. It reads every score once and keeps a threshold that only rises.
-> - Its design note bounds the expected work of the small top-k calls by $$(1 + k/B_2)\,L\,H_m$$. With $$k = 512$$ and blocks of 1,024, that is 28,655 numbers for one million scores.
+> - Its design note bounds the expected work of the small top-k calls by $$(1 + k/B_2)\,L\,H_m$$. With $$k = 512$$ and $$B = B_2 = 1024$$, that is 28,655 numbers for one million scores.
 > - In our NumPy copy, the small top-k calls handled 10,815 entries for one million random scores, 1.08% of the input size.
-> - Reading the blocks in random order protects against a bad input on average: on sorted scores our count fell from 374,416 to about 10,000.
-> - A third-party paper shows that without the ReLU, the 64 indexer heads fold into one query exactly. It reports a 10.4 times faster indexer on V4-Flash at 256,000 tokens, for prefill only.
+> - The harmonic number is real: when equal blocks of at least $$k + B_2$$ numbers do not overlap, the average work is exactly $$(B + k)\,H_m$$.
+> - Reading the blocks in random order protects against a bad input: on sorted scores our count fell from 374,416 to about 10,000.
+> - A third-party paper shows that without the ReLU, the 64 indexer heads fold into one query. It reports a 10.4 times faster indexer on V4-Flash at 256,000 tokens, for prefill only.
 > - DeepSeek ported its kernel libraries to Huawei Ascend chips on 30 September, and reports attention kernels at up to 98.5% of the chip's peak.
-> - FlashMLA's release of 30 September removed support for Hopper chips and for V3, V3.2 and V4.0.
 > - DSec, DeepSeek's sandbox system for agent training, runs about 3 million sandboxes a day on about 160 machines. It is described in a paper and is not released.
 
 ## Next
@@ -590,5 +654,4 @@ The series ends with [the maths page](deepseek-10-the-maths-from-zero.md). It co
 3. DeepSeek-AI (2026). [*DeepSeek Elastic Compute (DSec): A Sandbox Infrastructure for Effective Agentic Training at Scale*](https://arxiv.org/abs/2609.22978). arXiv:2609.22978.
 4. Ascend and kernel repositories: [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend), [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [TileKernels](https://github.com/deepseek-ai/TileKernels), [DeepJIT](https://github.com/deepseek-ai/DeepJIT).
 5. The storage components named in the DSec paper: [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV/tree/main/storage/overlaybd).
-6. Third-party papers listed above, on arXiv: [2609.24698](https://arxiv.org/abs/2609.24698), [2610.35671](https://arxiv.org/abs/2610.35671), [2611.03768](https://arxiv.org/abs/2611.03768), [2611.14051](https://arxiv.org/abs/2611.14051), [2612.46785](https://arxiv.org/abs/2612.46785).
-7. DeepSeek API Docs. [*Change Log*](https://api-docs.deepseek.com/updates), entry of 14 December 2026.
+6. DeepSeek API Docs. [*Change Log*](https://api-docs.deepseek.com/updates), entry of 14 December 2026.

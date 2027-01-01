@@ -36,8 +36,9 @@ sys.path.insert(0, str(ROOT / 'code/inference'))
 from series import add
 
 
-ORDER = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '11', '10']   # reading order of the sources; the maths page is last
+ORDER = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '11', '10', '12']   # reading order of the sources; the maths is last, then the list of equations (eqs/page.py)
 SLUGS['11'] = 'deepseek-late-2026-releases'
+SLUGS['12'] = 'deepseek-every-main-equation'
 MARK = re.compile(r'^<!--PAGE\n(.*?)\n-->\n', re.S | re.M)
 
 
@@ -115,7 +116,7 @@ def build(part, strict=False):
         # the same steps, in the same order, as readingMinutes in scripts/build-content.mjs
         plain = re.sub(r'```[\s\S]*?```', '', body)
         plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', plain)
-        words = len(re.sub(r'</?[a-zA-Z][^>]*>', ' ', plain).split())
+        words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())
         note = '' if words <= 5500 else '   TOO LONG: over 25 minutes, split it'
         print(f'part {part}: wrote {slug}.md as Part {number[slug]}, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
     for slug, n in number.items():   # a new page moves the numbers of the pages after it

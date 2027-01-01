@@ -178,6 +178,11 @@ log(f'  V3 MLA versus naive multi-head: {naive / MODELS["V3 / R1 / V3.1"][0]:.0f
 # ---------------------------------------------------------------- 5. what fits where
 # (label, weights GB, KV model, note). Weights are real file sizes; for V4.1 with Engram on SSD, the "Rest" part.
 MODELS['V3 without MLA'] = (naive, 131072, 'full per-head cache')
+# The Ollama files of V2 and V2-Lite are old conversions: no attention.key_length_mla key, one unsplit attn_kv_b tensor.
+for repo, name in [('deepseek-ai/DeepSeek-V2', 'V2'), ('deepseek-ai/DeepSeek-V2-Lite-Chat', 'V2-Lite')]:
+    cc = config(repo)
+    MODELS[name + ' without MLA'] = (cc['num_attention_heads'] * (cc['qk_nope_head_dim'] + cc['qk_rope_head_dim'] + cc['v_head_dim'])
+                                     * cc['num_hidden_layers'] * 2, 32768, 'full per-head cache')
 ROWS = [
     ('V3/R1 BF16 GGUF', 1342.3, 'V3 / R1 / V3.1'),
     ('V3/R1 FP8 official', 688.6, 'V3 / R1 / V3.1'),
@@ -187,8 +192,8 @@ ROWS = [
     ('V3/R1 UD-IQ1_S', 185.5, 'V3 / R1 / V3.1'),
     ('V3.2 FP8 official', 689.5, 'V3.2'),
     ('V2 BF16 official', 471.5, 'V2'),
-    ('V2 4-bit (Ollama)', 133.0, 'V2'),
-    ('V2-Lite 4-bit (Ollama)', 8.9, 'V2-Lite'),
+    ('V2 4-bit (Ollama), no MLA', 132.9, 'V2 without MLA'),
+    ('V2-Lite 4-bit (Ollama), no MLA', 8.9, 'V2-Lite without MLA'),
     ('V4-Pro-0813 official', 892.8, 'V4-Pro'),
     ('V4-Flash-0731 official', 166.9, 'V4-Flash'),
     ('V4-Flash preview official', 159.6, 'V4-Flash'),

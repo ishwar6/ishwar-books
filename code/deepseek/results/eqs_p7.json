@@ -1,0 +1,324 @@
+[
+ {
+  "id": "weight-memory",
+  "name": "The memory of the weights",
+  "tex": [
+   "M_{\\text{weights}} = N \\times \\frac{b}{8}"
+  ],
+  "kind": "count",
+  "source": "Counting bits and bytes",
+  "url": "",
+  "matters": "It is the first question for any machine: does the file fit at all.",
+  "at": "parameters-times-bits",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "effective-bits",
+  "name": "The real bits per weight of a file",
+  "tex": [
+   "b_{\\text{eff}} = \\frac{8 \\times S}{N}"
+  ],
+  "kind": "count",
+  "source": "The rule above, solved for b",
+  "url": "",
+  "matters": "A file sold as 4 bits really spends 4.83 on each weight, which is 20% more memory.",
+  "at": "real-files-never-match-the-rule-exactly",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "gib",
+  "name": "From bytes to gibibytes",
+  "tex": [
+   "S_{\\text{GiB}} = \\frac{S_{\\text{bytes}}}{2^{30}}"
+  ],
+  "kind": "standard",
+  "source": "NIST, prefixes for binary multiples",
+  "url": "https://physics.nist.gov/cuu/Units/binary.html",
+  "matters": "Two tools can show 131 and 140 for one file, and 7% can decide whether it fits.",
+  "at": "the-gb-versus-gib-trap",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cache-size",
+  "name": "The cache of one conversation",
+  "tex": [
+   "M_{\\text{cache}} = B_{\\text{token}} \\times T"
+  ],
+  "kind": "count",
+  "source": "Counting the notes of every token",
+  "url": "",
+  "matters": "The weights are paid once, and this part grows with every token of every user.",
+  "at": "the-second-part-of-the-bill-the-kv-cache",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "mla-cache",
+  "name": "One token in V2 and V3 (MLA)",
+  "tex": [
+   "B_{\\text{token}} = (d_c + d_R) \\times L \\times s"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, section 2.1.3 and Table 1",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "The number of heads is gone from the formula, so a 671B model keeps smaller notes than an 8B one.",
+  "at": "one-token-in-v3",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "gqa-cache",
+  "name": "One token in a distill (GQA)",
+  "tex": [
+   "B_{\\text{token}} = 2 \\times L \\times h_{kv} \\times d_h \\times s"
+  ],
+  "kind": "paper",
+  "source": "DeepSeek-V2, Table 1 (GQA from Ainslie et al., 2023)",
+  "url": "https://arxiv.org/abs/2405.04434",
+  "matters": "A small model without MLA can need more cache than the full V3.",
+  "at": "one-token-in-a-distill",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v4-cache",
+  "name": "One token in V4, on average",
+  "tex": [
+   "B_{\\text{token}} = n_{4} \\times \\frac{652}{4} + n_{128} \\times \\frac{584}{128}"
+  ],
+  "kind": "derived",
+  "source": "Our own sum; matches Figure 1(b) of the V4.1 report for V4-Flash",
+  "url": "https://arxiv.org/abs/2609.19969",
+  "matters": "Storing one entry for several tokens is what makes a million tokens affordable.",
+  "at": "one-token-in-v32-v4-and-v41",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "v41-cache",
+  "name": "One token in V4.1-Flash",
+  "tex": [
+   "B_{\\text{token}} = \\left(\\frac{3}{2} + 1\\right) \\times (288 + 68) = 890"
+  ],
+  "kind": "derived",
+  "source": "Our own sum; the V4.1 abstract gives the 890 bytes",
+  "url": "https://arxiv.org/abs/2609.19969",
+  "matters": "A one-million-token conversation takes 0.93 GB, less than V3 needs for 16K tokens.",
+  "at": "one-token-in-v32-v4-and-v41",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "fit-test",
+  "name": "Does the model fit",
+  "tex": [
+   "N \\times \\frac{b}{8} + B_{\\text{token}} \\times T \\le 0.9 \\times M_{\\text{machine}}"
+  ],
+  "kind": "derived",
+  "source": "Our own rule; the 10% is a choice",
+  "url": "",
+  "matters": "A file that fits alone can still fail when the cache and the engine need room.",
+  "at": "the-third-part-room-to-work-and-the-whole-bill",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "cache-many",
+  "name": "The cache of many conversations",
+  "tex": [
+   "M_{\\text{cache}} = B_{\\text{token}} \\times (T_1 + T_2 + \\dots + T_q)"
+  ],
+  "kind": "derived",
+  "source": "The cache formula, once for each conversation",
+  "url": "",
+  "matters": "Each new user adds cache but no weights, so the cache sets how many users fit.",
+  "at": "the-third-part-room-to-work-and-the-whole-bill",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "bytes-per-token",
+  "name": "The bytes that one token reads",
+  "tex": [
+   "R_{\\text{token}} = N_{\\text{exp}} \\times \\frac{b_{\\text{exp}}}{8} + N_{\\text{rest}} \\times \\frac{b_{\\text{rest}}}{8}"
+  ],
+  "kind": "derived",
+  "source": "The weight rule, for the weights that are read",
+  "url": "",
+  "matters": "A mixture of experts stores 404.9 GB but reads only 22.7 GB for each token.",
+  "at": "the-speed-ceiling-bytes-read-for-each-token",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "speed-ceiling",
+  "name": "The ceiling on writing speed",
+  "tex": [
+   "\\text{tokens per second} \\le \\frac{W}{R_{\\text{token}}}"
+  ],
+  "kind": "standard",
+  "source": "The memory limit of the roofline model (Williams et al., 2008)",
+  "url": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.pdf",
+  "matters": "It shows why the 671B model has a higher ceiling than a dense 70B one on the same machine.",
+  "at": "the-speed-ceiling-bytes-read-for-each-token",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "one-guess",
+  "name": "Tokens per step with one guess",
+  "tex": [
+   "\\text{tokens per step} = 1 + a"
+  ],
+  "kind": "paper",
+  "source": "Leviathan et al., Eq. 1, with one guess",
+  "url": "https://arxiv.org/abs/2211.17192",
+  "matters": "It is the best case, so one extra guess can never make a model more than twice as fast.",
+  "at": "speculative-decoding-with-mtp-and-dspark",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "many-guesses",
+  "name": "Tokens per step with several guesses",
+  "tex": [
+   "\\text{tokens per step} = 1 + a + a^2 + \\dots + a^g = \\frac{1 - a^{g+1}}{1 - a}"
+  ],
+  "kind": "paper",
+  "source": "Leviathan et al., Eq. 1",
+  "url": "https://arxiv.org/abs/2211.17192",
+  "matters": "Late guesses are worth little unless almost every guess is accepted.",
+  "at": "speculative-decoding-with-mtp-and-dspark",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "spec-speedup",
+  "name": "The real gain of guessing",
+  "tex": [
+   "S = \\frac{(1 + a) \\times t_{\\text{plain}}}{t_{\\text{spec}}}"
+  ],
+  "kind": "derived",
+  "source": "Our own ratio; the same as Theorem 3.8 of Leviathan et al. with one guess",
+  "url": "https://arxiv.org/abs/2211.17192",
+  "matters": "If the check costs more than the extra tokens bring, guessing makes the model slower.",
+  "at": "speculative-decoding-with-mtp-and-dspark",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "dp-attention",
+  "name": "The weights on one GPU when a part is copied",
+  "tex": [
+   "M_{\\text{GPU}} = A + \\frac{S - A}{p}"
+  ],
+  "kind": "derived",
+  "source": "Our own count",
+  "url": "",
+  "matters": "The copy leaves about 10 GB less for the KV cache on every GPU.",
+  "at": "the-recipes-model-by-model",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "wire-trip",
+  "name": "The time of one dispatch and one combine",
+  "tex": [
+   "t_{\\text{trip}} = \\frac{(s_{\\text{out}} + s_{\\text{back}}) \\times n \\times k \\times d}{W}"
+  ],
+  "kind": "paper",
+  "source": "Insights into DeepSeek-V3 (ISCA 2025), section 2.3.2",
+  "url": "https://arxiv.org/abs/2505.09343",
+  "matters": "It is time that no faster GPU can remove; only a faster wire can.",
+  "at": "how-fast-can-expert-parallelism-be",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "tpot",
+  "name": "The shortest time for one token",
+  "tex": [
+   "\\text{TPOT} = 2 \\times L \\times t_{\\text{trip}}"
+  ],
+  "kind": "paper",
+  "source": "Insights into DeepSeek-V3 (ISCA 2025), section 2.3.2",
+  "url": "https://arxiv.org/abs/2505.09343",
+  "matters": "With 50 GB/s wires no user can get more than 67 tokens per second, on any GPU.",
+  "at": "how-fast-can-expert-parallelism-be",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "node-split",
+  "name": "How many nodes read and how many write",
+  "tex": [
+   "n_{\\text{nodes}} = \\frac{T_{\\text{in}}}{86{,}400 \\times x_{\\text{in}}} + \\frac{T_{\\text{out}}}{86{,}400 \\times x_{\\text{out}}}"
+  ],
+  "kind": "derived",
+  "source": "Our own sum from the Day 6 overview",
+  "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+  "matters": "It checks the published numbers against each other, and shows that writing needs most of the fleet.",
+  "at": "how-many-nodes-read-and-how-many-write",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cache-hits",
+  "name": "What is left to read after the cache",
+  "tex": [
+   "T_{\\text{read}} = (1 - h) \\times T_{\\text{in}}"
+  ],
+  "kind": "derived",
+  "source": "The definition of the hit share; inputs from the Day 6 overview",
+  "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+  "matters": "Without the cache on disk the GPUs would read 2.3 times as many tokens.",
+  "at": "what-the-cache-on-disk-saves",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "streams",
+  "name": "How many conversations one node writes at once",
+  "tex": [
+   "q = \\frac{x_{\\text{out}}}{v}"
+  ],
+  "kind": "derived",
+  "source": "Our own division; inputs from the Day 6 overview",
+  "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+  "matters": "Hundreds of caches must sit in the memory of one node at the same time.",
+  "at": "what-the-cache-on-disk-saves",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "cost-profit-margin",
+  "name": "DeepSeek's 545%",
+  "tex": [
+   "m = \\frac{R - C}{C}"
+  ],
+  "kind": "derived",
+  "source": "Our reading of the \"cost profit margin\" in the Day 6 overview",
+  "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+  "matters": "It is profit over cost at full R1 prices, so it is not the profit of the company.",
+  "at": "the-famous-sum",
+  "main": true,
+  "ok": true
+ },
+ {
+  "id": "margin-over-revenue",
+  "name": "The usual profit margin from the markup",
+  "tex": [
+   "\\frac{R - C}{R} = \\frac{m}{1 + m}"
+  ],
+  "kind": "derived",
+  "source": "Our own algebra",
+  "url": "",
+  "matters": "The usual margin can never pass 100%, so 545% must be another quantity.",
+  "at": "the-famous-sum",
+  "main": false,
+  "ok": true
+ }
+]

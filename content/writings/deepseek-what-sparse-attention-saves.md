@@ -1,17 +1,123 @@
 ---
-title: "What DeepSeek Sparse Attention Saves, and How Its Indexer Was Trained"
-description: "The bill for one token before and after DSA, by hand and with real sizes. DeepSeek's measured costs, the larger cache, and the two training stages."
+title: "Top-k Selection: How DSA Picks 2,048 Tokens, and What That Saves"
+description: "How DSA turns scores into a short list, what a skipped token costs, and the bill for one token and one prompt, by hand and with real sizes."
 date: 2026-11-10
 tags: [deepseek, sparse-attention, long-context, attention, inference]
 series: "DeepSeek, From the Ground Up"
-series_part: 14
+series_part: 17
 motif: grid
 accent: "#5fb3a1"
 ---
 
-[The page before](deepseek-5-sparse-attention-and-v3-2.md) showed the mechanism of DeepSeek Sparse Attention (DSA). A small **lightning indexer** scores every earlier token, and the 128 attention heads read only the best $$k = 2{,}048$$. This page counts what that saves: first with our own arithmetic, then with DeepSeek's measured costs. It ends with the training that taught the indexer what to pick.
+[The page before](deepseek-5-sparse-attention-and-v3-2.md) showed why long contexts cost so much, and the first half of DeepSeek Sparse Attention (DSA). A small **lightning indexer** gives every earlier token a score. This page adds the second half: the 128 attention heads read only the best $$k = 2{,}048$$ tokens. Then it counts what that saves, with our own arithmetic.
 
 Three numbers from that page are used here. They are multiply-adds for one (query, key) pair in one layer of DeepSeek-V3.2. The main attention costs $$c_{\text{MQA}} = 139{,}264$$ in the form used for decode. It costs $$c_{\text{MHA}} = 40{,}960$$ in the form used for dense prefill. The indexer costs $$c_{\text{idx}} = 8{,}192$$.
+
+## Part 2: top-k selection, shared by all heads
+
+> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · §2.1 · page 3
+> [![The fine-grained token selection paragraph, with retrieves only the key-value entries and corresponding to the top-k index scores highlighted](/img/deepseek/papers/p5-v32-topk.png)](/img/deepseek/papers/p5-v32-topk.png)
+>
+> **What it says:** the "fine-grained token selection mechanism retrieves only the key-value entries $$\{c_s\}$$ corresponding to the top-k index scores." The attention output is then computed between the query token and these selected entries only.
+>
+> **What it means:**
+>
+> "Fine-grained" is the contrast with NSA, the earlier research design. NSA picked blocks of 64 neighbours. DSA picks single tokens, anywhere in the past. If the 2,048 most useful tokens are scattered across 100,000, DSA can take exactly those 2,048 and nothing else.
+>
+> The entries $$c_s$$ are MLA's cached latents, the 576-number records. DSA does not change what is stored for the main attention. It only changes which stored entries get read.
+
+> [!DEFINITION] Top-k selection
+> Keep the $$k$$ items with the largest scores and drop the rest. In V3.2, $$k = 2{,}048$$ earlier tokens for each query token (`index_topk` in the configuration file).
+
+With the selection in place, the attention of query token $$t$$ becomes:
+
+$$
+u_t = \mathrm{Attn}\big(h_t,\ \{\, c_s \mid I_{t,s} \in \text{Top-}k(I_{t,:}) \,\}\big)
+$$
+
+Here $$u_t$$ is the attention output for token $$t$$ and $$h_t$$ is its hidden state. $$I_{t,:}$$ is the list of the scores of all earlier tokens, and $$\text{Top-}k$$ picks its $$k$$ largest. The braces hold the cached entries $$c_s$$ of exactly those tokens. $$\mathrm{Attn}$$ is the normal MLA attention, run over that short list only. This is Equation 2 of the paper, and it is a definition: it says what is read. The code picks positions, not values, so two equal scores at the border still give exactly $$k$$ tokens.
+
+**By hand.** In [the example of the page before](deepseek-5-sparse-attention-and-v3-2.md#part-1-the-lightning-indexer), three earlier tokens A, B and C get the scores $$I = (6, 2, 3)$$. With $$k = 2$$, the two largest are 6 and 3, so the set is $$\{c_A, c_C\}$$. The softmax of the main attention now runs over two entries, not three.
+
+The index scores have now done their job. They only choose; they are not the attention weights. The main attention computes its own scores for the chosen tokens and takes a softmax over them alone. For one head this is the standard attention of [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762), with a shorter sum:
+
+$$
+a_s = \frac{e^{z_s}}{\sum_{r \in S_t} e^{z_r}}
+\qquad
+u = \sum_{s \in S_t} a_s\, v_s
+$$
+
+$$S_t$$ is the set of chosen tokens, and $$r$$ runs over it. $$z_s$$ is the main attention's own score for token $$s$$, $$a_s$$ is its weight, and $$v_s$$ is its value.
+
+In MLA the score has two parts, one for content and one for position:
+
+$$
+z_s = \frac{\big(W^{UK\top} q^{C}\big) \cdot c_s \;+\; q^{R} \cdot k^{R}_s}{\sqrt{192}}
+$$
+
+$$q^{C}$$ is the head's content query of 128 numbers, and $$W^{UK\top}$$ moves it into the space of the latent $$c_s$$. $$q^{R}$$ and $$k^{R}_s$$ are the 64-number query and key with RoPE. The bottom is the square root of $$128 + 64$$, the length of a full key. This is Equation 18 of the [DeepSeek-V2 paper](https://arxiv.org/abs/2405.04434) with the matrix moved to the query. If the two dot products are 14 and 10, the score is $$24 / 13.86 = 1.73$$.
+
+**By hand.** Say the head scores A with $$z_A = \ln 3$$ and C with $$z_C = 0$$, and the two values are the numbers 2 and 10. Then $$a_A = 3 / (3 + 1) = 0.75$$ and $$a_C = 0.25$$. The output is $$0.75 \times 2 + 0.25 \times 10 = 4$$. Token B is not in the sum at all.
+
+**What does it cost to skip B?** We can work it out exactly for one head; this derivation is ours. Let $$\bar a_s$$ be the weights of full attention, and let $$m$$ be the share of that weight on the chosen tokens. The tops $$e^{z_s}$$ of the fractions stay the same, and only the sum below them shrinks. So every chosen weight grows by the same factor:
+
+$$
+a_s = \frac{\bar a_s}{m}
+\qquad
+m = \sum_{r \in S_t} \bar a_r
+$$
+
+The full output is a mix of two parts: $$u_{\text{full}} = m\,u + (1 - m)\,u_{\text{rest}}$$. Here $$u$$ is the sparse output, and $$u_{\text{rest}}$$ is what the skipped tokens would give on their own. Take $$u$$ away from both sides:
+
+$$
+u_{\text{full}} - u = (1 - m)\,\big(u_{\text{rest}} - u\big)
+$$
+
+By hand, let B have the score $$z_B = 0$$ and the value 5. The full weights of A, B and C are $$3/5$$, $$1/5$$ and $$1/5$$, so $$m = 0.8$$. The full output is $$1.2 + 1 + 2 = 4.2$$. The sparse output was 4, and the formula gives the gap: $$0.2 \times (5 - 4) = 0.2$$.
+
+If no value is longer than $$V$$, the bracket is at most $$2V$$ long. So the error is never more than $$2V(1 - m)$$. The limit depends on the weight that was skipped, not on how many tokens were skipped. That is why the indexer is trained to find attention weight.
+
+**One set for 128 heads has a price.** Each head has its own $$m$$. Let head 1 put all its weight on A and head 2 all its weight on B, with $$k = 1$$. Whatever the indexer picks, one head loses everything, and a perfect indexer cannot change that.
+
+A [study from December 2026](https://arxiv.org/abs/2612.40731) (Das and Datta) measured this on Qwen3 models with DSA indexers. On a hard copying task, sharing one set and imperfect imitation each cost 20 to 30 points. The usual check, perplexity, hardly moved. These are not measurements of V3.2.
+
+**The real numbers.** At position 131,072 the set holds 2,048 of 131,072 entries, which is 1.56% of them. For a query at position $$t \le 2{,}048$$ the set holds every earlier token, so short contexts get dense attention.
+
+<figure class="fig sketch"><svg viewBox="0 0 600 430" role="img" aria-label="A funnel. At the top, 131,072 earlier tokens. The indexer gives each one a quick score. At the narrow end, the best 2,048 remain, 1.56% of the tokens, from any place in the text. The 128 heads read only these."><path class="sk-f1" d="M42 12L558 12Q570 12 570 24L570 52Q570 64 558 64L42 64Q30 64 30 52L30 24Q30 12 42 12Z"/><path class="sk-l1" d="M41.1 11.4 C146 13.6, 248.5 13.5, 557.3 11.4 M41.8 11.9 C221.9 14.5, 402.9 14.5, 558 11.7 M558 12 C565.1 10.6, 569.7 15.7, 570.5 25.7 M558.7 12.6 C568.4 11.5, 570.5 15.7, 570.7 26.2 M570 25.9 C570.6 34.5, 571.2 41.5, 569.6 54 M569.3 24.1 C569.1 32, 570.4 38.3, 570.4 52.9 M570 52 C568.6 59.7, 565.1 63.9, 556.7 66.2 M571.3 52.6 C568.9 58.7, 563.5 65, 555.7 61.7 M558.1 63.8 C370 66, 180.6 65.3, 42.9 64.5 M557.6 64.4 C433.2 63.2, 307.9 63.3, 42.4 63.9 M42 64 C35.6 65.8, 32 59.5, 28.3 50.6 M43.5 62.3 C34.5 66.1, 29 61.1, 32.3 53.2 M29.6 53.7 C32.1 41, 31.7 35.3, 30.4 25.3 M29.5 50.9 C29.4 40.9, 29.9 31.5, 30.3 24.6 M30 24 C30.7 17.7, 34.5 10.4, 43.3 10 M30.8 25.6 C31.5 15.3, 34.8 12.8, 43.6 13.7 M42 12 C42 12, 42 12, 42 12 M42 12 C42 12, 42 12, 42 12"/><text class="sk-t sk-b" x="300" y="44.8" font-size="20" text-anchor="middle">131,072 earlier tokens</text><path class="sk-f2" d="M30 78L570 78L372 236L228 236Z"/><path class="sk-l2" d="M30.4 78.8 C137.8 75.9, 246.7 76.3, 569.8 78.5 M29.9 77.6 C230.5 76.5, 430.3 77.1, 570.2 77.6 M568.5 78 C500.4 133.3, 434.5 188, 373 235.1 M569.4 78.5 C501.3 133.5, 430.9 187.6, 372.2 235.8 M370.3 236.3 C323.2 238.2, 278.9 237.9, 228.8 234.6 M371.4 235.8 C342.5 234.9, 311.6 236.9, 228.6 235.3 M228.2 235.8 C168.4 192.1, 108.4 143.5, 28.9 78.3 M228.7 236.9 C167.4 186, 106.1 137, 30.5 78.8"/><text class="sk-t sk-b" x="300" y="124" font-size="21" text-anchor="middle">the indexer gives each one</text><text class="sk-t sk-b" x="300" y="152" font-size="21" text-anchor="middle">a quick score</text><path class="sk-l0 sk-thick" d="M299.7 240.7 C301.4 243.9, 299.1 251.7, 300.9 267.5 M300.2 240.4 C299.9 250.2, 300.8 262.2, 300.9 268.9"/><path class="sk-l0" d="M299.4 267.9 C298.1 266.4, 297.4 263.8, 292.5 257.6 M300.2 267.9 C298.3 265.3, 297 263, 293 257.1"/><path class="sk-l0" d="M300.6 267.5 C301.5 266.1, 303.3 263.9, 306.4 257 M300.3 268.4 C301.9 265.7, 303.6 263, 306.6 257"/><path class="sk-f3" d="M208 272L392 272Q404 272 404 284L404 316Q404 328 392 328L208 328Q196 328 196 316L196 284Q196 272 208 272Z"/><path class="sk-l3 sk-hatch" d="M199 275 C199 275, 199 275, 199 275 M199 275 C199 275, 199 275, 199 275 M197.4 286.9 C200.5 283.1, 204.7 281.9, 212.9 275.2 M200.2 289.1 C203.4 283.7, 208.7 278.8, 210.5 274.1 M197.4 300.7 C204.8 294.3, 214 284.1, 225.2 273.8 M198.3 302.7 C206.7 292.8, 217.5 282.2, 224 274.4 M199.9 316 C210.5 305, 218.5 294, 233.6 273.4 M199.3 315.8 C206.9 307.2, 216.7 295.3, 234 274.3 M203.5 326.9 C213.9 313.1, 223.7 298.5, 245.6 275.4 M202.5 324.2 C213.9 314.9, 223.2 302.1, 245.6 275 M214.3 325.9 C231.1 308.5, 248.9 290, 257.9 275 M216.1 324.3 C227.7 312.5, 238 299.1, 257.8 276.1 M228.8 325.6 C238.9 313.5, 247.4 300.8, 268.5 275.4 M226.8 325.5 C237.9 311.4, 249.8 298.2, 270.7 275.1 M240.5 324.4 C249.5 314.4, 258.1 303.5, 280.6 275.6 M238.6 325.9 C251.7 308.8, 266.5 293.9, 282.3 274 M252 324.5 C264.8 311.4, 278.2 296.5, 294 273.9 M250 325.5 C265 308.8, 280.4 291.9, 294.6 273.9 M263 323.5 C278.4 310.1, 291.2 293.9, 304.8 273.4 M262.9 326.2 C275.8 309.1, 290.4 293.6, 307 275.2 M273 324.3 C290.9 304.7, 308.8 289.1, 317.1 273.9 M274.1 324.6 C285.4 313.7, 294.9 301.8, 318.1 274.9 M285.3 326.7 C305.6 308.2, 320.3 285.5, 330.5 276 M287.8 323.9 C300.2 308.5, 314.8 293, 330.6 275.7 M297.7 327.5 C312.9 308.6, 326.5 289.1, 343.2 274.1 M297.3 326 C307.2 315.6, 316.3 306.2, 343.1 274.5 M310.2 326.7 C327.6 309.9, 339.5 290.4, 355.6 273.7 M309.2 326.3 C328 305.2, 344.4 284.4, 353.2 273.7 M320.8 326.8 C341.2 306.6, 358.6 286.9, 366.5 273.9 M322.1 325.2 C332.6 313.8, 341.3 303.6, 366.5 275.6 M333.4 325.5 C350.1 306.8, 365.4 287, 377.2 276.8 M335.1 325 C348.8 307.8, 364.1 289.6, 378.1 275.9 M347.9 324.6 C356.4 315.3, 369.4 298.8, 389.7 275.1 M345.5 324.3 C357.1 312.8, 369.3 300.1, 390.8 274.4 M356.9 325.6 C367.1 312.6, 378.7 302.7, 403.2 274.2 M359.4 324.7 C367.4 313.9, 377.1 303.8, 401.4 275.4 M371 325.7 C377.4 314.4, 389 302.9, 400.1 289.9 M370.7 325.1 C378 315.5, 388.3 304.6, 400.6 289.9 M382.4 323.3 C386.1 316.9, 393.1 313.7, 401.4 300.8 M381.9 325.4 C388.1 316.7, 395.1 309.5, 400.5 302 M393 326 C397.3 321.4, 398.7 317.7, 400.6 316.4 M394.5 324.9 C396.2 322.1, 400 318.6, 401.4 317"/><path class="sk-l3" d="M207.1 272.6 C244.6 269.5, 282.4 272.1, 393.9 273.2 M207.5 271.4 C258.8 273.6, 309.2 272, 392.5 271.8 M392 272 C402.1 272, 405.4 274.1, 402.4 284 M392 271.2 C400.9 271.7, 404.2 276.8, 402.3 281.6 M405.8 285 C404.6 291.6, 405.1 300.2, 402.7 317.9 M404.8 283 C403.4 296.2, 403.6 308.5, 405 315.4 M404 316 C405.9 322.7, 400.8 327.8, 391.4 328.3 M404.5 317.2 C401.9 322.3, 400.4 328.5, 392.7 326.6 M391.7 328.4 C336.2 326, 277.6 327.8, 210.1 327.8 M391.7 328.9 C345.6 329, 300.9 328.5, 207.6 328.6 M208 328 C200.4 327, 197.8 322.5, 196 315.9 M207.6 326.7 C198 330.4, 195.5 323.9, 196.7 318.2 M193.9 316 C195.3 306.9, 197.6 296.5, 194.3 283.9 M195.4 316.5 C195.7 307.9, 195.7 300.8, 195.9 283.2 M196 284 C194.8 276.6, 197.9 270.2, 206.6 272.6 M195 285.7 C196.7 278.3, 200.8 273.6, 210.2 270.2 M208 272 C208 272, 208 272, 208 272 M208 272 C208 272, 208 272, 208 272"/><text class="sk-t sk-b" x="300" y="306.8" font-size="20" text-anchor="middle">the best 2,048</text><text class="sk-t sk-cq" x="96" y="292" font-size="19.5" text-anchor="middle">from any place</text><text class="sk-t sk-cq" x="96" y="318" font-size="19.5" text-anchor="middle">in the text</text><text class="sk-t sk-cq" x="504" y="292" font-size="19.5" text-anchor="middle">1.56% of</text><text class="sk-t sk-cq" x="504" y="318" font-size="19.5" text-anchor="middle">the tokens</text><path class="sk-l0 sk-thick" d="M297.8 331.4 C301.4 335.7, 297.7 345.2, 298.8 359.4 M299.9 332.8 C299 340.8, 300.2 349.2, 301 359.5"/><path class="sk-l0" d="M300.3 359.4 C298.4 358.3, 297.2 354.7, 293.3 349.6 M300.1 360 C298 356.5, 295.4 352.8, 293 348.6"/><path class="sk-l0" d="M299.9 360.6 C301.7 358, 303.1 354.9, 307.2 349 M300.2 359.7 C302.4 356.2, 304.8 352.7, 306.6 348.5"/><path class="sk-f4" d="M132 364L468 364Q480 364 480 376L480 406Q480 418 468 418L132 418Q120 418 120 406L120 376Q120 364 132 364Z"/><path class="sk-l4" d="M130.9 364.3 C198.2 365.5, 265.3 364.6, 466.9 363 M132.7 364.4 C253.6 365.8, 375.5 366.1, 468.1 364.6 M468 364 C475.7 361.9, 478.1 366.5, 479.9 376.3 M469 362.3 C477.5 365.6, 478.4 367.9, 480.1 375.5 M478.6 374.9 C481.2 384.2, 480.1 387.6, 481 407.8 M480.4 375.7 C479.8 387.4, 480.7 400.7, 480 405.9 M480 406 C481.1 415.1, 475 417.7, 467.9 417 M479.9 407.6 C482.4 413.7, 475 419.8, 467.4 418.9 M466.6 417.6 C401.8 417.3, 333.9 416.2, 133.4 419.2 M467.6 418.6 C337.8 419.4, 207.7 419.6, 132.1 418.7 M132 418 C122.2 418, 121.7 414.7, 119.7 403.9 M131.9 417 C123.7 417.3, 118.2 413.1, 121.2 403.8 M118.3 406.3 C120.6 397.6, 119 383.5, 119.8 377.9 M120 406.8 C119.8 398.6, 119.4 388.9, 120.4 376.5 M120 376 C120.5 366.5, 126 365.1, 133.3 363.4 M120.7 374.9 C120.1 365.6, 123.1 366, 132.9 363.2 M132 364 C132 364, 132 364, 132 364 M132 364 C132 364, 132 364, 132 364"/><text class="sk-t sk-b" x="300" y="397.8" font-size="20" text-anchor="middle">128 heads read only these</text></svg><figcaption>In short: the indexer looks at all 131,072 earlier tokens, and the 128 heads read only the best 2,048 of them. That is 1.56%.</figcaption></figure>
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p5_pick"></div><figcaption>One new token and a row of 48 earlier tokens, in one layer. With DSA, the indexer passes over the row and gives every token a height, its score. Then the best 6 rise, and only they are read by the 128 heads. That costs 1,228,800 multiply-adds. With full attention all 48 are read, for 6,684,672. The heights are invented; the costs per token are the real ones.</figcaption></figure>
+
+The numbers of the scene come from two costs per token in one layer. To score a token costs 8,192 multiply-adds, and to read it costs 139,264. So DSA costs $$48 \times 8{,}192 + 6 \times 139{,}264 = 1{,}228{,}800$$, and full attention costs $$48 \times 139{,}264 = 6{,}684{,}672$$. That is 5.4 times less. The next section works this bill out in full.
+
+Why can DSA pick single tokens that lie far apart? GPUs prefer to read memory in long continuous runs. The answer is the MQA mode.
+
+> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · §2.1 · page 3
+> [![The paragraph Instantiate DSA Under MLA, with each key-value entry must be shared across multiple queries for computational efficiency and where each latent vector (the key-value entry of MLA) will be shared across highlighted](/img/deepseek/papers/p5-v32-mqa-mode.png)](/img/deepseek/papers/p5-v32-mqa-mode.png)
+>
+> **What it says:** "At the kernel level, each key-value entry must be shared across multiple queries for computational efficiency", citing the NSA paper. So DSA is built on "the MQA mode of MLA", "where each latent vector (the key-value entry of MLA) will be shared across all query heads of the query token."
+>
+> **What it means:**
+>
+> The NSA paper found a rule: heads that share a cache must also share one selection. DSA pushes that rule to the end. In MQA mode, one selected entry is one 656-byte row that all 128 heads use. Fetching it once feeds 128 dot products. That is enough work per fetch to keep the GPU busy, even though the rows are scattered.
+>
+> In MHA mode, each head would need its own rebuilt key and value for each selected token. So DSA's kernels run the core attention in MQA mode, in long prefill as well as in decode. That is a change from V3.1-Terminus, which used MHA mode in prefill.
+
+<figure class="fig"><svg viewBox="0 0 680 384" role="img" aria-label="The lightning indexer pipeline: small FP8 queries and one key per token give a score per earlier token, the top 2,048 go to MLA"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="26.0" text-anchor="start">One query token through DSA (one layer of DeepSeek-V3.2)</text><rect class="box" x="20.0" y="50.0" width="150.0" height="44.0" rx="10"/><text class="t-note" x="95.0" y="77.0" text-anchor="middle">query token h_t</text><rect class="box" x="20.0" y="190.0" width="150.0" height="44.0" rx="10"/><text class="t-note" x="95.0" y="210.0" text-anchor="middle">every earlier</text><text class="t-note" x="95.0" y="226.0" text-anchor="middle">token h_s</text><line class="edge" x1="172.0" y1="72.0" x2="218.0" y2="72.0" marker-end="url(#ah)"/><line class="edge" x1="172.0" y1="212.0" x2="218.0" y2="212.0" marker-end="url(#ah)"/><rect class="box-2" x="220.0" y="46.0" width="190.0" height="54.0" rx="10"/><text class="t-tick" x="315.0" y="68.0" text-anchor="middle">64 queries q^I (128 dims)</text><text class="t-tick" x="315.0" y="86.0" text-anchor="middle">+ 64 weights w</text><rect class="box-2" x="220.0" y="186.0" width="190.0" height="54.0" rx="10"/><text class="t-tick" x="315.0" y="208.0" text-anchor="middle">ONE key k^I (128 dims)</text><text class="t-tick" x="315.0" y="226.0" text-anchor="middle">FP8, kept in a cache</text><line class="edge" x1="412.0" y1="72.0" x2="452.0" y2="128.0" marker-end="url(#ah)"/><line class="edge" x1="412.0" y1="212.0" x2="452.0" y2="150.0" marker-end="url(#ah)"/><rect class="box-on" x="454.0" y="110.0" width="210.0" height="60.0" rx="10"/><text class="t-tick" x="559.0" y="134.0" text-anchor="middle">I = sum_j w_j ReLU(q_j . k)</text><text class="t-tick" x="559.0" y="154.0" text-anchor="middle">one score per earlier token</text><line class="edge" x1="559.0" y1="172.0" x2="559.0" y2="268.0" marker-end="url(#ah)"/><rect class="box-3" x="454.0" y="270.0" width="210.0" height="44.0" rx="10"/><text class="t-note" x="559.0" y="297.0" text-anchor="middle">keep the top 2,048</text><line class="edge" x1="452.0" y1="292.0" x2="412.0" y2="292.0" marker-end="url(#ah)"/><rect class="box-1" x="170.0" y="268.0" width="240.0" height="76.0" rx="10"/><text class="t-note" x="290.0" y="290.0" text-anchor="middle">MLA core attention, MQA mode</text><text class="t-tick" x="290.0" y="310.0" text-anchor="middle">128 heads read the same</text><text class="t-tick" x="290.0" y="327.0" text-anchor="middle">2,048 latents (656 bytes each)</text><line class="edge" x1="168.0" y1="306.0" x2="120.0" y2="306.0" marker-end="url(#ah)"/><text class="t-note" x="20.0" y="311.0" text-anchor="start">output</text><text class="t-muted" x="20.0" y="372.0" text-anchor="start">Top: cheap, but touches every earlier token. Bottom left: expensive, but touches only 2,048.</text></svg><figcaption>One query token through DSA in one layer of DeepSeek-V3.2. The indexer path is cheap but touches every earlier token. The core attention is expensive but touches only the 2,048 selected latents.</figcaption></figure>
+
+<details><summary>Research notes: the paper's own drawing of DSA</summary>
+
+> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · Figure 2 · page 4
+> [![Figure 2 of the DeepSeek-V3.2 paper: MLA's query path, latent and RoPE key feed a multi-query core attention; in green, the indexer queries, key and weights feed the lightning indexer, whose scores go to a top-k selector in front of the core attention; the caption phrase green part illustrates how DSA selects the top-k key-value entries according to the indexer is highlighted](/img/deepseek/papers/p5-v32-figure2.png)](/img/deepseek/papers/p5-v32-figure2.png)
+>
+> **What it says:** the attention architecture of V3.2, where DSA is placed under MLA. "The green part illustrates how DSA selects the top-k key-value entries according to the indexer."
+>
+> **What it means:**
+>
+> The indexer query comes from $$c^Q_t$$, MLA's query latent. The indexer key and the weights come from the input hidden state $$h_t$$. The indexer's scores go to the top-k selector. The selector stands between the cached entries $$[c^{KV}_t; k^R_t]$$ and the core attention, like a gatekeeper.
+>
+> Everything in black is MLA in MQA mode, exactly as in V3.1-Terminus. That is why DeepSeek could start from V3.1-Terminus's weights.
+
+</details>
 
 ## How much does this save?
 
@@ -42,7 +148,9 @@ $$
 - $$k$$ is the number of tokens kept, and $$\min(t, k)$$ says that a short context has fewer than $$k$$ tokens to keep.
 - Both costs are for one layer.
 
-**A tiny example by hand.** Take 48 earlier tokens and keep the best 6.
+The paper gives only the growth, $$O(L^2)$$ and $$O(Lk)$$. This exact bill is our own count: price per token times number of tokens, once for each of the two parts.
+
+**A tiny example by hand.** Take 48 tokens, the query itself included, and keep the best 6.
 
 $$
 C_{\text{full}} = 139{,}264 \times 48 = 6{,}684{,}672
@@ -68,9 +176,15 @@ The ratio is 13.4. Multiply both by 2 FLOPs per multiply-add and by the 61 layer
 
 Two things follow from the formula. First, the indexer is now the larger part. At 128K it does 1,073,741,824 of the 1,358,954,496 multiply-adds, which is 79%. The two parts are equal where $$8{,}192 \times t = 139{,}264 \times 2{,}048$$, at $$t = 34{,}816$$ tokens. Beyond that, most of DSA's arithmetic is scoring.
 
-Second, there is a ceiling. When $$t$$ gets very large, the fixed second term stops counting, and the ratio comes close to $$c_{\text{main}} / c_{\text{idx}} = 139{,}264 / 8{,}192 = 17$$. So by this count, DSA can never make decode attention more than 17 times cheaper. DSA does not remove the growth with $$t$$. It moves it to a part that is 17 times cheaper per pair.
+Second, there is a ceiling. Divide the two costs, for $$t \ge k$$, and then divide the top and the bottom by $$c_{\text{main}} \times t$$:
 
-The indexer also runs in FP8, and the main attention in BF16. If an 8-bit operation costs half of a 16-bit one, the indexer is about 34 times cheaper per pair than this decode attention. That factor of two is our assumption, not a number from the paper.
+$$
+\frac{C_{\text{full}}(t)}{C_{\text{DSA}}(t)} = \frac{c_{\text{main}}\, t}{c_{\text{idx}}\, t + c_{\text{main}}\, k} = \frac{1}{\dfrac{c_{\text{idx}}}{c_{\text{main}}} + \dfrac{k}{t}}
+$$
+
+The bottom has two shares: the price of a score against a read, $$1/17$$, and the share of tokens that are kept. At 128K the kept share is $$1/64$$, and $$1 / (1/17 + 1/64) = 13.4$$. When $$t$$ gets very large, $$k/t$$ goes to 0 and the ratio comes close to 17. So by this count, DSA can never make decode attention more than 17 times cheaper. A smaller $$k$$ would not help much at 128K; a cheaper indexer would.
+
+The indexer also multiplies FP8 numbers, and the main attention BF16 numbers. If an 8-bit multiply-add costs half of a 16-bit one, the indexer's dot products are about 34 times cheaper per pair than this decode attention. That factor of two is our assumption, not a number from the paper.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ds_p5_cost"></div><figcaption>The attention work of DeepSeek-V3 against the context length, from 0 to 128K tokens, with all heights to scale. For one new token at 128K, full attention costs 2,226.9 billion FLOPs. DSA costs 131.0 for the indexer plus 34.8 for the selected tokens, 165.8 in all. The rest of the model costs 74. For a whole prompt of 128K, full attention costs 42,925.3 trillion FLOPs and DSA 13,110.2.</figcaption></figure>
 
@@ -92,7 +206,7 @@ $$
 P_k = \frac{2{,}048 \times 2{,}049}{2} + 129{,}024 \times 2{,}048 = 2{,}098{,}176 + 264{,}241{,}152 = 266{,}339{,}328
 $$
 
-That is 266 million pairs for the main attention, against 8.6 billion: 32 times fewer. The paper writes this as a drop from $$O(L^2)$$ to $$O(Lk)$$. The total attention work of a prompt, over 61 layers and in FLOPs, is then:
+That is 266 million pairs for the main attention, against 8.6 billion: 32 times fewer. When $$L$$ is much larger than $$k$$, the count is close to $$L \times k$$, here 268 million. That is what the paper means by a drop from $$O(L^2)$$ to $$O(Lk)$$. The total attention work of a prompt, over 61 layers and in FLOPs, is then:
 
 $$
 F_{\text{full}}(L) = 2 \times 61 \times c_{\text{MHA}} \times P(L)
@@ -130,7 +244,7 @@ $$
 
 The indexer term $$8{,}192 \times t$$ is on both sides and drops out. A check with toy costs: let a cheap read cost 5, a full read 17, a score 1, and keep $$k = 2$$. Then $$(5 + 1) \times t = t + 17 \times 2$$ gives $$t = 34 / 5 = 6.8$$.
 
-Below about 6,963 tokens the masked way is cheaper, and above it the sparse way is. This is the "masked MHA mode" of the paper. The paper gives no length for the switch. In DeepSeek's measured curves, shown below, the prefill line of V3.2 bends at about 6,700 tokens.
+Below about 6,963 tokens the masked way is cheaper, and above it the sparse way is. This is the "masked MHA mode" of the paper. The paper gives no length for the switch. In DeepSeek's measured curves, on the next page, the prefill line of V3.2 bends at about 6,700 tokens.
 
 A second question is about the older model. V3.1-Terminus pays no indexer at all. From which position is a token cheaper on V3.2?
 
@@ -144,6 +258,16 @@ The left side is plain dense MHA mode. The right side is the indexer plus 2,048 
 
 Both lengths are for one token at position $$t$$. A whole prompt wins later, because its early tokens have already cost more. The two totals $$F_{\text{full}}$$ and $$F_{\text{DSA}}$$ are equal at $$L = 16{,}315$$ tokens. The 16K row of the table shows it: 670.7 against 668.6.
 
+To find that length, set the two totals equal. The factor $$2 \times 61$$ drops out, and the indexer term moves to the left:
+
+$$
+(40{,}960 - 8{,}192) \times \frac{L\,(L+1)}{2} = 139{,}264 \times \Big(k\,L - \frac{k\,(k-1)}{2}\Big)
+$$
+
+The bracket on the right is $$P_k(L)$$ again, with its $$k$$ terms put together: $$k(k+1)/2 - k^2 = -k(k-1)/2$$. Divide both sides by 16,384 and put in $$k = 2{,}048$$. That gives $$L^2 + L = 17{,}408\,L - 17{,}817{,}088$$, a quadratic equation. Its larger root is 16,314.9, so 16,315 is the first whole length that wins. (The other root, 1,092, is below $$k$$, where this form of $$P_k$$ does not hold.) The toy costs give $$4\,L(L+1)/2 = 17\,(2L - 1)$$ and $$L = 15.45$$. A check: 15 tokens cost 600 against 613, and 16 tokens cost 680 against 663.
+
+This count charges the sparse pass at every position. If V3.2 could choose the cheaper pass for each query, the masked one up to 6,963, a prompt would win from 12,597 tokens. The paper does not say how the switch is made.
+
 <figure class="fig sketch"><svg viewBox="0 0 600 300" role="img" aria-label="A number line of the position of a token in a prompt. Up to 2,048, which is k, there is nothing to select. By our count the masked full pass is cheaper up to 6,963 tokens and the sparse pass after it. From 8,704 tokens a token costs less than on V3.1-Terminus."><text class="sk-t sk-b" x="14" y="30" font-size="21" text-anchor="start">one token of a prompt: which way is cheaper?</text><text class="sk-t sk-c1 sk-b" x="180.865" y="108" font-size="20" text-anchor="middle">masked full pass</text><text class="sk-t sk-c3 sk-b" x="455.865" y="108" font-size="20" text-anchor="middle">sparse pass</text><path class="sk-l1 sk-thick" d="M28.4 141 C91.8 143.8, 150.8 143.6, 330.5 141 M29.6 141.9 C134.7 144.6, 241.4 144.6, 331.7 141.4"/><path class="sk-l3 sk-thick" d="M332.5 143.5 C380.9 139.7, 432.4 140.5, 579.7 143 M331.6 141.2 C424.3 140.3, 515.6 141.6, 580.3 141.1"/><path class="sk-l3" d="M579.9 142.3 C578.2 142.7, 575.2 144.8, 569.2 148.5 M580.1 142.1 C575.6 144.4, 571.6 147.3, 569.2 149"/><path class="sk-l3" d="M579.4 141.9 C577.3 141.2, 575.7 139.5, 568.1 136 M580.2 141.9 C577.4 140.2, 575.2 138.9, 568.5 135.5"/><path class="sk-l0 sk-thick" d="M31.6 126.5 C30.9 134.5, 32.3 140.3, 29.2 156.3 M31 129 C30.7 135.6, 30.9 141.9, 29.6 156.3"/><path class="sk-l0 sk-thick" d="M119.1 129.7 C116.4 133.6, 117.6 140.6, 119.3 154.6 M117.9 128.2 C119.1 136, 118.9 142.3, 118.8 156"/><path class="sk-l0 sk-thick" d="M330.8 128.6 C331.3 132.6, 332.2 140.9, 333.6 157.2 M331.3 127.4 C331.1 136.4, 330.4 142.6, 332.2 155.8"/><path class="sk-l0 sk-thick" d="M405 127.4 C408.6 131.7, 404.9 141.2, 406 155.4 M407.1 128.8 C406.2 136.8, 407.3 145.2, 408.1 155.5"/><text class="sk-t" x="30" y="186" font-size="20" text-anchor="middle">0</text><text class="sk-t sk-b" x="118.74666666666667" y="186" font-size="20" text-anchor="middle">2,048</text><text class="sk-t sk-b" x="321.73" y="186" font-size="20" text-anchor="middle">6,963</text><text class="sk-t sk-b" x="421.17333333333335" y="186" font-size="20" text-anchor="middle">8,704</text><text class="sk-t sk-cq" x="118.74666666666667" y="212" font-size="19.5" text-anchor="middle">this is k</text><text class="sk-t sk-cq" x="317.73" y="212" font-size="19.5" text-anchor="middle">switch</text><path class="sk-l0" d="M422.1 194.3 C425.2 206.7, 430.9 211.8, 447.3 242.1 M421.5 196 C430.5 210.2, 437.4 223.6, 446.4 239.2"/><path class="sk-l0" d="M447.1 240.6 C445.2 239, 443 236.9, 436.2 233.9 M447.4 239.7 C443.3 237.9, 439.5 236.1, 435.6 233.4"/><path class="sk-l0" d="M446.6 240.2 C446.6 237.3, 446.6 234.2, 446.7 226.5 M447.6 240.2 C447 235.2, 447 230.6, 447.3 227.3"/><text class="sk-t sk-cq" x="447.17333333333335" y="264" font-size="19.5" text-anchor="middle">cheaper than V3.1 from here</text></svg><figcaption>In short: by our count, V3.2 changes from the masked pass to the sparse pass near 6,963 tokens. From 8,704 tokens on, a token costs less than on V3.1-Terminus. Up to 2,048 tokens there is nothing to select.</figcaption></figure>
 
 <figure class="fig"><svg viewBox="0 0 680 330" role="img" aria-label="Attention compute for a whole prompt versus prompt length: dense MHA mode, DSA, and the weights"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="grid" x1="64" y1="280.0" x2="480" y2="280.0"/><text class="t-tick" x="56.0" y="284.0" text-anchor="end">0.0</text><line class="grid" x1="64" y1="224.4" x2="480" y2="224.4"/><text class="t-tick" x="56.0" y="228.4" text-anchor="end">10.0</text><line class="grid" x1="64" y1="168.9" x2="480" y2="168.9"/><text class="t-tick" x="56.0" y="172.9" text-anchor="end">20.0</text><line class="grid" x1="64" y1="113.3" x2="480" y2="113.3"/><text class="t-tick" x="56.0" y="117.3" text-anchor="end">30.0</text><line class="grid" x1="64" y1="57.8" x2="480" y2="57.8"/><text class="t-tick" x="56.0" y="61.8" text-anchor="end">40.0</text><text class="t-tick" x="64.0" y="300.0" text-anchor="middle">8,192</text><text class="t-tick" x="168.0" y="300.0" text-anchor="middle">16,384</text><text class="t-tick" x="272.0" y="300.0" text-anchor="middle">32,768</text><text class="t-tick" x="376.0" y="300.0" text-anchor="middle">65,536</text><text class="t-tick" x="480.0" y="300.0" text-anchor="middle">131,072</text><line class="axis" x1="64" y1="280" x2="480" y2="280"/><polyline class="l1" points="64.0,279.1 168.0,276.3 272.0,265.1 376.0,220.4 480.0,41.5"/><g class="mark"><title>Dense (MHA mode), 8,192: 0.2</title><circle class="s1 ring" cx="64.0" cy="279.1" r="5"/></g><g class="mark"><title>Dense (MHA mode), 16,384: 0.7</title><circle class="s1 ring" cx="168.0" cy="276.3" r="5"/></g><g class="mark"><title>Dense (MHA mode), 32,768: 2.7</title><circle class="s1 ring" cx="272.0" cy="265.1" r="5"/></g><g class="mark"><title>Dense (MHA mode), 65,536: 10.7</title><circle class="s1 ring" cx="376.0" cy="220.4" r="5"/></g><g class="mark"><title>Dense (MHA mode), 131,072: 42.9</title><circle class="s1 ring" cx="480.0" cy="41.5" r="5"/></g><polyline class="l2" points="64.0,278.4 168.0,276.3 272.0,270.9 376.0,255.6 480.0,207.2"/><g class="mark"><title>DSA, 8,192: 0.3</title><circle class="s2 ring" cx="64.0" cy="278.4" r="5"/></g><g class="mark"><title>DSA, 16,384: 0.7</title><circle class="s2 ring" cx="168.0" cy="276.3" r="5"/></g><g class="mark"><title>DSA, 32,768: 1.6</title><circle class="s2 ring" cx="272.0" cy="270.9" r="5"/></g><g class="mark"><title>DSA, 65,536: 4.4</title><circle class="s2 ring" cx="376.0" cy="255.6" r="5"/></g><g class="mark"><title>DSA, 131,072: 13.1</title><circle class="s2 ring" cx="480.0" cy="207.2" r="5"/></g><polyline class="l3" points="64.0,276.6 168.0,273.3 272.0,266.5 376.0,253.1 480.0,226.1"/><g class="mark"><title>Weights (37B active), 8,192: 0.6</title><circle class="s3 ring" cx="64.0" cy="276.6" r="5"/></g><g class="mark"><title>Weights (37B active), 16,384: 1.2</title><circle class="s3 ring" cx="168.0" cy="273.3" r="5"/></g><g class="mark"><title>Weights (37B active), 32,768: 2.4</title><circle class="s3 ring" cx="272.0" cy="266.5" r="5"/></g><g class="mark"><title>Weights (37B active), 65,536: 4.8</title><circle class="s3 ring" cx="376.0" cy="253.1" r="5"/></g><g class="mark"><title>Weights (37B active), 131,072: 9.7</title><circle class="s3 ring" cx="480.0" cy="226.1" r="5"/></g><line class="grid" x1="486.0" y1="41.5" x2="496.0" y2="41.5"/><rect class="s1" x="500.0" y="36.5" width="10" height="10" rx="2"/><text class="t-note" x="516.0" y="45.5" text-anchor="start">Dense (MHA mode): 42.9</text><line class="grid" x1="486.0" y1="207.2" x2="496.0" y2="207.2"/><rect class="s2" x="500.0" y="202.2" width="10" height="10" rx="2"/><text class="t-note" x="516.0" y="211.2" text-anchor="start">DSA: 13.1</text><line class="grid" x1="486.0" y1="226.1" x2="496.0" y2="226.1"/><rect class="s3" x="500.0" y="221.1" width="10" height="10" rx="2"/><text class="t-note" x="516.0" y="230.1" text-anchor="start">Weights (37B active): 9.7</text><text class="t-tick" x="272.0" y="320.0" text-anchor="middle">prompt length (tokens, log scale)</text><text class="t-tick" x="14.0" y="18.0" text-anchor="start">PFLOP per prompt</text></svg><figcaption>Attention compute for a whole prompt of DeepSeek-V3 (our calculator). Dense MHA-mode prefill grows with the square of the length. DSA starts more expensive and wins from 16,315 tokens on. At 128K it is 3.3 times cheaper.</figcaption></figure>
@@ -153,210 +277,25 @@ Both lengths are for one token at position $$t$$. A whole prompt wins later, bec
 >
 > The speed comes from separate kernels. FlashMLA's sparse attention kernels reach up to 640 TFLOPS in prefill and 410 TFLOPS in decode, by DeepSeek's report. DeepGEMM has the kernels for the indexer scores, and there are TileLang versions too. On 10 September 2026 DeepSeek released DeepSelect, a library of top-k kernels for DSA. Its README reports 2 to 20 times the speed of `torch.topk`.
 
-## What it costs: the measured curves
-
-The calculator counts operations. DeepSeek measured money.
-
-> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · Figure 3 · page 6
-> [![Figure 3 of the DeepSeek-V3.2 paper: cost per million tokens against token position from 0K to 128K; in prefilling, V3.1-Terminus rises in a straight line to about 0.67 dollars and V3.2 to about 0.19; in decoding, V3.1-Terminus rises to about 2.15 dollars and V3.2 stays near 0.25](/img/deepseek/papers/p5-v32-figure3.png)](/img/deepseek/papers/p5-v32-figure3.png)
->
-> **What it says:** the inference costs of V3.1-Terminus and V3.2 on H800 clusters, per million tokens, by the token's position in the sequence. The text says the costs are "estimated from benchmarking the actual service deployed on H800 GPUs, at a rental price of 2 USD per GPU hour".
->
-> **What it means:**
->
-> The x-axis is the position of a token, not the length of a request. The y-axis is what it costs to process a million tokens that sit at that position. For V3.1-Terminus, both lines climb straight up. A token at position 128K costs about 12 times more to prefill than one at the start.
->
-> It costs about 30 times more to decode. That is the linear growth per token from the first section.
->
-> For V3.2, both lines are almost flat after a short start. A token at 128K costs only two to three times more than one near the start. That flatness is DSA: the main attention reads 2,048 entries no matter where the token sits.
-
-The figure has no table of numbers, but it is a vector drawing. The PDF stores each line as exact coordinates. So we do not read the plot by eye. We read the coordinates with `part5_fig3_read.py`. It finds the grid lines for the scale, finds the blue and orange paths, and converts their corner points.
-
-```text
-prefill  V3.1-Terminus  corner points (token position, $ per 1M tokens): [(0, 0.0529), (131072, 0.6657)]
-prefill  V3.2           corner points (token position, $ per 1M tokens): [(0, 0.0611), (6746, 0.0999), (131072, 0.1871)]
-prefill  at 128K: Terminus $0.666, V3.2 $0.187, ratio 3.6x; curves cross near 10,688 tokens
-prefill  at 32K:  Terminus $0.206, V3.2 $0.118; at 64K: Terminus $0.359, V3.2 $0.141
-decode   V3.1-Terminus  corner points (token position, $ per 1M tokens): [(2, 0.0706), (131070, 2.1543)]
-decode   V3.2           corner points (token position, $ per 1M tokens): [(2, 0.0953), (2107, 0.1458), (104046, 0.2275), (131070, 0.2492)]
-decode   at 128K: Terminus $2.154, V3.2 $0.249, ratio 8.6x; curves cross near 4,928 tokens
-decode   at 32K:  Terminus $0.592, V3.2 $0.170; at 64K: Terminus $1.112, V3.2 $0.197
-```
-
-The corner points tell a story. Each curve has only two to four corner points, so it is one to three straight segments. They look like cost estimates fitted with lines, not raw measurements with noise. Three facts stand out.
-
-1. **At 128K, V3.2 is 3.6 times cheaper in prefill and 8.6 times cheaper in decode.** Decode gains more. Our count gives one reason: dense decode pays 139,264 multiply-adds per pair and dense prefill only 40,960, so decode had more to lose.
-2. **The decode curve of V3.2 bends at about 2,100 tokens.** That is $$k = 2{,}048$$. Below it, every token is selected anyway, and the cost rises like dense. Above it, the main attention stops growing.
-3. **The prefill curve of V3.2 bends at about 6,700 tokens, and the two prefill curves cross near 10,700.** Below the bend, DeepSeek runs the masked MHA mode. Our count put that switch at 6,963 tokens, close to the bend. It put the crossing with Terminus at 7,737 to 8,704 tokens, below the measured 10,700. The real crossing depends on kernels, which our count ignores.
-
-The decode line of V3.2 has a fourth stored point near 104,000 tokens. It lies on the straight line between its neighbours, so it is not a real bend.
-
-For a token at position 128K, our count gives 13.4 times for decode. For prefill it gives $$40{,}960 \times 131{,}072 / 1{,}358{,}954{,}496 = 3.95$$ times. (The 3.3 above was for a whole prompt, not for its last token.) The measured 8.6 and 3.6 are for the whole model, with the experts and all overheads. So the two pairs of numbers do not have to agree.
-
-<figure class="fig"><svg viewBox="0 0 680 320" role="img" aria-label="How many times cheaper V3.2 is than V3.1-Terminus per token, by token position, read from the vector data of the paper Figure 3"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="grid" x1="64" y1="270.0" x2="530" y2="270.0"/><text class="t-tick" x="56.0" y="274.0" text-anchor="end">0.0x</text><line class="grid" x1="64" y1="222.0" x2="530" y2="222.0"/><text class="t-tick" x="56.0" y="226.0" text-anchor="end">2.0x</text><line class="grid" x1="64" y1="174.0" x2="530" y2="174.0"/><text class="t-tick" x="56.0" y="178.0" text-anchor="end">4.0x</text><line class="grid" x1="64" y1="126.0" x2="530" y2="126.0"/><text class="t-tick" x="56.0" y="130.0" text-anchor="end">6.0x</text><line class="grid" x1="64" y1="78.0" x2="530" y2="78.0"/><text class="t-tick" x="56.0" y="82.0" text-anchor="end">8.0x</text><line class="grid" x1="64" y1="30.0" x2="530" y2="30.0"/><text class="t-tick" x="56.0" y="34.0" text-anchor="end">10.0x</text><text class="t-tick" x="64.0" y="290.0" text-anchor="middle">8,192</text><text class="t-tick" x="157.2" y="290.0" text-anchor="middle">32,768</text><text class="t-tick" x="281.5" y="290.0" text-anchor="middle">65,536</text><text class="t-tick" x="405.7" y="290.0" text-anchor="middle">98,304</text><text class="t-tick" x="530.0" y="290.0" text-anchor="middle">131,072</text><line class="axis" x1="64" y1="270" x2="530" y2="270"/><polyline class="l1" points="64.0,238.0 95.1,219.5 157.2,186.7 281.5,134.2 405.7,94.1 530.0,62.5"/><g class="mark"><title>Decode, 8,192: 1.3x</title><circle class="s1 ring" cx="64.0" cy="238.0" r="5"/></g><g class="mark"><title>Decode, 16,384: 2.1x</title><circle class="s1 ring" cx="95.1" cy="219.5" r="5"/></g><g class="mark"><title>Decode, 32,768: 3.5x</title><circle class="s1 ring" cx="157.2" cy="186.7" r="5"/></g><g class="mark"><title>Decode, 65,536: 5.7x</title><circle class="s1 ring" cx="281.5" cy="134.2" r="5"/></g><g class="mark"><title>Decode, 98,304: 7.3x</title><circle class="s1 ring" cx="405.7" cy="94.1" r="5"/></g><g class="mark"><title>Decode, 131,072: 8.6x</title><circle class="s1 ring" cx="530.0" cy="62.5" r="5"/></g><polyline class="l2" points="64.0,248.3 95.1,240.9 157.2,228.1 281.5,208.9 405.7,195.1 530.0,184.6"/><g class="mark"><title>Prefill, 8,192: 0.9x</title><circle class="s2 ring" cx="64.0" cy="248.3" r="5"/></g><g class="mark"><title>Prefill, 16,384: 1.2x</title><circle class="s2 ring" cx="95.1" cy="240.9" r="5"/></g><g class="mark"><title>Prefill, 32,768: 1.7x</title><circle class="s2 ring" cx="157.2" cy="228.1" r="5"/></g><g class="mark"><title>Prefill, 65,536: 2.5x</title><circle class="s2 ring" cx="281.5" cy="208.9" r="5"/></g><g class="mark"><title>Prefill, 98,304: 3.1x</title><circle class="s2 ring" cx="405.7" cy="195.1" r="5"/></g><g class="mark"><title>Prefill, 131,072: 3.6x</title><circle class="s2 ring" cx="530.0" cy="184.6" r="5"/></g><line class="grid" x1="536.0" y1="62.5" x2="546.0" y2="62.5"/><rect class="s1" x="550.0" y="57.5" width="10" height="10" rx="2"/><text class="t-note" x="566.0" y="66.5" text-anchor="start">Decode: 8.6x</text><line class="grid" x1="536.0" y1="184.6" x2="546.0" y2="184.6"/><rect class="s2" x="550.0" y="179.6" width="10" height="10" rx="2"/><text class="t-note" x="566.0" y="188.6" text-anchor="start">Prefill: 3.6x</text><text class="t-tick" x="297.0" y="310.0" text-anchor="middle">token position</text><text class="t-tick" x="14.0" y="18.0" text-anchor="start">Terminus cost / V3.2 cost</text></svg><figcaption>How many times cheaper a token is on V3.2 than on V3.1-Terminus, by its position, read from the vector data of the paper's Figure 3. Prefill crosses 1x near 10,700 tokens; decode gains much more at long positions.</figcaption></figure>
-
-### What happened to the price
-
-DeepSeek's release note for V3.2-Exp says it plainly: "DeepSeek API prices drop 50%+, effective immediately". DeepSeek also kept V3.1-Terminus on a temporary endpoint until 15 October 2025, so users could compare the two. The archived pricing pages give the exact prices in USD per million tokens:
-
-| | V3.1 (from 5 Sep 2025) | V3.2-Exp (from 29 Sep 2025) | Cut |
-|---|---|---|---|
-| Input, cache hit | $0.07 | $0.028 | 60% |
-| Input, cache miss | $0.56 | $0.28 | 50% |
-| Output | $1.68 | $0.42 | 75% |
-
-<figure class="fig"><svg viewBox="0 0 680 216" role="img" aria-label="DeepSeek API prices per million tokens before and after the V3.2-Exp launch on 29 September 2025"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-note" x="190.0" y="29.0" text-anchor="end">Input, cache hit: V3.1</text><g class="mark"><title>Input, cache hit: V3.1: $0.07</title><rect class="box-1" x="200" y="14" width="15.2" height="20" rx="4"/></g><text class="t-val" x="223.2" y="29.0" text-anchor="start">$0.07</text><text class="t-note" x="190.0" y="57.0" text-anchor="end">V3.2-Exp</text><g class="mark"><title>V3.2-Exp: $0.028</title><rect class="box-2" x="200" y="42" width="6.1" height="20" rx="4"/></g><text class="t-val" x="214.1" y="57.0" text-anchor="start">$0.028</text><text class="t-note" x="190.0" y="85.0" text-anchor="end">Input, cache miss: V3.1</text><g class="mark"><title>Input, cache miss: V3.1: $0.56</title><rect class="box-1" x="200" y="70" width="121.3" height="20" rx="4"/></g><text class="t-val" x="329.3" y="85.0" text-anchor="start">$0.56</text><text class="t-note" x="190.0" y="113.0" text-anchor="end">V3.2-Exp</text><g class="mark"><title>V3.2-Exp: $0.28</title><rect class="box-2" x="200" y="98" width="60.7" height="20" rx="4"/></g><text class="t-val" x="268.7" y="113.0" text-anchor="start">$0.28</text><text class="t-note" x="190.0" y="141.0" text-anchor="end">Output: V3.1</text><g class="mark"><title>Output: V3.1: $1.68</title><rect class="box-1" x="200" y="126" width="364.0" height="20" rx="4"/></g><text class="t-val" x="572.0" y="141.0" text-anchor="start">$1.68</text><text class="t-note" x="190.0" y="169.0" text-anchor="end">V3.2-Exp</text><g class="mark"><title>V3.2-Exp: $0.42</title><rect class="box-2" x="200" y="154" width="91.0" height="20" rx="4"/></g><text class="t-val" x="299.0" y="169.0" text-anchor="start">$0.42</text><text class="t-muted" x="16.0" y="204.0" text-anchor="start">USD per 1M tokens, from the archived pricing pages (Sept 2025 vs Oct 2025).</text></svg><figcaption>DeepSeek API prices per million tokens for V3.1 and for V3.2-Exp, from the archived pricing pages before and after the launch on 29 September 2025.</figcaption></figure>
-
-The output price fell the most, and decode is where Figure 3 shows the biggest saving. That fits, but keep the two things apart. A price is a business decision; Figure 3 is DeepSeek's own cost estimate at an assumed rental price.
-
-The price is flat across positions, while the cost saving depends on context length. Short chats save little; long agent sessions and long reasoning chains save a lot.
-
-### DSA saves compute and reads, not storage
-
-It is easy to read "sparse attention" as "smaller cache". For DSA, that is wrong. Every token's MLA latent must stay in memory, because any of them might be selected by a later query. And the indexer adds its own key per token per layer. In the FP8 layout that DeepSeek's kernels use for V3.2, one MLA row is 656 bytes per layer.
-
-```text
-KV cache per token (61 layers):
-  V3, BF16 latent:            61 x 576 x 2 B = 70,272 B
-  V3, FlashMLA FP8 row:       61 x 656 B     = 40,016 B
-  V3.2, FP8 row + indexer:    61 x (656 + 132) B = 48,068 B (+20.1%)
-  at 128K tokens: V3 FP8 5.24 GB, V3.2 6.30 GB per sequence
-```
-
-The middle line is a what-if: V3's latent in the same FP8 layout, with no indexer. DeepSeek's dense FlashMLA kernel did not read FP8. It read 16-bit caches, and the FP8 cache came with the sparse kernels of V3.2.
-
-So there are two fair comparisons. At the same number format, the indexer makes the cache 20% larger: 48,068 bytes against 40,016. Against the 16-bit cache of the dense kernel, 70,272 bytes, the cache of V3.2 is 32% smaller. That saving comes from FP8, not from sparsity.
-
-The indexer key is 128 FP8 bytes plus one 4-byte scale per layer: 132 bytes. Added to the 656-byte FP8 row of MLA, V3.2 stores 48,068 bytes per token. This number is not only ours. The DeepSeek-V4.1-Flash paper's Figure 1 shows a bar for "DeepSeek-V3.2" at exactly 48,068 bytes per token. Our sum from the code matches it to the byte.
-
-<figure class="fig"><svg viewBox="0 0 680 168" role="img" aria-label="KV cache bytes per token: V3 in BF16, V3 in the FP8 layout, V3.2 with the indexer keys"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-note" x="200.0" y="32.0" text-anchor="end">V3, BF16 latent</text><g class="mark"><title>V3, BF16 latent: 70,272 B</title><rect class="box-3" x="210" y="14" width="356.0" height="26" rx="4"/></g><text class="t-val" x="574.0" y="32.0" text-anchor="start">70,272 B</text><text class="t-note" x="200.0" y="72.0" text-anchor="end">V3 latent in FP8</text><g class="mark"><title>V3 latent in FP8: 40,016 B</title><rect class="box-1" x="210" y="54" width="202.7" height="26" rx="4"/></g><text class="t-val" x="420.7" y="72.0" text-anchor="start">40,016 B</text><text class="t-note" x="200.0" y="112.0" text-anchor="end">V3.2, FP8 + indexer key</text><g class="mark"><title>V3.2, FP8 + indexer key: 48,068 B</title><rect class="box-2" x="210" y="94" width="243.5" height="26" rx="4"/></g><text class="t-val" x="461.5" y="112.0" text-anchor="start">48,068 B</text><text class="t-muted" x="16.0" y="156.0" text-anchor="start">61 layers. Indexer key: 128 FP8 bytes + 4-byte scale per layer = +20%.</text></svg><figcaption>Bytes of cache per token. V3's BF16 latent, the same latent in DeepSeek's FP8 serving layout, and V3.2, which adds a 132-byte indexer key per layer. At the same format, DSA makes the cache 20% larger, not smaller.</figcaption></figure>
-
-So what does DSA save? The reads. For one new token and one layer, the same two-line bill holds in bytes:
-
-$$
-B_{\text{full}}(t) = 656 \times t
-\qquad
-B_{\text{DSA}}(t) = 132 \times t + 656 \times \min(t, k)
-$$
-
-$$B$$ is the number of bytes read, 656 is one MLA row, and 132 is one indexer key. With the 48 tokens and $$k = 6$$ of the tiny example, full attention reads $$656 \times 48 = 31{,}488$$ bytes. DSA reads $$132 \times 48 + 656 \times 6 = 6{,}336 + 3{,}936 = 10{,}272$$ bytes, 3.1 times less.
-
-At 128K and over 61 layers, our calculator gives 1,055 MB of indexer keys and only 82 MB of selected latents. That is 1,137 MB in all, against 5,245 MB for dense attention in the same FP8 format. Reads fall 4.6 times. Against the 16-bit dense cache, 9,211 MB, they fall 8.1 times.
-
-<figure class="fig sketch"><svg viewBox="0 0 600 350" role="img" aria-label="Before and after, both in the FP8 format. Without the indexer the model stores 40,016 bytes for each token and reads 5,245 MB for one new token at 128K. With DSA it stores 48,068 bytes, 20% more, and reads 1,137 MB, 4.6 times less."><text class="sk-t sk-b" x="250" y="30" font-size="21" text-anchor="middle">no indexer</text><text class="sk-t sk-b" x="470" y="30" font-size="21" text-anchor="middle">with DSA</text><text class="sk-t" x="14" y="84" font-size="20" text-anchor="start">stored for</text><text class="sk-t" x="14" y="110" font-size="20" text-anchor="start">each token</text><path class="sk-f0" d="M184 56L316 56Q328 56 328 68L328 112Q328 124 316 124L184 124Q172 124 172 112L172 68Q172 56 184 56Z"/><path class="sk-l0" d="M181.8 54.6 C212.3 57.2, 236.9 56.9, 314.3 54.6 M183.4 55.8 C229.1 57.4, 276.9 57.4, 315.9 55.2 M316 56 C323.1 54.6, 327.7 59.7, 328.5 69.7 M316.7 56.6 C326.4 55.5, 328.5 59.7, 328.7 70.2 M328 69.9 C328.7 83.4, 329.3 95.4, 327.6 114 M327.3 68.1 C326.9 80.3, 328.2 90.9, 328.4 112.9 M328 112 C326.6 119.7, 323.1 123.9, 314.7 126.2 M329.3 112.6 C326.9 118.7, 321.5 125, 313.7 121.7 M316.2 123.5 C268.8 125.8, 218.1 124.1, 186.2 125.3 M315 125 C284.5 123.4, 251.7 123.8, 185 123.8 M184 124 C177.6 125.8, 174 119.5, 170.3 110.6 M185.5 122.3 C176.5 126.1, 171 121.1, 174.3 113.2 M171.6 113.7 C174.1 95.7, 173.7 84.7, 172.4 69.3 M171.5 110.9 C171.3 95, 171.8 79.7, 172.3 68.6 M172 68 C172.7 61.7, 176.5 54.4, 185.3 54 M172.8 69.6 C173.5 59.3, 176.8 56.8, 185.6 57.7 M184 56 C184 56, 184 56, 184 56 M184 56 C184 56, 184 56, 184 56"/><text class="sk-t sk-b" x="250" y="84" font-size="20" text-anchor="middle">40,016</text><text class="sk-t sk-cq" x="250" y="109.6" font-size="19.5" text-anchor="middle">bytes</text><path class="sk-l0" d="M334.9 91.9 C343.8 88.8, 356.5 89.7, 385.6 91.3 M333.8 89 C353.8 89.1, 372.2 90.7, 386.4 88.9"/><path class="sk-l0" d="M385.9 90.3 C384.2 90.7, 381.2 92.8, 375.2 96.5 M386.1 90.1 C381.6 92.4, 377.6 95.3, 375.2 97"/><path class="sk-l0" d="M385.4 89.9 C383.3 89.2, 381.7 87.5, 374.1 84 M386.2 89.9 C383.4 88.2, 381.2 86.9, 374.5 83.5"/><path class="sk-fbad" d="M404 56L536 56Q548 56 548 68L548 112Q548 124 536 124L404 124Q392 124 392 112L392 68Q392 56 404 56Z"/><path class="sk-lbad" d="M405.6 54.5 C430.9 56.5, 458.8 56.7, 535.2 56.3 M405 57 C435.9 55.7, 467.1 55.4, 535.6 56.3 M536 56 C545.1 57, 548.8 60.1, 550 70 M537.7 55.7 C542 57.3, 546.6 58.7, 550.5 67.1 M549.2 67.8 C548.2 79.1, 547.3 89.6, 549.9 113.9 M549 68.8 C548.4 80.4, 548.2 92.9, 547.3 111.2 M548 112 C545.9 122, 545.7 123.8, 535.2 124.9 M548.7 113 C546.3 120.1, 545.1 126.4, 537.4 124 M534.4 122.6 C499.6 127.4, 468.8 126.6, 406.2 122.8 M536.9 125 C484.9 125.1, 435.2 124.1, 403.3 124.3 M404 124 C395.4 122.5, 393.9 121.7, 390 112.9 M405.7 122.6 C398.2 122.9, 389.7 120.3, 389.8 113.8 M391.9 114 C391 95.1, 391 79.2, 394 66.9 M392.2 111.2 C391.6 103.5, 391.7 93.3, 392.8 67.7 M392 68 C390 59.5, 396.2 57.2, 403.5 57.2 M390.1 66.8 C392.9 59.6, 395.1 57.3, 404.3 53.7 M404 56 C404 56, 404 56, 404 56 M404 56 C404 56, 404 56, 404 56"/><text class="sk-t sk-b" x="470" y="84" font-size="20" text-anchor="middle">48,068</text><text class="sk-t sk-cq" x="470" y="109.6" font-size="19.5" text-anchor="middle">bytes</text><text class="sk-t sk-cbad sk-b" x="470" y="150" font-size="20" text-anchor="middle">20% more</text><text class="sk-t" x="14" y="204" font-size="20" text-anchor="start">read for one</text><text class="sk-t" x="14" y="230" font-size="20" text-anchor="start">new token</text><text class="sk-t" x="14" y="256" font-size="20" text-anchor="start">at 128K</text><path class="sk-f0" d="M184 190L316 190Q328 190 328 202L328 246Q328 258 316 258L184 258Q172 258 172 246L172 202Q172 190 184 190Z"/><path class="sk-l0" d="M184.3 191.7 C208.4 190.9, 236 192.4, 316.5 188.6 M183.1 190.2 C218.1 190.5, 251.7 189.6, 316 190 M316 190 C323.4 190.5, 329.1 193.1, 326 200.8 M316.8 189.4 C323.5 188, 330 193.8, 325.9 200.3 M329.5 202.4 C326.2 217.5, 326 235.4, 328.3 247.9 M327.8 203 C328.5 212.2, 328.5 222.5, 328.2 246.4 M328 246 C327.9 254.4, 325.2 260, 315.3 256.4 M328.6 244.9 C328.6 255.7, 322.3 259.4, 314.5 257.3 M317.2 257.5 C280.1 259, 243.3 257.3, 186.2 257.3 M316.3 258.9 C286.9 257.8, 258.4 258.2, 184.6 258.4 M184 258 C175.9 258.9, 173.9 254.1, 173.2 246.4 M182.5 256.6 C173.6 256.1, 170.6 254.1, 171.2 245.5 M170.9 244.8 C173.3 229, 170.1 214, 169.9 201.4 M172.9 245.9 C171 233, 172.2 217.5, 172.4 202.5 M172 202 C170.4 194.1, 177.3 191.9, 185.3 188.7 M170.6 200 C172.8 192.4, 178.5 188.9, 182.7 190.4 M184 190 C184 190, 184 190, 184 190 M184 190 C184 190, 184 190, 184 190"/><text class="sk-t sk-b" x="250" y="218" font-size="20" text-anchor="middle">5,245</text><text class="sk-t sk-cq" x="250" y="243.6" font-size="19.5" text-anchor="middle">MB</text><path class="sk-l0" d="M333.1 224.6 C344.2 222.6, 355.6 225.2, 387.9 225.2 M333.5 223.4 C348.1 224.9, 361.9 223.4, 386.5 223.8"/><path class="sk-l0" d="M385.2 223.8 C384.3 224.7, 380.8 227.4, 374.4 230.5 M386 224.3 C382.3 226.1, 379.4 228.1, 375.2 230.5"/><path class="sk-l0" d="M386.3 223.4 C383.5 223.1, 381.4 220.5, 374.9 218 M386.1 224 C382.6 222, 378.6 219.6, 374.6 217"/><path class="sk-f3" d="M404 190L536 190Q548 190 548 202L548 246Q548 258 536 258L404 258Q392 258 392 246L392 202Q392 190 404 190Z"/><path class="sk-l3 sk-hatch" d="M394.7 193.4 C394.7 193.4, 394.7 193.4, 394.7 193.4 M394.7 193.4 C394.7 193.4, 394.7 193.4, 394.7 193.4 M394.5 206.7 C399 202.8, 402.6 200.8, 406 193.1 M395.2 206.7 C397 204.5, 400.1 200.3, 407.6 193.3 M395.4 219.9 C402 215.9, 404.8 208, 419.4 192.6 M394.8 220.7 C402.9 210.1, 413.1 200, 418.2 193.1 M395.1 236.5 C407.1 219.1, 421 204.2, 430.4 192.6 M395.4 235.1 C407 222.2, 418.1 207.4, 431.3 192.6 M396.1 249.7 C406.8 237.3, 415.1 221.9, 440.9 190.9 M395.2 247.1 C405.9 235.9, 418.8 222.4, 442.7 192.1 M399.9 257.4 C415.2 239.5, 433.4 219.9, 456.2 194.7 M401.2 255.6 C415.7 238.4, 430.2 221.8, 454.3 192.3 M412.3 257.1 C421.9 244.8, 436.9 229, 465.7 191.7 M412.9 255 C429.4 237, 444 218.4, 465.4 192.4 M424.7 253 C436.4 240.8, 447.2 225.7, 479.3 192 M424.1 255.3 C440.3 237.9, 455.5 219.2, 478.2 193.2 M436 253.1 C449 242.5, 458.5 228.9, 491.7 194.2 M436 254.1 C452.9 236, 469.1 217.6, 489.9 192.4 M449 257.1 C464.7 237.3, 479.1 220.3, 501.5 192.6 M448.5 255.1 C467 234.6, 486.1 211.2, 502.6 193.9 M458.4 253.8 C474.1 235.7, 492.7 216.7, 513.8 191.8 M460.8 256 C474.3 241.1, 487.6 225.4, 514.1 192.8 M472.2 254 C487.9 237.2, 505.3 215.8, 526.3 194.7 M473 254.4 C483.9 239.5, 496.7 226.4, 527.5 192.5 M482.7 257.1 C505.9 232.1, 523.5 208.1, 539.9 191.5 M484 255.4 C498.3 237.5, 514.4 220.5, 538 193.8 M495.3 253.1 C509.9 241.7, 522.7 225.6, 543.4 197.6 M496.6 254.5 C509.4 241.4, 523.1 224.9, 544.3 198.9 M509.9 254.8 C520.6 237.3, 538.4 220.8, 545.2 213 M508.9 256 C519 241.4, 531 228.5, 545.4 212 M519 255.3 C525.8 246.9, 530.6 241.2, 547.4 223.6 M518.7 256.5 C528.8 245.7, 536.2 234.8, 545.3 225 M531.4 257.1 C533.2 253.4, 539.9 246.5, 544.7 241.7 M530.8 256.4 C533.6 251.2, 537 249.6, 545.7 239.6 M543.9 255.3 C544 254.5, 544.3 254.6, 545.5 252.7 M543.5 255.2 C544.5 254.6, 545.1 253.8, 545.6 253.1"/><path class="sk-l3" d="M402.4 190.4 C428.8 190.7, 455.1 189.4, 534.4 188.5 M405.1 190.5 C451.3 191, 499.2 191.3, 536.1 190.9 M536 190 C543.7 187.9, 546.1 192.5, 547.9 202.3 M537 188.3 C545.5 191.6, 546.4 193.9, 548.1 201.5 M546.6 200.9 C549.3 213.1, 548.2 219.4, 549 247.8 M548.4 201.7 C547.8 218.9, 548.7 237.7, 548 245.9 M548 246 C549.1 255.1, 543 257.7, 535.9 257 M547.9 247.6 C550.4 253.7, 543 259.8, 535.4 258.9 M533.9 257.4 C511.3 258.2, 484.2 256.5, 406.1 259.8 M535.4 258.9 C485.2 258.2, 434.5 258.5, 404.2 259.1 M404 258 C394.2 258, 393.7 254.7, 391.7 243.9 M403.9 257 C395.7 257.3, 390.2 253.1, 393.2 243.8 M390.3 246.3 C392.5 232.7, 390.9 213.7, 391.8 203.9 M392 246.8 C391.9 234.8, 391.5 221.3, 392.4 202.5 M392 202 C392.5 192.5, 398 191.1, 405.3 189.4 M392.7 200.9 C392.1 191.6, 395.1 192, 404.9 189.2 M404 190 C404 190, 404 190, 404 190 M404 190 C404 190, 404 190, 404 190"/><text class="sk-t sk-b" x="470" y="218" font-size="20" text-anchor="middle">1,137</text><text class="sk-t sk-cq" x="470" y="243.6" font-size="19.5" text-anchor="middle">MB</text><text class="sk-t sk-c3 sk-b" x="470" y="284" font-size="20" text-anchor="middle">4.6 times less</text><text class="sk-t sk-b" x="300" y="332" font-size="21" text-anchor="middle">Same FP8 format: less reading, more storage.</text></svg><figcaption>In short: at the same FP8 format, DSA stores 20% more for each token, 48,068 bytes against 40,016. But a new token at 128K reads 1,137 MB, not 5,245 MB.</figcaption></figure>
-
-But 93% of what DSA still reads is the indexer's key cache, and that part still grows with the context. Decode with DSA is still linear in $$L$$; the slope is about 5 times smaller, because $$656 / 132 = 5.0$$.
-
-> [!WARNING] More context does not fit in the same memory
-> Sparse attention by itself does not let a GPU hold more conversations, or longer ones. The capacity limit of [LLM Inference, Part 2](llm-inference-2-kv-cache.md) is unchanged or slightly worse. What gets better is how fast each step runs once the caches are there. The indexer keys take extra room. What makes V3.2's cache smaller than the old 16-bit one is the FP8 format.
-
-That remaining linear term, the full-length indexer pass, is exactly what DeepSeek attacked next. V4's compressed sparse attention shrinks the cache itself, and V4.1 goes further. [The page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) follows that path.
-
-## Teaching the indexer: two stages of continued training
-
-A new indexer starts with random weights. It must learn which tokens the model's own attention cares about. DeepSeek teaches it by imitation, in two stages, starting from the V3.1-Terminus checkpoint with its 128K context.
-
-<figure class="fig"><svg viewBox="0 0 700 222" role="img" aria-label="The training path of DSA: V3.1-Terminus, a dense warm-up of the indexer, sparse training of the whole model, then post-training"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="26.0" text-anchor="start">From V3.1-Terminus to V3.2: continued training with sparse attention</text><rect class="box" x="20.0" y="50.0" width="130.0" height="104.0" rx="10"/><text class="t-note" x="85.0" y="74.0" text-anchor="middle">V3.1-Terminus</text><text class="t-tick" x="85.0" y="98.0" text-anchor="middle">dense MLA</text><text class="t-tick" x="85.0" y="116.0" text-anchor="middle">128K context</text><rect class="box-2" x="190.0" y="50.0" width="160.0" height="104.0" rx="10"/><text class="t-note" x="270.0" y="74.0" text-anchor="middle">1. Dense warm-up</text><text class="t-tick" x="270.0" y="98.0" text-anchor="middle">train ONLY the indexer</text><text class="t-tick" x="270.0" y="116.0" text-anchor="middle">KL to the main attention</text><text class="t-tick" x="270.0" y="134.0" text-anchor="middle">1,000 steps, 2.1B tokens</text><rect class="box-1" x="370.0" y="50.0" width="160.0" height="104.0" rx="10"/><text class="t-note" x="450.0" y="74.0" text-anchor="middle">2. Sparse training</text><text class="t-tick" x="450.0" y="98.0" text-anchor="middle">train everything, top-2,048</text><text class="t-tick" x="450.0" y="116.0" text-anchor="middle">indexer: KL on chosen set</text><text class="t-tick" x="450.0" y="134.0" text-anchor="middle">15,000 steps, 943.7B tokens</text><rect class="box-3" x="550.0" y="50.0" width="130.0" height="104.0" rx="10"/><text class="t-note" x="615.0" y="74.0" text-anchor="middle">3. Post-training</text><text class="t-tick" x="615.0" y="98.0" text-anchor="middle">distillation + RL</text><text class="t-tick" x="615.0" y="116.0" text-anchor="middle">with DSA on</text><line class="edge" x1="152.0" y1="102.0" x2="188.0" y2="102.0" marker-end="url(#ah)"/><line class="edge" x1="352.0" y1="102.0" x2="368.0" y2="102.0" marker-end="url(#ah)"/><line class="edge" x1="532.0" y1="102.0" x2="548.0" y2="102.0" marker-end="url(#ah)"/><text class="t-muted" x="20.0" y="186.0" text-anchor="start">Tokens per stage, to scale:</text><rect class="s2" x="200" y="174" width="2.0" height="16" rx="2"/><rect class="s1" x="203.0" y="174" width="459.0" height="16" rx="2"/><text class="t-tick" x="200.0" y="210.0" text-anchor="start">warm-up 0.2%</text><text class="t-tick" x="660.0" y="210.0" text-anchor="end">sparse stage 99.8%</text></svg><figcaption>The path from V3.1-Terminus to V3.2. A short dense warm-up trains only the indexer. A long sparse stage trains everything with top-2,048 selection switched on. Post-training then runs with DSA as well. The bar shows the tokens of the two stages to scale.</figcaption></figure>
-
-### Stage 1: dense warm-up
-
-> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · §2.1.1 · page 4
-> [![The dense warm-up stage: freeze all model parameters except for the lightning indexer, sum the main attention over heads, L1-normalise it, train the indexer with a KL loss (Equation 3), 1000 steps of 16 sequences of 128K tokens; freeze all model parameters except for the lightning and resulting in a total of 2.1B tokens are highlighted](/img/deepseek/papers/p5-v32-warmup.png)](/img/deepseek/papers/p5-v32-warmup.png)
->
-> **What it says:** keep dense attention and "freeze all model parameters except for the lightning indexer". Sum the main attention scores over all heads and L1-normalise them into a target $$p_{t,:}$$. Train the indexer with the loss $$\mathcal{L}^I = \sum_t D_{\mathrm{KL}}(p_{t,:} \,\|\, \mathrm{Softmax}(I_{t,:}))$$. It runs for 1,000 steps of 16 sequences of 128K tokens, "resulting in a total of 2.1B tokens".
->
-> **What it means:**
->
-> The model is the teacher and the indexer is the student. For each query, the teacher shows where its 128 heads put their attention, added up into one distribution over earlier tokens. The student must predict that distribution from its own cheap scores. Nothing else in the model moves, so the teacher stays the same while the student learns.
->
-> The check of the arithmetic: 1,000 steps times 16 sequences times 131,072 tokens is 2.1 billion tokens. That is tiny for a model of this size: V3's original pre-training used 14.8 trillion tokens. It works because the student is small and the target is clear.
-
-The loss needs a way to say how far one distribution is from another.
-
-> [!DEFINITION] KL divergence
-> A number that says how badly a distribution $$q$$ stands in for a distribution $$p$$. It is 0 when the two are equal and grows as they move apart: $$D_{\mathrm{KL}}(p \,\|\, q) = \sum_s p_s \ln (p_s / q_s)$$.
-
-The loss of the indexer, in full:
-
-$$
-\mathcal{L}^I = \sum_t D_{\mathrm{KL}}\big(p_{t,:} \,\big\|\, \mathrm{Softmax}(I_{t,:})\big)
-\qquad
-D_{\mathrm{KL}}(p \,\|\, q) = \sum_s p_s \ln \frac{p_s}{q_s}
-$$
-
-- $$\mathcal{L}^I$$ is the loss of the indexer, added up over all query tokens $$t$$.
-- $$p_{t,:}$$ is the target: the main attention weights of token $$t$$, summed over the 128 heads and divided by their total, so they add up to 1.
-- $$I_{t,:}$$ is the list of index scores of token $$t$$, and the softmax turns it into a distribution.
-- $$p_s$$ and $$q_s$$ are the shares that the two distributions give to earlier token $$s$$, and $$\ln$$ is the natural logarithm.
-
-**A tiny example.** Say the target over three tokens is $$p = (0.7, 0.2, 0.1)$$ and the indexer's softmax gives $$q = (0.5, 0.3, 0.2)$$. Then:
-
-$$
-D_{\mathrm{KL}}(p \,\|\, q) = 0.7 \ln\tfrac{0.7}{0.5} + 0.2 \ln\tfrac{0.2}{0.3} + 0.1 \ln\tfrac{0.1}{0.2} = 0.2355 - 0.0811 - 0.0693 = 0.0851
-$$
-
-The first term dominates: the token the teacher cares about most is under-scored. For this loss, the gradient on the score of token $$s$$ is $$q_s - p_s$$. For the first token that is $$0.5 - 0.7 = -0.2$$. Training moves against the gradient, so that score goes up. Note the direction of the KL. With $$p$$ first, missing a token the teacher needs costs a lot, while giving a little score to an unneeded token costs little. For a selector that keeps 2,048 tokens, that is the right bias.
-
-Why does the indexer need its own loss at all? Because top-k is a hard cut. Change a score a little, and the same 2,048 tokens are picked. The output does not change, so no gradient comes back through the selection. The KL loss gives the indexer a direct signal instead.
-
-**The real numbers.** The warm-up runs 1,000 steps of 16 sequences of 131,072 tokens: $$1{,}000 \times 16 \times 131{,}072$$ is 2.1 billion tokens. The learning rate is $$10^{-3}$$.
-
-### Stage 2: sparse training
-
-> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · §2.1.1 · page 4
-> [![The sparse training stage, Equation 4 with the KL taken only over the selected set S_t; we detach the indexer input from the computational graph, select 2048 key-value tokens for each query token, and resulting in a total of 943.7B tokens are highlighted](/img/deepseek/papers/p5-v32-sparse-train.png)](/img/deepseek/papers/p5-v32-sparse-train.png)
->
-> **What it says:** switch on token selection and train all parameters. The indexer loss now uses only the selected set $$S_t$$. "We detach the indexer input from the computational graph": the indexer learns only from its KL loss, and the main model only from the language-modelling loss. The run uses a learning rate of $$7.3 \times 10^{-6}$$, "2048 key-value tokens for each query token", and 15,000 steps of 480 sequences of 128K tokens, "a total of 943.7B tokens".
->
-> **What it means:**
->
-> Now the main model must learn to live with seeing only 2,048 tokens per query. This is NSA's lesson about native training, applied as a long continued run instead of from scratch. 943.7 billion tokens is a serious amount: about 6% of V3's original 14.8 trillion pre-training tokens.
->
-> The "detach" matters. Without it, the main model could bend its hidden states to make the indexer's job easier. Or the indexer's loss could pull on the main model's weights. Keeping the two signals apart makes each one do one job. The very low learning rate tells the same story: $$7.3 \times 10^{-6}$$ is the rate V3 used at the very end of its pre-training. The model should adjust gently, not relearn.
-
-The indexer's loss changes in one way. It now compares the two distributions only on the selected set $$S_t$$, the 2,048 tokens that the indexer picked for token $$t$$:
-
-$$
-\mathcal{L}^I = \sum_t D_{\mathrm{KL}}\big(p_{t,S_t} \,\big\|\, \mathrm{Softmax}(I_{t,S_t})\big)
-$$
-
-**By hand.** Take the example above and let the selection keep the first two tokens. We read $$p_{t,S_t}$$ as the target on those tokens, scaled to add up to 1; the paper does not spell this out. Then $$p = (0.7, 0.2) / 0.9 = (0.778, 0.222)$$ and $$q = (0.5, 0.3) / 0.8 = (0.625, 0.375)$$. The loss is $$0.778 \ln\tfrac{0.778}{0.625} + 0.222 \ln\tfrac{0.222}{0.375} = 0.170 - 0.116 = 0.054$$.
-
-In this stage a token outside $$S_t$$ gets no signal from that query. That is one reason for the dense warm-up: the indexer must already pick well before the cut is switched on.
-
-**The real numbers.** 15,000 steps times 480 sequences is 7.2 million sequences. Times 131,072 tokens, that is 943.7 billion tokens. The warm-up is 0.2% of the total, as the bar in the figure shows. The data in both stages is "totally aligned" with V3.1-Terminus's 128K long-context extension data. So the only new thing the model sees is the sparsity.
-
-> [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · §2.2 · page 5
-> [![Section 2.2, Parity Evaluation, with we do not observe substantial performance degradation highlighted](/img/deepseek/papers/p5-v32-parity.png)](/img/deepseek/papers/p5-v32-parity.png)
->
-> **What it says:** V3.2-Exp was compared with V3.1-Terminus on a suite of benchmarks in September 2025, and "we do not observe substantial performance degradation compared with DeepSeek-V3.1-Terminus, on both short- and long-context tasks."
->
-> **What it means:**
->
-> This is the bar DeepSeek set: same quality, lower cost. It is a claim of no large loss, not of better quality, and not of zero loss on every benchmark. The same section adds outside checks. On the AA-LCR long-context benchmark, V3.2-Exp scored four points higher in reasoning mode.
-
-**That is the main idea.** A cheap scorer looks at every earlier token, and the expensive attention reads only the best 2,048. The work and the reads fall, and the storage does not. The scorer learns by imitation, and then the whole model learns to live with it.
-
 > [!TAKEAWAYS]
+> - Each query keeps the top 2,048 tokens, which is 1.56% of a 128K context. Up to 2,048 tokens, attention is dense.
+> - The error of skipping is at most $$2V(1 - m)$$, where $$m$$ is the share of attention weight that was kept.
+> - All 128 heads share one selection, because DSA runs on MLA's MQA mode. That makes single scattered tokens fast enough, but a head with special needs can lose its token.
 > - One new token costs $$c_{\text{idx}} \times t + c_{\text{main}} \times \min(t, k)$$ per layer. At 128K that is 13.4 times less arithmetic than full attention, and the ceiling is 17.
 > - Above 34,816 tokens, most of DSA's arithmetic is the indexer. At 128K it is 79%.
 > - The main attention drops from $$O(L^2)$$ to $$O(Lk)$$: 266 million pairs, not 8.6 billion, for a 128K prompt. The indexer stays $$O(L^2)$$.
-> - By our count, a token at position 8,704 or later costs less than with dense attention, and a whole prompt wins from 16,315 tokens. Short prompts run a masked dense mode.
-> - DeepSeek's measured cost at position 128K fell 3.6x in prefill and 8.6x in decode. The measured prefill curves cross near 10,700 tokens.
-> - API prices fell 50% for input and 75% for output on 29 September 2025.
-> - At the same FP8 format, DSA makes the KV cache 20% larger (48,068 bytes per token). It saves compute and reads, not storage.
-> - The fast path is in separate kernels: FlashMLA, DeepGEMM and, since September 2026, DeepSelect.
-> - Training starts from V3.1-Terminus. A dense warm-up trains the indexer alone with a KL loss (2.1B tokens). Sparse training then trains the whole model (943.7B tokens).
+> - By our count, a token after position 8,704 costs less than with dense attention, and a whole prompt wins from 16,315 tokens. Short prompts run a masked dense mode.
 
-**Next:** [NSA, the parent of DSA](deepseek-nsa-the-parent-of-sparse-attention.md#native-sparse-attention-the-parent-of-dsa). The research design that came first, our own small test of an indexer, and the December 2025 models.
+**Next:** [the measured cost and the training](deepseek-sparse-attention-measured-and-trained.md#what-it-costs-the-measured-curves). DeepSeek's own cost curves, the price cut, the larger cache, and how the indexer learned what to pick.
 
 ## References
 
 1. DeepSeek-AI. [*DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*](https://arxiv.org/abs/2512.02556). 2025.
-2. DeepSeek-AI. [*DeepSeek-V3.2-Exp technical report (PDF)*](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf). 2025.
-3. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969), Figure 1(b). 2026.
-4. Hugging Face: [DeepSeek-V3.2-Exp](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp), with the note of 17 November 2025 on the demo code.
-5. Kernels: [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [TileLang DSA examples](https://github.com/tile-ai/tilelang/tree/main/examples/deepseek_v32), [DeepSelect](https://github.com/deepseek-ai/DeepSelect).
-6. DeepSeek API: [V3.2-Exp release, 29 Sep 2025](https://api-docs.deepseek.com/news/news250929). Pricing captures: [6 Sep 2025](https://web.archive.org/web/20250906202357/https://api-docs.deepseek.com/quick_start/pricing), [4 Oct 2025](https://web.archive.org/web/20251004112357/https://api-docs.deepseek.com/quick_start/pricing).
-7. Our code, in `code/deepseek/`: `part5_cost.py` (the calculator), `part5_fig3_read.py` (Figure 3 from the PDF's vectors).
+2. DeepSeek-AI. [*DeepSeek-V2*](https://arxiv.org/abs/2405.04434). 2024. The attention score of MLA.
+3. A. Vaswani et al. [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762). 2017.
+4. J. Yuan et al. [*Native Sparse Attention*](https://arxiv.org/abs/2502.11089). ACL 2025.
+5. R. Das and S. Datta. [*Does Sparse Attention Fail the Heads That Copy?*](https://arxiv.org/abs/2612.40731). 2026.
+6. Hugging Face: [DeepSeek-V3.2-Exp](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp), with the inference code and the note of 17 November 2025.
+7. Kernels: [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [TileLang DSA examples](https://github.com/tile-ai/tilelang/tree/main/examples/deepseek_v32), [DeepSelect](https://github.com/deepseek-ai/DeepSelect).
+8. Our code, in `code/deepseek/`: `part5_cost.py` (the calculator).
 

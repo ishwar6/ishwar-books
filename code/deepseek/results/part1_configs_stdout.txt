@@ -23,4 +23,4 @@ ctx(config) is max_position_embeddings; the model cards state the context the mo
 
 DeepSeek-V3 share of weights one token uses: 5.6%  (37.6B of 671.0B)
 DeepSeek-V4-Flash experts alone: 278.1B, which is 98% of the published 284B
-Config files read: 14, total size 21.4 KB
+Config files read: 14, total size 21.4 KiB

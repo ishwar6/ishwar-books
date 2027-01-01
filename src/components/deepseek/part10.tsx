@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import type { AdvantageStatus } from '../../three/deepseek/p10_advantageScene'
 import type { ClipStatus } from '../../three/deepseek/p10_clipScene'
 import type { LowrankStatus } from '../../three/deepseek/p10_lowrankScene'
+import type { ShadowStatus } from '../../three/deepseek/p10_shadowScene'
+import type { SlopeStatus } from '../../three/deepseek/p10_slopeScene'
 import type { SoftmaxStatus } from '../../three/deepseek/p10_softmaxScene'
-import { A, EPS, FIRST, GROUPS, RATIOS, V3, advantage, clip, full, scores, softmax, strips, term } from '../../three/deepseek/p10'
+import { A, ARROWS, EPS, FIRST, GROUPS, Q, RATES, RATIOS, STEPS, V3, advantage, clip, dot, full, len, loss, scores, softmax, strips, term, walk } from '../../three/deepseek/p10'
 import { Modes, Scene } from '../SceneBox'
 
 const signed = (v: number, d = 3) => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(d)}`
@@ -118,5 +120,62 @@ function Clip() {
   )
 }
 
-/** The 3D scenes of the three maths pages (source part 10). Key: the name in {{SCENE:key|caption}}; every key starts with ds_p10_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p10_softmax: Softmax, ds_p10_lowrank: Lowrank, ds_p10_advantage: Advantage, ds_p10_clip: Clip }
+const list = (v: number[]) => `(${v.map((x) => (x < 0 ? `\u2212${-x}` : x)).join(', ')})`
+const plainNumber = (v: number) => `${v < 0 ? '\u2212' : ''}${Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(3)}`
+
+function Shadow() {
+  return (
+    <Scene<ShadowStatus> load={async () => (await import('../../three/deepseek/p10_shadowScene')).createShadowScene} label="Two arrows in space start at one point. A dashed line falls from the tip of k at a right angle onto the line of q, and the part of that line between the centre and the foot is the shadow of k. The dot product is the length of q times the length of the shadow.">
+      {(now, act, ready) => {
+        const id = now?.id ?? 'near', k = ARROWS.find(([n]) => n === id)![2], score = dot(Q, k)
+        return (
+          <>
+            <h4>The dot product is a shadow</h4>
+            <p className="opt-step">Arrow k</p>
+            <Modes label="Arrow k" options={ARROWS.map(([n, text]) => [n, text])} on={id} pick={(m) => act((c) => c.choose(m))} ready={ready} />
+            <table>
+              <tbody>
+                <tr><th>q, length {len(Q)}</th><td>{list(Q)}</td></tr>
+                <tr><th>k, length {len(k)}</th><td>{list(k)}</td></tr>
+                <tr><th>Multiply and add</th><td>{plainNumber(score)}</td></tr>
+                <tr><th>{len(Q)} × shadow {plainNumber(score / len(Q))}</th><td className="good">{plainNumber(score)}</td></tr>
+              </tbody>
+            </table>
+            <p className="opt-result">{!now?.done ? <>&nbsp;</> : score === 0 ? 'A right angle: no shadow, score 0.' : score < 0 ? 'The shadow falls on the far side: a score below 0.' : id === 'long' ? 'Twice as long, so twice the shadow and twice the score.' : 'Both ways give the same score.'}</p>
+            <p className="opt-note">Green is the shadow of k on the line of q. The dashed line meets that line at a right angle.</p>
+          </>
+        )
+      }}
+    </Scene>
+  )
+}
+
+function Slope() {
+  return (
+    <Scene<SlopeStatus> load={async () => (await import('../../three/deepseek/p10_slopeScene')).createSlopeScene} label="A curved surface shows the loss for every pair of scores. It is high where the score of the right token is low, and it goes down and gets flat where that score is high. A ball walks down the surface, one training step at a time.">
+      {(now, act, ready) => {
+        const n = now?.n ?? 1, eta = now?.eta ?? 1, z = walk(n, eta)[n], p = softmax(z)
+        return (
+          <>
+            <h4>Training steps on the loss</h4>
+            <p className="opt-step">Steps made</p>
+            <Modes label="Steps made" options={STEPS.map((v) => [`n${v}`, String(v)])} on={`n${n}`} pick={(m) => act((c) => c.choose(m))} ready={ready} />
+            <p className="opt-step" style={{ marginTop: 10 }}>Learning rate</p>
+            <Modes label="Learning rate" options={RATES.map((v) => [`e${v}`, String(v)])} on={`e${eta}`} pick={(m) => act((c) => c.choose(m))} ready={ready} />
+            <table>
+              <thead><tr><th>Token</th><th>Score</th><th>Share</th><th>Slope</th></tr></thead>
+              <tbody>
+                {z.map((v, i) => <tr key={i}><th>{i + 1}{i ? '' : ', right'}</th><td>{signed(v)}</td><td className={i ? '' : 'good'}>{p[i].toFixed(3)}</td><td>{signed(p[i] - (i ? 0 : 1))}</td></tr>)}
+              </tbody>
+            </table>
+            <p className="opt-result">{now?.done ? `Loss ${loss(z).toFixed(3)}, from 0.408 at the start.` : <>&nbsp;</>}</p>
+            <p className="opt-note">The start is the example of the page: scores 2, 1 and 0. Only differences count, so the floor shows score 1 and score 2, both measured from score 3.</p>
+          </>
+        )
+      }}
+    </Scene>
+  )
+}
+
+/** The 3D scenes of the six maths pages (source part 10). Key: the name in {{SCENE:key|caption}}; every key starts with ds_p10_. */
+export const SCENES: Record<string, () => ReactNode> = { ds_p10_shadow: Shadow, ds_p10_softmax: Softmax, ds_p10_slope: Slope, ds_p10_lowrank: Lowrank, ds_p10_advantage: Advantage, ds_p10_clip: Clip }

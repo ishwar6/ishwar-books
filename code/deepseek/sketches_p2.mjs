@@ -6,8 +6,8 @@ import { Sketch } from '../papers/sketch.mjs'
 const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
-// 1. a path: the stops of the page, and the two pages that follow
-draw('d2_map', 470, 'The path of the page. One: a map of the model, 61 layers. Two: why experts, use 9 and store 257. Three: small experts and one shared expert. Four: the gate, 8 of 256. The pages that follow: a bias keeps the experts busy, on at most 4 machines. Then MLA with its note of 576 numbers, and the count of 671 billion stored and 37 billion used.', (s) => {
+// 1. a path: the stops of the page, and the three pages that follow
+draw('d2_map', 470, 'The path of the page. One: a map of the model, 61 layers. Two: why experts, use 9 and store 257. Three: small experts and one shared expert. Four: the gate, 8 of 256. The pages that follow: a bias keeps the experts busy, on at most 4 machines. Then MLA with its note of 576 numbers. Last, a layer that looks two tokens ahead, and the count of 671 billion parameters.', (s) => {
   const stops = [['A map of the model', '61 layers, two new parts'], ['Why experts', 'use 9, store 257'], ['Small experts, one shared', 'many more possible teams'], ['The gate', 'a token picks 8 of 256']]
   stops.forEach(([a, b], i) => {
     const y = 34 + i * 62
@@ -16,7 +16,7 @@ draw('d2_map', 470, 'The path of the page. One: a map of the model, 61 layers. T
   })
   s.line(10, 274, 590, 274, 0, { dash: true })
   s.text(10, 306, 'the pages that follow', { size: 21, bold: true, anchor: 'start' })
-  ;['a bias keeps the experts busy', 'at most 4 machines for a token', 'MLA: a note of 576 numbers', 'the count: 671B stored, 37B used'].forEach((t, k) => s.box(10 + (k > 1 ? 16 : 0), 320 + k * 38 + (k > 1 ? 0 : 0), 420, 32, k > 1 ? 4 : 1, [t], { size: 19.5 }))
+  ;[['a bias keeps the experts busy', 1], ['at most 4 machines for a token', 1], ['MLA: a note of 576 numbers', 4], ['two tokens ahead, and the 671B count', 3]].forEach(([t, c], k) => s.box(10, 320 + k * 38, 420, 32, c, [t], { size: 19.5 }))
 })
 
 // 2. before and after: a few big experts, many small ones

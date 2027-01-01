@@ -62,12 +62,12 @@ draw('sk1_ways', 420, 'Two ways to teach. Supervised fine-tuning shows the worke
   s.text(300, 372, 'R1-Zero got only the right side.', { size: 21, bold: true })
   s.text(300, 402, 'The steps had to come by themselves.', { size: 20 })
 })
-draw('sk1_time', 350, 'A timeline. 2022: chain of thought shows that written steps help. September 2024: o1 thinks for long, and its training method is secret. January 2025: R1 thinks for long, and its training method is published.', (s) => {
+draw('sk1_time', 350, 'A timeline. 2022: chain of thought shows that written steps help. September 2024: o1 thinks for long, and its training recipe is secret. January 2025: R1 thinks for long, and its training method is published.', (s) => {
   const x = [102, 300, 498]
   s.line(20, 70, 572, 70, 0, { thick: true }).head(582, 70, 0, 0)
   ;['2022', 'Sept 2024', 'Jan 2025'].forEach((t, i) => { s.circle(x[i], 70, 20, [0, 2, 1][i]); s.text(x[i], 40, t, { bold: true }); s.line(x[i], 82, x[i], 112, 0) })
   s.box(10, 116, 184, 130, 0, ['*steps help', '~chain of', '~thought'])
-  s.box(208, 116, 184, 130, 2, ['*o1', '~long thinking', '~method: secret'])
+  s.box(208, 116, 184, 130, 2, ['*o1', '~long thinking', '~recipe: secret'])
   s.box(406, 116, 184, 130, 1, ['*R1', '~long thinking', '~method: open'], { hatch: true })
   s.text(300, 292, 'Everyone knew that long thinking works.', { size: 20 })
   s.text(300, 322, 'R1 showed how to train it.', { size: 21, bold: true })
@@ -138,7 +138,7 @@ draw('sk3_curve', 400, 'Two curves against how far RL has moved the model. The s
 draw('sk3_funnel', 410, 'A funnel for the maths base model before any RL. Of 32 answers, 8 are right, and only 1 is right and in the strict format.', (s) => {
   s.text(300, 30, 'the maths base model, before any RL', { size: 21, bold: true })
   s.shape([[20, 52], [580, 52], [510, 132], [90, 132]], 0).text(300, 100, '32 answers', { size: 22, bold: true })
-  s.shape([[100, 150], [500, 150], [430, 230], [170, 230]], 1).text(300, 198, '8 right', { size: 22, bold: true })
+  s.shape([[100, 150], [500, 150], [430, 230], [170, 230]], 1).text(300, 198, '8 counted as right', { size: 22, bold: true })
   s.shape([[180, 248], [420, 248], [384, 328], [216, 328]], 3).text(300, 284, '1 right', { size: 21, bold: true }).text(300, 310, 'and tidy', { size: 21, bold: true })
   s.text(300, 372, 'RL turns that one answer into a habit.', { size: 20 })
 })
@@ -159,22 +159,6 @@ draw('sk4_vote', 420, 'One question with the right answer 5 is sampled four time
   s.text(300, 394, 'A vote can lose when wrong answers agree.', { size: 20, bold: true })
 })
 
-draw('sk4_time', 360, 'A timeline of the R1-Zero training run in the later version. It starts at 15.6 percent. The word wait shows up between steps 4,000 and 7,000. At step 8,200 the length limit doubles from 32,768 to 65,536 tokens. It ends at step 10,400 with 77.9 percent.', (s) => {
-  const X = (step) => 50 + (step / 10400) * 500
-  s.text(300, 30, 'the R1-Zero run, step by step', { size: 22, bold: true })
-  s.text(420, 72, 'step 8,200: limit doubles', { size: 20, bold: true, c: 2 })
-  s.text(420, 98, '32,768 to 65,536 tokens', { size: 19.5, c: 'q' })
-  s.arrow(X(8200), 108, X(8200), 150, 2)
-  s.line(X(0), 160, X(10400), 160, 0, { thick: true })
-  s.line(X(4000), 160, X(7000), 160, 4, { thick: true })
-  s.circle(X(4000), 160, 12, 4).circle(X(7000), 160, 12, 4)
-  s.circle(X(0), 160, 18, 0).circle(X(8200), 160, 18, 2).circle(X(10400), 160, 18, 3)
-  s.line(X(0), 172, 70, 204, 0, { dash: true }).line((X(4000) + X(7000)) / 2, 168, 300, 204, 4, { dash: true }).line(X(10400), 172, 530, 204, 3, { dash: true })
-  s.box(10, 208, 176, 84, 0, ['*15.6%', '~at step 0'])
-  s.box(196, 208, 208, 84, 4, ['*"wait" shows up', '~4,000 to 7,000'])
-  s.box(414, 208, 176, 84, 3, ['*77.9%', '~at step 10,400'], { hatch: true })
-  s.text(300, 336, 'The v1 curve stops near step 8,000, at 71.0%.', { size: 20 })
-})
 
 draw('sk4_roots', 440, 'For a equal to 3 the quartic has four roots: 2.3028, 1, minus 1.3028 and minus 2. Only 1 passes the test in the first equation. The four roots sum to 0, but the sum of the real solutions is 1.', (s) => {
   s.text(300, 28, 'a = 3: four roots of the quartic', { size: 22, bold: true })
@@ -345,20 +329,6 @@ draw('sk8_two_runs', 430, 'Before and after training on 200 held-out questions. 
   row(40, 'base', '35 steps', 2, '35.5%', '98.5%', '10%', '4%', false)
   s.line(16, 236, 584, 236, 0, { dash: true })
   row(240, 'Instruct', '122 steps', 3, '55%', '98%', '16.5%', '39.0%', true)
-})
-draw('sk8_scale', 440, 'Three pairs of bars to scale. Steps: 10,400 for R1-Zero and 122 for our run. Answers in one rollout: 8,192 and 32. Token limit: 32,768 and 300. Each of our bars is a thin line.', (s) => {
-  const x0 = 16, full = 400
-  s.box(360, 6, 22, 22, 1).text(392, 24, 'R1-Zero', { anchor: 'start', size: 19.5 }).box(486, 6, 22, 22, 2).text(518, 24, 'ours', { anchor: 'start', size: 19.5 })
-  const pair = (y, title, big, small, bl, sl) => {
-    s.text(x0, y, title, { anchor: 'start', bold: true, size: 21 })
-    s.box(x0, y + 14, full, 34, 1, [], { r: 4 }).text(x0 + full + 12, y + 38, bl, { anchor: 'start', size: 21 })
-    const w = Math.max(2, (full * small) / big)
-    s.box(x0, y + 58, w, 34, 2, [], { r: 1 }).text(x0 + w + 12, y + 82, sl, { anchor: 'start', size: 21, bold: true, c: 2 })
-  }
-  pair(60, 'training steps', 10400, 122, '10,400', '122')
-  pair(188, 'answers in one rollout', 8192, 32, '8,192', '32')
-  pair(316, 'most new tokens in one answer', 32768, 300, '32,768', '300')
-  s.text(300, 430, 'Same method. A very different scale.', { size: 20 })
 })
 
 fs.writeFileSync(new URL('./results/figs_sketch.json', import.meta.url), JSON.stringify(F))
