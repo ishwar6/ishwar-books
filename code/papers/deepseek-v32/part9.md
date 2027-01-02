@@ -197,18 +197,18 @@ The paper says that this made "tens of thousands" of environments. Table 1 lists
 >
 > The answer is 220,779. A number such as 77 fits both, and is counted once.
 >
-> A notebook remembers its variables from one step to the next. So the model can load data once, look at it, and ask again. The paper does not say how these answers are checked.
+> A notebook remembers its variables from one step to the next. So the model can load data once, look at it, and ask again. The paper does not say exactly how these answers are checked.
 
 ## Three examiners side by side
 
 | Pile | Before practice: which tasks stay? | During practice: who checks the answer? |
 |---|---|---|
-| Search, facts | the answer is right and every try is wrong | not stated, probably a comparison with the stored answer |
+| Search, facts | the answer is right and every try is wrong | a fixed rule, probably a comparison with the stored answer |
 | Search, advice | older helpful questions where the search tool measurably helps | a model with a rubric |
-| Code | F2P above 0 and P2F = 0 for the gold patch | not stated, probably the tests |
-| Code interpreter | not stated | not stated |
+| Code | F2P above 0 and P2F = 0 for the gold patch | a fixed rule, probably the tests |
+| Code interpreter | not stated | a fixed rule, not described |
 
-For facts and code, the paper describes only the check of the exercise. "Probably" marks our own reading.
+For reasoning and agent tasks, §3 names a "rule-based outcome reward", a length penalty and a reward for keeping to one language. It does not describe the rule for facts, code or the code interpreter. "Probably" marks our own reading.
 
 ## Try it yourself
 
@@ -640,7 +640,7 @@ If our guess is right, GPT-5 never solved 9 of the 50 tasks. With equal tasks it
 </details>
 
 > [!WARNING] A common mistake
-> Never compute pass@4 from an average pass@1. If the tries on each task are independent, the formula gives the highest possible value: the one for equally hard tasks. A mixed set of tasks lies below it.
+> Never compute pass@4 from an average pass@1. With independent tries, the true average pass@1 gives an upper limit for the true pass@4: the value for equally hard tasks. A mixed set of tasks lies below it. A score measured from a few tries can still land above it.
 
 ## Does the practice help elsewhere? {§4.3}
 
@@ -651,7 +651,7 @@ If our guess is right, GPT-5 never solved 9 of the 50 tasks. With equal tasks it
 >
 > **What it means:**
 >
-> RL, reinforcement learning, is practice with a score. SFT is the model before this practice. From there, it practises only in invented worlds, and then it takes other exams. They turn thinking off, so that longer thinking cannot explain a gain.
+> RL, reinforcement learning, is practice with a score. SFT, supervised fine-tuning, is learning from worked examples. V3.2-SFT is the model after that step. From there, it practises only in invented worlds, and then it takes other exams. They turn thinking off, so that longer thinking cannot explain a gain.
 >
 > "Only in search and code" is about the **agent** practice of V3.2-Exp. Section 3 says that this model also practised reasoning and human alignment.
 
@@ -746,7 +746,7 @@ The model before practice (SFT), and V3.2-Exp, whose agent practice was only on 
 </details>
 
 > [!TAKEAWAYS]
-> - A general task stays only if its pass@100 is not zero: at least one try passes.
+> - A general task stays only if its measured pass@100 is not zero: at least one try passed.
 > - The chance is $$1-(1-p)^k$$: with 100 independent tries and a 1% chance for each, a task stays in 63.4% of cases.
 > - The filter removes tasks that no try passes. It does not see easy tasks or a fooled checker.
 > - On 50 sampled tasks, V3.2-Exp passes 12% and GPT-5-Thinking 62% for a single try.

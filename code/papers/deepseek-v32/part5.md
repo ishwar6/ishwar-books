@@ -99,15 +99,15 @@ def expected(a, b):
 
 [![Terminal: false gaps between two equal models, and the real arena ratings with their margins](/img/papers/deepseek-v32/v32_part5_elo-run.png)](/img/papers/deepseek-v32/v32_part5_elo-run.png)
 
-With thinking on, the new model leads by 4.3 points. What does that mean in votes? Guess first, then call our function:
+With thinking on, the new model leads by 4.3 points. What does that mean in votes? Guess first, then run:
 
 ```python
 print(round(100 * expected(1421.6, 1417.3), 1))      # 50.6
 ```
 
-So it gets 50.6 points from 100 votes, if a tie counts as half a point.
+So the ratings predict, on average, 50.6 points from 100 votes, if a tie counts as half a point.
 
-But is the lead real? Look at the middle of the picture. We let two **exactly equal** models play 3,500 votes, 1,000 times. We turned each result back into the size of a gap with $$|400 \log_{10}(\text{wins}/\text{losses})|$$. In about half of these arenas it was 4 points or more, by luck alone.
+But is the lead real? Look at the middle of the picture. We let two **exactly equal** models play 3,500 votes without ties, 1,000 times. We turned each result back into the size of a gap with $$|400 \log_{10}(\text{wins}/\text{losses})|$$. In about half of these arenas it was 4 points or more, by luck alone.
 
 ### What "on par" can and cannot mean
 
@@ -154,7 +154,7 @@ For 69% of 100 questions: $$m = 1.96 \times \sqrt{0.69 \times 0.31 / 100} = 0.09
 
 So the gap is $$4 \pm 13$$ points, and the bad end is a loss of 9. This test alone cannot rule out a real loss, and it does not prove "better".
 
-Our 13 is a rough estimate. It treats all answers as independent. But both models saw the same questions, and the 100 questions share only 30 [sets of documents](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR). A better estimate needs the answers, question by question.
+Our 13 is rough: it assumes independent answers and one try for each question. But the site [averages three tries](https://huggingface.co/datasets/microsoft/benchpress-score-matrix), both models saw the same questions, and these share only 30 [sets of documents](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR). A better estimate needs every single answer.
 
 **The verdict on quality:** three kinds of tests, and none shows a clear loss. That is not proof of equality.
 
@@ -238,7 +238,7 @@ Zoom in at the far left:
 
 At the bend, the cost of V3.2 starts to grow more slowly. Only at the crossing does it become cheaper than the old model.
 
-**Decoding bends at about 2,100.** Up to $$k = 2{,}048$$ tokens, V3.2 reads everything and scores everything. After that, the reading stops growing and only the cheap scoring grows.
+**Decoding bends at about 2,100.** Up to $$k = 2{,}048$$ tokens, V3.2 reads everything and scores everything. After that, the reading stops growing. Only the cheap scoring and picking grow.
 
 **Prefill bends at about 6,750.** This one needs another cause, and the next lines of the paper suggest it.
 
@@ -255,15 +255,15 @@ At the bend, the cost of V3.2 starts to grow more slowly. Only at the crossing d
 >
 > MHA means multi-head attention. "MHA mode" is the quick way to read when many tokens ask at once. Each of the 128 heads unpacks the keys once, and all questions use them. A head then compares 192 numbers and collects 128. So a read costs $$128 \times 320 = 40{,}960$$ multiplications. A glance costs 8,192, so that is 5 glances, not 17.
 
-When does it pay to change? Masked costs $$t + 5t$$, the scores plus all reads. Once $$t$$ reaches $$k$$, sparse costs $$t + 34{,}816$$. They meet at $$5t = 34{,}816$$, so at $$t = 6{,}963$$.
+When does it pay to change? Masked costs $$t + 5t$$, the scores plus all reads. Once $$t$$ reaches $$k$$, sparse costs $$t + 34{,}816$$. They meet at $$5t = 34{,}816$$, so just after $$t = 6{,}963$$.
 
 The figure bends nearby, at about 6,750. So we think that the bend is the change of mode. The paper does not say where it switches.
 
-For a whole prompt of $$n$$ tokens, add up all its tokens. The scoring is the same in both ways, so we leave it out. Masked reading costs $$5n(n+1)/2$$. If $$n$$ is at least $$k$$, sparse reading costs $$17\,(kn - k(k-1)/2)$$, because the first $$k$$ tokens have fewer to read.
+For a whole prompt of $$n$$ tokens, add up all its tokens. The scoring is the same in both ways, so we leave it out. If it skips all later tokens, masked reading costs $$5n(n+1)/2$$. If $$n$$ is at least $$k$$, sparse reading costs $$17\,(kn - k(k-1)/2)$$, because the first $$k$$ tokens have fewer to read.
 
 These meet at about 12,800 tokens. A prompt shorter than $$k$$ has nothing to skip, so there the masked way costs less.
 
-You can see such a crossing on a laptop. Both ways get the same picks, and we time them:
+You can see such a crossing on a laptop, with the same picks for both:
 
 [![Terminal: masked against sparse reading for 256 to 8,192 tokens](/img/papers/deepseek-v32/v32_part5_masked-run.png)](/img/papers/deepseek-v32/v32_part5_masked-run.png)
 
@@ -346,7 +346,7 @@ The price cut came with V3.2-Exp, and the figure shows the final V3.2.
 1. About 9 times in 100. The odds are 10 to 1, and $$1/11 = 0.09$$.
 2. It may read 2,048 tokens, so it skips nothing. It still pays for the scores.
 3. $$2 / (3{,}600 \times 500) \times 10^6 = 1.11$$ dollars.
-4. You cannot tell from this. If all answers were independent, the margin of the 4 points would be about 13. A better estimate needs the answers, question by question, and the document sets.
+4. You cannot tell from this. With one try each and independent answers, the margin would be about 13. A better estimate needs every single answer.
 5. Yes. After the bend it grows more slowly, but it can still be higher. In decoding, the bend is at about 2,100 and the crossing at about 4,870.
 
 </details>

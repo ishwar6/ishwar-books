@@ -197,18 +197,18 @@ The paper says that this made "tens of thousands" of environments. Table 1 lists
 >
 > The answer is 220,779. A number such as 77 fits both, and is counted once.
 >
-> A notebook remembers its variables from one step to the next. So the model can load data once, look at it, and ask again. The paper does not say how these answers are checked.
+> A notebook remembers its variables from one step to the next. So the model can load data once, look at it, and ask again. The paper does not say exactly how these answers are checked.
 
 ## Three examiners side by side
 
 | Pile | Before practice: which tasks stay? | During practice: who checks the answer? |
 |---|---|---|
-| Search, facts | the answer is right and every try is wrong | not stated, probably a comparison with the stored answer |
+| Search, facts | the answer is right and every try is wrong | a fixed rule, probably a comparison with the stored answer |
 | Search, advice | older helpful questions where the search tool measurably helps | a model with a rubric |
-| Code | F2P above 0 and P2F = 0 for the gold patch | not stated, probably the tests |
-| Code interpreter | not stated | not stated |
+| Code | F2P above 0 and P2F = 0 for the gold patch | a fixed rule, probably the tests |
+| Code interpreter | not stated | a fixed rule, not described |
 
-For facts and code, the paper describes only the check of the exercise. "Probably" marks our own reading.
+For reasoning and agent tasks, §3 names a "rule-based outcome reward", a length penalty and a reward for keeping to one language. It does not describe the rule for facts, code or the code interpreter. "Probably" marks our own reading.
 
 ## Try it yourself
 

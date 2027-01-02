@@ -260,7 +260,7 @@ Three words are easy. What happens with a real model, which gives 151,936 scores
 
 The old model is a mix of their weights. In the first test, each weight is 90% new and 10% reference. In the second, it is half and half, so the old model is far from the new one. The old model wrote about 7,000 tokens in each test.
 
-At each token we know all the chances. So we can compute the exact average of both formulas, and compare it with the true KL.
+We computed all the chances afterwards, from the finished answers. For these chances we get the exact average of both formulas, and compare it with the true KL.
 
 [![Terminal: k3 and Equation 7 on a real model with a fresh and a stale old policy](/img/papers/deepseek-v32/v32_part6_real-run.png)](/img/papers/deepseek-v32/v32_part6_real-run.png)
 

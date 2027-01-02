@@ -258,7 +258,7 @@ Cost. Cheap reading helps both the long practice and the long agent runs.
 
 </details>
 
-That is the end of the series. To see where the story went next, read our page on [V4 and V4.1](/writings/deepseek-6-v4-and-v4-1). To see where it began, go back to [the road to V3.2](background-the-road-to-v32.md).
+That is the end of the series. To see where the story went next, read our pages on [V4](/writings/deepseek-6-v4-and-v4-1) and [V4.1-Flash](/writings/deepseek-one-cache-for-many-layers). To see where it began, go back to [the road to V3.2](background-the-road-to-v32.md).
 
 ## The page on one map
 

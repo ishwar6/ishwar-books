@@ -148,7 +148,7 @@ $$
 R = R_{format}\,(0.76\, R_Y + 0.24\, R_Z), \qquad R_Z = (1 - |s' - s|)\; R_{meta}
 $$
 
-$$R_Y$$ is the mark $$s$$ that a second model, the verifier, gives to the proof: 0, 0.5 or 1. The verifier can be wrong too. $$s'$$ is the mark that the first model gives itself. $$R_{format}$$ is 1 if the form is right. $$R_{meta}$$ is high if the self-check gives real reasons. We set both to 1.
+$$R_Y$$ is the mark $$s$$ that a second model, the verifier, gives to the proof: 0, 0.5 or 1. The verifier can be wrong too. $$s'$$ is the mark that the first model gives itself. $$R_{format}$$ is 1 if the form is right. $$R_{meta}$$ is high if the faults that the self-check names are real and fit its mark, even if it missed one. We set both to 1.
 
 Say the proof has a gap and the verifier gives 0.5. If the model admits the gap, $$R_Z = 1$$ and $$R = 0.76 \times 0.5 + 0.24 \times 1 = 0.62$$. If it claims a perfect proof, it is wrong by 0.5, so $$R_Z = 0.5$$ and $$R = 0.50$$. Honesty pays.
 
@@ -245,7 +245,7 @@ $$
 
 At the start, each token of answer 1 gets $$0.75/(4 \times 2) = 0.09375$$. Each token of a wrong answer gets $$-0.25/8 = -0.03125$$. These numbers add up to 0, but each belongs to a **different token**, with its own $$g$$. So the pushes need not cancel.
 
-A positive advantage pushes its token up, and a negative one pushes its token down. The final change is the sum of all pushes. All words share the same weights, and their chances must add up to 1. So one word can still move against its own push.
+A positive advantage pushes its token up, and a negative one pushes its token down. The sum of all pushes is the gradient. The optimizer, the rule that updates the weights, turns it into the change, often with a part of earlier gradients. All words share the same weights, and their chances must add up to 1. So one word can still move against its own push.
 
 Note the $$|o_i|$$ below the line. Take two unclipped tokens with equal advantages and equal ratios. The one in a 2-token answer gets 5 times the factor of the one in a 10-token answer. Liu et al. call this a length bias. It is not the length penalty, which is part of the mark.
 
@@ -286,7 +286,7 @@ Our longer script does the same by loops and by PyTorch:
 
 <details><summary>All four answers get the same total mark of 1. What do the marks teach?</summary>
 
-Nothing. The mean is 1 and every advantage is 0. Only the KL fee can still move the model. This is also the first answer to the exercise. For 1, 1, 0, 0 the advantages are 0.5, 0.5, -0.5 and -0.5. (Four **right** answers can still differ: a length penalty gives them different marks.)
+Nothing. The mean is 1 and every advantage is 0. Only the KL fee can still give a push. This is also the first answer to the exercise. For 1, 1, 0, 0 the advantages are 0.5, 0.5, -0.5 and -0.5. (Four **right** answers can still differ: a length penalty gives them different marks.)
 
 </details>
 
@@ -584,7 +584,7 @@ Three words are easy. What happens with a real model, which gives 151,936 scores
 
 The old model is a mix of their weights. In the first test, each weight is 90% new and 10% reference. In the second, it is half and half, so the old model is far from the new one. The old model wrote about 7,000 tokens in each test.
 
-At each token we know all the chances. So we can compute the exact average of both formulas, and compare it with the true KL.
+We computed all the chances afterwards, from the finished answers. For these chances we get the exact average of both formulas, and compare it with the true KL.
 
 [![Terminal: k3 and Equation 7 on a real model with a fresh and a stale old policy](/img/papers/deepseek-v32/v32_part6_real-run.png)](/img/papers/deepseek-v32/v32_part6_real-run.png)
 

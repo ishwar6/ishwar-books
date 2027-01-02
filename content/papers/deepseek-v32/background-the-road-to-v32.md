@@ -244,7 +244,7 @@ For V3.1-Terminus they measured 59.2 on the first test. So the sparse model look
 
 [V4](https://api-docs.deepseek.com/news/news260424) came on 24 April 2026. It mixes two kinds of attention. One first presses several tokens into one, and then picks as DSA does. The other presses many more together and reads all of them, without a picking step. Both also read the newest tokens unpressed.
 
-V4.1-Flash followed on [10 September 2026](https://api-docs.deepseek.com/news/news260910). Our page on [V4 and V4.1](/writings/deepseek-6-v4-and-v4-1) explains both.
+V4.1-Flash followed on [10 September 2026](https://api-docs.deepseek.com/news/news260910). Our pages on [V4](/writings/deepseek-6-v4-and-v4-1) and [V4.1-Flash](/writings/deepseek-one-cache-for-many-layers) explain both.
 
 ### Papers that attack the scorer
 
@@ -263,7 +263,7 @@ DSA made the reading cheap. But the scorer still looks at every earlier token, i
 |---|---|---|
 | [IndexCache](https://arxiv.org/abs/2603.12201), March 2026 | most layers copy the picks of an earlier layer | 75% of the scoring removed; reading a prompt up to 1.82 times faster, on a model of 30 billion weights and 200K tokens |
 | [LatentIndex](https://arxiv.org/abs/2610.04635), October 2026 | make the scorer's cache smaller | 61.1% less scorer cache on V3.2; the main cache stays |
-| [Multi-layer Indexer](https://arxiv.org/abs/2611.03768), November 2026 | a layer uses the picks of the layer before, so scoring and reading run at the same time | added to IndexCache, writing is up to 14.5% faster on V3.2 |
+| [Multi-layer Indexer](https://arxiv.org/abs/2611.03768), November 2026 | a scoring layer reads with the picks of the scoring layer before it, so scoring and reading run at the same time | added to IndexCache, writing is up to 14.5% faster on V3.2 |
 | [Linear Indexer](https://arxiv.org/abs/2612.38694), December 2026 | fold the 64 heads into one, with no new training | first token 1.73 times sooner on V3.2 with 128K tokens |
 
 The last idea looks odd, because a step called ReLU stops this. Inside each head, it turns a negative comparison into 0. Without it, 64 heads do the work of one, as [Part 2](part-2-the-lightning-indexer.md) shows. This paper removes the step on purpose, in a model that is already trained. Its authors then check that most picks stay the same. We did not repeat these four results.

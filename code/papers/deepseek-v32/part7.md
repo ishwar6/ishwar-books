@@ -138,7 +138,7 @@ The paper does not give a value for $$\delta$$.
 
 It is Schulman's simplest estimate, $$k_1$$, for the pair $$\mathrm{KL}(\pi_{old} \,\|\, \pi_\theta)$$. Do not mix it up with the leash, which compares the new model with the **reference**.
 
-At one fixed place in the text, average log(old / new) over words from the old model. In the long run, the result is exactly the KL for the next word. Equation 9 averages such values over one answer. Answers have different lengths, so this average need not be right for the KL between whole answers.
+At one fixed place in the text, average log(old / new) over words from the old model. In the long run, the result is exactly the KL for the next word. Equation 9 averages such values over one answer. This is not the KL between whole answers: for that, you add up the logs of an answer and do not divide by its length.
 
 There is a second reason for care. The model has already learned from other answers of the same batch, and in our test below from these very answers. Read the drift as an alarm, not as an exact distance.
 
@@ -217,7 +217,7 @@ Of the 64 answers, 14 were good and 34 were bad. The other 16 came from groups w
 
 {{FIG:drift|Averages without the mask. The bad answers drift away. The good ones become slightly more likely, so their average drift falls below zero.}}
 
-On average the bad answers drift away, to 0.188, and the good ones do not: they end at -0.049. That fits the rule: the lesson itself drives the bad answers off. At the end, 27 of the 34 bad answers had a drift above 0.05. Then we switched the mask on, with $$\delta = 0.05$$:
+On average the bad answers drift away, to 0.188, and the good ones do not: they end at -0.049. That fits the rule: the lesson itself drives the bad answers off. At the end, 27 of the 34 bad answers had a drift above 0.05. Then we started again from the first weights, with the same answers and the mask on, $$\delta = 0.05$$:
 
 | After 48 steps | Average drift of the bad answers |
 |---|---|
@@ -447,7 +447,7 @@ The paper gives no reason. Here is one that you can compute. The question was in
 
 Say "cup" was drawn and was a mistake, with advantage $$-0.5$$. "Cup" is pushed down. Who goes up?
 
-We take only the plain term $$r\hat{A}$$, without the clip, the sequence mask and the KL part. For a softmax, its push on the score of word $$j$$ is $$\hat{A}\, r\,(1 - \pi_j)$$ for the drawn word and $$-\hat{A}\, r\, \pi_j$$ for every other word. For "théière" with the cut forgotten, $$r = 0.8$$. So the push is $$0.5 \times 0.8 \times 0.08 = +0.032$$. For the row "cut kept", use the values after the cut: $$\tilde{r} = 1$$, and the chances 0.625, 0.375, 0 and 0.
+We take only the plain term $$r\hat{A}$$, without the clip, the sequence mask and the KL part. For a softmax, its push on the score of word $$j$$ is $$\hat{A}\, r\,(1 - \pi_j)$$ for the drawn word and $$-\hat{A}\, r\, \pi_j$$ for every other word. With the cut forgotten, the drawn word "cup" has $$r = 0.30/0.375 = 0.8$$. So the push on "théière" is $$0.5 \times 0.8 \times 0.08 = +0.032$$. For the row "cut kept", use the values after the cut: $$\tilde{r} = 1$$, and the chances 0.625, 0.375, 0 and 0.
 
 | Push on the score of | teapot | cup | box | théière |
 |---|---|---|---|---|
@@ -462,7 +462,7 @@ Qwen2.5-0.5B-Instruct wrote 6,044 tokens with top-p 0.9. We saved the chances th
 
 [![Terminal: the four words by hand, the pushes, and the ratios on a real model](/img/papers/deepseek-v32/v32_part7_topp-run.png)](/img/papers/deepseek-v32/v32_part7_topp-run.png)
 
-The lists are short: the median is 3 allowed words, out of 151,936. With the saved lists, every ratio rounds to 1.000. Without them, the average ratio is 0.933.
+The lists are short: the median is 3 allowed tokens, out of 151,936 scores. With the saved lists, every ratio rounds to 1.000. Without them, the average ratio is 0.933.
 
 The drift of [Equation 9](part-7-keeping-rl-stable.md#equation-9-the-same-rule-in-symbols) is fooled as well. Over all 6,044 tokens, the average of log(old / new) is 0.070, although the weights did not move. (Equation 9 takes this average for each answer alone.) This holds if the writing program reports the chance **after** the cut. Programs differ here, so check yours.
 
@@ -481,7 +481,7 @@ The drift of [Equation 9](part-7-keeping-rl-stable.md#equation-9-the-same-rule-i
 | other experts work in training | Keep Routing | the experts, for each token and layer |
 | other words are allowed in training | Keep Sampling Mask | the allowed words, for each place |
 
-The last three deal with one gap: the model that wrote is not quite the model that learns. Equation 7 closes this gap too, and it also repairs a slope that is wrong even when the two models are equal. The paper does not show a test that removes one repair at a time. So we do not know how much each one adds.
+The last three deal with one gap: the model that wrote is not quite the model that learns. Equation 7 repairs the KL part for the next word, but not the choice of the words before it. It also repairs a slope that is wrong even when the two models are equal. The paper does not show a test that removes one repair at a time. So we do not know how much each one adds.
 
 > [!TAKEAWAYS]
 > - A router picks experts at a sharp edge. A tiny rounding difference can swap two that are almost tied.

@@ -31,7 +31,7 @@ Compared with V3.1-Terminus, the new part of the design is how the model looks b
 ## Four words that you need
 
 > [!DEFINITION] Token
-> A piece of text that a model reads as one unit: a short word, or part of a longer one. "teapot" can be two tokens, " te" and "apot".
+> A piece of text that a model reads as one unit: a short word, or part of a longer one. With the space before it, "teapot" can be two tokens: " te" and "apot".
 
 > [!DEFINITION] Pre-training and post-training
 > First a model learns from a huge collection of text. This is **pre-training**. Later it practises special tasks and learns from feedback. This is **post-training**.
@@ -161,7 +161,7 @@ What word comes next? You did not need to reread the part about the cat. Does th
 
 It says " te", the start of "teapot", with probability 0.95. The list shows its attention. The model works in 24 steps, called **layers**, and each layer has 14 **heads** that can look for different things. Here we take the average of them all.
 
-Two tokens are not in the list. The first token of the text takes 31% of all attention, and the current token takes 9%. We set them aside and share out the rest as 100%. Of that rest, "apot" gets the most. It stands at place 11, far back in the first sentence. " te" and " blue" from that sentence are in the list too.
+Two tokens are not in the list. When the last token looks back, it gives 31% of its attention to the first token of the text, and 9% to itself. We set them aside and share out the rest as 100%. Of that rest, "apot" gets the most. It stands at place 11, far back in the first sentence. " te" and " blue" from that sentence are in the list too.
 
 {{FIG:pick|The same story, shaded by attention. The model goes back to "teapot" and mostly passes over the cat, the plants and the cups.}}
 
@@ -276,7 +276,7 @@ The other two answers need only a short look now.
 >
 > **What it means:**
 >
-> In this chart, V3.2 uses thinking and GPT-5 uses high effort. The scores below are percentages of tasks solved, with one try for each.
+> In this chart, V3.2 uses thinking and GPT-5 uses high effort. The scores below are percentages of tasks solved on a single try. Such a score can be the mean of several runs.
 >
 > Start with one group, AIME 2025, a maths contest. V3.2 scores 93.1, GPT-5 scores 94.6 and Gemini 3.0 Pro scores 95.0. Those are close. Speciale scores 96.0.
 >

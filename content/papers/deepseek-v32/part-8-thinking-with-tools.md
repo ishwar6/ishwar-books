@@ -103,7 +103,7 @@ Now follow Mira's question through four requests. We number them as the paper do
 
 We can check the rule. DeepSeek published the code that turns a conversation into the model's text, in the [encoding folder](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/encoding) of V3.2. It needs no model and no GPU.
 
-The rule is one comparison. `index` is the position of the message that the code looks at. `last_user_idx` is the position of the last message from the user. (In the code, a message with the role `developer` counts as well. Our talk has none.)
+The rule is one comparison. `index` is the position of the message that the code looks at. `last_user_idx` is the position of the last message from the user. (In the code, a message with the role `developer` counts as well. But the released code stops with an error if a user message comes after it. Our talk has none.)
 
 ```python
         if thinking_mode == "thinking" and index > last_user_idx:
@@ -186,7 +186,7 @@ The sum $$1 + 2 + \dots + (n+1)$$ gives the fraction, as in [Part 1](part-1-the-
 
 That can still be a good trade. At V3.2's launch, one million output tokens cost 0.42 dollars. One million input tokens cost 0.28 dollars, or 0.028 if they were **cached**. Cached means that the server has read this beginning of the text before, and can reuse its work.
 
-So reading a cached token was 15 times cheaper than writing one. Without a cache hit it was only 1.5 times cheaper, and the server does not promise a hit. ([Our price table](/writings/deepseek-open-code-data-and-api) gives the sources.)
+So reading a cached token was 15 times cheaper than writing one. Without a cache hit it was only 1.5 times cheaper, and the server does not promise a hit. ([DeepSeek's price page](https://web.archive.org/web/20251004112357/https://api-docs.deepseek.com/quick_start/pricing) of 4 October 2025 has these prices. By [our table](/writings/deepseek-open-code-data-and-api), V3.2 kept them.)
 
 ### Does a real model think again?
 
@@ -202,7 +202,7 @@ By our count, the median was 158 tokens with the old thoughts and 300 without. T
 
 - **The replies broke in different ways.** With the old thoughts, 16 of the 21 replies never closed their thinking. Without them, only 2 stayed open. For an open reply we counted everything except the call, and five of them then count as 0.
 - **Only 5 pairs are left to compare.** In only 5 pairs did both replies close their thinking. There the medians are 225 and 226 tokens, and 3 of the 5 replies were longer without the old thoughts. That is too few to show an effect.
-- **The calls were messy too.** The picture counts a right call anywhere in a reply: 5 of 21 with the thoughts, 7 of 21 without. Ask for one clean call after closed thinking, and nothing else. Then it is 0 of 21 and 6 of 21.
+- **The calls were messy too.** The picture checks the first call of each reply, even one inside the thinking. It is right in 5 of 21 with the thoughts, 7 of 21 without. Ask for one clean call after closed thinking, and nothing else. Then it is 0 of 21 and 6 of 21.
 
 So this small model cannot tell us how much the rule saves. The saving above is a calculation from assumed sizes, and the paper gives no number.
 

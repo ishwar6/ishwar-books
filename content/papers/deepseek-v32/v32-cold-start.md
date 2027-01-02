@@ -196,7 +196,7 @@ for group in (4, 16):
 
 A group of 4 has a good try in 0.4% of cases, and a group of 16 in 1.6%. So with groups of 4, you wait about 250 groups for the first good try.
 
-For more, change `GROUP` to 4 in `v32_part8_cold.py`. From a start at 0.1%, the median goes from 1,123 to 1,446.5 steps. But a step with 16 tries costs more. Count the tries: 1,123 × 16 = 17,968 against 1,446.5 × 4 = 5,786. In this toy, large groups save steps, and small groups save tries.
+For more, change `GROUP` to 4 in `v32_part8_cold.py`. From a start at 0.1%, the median goes from 1,123 to 1,446.5 steps (the script prints it rounded, as 1,446). But a step with 16 tries costs more. Count the tries: 1,123 × 16 = 17,968 against 1,446.5 × 4 = 5,786. In this toy, large groups save steps, and small groups save tries.
 
 </details>
 

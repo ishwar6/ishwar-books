@@ -43,7 +43,7 @@ def gaps():
               f'<circle class="{c} ring" cx="{X(g):.1f}" cy="{y}" r="6"/></g>']
     b.append(text(238, 522, 'tasks', 't-muted', 'end'))
     b += [text(X(0), 544, 'left: GPT-5 is ahead · right: V3.2 is ahead', 't-tick', 'middle')]
-    return svg(720, 556, 'For 18 rows, the gap with its margin. Four bars miss zero: MMLU-Pro, SWE Multilingual, MCP-Mark and HLE with search. In HLE with search and in SWE Verified the two models had different questions, so these two do not count.', b)
+    return svg(720, 556, 'For 18 rows, the gap with its margin. Four bars miss zero: MMLU-Pro, SWE Multilingual, MCP-Mark and HLE with search. In HLE with search and in SWE Verified the two models probably had different questions, so these two do not count.', b)
 
 
 def luck():

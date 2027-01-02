@@ -279,7 +279,7 @@ Speciale's proof gives the columns new names, so that the open square of row 1 i
 
 Say the open square of row 1 is in the third column, and that of row 2 is in the first. Now the third column is called 1, and the first is called 2. The names are neighbours, but the columns are not.
 
-So the proof is right only when the open squares really lie on the diagonal. That is an easier question, and its answer is 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
+So the proof holds when the open squares really lie on one of the two diagonals, but not for every arrangement. That is an easier question, and its answer is 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
 
 So a model that checks itself has a blind spot. We know that all its checks passed a false step. We do not know why.
 

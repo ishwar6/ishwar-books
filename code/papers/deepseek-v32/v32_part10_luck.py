@@ -42,9 +42,9 @@ for name, n, x, y in T:
     m = 196 * math.sqrt(se2(x, n) + se2(y, N_GPT5.get(name, n)))
     if name == 'tau2-Bench':
         m = 196 / 3 * math.sqrt(sum(se2(p, k) for v in TAU[1:] for p, k in zip(v, TAU[0])))
-    log(f'{name:<19}{n:>7,} tasks  {x:>5.1f} {y:>5.1f}  gap {x - y:>+6.1f}, margin {m:>4.1f}   {"different questions" if name in OTHER else "could be luck" if abs(x - y) <= m else "bigger"}')
+    log(f'{name:<19}{n:>7,} tasks  {x:>5.1f} {y:>5.1f}  gap {x - y:>+6.1f}, margin {m:>4.1f}   {"maybe other questions" if name in OTHER else "could be luck" if abs(x - y) <= m else "bigger"}')
     rows.append([name, n, x, y, x - y, m])
-log(f'bigger than the margin: {sum(abs(r[4]) > r[5] for r in rows if r[0] not in OTHER)} of {len(rows) - len(OTHER)}. Left out: HLE with search and SWE Verified, where the question sets differ')
+log(f'bigger than the margin: {sum(abs(r[4]) > r[5] for r in rows if r[0] not in OTHER)} of {len(rows) - len(OTHER)}. Left out: HLE with search and SWE Verified, where the question sets probably differ')
 
 log()
 log('-- can one run give the printed score of V3.2?')

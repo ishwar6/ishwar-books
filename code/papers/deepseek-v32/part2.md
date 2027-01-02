@@ -59,7 +59,7 @@ Here is the whole machine in one picture, at the size of V3.2. Find the two judg
 
 {{FIG:flow|The current token makes 64 questions and 64 weights. Each earlier token makes only one key. Compare, drop the negatives, multiply by the weights, add.}}
 
-Look at the earlier token. It makes **one** key, and all 64 judges look at that same key. So in each layer, the scorer needs only 128 small numbers for each earlier token. They stay in the cache, so nobody computes them twice. (DeepSeek's code rounds them to 8 bits and keeps one scale with them, 132 bytes in all.)
+Look at the earlier token. It makes **one** key, and all 64 judges look at that same key. So in each layer, the scorer needs only 128 small numbers for each earlier token. They stay in the cache, so nobody computes them twice. (In DeepSeek's code they take 128 + 4 = 132 bytes: 8 bits for each, plus one 32-bit scale that brings back about their old size.)
 
 ## The same thing in symbols {§2.1, Equation 1}
 

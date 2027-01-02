@@ -15,16 +15,16 @@ HMMT Feb                30 tasks   92.5  88.3  gap   +4.2, margin 14.9   could b
 HMMT Nov                30 tasks   90.2  89.2  gap   +1.0, margin 15.4   could be luck
 IMOAnswerBench         400 tasks   78.3  76.0  gap   +2.3, margin  5.8   could be luck
 Terminal Bench 2.0      89 tasks   46.4  35.2  gap  +11.2, margin 14.3   could be luck
-SWE Verified           500 tasks   73.1  74.9  gap   -1.8, margin  5.5   different questions
+SWE Verified           500 tasks   73.1  74.9  gap   -1.8, margin  5.5   maybe other questions
 SWE Multilingual       300 tasks   70.2  55.3  gap  +14.9, margin  7.6   bigger
 BrowseComp           1,266 tasks   51.4  54.9  gap   -3.5, margin  3.9   could be luck
 BrowseCompZh           289 tasks   65.0  63.0  gap   +2.0, margin  7.8   could be luck
-HLE, search          2,158 tasks   40.8  35.2  gap   +5.6, margin  2.8   different questions
+HLE, search          2,158 tasks   40.8  35.2  gap   +5.6, margin  2.8   maybe other questions
 tau2-Bench             278 tasks   80.3  80.2  gap   +0.1, margin  7.3   could be luck
 MCP-Universe           231 tasks   45.9  47.9  gap   -2.0, margin  9.1   could be luck
 MCP-Mark               127 tasks   38.0  50.9  gap  -12.9, margin 12.1   bigger
 Tool-Decathlon         108 tasks   35.2  29.0  gap   +6.2, margin 12.4   could be luck
-bigger than the margin: 3 of 16. Left out: HLE with search and SWE Verified, where the question sets differ
+bigger than the margin: 3 of 16. Left out: HLE with search and SWE Verified, where the question sets probably differ
 
 -- can one run give the printed score of V3.2?
 AIME 2025          93.1: needs at least 12 runs of the 30 tasks

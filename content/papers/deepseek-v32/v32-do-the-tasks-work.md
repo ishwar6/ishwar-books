@@ -146,7 +146,7 @@ If our guess is right, GPT-5 never solved 9 of the 50 tasks. With equal tasks it
 </details>
 
 > [!WARNING] A common mistake
-> Never compute pass@4 from an average pass@1. If the tries on each task are independent, the formula gives the highest possible value: the one for equally hard tasks. A mixed set of tasks lies below it.
+> Never compute pass@4 from an average pass@1. With independent tries, the true average pass@1 gives an upper limit for the true pass@4: the value for equally hard tasks. A mixed set of tasks lies below it. A score measured from a few tries can still land above it.
 
 ## Does the practice help elsewhere? {§4.3}
 
@@ -157,7 +157,7 @@ If our guess is right, GPT-5 never solved 9 of the 50 tasks. With equal tasks it
 >
 > **What it means:**
 >
-> RL, reinforcement learning, is practice with a score. SFT is the model before this practice. From there, it practises only in invented worlds, and then it takes other exams. They turn thinking off, so that longer thinking cannot explain a gain.
+> RL, reinforcement learning, is practice with a score. SFT, supervised fine-tuning, is learning from worked examples. V3.2-SFT is the model after that step. From there, it practises only in invented worlds, and then it takes other exams. They turn thinking off, so that longer thinking cannot explain a gain.
 >
 > "Only in search and code" is about the **agent** practice of V3.2-Exp. Section 3 says that this model also practised reasoning and human alignment.
 
@@ -252,7 +252,7 @@ The model before practice (SFT), and V3.2-Exp, whose agent practice was only on 
 </details>
 
 > [!TAKEAWAYS]
-> - A general task stays only if its pass@100 is not zero: at least one try passes.
+> - A general task stays only if its measured pass@100 is not zero: at least one try passed.
 > - The chance is $$1-(1-p)^k$$: with 100 independent tries and a 1% chance for each, a task stays in 63.4% of cases.
 > - The filter removes tasks that no try passes. It does not see easy tasks or a fooled checker.
 > - On 50 sampled tasks, V3.2-Exp passes 12% and GPT-5-Thinking 62% for a single try.

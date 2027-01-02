@@ -52,7 +52,7 @@ We invented these examples to show the kind of task. The sizes come from each be
 HLE has 2,500 questions, and [342 of them](https://github.com/google-deepmind/gbench/blob/main/docs/evals/humanitys_last_exam.md) need an image. For τ²-Bench we count the [released tasks](https://github.com/sierra-research/tau2-bench/tree/main/data/tau2/domains); its paper lists one retail task more. The size of LiveCodeBench is an estimate: we use the 454 problems that [another team](https://huggingface.co/datasets/nvidia/LiveCodeBench-CPP) counts for almost the same dates.
 
 > [!DEFINITION] Pass@1
-> The share of tasks that the model solves with one try. If you run the whole exam several times and take the mean, it is still Pass@1. The table has other words for its scores, such as EM, Acc and Resolved. All of them are the share of tasks done right.
+> The share of tasks that the model solves with one try. If you run the whole exam several times and take the mean, it is still Pass@1. The table has other words for its scores, such as EM, Acc and Resolved. All are shares of tasks done right. τ²-Bench averages three such shares.
 
 ## The whole table {§4.1, Table 2}
 
@@ -77,7 +77,7 @@ V3.2 is the best open model here, and Sonnet is the best of all. Now all rows:
 
 {{FIG:place|Each row is one test. A blue dot right of the green one leads the other open models. An orange dot further right means that a closed model leads.}}
 
-We leave out Codeforces, because it is a rating. Of the other 18 rows:
+We leave out Codeforces, because it is a rating, and the starred BrowseComp scores (see below). Of the other 18 rows:
 
 - **Among open models**, V3.2 has the best reported score in 14. In 11 of these, both rivals have a score, but the conditions can differ. K2 Thinking leads in GPQA, AIME, IMOAnswerBench and HLE with search.
 - **Against the best closed model**, V3.2 is behind in 16. It leads in SWE Multilingual and BrowseCompZh. In both of these rows, Gemini 3.0 Pro has no score.
@@ -95,9 +95,9 @@ And Codeforces? V3.2 has 2386 and GPT-5 has 2537. The gap is 151 points. With th
 >
 > How big must a gap be before we take it seriously?
 
-Luck comes in two kinds. The exam could have had **other questions**. Or the model could give **other answers** to the same questions, on another run. We start with the first kind.
+Luck comes in two kinds. The exam could have had **other questions**. Or the model could give **other answers** to the same questions, on another run. First, questions.
 
-Imagine a student who can solve 93.1% of all possible questions. We send this invented student to 20,000 exams, each with 30 new questions.
+Imagine a student who can solve 93.1% of all possible questions. We send this student to 20,000 exams, each with 30 new questions.
 
 ```python
 import random
@@ -114,7 +114,7 @@ print(scores[:5])      # your numbers will differ
 
 Now send a second student, whose true level is 94.6%. That is GPT-5's score on AIME. If their answers do not depend on each other, the weaker student wins about 30 exams of 100.
 
-A short formula gives a rough margin without any simulation. First the results:
+A short formula gives a rough margin without simulation:
 
 | What do we estimate? | Score | Rough margin |
 |---|---|---|
@@ -138,11 +138,11 @@ $$
 
 Here that is $$\sqrt{9.1^2 + 8.1^2} = 12.2$$ points.
 
-Now the same for all rows, always V3.2 against GPT-5. For SWE Verified, GPT-5 has only 477 tasks. The dot is the gap, and the bar is its margin. The bar of AIME crosses zero, so either model could be the better one.
+Now all rows, always V3.2 against GPT-5. For SWE Verified, OpenAI used only 477 tasks. The dot is the gap, and the bar is its margin. The bar of AIME crosses zero, so either model could be the better one.
 
 τ²-Bench counts three parts equally. GPT-5 scored 62.6 (Airline), 81.1 (Retail) and 96.7 (Telecom), on 50, 114 and 114 tasks. With V3.2's scores [below](#who-plays-the-customer), the gap margins are 18.90, 10.16 and 4.80. Together: $$\sqrt{18.90^2 + 10.16^2 + 4.80^2}/3 = 7.33$$ points.
 
-{{FIG:gaps|A yellow bar touches the zero line, so luck could explain the gap. The two orange rows do not count, because there the two models had different questions.}}
+{{FIG:gaps|A yellow bar touches the zero line, so luck could explain the gap. The two orange rows do not count, because there the two models probably had different questions.}}
 
 <details><summary>Our run, with every margin</summary>
 
@@ -215,7 +215,7 @@ The 20 scores of the first block go from 80 to 97, and **nothing** changed betwe
 >
 > A long search fills the model's memory before the answer comes. Context management clears old pages away, so the search can go on. That is worth 16.2 points.
 >
-> The star in the table marks such scores. So compare star with star: 67.6* for V3.2 against 60.2* for K2 Thinking. Even that is not quite equal, because K2 had a limit of 256K tokens and another way of cleaning. Compare 51.4 with GPT-5's 54.9, which has no star. Part 11 shows how the cleaning works.
+> The star in the table marks such scores. So compare star with star: 67.6* for V3.2 against 60.2* for K2 Thinking. Even that is not quite equal, because K2 had a limit of 256K tokens and another way of cleaning. Compare 51.4 with GPT-5's 54.9, which has no star. [Part 11.2](v32-long-searches-and-limits.md#when-the-window-is-full) shows how the cleaning works.
 
 ### Who plays the customer
 
@@ -308,7 +308,7 @@ print(abs(a - b), 1.96 * sqrt(a*(100-a)/n + b*(100-b)/n))    # about 1.8 and 5.6
 > [!TAKEAWAYS]
 > - V3.2 has the best reported open score in 14 of 18 rows, and is behind the best closed model in 16.
 > - On an exam with 30 questions, luck alone can move a score of 93 by about 9 points.
-> - Against GPT-5 High, only 3 of 16 gaps are larger than our rough margin. Two more rows compare different questions.
+> - Against GPT-5 High, only 3 of 16 gaps are larger than our rough margin. Two more rows probably compare different questions.
 > - With other instructions in the prompt, HLE gave 23.9 or 25.1. Context management moved BrowseComp from 51.4 to 67.6.
 > - DeepSeek ran all models on the two MCP tests. For the other rows, the paper does not say who ran the rivals. Many numbers match the rivals' own reports.
 > - Thinking adds about 1 point on bug fixing and 7 to 12 points on most tool tests.
