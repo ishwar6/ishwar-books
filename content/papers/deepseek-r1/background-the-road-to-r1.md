@@ -437,15 +437,15 @@ $$
 \text{Var} = \sum_a \pi(a)\, (r(a) - b)^2\, \lVert \nabla \log \pi(a) \rVert^2 - \lVert \nabla J \rVert^2
 $$
 
-The baseline appears only in the first part, as a square. A useless 5 in every weight becomes a useless 25. The formula gives 19.52 without a baseline and 0.0959 with one, close to the sampled 19.5260 and 0.0961.
+The baseline appears only in the first part, as a square. Adding 5 lifts the squared weight of a wrong answer from 0 to 25, and of the right one from 1 to 36. The formula gives 19.52 without a baseline and 0.0959 with one, close to the sampled 19.5260 and 0.0961.
 
-The mean reward is a good baseline, not always the best one. Only the first part of the formula contains $$b$$. Set its slope to zero, and you get the best baseline, a weighted mean of the rewards:
+The mean reward is not always the best baseline. Only the first part contains $$b$$. Set its slope to zero, and you get the best baseline, a weighted mean of the rewards:
 
 $$
 b^* = \frac{\sum_a w_a\, r(a)}{\sum_a w_a}, \qquad w_a = \pi(a)\, \lVert \nabla \log \pi(a) \rVert^2
 $$
 
-Rewards count more when their answer moves the weights more. For the 0/1 rewards, this is $$0.14194 / 0.71911 = 0.1974$$, and the variance there is 0.0937. The gain over the mean is small, and the mean is easy to measure.
+Rewards count more when their answer moves the weights more. For the 0/1 rewards, this is $$0.14194 / 0.71911 = 0.1974$$, and the variance there is 0.0937. The gain is small, and the mean is easy.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ds_rb_cloud"></div><figcaption>The four-answer game as a cloud. Each of the 200 dots is the mean of 100 REINFORCE estimates, and the arrow is the true gradient. With 5 added to every reward and no baseline, the dots fly far apart, and 50 of the 200 point away from the true direction. With the mean reward as the baseline, all 200 sit close to the tip of the arrow.</figcaption></figure>
 

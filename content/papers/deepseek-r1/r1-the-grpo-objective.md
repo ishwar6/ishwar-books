@@ -170,7 +170,7 @@ each of 300 tokens has ratio 0.99: ratio of the whole answer = 0.99^300 = 0.0490
 each of 1000 tokens has ratio 1.01: ratio of the whole answer = 1.01^1000 = 2.096e+04
 ```
 
-If each of 300 tokens becomes 1% more likely, the whole-answer ratio is 19.79. If each becomes 1% less likely, it is 0.049. Changes in both directions can cancel. For a good answer, a clip at 1.2 would then stop the push on most long answers whose tokens all moved the same way. R1's answers run to thousands of tokens.
+If each of 300 tokens becomes 1% more likely, the whole-answer ratio is 19.79. If each becomes 1% less likely, it is 0.049. Changes in both directions can cancel. For a good answer, a clip at 1.2 would then stop the push on most long answers whose tokens all became a little more likely. R1's answers run to thousands of tokens.
 
 So in practice the ratio and the clip apply to each token, and an answer's score is the mean over its tokens. The order matters. For each token, take the smaller of $$\rho A$$ and $$\text{clip}(\rho)\, A$$, and only then average. With $$A = 1$$ and the ratios 1.5 and 0.9, that gives $$(1.2 + 0.9)/2 = 1.05$$. Clipping the mean ratio would give 1.2.
 
@@ -192,7 +192,7 @@ $$
 \nabla_\theta \log \pi_\theta(o_i \mid q) = \sum_{t=1}^{|o_i|} \nabla_\theta \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})
 $$
 
-The per-token form has the same sum, divided by $$|o_i|$$. Each answer alone is thus pushed in the same direction. The batch may not be. Say a good answer of 4 tokens pushes one weight by $$+2$$, and a bad answer of 1 token by $$-1$$. Whole answers give $$(2 - 1)/2 = 0.5$$. Token means give $$(2/4 - 1/1)/2 = -0.25$$, the other way.
+The per-token form has the same sum, divided by $$|o_i|$$. So the reward term pushes each answer alone in the same direction. (A KL term that is not 0 can still turn the whole step.) The batch may not be pushed the same way. Say a good answer of 4 tokens pushes one weight by $$+2$$, and a bad answer of 1 token by $$-1$$. Whole answers give $$(2 - 1)/2 = 0.5$$. Token means give $$(2/4 - 1/1)/2 = -0.25$$, the other way.
 
 So, with all else equal, a token in an answer of 400 tokens counts a quarter as much as one in an answer of 100. This has a side effect. With all else equal, a long wrong answer is pushed down less at each token than a short wrong one. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) call it a length bias, and argue that it explains a part of the growing answers in R1-Zero-like training.
 
@@ -321,7 +321,7 @@ The later long version of the paper gives this reason. In PPO the penalty falls 
 > - At ratio 1 the gradient of $$\rho A$$ for a whole answer has the form of REINFORCE, with $$A$$ as the weight. The group-based $$A$$ changes its average. The mean over tokens also divides it by the length of the answer. Far from 1, a few answers carry most of the weight, and the estimate gets noisy.
 > - The clip with $$\varepsilon$$ removes the incentive to move a token's probability far from the old model in one batch, but does not forbid it. The min keeps every mistake fully penalised.
 > - R1's Equation 1 writes the ratio for a whole answer. DeepSeekMath, our code and TRL with matching settings take the min of the clipped and unclipped terms for each token, then average over the answer. If each of 300 tokens becomes 1% more likely, the whole answer becomes 19.79 times more likely.
-> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative. With tokens from the current policy, its average is the true KL (0.05664 in our example).
+> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative. At one place in the text, with tokens from the current policy, its average is the true KL there (0.05664 in our example).
 > - With the same tokens, the average gradient of k3 belongs to the KL with its two sides swapped. Near the reference the two nearly agree. With tokens from an old policy, neither fact holds in general. DeepSeek-V3.2 corrects this: it multiplies k3 by the ratio before it takes the gradient.
 > - The KL term goes into the loss, not into the reward, and as a mean over tokens. So long answers do not pay more, and the group comparison stays clean.
 

@@ -142,6 +142,10 @@ def naive_boxed(text):
     return m[-1] if m else None
 ```
 
+Walk along one answer with the counter:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_r3_braces"></div><figcaption>The text of an answer as steps. Each opening brace goes one step up, each closing brace one step down. The simple pattern stops at the first closing brace, high up, and cuts the fraction. The counter walks on until it is back on the ground. In the third example it never gets back, so there is no answer.</figcaption></figure>
+
 Here are both on four outputs:
 
 ```text
@@ -154,7 +158,7 @@ Here are both on four outputs:
 
 The regex fails on every answer that has braces of its own, such as `\frac{3}{4}`. In RL that bug is not a small error. Every right answer in that form would get reward 0, and the model could learn to avoid it. The third line shows why we take the last box: the model changed its mind, and the last box holds its final answer. The fourth line has a box that never closes, so our checker gives no answer at all.
 
-Next, the spelling. The function `normalise` removes one small difference per line. Some lines are choices with a price. Without its % sign, 50% counts as 50, and without its unit, 18 cents counts as 18 dollars. Without spaces, `1 8` counts as 18, and `y = 3` counts as `x = 3`.
+Next, the spelling. The function `normalise` removes one small difference per line. Some lines are choices with a price. Without its % sign, 50% counts as 50, and without its unit, 18 cents counts as 18 dollars. Without spaces, `1 8` counts as 18. Without the letter and the equals sign at the start, `y = 3` and `x = 3` both count as 3.
 
 Then `to_number` reads the result as an exact fraction when it can, so $$0.5$$ and $$\tfrac{1}{2}$$ become the same `Fraction(1, 2)`:
 
@@ -347,7 +351,7 @@ def code_reward_judge(program, cases, timeout=2.0):
 
 Method 1 works like a unit test, but the test code is ours, not the model's. A trusted harness loads the submission as a module, calls the function on each test input, and compares the result with the expected value. It prints a secret, a random string made fresh for every call, only after the last test passes. The grader pays 1 only when that secret comes back.
 
-Method 2 works like a contest site such as Codeforces: it feeds an input on standard input and compares what the program prints. The task is `digit_sum(n)`, the sum of the digits of `n`, with five tests. The inputs are 0, 7, 1234, 99999 and $$10^{30}$$, and the right sums are 0, 7, 10, 45 and 1.
+Method 2 works like a contest site such as Codeforces: it feeds an input on standard input and compares what the program prints. The task is `digit_sum(n)`, the sum of the digits of `n`, with five tests. The inputs are 0, 7, 1234, 99999 and $$10^{30}$$, and the right sums are 0, 7, 10, 45 and 1. Method 1 gets the function alone. For Method 2 we add the line `print(digit_sum(int(input())))`, so the program reads a number and prints the sum.
 
 We wrote six "model answers": one correct, and five that fail in different ways. The one that drops a digit stops its loop when only the first digit is left. It gives 0, 0, 9, 36 and 0, so only the first is right.
 
@@ -388,7 +392,7 @@ v1 of the paper does not say whether code rewards give partial credit, nor how m
 >
 > The accuracy reward cares only about the final answer. The format reward cares only about the shape. The paper's rule asks for the think tags. Our stricter check, below, asks for a think block and then an answer block, both with some text. Neither can tell whether the text in the think block is real reasoning.
 >
-> Why reward a shape? Because the shape is what lets people study the model. With the thinking in one fenced block, you can measure its length and read it. You can also see new behaviour appear, such as the "aha moment" of [Part 4](part-4-r1-zero-and-the-aha-moment.md). The tags also split the answer from the working, so a user can be shown only the answer.
+> Why reward a shape? Because the shape is what lets people study the model. With the thinking in one fenced block, you can measure its length and read it. You can also see new behaviour appear, such as the "aha moment" of [Part 4](r1-zero-aha-moment.md#the-aha-moment). The tags also split the answer from the working, so a user can be shown only the answer.
 >
 > Note the word "model" in "format reward model". It is still a rule, a pattern match. The paper uses "reward model" for any scorer, learned or not.
 

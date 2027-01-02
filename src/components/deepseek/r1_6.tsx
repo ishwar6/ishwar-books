@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { SamplesStatus } from '../../three/deepseek/r1_6_samplesScene'
-import { DRAWS, loss, NAMES, SIZES, STUDENT, TEACHER, WORD } from '../../three/deepseek/r1_6'
+import { DRAWS, loss, NAMES, SIZES, STUDENT, TEACHER, WORD, countOf, RUNS } from '../../three/deepseek/r1_6'
 import { Modes, Scene } from '../SceneBox'
+import { num, V32Scene } from './v32_panel'
 
 function Samples() {
   return (
@@ -28,5 +29,15 @@ function Samples() {
   )
 }
 
+const mean = (run: string) => RUNS[run].tokens.reduce((a, b) => a + b, 0) / RUNS[run].tokens.length
+const Cap = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/r1_6_capScene')).createCapScene} first="distilled" title="Who reaches the end in time?" group="Model"
+    label="Sixty-four towers in 16 rows of 4 grow under a glass plate, the limit of 2,048 tokens. A tower that stops below the plate is a finished answer, green if it is right and orange if it is wrong. A tower that reaches the plate turns pink: the answer was cut off."
+    options={[['base', 'Base model'], ['distilled', 'Distilled']]}
+    rows={(m) => [['Finished and right', countOf(m, '1'), 'good'], ['Finished and wrong', countOf(m, '0')], ['Cut off', countOf(m, 'c'), 'bad'], ['Mean tokens', num(Math.round(mean(m)))]]}
+    say={(m) => (m === 'base' ? 'Short right answers, some wrong ones, and many that were cut off.' : 'Every answer that ended is right. The limit takes the rest.')}
+    note="Our own run: 16 problems from left to right, 4 answers to each from front to back. Under our rule a cut answer counts as wrong." />
+)
+
 /** The 3D scenes of the R1 paper pages, source part6.md. Every key starts with ds_r6_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_r6_samples: Samples }
+export const SCENES: Record<string, () => ReactNode> = { ds_r6_samples: Samples, ds_r6_cap: Cap }

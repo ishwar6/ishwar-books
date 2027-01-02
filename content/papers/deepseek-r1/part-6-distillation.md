@@ -7,7 +7,7 @@ date: 2026-11-21
 tags: [deepseek, distillation, knowledge-distillation, sft, reasoning]
 ---
 
-DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet much of its reasoning can be copied into a model that runs on a laptop: DeepSeek-R1-Distill-Qwen-1.5B, which really has about 1.78 billion parameters. The small model needs no reinforcement learning: it only reads written answers, most of them from R1's own training.
+DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet much of its reasoning can be copied into a laptop model: DeepSeek-R1-Distill-Qwen-1.5B, with about 1.78 billion parameters. The small model needs no reinforcement learning: it only reads written answers, most of them from R1's own training.
 
 ## The promise {§1}
 
@@ -146,7 +146,7 @@ $$
 -(0.7 \ln 0.5 + 0.2 \ln 0.3 + 0.1 \ln 0.2) = 0.485 + 0.241 + 0.161 = 0.887
 $$
 
-We use the natural logarithm $$\ln$$, so the unit of every loss on this page is the **nat**. A loss of 0 nats means the student was sure of the token. A loss of 0.693 nats means it gave the token a chance of one half.
+We use the natural logarithm $$\ln$$, so the unit of every loss on this page is the **nat**. A loss of 0 nats means the student was sure of the token. For one written token, a loss of 0.693 nats means that the student gave it a chance of one half.
 
 Suppose the teacher sampled A. The sequence-level loss is $$-\ln 0.5 = 0.693$$. If it had sampled C, the loss would be $$-\ln 0.2 = 1.609$$. If it had sampled B, the loss would be $$-\ln 0.3 = 1.204$$. Now sample many times from the teacher: A comes 70% of the time, B 20% and C 10%. The average sequence-level loss is then $$0.7 \times 0.693 + 0.2 \times 1.204 + 0.1 \times 1.609 = 0.887$$, the word-level loss.
 

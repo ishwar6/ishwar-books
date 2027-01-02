@@ -7,7 +7,7 @@ date: 2026-11-21
 tags: [deepseek, distillation, knowledge-distillation, sft, reasoning]
 ---
 
-DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet much of its reasoning can be copied into a model that runs on a laptop: DeepSeek-R1-Distill-Qwen-1.5B, which really has about 1.78 billion parameters. The small model needs no reinforcement learning: it only reads written answers, most of them from R1's own training.
+DeepSeek-R1 has 671 billion parameters, and few people can run it. Yet much of its reasoning can be copied into a laptop model: DeepSeek-R1-Distill-Qwen-1.5B, with about 1.78 billion parameters. The small model needs no reinforcement learning: it only reads written answers, most of them from R1's own training.
 
 ## The promise {§1}
 
@@ -146,7 +146,7 @@ $$
 -(0.7 \ln 0.5 + 0.2 \ln 0.3 + 0.1 \ln 0.2) = 0.485 + 0.241 + 0.161 = 0.887
 $$
 
-We use the natural logarithm $$\ln$$, so the unit of every loss on this page is the **nat**. A loss of 0 nats means the student was sure of the token. A loss of 0.693 nats means it gave the token a chance of one half.
+We use the natural logarithm $$\ln$$, so the unit of every loss on this page is the **nat**. A loss of 0 nats means the student was sure of the token. For one written token, a loss of 0.693 nats means that the student gave it a chance of one half.
 
 Suppose the teacher sampled A. The sequence-level loss is $$-\ln 0.5 = 0.693$$. If it had sampled C, the loss would be $$-\ln 0.2 = 1.609$$. If it had sampled B, the loss would be $$-\ln 0.3 = 1.204$$. Now sample many times from the teacher: A comes 70% of the time, B 20% and C 10%. The average sequence-level loss is then $$0.7 \times 0.693 + 0.2 \times 1.204 + 0.1 \times 1.609 = 0.887$$, the word-level loss.
 
@@ -491,7 +491,7 @@ covers: "§3, §3.2, Table 5, §4.1, Table 6"
 >
 > **What it means:**
 >
-> [Part 4](part-4-r1-zero-and-the-aha-moment.md) met these two scores in Table 2, and [Part 7](part-7-results-failures-and-limits.md) reads the whole setup. In one line: pass@1 is "how often is one answer right", and cons@64 is "is the most common answer of 64 right". (With 30 problems, such a score should be a multiple of 3.33. The 52.7 of the 1.5B student in Table 5 is not, and the paper does not explain it.)
+> [Part 4](part-4-r1-zero-and-the-aha-moment.md) met these two scores in Table 2, and [Part 7](part-7-results-failures-and-limits.md) reads the whole setup. In one line: pass@1 is "how often is one answer right", and cons@64 is "is the most common answer of 64 right". (With one vote for each of 30 problems, such a score is a multiple of 3.33. The 52.7 of the 1.5B student in Table 5 is not. Part credit for ties or a mean over several runs could explain it, but the paper does not say.)
 >
 > One number matters for our own run below: 32,768 tokens. A distilled model often thinks for thousands of tokens. On a laptop we must stop much earlier, and that costs accuracy.
 
@@ -600,7 +600,7 @@ The pattern is clear. On every R1-style text, the distilled model has the lower 
 
 The control row turns the other way. On the base model's own answer, the base model has a loss of 0.250 and the distilled model 0.809. So the distilled model is not simply "better at text". After their own prompts, it gives the R1-style texts a higher probability, and the base model gives its own plain answer a higher one. A part of that may come from the prompt: the distilled model's prompt opens a thinking block, and a plain answer does not fit there.
 
-Three notes keep the test honest. Each model got its own chat format, so the numbers compare a model with its prompt, not the weights alone. The test does not separate the effect of the training from that of the prompts.
+Three notes keep the test honest. Each model got its own chat format, so the numbers compare a model with its prompt, not the weights alone. For the four reasoning texts, we also opened a `<think>` block in the base model's prompt. For its own plain answer we did not. The distilled model's prompt opens that block every time.
 
 Our trace was written by the distilled model itself, which favours this model. That is why the three real R1 traces matter.
 
@@ -631,7 +631,9 @@ tokens of the real R1 traces with the largest gap (seen at least 5 times; mean l
   word ' Let': x10, base 3.39, distilled 1.09 nats
 ```
 
-The top of the list is not maths. It is the voice of a thinker talking to itself: "Okay", "First", " Let", " me", " right". Two words of self-checking are too rare for the list, so we looked at them by name, and they move even more. "Wait" costs the base model 13.71 nats, which is a probability of about one in a million, and the distilled model 4.03. " Hmm" goes from 11.75 to 1.00.
+The top of the list is not maths. It is the voice of a thinker talking to itself: "Okay", "First", " Let", " me", " right".
+
+Two words of self-checking are too rare for the list, so we looked at them by name, and they move even more. "Wait" costs the base model 13.71 nats on average over its two places, like a chance of about one in a million. The distilled model pays 4.03. " Hmm" goes from 11.75 to 1.00.
 
 So, after its own prompt, the distilled model expects the style of R1's text, with its words of stopping, doubting and looking again. This is not yet a measurement of "reasoning patterns". It does not show how often the student checks its work, or how well. "Wait" also comes only twice in these texts, and " Hmm" three times.
 
@@ -676,6 +678,8 @@ Look at the "old grading" lines. Our first grading read the whole text of every 
 A cut-off answer can hold a boxed number from the middle of its thinking, which the model had not yet checked. But some of them were really right. At least four closed their thinking with the correct box and then ran out of tokens in the summary. The policy above counts neither kind.
 
 The lengths tell the other half. The distilled model's correct answers average 1,316 tokens; the base model's correct answers average 538. The student has learned to think for a long time, as R1 does. With a cap of 2,048 tokens, 33 of its 64 answers were cut off before they ended.
+
+{{SCENE:ds_r6_cap|Our 64 saved answers of each model grow like towers under a glass ceiling at 2,048 tokens. One row is one problem with its four answers. Green towers finished and are right, orange ones finished and are wrong, and pink ones hit the ceiling. The distilled model has no orange tower: 31 are right and 33 are cut off.}}
 
 Every one of the 31 answers that did finish was right. So all its lost points are answers that did not end in time. With the paper's 32,768 tokens more of them would likely end right, but our run cannot say how many.
 

@@ -165,7 +165,7 @@ It is Equation 3 of DeepSeekMath in our notation. The average over questions, $$
 
 **The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the clip can remove credit for a move, but it cannot add any.
 
-Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](part-2-grpo.md) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
+Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](r1-the-group-baseline-and-the-code.md#the-settings-v1-does-not-give) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
 
 ```text
 Eq. 1 term, A = +1, ratio 1.5: min(+1.50, +1.20) = +1.20
@@ -201,9 +201,9 @@ The ratio is not 1 only when the model changed since sampling. With one optimise
 >
 > **What it means:**
 >
-> The reference model is a frozen copy of the model from before training. This term grows when the model drifts away from it, and the loss pays $$\beta$$ times that amount. It is a leash: the model can move, but every step away costs a little.
+> The reference model is a fixed copy. In our run it is the model from before training; R1-Zero replaced its copy every 400 steps. This term grows when the model drifts away from it, and the loss pays $$\beta$$ times that amount. It is a leash: the model can move, but every step away costs a little.
 >
-> The form $$x - \ln x - 1$$ is never negative and is 0 only at $$x = 1$$. It estimates the KL divergence from samples alone, without a sum over the whole vocabulary. [Part 2](part-2-grpo.md) shows why the estimate is right on average, when the tokens are sampled from the current model $$\pi_\theta$$.
+> The form $$x - \ln x - 1$$ is never negative and is 0 only at $$x = 1$$. It estimates the KL divergence from samples alone, without a sum over the whole vocabulary. [Part 2](r1-the-grpo-objective.md#equation-2-a-kl-that-is-never-negative) shows why the estimate is right on average, when the tokens are sampled from the current model $$\pi_\theta$$.
 >
 > In our loop that condition holds only for the first mini-batch of a step. After the first optimiser step, the model has changed, but the tokens were sampled by the old model. The KL we log for later mini-batches is then an estimate on old-policy samples, with no correction. It is close when the model moves little, but it is not exact. TRL computes the same thing, unless its `use_bias_correction_kl` setting is on. That setting multiplies each token's KL term by the ratio, which corrects the average, as shown below.
 

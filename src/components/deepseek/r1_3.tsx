@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { UsefulStatus } from '../../three/deepseek/r1_3_usefulScene'
-import { CHANCES, SIZES, useful } from '../../three/deepseek/r1_3'
+import { CHANCES, depths, READS, SIZES, useful } from '../../three/deepseek/r1_3'
 import { Modes, Scene } from '../SceneBox'
+import { V32Scene } from './v32_panel'
 
 function Useful() {
   return (
@@ -31,5 +32,14 @@ function Useful() {
   )
 }
 
+const Braces = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/r1_3_bracesScene')).createBracesScene} first="first" title="Where does the box end?" group="Way to read the box"
+    label="The pieces of a LaTeX answer as a flight of steps. Each opening brace goes up one step and each closing brace goes down one. A ball walks along the steps and stops where the reader thinks that the box ends."
+    options={[['first', 'First brace'], ['count', 'Count'], ['open', 'Never closed']]}
+    rows={(m) => [['Braces open at the end', depths(READS[m].text)[READS[m].last]], ['Inside the box', READS[m].got, 'opt-words']]}
+    say={(m) => (m === 'first' ? 'Stopped too early: the fraction is cut.' : m === 'count' ? 'Back at 0: this brace closes the box.' : 'The count never comes back to 0.')}
+    note="The height is the number of open braces. A command such as \frac is one piece here." />
+)
+
 /** The 3D scenes of the R1 paper pages, source part3.md. Every key starts with ds_r3_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_r3_useful: Useful }
+export const SCENES: Record<string, () => ReactNode> = { ds_r3_useful: Useful, ds_r3_braces: Braces }

@@ -190,7 +190,7 @@ final reward of §2.3.2 for a group of 4 answers to the English question (accura
 
 The fourth answer mixes more than case B: only 0.375 of its thinking words are English. Check the first advantage by hand. The four rewards are 2, 1.545, 1 and 0.375, with mean 1.230 and standard deviation 0.702. So the first advantage is $$(2 - 1.230)/0.702 = +1.097$$.
 
-The advantages come from the same `group_advantages()` function as in [Part 2](part-2-grpo.md), so the standard deviation divides by $$G - 1$$. That is why accuracy alone gives $$\pm 0.866$$ here and not $$\pm 1$$.
+The advantages come from the same `group_advantages()` function as in [Part 2](r1-the-group-baseline-and-the-code.md#grpo-in-code-two-ways), so the standard deviation divides by $$G - 1$$. That is why accuracy alone gives $$\pm 0.866$$ here and not $$\pm 1$$.
 
 With accuracy alone, the clean answer and the mixed answer get the same push, +0.866. With the sum, the clean one gets +1.097 and the mixed one only +0.449. In this group both are still pushed up, because both are above the group's mean reward. That is not guaranteed, as we see next.
 
@@ -359,8 +359,9 @@ def norm(s):
     """Make two ways of writing one answer look the same: no spaces, no \\left/\\right, \\dfrac -> \\frac, ..."""
     s = s.strip().strip('$').rstrip('.')
     s = re.sub(r'\\text\{([^}]*)\}', r'\1', s)
+    s = re.sub(r'(?<=\d),(?=\d{3}\b)', '', s)                     # 1,000 -> 1000, but the pair -2,1 keeps its comma
     for a, b in [('\\left', ''), ('\\right', ''), ('\\dfrac', '\\frac'), ('\\tfrac', '\\frac'), ('\\!', ''),
-                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\%', ''), ('%', ''), ('\\$', ''), (' ', ''), (',', '')]:
+                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\$', ''), (' ', '')]:
         s = s.replace(a, b)
     return s
 

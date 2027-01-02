@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import type { ValleyStatus } from '../../three/deepseek/r1_2_valleyScene'
 import type { WeighStatus } from '../../three/deepseek/r1_2_weighScene'
-import { estimate, NEWS, SPOTS, weigh } from '../../three/deepseek/r1_2'
+import { estimate, GROUP, NEWS, pushes, SPOTS, surprises, weigh } from '../../three/deepseek/r1_2'
 import { Modes, Scene } from '../SceneBox'
+import { signed as plus, V32Scene } from './v32_panel'
 
 const signed = (v: number) => (Math.abs(v) < 1e-9 ? '0' : `${v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(3)}`)
 
@@ -61,5 +62,23 @@ function Valley() {
   )
 }
 
+const Critic = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/r1_2_criticScene')).createCriticScene} first="l1" title="Surprises add up" group="Lambda"
+    label="Three blue posts are the guesses of a critic before three tokens: 0.5, 0.6 and 0.3. A green post is the reward, 1. The steps between the posts are blocks: plus 0.1, minus 0.3 and plus 0.7. The blocks move to the right and stack up to the advantage of the first token."
+    options={[['l1', '\u03bb = 1'], ['l95', '\u03bb = 0.95']]}
+    rows={(m) => { const s = surprises(m === 'l1' ? 1 : 0.95); return [...s.map((v, i): [string, string] => [`Surprise ${i + 1}, as it counts`, plus(v)]), ['Advantage of token 1', plus(s.reduce((a, b) => a + b, 0)), 'good']] }}
+    say={(m) => (m === 'l1' ? 'The middle guesses cancel: 1 \u2212 0.5 = 0.5.' : 'Later surprises shrink, so the early guesses count more.')}
+    note="Orange blocks go up, pink ones go down. At λ = 0.95 the second block counts 0.95 times and the third 0.95² times." />
+)
+
+const Ring = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/r1_2_ringScene')).createRingScene} first="n1" title="How loud is each answer?" group="Right answers of 16"
+    label="Sixteen blocks on a ring around a glass plate. The blocks of right answers rise above the plate and those of wrong answers hang below it. A single right answer towers over fifteen small wrong ones, and a single wrong answer among fifteen right ones hangs just as deep."
+    options={['1', '8', '15', '16'].map((n): [string, string] => [`n${n}`, n])}
+    rows={(m) => { const n = Number(m.slice(1)), a = pushes(n); return [['Share of right answers', String(n / GROUP)], ['Each right answer', plus(a.right), 'good'], ['Each wrong answer', n < GROUP ? plus(a.wrong) : 'none'], ['Sum of all 16', '0']] }}
+    say={(m) => (m === 'n1' ? 'A rare success gets by far the largest push.' : m === 'n8' ? 'Half and half: every push has size 1.' : m === 'n15' ? 'A rare slip is just as loud, downwards.' : 'All the same: the reward gives no push.')}
+    note="Rewards of 0 and 1, and a std that divides by 16. With 16 right the code adds a small number below the line, so 0/0 becomes 0." />
+)
+
 /** The 3D scenes of the R1 paper pages, source part2.md. Every key starts with ds_r2_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_r2_weigh: Weigh, ds_r2_valley: Valley }
+export const SCENES: Record<string, () => ReactNode> = { ds_r2_weigh: Weigh, ds_r2_valley: Valley, ds_r2_critic: Critic, ds_r2_ring: Ring }

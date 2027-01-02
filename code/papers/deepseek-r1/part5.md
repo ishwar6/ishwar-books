@@ -39,7 +39,7 @@ The introduction gives the whole recipe before §2.3 explains it. Read it once n
 
 ## Two questions after R1-Zero {§2.3}
 
-[Part 4](part-4-r1-zero-and-the-aha-moment.md) ended with R1-Zero's two problems: poor readability and language mixing. Section 2.3 opens with two questions that come straight from them.
+[Part 4](part-4-r1-zero-and-the-aha-moment.md#drawback-of-deepseek-r1-zero) ended with R1-Zero's two problems: poor readability and language mixing. Section 2.3 opens with two questions that come straight from them.
 
 > [!PAPER] · §2.3 · page 9
 > [![Section 2.3: two natural questions arise: can reasoning performance be further improved or convergence accelerated by incorporating a small amount of high-quality data as a cold start, and how can we train a user-friendly model that produces clear and coherent Chains of Thought and strong general capabilities; the pipeline consists of four stages](/img/papers/deepseek-r1/p5-two-questions.png)](/img/papers/deepseek-r1/p5-two-questions.png)
@@ -83,7 +83,7 @@ So the group teaches nothing about right answers. The same holds if every answer
 
 How rare are they? [Part 3](part-3-rewards-and-the-template.md#how-often-does-a-group-teach-anything) derives the chance that a group of $$G$$ answers holds both right and wrong ones. It is $$1 - p^G - (1-p)^G$$, where $$p$$ is the chance that one answer is right.
 
-Take the group of 16 that DeepSeek used. For a question that the model solves 1 time in 100, only 0.149 of the groups teach anything. If a few good examples lift that to 1 time in 10, the share becomes $$1 - 0.1^{16} - 0.9^{16} = 0.815$$. That is five and a half times more useful groups for the same computing. The two values of $$p$$ are our examples; the paper reports no such rate.
+Take the group of 16 that DeepSeek used. For a question that the model solves 1 time in 100, only 0.149 of the groups teach anything. If a few good examples lift that to 1 time in 10, the share becomes $$1 - 0.1^{16} - 0.9^{16} = 0.815$$. That is about five and a half times as many useful groups, from the same number of sampled answers. The two values of $$p$$ are our examples; the paper reports no such rate.
 
 There is a second problem: a rare signal is also a rough one. Take a group with exactly one right answer. Its rewards are one 1 and $$G - 1$$ zeros, so the mean is $$1/G$$. The average of the squares is $$1/G$$ too, because $$1^2 = 1$$. So the variance is $$1/G - 1/G^2$$, and the standard deviation is $$\sqrt{G-1}/G$$. Now divide the distance from the mean by it:
 
@@ -240,6 +240,10 @@ So the summary is the part meant for people, and for a finished answer also the 
 > Stage 2 closes most of the AIME gap. RL on top of Dev-1 gives Dev-2, which reaches 74.0 on AIME. Dev-3 is the first model of this branch above R1-Zero there, with 78.1. The final R1 reaches 79.8.
 >
 > One caution. In v1, R1-Zero's AIME pass@1 is 71.0 (Table 2). In this long-version table it is 77.9. The two versions report different R1-Zero numbers; compare numbers only inside one version.
+
+Put three tests together, and the stages become a path:
+
+{{SCENE:ds_r5_map|Each ball is one model of the long version's Table 3. To the right is IF-Eval, up is AIME 2024, and to the back is AlpacaEval 2.0. The R1 branch starts low on AIME with Dev-1. Stage 2 goes up, stage 3 goes up and right, and stage 4 goes mostly to the back. R1-Zero stands alone: strong on AIME, weak on the other two.}}
 
 {{FIG:sk5_bars|In short: two rows of the long version's Table 3, drawn to scale. On AIME 2024 the five models score 77.9 (R1-Zero), 59.0 (Dev-1), 74.0 (Dev-2), 78.1 (Dev-3) and 79.8 (R1). On IF-Eval they score 46.6, 71.7, 72.0, 78.1 and 83.3. Dev-1 follows instructions better than R1-Zero but scores lower on AIME. Dev-2 closes most of that gap, and Dev-3 is the first to pass R1-Zero.}}
 
@@ -443,7 +447,7 @@ final reward of §2.3.2 for a group of 4 answers to the English question (accura
 
 The fourth answer mixes more than case B: only 0.375 of its thinking words are English. Check the first advantage by hand. The four rewards are 2, 1.545, 1 and 0.375, with mean 1.230 and standard deviation 0.702. So the first advantage is $$(2 - 1.230)/0.702 = +1.097$$.
 
-The advantages come from the same `group_advantages()` function as in [Part 2](part-2-grpo.md), so the standard deviation divides by $$G - 1$$. That is why accuracy alone gives $$\pm 0.866$$ here and not $$\pm 1$$.
+The advantages come from the same `group_advantages()` function as in [Part 2](part-2-grpo.md#grpo-in-code-two-ways), so the standard deviation divides by $$G - 1$$. That is why accuracy alone gives $$\pm 0.866$$ here and not $$\pm 1$$.
 
 With accuracy alone, the clean answer and the mixed answer get the same push, +0.866. With the sum, the clean one gets +1.097 and the mixed one only +0.449. In this group both are still pushed up, because both are above the group's mean reward. That is not guaranteed, as we see next.
 
@@ -612,8 +616,9 @@ def norm(s):
     """Make two ways of writing one answer look the same: no spaces, no \\left/\\right, \\dfrac -> \\frac, ..."""
     s = s.strip().strip('$').rstrip('.')
     s = re.sub(r'\\text\{([^}]*)\}', r'\1', s)
+    s = re.sub(r'(?<=\d),(?=\d{3}\b)', '', s)                     # 1,000 -> 1000, but the pair -2,1 keeps its comma
     for a, b in [('\\left', ''), ('\\right', ''), ('\\dfrac', '\\frac'), ('\\tfrac', '\\frac'), ('\\!', ''),
-                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\%', ''), ('%', ''), ('\\$', ''), (' ', ''), (',', '')]:
+                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\$', ''), (' ', '')]:
         s = s.replace(a, b)
     return s
 
@@ -826,6 +831,8 @@ $$
 
 $$N$$ is the number of all samples and $$\bar{L}$$ their mean length. The bottom is about 4.31 billion tokens, one pass over the data. So general samples are 22.1% of the samples but only 5.9% of the tokens. The loss of SFT is usually an average over tokens ([Background](background-the-road-to-r1.md)).
 
+{{SCENE:ds_r5_volume|The 804,745 samples as blocks. The width is the number of samples. First all blocks have the same height, and general samples fill 22.1% of the space. Then each block gets the height of its mean length, so its volume is its tokens. Now general samples fill only 5.9%. STEM and logic are one thin block.}}
+
 If every token has equal weight, longer samples add more terms to that average. The table does not say how much of the real loss comes from each domain. The paper does not say how it weights the samples.
 
 ### Why stage 3 starts again from V3-Base
@@ -872,7 +879,7 @@ What does the loss feel like in numbers? With the gap of 1, the loss is $$-\log 
 {{FIG:rk5_scale|In short: answer A has the score 2 and answer B has the score 1. The gap is 1, and the sigmoid turns it into a chance: A is preferred 73 times in 100 and B 27 times.}}
 
 > [!DEFINITION] Preference reward model
-> A model that reads a prompt and an answer and outputs one number. It is trained so that preferred answers get higher numbers than rejected ones. The Bradley-Terry rule is $$P(A \succ B) = \sigma(r_A - r_B)$$. A score gap of 0 means a coin flip; a large gap means near certainty.
+> In the common form, a model that reads a prompt and an answer and outputs one number. It is trained so that preferred answers get higher numbers than rejected ones. The Bradley-Terry rule is $$P(A \succ B) = \sigma(r_A - r_B)$$. A score gap of 0 means a coin flip; a large gap means near certainty.
 
 > [!PAPER] · §2.3.4 · page 11
 > [![Helpfulness focuses exclusively on the final summary, minimizing interference with the underlying reasoning process; harmlessness evaluates the entire response of the model, including both the reasoning process and the summary](/img/papers/deepseek-r1/p5-helpful-harmless.png)](/img/papers/deepseek-r1/p5-helpful-harmless.png)
@@ -906,7 +913,7 @@ The long version tells how these reward models were built. The details below are
 >
 > The helpfulness labels came from DeepSeek-V3 as a judge, not from people. A judge model tends to prefer whichever answer it sees first. Asking four times with a random order, and averaging, makes that smaller; we compute how much below. They also kept only pairs with a clear winner: a score difference above 1. Chosen and rejected answers have about the same length, which gives the reward model less reason to learn "longer is better".
 >
-> The two models learn in two ways. Helpfulness uses a "pairwise loss": which of two answers is better. The paper does not print that loss; the Bradley-Terry loss above is the usual one. Safety is point-wise: is this one answer safe or not, by written rules. The label belongs to the answer, not to the question: one question can get a safe and an unsafe answer.
+> The two models learn in two ways. Helpfulness uses a "pairwise loss": which of two answers is better. The paper does not print that loss; the Bradley-Terry loss above is the usual one. Its Equation 5 writes this reward as a function of two answers, where our example scores each answer alone. Safety is point-wise: is this one answer safe or not, by written rules. The label belongs to the answer, not to the question: one question can get a safe and an unsafe answer.
 
 How much does the shuffling help? Here is a small model of it, ours and not the paper's. Let $$\Delta$$ be the true difference between the two answers. The judge adds a bonus $$b$$ to the answer that it sees first. In query $$j$$, the sign $$s_j$$ is $$+1$$ if the better answer came first and $$-1$$ if it came second. The measured difference is the average over the four queries:
 
@@ -914,9 +921,9 @@ $$
 \hat{\Delta} = \Delta + \frac{b}{4}\sum_{j=1}^{4} s_j, \qquad \mathbb{E}[\hat{\Delta}] = \Delta, \qquad \operatorname{sd}[\hat{\Delta}] = \frac{b}{\sqrt{4}} = \frac{b}{2} .
 $$
 
-The average of one $$s_j$$ is 0, so the bias is gone on average. But one pair is judged only four times. Each $$s_j$$ has the variance 1, so the mean of four has the variance 1/4, and the typical error left over is $$b/2$$.
+The average of one $$s_j$$ is 0, so the bonus adds nothing on average. But one pair is judged only four times. Each $$s_j$$ has the variance 1, so the mean of four has the variance 1/4, and the typical error left over is $$b/2$$.
 
-The two orders are perfectly balanced only if exactly two of the four are $$+1$$. That happens in 6 of the 16 cases, 0.375. So on average over many pairs the bias is gone. For one pair, the typical error left over is half of what a single query would leave. A fixed plan, two times each way, would remove this kind of error completely.
+The two orders are perfectly balanced only if exactly two of the four are $$+1$$. That happens in 6 of the 16 cases, 0.375. So before any filter, the bias is gone on average over many pairs. But DeepSeek keeps only the pairs with a measured gap above 1, and that choice favours pairs where the bonus helped. For one pair, the typical error left over is half of what a single query would leave. A fixed plan, two times each way, would remove this kind of error completely.
 
 > [!PAPER] DeepSeek-AI, arXiv v2 (2026, long version) · §3.2.2 · page 8
 > [![The second RL stage of the long version: the reward is the sum of a reasoning reward, a general reward and a language reward; the reasoning reward is the rule reward; the general reward is the reward model score plus the format reward; a reduced temperature of 0.7; 1,700 training steps, with general instruction data and preference rewards only in the final 400 steps, because more steps with the model-based reward may lead to reward hacking](/img/papers/deepseek-r1/p5-long-rl2.png)](/img/papers/deepseek-r1/p5-long-rl2.png)
@@ -945,7 +952,7 @@ We read it like this: one prompt is either a reasoning prompt or a general one, 
 
 The two numbers are never compared with each other. GRPO compares only the 16 answers to the same prompt, and all of them have the same kind of reward. So a maths prompt and a letter need no common scale.
 
-Inside one prompt the scales do matter. Say two letters have the judge scores 1.2 and 0.5 and the language rewards 0 and 1. Their sums are 1.2 and 1.5, so the second wins. With a judge that gives numbers twice as large, the sums are 2.4 and 2.0, and the first wins. A sum without weights still has weights: the sizes of its parts.
+Inside one prompt the scales do matter. Say two letters both get the format point. Their judge scores are 1.2 and 0.5, and their language rewards are 0 and 1. The sums are 2.2 and 2.5, so the second wins. With a judge that gives numbers twice as large, the sums are 3.4 and 3.0, and the first wins. A sum without weights still has weights: the sizes of its parts.
 
 Two more numbers show the danger. In the long version's Figure 6, the mean reward rises from 3.53 (first ten points) to 4.35 (last ten points). Over the same run, the Codeforces pass@1 is 0.335 at step 50, at most 0.346 at step 350, and 0.289 at step 700. We read both curves from the coordinates in the PDF. So the judge's score went up by almost a quarter while the coding score lost about a sixth of its best value.
 

@@ -28,3 +28,28 @@ export function search(mode: SearchMode) {
   return { frames, first }
 }
 export const RUNS: Record<SearchMode, ReturnType<typeof search>> = { good: search('good'), blind: search('blind'), cap: search('cap') }
+
+/** An exam of 30 new questions, k answers to each, true score 0.8. Model A has the chance 0.8 on every question. Model B always solves 80% of the questions and never the others. */
+export const EXAM = 30, TRUE = 0.8
+/** The standard errors from the formula of the page. */
+export const errorA = (k: number) => Math.sqrt((TRUE * (1 - TRUE)) / k / EXAM), ERROR_B = Math.sqrt((TRUE * (1 - TRUE)) / EXAM)
+/** The chance of each exam score, in steps of one question, from `n` independent tries. A score between two steps goes to the nearer one. */
+export function spread(n: number) {
+  const out = new Array<number>(EXAM + 1).fill(0)
+  let log = n * Math.log(1 - TRUE)                       // the log of the chance of 0 right; then from j to j + 1
+  for (let j = 0; j <= n; j++) {
+    out[Math.round((j / n) * EXAM)] += Math.exp(log)
+    log += Math.log((n - j) / (j + 1)) + Math.log(TRUE / (1 - TRUE))
+  }
+  return out
+}
+
+/** Five saved answers, two of them right. Every way to pick k of them. */
+export const ANSWERS = [true, true, false, false, false]
+export function picks(k: number) {
+  const out: number[][] = []
+  const go = (from: number, have: number[]) => { if (have.length === k) { out.push(have); return } for (let i = from; i < ANSWERS.length; i++) go(i + 1, [...have, i]) }
+  go(0, [])
+  return out
+}
+export const holds = (pick: number[]) => pick.some((i) => ANSWERS[i])

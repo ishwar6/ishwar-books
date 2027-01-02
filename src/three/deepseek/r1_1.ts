@@ -10,3 +10,8 @@ export function cut(p: number[]) {
   const kept = p.map((v) => { const on = before < TOP_P; before += v; return on ? v : 0 }), s = kept.reduce((a, b) => a + b, 0)
   return kept.map((v) => v / s)
 }
+
+/** The vote on page 1: the chance of exactly j right answers among five, when one is right with the chance p. */
+export const ways = (j: number) => [1, 5, 10, 10, 5, 1][j]
+export const right = (j: number, p: number) => ways(j) * p ** j * (1 - p) ** (5 - j)
+export const wins = (p: number) => right(3, p) + right(4, p) + right(5, p)

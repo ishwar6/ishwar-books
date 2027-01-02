@@ -22,3 +22,10 @@ export const real = (i: number, t: number) => t < LEN[i]
 export const ROW = CELL.map((row, i) => mean(row.slice(0, LEN[i])))
 export const LOSS = mean(ROW), NO_MASK = mean(CELL.map(mean))
 export const TOKEN_MEAN = CELL.reduce((s, row, i) => s + row.slice(0, LEN[i]).reduce((a, b) => a + b, 0), 0) / LEN.reduce((a, b) => a + b, 0)
+
+/** The 40 held-out questions with saved text, before and after the run of the Instruct model: 1 right, 0 wrong. From results/r1_part8_eval_instruct.json. */
+export const BEFORE = '1100001000000000000100000000011001000000', AFTER = '0110001000100000101000110100001010010000'
+export const TILES = BEFORE.length
+/** 1: became right. -1: became wrong. 0: no change. */
+export const changeOf = (i: number) => Number(AFTER[i]) - Number(BEFORE[i])
+export const sumOf = (s: string) => [...s].filter((v) => v === '1').length

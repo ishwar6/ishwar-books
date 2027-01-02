@@ -71,7 +71,7 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 >
 > **What it means:**
 >
-> Each code benchmark has its own rules. For Codeforces, the model solves the problems of ten past contests, and expert-written tests check its code. From the problems it solves, the authors compute the rating and the percentile it would have earned. [Part 1](part-1-the-big-idea.md) explained both numbers.
+> Each code benchmark has its own rules. For Codeforces, the model solves the problems of ten past contests, and expert-written tests check its code. From the problems it solves, the authors compute the rating and the percentile it would have earned. Part 1 explained the [percentile](part-1-the-big-idea.md#figure-1) and the [rating](part-1-the-big-idea.md#summary-of-evaluation-results).
 >
 > SWE-Bench Verified gives the model a real bug in a real Python project. "Agentless" means a fixed pipeline: find the file, write a patch, run the tests. The model does not explore the repository on its own. Aider asks for edits in a "diff" format: the model writes only the changes, not the whole file.
 >
@@ -155,7 +155,9 @@ This is the **standard error**, Equation 2 of [Miller (2024)](https://arxiv.org/
 
 For R1 on AIME: $$\sqrt{0.798 \times 0.202 / 30} = 0.073$$, or 7.3 points. The 95% range is then about 14 points on each side. This is the careful, widest version: it treats each question as asked once. The next step shows what more samples change.
 
-**Do 64 samples for each question shrink this?** Only in part. There are two kinds of luck: which questions are on the test, and which answers the model happened to write. Let $$x$$ be the model's true chance on one question. Some questions have a high $$x$$, others a low one. The two kinds of variance add up, and more samples divide only the second:
+**Do 64 samples for each question shrink this?** Only in part. There are two kinds of luck: which questions are on the test, and which answers the model happened to write.
+
+Let $$x$$ be the model's true chance on one question. Some questions have a high $$x$$, others a low one. For one question, take the $$k$$ answers as independent draws. The two kinds of variance then add up, and more samples divide only the second:
 
 $$
 \text{SE}^2 = \frac{1}{n}\left[\text{Var}(x) + \frac{\text{mean of } x(1 - x)}{k}\right]
@@ -166,6 +168,8 @@ This is §3.1 of the same paper, in our notation. $$\text{Var}(x)$$ is how much 
 Two extreme models with the same score of 0.8 show the point. Model A has a chance of 0.8 on every question, so $$\text{Var}(x) = 0$$. With $$k = 64$$ its standard error is $$\sqrt{0.8 \times 0.2 / 64 / 30} = 0.009$$, or 0.9 points.
 
 Model B always solves 24 of the questions and never solves the other 6. Then $$x(1-x)$$ is 0 everywhere, and $$\text{Var}(x) = 0.16$$. Its standard error is $$\sqrt{0.16 / 30} = 0.073$$, or 7.3 points, for every $$k$$. Sixty-four samples do not help at all, because the luck is in the questions.
+
+{{SCENE:ds_r7_luck|The chance of each score on an exam of 30 new questions, for two models with a true score of 80%. With one answer to each question, models A and B look the same. With 64 answers, the row of A shrinks to a narrow peak. The row of B does not change, because its luck is in the questions.}}
 
 {{FIG:rk7_two|In short: two models with the same score of 0.8 on 30 questions, 64 answers each. Model A has a chance of 0.8 on every question, and its error is 0.9 points. Model B solves 24 and never solves 6, and its error is 7.3 points.}}
 
@@ -198,7 +202,7 @@ The only difference between the two modes is one line:
     kw = dict(do_sample=True, temperature=TEMP, top_p=TOP_P) if sample else dict(do_sample=False, temperature=None, top_p=None)
 ```
 
-math-verify grades only the text after `</think>`, the summary. It accepts any matching result that it can read there, in a box or not. An answer that never closes its thinking has no summary and counts as wrong. In this run, every summary that the limit cut scored 0, and every accepted summary held a right box.
+math-verify grades only the text after `</think>`, the summary. By its own rules it picks one result there, a boxed one first, and compares it with the right answer. An answer that never closes its thinking has no summary and counts as wrong. In this run, every summary that the limit cut scored 0, and every accepted summary held a right box.
 
 We measure repetition three ways. The repeated 4-gram rate is the share of 4-token windows that already appeared earlier in the same answer. A loop is a tail of 512 tokens that repeats with a fixed period. The last measure is the longest block of tokens that an answer writes twice.
 
@@ -281,7 +285,7 @@ What we did see is the cut itself. Greedy hit the limit on 3 of 8 problems, samp
 
 Some of these had the result already. Of the 14 cut answers, 3 hold the right answer in a box inside the thinking, but the cut came before the summary gave it. Our grader does not read the thinking. We cannot say how many of the others would have ended right with more tokens.
 
-Twenty-one of 21 does not mean "always right". Take 21 independent tries with a chance of 86.7% each. All of them succeed about once in 20 times, because $$0.867^{21} = 0.05$$. Our 21 answers are not even independent: they come from only six problems.
+Twenty-one of 21 does not mean "always right". Take 21 independent tries with a chance of 86.7% each. All of them succeed about once in 20 times, because $$0.867^{21} = 0.05$$. Our 21 answers are not independent tries of that kind: they come from only six problems, and answers to one problem share its difficulty.
 
 We had only one checkpoint, so we could not test the claim about checkpoints. But we did see how coarse a greedy score is. On the problem with gold answer $$90^\circ$$, greedy gives 0, but 2 of 4 samples are right, so pass@1 for that problem is 0.5. On the $$\frac{14}{3}$$ problem, greedy gives 1 and sampling gives 3 of 4. Greedy decoding gives one answer, which scores 0 or 1. Sampling estimates the share of answers that are right.
 
@@ -342,6 +346,10 @@ The score of a benchmark is the mean of this over all questions.
 
 A tiny example you can check by hand: $$n = 5$$ samples, $$c = 2$$ right, $$k = 2$$ tries. Call the right samples A and B and the wrong ones x, y and z. There are $$\binom{5}{2} = 10$$ pairs. The pairs with no right sample are x-y, x-z and y-z: $$\binom{3}{2} = 3$$ of them. So the estimate of pass@2 is $$1 - 3/10 = 0.7$$. Seven of the ten pairs hold a right answer.
 
+Watch the count go through all picks:
+
+{{SCENE:ds_r7_picks|Five answers, two right (green) and three wrong (pink). The scene lifts every possible pick of k answers, one after another, and puts it on a pile. For k = 1, 2 of 5 picks hold a right answer. For k = 2 it is 7 of 10, and for k = 3 it is 9 of 10. That share is the estimate of pass@k.}}
+
 {{FIG:sk7_pairs|In short: 5 answers, 2 of them right, give 10 possible pairs. Only 3 pairs hold no right answer, so 7 of 10 do, and the estimate of pass@2 is 0.7.}}
 
 With $$k = 1$$ the formula becomes $$1 - \frac{n-c}{n} = \frac{c}{n}$$, the share of right samples. That is exactly the paper's pass@1. So the paper's formula is the $$k = 1$$ case of Chen et al.'s.
@@ -385,6 +393,11 @@ The first test handles a corner case. If there are fewer than $$k$$ wrong sample
 **Method 2: the formula as written, with exact integers**, and the numpy one-liner that Chen et al. print in their Figure 3. A brute-force check lists every subset.
 
 ```python
+import itertools
+import math
+import numpy as np
+
+
 def pass_at_k_comb(n, c, k):
     """Method 2a: the formula as written, with exact integers from math.comb."""
     return 1 - math.comb(n - c, k) / math.comb(n, k)   # math.comb(a, b) = 0 when b > a
@@ -493,7 +506,7 @@ def cons_at_k_own(answers, gold, ties='fraction'):
 
 Method 2 does the same with `collections.Counter(votes).most_common(1)` for the "first" rule, and `numpy.unique(..., return_counts=True)` for the "fraction" rule. The two methods agreed on all six cases.
 
-The code compares strings. Real maths answers need one more step first: $$90$$ and $$90^\circ$$ are the same answer here. So in our real runs, math-verify first puts equal answers into one group, and the groups get the votes. Every result that it can read after `</think>` votes there, even from an answer that was cut. Five cut few-shot answers voted in this way with a half-written result, and this did not change cons@4.
+The code compares strings. Real maths answers need one more step first: $$90$$ and $$90^\circ$$ are the same answer here. So in our real runs, math-verify first puts equal answers into one group, and the groups get the votes. Each answer has at most one vote, for the one result that math-verify picks after `</think>`. A cut answer can vote too. Five cut few-shot answers voted with a number or expression from a half-written summary, and this did not change cons@4.
 
 The third case in the output shows the reason cons@64 can beat pass@1 by a lot. The right answer "12" appears in only 3 of 8 samples, so pass@1 is 0.375. But the wrong answers are all different, so "12" still wins the vote and cons@8 is 1.
 
@@ -669,7 +682,7 @@ This is our reading; the R1 paper gives the three reasons below.
 >
 > **Is the step right?** Some steps are wrong but useful. "Assume x is positive" may be a guess the model later drops. A step can also be right but useless. Labelling needs a judge who understands the whole solution. Labels from a model are not reliable enough, and labels from people do not scale to millions of RL samples.
 >
-> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](part-3-rewards-and-the-template.md) explained why the authors avoided neural rewards for R1-Zero for this reason. A reliable rule that compares the boxed answer with the true one lowers this risk. Errors in reading or comparing answers can still pay for a wrong output.
+> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](part-3-rewards-and-the-template.md#why-not-a-neural-reward-model) explained why the authors avoided neural rewards for R1-Zero for this reason. A reliable rule that compares the boxed answer with the true one lowers this risk. Errors in reading or comparing answers can still pay for a wrong output.
 >
 > The authors still grant PRMs two uses: reranking the top N answers a model wrote, and assisting guided search, as in Snell et al. (2024). Their negative verdict is narrower: in their large-scale RL experiments, the gain was small for the extra compute.
 
@@ -699,7 +712,7 @@ $$
 Q(a) = \frac{W(a)}{N(a)}
 $$
 
-$$W(a)$$ is the sum of those values. The back-up step adds each new value to $$W$$ and 1 to $$N$$, for every branch on the path. A branch with no visits has $$Q = 0$$ here. (In a game of two players, the value changes its sign at every move, because my win is your loss. In text there is only one player.)
+$$W(a)$$ is the sum of those values. The back-up step adds each new value to $$W$$ and 1 to $$N$$, for every branch on the path. A branch with no visits has $$Q = 0$$ here. (In a game of two players, the value runs from -1, a loss, to +1, a win. It changes its sign at every move, because my win is your loss. Text has one player.)
 
 The rule is a design choice, and its shape does a job. $$Q$$ says "this went well". $$U$$ says "this looks promising and we hardly looked".
 
@@ -861,7 +874,7 @@ The cap of two children copies the authors' "maximum extension limit". It keeps 
 >
 > Rejection sampling keeps only good patches as fine-tuning data, so it needs no tests during RL. Asynchronous evaluation lets generation continue while earlier answers are still being tested.
 
-We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. It also adds a line: "Now solve this problem in the same way." The rest stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
+We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. It also adds a line: "Now solve this problem in the same way." Two line breaks, not a space, now stand before the final instruction. The sampling stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
 
 ```text
 == fewshot

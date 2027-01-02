@@ -16,3 +16,13 @@ export const SIEVES = ['finished', 'right answer', 'one language', 'no long para
 /** How many answers pass the first n sieves. */
 export const left = (n: number) => PROBLEMS.reduce((sum, p) => sum + p.stops.filter((s) => s >= n).length, 0)
 export const problemsLeft = (n: number) => PROBLEMS.filter((p) => p.stops.some((s) => s >= n)).length
+
+/** Three rows of the long version's Table 3: IF-Eval, AIME 2024, AlpacaEval 2.0. */
+export const MODELS: [name: string, ifEval: number, aime: number, alpaca: number][] = [['R1-Zero', 46.6, 77.9, 24.7], ['Dev-1', 71.7, 59, 50.1], ['Dev-2', 72, 74, 55.8], ['Dev-3', 78.1, 78.1, 62.1], ['R1', 83.3, 79.8, 87.6]]
+
+/** The long version's Table 5: samples and mean tokens. STEM and logic together are the rest of the two totals. */
+const ALL = 804745, MEAN = 5355.3, known: [string, number, number][] = [['Math', 395285, 6094.2], ['Code', 211129, 7435.7], ['General', 177812, 1419.8]]
+const rest = ALL - known.reduce((a, [, n]) => a + n, 0), restTokens = ALL * MEAN - known.reduce((a, [, n, l]) => a + n * l, 0)
+export const DOMAINS: [name: string, samples: number, tokens: number][] = [known[0], known[1], ['STEM, logic', rest, restTokens / rest], known[2]]
+export const shareOf = (i: number, tokens: boolean) => (tokens ? (DOMAINS[i][1] * DOMAINS[i][2]) / (ALL * MEAN) : DOMAINS[i][1] / ALL)
+export const TABLE5 = { samples: ALL, mean: MEAN }

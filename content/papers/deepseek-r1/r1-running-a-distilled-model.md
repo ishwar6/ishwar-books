@@ -11,7 +11,9 @@ tags: [deepseek, reasoning, reinforcement-learning, chain-of-thought, distillati
 
 ## Running a distilled model
 
-The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a laptop. Its base model is Qwen2.5-Math-1.5B (§2.4). So we can do something that is hard with the 671B models. We ask the same question to the base model and to the reasoning model, on one machine, and look at every token. The script is `r1_part1.py`; everything runs on an Apple laptop GPU (`mps`) in float32. At 4 bytes for each number, the weights of the two models take 13.3 GB of memory, so a laptop with 16 GB is tight.
+The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a laptop. Its base model is Qwen2.5-Math-1.5B (§2.4). So we can do something that is hard with the 671B models. We ask the same question to the base model and to the reasoning model, on one machine, and look at every token. The script is `r1_part1.py`; both models run on an Apple laptop GPU (`mps`) in float32. Only the sampling step of our own loop runs on the CPU.
+
+At 4 bytes for each number, the weights of the two models take 13.3 GB of memory, so a laptop with 16 GB is tight.
 
 ```text
 == 1. The two models (float32 on mps)
@@ -20,7 +22,9 @@ The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a lapto
   same shapes: True; mean |difference| of one weight matrix (layer 0 up_proj): 0.00406
 ```
 
-The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
+The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers. The distilled model has two separate ones, with different values. Each has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference.
+
+The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
 
 The prompts differ too. The student gets its chat format and an open `<think>` tag, and the base model gets plain text. So the runs below compare each model as it is used. They do not isolate the effect of the weights.
 
@@ -176,7 +180,7 @@ This is a small model, and it makes a silly mistake: twelve breakfasts a day. Bu
 
 Where does the habit come from? The distillation may have taught the style. But one sample cannot show that, and our prompt also asks for step-by-step work.
 
-The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They took 100 answers per question. For nearly half of the questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
+The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They picked questions where R1-Zero had checked itself at least once in eight tries, and took 100 answers to each. For nearly half of these questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
 
 Then the model keeps checking. It finds 18 dollars early, and then it checks again, and again. The end of its thinking and the start of its answer:
 
@@ -204,7 +208,7 @@ How does the code check an answer? For the student, it takes the content of the 
 
 One limit: the pattern for the base model misses a box with braces inside, such as a fraction. Our two answers are whole numbers, so this changes nothing here.
 
-Method 1 is our own checker: remove spaces, dollar signs and units, then compare the strings. Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
+Method 1 is our own checker. It removes spaces, commas, dollar signs, a final full stop and every `\text{...}` part, which often holds a unit. Then it compares the strings. A unit in plain letters stays, so "18 dollars" does not match "18". Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
 
 ```python
 def check(pred, gold):

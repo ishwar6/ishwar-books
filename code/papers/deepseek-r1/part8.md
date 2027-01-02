@@ -57,7 +57,7 @@ The three pages walk through the files in the order a question meets them. For e
 >
 > This one paragraph is the whole instruction. The model reads it, then the question, then "Assistant:", and it continues the text. A base model was trained only to continue text, so the template frames the question as a conversation that it can continue.
 >
-> The two tag pairs are what the rules check later. The thinking goes between the think tags, and the final answer between the answer tags. [Part 3](part-3-rewards-and-the-template.md) explains the template in full.
+> The two tag pairs are what the rules check later. The thinking goes between the think tags, and the final answer between the answer tags. [Part 3](part-3-rewards-and-the-template.md#training-template) explains the template in full.
 
 > [!PAPER] · §2.2.3 · page 6
 > [![Section 2.2.3: the authors intentionally limit their constraints to this structural format, to accurately observe the model's natural progression during the RL process](/img/papers/deepseek-r1/p8-limit.png)](/img/papers/deepseek-r1/p8-limit.png)
@@ -140,7 +140,7 @@ With the plain template, about 84 of 100 groups would teach nothing about the fo
 
 This counts one reward with two values. The full reward of the next section can be 0, 1 or 2, so three chances add up: $$p_0^G + p_1^G + p_2^G$$. Here $$p_j$$ is the chance of a total of $$j$$ points. With the chances 0.25, 0.5 and 0.25 and $$G = 8$$, that is 0.4%.
 
-{{FIG:rk8_groups|In short: a group teaches only when its answers differ. On the left, all eight answers fail, so the rewards push nothing. On the right, three pass and five fail, so there is something to compare.}}
+{{FIG:rk8_groups|In short: a group teaches only when its answers differ. On the left, all eight answers fail the format check, so this check pushes nothing. On the right, three pass and five fail, so there is something to compare.}}
 
 The prefill does not tell the model how to reason, so it keeps the spirit of §2.2.3. The rewards still see the full text: `full_completion` puts the tag back in front of what the model wrote.
 
@@ -155,7 +155,7 @@ The prefill does not tell the model how to reason, so it keeps the spirit of §2
 >
 > **What it means:**
 >
-> Many maths questions have one fixed answer, so a program can check it. (A proof has not, and the paper limits this reward to fixed results.) The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
+> Many maths questions have one fixed answer, so a program can check it. (A proof can take many right forms, so comparing one result is not enough there.) The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
 >
 > So the paper asks for the answer in a fixed place, for example inside a box. Our place is the answer tags. The rule reads the text between them and compares it with the known answer. No model judges anything.
 
@@ -306,7 +306,7 @@ format 0: '<think> a <answer> 5 </answer>'
 >
 > Scientific notation goes through a float, so `1e-1` is not exactly 1/10, and `1e999` raises an error. `Fraction(a)` alone would read `1e-1` exactly.
 >
-> We left these holes in the code, because the saved runs used it. We did close one after the runs: `\boxed words {18}` once counted as a box with 18 in it. Now the brace must come right after `\boxed`. No saved answer of either run contains `\boxed`, so no saved reward or score changes.
+> We left these holes in the code, because the saved runs used it. We did close one after the runs: `\boxed words {18}` once counted as a box with 18 in it. Now the brace must come right after `\boxed`. None of the answers whose text we kept contains `\boxed`, so their rewards stay the same. We kept the text of 160 of the 800 test answers, so we cannot check the rest again.
 >
 > On the 400 held-out answers of each run, our rule and the math_verify procedure below gave the same score every time. The library itself ran only where an answer had a complete pair of answer tags. We did not save all training answers, so we cannot say how often a hole paid there.
 
@@ -354,7 +354,9 @@ Now the heart of the method. GRPO comes from an earlier DeepSeek paper on maths,
 
 ### Step 1: sample a group
 
-Four letters name the sizes of the tables in the code. $$B$$ is the number of answers in the batch, and $$P$$ is the length of the longest prompt. $$T$$ is the length of the longest answer, and $$V$$ is the size of the vocabulary. In the check on the next page, 2 questions with 4 answers each give $$B = 8$$ and $$T = 96$$. Qwen has $$V = 151{,}936$$, so the scores there form a table of $$8 \times 96 \times 151{,}936$$ numbers.
+Four letters name the sizes of the tables in the code. $$B$$ is the number of answers in the batch, and $$P$$ is the length of the longest prompt. $$T$$ is the length of the longest answer, and $$V$$ is the number of scores at each position. Qwen's tokenizer has only 151,665 entries; the other scores are padding.
+
+In the check on the next page, 2 questions with 4 answers each give $$B = 8$$ and $$T = 96$$. Qwen has $$V = 151{,}936$$, so the scores there form a table of $$8 \times 96 \times 151{,}936$$ numbers.
 
 {{FIG:p8_map_grpo_sample|You are here: sample_group writes G answers to each question with the current model.}}
 
@@ -382,7 +384,7 @@ def sample_group(model, tok, prompts, G, max_new_tokens, temperature=1.0):
 
 The function repeats each prompt G times, so the G answers to one question sit side by side. Padding on the left lines up the ends of the prompts, which is where generation starts. We sample at temperature 1 with no top-p or top-k filter, so the answers come from the model's real distribution. The later version of the paper also uses temperature 1.
 
-Generation stops at the string `</answer>`, or at an end-of-text token, or at the length limit. When one answer stops early, `generate` fills the rest of its row with padding. For Qwen the padding token is the same token as end-of-text, so the ids alone cannot tell a sampled end from a filler.
+Generation stops at the string `</answer>`, or at an end-of-text token, or at the length limit. The last token can carry an extra sign, such as `><`. We keep it, so that answer loses the format point. It happened once in the saved answers. When one answer stops early, `generate` fills the rest of its row with padding. For Qwen the padding token is the same token as end-of-text, so the ids alone cannot tell a sampled end from a filler.
 
 `completion_lengths` decides from how the row stopped. An answer that stopped on `</answer>` ends with the token that completes the string. An answer that stopped on a sampled end token keeps that token, because the model chose it. An answer that hit the limit keeps everything.
 
@@ -631,7 +633,7 @@ It is Equation 3 of DeepSeekMath in our notation. The average over questions, $$
 
 **The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the clip can remove credit for a move, but it cannot add any.
 
-Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](part-2-grpo.md) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
+Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](part-2-grpo.md#the-settings-v1-does-not-give) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
 
 ```text
 Eq. 1 term, A = +1, ratio 1.5: min(+1.50, +1.20) = +1.20
@@ -667,9 +669,9 @@ The ratio is not 1 only when the model changed since sampling. With one optimise
 >
 > **What it means:**
 >
-> The reference model is a frozen copy of the model from before training. This term grows when the model drifts away from it, and the loss pays $$\beta$$ times that amount. It is a leash: the model can move, but every step away costs a little.
+> The reference model is a fixed copy. In our run it is the model from before training; R1-Zero replaced its copy every 400 steps. This term grows when the model drifts away from it, and the loss pays $$\beta$$ times that amount. It is a leash: the model can move, but every step away costs a little.
 >
-> The form $$x - \ln x - 1$$ is never negative and is 0 only at $$x = 1$$. It estimates the KL divergence from samples alone, without a sum over the whole vocabulary. [Part 2](part-2-grpo.md) shows why the estimate is right on average, when the tokens are sampled from the current model $$\pi_\theta$$.
+> The form $$x - \ln x - 1$$ is never negative and is 0 only at $$x = 1$$. It estimates the KL divergence from samples alone, without a sum over the whole vocabulary. [Part 2](part-2-grpo.md#equation-2-a-kl-that-is-never-negative) shows why the estimate is right on average, when the tokens are sampled from the current model $$\pi_\theta$$.
 >
 > In our loop that condition holds only for the first mini-batch of a step. After the first optimiser step, the model has changed, but the tokens were sampled by the old model. The KL we log for later mini-batches is then an estimate on old-policy samples, with no correction. It is close when the model moves little, but it is not exact. TRL computes the same thing, unless its `use_bias_correction_kl` setting is on. That setting multiplies each token's KL term by the ratio, which corrects the average, as shown below.
 
@@ -1091,6 +1093,8 @@ first AdamW step for the gradients 0.5, -0.5, 0.0005, -0.0005: ['-3.000e-06', '3
 
 Halving all gradients changes almost nothing, and so clipping hardly shrinks this step. Only gradients near $$\epsilon$$ move their weight less: a gradient of $$10^{-8}$$ gives half a learning rate, and one of $$10^{-9}$$ about a tenth. Most weights move by about a full learning rate at once, each in the direction the first batch prefers. In the TRL check, 73% of the 494 million weights moved by 0.9 to 1.1 learning rates in the first step.
 
+The largest move was 1.272 learning rates, which seems to break the rule. It is rounding. A float32 number between 32 and 64 can only change in steps of $$2^{-18}$$, and that is 1.272 times $$3 \times 10^{-6}$$.
+
 Each move is tiny, but they all work together. That is how one step could take the word " First" from 0.325 to 0.00001. Later steps are calmer: gradients that change their sign from batch to batch cancel in $$m$$, but not in $$v$$.
 
 We did not use a warm-up, which starts with a smaller learning rate. It is the usual cure.
@@ -1212,7 +1216,7 @@ The KL was back at 0.143 by step 2.
 >
 > The paper compares two ways to make a small model reason: RL on the small model itself, and distillation from a big one. For small models, it says, RL costs a lot and may still fall short. It does not say why, and it does not claim that RL can never find new behaviour.
 >
-> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, the accuracy rule gives almost no signal. Differences in format can still give positive advantages. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](part-4-r1-zero-and-the-aha-moment.md) weighs the evidence). [Part 6](part-6-distillation.md) shows the paper's own test on a 32B model.
+> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, the accuracy rule gives almost no signal. Differences in format can still give positive advantages. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](part-4-r1-zero-and-the-aha-moment.md#was-the-aha-moment-new) weighs the evidence). [Part 6](part-6-distillation.md#distillation-or-rl) shows the paper's own test on a 32B model.
 
 Our plan was to try the base model first. If it earned almost no accuracy reward, we would switch to the instruction-tuned model. It earned almost none, and its held-out accuracy fell.
 
@@ -1313,6 +1317,8 @@ $$
 
 On the 40 questions with saved text, $$W = 9$$ and $$F = 4$$. That is a gain of 0.125 with a standard error of 0.089, which proves little alone. For all 200 we know only $$W - F = 45$$, because we did not save the other verdicts.
 
+{{SCENE:ds_r8_flip|The 40 held-out questions with saved text, one tile each. A green tile is raised when the answer is right: 7 before training, 12 after. The third view shows only what changed. Nine tiles rise, because they became right, and four sink, because they became wrong. The gain of 5 hides 13 changes.}}
+
 The saved ones still give limits. At least 4 questions became wrong. At most 30 did, because 33 were right before and 3 of those are known to have stayed right. So the standard error lies between 0.033 and 0.049, and the gap is 4.6 to 6.9 of them. Luck alone almost never gives that; 2 is a common line for "probably real".
 
 For the base model the same count gives 2.3 to 3.6 standard errors for the fall from 0.10 to 0.04, so that evidence is weaker. All of this covers only the choice of questions. This is one run with one seed, and another seed could give another gain, so we do not claim a precise size.
@@ -1374,7 +1380,7 @@ In both fixed runs the largest KL came at step 1, which fits the large first ste
 >
 > Over about 8,000 steps, R1-Zero's answers grow from a few hundred tokens to nearly 10,000. Nobody asked for longer answers. The authors read this as the model learning to think longer because it helps. The curve alone cannot prove that, and the loss may add to it. With the same negative advantage and ratios and no clipping, a longer answer gets a smaller penalty for each token.
 >
-> This is the curve everyone wants to reproduce. [Part 4](part-4-r1-zero-and-the-aha-moment.md) reads it in detail.
+> This is the curve everyone wants to reproduce. [Part 4](part-4-r1-zero-and-the-aha-moment.md#the-self-evolution-process) reads it in detail.
 
 > [!PAPER] · §2.2.4 · page 8
 > [![Section 2.2.4: the computation ranges from generating hundreds to thousands of reasoning tokens, allowing the model to explore and refine its thought processes in greater depth](/img/papers/deepseek-r1/p8-thinking.png)](/img/papers/deepseek-r1/p8-thinking.png)
@@ -1419,7 +1425,7 @@ minute  78.1  after step  121  footprint  29.0 GB
 minute  79.1  after step  122  footprint  29.0 GB
 ```
 
-Over the 80 readings of the fixed run, the footprint stayed between 20 and 34 GB, with no upward trend. It moves from reading to reading because a reading can land anywhere inside a step. The logits of 8 answers over a vocabulary of 151,936 tokens take a lot of memory while they exist. The step time stayed flat too, as the seconds-per-step column of the windows table shows. So the run used its whole 80 minutes for 122 steps instead of stalling.
+Over the 80 readings of the fixed run, the footprint stayed between 20 and 34 GB, with no upward trend. It moves from reading to reading because a reading can land anywhere inside a step. The logits of 8 answers, with 151,936 scores at each position, take a lot of memory while they exist. The step time stayed flat too, as the seconds-per-step column of the windows table shows. So the run used its whole 80 minutes for 122 steps instead of stalling.
 
 Generation is the slow part of RL. Each of our rollouts writes 32 answers of up to 300 tokens before the model can learn anything, and then takes 2 optimiser steps. In the later paper, each R1-Zero rollout wrote 8,192 answers of up to 32,768 tokens (65,536 after step 8,200). Then it took 16 optimiser steps.
 
@@ -1468,7 +1474,7 @@ TRL passes the extra columns of the dataset, here `gold`, to every reward functi
 
 Three settings matter. `lr_scheduler_type='constant'` keeps the learning rate fixed, as in our loop. `use_bias_correction_kl=False` gives the KL of Eq. 2, as the loss check on the page before showed. And generation must stop at `</answer>`, as ours does. TRL passes `generation_kwargs` to `transformers`, but a stop string also needs the tokenizer, which TRL does not pass. So we bind the tokenizer to `model.generate` with `functools.partial`.
 
-Without the stop string, TRL would keep sampling after `</answer>`. Those extra tokens would enter its loss, its KL and its lengths, while the rewards might see only the cut text. That is a different objective.
+Without the stop string, TRL would keep sampling after `</answer>`. Those extra tokens would enter its loss, its KL and its lengths. The rewards would read them too: more text after the tag fails the format check, and a second answer could replace the first.
 
 Our loop also sets AdamW's $$\beta_2$$ to 0.99, and this script leaves it at the default, 0.999. Add `adam_beta2=0.99` to match it.
 
@@ -1492,7 +1498,7 @@ The library is the right tool for real work: it adds vLLM for fast sampling, man
 
 ## Run it yourself
 
-The code needs Python, `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. Our versions are `torch` 2.14.1, `transformers` 5.18.0, `trl` 1.18.2 and `math-verify` 0.9.0. The TRL check calls an internal method, so another TRL version can break it. We ran it on a Mac with 64 GB of memory.
+The code needs Python 3.11 or newer (we used 3.12), `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. Our versions are `torch` 2.14.1, `transformers` 5.18.0, `trl` 1.18.2 and `math-verify` 0.9.0. The TRL check calls an internal method, so another TRL version can break it. We ran it on a Mac with 64 GB of memory.
 
 The script chooses `mps` or the processor; for an NVIDIA card, change its `dev` line to `'cuda'`. We have not tested that.
 

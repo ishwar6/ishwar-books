@@ -68,7 +68,7 @@
     {"t": "Why the ratio ρ?", "c": 2, "n": ["ρ = new chance ÷ old chance", "the answers were written by the old weights", "0.20 → 0.25: ρ = 1.25", "whole answer, ρ = 1: REINFORCE form, with A as the weight"]},
     {"t": "What does the clip do?", "c": 4, "n": ["good answer: this term is flat above 1 + ε", "bad answer: this term is flat below 1 − ε", "the min keeps the full push on a mistake", "it stops the pay, it does not forbid the move"]},
     {"t": "Per answer or per token?", "c": "bad", "n": ["the paper writes one ratio for the whole answer", "300 tokens, each × 1.01: the answer × 19.79", "so code takes the min of both terms for each token, then the mean"]},
-    {"t": "How is the KL estimated?", "c": 3, "n": ["k3 = x − log x − 1, x = π reference ÷ π policy", "never negative, and 0 only at x = 1", "its average is the true KL, if the policy wrote the tokens", "then its average slope is that of the swapped KL; V3.2 uses ρ · k3"]},
+    {"t": "How is the KL estimated?", "c": 3, "n": ["k3 = x − log x − 1, x = π reference ÷ π policy", "never negative, and 0 only at x = 1", "its average over the next token is the true KL, if the policy wrote it", "then its average slope is that of the swapped KL; V3.2 uses ρ · k3"]},
     {"t": "Why is the KL in the loss?", "c": 0, "n": ["in PPO's reward the fees of all tokens add up", "so a long answer would pay more", "a mean over tokens takes the length away"]}
    ]
   },
@@ -200,7 +200,7 @@
     {"t": "How to read an AIME score?", "c": 0, "n": ["standard error ≈ √(score · (1 − score) ÷ n), for other problems", "32B student: about 8.1 points, an estimate", "a gap of 3 points says little"]},
     {"t": "Who finds R1's text likely?", "c": 4, "n": ["a real R1 text: base loss 0.480, distilled 0.259", "“Wait”: base 13.71, distilled 4.03 nats", "the base's own plain answer: the base is lower", "each has its own prompt, so it is not training alone"]},
     {"t": "What did my test show?", "c": 1, "n": ["16 problems, limit 2,048 tokens: 0.484 against 0.328", "all 31 finished answers right, 33 were cut off", "gain 0.156, error 0.142: too small to prove it"]},
-    {"t": "Copy or RL on one 32B model?", "c": 2, "n": ["copy R1's answers: AIME 72.6", "over 10K steps of RL: 47.0, level with QwQ", "RL can only reward what the model already writes", "the copy is ahead in all five columns"]}
+    {"t": "Copy or RL on one 32B model?", "c": 2, "n": ["copy the 800k examples: AIME 72.6", "over 10K steps of RL: 47.0, level with QwQ", "RL can only reward what the model already writes", "the copy is ahead in all five columns"]}
    ]
   },
   "papers/deepseek-r1/part-7-results-failures-and-limits": {

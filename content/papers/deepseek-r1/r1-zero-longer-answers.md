@@ -46,7 +46,7 @@ The [page before this one](part-4-r1-zero-and-the-aha-moment.md) read the scores
 >
 > "External adjustments" would be things like a reward for long answers, a rule "think for at least 2,000 tokens", or examples of long solutions. The authors used none. The model was free to write 50 tokens or 5,000 tokens. It chose to write more, step after step.
 >
-> "Test-time computation" (the words in the paper) is the compute spent while answering, as opposed to training. Each extra token is one more pass through the network. A longer answer is, quite literally, more computing spent on the problem.
+> "Test-time computation" (the words in the paper) is the compute spent while answering, as opposed to training. Normally the network runs once for each new token. (A trick called speculative decoding can accept several tokens in one run.) So a longer answer means more computing spent on the problem.
 
 We read these lengths from the coordinates in the PDF of the later version, which draws the same run. The curve itself is smoothed by the authors. For the values every 500 steps, we average the points within 60 steps on each side. Around the change of the limit we use 50 steps on each side, so step 8,000 appears with two slightly different values:
 
@@ -75,7 +75,7 @@ GRPO gives each answer an advantage. That is its reward minus the group mean, di
 
 Work the tiny example by hand. The rewards are 0, 0, 1, 1, with mean 0.5. Each reward is 0.5 away from the mean, so the standard deviation is 0.5.
 
-The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the two right answers. If one of them holds the words "let me verify this", those tokens go up too. It pushes down the tokens of the two wrong answers.
+The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the two right answers. If one of them holds the words "let me verify this", those tokens get an upward push too. It pushes down the tokens of the two wrong answers.
 
 One step changes the model very little. But in this example the change has a direction: toward the longer answers. If longer answers keep winning, many small steps can add up. The reward has no cost per token, so nothing in it pushes back. The KL term keeps the model from moving too far from the reference policy, and the maximum length of an answer sets a hard limit.
 
@@ -104,6 +104,10 @@ $$
 The covariance is positive when long answers tend to have high advantages. So in this small model the rule is short. **Answers grow when the longer answers in a group win more often, and they shrink when the shorter ones do.** It is a first-order rule, and real GRPO updates need not follow it. The reward never mentions length. Length is carried along by whatever wins.
 
 Check it on the four answers of the figure, with 300, 450, 1,200 and 1,500 tokens. Each has chance 1/4, so the mean length is 862.5 and the mean advantage is 0. Then $$\mathbb{E}[A L] = (-300 - 450 + 1200 + 1500)/4 = 487.5$$. With $$\eta = 0.1$$ the rule predicts 48.75 more tokens. The exact update gives 48.6 more.
+
+Repeat this update, and the mean length keeps moving:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_r4_drift"></div><figcaption>Four answers as blocks: the width is the chance, the height is the length. The glass plate is the mean length. At the start it lies at 862.5 tokens. One update lifts it by 48.6. After ten, the two long right answers take 88% of the width. Turn the rewards round, and the same rule makes the answers shorter.</figcaption></figure>
 
 Three honest notes complete the picture. The first one comes from DeepSeek itself.
 
@@ -199,7 +203,7 @@ We also measured length, not checking. A longer answer can hold more steps, more
 >
 > Reflection is the model reading its own work and asking whether it is right. In text it looks like "Wait, let me check that step" or "That gives a negative length, which is impossible". Exploring an alternative looks like "Alternatively, we could use the quadratic formula". Both are what a good student does on an exam.
 >
-> "Not explicitly programmed" is true in a narrow sense: the template of Table 1 does not ask for them, and no reward counts them ([Part 3](part-3-rewards-and-the-template.md)). The paper's earlier sentence says the authors avoided "mandating reflective reasoning" on purpose, so that they could watch what appears.
+> "Not explicitly programmed" is true in a narrow sense: the template of Table 1 does not ask for them, and no reward counts them ([Part 3](r1-reward-hacking-and-the-template.md#training-template)). The paper's earlier sentence says the authors avoided "mandating reflective reasoning" on purpose, so that they could watch what appears.
 
 The v1 paper describes these behaviours but does not count them. The later version does.
 
@@ -274,7 +278,7 @@ answers with at least one "wait": 159/160
 
 The two methods agree on every total. The contrast is total. In 160 answers, the base model never wrote "wait", "let me check" or "alternatively". The distill wrote "wait" 719 times, and 159 of its 160 answers contain at least one. Per 1,000 tokens that is 2.45 "wait"s, so the count is not only a side effect of longer answers.
 
-The distill was trained on R1's answers, so it most likely copied the habit from them. Where R1 got it is less clear. Its first examples were written to contain reflection and checking, by the later version of the paper ([Part 5](part-5-the-r1-pipeline.md)). So the "wait" of this small model looks like the one in Table 3, but our run cannot trace it back to R1-Zero.
+The distill was trained on the 800k examples of R1's third stage, so it most likely copied the habit from them. An earlier checkpoint, Dev-2, wrote their reasoning. Where Dev-2 got the habit is less clear. Its first examples were written to contain reflection and checking, by the later version of the paper ([Part 5](part-5-the-r1-pipeline.md)). So the "wait" of this small model looks like the one in Table 3, but our run cannot trace it back to R1-Zero.
 
 One more line is worth a look. The distill's answers graded wrong contain more "wait"s than its right ones: 5.41 against 3.00 per answer. But 96 of these 99 are long ones that our limit cut off, and they hold 532 of the 536 "wait"s.
 

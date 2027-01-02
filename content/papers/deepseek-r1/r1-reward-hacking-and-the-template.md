@@ -91,7 +91,7 @@ The R1 paper comes back to this in §4.2, where it lists the attempts that faile
 >
 > **What it means:**
 >
-> Here the word is "inevitably", stronger than the "may suffer" of §2.2.2. The authors had tried it. This is the same sentence as in §2.2.2, now as a report of a failure, not only as a reason. [Part 7](part-7-results-failures-and-limits.md) reads the full list of failed attempts.
+> Here the word is "inevitably", stronger than the "may suffer" of §2.2.2. The authors had tried it. This is the same sentence as in §2.2.2, now as a report of a failure, not only as a reason. [Part 7](r1-failed-ideas-and-limits.md#unsuccessful-attempts) reads the full list of failed attempts.
 
 ### Hacking a weak reward on purpose
 
@@ -120,7 +120,7 @@ def strict_reward(output, gold):
     return accuracy_reward_ours(ans, gold)
 ```
 
-The strict rule runs the format parser (Method 2) first, because we saw above that the regex lets broken outputs through. Only then does `answer_block` take the text between the answer tags. The count and `extract_boxed` together ask for one `\boxed` with its brace right after it. In LaTeX, `\\` is a line break, so `\\boxed{18}` is not a box and earns 0. This is still a small parser, not a full reader of LaTeX.
+The strict rule runs the format parser (Method 2) first, because we saw above that the regex lets broken outputs through. Only then does `answer_block` take the text between the answer tags. The count and `extract_boxed` together ask for one `\boxed` with a pair of braces after it. A space before the brace is allowed. In LaTeX, `\\` is a line break, so `\\boxed{18}` is not a box and earns 0. This is still a small parser, not a full reader of LaTeX.
 
 We scored three outputs for the duck-egg question. The honest one solves it. The "number spray" writes every whole number from 0 to 1000 inside the answer tags. The third writes 30 boxes, one for each number from 0 to 29.
 
@@ -226,7 +226,7 @@ Qwen/Qwen2.5-0.5B        think  6/32  answer tags  8/32  strict format  1/32  co
 
 Three things stand out. First, the format is almost never right. Each model wrote the strict shape once in 32 tries. Most outputs leave out the tags: 46 of the 64 hold none of the four. Of those 46, our checker accepted 6, and math-verify accepted 9 when it read the whole output. The template asks politely, and a base model does not have to obey.
 
-Second, the maths model already knows some maths. It got the accuracy point for 8 of 32 answers. In this run both checkers got the same text, cut out by `final_answer`, and they agreed on all 64. But that function found nothing in 34 answers and an empty text in one.
+Second, the maths model already knows some maths. It got the accuracy point for 8 of 32 answers. In this run both checkers got the same text, cut out by `final_answer`, and the scores agree on all 64. But that function found nothing in 34 answers, which scored 0 without a check. So the checkers really compared 30 texts, and one of those was empty.
 
 The result changes when math-verify reads the whole output by itself. We checked the saved answers again in this way. The two methods then agree on 61 of 64, and math-verify counts 11 right answers of the maths model, not 8. It finds three that sit in plain text. Most of the 8 sit in a `\boxed{}` with no tags at all, so they score 1, not 2. The 0.5B model got no accuracy point with either method.
 

@@ -157,6 +157,8 @@ first AdamW step for the gradients 0.5, -0.5, 0.0005, -0.0005: ['-3.000e-06', '3
 
 Halving all gradients changes almost nothing, and so clipping hardly shrinks this step. Only gradients near $$\epsilon$$ move their weight less: a gradient of $$10^{-8}$$ gives half a learning rate, and one of $$10^{-9}$$ about a tenth. Most weights move by about a full learning rate at once, each in the direction the first batch prefers. In the TRL check, 73% of the 494 million weights moved by 0.9 to 1.1 learning rates in the first step.
 
+The largest move was 1.272 learning rates, which seems to break the rule. It is rounding. A float32 number between 32 and 64 can only change in steps of $$2^{-18}$$, and that is 1.272 times $$3 \times 10^{-6}$$.
+
 Each move is tiny, but they all work together. That is how one step could take the word " First" from 0.325 to 0.00001. Later steps are calmer: gradients that change their sign from batch to batch cancel in $$m$$, but not in $$v$$.
 
 We did not use a warm-up, which starts with a smaller learning rate. It is the usual cure.
@@ -278,7 +280,7 @@ The KL was back at 0.143 by step 2.
 >
 > The paper compares two ways to make a small model reason: RL on the small model itself, and distillation from a big one. For small models, it says, RL costs a lot and may still fall short. It does not say why, and it does not claim that RL can never find new behaviour.
 >
-> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, the accuracy rule gives almost no signal. Differences in format can still give positive advantages. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](part-4-r1-zero-and-the-aha-moment.md) weighs the evidence). [Part 6](part-6-distillation.md) shows the paper's own test on a 32B model.
+> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, the accuracy rule gives almost no signal. Differences in format can still give positive advantages. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](r1-zero-aha-moment.md#was-the-aha-moment-new) weighs the evidence). [Part 6](r1-distilled-models-tested.md#distillation-or-rl) shows the paper's own test on a 32B model.
 
 Our plan was to try the base model first. If it earned almost no accuracy reward, we would switch to the instruction-tuned model. It earned almost none, and its held-out accuracy fell.
 
@@ -379,6 +381,8 @@ $$
 
 On the 40 questions with saved text, $$W = 9$$ and $$F = 4$$. That is a gain of 0.125 with a standard error of 0.089, which proves little alone. For all 200 we know only $$W - F = 45$$, because we did not save the other verdicts.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_r8_flip"></div><figcaption>The 40 held-out questions with saved text, one tile each. A green tile is raised when the answer is right: 7 before training, 12 after. The third view shows only what changed. Nine tiles rise, because they became right, and four sink, because they became wrong. The gain of 5 hides 13 changes.</figcaption></figure>
+
 The saved ones still give limits. At least 4 questions became wrong. At most 30 did, because 33 were right before and 3 of those are known to have stayed right. So the standard error lies between 0.033 and 0.049, and the gap is 4.6 to 6.9 of them. Luck alone almost never gives that; 2 is a common line for "probably real".
 
 For the base model the same count gives 2.3 to 3.6 standard errors for the fall from 0.10 to 0.04, so that evidence is weaker. All of this covers only the choice of questions. This is one run with one seed, and another seed could give another gain, so we do not claim a precise size.
@@ -440,7 +444,7 @@ In both fixed runs the largest KL came at step 1, which fits the large first ste
 >
 > Over about 8,000 steps, R1-Zero's answers grow from a few hundred tokens to nearly 10,000. Nobody asked for longer answers. The authors read this as the model learning to think longer because it helps. The curve alone cannot prove that, and the loss may add to it. With the same negative advantage and ratios and no clipping, a longer answer gets a smaller penalty for each token.
 >
-> This is the curve everyone wants to reproduce. [Part 4](part-4-r1-zero-and-the-aha-moment.md) reads it in detail.
+> This is the curve everyone wants to reproduce. [Part 4](r1-zero-longer-answers.md#the-self-evolution-process) reads it in detail.
 
 > [!PAPER] · §2.2.4 · page 8
 > [![Section 2.2.4: the computation ranges from generating hundreds to thousands of reasoning tokens, allowing the model to explore and refine its thought processes in greater depth](/img/papers/deepseek-r1/p8-thinking.png)](/img/papers/deepseek-r1/p8-thinking.png)
@@ -485,7 +489,7 @@ minute  78.1  after step  121  footprint  29.0 GB
 minute  79.1  after step  122  footprint  29.0 GB
 ```
 
-Over the 80 readings of the fixed run, the footprint stayed between 20 and 34 GB, with no upward trend. It moves from reading to reading because a reading can land anywhere inside a step. The logits of 8 answers over a vocabulary of 151,936 tokens take a lot of memory while they exist. The step time stayed flat too, as the seconds-per-step column of the windows table shows. So the run used its whole 80 minutes for 122 steps instead of stalling.
+Over the 80 readings of the fixed run, the footprint stayed between 20 and 34 GB, with no upward trend. It moves from reading to reading because a reading can land anywhere inside a step. The logits of 8 answers, with 151,936 scores at each position, take a lot of memory while they exist. The step time stayed flat too, as the seconds-per-step column of the windows table shows. So the run used its whole 80 minutes for 122 steps instead of stalling.
 
 Generation is the slow part of RL. Each of our rollouts writes 32 answers of up to 300 tokens before the model can learn anything, and then takes 2 optimiser steps. In the later paper, each R1-Zero rollout wrote 8,192 answers of up to 32,768 tokens (65,536 after step 8,200). Then it took 16 optimiser steps.
 
@@ -534,7 +538,7 @@ TRL passes the extra columns of the dataset, here `gold`, to every reward functi
 
 Three settings matter. `lr_scheduler_type='constant'` keeps the learning rate fixed, as in our loop. `use_bias_correction_kl=False` gives the KL of Eq. 2, as the loss check on the page before showed. And generation must stop at `</answer>`, as ours does. TRL passes `generation_kwargs` to `transformers`, but a stop string also needs the tokenizer, which TRL does not pass. So we bind the tokenizer to `model.generate` with `functools.partial`.
 
-Without the stop string, TRL would keep sampling after `</answer>`. Those extra tokens would enter its loss, its KL and its lengths, while the rewards might see only the cut text. That is a different objective.
+Without the stop string, TRL would keep sampling after `</answer>`. Those extra tokens would enter its loss, its KL and its lengths. The rewards would read them too: more text after the tag fails the format check, and a second answer could replace the first.
 
 Our loop also sets AdamW's $$\beta_2$$ to 0.99, and this script leaves it at the default, 0.999. Add `adam_beta2=0.99` to match it.
 
@@ -558,7 +562,7 @@ The library is the right tool for real work: it adds vLLM for fast sampling, man
 
 ## Run it yourself
 
-The code needs Python, `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. Our versions are `torch` 2.14.1, `transformers` 5.18.0, `trl` 1.18.2 and `math-verify` 0.9.0. The TRL check calls an internal method, so another TRL version can break it. We ran it on a Mac with 64 GB of memory.
+The code needs Python 3.11 or newer (we used 3.12), `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. Our versions are `torch` 2.14.1, `transformers` 5.18.0, `trl` 1.18.2 and `math-verify` 0.9.0. The TRL check calls an internal method, so another TRL version can break it. We ran it on a Mac with 64 GB of memory.
 
 The script chooses `mps` or the processor; for an NVIDIA card, change its `dev` line to `'cuda'`. We have not tested that.
 

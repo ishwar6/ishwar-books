@@ -53,8 +53,9 @@ def norm(s):
     """Make two ways of writing one answer look the same: no spaces, no \\left/\\right, \\dfrac -> \\frac, ..."""
     s = s.strip().strip('$').rstrip('.')
     s = re.sub(r'\\text\{([^}]*)\}', r'\1', s)
+    s = re.sub(r'(?<=\d),(?=\d{3}\b)', '', s)                     # 1,000 -> 1000, but the pair -2,1 keeps its comma
     for a, b in [('\\left', ''), ('\\right', ''), ('\\dfrac', '\\frac'), ('\\tfrac', '\\frac'), ('\\!', ''),
-                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\%', ''), ('%', ''), ('\\$', ''), (' ', ''), (',', '')]:
+                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\$', ''), (' ', '')]:
         s = s.replace(a, b)
     return s
 

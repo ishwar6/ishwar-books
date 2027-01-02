@@ -86,7 +86,7 @@ if __name__ == '__main__':
             x['first'] = verify_text(x['gold'], None if ft is None else first_boxed(ft))
         s = summarise(r, 'policy')
         S[tag] = dict(model=tag, **s)
-        whole = sum(x['correct'] for x in r)
+        whole = sum(verify_text(x['gold'], x['text']) for x in r)      # the old rule, computed here, not read from the file
         finished = sum(x['ended'] for x in r)
         closed = sum('</think>' in x['text'] for x in r)
         lv = ', '.join(f'level {k}: {v[0]:.2f}' for k, v in s['by_level'].items())

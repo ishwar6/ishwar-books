@@ -111,6 +111,10 @@ Now put all four candidates for $$a = 3$$ into the left side of the first equati
 
 The last row is the clearest one. The left side is 1.3028 and $$x$$ is -1.3028. Their squares are equal, so squaring made a false statement true.
 
+The scene shows the same four candidates before and after each squaring:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_r4_roots"></div><figcaption>The two sides of the equation for a = 3, as a pair of posts for each candidate. Green pairs are equal. In the first equation only x = 1 works. Squaring once also makes the pair of -1.3028 equal, because the sign is lost. Squaring twice makes all four pairs equal, so the quartic has three false roots.</figcaption></figure>
+
 **A second way to see that there is one solution.** Look at the two sides as curves. When $$x$$ grows, the right side $$x$$ goes up. The left side goes down, because a larger $$x$$ makes the inner root larger, and we subtract it. A falling curve and a rising line can meet at most once.
 
 They do meet. At $$x = 0$$ the left side is $$\sqrt{a - \sqrt{a}}$$, which is above 0 when $$a > 1$$. At $$x = a^2 - a$$ the inner root is $$a$$, so the left side is 0, and the right side is above it. So there is exactly one crossing. This is also why the question says $$a > 1$$.
@@ -255,7 +259,7 @@ And our base model did check its work at times without these words. On problem 2
 >
 > The fix comes in two parts, both in [Part 5](part-5-the-r1-pipeline.md). First, a few thousand readable long answers are used to fine-tune the base model before RL (the "cold start"). Second, a language consistency reward is added during RL: the share of words in the target language.
 
-We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from R1's answers, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions.
+We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from the 800k examples, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions.
 
 Why did R1-Zero mix? Two causes are likely: its base model learned several languages, and no reward checked the language of the thinking. In a later test on a 7B model, DeepSeek added such a reward, and the language stayed consistent ([Part 5](r1-reasoning-rl-and-rejection-sampling.md)). Our run cannot reproduce the mixing.
 

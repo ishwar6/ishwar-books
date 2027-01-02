@@ -176,6 +176,8 @@ When each token has its own reward, $$r$$ becomes the sum of all rewards from to
 
 With $$\lambda = 0.95$$ the first token gets $$0.1 - 0.95 \times 0.3 + 0.95^2 \times 0.7 = 0.447$$. The final reward counts less, and the critic's own guesses count more. That is good only if the critic is good.
 
+{{SCENE:ds_r2_critic|The critic guesses 0.5, 0.6 and 0.3 before the three tokens, and then the reward 1 arrives. Each change of the outlook is a block. The blocks move to the right and stack up to the advantage of token 1. With lambda 1 they add up to 0.5. With 0.95, the later blocks shrink and the sum is 0.447.}}
+
 The later long version of the R1 paper (its Supplementary A.3) tests $$\lambda$$ on another model, DeepSeek-Coder-V2-Lite, with the MATH task. PPO did "considerably worse" than GRPO at $$\lambda = 0.95$$, and came close to it at 1.0. So PPO is sensitive to $$\lambda$$. The test does not show that poor guesses of the critic were the cause.
 
 {{FIG:rk2_critic|In short: the critic guesses the final reward before each token. Its guesses move by +0.1, -0.3 and +0.7, and the moves add up to the reward minus the first guess: 1 - 0.5 = 0.5.}}
@@ -189,7 +191,7 @@ The later long version of the R1 paper (its Supplementary A.3) tests $$\lambda$$
 >
 > The first problem is size: a 7-billion-parameter policy gets a critic of about 7 billion parameters when the two are separate and equal in size. The critic is trained, so it also needs gradients and optimizer state.
 >
-> The second problem is the signal. The reward arrives once, after the last token. The critic must still guess it after token 5, token 50 and token 500. With only this one reward, it learns to make the squared distance between each guess and the final reward small. But early in an answer the end is hard to see, so its targets are noisy.
+> The second problem is the signal. The reward arrives once, after the last token. The critic must still guess it after token 5, token 50 and token 500. With only this one reward, it learns to make the squared distance between each guess and the final reward small. If each token also pays a KL fee, the critic must guess the reward minus the fees still to come. But early in an answer the end is hard to see, so its targets are noisy.
 >
 > The fix avoids the guessing. To know the usual reward for a question, just answer it several times and average. That average is a real measurement, not a prediction, and it costs no extra network.
 
@@ -202,7 +204,7 @@ The later long version of the R1 paper adds a reason that matters for long reaso
 >
 > **What it means:**
 >
-> Picture a critic reading a reasoning model halfway through, just after a wrong intermediate result. Is the answer doomed? Not if the model later writes "Wait, let me check" and fixes it. R1-Zero shows exactly this habit ([Part 4](r1-zero-aha-moment.md)). A critic that judges partial answers would often be wrong about such answers. GRPO judges only complete answers, so this problem does not occur.
+> Picture a critic reading a reasoning model halfway through, just after a wrong intermediate result. Is the answer doomed? Not if the model later writes "Wait, let me check" and fixes it. R1-Zero does stop and go over its steps again, though the paper's example ends before any repair ([Part 4](r1-zero-aha-moment.md)). A critic that judges partial answers would often be wrong about such answers. GRPO judges only complete answers, so this problem does not occur.
 
 How big is the saving? Our script counts the memory for the weights, their gradients and the optimizer state only, with all models on the GPUs at once. A trained model with mixed-precision Adam keeps about 16 bytes per parameter (bf16 weights and gradients, fp32 master weights and two fp32 Adam moments). A frozen model that only runs forward needs 2 bytes per parameter. We assume the critic and the reward model have the same size as the policy.
 
@@ -459,7 +461,7 @@ each of 300 tokens has ratio 0.99: ratio of the whole answer = 0.99^300 = 0.0490
 each of 1000 tokens has ratio 1.01: ratio of the whole answer = 1.01^1000 = 2.096e+04
 ```
 
-If each of 300 tokens becomes 1% more likely, the whole-answer ratio is 19.79. If each becomes 1% less likely, it is 0.049. Changes in both directions can cancel. For a good answer, a clip at 1.2 would then stop the push on most long answers whose tokens all moved the same way. R1's answers run to thousands of tokens.
+If each of 300 tokens becomes 1% more likely, the whole-answer ratio is 19.79. If each becomes 1% less likely, it is 0.049. Changes in both directions can cancel. For a good answer, a clip at 1.2 would then stop the push on most long answers whose tokens all became a little more likely. R1's answers run to thousands of tokens.
 
 So in practice the ratio and the clip apply to each token, and an answer's score is the mean over its tokens. The order matters. For each token, take the smaller of $$\rho A$$ and $$\text{clip}(\rho)\, A$$, and only then average. With $$A = 1$$ and the ratios 1.5 and 0.9, that gives $$(1.2 + 0.9)/2 = 1.05$$. Clipping the mean ratio would give 1.2.
 
@@ -481,7 +483,7 @@ $$
 \nabla_\theta \log \pi_\theta(o_i \mid q) = \sum_{t=1}^{|o_i|} \nabla_\theta \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})
 $$
 
-The per-token form has the same sum, divided by $$|o_i|$$. Each answer alone is thus pushed in the same direction. The batch may not be. Say a good answer of 4 tokens pushes one weight by $$+2$$, and a bad answer of 1 token by $$-1$$. Whole answers give $$(2 - 1)/2 = 0.5$$. Token means give $$(2/4 - 1/1)/2 = -0.25$$, the other way.
+The per-token form has the same sum, divided by $$|o_i|$$. So the reward term pushes each answer alone in the same direction. (A KL term that is not 0 can still turn the whole step.) The batch may not be pushed the same way. Say a good answer of 4 tokens pushes one weight by $$+2$$, and a bad answer of 1 token by $$-1$$. Whole answers give $$(2 - 1)/2 = 0.5$$. Token means give $$(2/4 - 1/1)/2 = -0.25$$, the other way.
 
 So, with all else equal, a token in an answer of 400 tokens counts a quarter as much as one in an answer of 100. This has a side effect. With all else equal, a long wrong answer is pushed down less at each token than a short wrong one. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) call it a length bias, and argue that it explains a part of the growing answers in R1-Zero-like training.
 
@@ -610,7 +612,7 @@ The later long version of the paper gives this reason. In PPO the penalty falls 
 > - At ratio 1 the gradient of $$\rho A$$ for a whole answer has the form of REINFORCE, with $$A$$ as the weight. The group-based $$A$$ changes its average. The mean over tokens also divides it by the length of the answer. Far from 1, a few answers carry most of the weight, and the estimate gets noisy.
 > - The clip with $$\varepsilon$$ removes the incentive to move a token's probability far from the old model in one batch, but does not forbid it. The min keeps every mistake fully penalised.
 > - R1's Equation 1 writes the ratio for a whole answer. DeepSeekMath, our code and TRL with matching settings take the min of the clipped and unclipped terms for each token, then average over the answer. If each of 300 tokens becomes 1% more likely, the whole answer becomes 19.79 times more likely.
-> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative. With tokens from the current policy, its average is the true KL (0.05664 in our example).
+> - Equation 2 is the k3 estimator $$x - \log x - 1$$: never negative. At one place in the text, with tokens from the current policy, its average is the true KL there (0.05664 in our example).
 > - With the same tokens, the average gradient of k3 belongs to the KL with its two sides swapped. Near the reference the two nearly agree. With tokens from an old policy, neither fact holds in general. DeepSeek-V3.2 corrects this: it multiplies k3 by the ratio before it takes the gradient.
 > - The KL term goes into the loss, not into the reward, and as a mean over tokens. So long answers do not pay more, and the group comparison stays clean.
 
@@ -685,6 +687,10 @@ A_{\text{right}} = \frac{1-\hat{p}}{\sqrt{\hat{p}(1-\hat{p})}} = \sqrt{\frac{1-\
 $$
 
 Check it with one right answer of four: $$\hat{p} = 1/4$$ gives $$\sqrt{3} = 1.732$$ and $$-\sqrt{1/3} = -0.577$$, as above. In a group of 16 with one right answer, that answer gets $$\sqrt{15} = 3.873$$ and each wrong one $$-0.258$$. The rarer the success, the larger its push. If the std divides by $$G-1$$, multiply every advantage by $$\sqrt{(G-1)/G}$$.
+
+The scene puts such a group of 16 on a ring.
+
+{{SCENE:ds_r2_ring|Sixteen answers to one question stand on a ring. Right answers rise and wrong ones sink, as far as their advantage says. One right answer gets +3.873, and each of the other fifteen only -0.258. With eight right, all pushes have size 1. With fifteen right, the one mistake gets -3.873. With sixteen right nothing moves.}}
 
 ### What the group mean does to the average push
 
@@ -779,7 +785,7 @@ R1 v1 names $$\varepsilon$$ and $$\beta$$ but gives no values, and it does not g
 >
 > That is far from PPO's usual 0.2. The note warns that a lower value can cut the gradient of many tokens. It does not say how often that happened at 0.2. In our own first step below, every ratio is 1, so 0.2 cuts nothing. After that step, 3 of the 2,553 tokens would be cut in a second one.
 >
-> Here is our own guess at an example. A rare token, such as "Wait" at the start of a self-check, can change its probability a lot in one step. A tight clip would cut exactly such tokens.
+> Here is our own guess at an example. A rare token, such as "Wait" at the start of a self-check, can change its probability a lot in one step. In a good answer, a tight clip stops the push on such a token as soon as its ratio passes $$1 + \varepsilon$$.
 >
 > For our code and run we use $$\varepsilon = 0.2$$ (PPO's value and TRL's default), so that the clip is visible, and $$\beta = 0.001$$ from the long version.
 
@@ -874,9 +880,9 @@ The advantages, the loss and the gradients agree to the last bit. In both, 14.29
 
 ## One real GRPO step on a small model
 
-Now the same loss on a real model. The script `r1_part2_run.py` loads Qwen2.5-0.5B-Instruct on a Mac (MPS, float32). For each GSM8K test question, in order, it samples $$G = 8$$ answers at temperature 1, with at most 512 new tokens. A check takes the whole expression in the last `\boxed{}`, or the last number in the text if there is no box. It gives reward 1 when math-verify says that this matches the reference answer, and 0 otherwise.
+Now the same loss on a real model. The script `r1_part2_run.py` loads Qwen2.5-0.5B-Instruct on a Mac (MPS, float32). It goes through the first 12 GSM8K test questions in order. For each one it samples $$G = 8$$ answers at temperature 1, with at most 512 new tokens. A check takes the whole expression in the last `\boxed{}`, or the last number in the text if there is no box. It gives reward 1 when math-verify says that this matches the reference answer, and 0 otherwise.
 
-So a boxed $$3/2$$ counts as 1.5, not as 3. The check can be wrong: it accepts the false equation `\boxed{19=18}` for the answer 18, because it compares the right-hand side. The script keeps the first question whose group has both right and wrong answers. We use $$\varepsilon = 0.2$$ and $$\beta = 0.001$$.
+So a boxed $$3/2$$ counts as 1.5, not as 3. The check can be wrong: it accepts the false equation `\boxed{19=18}` for the answer 18, because it compares the right-hand side. The script stops at the first question whose group has both right and wrong answers. In our run that was the very first one, question 0. We use $$\varepsilon = 0.2$$ and $$\beta = 0.001$$.
 
 One setting needs care. The model's own configuration file asks for a repetition penalty of 1.1, temperature 0.7, top-p 0.8 and top-k 20 whenever it generates. Each of these changes the probabilities the answers are drawn from. Our loss computes log-probabilities from the plain softmax of the logits. If the two differ, $$\pi_{\theta_{old}}$$ in the ratio is not the policy that really sampled the answers, and the run is no longer on-policy. So the script switches all of them off:
 
@@ -933,7 +939,7 @@ torch.log_softmax(logits, -1).gather(-1, ids[:, P:].unsqueeze(-1)).squeeze(-1)  
 
 Here $$P = 93$$ and $$T = 430$$. `log_softmax` turns the scores into log-probabilities, and `gather` picks the one of the token that was written. Forget the shift by one, and every shape still fits but the model trains on the wrong tokens.
 
-Every ratio is exactly 1.0000. The old policy is the model that just sampled, and no step has happened yet, so $$\pi_\theta = \pi_{\theta_{old}}$$. TRL does the same: with one update per batch, it reuses the current log-probabilities, detached, as the old ones.
+Every ratio is exactly 1.0000. The old policy is the model that just sampled, and no step has happened yet, so $$\pi_\theta = \pi_{\theta_{old}}$$. So our script passes the current log-probabilities, detached, as the old ones. TRL can do the same by itself when each batch gets one update. (With vLLM as the sampler it computes the old ones separately.)
 
 In this toy run the reference is also a copy of the same weights. A second forward pass on the GPU differs only by $$7.58 \times 10^{-5}$$ of rounding, so the KL term is 0 too. In real training, after many steps, the reference can differ, and then the KL term can be above 0. As predicted, the loss is 0 (up to rounding) in both methods, and they agree to $$7.5 \times 10^{-9}$$.
 

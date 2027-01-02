@@ -70,6 +70,10 @@ $$
 
 Check it with one right answer of four: $$\hat{p} = 1/4$$ gives $$\sqrt{3} = 1.732$$ and $$-\sqrt{1/3} = -0.577$$, as above. In a group of 16 with one right answer, that answer gets $$\sqrt{15} = 3.873$$ and each wrong one $$-0.258$$. The rarer the success, the larger its push. If the std divides by $$G-1$$, multiply every advantage by $$\sqrt{(G-1)/G}$$.
 
+The scene puts such a group of 16 on a ring.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_r2_ring"></div><figcaption>Sixteen answers to one question stand on a ring. Right answers rise and wrong ones sink, as far as their advantage says. One right answer gets +3.873, and each of the other fifteen only -0.258. With eight right, all pushes have size 1. With fifteen right, the one mistake gets -3.873. With sixteen right nothing moves.</figcaption></figure>
+
 ### What the group mean does to the average push
 
 [The baseline proof](part-2-grpo.md#the-baseline-why-it-is-allowed-and-why-it-helps) had a condition: the baseline must not depend on the answer that it judges. The group mean breaks it, because $$r_i$$ is one of the numbers in the mean. How bad is that? Take $$r_i$$ out of the mean:
@@ -163,7 +167,7 @@ R1 v1 names $$\varepsilon$$ and $$\beta$$ but gives no values, and it does not g
 >
 > That is far from PPO's usual 0.2. The note warns that a lower value can cut the gradient of many tokens. It does not say how often that happened at 0.2. In our own first step below, every ratio is 1, so 0.2 cuts nothing. After that step, 3 of the 2,553 tokens would be cut in a second one.
 >
-> Here is our own guess at an example. A rare token, such as "Wait" at the start of a self-check, can change its probability a lot in one step. A tight clip would cut exactly such tokens.
+> Here is our own guess at an example. A rare token, such as "Wait" at the start of a self-check, can change its probability a lot in one step. In a good answer, a tight clip stops the push on such a token as soon as its ratio passes $$1 + \varepsilon$$.
 >
 > For our code and run we use $$\varepsilon = 0.2$$ (PPO's value and TRL's default), so that the clip is visible, and $$\beta = 0.001$$ from the long version.
 
@@ -258,9 +262,9 @@ The advantages, the loss and the gradients agree to the last bit. In both, 14.29
 
 ## One real GRPO step on a small model
 
-Now the same loss on a real model. The script `r1_part2_run.py` loads Qwen2.5-0.5B-Instruct on a Mac (MPS, float32). For each GSM8K test question, in order, it samples $$G = 8$$ answers at temperature 1, with at most 512 new tokens. A check takes the whole expression in the last `\boxed{}`, or the last number in the text if there is no box. It gives reward 1 when math-verify says that this matches the reference answer, and 0 otherwise.
+Now the same loss on a real model. The script `r1_part2_run.py` loads Qwen2.5-0.5B-Instruct on a Mac (MPS, float32). It goes through the first 12 GSM8K test questions in order. For each one it samples $$G = 8$$ answers at temperature 1, with at most 512 new tokens. A check takes the whole expression in the last `\boxed{}`, or the last number in the text if there is no box. It gives reward 1 when math-verify says that this matches the reference answer, and 0 otherwise.
 
-So a boxed $$3/2$$ counts as 1.5, not as 3. The check can be wrong: it accepts the false equation `\boxed{19=18}` for the answer 18, because it compares the right-hand side. The script keeps the first question whose group has both right and wrong answers. We use $$\varepsilon = 0.2$$ and $$\beta = 0.001$$.
+So a boxed $$3/2$$ counts as 1.5, not as 3. The check can be wrong: it accepts the false equation `\boxed{19=18}` for the answer 18, because it compares the right-hand side. The script stops at the first question whose group has both right and wrong answers. In our run that was the very first one, question 0. We use $$\varepsilon = 0.2$$ and $$\beta = 0.001$$.
 
 One setting needs care. The model's own configuration file asks for a repetition penalty of 1.1, temperature 0.7, top-p 0.8 and top-k 20 whenever it generates. Each of these changes the probabilities the answers are drawn from. Our loss computes log-probabilities from the plain softmax of the logits. If the two differ, $$\pi_{\theta_{old}}$$ in the ratio is not the policy that really sampled the answers, and the run is no longer on-policy. So the script switches all of them off:
 
@@ -317,7 +321,7 @@ torch.log_softmax(logits, -1).gather(-1, ids[:, P:].unsqueeze(-1)).squeeze(-1)  
 
 Here $$P = 93$$ and $$T = 430$$. `log_softmax` turns the scores into log-probabilities, and `gather` picks the one of the token that was written. Forget the shift by one, and every shape still fits but the model trains on the wrong tokens.
 
-Every ratio is exactly 1.0000. The old policy is the model that just sampled, and no step has happened yet, so $$\pi_\theta = \pi_{\theta_{old}}$$. TRL does the same: with one update per batch, it reuses the current log-probabilities, detached, as the old ones.
+Every ratio is exactly 1.0000. The old policy is the model that just sampled, and no step has happened yet, so $$\pi_\theta = \pi_{\theta_{old}}$$. So our script passes the current log-probabilities, detached, as the old ones. TRL can do the same by itself when each batch gets one update. (With vLLM as the sampler it computes the old ones separately.)
 
 In this toy run the reference is also a copy of the same weights. A second forward pass on the GPU differs only by $$7.58 \times 10^{-5}$$ of rounding, so the KL term is 0 too. In real training, after many steps, the reference can differ, and then the KL term can be above 0. As predicted, the loss is 0 (up to rounding) in both methods, and they agree to $$7.5 \times 10^{-9}$$.
 

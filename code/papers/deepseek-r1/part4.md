@@ -24,7 +24,7 @@ Parts 2 and 3 built the machine: GRPO, two rule-based rewards and a one-paragrap
 >
 > The first number is the starting point. Very early in RL, the model already solves 15.6% of the AIME problems. AIME 2024 has 30 problems, so that is between 4 and 5 problems ([Part 1](part-1-the-big-idea.md) introduced the benchmarks).
 >
-> In Figure 2 this value is the first point of the curve, at step 200, so 200 small updates have already happened. The paper gives no score for step 0. Still, the model is close to DeepSeek-V3-Base here, and the base model is not empty. It has read a great deal of mathematics during pre-training.
+> In Figure 2 this value is the first point of the curve, at step 200, so 200 small updates have already happened. The paper gives no score for step 0. So we cannot tell how much of the 15.6% was there before RL. The base model is not empty: it has read a great deal of mathematics during pre-training.
 >
 > The second number is the end point: 71.0%, about 21 of the 30 problems. Between the two points there is only RL. Nobody showed the model a worked solution. The only signal was a 1 or a 0 for each final answer, plus the format check.
 >
@@ -41,7 +41,7 @@ The 71.0% is not one run of the model. It is an average over many answers. The r
 >
 > **What it means:**
 >
-> Greedy decoding always picks the most likely next token. For a short answer that is fine. For an answer of thousands of tokens it often falls into a loop: the same sentence comes back again and again. After one repeat, the repeat is the most likely thing to say. So the authors sample, with a little randomness.
+> Greedy decoding always picks the most likely next token. For a short answer that is fine. For an answer of thousands of tokens it often falls into a loop: the same sentence comes back again and again. One repeat makes the next repeat more likely. So the authors sample, with a little randomness.
 >
 > Sampling has a price. Run the same question twice and you can get one right answer and one wrong one. A single run is a coin toss. The fix is to ask $$k$$ times and take the mean of the 1s and 0s. That mean is an estimate of the chance that one answer is right, which is what "pass@1" means here.
 >
@@ -70,7 +70,7 @@ Question B shows that a vote can also lose. The model found the right answer onc
 {{FIG:sk4_vote|In short: question B has the right answer 5, and the four sampled answers are 5, 7, 9 and 7. Pass@1 is 1/4 = 0.25. The vote picks 7, the most common answer, and it is wrong.}}
 
 > [!IMPORTANT] What our run can show, and what it cannot
-> We cannot run R1-Zero. It is a 671-billion-parameter model, and its training run is not public. We run the released **DeepSeek-R1-Distill-Qwen-1.5B**, a small model fine-tuned on R1's answers ([Part 6](part-6-distillation.md)). Next to it we run its base model **Qwen2.5-Math-1.5B**, prompted with R1-Zero's template from Table 1. The distill gets its own chat format. Both are also told to reason step by step and to put the answer in a box.
+> We cannot run R1-Zero. It is a 671-billion-parameter model, and its training run is not public. We run the released **DeepSeek-R1-Distill-Qwen-1.5B**, a small model fine-tuned on the 800k examples of R1's third stage ([Part 6](part-6-distillation.md)). Next to it we run its base model **Qwen2.5-Math-1.5B**, prompted with R1-Zero's template from Table 1. The distill gets its own chat format. Both are also told to reason step by step and to put the answer in a box.
 >
 > Only the base model also stops when it writes `</answer>`. The base model is our picture of "step 0", and the distill our picture of a model that reasons at length.
 >
@@ -190,7 +190,7 @@ The vote helps both models. For the distill, pass@1 is 0.381 but the vote over 8
 
 {{FIG:p4_table2|Table 2 redrawn as bars. R1-Zero (blue) is best in two panels: AIME with a vote of 64 (86.7) and MATH-500 (95.9). It is a little below o1-0912 on AIME pass@1 and GPQA Diamond, and far below both o1 models on LiveCodeBench (50.0) and the Codeforces rating (1444).}}
 
-Two of the columns are about programming. [Part 1](part-1-the-big-idea.md) met both tests; here is what they measure.
+Two of the columns are about programming. Part 1 met both tests, [LiveCodeBench](part-1-the-big-idea.md#contributions) and [Codeforces](part-1-the-big-idea.md). Here is what they measure.
 
 > [!DEFINITION] LiveCodeBench and the Codeforces rating
 > **LiveCodeBench** is a set of programming problems collected from contests over time. The paper uses problems from August 2024 to January 2025, so they are newer than most training data. A program counts as right only if it passes the hidden tests. The **Codeforces rating** is the score system of the Codeforces contest site. After a contest, the site compares each player's rank with the rank that the ratings predict. That gives a first rating change, which it then corrects across the whole field.
@@ -392,7 +392,7 @@ The [page before this one](part-4-r1-zero-and-the-aha-moment.md) read the scores
 >
 > "External adjustments" would be things like a reward for long answers, a rule "think for at least 2,000 tokens", or examples of long solutions. The authors used none. The model was free to write 50 tokens or 5,000 tokens. It chose to write more, step after step.
 >
-> "Test-time computation" (the words in the paper) is the compute spent while answering, as opposed to training. Each extra token is one more pass through the network. A longer answer is, quite literally, more computing spent on the problem.
+> "Test-time computation" (the words in the paper) is the compute spent while answering, as opposed to training. Normally the network runs once for each new token. (A trick called speculative decoding can accept several tokens in one run.) So a longer answer means more computing spent on the problem.
 
 We read these lengths from the coordinates in the PDF of the later version, which draws the same run. The curve itself is smoothed by the authors. For the values every 500 steps, we average the points within 60 steps on each side. Around the change of the limit we use 50 steps on each side, so step 8,000 appears with two slightly different values:
 
@@ -421,7 +421,7 @@ GRPO gives each answer an advantage. That is its reward minus the group mean, di
 
 Work the tiny example by hand. The rewards are 0, 0, 1, 1, with mean 0.5. Each reward is 0.5 away from the mean, so the standard deviation is 0.5.
 
-The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the two right answers. If one of them holds the words "let me verify this", those tokens go up too. It pushes down the tokens of the two wrong answers.
+The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the two right answers. If one of them holds the words "let me verify this", those tokens get an upward push too. It pushes down the tokens of the two wrong answers.
 
 One step changes the model very little. But in this example the change has a direction: toward the longer answers. If longer answers keep winning, many small steps can add up. The reward has no cost per token, so nothing in it pushes back. The KL term keeps the model from moving too far from the reference policy, and the maximum length of an answer sets a hard limit.
 
@@ -450,6 +450,10 @@ $$
 The covariance is positive when long answers tend to have high advantages. So in this small model the rule is short. **Answers grow when the longer answers in a group win more often, and they shrink when the shorter ones do.** It is a first-order rule, and real GRPO updates need not follow it. The reward never mentions length. Length is carried along by whatever wins.
 
 Check it on the four answers of the figure, with 300, 450, 1,200 and 1,500 tokens. Each has chance 1/4, so the mean length is 862.5 and the mean advantage is 0. Then $$\mathbb{E}[A L] = (-300 - 450 + 1200 + 1500)/4 = 487.5$$. With $$\eta = 0.1$$ the rule predicts 48.75 more tokens. The exact update gives 48.6 more.
+
+Repeat this update, and the mean length keeps moving:
+
+{{SCENE:ds_r4_drift|Four answers as blocks: the width is the chance, the height is the length. The glass plate is the mean length. At the start it lies at 862.5 tokens. One update lifts it by 48.6. After ten, the two long right answers take 88% of the width. Turn the rewards round, and the same rule makes the answers shorter.}}
 
 Three honest notes complete the picture. The first one comes from DeepSeek itself.
 
@@ -545,7 +549,7 @@ We also measured length, not checking. A longer answer can hold more steps, more
 >
 > Reflection is the model reading its own work and asking whether it is right. In text it looks like "Wait, let me check that step" or "That gives a negative length, which is impossible". Exploring an alternative looks like "Alternatively, we could use the quadratic formula". Both are what a good student does on an exam.
 >
-> "Not explicitly programmed" is true in a narrow sense: the template of Table 1 does not ask for them, and no reward counts them ([Part 3](part-3-rewards-and-the-template.md)). The paper's earlier sentence says the authors avoided "mandating reflective reasoning" on purpose, so that they could watch what appears.
+> "Not explicitly programmed" is true in a narrow sense: the template of Table 1 does not ask for them, and no reward counts them ([Part 3](part-3-rewards-and-the-template.md#training-template)). The paper's earlier sentence says the authors avoided "mandating reflective reasoning" on purpose, so that they could watch what appears.
 
 The v1 paper describes these behaviours but does not count them. The later version does.
 
@@ -620,7 +624,7 @@ answers with at least one "wait": 159/160
 
 The two methods agree on every total. The contrast is total. In 160 answers, the base model never wrote "wait", "let me check" or "alternatively". The distill wrote "wait" 719 times, and 159 of its 160 answers contain at least one. Per 1,000 tokens that is 2.45 "wait"s, so the count is not only a side effect of longer answers.
 
-The distill was trained on R1's answers, so it most likely copied the habit from them. Where R1 got it is less clear. Its first examples were written to contain reflection and checking, by the later version of the paper ([Part 5](part-5-the-r1-pipeline.md)). So the "wait" of this small model looks like the one in Table 3, but our run cannot trace it back to R1-Zero.
+The distill was trained on the 800k examples of R1's third stage, so it most likely copied the habit from them. An earlier checkpoint, Dev-2, wrote their reasoning. Where Dev-2 got the habit is less clear. Its first examples were written to contain reflection and checking, by the later version of the paper ([Part 5](part-5-the-r1-pipeline.md)). So the "wait" of this small model looks like the one in Table 3, but our run cannot trace it back to R1-Zero.
 
 One more line is worth a look. The distill's answers graded wrong contain more "wait"s than its right ones: 5.41 against 3.00 per answer. But 96 of these 99 are long ones that our limit cut off, and they hold 532 of the 536 "wait"s.
 
@@ -747,6 +751,10 @@ Now put all four candidates for $$a = 3$$ into the left side of the first equati
 | -1.3028 | 1.3028 | 1.3028 | no, only the sign is wrong |
 
 The last row is the clearest one. The left side is 1.3028 and $$x$$ is -1.3028. Their squares are equal, so squaring made a false statement true.
+
+The scene shows the same four candidates before and after each squaring:
+
+{{SCENE:ds_r4_roots|The two sides of the equation for a = 3, as a pair of posts for each candidate. Green pairs are equal. In the first equation only x = 1 works. Squaring once also makes the pair of -1.3028 equal, because the sign is lost. Squaring twice makes all four pairs equal, so the quartic has three false roots.}}
 
 **A second way to see that there is one solution.** Look at the two sides as curves. When $$x$$ grows, the right side $$x$$ goes up. The left side goes down, because a larger $$x$$ makes the inner root larger, and we subtract it. A falling curve and a rising line can meet at most once.
 
@@ -892,7 +900,7 @@ And our base model did check its work at times without these words. On problem 2
 >
 > The fix comes in two parts, both in [Part 5](part-5-the-r1-pipeline.md). First, a few thousand readable long answers are used to fine-tune the base model before RL (the "cold start"). Second, a language consistency reward is added during RL: the share of words in the target language.
 
-We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from R1's answers, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions.
+We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from the 800k examples, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions.
 
 Why did R1-Zero mix? Two causes are likely: its base model learned several languages, and no reward checked the language of the thinking. In a later test on a 7B model, DeepSeek added such a reward, and the language stayed consistent ([Part 5](r1-reasoning-rl-and-rejection-sampling.md)). Our run cannot reproduce the mixing.
 

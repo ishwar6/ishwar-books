@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import type { LogpsStatus } from '../../three/deepseek/r1_8_logpsScene'
 import type { MeanStatus } from '../../three/deepseek/r1_8_meanScene'
-import { ADV, LEN, LOGITS, LOSS, NO_MASK, ROW, TOKEN_MEAN, WRITTEN, logp, shares } from '../../three/deepseek/r1_8'
+import { ADV, LEN, LOGITS, LOSS, NO_MASK, ROW, TOKEN_MEAN, WRITTEN, logp, shares, AFTER, BEFORE, changeOf, sumOf, TILES } from '../../three/deepseek/r1_8'
 import { Modes, Scene } from '../SceneBox'
+import { V32Scene } from './v32_panel'
 
 const signed = (v: number, d = 3) => `${v < 0 ? '\u2212' : '+'}${Math.abs(v).toFixed(d)}`
 
@@ -55,5 +56,15 @@ function Mean() {
   )
 }
 
+const moved = (v: number) => Array.from({ length: TILES }, (_, i) => changeOf(i)).filter((x) => x === v).length
+const Flip = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/r1_8_flipScene')).createFlipScene} first="change" title="The same questions, twice" group="View"
+    label="Forty tiles, one for each held-out question with saved text. Before training 7 tiles are raised and green, after training 12. In the third view nine tiles that became right stand up and four tiles that became wrong hang below the others."
+    options={[['before', 'Before'], ['after', 'After'], ['change', 'What changed']]}
+    rows={(m) => (m === 'change' ? [['Became right, W', moved(1), 'good'], ['Became wrong, F', moved(-1), 'bad'], ['No change', moved(0)], ['Gain, (W \u2212 F) / 40', ((moved(1) - moved(-1)) / TILES).toFixed(3)]] : [['Right answers', `${sumOf(m === 'before' ? BEFORE : AFTER)} of ${TILES}`, 'good'], ['Accuracy', (sumOf(m === 'before' ? BEFORE : AFTER) / TILES).toFixed(3)]])}
+    say={(m) => (m === 'before' ? 'Question 0 is right, question 2 is wrong.' : m === 'after' ? 'Now question 2 is right, and question 0 is wrong.' : 'The change of each question, not only the two totals.')}
+    note="The Instruct run. Q0 and Q2 are the two questions named in the text. These are only the 40 questions whose text we saved, not all 200." />
+)
+
 /** The 3D scenes of the R1 paper pages, source part8.md. Every key starts with ds_r8_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_r8_logps: Logps, ds_r8_mean: Mean }
+export const SCENES: Record<string, () => ReactNode> = { ds_r8_logps: Logps, ds_r8_mean: Mean, ds_r8_flip: Flip }

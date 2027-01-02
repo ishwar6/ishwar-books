@@ -9,7 +9,9 @@ tags: [deepseek, reasoning, reinforcement-learning, chain-of-thought, distillati
 
 In January 2025, a lab in Hangzhou released a reasoning model. Its reported scores on competition maths were about the same as those of the best closed model of the time. It also published how, and the method was the surprise. Its first model, DeepSeek-R1-Zero, was not fine-tuned on any worked solution.
 
-The lab took a pre-trained model, which could already reason a little, and let it try questions. Two rules scored each try: was the final answer right, and was the reasoning written inside the right tags. From that score, its reasoning became much longer and much better. The main model, DeepSeek-R1, then adds thousands of worked examples and more training stages on top.
+The lab took a pre-trained model, which could already reason a little, and let it try questions. Two rules scored each try: was the final answer right, and was the reasoning written inside the right tags. From that score, its reasoning became much longer and much better.
+
+The main model, DeepSeek-R1, starts again from the same pre-trained model. It learns from thousands of worked examples first, then goes through more stages.
 
 This series reads that paper. The [DeepSeek section](/deepseek) puts R1 among the lab's other models, before and after it.
 
@@ -242,15 +244,19 @@ By hand, with $$p = 0.6$$ and $$k = 5$$:
 
 The sum is 0.683. So five samples and a vote lift 60% to 68%. With 63 samples it is 94.6%.
 
+The scene drops all 32 orders of five samples.
+
+{{SCENE:ds_r1_paths|Five samples, one level for each. A ball goes right when the sample is right, and there are 32 ways down. The size of a ball is the chance of its path. The green bars, 3, 4 and 5 right, win the vote. With 0.6 for one sample they add up to 0.683. Switch to 0.4, and they add up to only 0.317.}}
+
 The paper's 64 is an even number, so a tie is possible. With $$p = 0.6$$, the right answer has more than half of the 64 votes in 93.3% of cases. In another 2.7% it has exactly half, and a tie rule must decide.
 
 {{FIG:rk1_votes|In short: five samples, each right with probability 0.6. Three, four or five right samples win the vote, and those three bars add up to 0.683.}}
 
-Now put in $$p = 0.4$$. Five samples give 0.317, less than 0.4. The vote makes the favourite stronger, and here the wrong answer is the favourite. Real wrong answers often scatter, so a right answer can win with less than half of the votes.
+Now put in $$p = 0.4$$. Five samples give 0.317, less than 0.4. The vote makes the favourite stronger, and here the wrong answer is the favourite. Real wrong answers often scatter, so a right answer can win with under half of the votes.
 
 Say $$p = 0.4$$, and six wrong answers share the other 0.6 equally. Count every way that 15 samples can fall. The right answer then has the most votes, with no tie, 82.4% of the time. This is why the formula is a hard case and not a forecast for AIME.
 
-There is a limit. As the number of samples grows, the vote returns the model's most likely answer more and more surely, right or wrong. With few samples, the gain depends on how all the answers are spread, and on the tie rule. Say the right answer has 0.40 and two wrong ones have 0.41 and 0.19. Then 15 samples still give it the most votes 40.7% of the time. [The maths page of the DeepSeek section](/writings/deepseek-the-maths-of-the-grpo-objective/#rung-15-passk-and-majority-voting) compares the vote with "at least one of $$k$$ is right".
+There is a limit. As the number of samples grows, the vote returns the model's most likely answer more and more surely, right or wrong. With few samples, the gain depends on how all the answers are spread, and on the tie rule. Say the right answer has 0.40 and two wrong ones have 0.41 and 0.19. With 15 samples, the right answer leads alone 40.7% of the time, or wins 46.1% if the answer seen first takes a tie. [The maths page of the DeepSeek section](/writings/deepseek-the-maths-of-the-grpo-objective/#rung-15-passk-and-majority-voting) compares the vote with "at least one of $$k$$ is right".
 
 {{FIG:p1_aime|The AIME 2024 numbers of the introduction next to the models it compares with. Reinforcement learning alone takes R1-Zero from 15.6% (at step 200, the first point of the curve) to 71.0%, and a vote of 64 answers takes it to 86.7%, above the 83.3% of o1-0912 with the same vote.}}
 
@@ -263,9 +269,9 @@ There is a limit. As the number of samples grows, the vote returns the model's m
 >
 > Note the two goals in the second sentence. One is to fix the readability. The other is to "further enhance reasoning performance". So the cold start is not only cosmetic. DeepSeek-R1 gets 79.8% pass@1 on AIME, against R1-Zero's 71.0%.
 >
-> But that is the gain of the whole pipeline: the data, the stages and the rewards differ too. It does not measure the cold start alone.
+> But the data, the stages and the rewards differ too, so this does not measure the cold start alone.
 >
-> Why could a few thousand examples help? The usual argument goes like this. At the start of pure RL, the base model writes mostly bad attempts, so the reward is rare and learning is slow and unstable. A few thousand clear worked solutions give the model a good starting format. RL then improves a model that already writes sensible solutions.
+> Why could a few thousand examples help? At the start of pure RL, the base model writes mostly bad attempts, so the reward is rare and learning is slow and unstable. A few thousand clear worked solutions give the model a good starting format. RL then improves a model that already writes sensible solutions.
 
 > [!PAPER] · §1 · page 3
 > [![The Introduction paragraph on the R1 pipeline, with thousands of cold-start data, reasoning-oriented RL, rejection sampling on the RL checkpoint, retrain the DeepSeek-V3-Base model, additional RL process, prompts from all scenarios and on par with OpenAI-o1-1217 highlighted](/img/papers/deepseek-r1/p1-intro-r1-2.png)](/img/papers/deepseek-r1/p1-intro-r1-2.png)
@@ -274,7 +280,7 @@ There is a limit. As the number of samples grows, the vote returns the model's m
 >
 > **What it means:**
 >
-> This paragraph is the whole R1 recipe in four steps. It is road 2 on the map above.
+> This is the whole R1 recipe in four steps, road 2 on the map above.
 >
 > 1. **Cold start.** SFT of V3-Base on thousands of long, readable worked solutions.
 > 2. **Reasoning RL.** The RL of R1-Zero, on maths, code, science and logic. One reward is new: it pays for thinking in the language of the question (§2.3.2).
@@ -293,7 +299,7 @@ There is a limit. As the number of samples grows, the vote returns the model's m
 >
 > **What it means:**
 >
-> Both ways start from the same model, and the result is clear. Take one 32-billion-parameter base model and train it two ways. Way 1: give it the same large-scale RL as R1-Zero. Way 2: fine-tune it on the examples collected for R1's third stage. Way 2 wins: Table 6 of the paper has 72.6% against 47.0% on AIME. The two ways do not use the same data or the same compute, so this compares two recipes, not two laws.
+> Both ways start from the same model, and the result is clear. Take one 32-billion-parameter base model and train it two ways. Way 1: give it large-scale RL in the style of R1-Zero, for more than 10,000 steps. Way 2: fine-tune it on the examples collected for R1's third stage. Way 2 wins: Table 6 of the paper has 72.6% against 47.0% on AIME. The two ways do not use the same data or the same compute, so this compares two recipes, not two laws.
 >
 > The reading: a small model has trouble finding good reasoning by itself, by trial and reward. A big model can find it. Once the big model has found it, a small model can learn it cheaply by copying. A student who reads a master's worked solutions learns faster than a student who must find every method alone. [Part 6](r1-distilled-models-tested.md#distillation-or-rl) reads this experiment in detail.
 
@@ -332,7 +338,9 @@ covers: "§1.1, §1.2"
 
 ## Running a distilled model
 
-The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a laptop. Its base model is Qwen2.5-Math-1.5B (§2.4). So we can do something that is hard with the 671B models. We ask the same question to the base model and to the reasoning model, on one machine, and look at every token. The script is `r1_part1.py`; everything runs on an Apple laptop GPU (`mps`) in float32. At 4 bytes for each number, the weights of the two models take 13.3 GB of memory, so a laptop with 16 GB is tight.
+The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a laptop. Its base model is Qwen2.5-Math-1.5B (§2.4). So we can do something that is hard with the 671B models. We ask the same question to the base model and to the reasoning model, on one machine, and look at every token. The script is `r1_part1.py`; both models run on an Apple laptop GPU (`mps`) in float32. Only the sampling step of our own loop runs on the CPU.
+
+At 4 bytes for each number, the weights of the two models take 13.3 GB of memory, so a laptop with 16 GB is tight.
 
 ```text
 == 1. The two models (float32 on mps)
@@ -341,7 +349,9 @@ The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a lapto
   same shapes: True; mean |difference| of one weight matrix (layer 0 up_proj): 0.00406
 ```
 
-The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
+The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers. The distilled model has two separate ones, with different values. Each has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference.
+
+The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
 
 The prompts differ too. The student gets its chat format and an open `<think>` tag, and the base model gets plain text. So the runs below compare each model as it is used. They do not isolate the effect of the weights.
 
@@ -497,7 +507,7 @@ This is a small model, and it makes a silly mistake: twelve breakfasts a day. Bu
 
 Where does the habit come from? The distillation may have taught the style. But one sample cannot show that, and our prompt also asks for step-by-step work.
 
-The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They took 100 answers per question. For nearly half of the questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
+The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They picked questions where R1-Zero had checked itself at least once in eight tries, and took 100 answers to each. For nearly half of these questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
 
 Then the model keeps checking. It finds 18 dollars early, and then it checks again, and again. The end of its thinking and the start of its answer:
 
@@ -525,7 +535,7 @@ How does the code check an answer? For the student, it takes the content of the 
 
 One limit: the pattern for the base model misses a box with braces inside, such as a fraction. Our two answers are whole numbers, so this changes nothing here.
 
-Method 1 is our own checker: remove spaces, dollar signs and units, then compare the strings. Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
+Method 1 is our own checker. It removes spaces, commas, dollar signs, a final full stop and every `\text{...}` part, which often holds a unit. Then it compares the strings. A unit in plain letters stays, so "18 dollars" does not match "18". Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
 
 ```python
 def check(pred, gold):

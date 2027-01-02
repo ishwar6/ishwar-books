@@ -58,7 +58,7 @@ This is our reading; the R1 paper gives the three reasons below.
 >
 > **Is the step right?** Some steps are wrong but useful. "Assume x is positive" may be a guess the model later drops. A step can also be right but useless. Labelling needs a judge who understands the whole solution. Labels from a model are not reliable enough, and labels from people do not scale to millions of RL samples.
 >
-> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](part-3-rewards-and-the-template.md) explained why the authors avoided neural rewards for R1-Zero for this reason. A reliable rule that compares the boxed answer with the true one lowers this risk. Errors in reading or comparing answers can still pay for a wrong output.
+> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](r1-reward-hacking-and-the-template.md#why-not-a-neural-reward-model) explained why the authors avoided neural rewards for R1-Zero for this reason. A reliable rule that compares the boxed answer with the true one lowers this risk. Errors in reading or comparing answers can still pay for a wrong output.
 >
 > The authors still grant PRMs two uses: reranking the top N answers a model wrote, and assisting guided search, as in Snell et al. (2024). Their negative verdict is narrower: in their large-scale RL experiments, the gain was small for the extra compute.
 
@@ -88,7 +88,7 @@ $$
 Q(a) = \frac{W(a)}{N(a)}
 $$
 
-$$W(a)$$ is the sum of those values. The back-up step adds each new value to $$W$$ and 1 to $$N$$, for every branch on the path. A branch with no visits has $$Q = 0$$ here. (In a game of two players, the value changes its sign at every move, because my win is your loss. In text there is only one player.)
+$$W(a)$$ is the sum of those values. The back-up step adds each new value to $$W$$ and 1 to $$N$$, for every branch on the path. A branch with no visits has $$Q = 0$$ here. (In a game of two players, the value runs from -1, a loss, to +1, a win. It changes its sign at every move, because my win is your loss. Text has one player.)
 
 The rule is a design choice, and its shape does a job. $$Q$$ says "this went well". $$U$$ says "this looks promising and we hardly looked".
 
@@ -250,7 +250,7 @@ The cap of two children copies the authors' "maximum extension limit". It keeps 
 >
 > Rejection sampling keeps only good patches as fine-tuning data, so it needs no tests during RL. Asynchronous evaluation lets generation continue while earlier answers are still being tested.
 
-We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. It also adds a line: "Now solve this problem in the same way." The rest stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
+We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. It also adds a line: "Now solve this problem in the same way." Two line breaks, not a space, now stand before the final instruction. The sampling stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
 
 ```text
 == fewshot
