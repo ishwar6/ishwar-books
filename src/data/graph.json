@@ -961,6 +961,7 @@
       "blurb": "How DeepSeek cut the memory for each token of context from 389,120 bytes to 890, starting with compressed attention.",
       "also": [
         "papers/deepseek-v4",
+        "papers/deepseek-v41",
         "writings/deepseek-one-cache-for-many-layers",
         "writings/deepseek-mhc-and-four-bit-weights"
       ]
