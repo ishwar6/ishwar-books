@@ -221,6 +221,10 @@ The paper writes $$s < \lfloor t/m \rfloor$$ and counts from 0. DeepSeek's code 
 
 Token 9 has no card yet. Without help, token 10 could not see its own neighbour. This is one good reason for the window of the newest 128 tokens. Each of them keeps its own entry, next to the cards.
 
+Here are the three steps together, in a small drawing:
+
+{{SCENE:pp_v4_press|One CSA layer in small: 32 tokens become 8 cards, every card gets a score, and the best two are read together with the newest tokens. Pick a step to see it alone.}}
+
 > [!WARNING] A common mistake
 > "CSA does not look at most of the text." The scorer rates **every** finished card for every new token. Only the careful reading is limited, to 1,024 cards in Pro and 512 in Flash. So the work still grows with the text, but each card adds very little.
 

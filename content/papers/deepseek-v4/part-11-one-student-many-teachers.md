@@ -164,6 +164,10 @@ If V4 stores the joined row, with equal precision, it saves a factor of $$129{,}
 >
 > The head is the last part of the model, which makes the list. Training goes in small portions, called mini-batches. Inside each one, the work is sorted: first all maths pages, then all code pages. So each head is loaded only once per mini-batch.
 
+Count how often a head must be loaded in each order:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_v4_teachers"></div><figcaption>Twelve pages of the student, three subjects, and room for one teacher's head. Compare the mixed order with the sorted one: the pages are the same, but the heads change less often.</figcaption></figure>
+
 > [!TIP] Try it yourself
 > Student: cat 0.5, dog 0.5. Teacher: cat 0.25, dog 0.75. What is the gap?
 

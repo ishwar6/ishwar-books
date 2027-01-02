@@ -81,6 +81,10 @@ Take the longest text, 1,048,576 tokens, and add the window to the cards. Then V
 
 So our estimates are 9.545 and 13.666 times smaller. Rounded, these are the 9.5 and 13.7 that the paper prints. The paper calls its own numbers estimates too.
 
+As blocks of one GB, the three caches look like this:
+
+{{SCENE:pp_v4_bill|The cache of one text in three models, drawn to one scale. Pick a longer text: the pile of V3.2 grows much faster than the two of V4.}}
+
 The upper chart, about the **work** for one token, we did not rebuild. It depends on how DeepSeek counts operations of different sizes, and the paper does not give the formula.
 
 > [!PAPER] · §2.3.4 · page 13

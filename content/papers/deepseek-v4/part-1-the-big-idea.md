@@ -136,6 +136,10 @@ Neighbouring CSA cards overlap. After the first one, each card is made from 8 to
 
 Both kinds of layer also keep the last 128 tokens in full, beside the cards. Why? A card loses detail. The word that you read a second ago often matters most, and it matters exactly.
 
+Watch one layer of each kind while a text grows:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_v4_grow"></div><figcaption>One layer stores an entry for every token, or cards and the newest 128 tokens. One box is one entry. Pick a length and compare how the three coils grow.</figcaption></figure>
+
 Cards have a price, of course. A card is not a written summary. It is a short list of numbers, always of the same length, so some detail is lost. In training, the model must **learn** what to put on a card. Parts [4](part-4-compressed-sparse-attention.md) and [5](part-5-heavily-compressed-attention.md) show how.
 
 ## The claim {§Abstract}

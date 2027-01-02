@@ -144,6 +144,10 @@ Why a table? The paper gives no reason. It is not that the text is still unknown
 
 The table only makes the choice. How much each of the six counts still comes from the scores, and so from the text.
 
+Now follow one token through all layers:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_v4_tower"></div><figcaption>A token climbs the layers. The colour of a step is the kind of attention, and the wall shows the experts of that layer. Pick a model, and watch who chooses in the first three layers.</figcaption></figure>
+
 The tables are part of the published model, so we can look inside. We downloaded only the three tables of V4-Flash and the tokenizer, and sent the test part of WikiText-2 through them:
 
 [![Terminal: the experts of some tokens, and the load of the experts](/img/papers/deepseek-v4/v4_part2_hash-run.png)](/img/papers/deepseek-v4/v4_part2_hash-run.png)

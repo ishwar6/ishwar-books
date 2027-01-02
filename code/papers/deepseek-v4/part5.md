@@ -125,6 +125,10 @@ So such an average was a poor card for this model. V4 does not use plain average
 
 The window holds up to 128 tokens in full, the asking token included. A block has the same size, so the unfinished block always fits into it. When a token leaves the window, its card is ready. But a card may lose details.
 
+Let the text grow, and watch the cards and the window:
+
+{{SCENE:pp_v4_month|One HCA layer with its real block size. A card appears when a block of 128 tokens is full, and the window covers the tokens that have no card yet. Pick the token that asks.}}
+
 The second reason is DeepSeek's. Our test above does not check it, because we never compared new tokens with the same number of old ones.
 
 ## Keep the numbers calm {§2.3.3}

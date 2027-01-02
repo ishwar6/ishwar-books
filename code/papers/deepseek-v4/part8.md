@@ -59,6 +59,10 @@ The bars of plan (b) end at 70.3 and those of plan (c) at 52.2. That gives 1.42 
 
 With 3 waves we get 1.53 times, and with 32 it is 1.92. After that there is almost nothing left to win.
 
+In this small model of the kitchen, you can see who waits:
+
+{{SCENE:pp_v4_waves|Our simulation of one network link and one chip. With one wave, one of them always waits. Cut the same work into 3 or 32 waves, and both work at the same time.}}
+
 Figure 5 reaches 1.92 with only three drawn waves. Its plan is cleverer than ours. There, Linear-1 starts before its wave has fully arrived, and Combine starts before Linear-2 has finished the wave. The activation, a small step between Linear-1 and Linear-2, also runs beside the matrix work. In our simulation, each stage of a wave waits for the one before. So our 32 does not mean that DeepSeek uses 32 waves.
 
 > [!NOTE]

@@ -106,6 +106,10 @@ $$
 
 It was 50% before. Nothing about the model has changed, only the stops.
 
+Play it with 200 answers:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_v4_stops"></div><figcaption>Half of 200 answers are short and half are long. A stop hits the long ones more often. Compare new answers after each stop with a log that lets the old ones go on.</figcaption></figure>
+
 Now for any length. Suppose that a stop is equally likely at every moment. It does not matter when the last stop came, or how long the answer is. On average there are $$h$$ stops per token. The waiting time for a stop then follows an exponential distribution, and an answer of $$L$$ tokens survives with the chance $$e^{-hL}$$.
 
 Take one question, and let $$p(L)$$ be the share of its answers that should have this length. Multiply each share by its chance, and divide by the sum, so that all shares add up to one:

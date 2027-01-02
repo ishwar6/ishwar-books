@@ -137,6 +137,10 @@ There is a second effect, and it is a pleasant one. Say that nothing is thrown a
 
 We compared each prompt with the text before it. With tools, 8 to 10 tokens came after the shared beginning. Without tools it was 19 to 21. There the old thought is gone, so the last answer stands in another place and must be read again.
 
+Put the two texts one above the other, and the reason is easy to see:
+
+{{SCENE:pp_v4_prefix|The text so far, and the next prompt below it. Green is the shared beginning, pink is the rest. Switch off the tools: the old thought disappears, and the last answer moves.}}
+
 A perfect cache would read only these tokens. V4's disk cache may have to read earlier ones again too, as Part 6 shows. That can be more than the new ones.
 
 > [!WARNING] What this test does not show

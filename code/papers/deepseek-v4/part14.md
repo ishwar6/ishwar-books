@@ -84,6 +84,10 @@ $$
 \frac{(45 + 10 + 1) + (1 + 10 + 45)}{1{,}024} = \frac{112}{1{,}024} \approx 11\%
 $$
 
+You can also let all 1,024 ways fall through a board of pegs:
+
+{{SCENE:pp_v4_coin|Ten tosses are ten rows of pegs, and each ball is one of the 1,024 ways. Pink balls are as far from five wins as the real result, or farther. Try 7, 8 and 9 wins.}}
+
 So even 8 of 10 is weak evidence. Now the real numbers:
 
 [![Terminal: the sums of the tables, and the chance of a coin](/img/papers/deepseek-v4/v4_part14_wins-run.png)](/img/papers/deepseek-v4/v4_part14_wins-run.png)

@@ -228,6 +228,10 @@ $$
 
 The column sums are now 0.933 and 1.067. That is already close to 1. After 20 rounds, the diagonal holds 0.634 and the other two entries are 0.366. All four sums are 1 to three decimals.
 
+Here is the same table in motion:
+
+{{SCENE:pp_v4_balance|The table from our example as four posts, with the sums of its rows and columns beside them. Go through the steps: each repair of the columns disturbs the rows a little, and the other way round.}}
+
 > [!TIP] Try it yourself
 > Do one more round on the last table. Use the exact fractions $$1/3$$ and $$2/3$$ in its second row. What are the column sums after it?
 

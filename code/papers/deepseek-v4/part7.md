@@ -141,6 +141,10 @@ But the fast numbers never rest. At $$s = 1$$ they give $$3.4445 - 4.775 + 2.031
 
 They also pull the neighbours in: 0.7 becomes 0.970, and then 1.000. Why so quickly? The slope of the curve at 1 is $$2 - 4.5 + 2.5 = 0$$. So a small error is almost wiped out.
 
+Now take three directions at once, and look at the matrix as a shape:
+
+{{SCENE:pp_v4_even|A matrix turns a ball into a stretched shape. Ten steps make three very different directions equal. Try ten fast or ten calm steps, and see why V4 uses both kinds.}}
+
 {{FIG:steps|Three directions with very different strength. The 8 fast steps bring them up, and the 2 calm steps finish the work.}}
 
 > [!NOTE]
