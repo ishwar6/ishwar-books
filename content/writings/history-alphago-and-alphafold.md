@@ -33,6 +33,10 @@ The team, led by David Silver and Aja Huang, gave the program two things that a 
 
 Both are [convolutional networks](history-the-story-of-the-cnn.md) that look at the board like a picture. A second copy of the policy improved by **reinforcement learning**: it played against older versions of itself and strengthened the moves that won. Its games taught the value network. The search used the first copy, which had learned from people. [That method has its own pages](reinforcement-learning-history.md).
 
+A small tree shows what each of the two saves.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h2_tree"></div><figcaption>A toy game with 5 moves at every turn, 4 turns deep. Without help the search meets 780 positions. Press "Policy" to keep only the two best moves each time, and "Policy, value" to stop after two turns and judge the board there.</figcaption></figure>
+
 Then comes the search. It looks ahead along the most promising lines, a little deeper each time. But which line comes next: the move that has done best so far, or the one that has hardly been tried? At every step the search picks the move with the highest sum:
 
 $$

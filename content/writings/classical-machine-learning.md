@@ -78,6 +78,10 @@ $$
 
 Here $$\bar{x}$$ and $$\bar{y}$$ are the averages. For our three points, the averages are 2 and 3.67. The top sum is $$1.67 + 0 + 1.33 = 3$$ and the bottom sum is 2, so $$w = 1.5$$. Then $$b = 11/3 - 3 = 2/3$$, which we round to 0.67. That is the second line of the table, and no other straight line does better.
 
+You can see these squares and add them up.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h4_ruler"></div><figcaption>A ruler and three points. On each error stands a real square, and the method makes the sum of their areas as small as it can. Start with the flat line, then press the other two and watch the squares shrink.</figcaption></figure>
+
 (If all inputs are the same number, the bottom sum is 0. Then no single best slope exists.)
 
 > [!DEFINITION] Loss function

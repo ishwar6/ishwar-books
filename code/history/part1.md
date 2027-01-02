@@ -183,6 +183,10 @@ We wrote the rule in a few lines of Python and gave it two jobs. The first is th
 
 Look at the AND table first. The rule does not walk straight to the answer. It makes 1 mistake, then 3, then 3 again, and in round 6 it makes none. Nobody told it the weights 2 and 1 and the bias $$-2$$. They are also different from ours, and just as good.
 
+You can watch the rule at work on the AND table.
+
+{{SCENE:ds_h1_plane|The total of one neuron, drawn as a tilted sheet over the four inputs of the AND table. Where the sheet crosses height 0, it makes the straight border between yes and no. Press "Learned" and watch each mistake tilt or move the sheet, until round 6 has none.}}
+
 {{FIG:h1_cards|New cards that our perceptron sorts correctly, against the number of cards it has seen. It starts at chance. After 50 cards it is right 94% of the time. Mean of 200 perceptrons.}}
 
 The three things from the start are all here. The **model** is one neuron with 400 weights. The **data** are marked cards with answers. The **compute** is many small corrections. The test uses freshly drawn cards. Only 238 different cards exist, so some of them look like a card from the training.
@@ -299,6 +303,10 @@ From left to right, these are the inputs $$(0,0)$$, $$(1,0)$$, $$(0,1)$$ and $$(
 </details>
 
 Try it with numbers. Let $$w_1 = w_2 = 1$$ and $$b = -0.5$$. Three corners are right: the totals are $$-0.5$$, $$0.5$$ and $$0.5$$. The corner $$(1, 1)$$ gives $$1.5$$, and the neuron says yes where it should say no. Repair that corner, and another one breaks.
+
+Let a wall try it, one place after the other.
+
+{{SCENE:ds_h1_cut|A wall looks for one straight cut that puts all tall posts (yes) on one side. It finds one for AND and for OR. Press "XOR": of 24 cuts, none gets more than three of the four posts right.}}
 
 ### Run it: watch the rule go round in circles
 
@@ -544,6 +552,10 @@ Now ask for too much. Hopfield found by experiment that about $$0.15\,N$$ random
 
 Repair is not guaranteed even with few patterns. The start must lie on the slope of the right valley. Turn every dot of a pattern around, and the energy is the same. So each memory has a false twin. And when many valleys crowd together, the network can rest in a mixture that nobody stored. It has no way to warn you.
 
+Here is that landscape for two memories, calculated from the energy formula.
+
+{{SCENE:ds_h1_valley|The energy of a network of 100 neurons with two stored memories. Low corners are places of rest. With 25 wrong dots the ball rolls back to memory A. Try 75 wrong dots, or the mixture, and see where it ends.}}
+
 ### Who was first?
 
 Hopfield did not start from nothing. In 1972 Shun-ichi Amari in Japan had [already published](https://doi.org/10.1109/t-c.1972.223477) a network of this kind that learns patterns. Some people say "Amari-Hopfield network" for this reason. What Hopfield added was the energy, in a form that physicists knew. It brought many of them into the field.
@@ -742,6 +754,10 @@ Two hidden neurons, nine numbers to learn, and the table that stopped the percep
 
 Look at the two hidden columns. One neuron has learned "only the second input is on", the other "only the first". That is the plan in the drawing, but nobody gave the network this plan.
 
+You can see the plan grow in the answers of the network.
+
+{{SCENE:ds_h1_fold|What the small network answers at every point of the square, from the first step to the last. A flat sheet bends until two opposite corners are high. Press "Hidden 1" and "Hidden 2" to see the two simple slopes that it is made of.}}
+
 {{FIG:h1_loss|The loss of the run in the picture. For about 100 steps almost nothing seems to happen. Then the hidden neurons find their jobs, and the loss falls fast.}}
 
 Look at the last line as well. The start must be random, because two equal hidden neurons would get equal gradients and stay equal for ever. Our start weights are random numbers around 0, and the learning rate is 5. We count a start as a success if all four outputs are on the right side of 0.5.
@@ -875,6 +891,10 @@ $$
 Let $$a = 0.5$$. After 10 steps, $$0.5^{10}$$ is about 0.001. After 20 steps it is about 0.000001, one part in a million. With $$a = 1.1$$ the opposite happens: after 100 steps the signal is about 13,781 times larger. It **explodes**.
 
 Only a factor very near 1 survives a long trip. What counts is its size without the sign: $$-2$$ explodes too.
+
+Send a correction back through our sentence and try four factors.
+
+{{SCENE:ds_h1_signal|A correction travels from "bank" back to "river", 16 words earlier. Its width is its strength. With a factor of 0.5 it is gone after a few words. Try 1.1, where it grows, and 1, where it arrives unchanged.}}
 
 <details><summary>The same step in a real network</summary>
 

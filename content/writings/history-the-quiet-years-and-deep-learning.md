@@ -119,6 +119,10 @@ For 256 inputs, the variance is $$2 / 256 \approx 0.0078$$, and the typical weig
 
 **Dropout.** A large network can learn its training pictures by heart. In 2012, Hinton and four colleagues switched off each hidden neuron with a chance of one half, for each training example. In use, all neurons work, and their outgoing weights are halved to keep the sums the same size. No neuron can rely on one helpful neighbour, so each must learn something useful by itself.
 
+Watch the team change from example to example.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h2_team"></div><figcaption>A toy network in training. For each example a coin decides which hidden neurons work, so the team is always another one. Press "In use": now everybody works, and the outgoing links are half as strong.</figcaption></figure>
+
 > [!DEFINITION] Overfitting
 > A model overfits when it does well on its training examples and much worse on new ones. It has learned the examples, not the rule.
 

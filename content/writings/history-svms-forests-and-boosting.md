@@ -65,6 +65,8 @@ $$
 
 $$\mathbf{a}$$ and $$\mathbf{b}$$ are two points, and $$\phi$$ (phi) is the lift to three numbers. The left side is the **kernel**: one dot product in the plane, then a square. The right side is the dot product after the lift. 
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h4_lift"></div><figcaption>120 points: one group in the middle and a ring around it. In the plane no straight line separates them. Press "Lifted", and each point rises by the sum of its two squares. Press "Cut", and one flat sheet is enough.</figcaption></figure>
+
 Why is a dot product enough? Because the finished SVM can be written with its support vectors only:
 
 $$

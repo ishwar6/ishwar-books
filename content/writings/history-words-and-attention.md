@@ -148,6 +148,10 @@ Rows of 4 digits are easy for both. At 12 digits, the network with one vector ge
 
 Look closely: after the first row, the network looks one place to the right of the digit that it writes. That works, because the state after "2, 6" still remembers the 2. So a share tells us which state was read, not exactly which word mattered.
 
+Compare the two networks side by side.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h2_look"></div><figcaption>Two ways to write a row of digits backwards. On the first, all digits must pass through one vector. Press "Look back": each written digit gets its own link to the state that the network read, and the links cross in a clear pattern.</figcaption></figure>
+
 Our task has one right place to look for every output. Real translation is messier, because words change order and one word can become three.
 
 ## The same year, the same city: two networks play a game

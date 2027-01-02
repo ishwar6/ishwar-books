@@ -78,6 +78,10 @@ $$
 
 Here $$\bar{x}$$ and $$\bar{y}$$ are the averages. For our three points, the averages are 2 and 3.67. The top sum is $$1.67 + 0 + 1.33 = 3$$ and the bottom sum is 2, so $$w = 1.5$$. Then $$b = 11/3 - 3 = 2/3$$, which we round to 0.67. That is the second line of the table, and no other straight line does better.
 
+You can see these squares and add them up.
+
+{{SCENE:ds_h4_ruler|A ruler and three points. On each error stands a real square, and the method makes the sum of their areas as small as it can. Start with the flat line, then press the other two and watch the squares shrink.}}
+
 (If all inputs are the same number, the bottom sum is 0. Then no single best slope exists.)
 
 > [!DEFINITION] Loss function
@@ -300,6 +304,10 @@ Say a new flower has a petal 4.6 cm long and 1.6 cm wide. We have five stored fl
 
 A, B and C vote: two against one for versicolor. With $$k = 5$$ it would be a tie, so the choice of $$k$$ matters. The units matter as well. If one measurement has much larger numbers than the others, it decides everything, so you first bring all of them to the same scale. The usual way: subtract the average of the column, then divide by its typical spread.
 
+Change $$k$$ and watch the vote.
+
+{{SCENE:ds_h4_near|A circle grows from the new flower until it holds k stored ones, and then they vote. Choose 1, 3 or 5 neighbours. With 5 the vote is a tie.}}
+
 {{SK:h4_vote|The stored examples are the model, and the work happens when a question arrives.}}
 
 What did Cover and Hart prove? Some errors cannot be avoided, because two different things can look the same. Call that smallest possible error $$R^{*}$$. Let $$R$$ be the error that the single nearest neighbour comes to when the number of examples grows without end. With two classes:
@@ -483,6 +491,8 @@ $$
 $$
 
 $$\mathbf{a}$$ and $$\mathbf{b}$$ are two points, and $$\phi$$ (phi) is the lift to three numbers. The left side is the **kernel**: one dot product in the plane, then a square. The right side is the dot product after the lift. 
+
+{{SCENE:ds_h4_lift|120 points: one group in the middle and a ring around it. In the plane no straight line separates them. Press "Lifted", and each point rises by the sum of its two squares. Press "Cut", and one flat sheet is enough.}}
 
 Why is a dot product enough? Because the finished SVM can be written with its support vectors only:
 

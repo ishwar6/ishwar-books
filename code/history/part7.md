@@ -187,6 +187,8 @@ With the fitted values, the exponent is 0.452 for size and 0.548 for data. The t
 
 </details>
 
+{{SCENE:ds_h7_budget|The fitted loss as a landscape. It falls toward larger models and toward more reading. The orange road joins all points of one budget. Gopher stands high on it and Chinchilla lower. Press "Lowest" for the best point by this formula.}}
+
 > [!WARNING] The famous "20 tokens for each weight"
 > Keep 20 as a rough guide, not as a law. It comes from the paper's Table 3: 67B weights and 1.5 trillion tokens for Gopher's budget, which the paper counts as $$5.76 \times 10^{23}$$ FLOPs. The fitted formula above gives something else: 32.2B weights and about 93 tokens for each.
 >
@@ -422,6 +424,10 @@ We ran the toy of 2016, and then the same method on two million characters of Wi
 
 The first merge is "e" + "s", seen 9 times: 6 from "newest" and 3 from "widest". After ten merges the new word "lowest" becomes two pieces, "low" and "est". On real text, the first pieces are word endings and "th". After 1,000 merges, one token holds 2.47 letters on average. Real lists are far longer, so their pieces are longer too.
 
+Watch the ten merges one by one.
+
+{{SCENE:ds_h7_tiles|The toy text as rows of letter tiles; a deeper row is a more frequent word. At each step the most frequent pair of tiles becomes one tile. Press "Cut lowest" to use the same joins on a word that was never in the text.}}
+
 {{FIG:old7_4|The merges of the toy, step by step.}}
 
 ### A list for every language
@@ -589,6 +595,10 @@ $$
 $$q$$ and $$k$$ are two numbers each. They come from the query of one token, which says what it looks for, and the key of another, which says what that one offers. $$R$$ turns a pair by an angle. $$m$$ and $$n$$ are the two positions, and $$\theta$$ is the angle for one step. On the right side, only the distance $$n - m$$ is left.
 
 Check it with $$q = (1, 0.5)$$, $$k = (0.8, -0.2)$$ and $$\theta = 0.3$$. At positions 3 and 1 the score is 0.2389. At positions 102 and 100 it is again 0.2389. At positions 5 and 1, four apart, it is $$-0.3056$$.
+
+Turn the hands yourself.
+
+{{SCENE:ds_h7_hands|The two hands of the example. Each turns by 0.3 for every position, and the middle dial compares them. Positions 3 and 1 and positions 102 and 100 give the same angle. Press "5 and 1": another distance, another angle.}}
 
 > [!PAPER] Su et al. (2021), RoFormer: Enhanced Transformer with Rotary Position Embedding · Figure 1 · page 5
 > [![Figure 1 of the RoFormer paper: a query or key pair x1, x2 at position m is rotated by m theta to give the position-encoded pair; below, each pair of the vector gets its own theta, for positions 1 to 6](/img/writings/history/h-rope-fig.png)](/img/writings/history/h-rope-fig.png)
@@ -830,6 +840,10 @@ That is the effect the paper describes: competition makes specialists. It did no
 
 In the second test, the busiest expert got 31.7% of the tokens without help, and the idlest 1.2%. With the moving bias the range was 16.6% to 8.2%. The error did not fall; it even rose a little, from 6.02 to 6.43. Balance is not free in this toy. At scale it pays in another way, because the chips wait less for each other.
 
+Here are the shares of that test, one ball for each 1%.
+
+{{SCENE:ds_h7_crowd|The second test as 100 balls and eight experts. Without help the first tower takes about a third of them, and the last expert gets one. Press "Moving bias" and the towers are almost equal.}}
+
 ## 2023 to 2026: the design of the largest models
 
 In December 2023, Mistral AI gave away the weights of Mixtral, and many people ran such a model for the first time.
@@ -1014,6 +1028,10 @@ With 4 stations and 4 parts, $$3/7 = 43\%$$ of the time is lost. With 32 parts i
 {{FIG:old7_10|The three cuts in more detail, with the idle time of the pipeline.}}
 
 Models with experts add a fourth cut: different experts on different chips. [DualPipe and the training cluster](deepseek-dualpipe-and-the-training-cluster.md) shows how DeepSeek overlapped all this work.
+
+Try the first three cuts on a small block.
+
+{{SCENE:ds_h7_split|A model of four layers on two machines. Share the data, and each machine has a full copy. Cut the matrices, and every layer is split. Cut the stack, and each machine has two layers. The green bars show where they must talk.}}
 
 ### Where does the memory go?
 
@@ -1270,6 +1288,10 @@ In November 2022, Yaniv Leviathan, Matan Kalman and Yossi Matias at Google used 
 {{SK:h7_draft|The large model still decides every word. It only spends less time on the easy ones.}}
 
 In the sketch, "mat" was a guess for the text after "old". Once "old" is replaced, that guess has lost its ground and is thrown away. If all guesses pass, the same check also gives one more word for free.
+
+Play the sketch step by step.
+
+{{SCENE:ds_h7_ahead|A small model writes four words ahead, and the large model checks them in one pass. Two stay, one is repaired, and the last is thrown away. Press "Word by word" to see the same three words with one pass for each.}}
 
 The rule for keeping a guess makes this exact. Say the large model gives a token the share $$p$$ and the small one $$q$$. Keep the guess with probability $$p/q$$, or always if $$p$$ is larger. After a "no", draw from what is left of the large model's shares. That is $$p - q$$ where it is positive, scaled to add up to 1.
 

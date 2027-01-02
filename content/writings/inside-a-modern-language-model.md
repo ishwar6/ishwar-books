@@ -187,6 +187,8 @@ With the fitted values, the exponent is 0.452 for size and 0.548 for data. The t
 
 </details>
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h7_budget"></div><figcaption>The fitted loss as a landscape. It falls toward larger models and toward more reading. The orange road joins all points of one budget. Gopher stands high on it and Chinchilla lower. Press "Lowest" for the best point by this formula.</figcaption></figure>
+
 > [!WARNING] The famous "20 tokens for each weight"
 > Keep 20 as a rough guide, not as a law. It comes from the paper's Table 3: 67B weights and 1.5 trillion tokens for Gopher's budget, which the paper counts as $$5.76 \times 10^{23}$$ FLOPs. The fitted formula above gives something else: 32.2B weights and about 93 tokens for each.
 >

@@ -114,6 +114,10 @@ $$C$$ is the number of calculations in training (additions and multiplications o
 
 By this rough count, the budgets are close, and Chinchilla was better on nearly every test. It read 20 tokens for each parameter, while Gopher read about one. "Twenty tokens for each parameter" became a popular rule. Later labs often go far beyond it, because a small model that read more is cheaper to run every day.
 
+Seen from above, each run is a field, and its area is the budget.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h3_field"></div><figcaption>Two training runs as fields. The depth is the size of the model, the width is how much it read, and the area is the cost. Press "Chinchilla": the cells of the deep, narrow field move into a wide, shallow one of nearly the same area.</figcaption></figure>
+
 > [!WARNING] A common mistake
 > "Scaling laws say that models get smarter forever." No. They describe the loss in the range that was measured. They do not say when a new skill appears, and they do not promise that the curve goes on.
 

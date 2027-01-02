@@ -72,6 +72,10 @@ Put it on a flat patch where every pixel is 1. Each row gives $$-1 + 0 + 1 = 0$$
 
 The map has two columns of 3, because the window sees the edge from two positions.
 
+Now let the window slide.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h2_slide"></div><figcaption>The window of 3 by 3 slides over the picture, and every place gives one cell of the map above. Press "Edge moved": the tall columns move too, with the same nine weights. A picture that is bright everywhere gives a flat map.</figcaption></figure>
+
 In symbols, the same step looks like this:
 
 $$

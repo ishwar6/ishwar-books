@@ -76,6 +76,10 @@ In training, the network sees points of the spiral with noise on them. To draw, 
 
 After the last step, 98% of the points lie close to the true spiral. Look at the middle pictures: after 85 steps you still see a cloud, and the spiral appears in the last few steps. Our points need little noise to hide such thin lines. A photo has hundreds of thousands of numbers and not two, so this shows the mechanism and not the difficulty.
 
+Here are the four moments again, now in depth.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h3_roll"></div><figcaption>The 420 points of our model at four moments, one sheet behind the other. Noise is removed from left to right, and the spiral shows itself only at the end. Turn the picture to see one sheet from the front, or press "Back to noise".</figcaption></figure>
+
 <figure><img src="/img/writings/history/img-denoise.jpg" alt="A diagram: a grey noise square goes into a box named denoising model, a faint rhinoceros comes out, and the loop repeats until clear pictures of a rhinoceros appear" loading="lazy" /><figcaption>The same loop with a photo. The output goes back into the model again and again, and different noise gives different pictures. Diagram: MrAlanKoh, CC BY-SA 4.0, via Wikimedia Commons.</figcaption></figure>
 
 ## Connecting words and pictures

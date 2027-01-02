@@ -79,6 +79,10 @@ With 4 stations and 4 parts, $$3/7 = 43\%$$ of the time is lost. With 32 parts i
 
 Models with experts add a fourth cut: different experts on different chips. [DualPipe and the training cluster](deepseek-dualpipe-and-the-training-cluster.md) shows how DeepSeek overlapped all this work.
 
+Try the first three cuts on a small block.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h7_split"></div><figcaption>A model of four layers on two machines. Share the data, and each machine has a full copy. Cut the matrices, and every layer is split. Cut the stack, and each machine has two layers. The green bars show where they must talk.</figcaption></figure>
+
 ### Where does the memory go?
 
 Training needs far more memory than the weights. With the usual optimizer, each weight needs 16 bytes. That is 2 for itself, 2 for its correction, and 12 for a precise copy and two running averages. For 70 billion weights that is 1,120 GB, the full memory of 14 chips with 80 GB each. The results inside the network, kept for the way back, come on top.

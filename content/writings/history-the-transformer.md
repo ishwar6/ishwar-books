@@ -30,6 +30,10 @@ There was a second problem. In "I arrived at the bank after crossing the river",
 
 Attention was not new. It had joined translation in 2014, as a helper for an RNN. [Words and attention](history-words-and-attention.md) tells that part of the story, and [where attention came from](/writings/attention-where-it-came-from) has its equations. The new question was whether the helper could do the whole job.
 
+See the difference on the sentence about the bank.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h3_meet"></div><figcaption>The nine words of the sentence about the bank. In the RNN a memory goes from word to word, so the last word waits for all the others. Press "Attention": every pair of words meets in the same step, and "bank" sees "river" directly.</figcaption></figure>
+
 ## How the idea came
 
 Who had the idea? The paper has a rare footnote that says who did what.

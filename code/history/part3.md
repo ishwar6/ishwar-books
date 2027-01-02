@@ -30,6 +30,10 @@ There was a second problem. In "I arrived at the bank after crossing the river",
 
 Attention was not new. It had joined translation in 2014, as a helper for an RNN. [Words and attention](history-words-and-attention.md) tells that part of the story, and [where attention came from](/writings/attention-where-it-came-from) has its equations. The new question was whether the helper could do the whole job.
 
+See the difference on the sentence about the bank.
+
+{{SCENE:ds_h3_meet|The nine words of the sentence about the bank. In the RNN a memory goes from word to word, so the last word waits for all the others. Press "Attention": every pair of words meets in the same step, and "bank" sees "river" directly.}}
+
 ## How the idea came
 
 Who had the idea? The paper has a rare footnote that says who did what.
@@ -367,6 +371,10 @@ $$C$$ is the number of calculations in training (additions and multiplications o
 
 By this rough count, the budgets are close, and Chinchilla was better on nearly every test. It read 20 tokens for each parameter, while Gopher read about one. "Twenty tokens for each parameter" became a popular rule. Later labs often go far beyond it, because a small model that read more is cheaper to run every day.
 
+Seen from above, each run is a field, and its area is the budget.
+
+{{SCENE:ds_h3_field|Two training runs as fields. The depth is the size of the model, the width is how much it read, and the area is the cost. Press "Chinchilla": the cells of the deep, narrow field move into a wide, shallow one of nearly the same area.}}
+
 > [!WARNING] A common mistake
 > "Scaling laws say that models get smarter forever." No. They describe the loss in the range that was measured. They do not say when a new skill appears, and they do not promise that the curve goes on.
 
@@ -574,6 +582,10 @@ In training, the network sees points of the spiral with noise on them. To draw, 
 [![Terminal: training error, and the distance of the points to the true spiral at four moments](/img/writings/history/h3_diffusion-run.png)](/img/writings/history/h3_diffusion-run.png)
 
 After the last step, 98% of the points lie close to the true spiral. Look at the middle pictures: after 85 steps you still see a cloud, and the spiral appears in the last few steps. Our points need little noise to hide such thin lines. A photo has hundreds of thousands of numbers and not two, so this shows the mechanism and not the difficulty.
+
+Here are the four moments again, now in depth.
+
+{{SCENE:ds_h3_roll|The 420 points of our model at four moments, one sheet behind the other. Noise is removed from left to right, and the spiral shows itself only at the end. Turn the picture to see one sheet from the front, or press "Back to noise".}}
 
 <figure><img src="/img/writings/history/img-denoise.jpg" alt="A diagram: a grey noise square goes into a box named denoising model, a faint rhinoceros comes out, and the loop repeats until clear pictures of a rhinoceros appear" loading="lazy" /><figcaption>The same loop with a photo. The output goes back into the model again and again, and different noise gives different pictures. Diagram: MrAlanKoh, CC BY-SA 4.0, via Wikimedia Commons.</figcaption></figure>
 
@@ -798,6 +810,10 @@ $$
 $$P$$ is the chance that at least two of three tries are right. The first term is "all three right". The second is "exactly two right", which can happen in 3 ways, because the wrong try can be the first, the second or the third. With 0.6, that is $$0.216 + 0.432 = 0.648$$. So three tries lift 60% to about 65%.
 
 Turn it round and use $$p = 0.4$$. The result is 0.352, so here voting makes a weak model worse. With many possible answers a vote can still help, because wrong answers often differ. And questions are not equally hard. On a question that the model usually gets wrong, more votes do not help.
+
+The whole sum fits into a cube.
+
+{{SCENE:ds_h3_vote|A cube of all outcomes of three tries. Each direction is one try, cut at the chance of being right. The green and blue boxes are the cases where the vote is right. Press "0.4" and see how they shrink.}}
 
 ### R1 opens the recipe
 
@@ -1091,6 +1107,10 @@ With $$p = 0.99$$ and $$n = 100$$, that is $$0.99^{100} \approx 0.37$$. So a mod
 Over all steps, the model is right in 85% of the cases. That sounds good, but after 20 steps only 4 of 200 chains are still right. The formula gives $$0.85^{20} \approx 0.039$$, or about 8 chains. The first step went better than the average, and later ones went worse.
 
 Then a program checked every step, and after a wrong answer the model got up to three more tries. We had hoped for more: after 20 steps, 9 of 200 chains were right, for 1638 extra tries. The model often repeats its mistake on the same question. Finding an error is not the same as repairing it. A good repair needs something new, such as a tool, another method or a person. Our task is a hard case, because no later step can correct an earlier one.
+
+Watch the chains fall, one step at a time.
+
+{{SCENE:ds_h3_chain|200 chains walk side by side through 20 steps, with the counts of our run. A chain with a mistake falls and does not come back. Press "With a check" to see how little the extra tries helped.}}
 
 ### 2. Models still make things up
 

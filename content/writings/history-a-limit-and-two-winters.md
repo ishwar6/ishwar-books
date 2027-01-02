@@ -66,6 +66,10 @@ From left to right, these are the inputs $$(0,0)$$, $$(1,0)$$, $$(0,1)$$ and $$(
 
 Try it with numbers. Let $$w_1 = w_2 = 1$$ and $$b = -0.5$$. Three corners are right: the totals are $$-0.5$$, $$0.5$$ and $$0.5$$. The corner $$(1, 1)$$ gives $$1.5$$, and the neuron says yes where it should say no. Repair that corner, and another one breaks.
 
+Let a wall try it, one place after the other.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h1_cut"></div><figcaption>A wall looks for one straight cut that puts all tall posts (yes) on one side. It finds one for AND and for OR. Press "XOR": of 24 cuts, none gets more than three of the four posts right.</figcaption></figure>
+
 ### Run it: watch the rule go round in circles
 
 We gave the perceptron rule two tables. OR is separable. XOR is not.

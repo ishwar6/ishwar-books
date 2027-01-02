@@ -119,6 +119,10 @@ For 256 inputs, the variance is $$2 / 256 \approx 0.0078$$, and the typical weig
 
 **Dropout.** A large network can learn its training pictures by heart. In 2012, Hinton and four colleagues switched off each hidden neuron with a chance of one half, for each training example. In use, all neurons work, and their outgoing weights are halved to keep the sums the same size. No neuron can rely on one helpful neighbour, so each must learn something useful by itself.
 
+Watch the team change from example to example.
+
+{{SCENE:ds_h2_team|A toy network in training. For each example a coin decides which hidden neurons work, so the team is always another one. Press "In use": now everybody works, and the outgoing links are half as strong.}}
+
 > [!DEFINITION] Overfitting
 > A model overfits when it does well on its training examples and much worse on new ones. It has learned the examples, not the rule.
 
@@ -303,6 +307,10 @@ Put it on a flat patch where every pixel is 1. Each row gives $$-1 + 0 + 1 = 0$$
 {{SK:h2_slideK|In short: one small detector, the same weights at every place, and a map of where it fits.}}
 
 The map has two columns of 3, because the window sees the edge from two positions.
+
+Now let the window slide.
+
+{{SCENE:ds_h2_slide|The window of 3 by 3 slides over the picture, and every place gives one cell of the map above. Press "Edge moved": the tall columns move too, with the same nine weights. A picture that is bright everywhere gives a flat map.}}
 
 In symbols, the same step looks like this:
 
@@ -632,6 +640,10 @@ Rows of 4 digits are easy for both. At 12 digits, the network with one vector ge
 
 Look closely: after the first row, the network looks one place to the right of the digit that it writes. That works, because the state after "2, 6" still remembers the 2. So a share tells us which state was read, not exactly which word mattered.
 
+Compare the two networks side by side.
+
+{{SCENE:ds_h2_look|Two ways to write a row of digits backwards. On the first, all digits must pass through one vector. Press "Look back": each written digit gets its own link to the state that the network read, and the links cross in a clear pattern.}}
+
 Our task has one right place to look for every output. Real translation is messier, because words change order and one word can become three.
 
 ## The same year, the same city: two networks play a game
@@ -780,6 +792,10 @@ The team, led by David Silver and Aja Huang, gave the program two things that a 
 - **Who is winning?** The **value network** sees a board and predicts the result, from −1 (a sure loss) to +1 (a sure win). It learned from games that the program played against itself.
 
 Both are [convolutional networks](history-the-story-of-the-cnn.md) that look at the board like a picture. A second copy of the policy improved by **reinforcement learning**: it played against older versions of itself and strengthened the moves that won. Its games taught the value network. The search used the first copy, which had learned from people. [That method has its own pages](reinforcement-learning-history.md).
+
+A small tree shows what each of the two saves.
+
+{{SCENE:ds_h2_tree|A toy game with 5 moves at every turn, 4 turns deep. Without help the search meets 780 positions. Press "Policy" to keep only the two best moves each time, and "Policy, value" to stop after two turns and judge the board there.}}
 
 Then comes the search. It looks ahead along the most promising lines, a little deeper each time. But which line comes next: the move that has done best so far, or the one that has hardly been tried? At every step the search picks the move with the highest sum:
 

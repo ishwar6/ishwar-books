@@ -106,6 +106,10 @@ Now ask for too much. Hopfield found by experiment that about $$0.15\,N$$ random
 
 Repair is not guaranteed even with few patterns. The start must lie on the slope of the right valley. Turn every dot of a pattern around, and the energy is the same. So each memory has a false twin. And when many valleys crowd together, the network can rest in a mixture that nobody stored. It has no way to warn you.
 
+Here is that landscape for two memories, calculated from the energy formula.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h1_valley"></div><figcaption>The energy of a network of 100 neurons with two stored memories. Low corners are places of rest. With 25 wrong dots the ball rolls back to memory A. Try 75 wrong dots, or the mixture, and see where it ends.</figcaption></figure>
+
 ### Who was first?
 
 Hopfield did not start from nothing. In 1972 Shun-ichi Amari in Japan had [already published](https://doi.org/10.1109/t-c.1972.223477) a network of this kind that learns patterns. Some people say "Amari-Hopfield network" for this reason. What Hopfield added was the energy, in a form that physicists knew. It brought many of them into the field.

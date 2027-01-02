@@ -365,6 +365,8 @@ $$|o_i|$$ is the number of tokens in answer $$i$$. $$\rho_{i,t}$$ (rho) is the p
 
 Take one question and eight answers, three right and five wrong. The rewards are 1, 0, 0, 1, 1, 0, 0, 0, with mean 0.375 and standard deviation 0.4841. The right answers get an advantage of $$+1.291$$ and the wrong ones $$-0.775$$. For an easy question with seven right answers, the one wrong answer gets $$-2.646$$, and the right ones only $$+0.378$$. If all eight are right, the standard deviation is 0 and every advantage is 0: the question teaches nothing.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h6_group"></div><figcaption>Eight answers and the average of their group, drawn as a sheet. The arrows are the advantages: up for right answers, down for wrong ones. Press "7 of 8" and "8 of 8" to see one large arrow, and then none at all.</figcaption></figure>
+
 With GRPO, DeepSeekMath 7B reached 51.7% on the MATH benchmark, the paper reports, without tools or voting. The method was cheap enough to run at scale, and a year later it was the engine of DeepSeek-R1.
 
 ## January 2025: DeepSeek-R1

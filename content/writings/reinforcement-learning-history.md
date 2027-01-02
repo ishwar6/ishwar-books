@@ -127,6 +127,10 @@ $$V^{*}$$ is the **optimal value function**: the value of each state when the ag
 
 **Value iteration** solves the equation by starting from all zeros and applying it to every state again and again. On the corridor, the first sweep sets $$V(3) = 1$$, because the goal is one step away. The second sweep sets $$V(2) = 0.9$$, and the third sets $$V(1) = 0.81$$. After that, nothing changes. The good news spread backwards from the goal, one cell per sweep.
 
+Watch the sweeps on the corridor.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h5_corridor"></div><figcaption>The corridor with a pit and a goal. The height of a pillar is the value of its cell. With random steps the middle stays at 0. Press "Best steps" and watch the good news walk back from the goal, one cell in each sweep.</figcaption></figure>
+
 There is a catch, and Bellman named it himself: the **curse of dimensionality**. The method needs a full table of states, and the number of states explodes. Backgammon has about $$10^{20}$$ positions. And in most real problems nobody gives you the probabilities $$P$$. You have to find out by trying, as the cat did.
 
 ## 1948 to 1961: machines that try

@@ -66,6 +66,10 @@ $$P$$ is the chance that at least two of three tries are right. The first term i
 
 Turn it round and use $$p = 0.4$$. The result is 0.352, so here voting makes a weak model worse. With many possible answers a vote can still help, because wrong answers often differ. And questions are not equally hard. On a question that the model usually gets wrong, more votes do not help.
 
+The whole sum fits into a cube.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h3_vote"></div><figcaption>A cube of all outcomes of three tries. Each direction is one try, cut at the chance of being right. The green and blue boxes are the cases where the vote is right. Press "0.4" and see how they shrink.</figcaption></figure>
+
 ### R1 opens the recipe
 
 OpenAI did not publish how it trained o1. In January 2025, the Chinese lab DeepSeek released **DeepSeek-R1**, with open weights and a detailed paper.

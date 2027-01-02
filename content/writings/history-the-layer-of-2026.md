@@ -107,6 +107,10 @@ $$q$$ and $$k$$ are two numbers each. They come from the query of one token, whi
 
 Check it with $$q = (1, 0.5)$$, $$k = (0.8, -0.2)$$ and $$\theta = 0.3$$. At positions 3 and 1 the score is 0.2389. At positions 102 and 100 it is again 0.2389. At positions 5 and 1, four apart, it is $$-0.3056$$.
 
+Turn the hands yourself.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h7_hands"></div><figcaption>The two hands of the example. Each turns by 0.3 for every position, and the middle dial compares them. Positions 3 and 1 and positions 102 and 100 give the same angle. Press "5 and 1": another distance, another angle.</figcaption></figure>
+
 > [!PAPER] Su et al. (2021), RoFormer: Enhanced Transformer with Rotary Position Embedding · Figure 1 · page 5
 > [![Figure 1 of the RoFormer paper: a query or key pair x1, x2 at position m is rotated by m theta to give the position-encoded pair; below, each pair of the vector gets its own theta, for positions 1 to 6](/img/writings/history/h-rope-fig.png)](/img/writings/history/h-rope-fig.png)
 >

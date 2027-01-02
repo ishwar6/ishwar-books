@@ -54,6 +54,10 @@ The authors call it "biologically inspired". In sleep and rest, the brain seems 
 
 This does not destroy the movement. The four frames inside one step stay in order. Only the steps are mixed.
 
+Compare the two ways to choose the pages of a lesson.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h5_diary"></div><figcaption>A toy diary of 40 pages. Each colour is one place in a game, and a lesson uses eight pages. In order, a lesson shows one place only. Press "At random": now every lesson has pages from all over the diary.</figcaption></figure>
+
 The second is a **target network**: a frozen copy of the Q-network that computes the targets, updated only every so often. Without it, every update changes the target too, like a dog chasing its own tail.
 
 $$

@@ -143,6 +143,10 @@ Over all steps, the model is right in 85% of the cases. That sounds good, but af
 
 Then a program checked every step, and after a wrong answer the model got up to three more tries. We had hoped for more: after 20 steps, 9 of 200 chains were right, for 1638 extra tries. The model often repeats its mistake on the same question. Finding an error is not the same as repairing it. A good repair needs something new, such as a tool, another method or a person. Our task is a hard case, because no later step can correct an earlier one.
 
+Watch the chains fall, one step at a time.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h3_chain"></div><figcaption>200 chains walk side by side through 20 steps, with the counts of our run. A chain with a mistake falls and does not come back. Press "With a check" to see how little the extra tries helped.</figcaption></figure>
+
 ### 2. Models still make things up
 
 A wrong fact in a confident voice is called a **hallucination**. In September 2025, OpenAI researchers gave [one reason](https://openai.com/index/why-language-models-hallucinate/). Most tests give a point for a right answer and nothing for "I do not know". So guessing pays, as in a multiple-choice exam, and training for the tests teaches guessing.

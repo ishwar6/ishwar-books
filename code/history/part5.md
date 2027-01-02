@@ -127,6 +127,10 @@ $$V^{*}$$ is the **optimal value function**: the value of each state when the ag
 
 **Value iteration** solves the equation by starting from all zeros and applying it to every state again and again. On the corridor, the first sweep sets $$V(3) = 1$$, because the goal is one step away. The second sweep sets $$V(2) = 0.9$$, and the third sets $$V(1) = 0.81$$. After that, nothing changes. The good news spread backwards from the goal, one cell per sweep.
 
+Watch the sweeps on the corridor.
+
+{{SCENE:ds_h5_corridor|The corridor with a pit and a goal. The height of a pillar is the value of its cell. With random steps the middle stays at 0. Press "Best steps" and watch the good news walk back from the goal, one cell in each sweep.}}
+
 There is a catch, and Bellman named it himself: the **curse of dimensionality**. The method needs a full table of states, and the number of states explodes. Backgammon has about $$10^{20}$$ positions. And in most real problems nobody gives you the probabilities $$P$$. You have to find out by trying, as the cat did.
 
 ## 1948 to 1961: machines that try
@@ -331,6 +335,10 @@ After training, a light announced the juice. Now the burst came at the light, an
 
 That is the pattern of the TD error. Mathematics written for machines had described a part of the brain. How much more dopamine does is still a field of research.
 
+We ran the rule on a light and a drop of juice.
+
+{{SCENE:ds_h5_surprise|The TD rule on a light that announces juice. Each row is one trial, and each bar is the surprise at one moment. The surprise starts at the juice and moves back to the light. Press "No juice" to see the bar that points down.}}
+
 ## 1989: how might the animals learn it?
 
 Christopher Watkins at Cambridge came from the other side, from the biology of behaviour. Biologists used Bellman's equation to compute what an animal *should* do. But no bird solves such equations. His thesis asks:
@@ -527,6 +535,10 @@ The authors call it "biologically inspired". In sleep and rest, the brain seems 
 {{SK:h5_replay|In order, the pages of a diary are almost the same. Mixed, each lesson brings something different.}}
 
 This does not destroy the movement. The four frames inside one step stay in order. Only the steps are mixed.
+
+Compare the two ways to choose the pages of a lesson.
+
+{{SCENE:ds_h5_diary|A toy diary of 40 pages. Each colour is one place in a game, and a lesson uses eight pages. In order, a lesson shows one place only. Press "At random": now every lesson has pages from all over the diary.}}
 
 The second is a **target network**: a frozen copy of the Q-network that computes the targets, updated only every so often. Without it, every update changes the target too, like a dog chasing its own tail.
 
@@ -738,6 +750,8 @@ $$
 $$Q(s, a)$$ is the average value found so far below move $$a$$, for the player who moves. $$P(s, a)$$ is the network's prior probability for the move. $$N(s, a)$$ counts how often the search has tried the move, and $$\sum_b N(s, b)$$ counts all visits to this position. The second term is an exploration bonus, like the bonus in the bandit rule. It is large for moves the network likes but the search has rarely tried, and $$c_{\text{puct}}$$ sets its weight.
 
 Take three moves and $$c_{\text{puct}} = 1.5$$, with 12 visits so far. Move a has $$Q = 0.50$$, prior 0.6 and 10 visits, for a score of $$0.50 + 0.2834 = 0.7834$$. Move b has $$Q = 0.40$$, prior 0.3 and 2 visits, for $$0.40 + 0.5196 = 0.9196$$. Move c has prior 0.1, has never been tried ($$Q = 0$$) and scores 0.5196. The search tries move b next: its value is lower, but it is under-explored.
+
+{{SCENE:ds_h5_scores|The three moves of the example as towers: blue is the value, orange the bonus. Each look goes to the tallest tower and makes its bonus smaller. Even move c gets one look in the end. Press "After 12 visits" for the numbers of the text.}}
 
 {{FIG:old5_10|Policy improvement and policy evaluation, the two halves of Bellman's dynamic programming, here done by a search and a network. 800 simulations per move is the setting reported for AlphaZero.}}
 

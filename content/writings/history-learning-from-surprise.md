@@ -88,6 +88,10 @@ After training, a light announced the juice. Now the burst came at the light, an
 
 That is the pattern of the TD error. Mathematics written for machines had described a part of the brain. How much more dopamine does is still a field of research.
 
+We ran the rule on a light and a drop of juice.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h5_surprise"></div><figcaption>The TD rule on a light that announces juice. Each row is one trial, and each bar is the surprise at one moment. The surprise starts at the juice and moves back to the light. Press "No juice" to see the bar that points down.</figcaption></figure>
+
 ## 1989: how might the animals learn it?
 
 Christopher Watkins at Cambridge came from the other side, from the biology of behaviour. Biologists used Bellman's equation to compute what an animal *should* do. But no bird solves such equations. His thesis asks:

@@ -72,6 +72,10 @@ Let $$a = 0.5$$. After 10 steps, $$0.5^{10}$$ is about 0.001. After 20 steps it 
 
 Only a factor very near 1 survives a long trip. What counts is its size without the sign: $$-2$$ explodes too.
 
+Send a correction back through our sentence and try four factors.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h1_signal"></div><figcaption>A correction travels from "bank" back to "river", 16 words earlier. Its width is its strength. With a factor of 0.5 it is gone after a few words. Try 1.1, where it grows, and 1, where it arrives unchanged.</figcaption></figure>
+
 <details><summary>The same step in a real network</summary>
 
 A real card holds many numbers, so the factor is a table of weights. Let $$g_t$$ be the gradient for the card at step $$t$$. One step back, for the error that comes from later steps:

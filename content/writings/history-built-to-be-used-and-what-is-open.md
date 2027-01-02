@@ -90,6 +90,10 @@ In November 2022, Yaniv Leviathan, Matan Kalman and Yossi Matias at Google used 
 
 In the sketch, "mat" was a guess for the text after "old". Once "old" is replaced, that guess has lost its ground and is thrown away. If all guesses pass, the same check also gives one more word for free.
 
+Play the sketch step by step.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h7_ahead"></div><figcaption>A small model writes four words ahead, and the large model checks them in one pass. Two stay, one is repaired, and the last is thrown away. Press "Word by word" to see the same three words with one pass for each.</figcaption></figure>
+
 The rule for keeping a guess makes this exact. Say the large model gives a token the share $$p$$ and the small one $$q$$. Keep the guess with probability $$p/q$$, or always if $$p$$ is larger. After a "no", draw from what is left of the large model's shares. That is $$p - q$$ where it is positive, scaled to add up to 1.
 
 An example: $$p = 0.6$$ and $$q = 0.8$$ for the word "yes". It is proposed 80% of the time and kept $$0.6/0.8 = 75\%$$ of those times. That gives $$0.8 \times 0.75 = 0.6$$, just what the large model wanted.

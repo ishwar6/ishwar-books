@@ -10,7 +10,7 @@ const text = (v: number, digits = 2) => `${v < 0 ? '\u2212' : ''}${Number(Math.a
 
 /** Two posts for each candidate, one for each side of the equation. Squaring folds the posts below zero upwards, and false pairs become equal. */
 export const createRootsScene = player({
-  stage: { fov: 30, distance: 5.8, yaw: 0.22, pitch: 0.2, pitchRange: [-0.1, 1.1], fit: [2.25, 1.35] },
+  stage: { fov: 30, distance: 5.8, yaw: 0.22, pitch: 0.2, pitchRange: [-0.1, 1.1], fit: [2.02, 1.55] },
   first: 'e2', speed: 4, waits: (m) => ORDER.slice(0, ORDER.indexOf(m) + 1).map(() => 1.7),
   build({ root }) {
     const posts = new Cells(root, 9, 0.05), tops = ROOTS.flatMap(() => [tag(''), tag('')]), names = ROOTS.map((x) => tag(`x = ${text(x, 1)}`, 'is-focus'))
@@ -19,7 +19,7 @@ export const createRootsScene = player({
       cells: [posts],
       pins: [
         ...tops.map((el, n) => [el, () => new Vector3(X(n >> 1, n & 1), ZERO + (v[n] ?? 0) * UNIT - ((v[n] ?? 0) < 0 ? 0.27 : 0), 0.1), 0, -14] as Pin),
-        ...names.map((el, i) => [el, () => new Vector3((i - 1.5) * GAP, ZERO - 2.3 * UNIT - 0.34, 0.1), 0, 14] as Pin),
+        ...names.map((el, i) => [el, () => new Vector3((i - 1.5) * GAP, ZERO - 2.3 * UNIT - 0.24, 0.1), 0, 14] as Pin),
       ],
       place({ mode, step, c }) {
         const level = ORDER[Math.min(step, ORDER.indexOf(mode))]

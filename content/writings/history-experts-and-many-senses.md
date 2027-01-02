@@ -116,6 +116,10 @@ That is the effect the paper describes: competition makes specialists. It did no
 
 In the second test, the busiest expert got 31.7% of the tokens without help, and the idlest 1.2%. With the moving bias the range was 16.6% to 8.2%. The error did not fall; it even rose a little, from 6.02 to 6.43. Balance is not free in this toy. At scale it pays in another way, because the chips wait less for each other.
 
+Here are the shares of that test, one ball for each 1%.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_h7_crowd"></div><figcaption>The second test as 100 balls and eight experts. Without help the first tower takes about a third of them, and the last expert gets one. Press "Moving bias" and the towers are almost equal.</figcaption></figure>
+
 ## 2023 to 2026: the design of the largest models
 
 In December 2023, Mistral AI gave away the weights of Mixtral, and many people ran such a model for the first time.
