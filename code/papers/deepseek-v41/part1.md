@@ -22,7 +22,7 @@ That is DeepSeek-V4.1-Flash, and a floor is one **layer** of the model. This pag
 >
 > **What it means:**
 >
-> A **token** is a piece of text, often a word or a part of one. While a model reads, it stores numbers for each token, called keys and values. Later tokens can look them up, and nothing must be read twice. This memory is the **KV cache**.
+> A **token** is a piece of text, often a word or a part of one. While a model reads, it stores numbers for each token, called keys and values. Later tokens can look them up, so the whole old text need not be read again. This memory is the **KV cache**.
 >
 > "Compression" means to keep it in fewer bytes. So the title does not promise a cleverer model. It promises a model that needs less room.
 
@@ -199,7 +199,7 @@ It can, but every visitor brings a whole text. Suppose each text needs 50 GB and
 
 <details><summary>For a text of 16K tokens, does Figure 2 tell you which model reads it with less work?</summary>
 
-No. It shows the work for **writing** one more token. There, V4-Flash needs less at this length. Reading is a different calculation, and [Part 3](part-3-read-with-half-the-model.md) does it.
+No. It shows the work for **writing** one more token. There, V4-Flash needs less at this length. Reading is a different calculation. [Part 3](part-3-read-with-half-the-model.md) compares V4.1 with a model that reads with all its 40 layers, but not with V4-Flash.
 
 </details>
 

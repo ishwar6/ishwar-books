@@ -28,6 +28,8 @@ Around this idea, the paper changes almost everything else: the shortcuts betwee
 
 ## The series on one map
 
+**Short on time?** [The whole paper on one page](v4-the-whole-paper-on-one-page.md) tells it all in about 18 minutes.
+
 ## The parts
 
 Each page takes 15 minutes at most and follows the paper's own order. Start with [the road to V4](background-the-road-to-v4.md) if you want the story first.

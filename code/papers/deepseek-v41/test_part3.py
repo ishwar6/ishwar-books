@@ -15,4 +15,5 @@ h = load('v41_part3_half'); e, one = h['64'], h['1']
 assert h['full'] == 192 * 8 == 1536 and e['steps'] == 192 * 4 + 64 * 4 == 1024 and one['steps'] == 772 and e['memory'] < 2e-5 and e['byte'] < 1e-4 and one['memory'] < 2e-5 and one['byte'] > .01
 says(r'= 1{,}536$$ layer steps', r'= 1{,}024$$', 'only ' + f"{100 * one['same_top']:.0f}% of the texts")
 says('64 texts of 192 bytes', 'brings 3,000 new tokens', '60 layers and a window of 100')
+assert 20 * 128 - 1000 == 1560; says('must also take 1,560 old ones up through the upper half')
 p.done()

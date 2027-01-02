@@ -1,5 +1,68 @@
 {
-  "pages": {},
+  "pages": {
+    "papers/deepseek-superagent/sa-the-whole-paper-on-one-page": {
+      "centre": "The whole essay",
+      "title": "The page on one map",
+      "say": "The whole essay: people are the limit, so one agent hides many sessions, and old ideas from computers keep it quick, quiet and online.",
+      "branches": [
+        {
+          "t": "The problem",
+          "c": "bad",
+          "n": [
+            "you follow 3 to 5 sessions",
+            "one session blocks and mixes",
+            "it stops with the laptop"
+          ]
+        },
+        {
+          "t": "Two levels",
+          "c": 4,
+          "n": [
+            "the Router talks",
+            "each Worker has one task",
+            "a busy Router reads in groups"
+          ]
+        },
+        {
+          "t": "Messages",
+          "c": 3,
+          "n": [
+            "code first, then a model",
+            "later events go to the Worker",
+            "near things in, pointers out"
+          ]
+        },
+        {
+          "t": "Quick and quiet",
+          "c": 1,
+          "n": [
+            "start before anybody asks",
+            "start() in place of run()",
+            "100 words in the chat"
+          ]
+        },
+        {
+          "t": "Never offline",
+          "c": 2,
+          "n": [
+            "history in a database",
+            "hands on real machines",
+            "a guard asks for progress"
+          ]
+        },
+        {
+          "t": "Results and limits",
+          "c": 0,
+          "n": [
+            "p95: 15.7 against 29.0 minutes",
+            "almost 4 times the stored tokens",
+            "the coding was only a clock",
+            "memory and safety are open"
+          ]
+        }
+      ]
+    }
+  },
   "series": {
     "papers/deepseek-superagent": {
       "centre": "Super-agent",
@@ -9,6 +72,7 @@
           "t": "The story",
           "c": 0,
           "pages": {
+            "papers/deepseek-superagent/sa-the-whole-paper-on-one-page": "the whole essay on one page",
             "papers/deepseek-superagent/background-from-a-chat-window-to-an-always-on-agent": "loops, sessions, old ideas"
           }
         },

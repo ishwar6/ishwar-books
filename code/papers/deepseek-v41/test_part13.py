@@ -11,4 +11,5 @@ a = r['any 8 answers']; says(f"have {a['early']:,.0f} tokens on average", f"{a['
 assert 5 * 6 == 30 and 30 // 8 == 3 and 30 - 24 == 6; says('Only 6 places stay empty, until 2 more'); assert '384' in str(config('V4.1-Flash')); says('6 of 384 experts')
 says('simulated 256 places', 'of the 256 places', 'If 256 places each', 'up to 256 are in flight', 'about 250')
 says('has 3,000 tokens that are 6 steps old', 'the first 3,000 are left out', 'the other 3,000 are used')
+says('The average is 3,663, from', 'is about 3,663')
 p.done()

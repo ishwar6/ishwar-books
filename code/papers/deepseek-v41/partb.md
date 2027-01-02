@@ -18,7 +18,7 @@ Four words will help:
 
 - A **token** is a piece of text, often a word or a part of one.
 - The **context** is all the text that the model can see at one moment.
-- The **KV cache** is the model's memory of this text. For each earlier token it stores **keys**, by which it is found, and **values**, which are then used. So nothing must be read again. One stored piece is called an **entry**.
+- The **KV cache** is the model's memory of this text. For each earlier token it stores **keys**, by which it is found, and **values**, which are then used. So the whole old text need not be read again. One stored piece is called an **entry**.
 - **Prefill** is the work of reading. **Decode** is the work of writing, one token after the other.
 
 ## A visitor who reads all day {§1}

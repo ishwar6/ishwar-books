@@ -1,5 +1,6 @@
 """Background: one session of a coding agent, counted in tokens. The session is scripted by us: 12 steps, and in each step the model writes one short
-tool call and gets a real file of Python's own library back. The counting is real (DeepSeek's tokenizer). No model runs."""
+tool call and gets a real file of Python's own library back. The counting is real (DeepSeek's tokenizer). No model runs.
+First: hf download deepseek-ai/DeepSeek-V4.1-Flash-1214 tokenizer.json. We used Python 3.12; the files of another version give other counts."""
 import glob, json, os, sysconfig
 from tokenizers import Tokenizer
 from common import Log, save

@@ -209,7 +209,7 @@ Two more sentences of the paper are rounder than its figure. It says that the la
 >
 > Look at two extremes. MathArena Apex has very hard problems: the score goes from about 25% to 66%. SimpleQA-Verified asks for facts: between 42% and 44% at every setting. In these two tests, longer thinking helped much to solve and little to remember.
 
-The text of the appendix says that no test ever gets worse with more effort. In the figure, each of the eight lines has at least one small step down. All end higher than they start.
+The text of the appendix says that no test ever gets worse with more effort. In the figure, each of the eight lines has at least one small step down. All end higher than they start. One small riddle stays. For the questions of HLE with text only, the last dot lies near 40.1%. Table 3 of the paper says 39.1%, and does not explain the difference.
 
 ## Three positions on the dial {§5.1.4}
 
@@ -271,7 +271,7 @@ The price falls faster with the effort. By Equation 17 the lengths then lie furt
 
 <details><summary>Where does the formula for the best length stop being true?</summary>
 
-At two ends. If already the first token costs more than it helps, the best length is zero, and the formula would give a negative one. And it stops where the fee has reached its limit $$C_{max}$$. From there, more tokens cost nothing extra, so the condition "help equals price" no longer holds. The paper says this too.
+At two ends. If already the first token costs more than it helps, the formula gives a negative length, and zero is better than any short answer. And it stops where the fee has reached its limit $$C_{max}$$. From there, more tokens cost nothing extra, so the condition "help equals price" no longer holds. Then a long answer beyond the limit can even be the best one, so both must be compared. The paper, too, treats this region apart.
 
 </details>
 

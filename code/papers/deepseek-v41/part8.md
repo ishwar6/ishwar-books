@@ -24,7 +24,7 @@ After "Alexander the" comes "Great". A model can learn this phrase by sending it
 >
 > **What it means:**
 >
-> For each token, the model takes the last 2, 3 and 4 tokens as phrases. Each phrase gives row numbers in large tables. The rows hold trained numbers. A small step turns them into an addition to the state of the token.
+> For each token of text, the model takes the last 2, 3 and 4 tokens as phrases. Picture tokens take no part: in the published code, no phrase reaches across a picture. Each phrase gives row numbers in large tables. The rows hold trained numbers. A small step turns them into an addition to the state of the token.
 >
 > A **gate** decides how much. If the phrase means nothing here, the gate stays almost closed. What was left out is a small extra step that mixed neighbouring results. The new training is the subject of [Part 9](part-9-balanced-steps-for-big-tables.md).
 
@@ -76,7 +76,7 @@ Look at another number in the output: 87% of these phrases occur only once. So m
 >
 > **What it means:**
 >
-> The tables are too large for one GPU, so each GPU keeps some of the rows. A lookup may have to travel. But here is the good part: to know the row, you need only the text. You need no layer, no state, nothing that must first be calculated.
+> The tables take about 197 GB, with 8 bits for each number. In training, the rows are shared out, so that each GPU keeps only some of them. A lookup may have to travel. But here is the good part: to know the row, you need only the text. You need no layer, no state, nothing that must first be calculated.
 >
 > So the trip starts early, while the GPU is busy with other things. When the layer needs the row, it should already be there.
 
@@ -84,7 +84,7 @@ In service, the same trick lets the tables lie in the main memory of the machine
 
 ## The helper who guesses {§2.4.3}
 
-Now the second helper. A large model writes one token for each walk through all layers. If few users are there, most of that time goes into fetching weights. So a small model guesses the next five tokens, and the large one checks them together in one walk. The same weights serve all places, so this takes hardly longer than making one token.
+Now the second helper. A large model writes one token for each walk through all layers. If few users are there, most of that time goes into fetching weights. So a small model guesses the next five tokens, and the large one checks them together in one walk. Most of the fetched weights serve all places, so this usually takes only a little longer than making one token. Only the experts can differ from place to place.
 
 This is **speculative decoding**. [This page](/writings/llm-inference-4-speculative-decoding) explains it, and why the answers do not get worse.
 

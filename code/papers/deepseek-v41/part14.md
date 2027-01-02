@@ -23,7 +23,7 @@ The results of a model are often told like this one line. The tables behind them
 
 ## Before the practice {§4.3}
 
-A **base model** has only learned to predict the next token. It has not yet practised answering questions or using tools. That comes later and is called **post-training**. First we look at the scores before it.
+A **base model** has learned mainly by predicting the next token of texts. The special practice in answering questions and using tools comes later and is called **post-training**. First we look at the scores before it.
 
 > [!PAPER] · Table 1 · page 24
 > [![Table 1: three base models on 20 tests](/img/papers/deepseek-v41/p14-table1.png)](/img/papers/deepseek-v41/p14-table1.png)
@@ -43,9 +43,9 @@ We counted the 16 text tests with the rule of the paper:
 
 {{FIG:base|Each bar is one test. To the right, the small new model is better. To the left, the large old one.}}
 
-The text of the paper calls the new model "fully on par with its predecessors". The table says it more exactly. Against the older small model, it is mostly better. Against the large one, it is ahead in code, close in many tests, and far behind in SimpleQA: 42.3 against 55.2.
+The text of the paper calls the new model "fully on par with its predecessors". The table says it more exactly. Against the older small model, it is mostly better. Against the large one, it is ahead in code, close in many tests, and far behind in SimpleQA Verified: 42.3 against 55.2.
 
-SimpleQA asks for rare facts. Facts must be stored in weights, and the main part of V4-Pro has about three times as many: 1,600 billion against 552 billion. That may be the reason, but the table does not prove it. The lookup tables of [Part 8](part-8-look-up-and-guess-ahead.md), with 196 billion more, did not close this gap.
+SimpleQA Verified asks for facts. Facts must be stored in weights, and the main part of V4-Pro has about three times as many: 1,600 billion against 552 billion. That may be the reason, but the table does not prove it. The lookup tables of [Part 8](part-8-look-up-and-guess-ahead.md), with 196 billion more, did not close this gap.
 
 ## How surprising is a text? {§4.3.2}
 
@@ -89,7 +89,7 @@ $$
 | internal code | −7.6% | −3.4% |
 | academic texts | −12.7% | −8.0% |
 
-The introduction of the paper speaks of improvements of 5% to 10%. The bars give a somewhat wider range: 3.4% to 12.7%. And nobody outside can repeat this test, because the texts are internal.
+The introduction of the paper compares with V4-Pro and speaks of improvements of 5% to 10%. The bars give a somewhat lower range there: 3.4% to 8.0%. Against V4-Flash it is 7.6% to 12.7%. And nobody outside can repeat this test, because the texts are internal.
 
 ## After the practice {§5.3.2}
 
@@ -123,7 +123,7 @@ So the large model keeps a lead in a few tests with questions. In the tests with
 
 ## Is 74.2 more than 74.0?
 
-DeepSWE asks an agent to repair real software. If 3 of 8 tries solve a task, the task counts 37.5%, and the score is the average of all tasks. The best closed model has 74.0%. Is V4.1-Flash better? Let us ask how much such a number shakes.
+DeepSWE gives an agent new tasks in real software projects. If 3 of 8 tries solve a task, the task counts 37.5%, and the score is the average of all tasks. The best closed model has 74.0%. Is V4.1-Flash better? Let us ask how much such a number shakes.
 
 A score is a share of successes. If the true share is $$p$$ and we make $$n$$ independent tries, the usual error is
 
@@ -174,7 +174,7 @@ The simplest frameworks win here. The best two values of each row come from prog
 >
 > **What it means:**
 >
-> Between versions, the results differ by 1.4 points on DeepSWE and 1.1 on Terminal-Bench. With so small differences, we cannot tell versions from chance. The appendix also lists the settings of each framework, and says that no experimental instructions were added.
+> Between versions, the results differ by 1.4 points on DeepSWE and 1.1 on Terminal-Bench. With so small differences, we cannot tell versions from chance. The appendix also lists the settings of each framework, and says that no experimental system prompt was added.
 
 ## When the student finds the answer sheet {§5.3.1}
 
@@ -185,7 +185,7 @@ The simplest frameworks win here. The best two values of each row come from prog
 >
 > **What it means:**
 >
-> A test task is often a real bug from a real project, and the solution exists somewhere. The history of the project may contain it. So may a stored copy of a package. A strong agent looks everywhere, and it may find it. [Part 11](part-11-worlds-to-practise-in.md) showed the same problem in training.
+> In many tests, a task is a real bug from a real project, and the solution exists somewhere. The history of the project may contain it. So may a stored copy of a package. A strong agent looks everywhere, and it may find it. [Part 11](part-11-worlds-to-practise-in.md) showed the same problem in training.
 
 > [!WARNING] What these results do not show
 > All numbers come from the makers of the model. For the other models, the paper does not say who measured each value. Our counts treat each row as equal, and a row with 0.1 points difference counts as much as one with 20. And the introduction says that the model can do "over 95% of real-world tasks". The paper gives no test behind this sentence, so we leave it out.
@@ -201,7 +201,7 @@ The error of one score is $$\sqrt{0.62 \times 0.38 / 400} = 0.024$$, so 2.4 poin
 
 > [!TAKEAWAYS]
 > - Before the practice, V4.1-Flash is mostly ahead of V4-Flash, and mostly behind the much larger V4-Pro.
-> - Against V4-Pro, the largest gap is in SimpleQA, a test of rare facts.
+> - Against V4-Pro, the largest gap is in SimpleQA Verified, a test of facts.
 > - On internal texts it predicts better than both, by 3.4% to 12.7%.
 > - After the practice, it has the best open value in 16 of 19 rows, and the best of all in 8, ties included.
 > - The program around the model moves a score by up to 8.7 points.

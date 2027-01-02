@@ -11,6 +11,7 @@ PUBLISH = '--publish' in sys.argv
 # Unfinished pages stay out of content/. Set SA_DRAFT to the draft folder (needed without --publish). --publish writes to the site.
 OUT = os.path.join(ROOT, 'content', 'papers', 'deepseek-superagent') if PUBLISH else os.environ['SA_DRAFT']
 SLUGS = {
+    's': 'sa-the-whole-paper-on-one-page',
     'b': 'background-from-a-chat-window-to-an-always-on-agent',
     '1': 'part-1-the-attention-ceiling',
     '2': 'part-2-router-and-workers',
@@ -22,6 +23,7 @@ SLUGS = {
     '8': 'part-8-can-one-router-keep-up',
     '9': 'part-9-open-problems-and-the-agents-you-know',
 }
+SOURCE = lambda part: os.path.join(HERE, 'summary.md' if part == 's' else f'part{part}.md')   # 's' is the whole paper on one page
 EM_DASH = chr(0x2014)   # never allowed in the site's text
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara', 'Claude']
 
@@ -148,7 +150,7 @@ def homes():
     """(first slug of a source, anchor) -> the page that holds the heading now."""
     home = {}
     for part, first in SLUGS.items():
-        src = os.path.join(HERE, f'part{part}.md')
+        src = SOURCE(part)
         if os.path.exists(src):
             for slug, _, body in pages_of(part, open(src).read())[1]:
                 for h in HEAD.findall(re.sub(r'```.*?```', '', body, flags=re.S)):
@@ -177,12 +179,12 @@ def write_pages(part, s):
         open(os.path.join(OUT, slug + '.md'), 'w').write(f'---\n{f}---\n{body}')
         plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', re.sub(r'```[\s\S]*?```', '', body))
         words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())   # as readingMinutes in scripts/build-content.mjs
-        note = '' if words <= 3300 else '   TOO LONG: over 15 minutes, split it'
+        note = '' if words <= (4000 if part == 's' else 3300) else '   TOO LONG: over 15 minutes, split it'
         print(f'part {part}: wrote {slug}.md, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
 
 
 def build(part, strict=False):
-    src = os.path.join(HERE, f'part{part}.md')
+    src = SOURCE(part)
     figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
     F = json.load(open(figs)) if os.path.exists(figs) else {}
     sk = os.path.join(HERE, 'results', 'figs_sketch.json')       # the hand-drawn summaries, from sketches.mjs
@@ -222,7 +224,7 @@ def build(part, strict=False):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
-    parts = args or [p for p in SLUGS if os.path.exists(os.path.join(HERE, f'part{p}.md'))]
+    parts = args or [p for p in SLUGS if os.path.exists(SOURCE(p))]
     for p in parts:
         build(p, strict='--strict' in sys.argv)
     if PUBLISH:                                                  # the front page of the series, with its draft setting as it stands here

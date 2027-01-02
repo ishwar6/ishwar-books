@@ -35,6 +35,8 @@ The paper also shows that the reasoning of a big model can be copied into small 
 
 Each part follows the paper's own sections. A part has two or three pages, and each page takes 14 to 25 minutes.
 
+**Short on time?** [The whole paper on one page](r1-the-whole-paper-on-one-page.md) tells it all in about 18 minutes.
+
 **Before Part 1 (optional): the background.** [The Road to R1](background-the-road-to-r1.md) shows how a language model learns, thinks in steps, and learns from a score. [From Human Feedback to R1's Question](r1-rlhf-and-ppo.md) goes on to rankings, the KL leash and PPO.
 
 1. **The big idea**: the title, the abstract, Figure 1 and §1.

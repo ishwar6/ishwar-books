@@ -1,5 +1,68 @@
 {
-  "pages": {},
+  "pages": {
+    "papers/deepseek-v32/v32-the-whole-paper-on-one-page": {
+      "centre": "V3.2 on one page",
+      "at": "below: What to remember",
+      "say": "The whole paper: read less, practise more, work with tools, and read the scores with care.",
+      "branches": [
+        {
+          "t": "The problem",
+          "c": "bad",
+          "n": [
+            "twice the text, four times the looks",
+            "too little practice",
+            "lost with real tools"
+          ]
+        },
+        {
+          "t": "Read less",
+          "c": 1,
+          "n": [
+            "a cheap score for every token",
+            "at most 2,048 tokens in full",
+            "8.6 times cheaper at the far end"
+          ]
+        },
+        {
+          "t": "Practise with marks",
+          "c": 2,
+          "n": [
+            "a mark against its group",
+            "a leash that pulls right",
+            "ignore bad old answers",
+            "same experts, same words"
+          ]
+        },
+        {
+          "t": "Work with tools",
+          "c": 4,
+          "n": [
+            "notes stay until the user writes",
+            "85,267 tasks",
+            "1,827 worlds built by an agent"
+          ]
+        },
+        {
+          "t": "More effort",
+          "c": 3,
+          "n": [
+            "Speciale thinks longer",
+            "clean the window at 80%",
+            "BrowseComp: 51.4, then 67.6"
+          ]
+        },
+        {
+          "t": "Limits",
+          "c": "bad",
+          "n": [
+            "knows less",
+            "needs more tokens",
+            "behind on the hardest tasks"
+          ]
+        }
+      ]
+    }
+  },
   "series": {
     "papers/deepseek-v32": {
       "centre": "DeepSeek-V3.2",
@@ -9,6 +72,7 @@
           "t": "The story",
           "c": 0,
           "pages": {
+            "papers/deepseek-v32/v32-the-whole-paper-on-one-page": "all of it in one sitting",
             "papers/deepseek-v32/background-the-road-to-v32": "from V3 to V3.2, and after"
           }
         },

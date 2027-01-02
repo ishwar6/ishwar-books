@@ -96,15 +96,19 @@ Alone, without briefings, it takes $$20 + 120 = 140$$ minutes. The best team has
 >
 > **What it means:**
 >
-> Each step to the right gives more time, here in real hours. The solid line is the team, the dashed line one agent. In ProgramBench (left), an agent gets a finished program without its source, and writes the program again. A try counts if it passes nearly all hidden tests. With 8 hours, the team reaches 30.04% and the single agent 20.39%.
+> Each step to the right gives more time, here in real hours. The solid line is the team, the dashed line one agent. In ProgramBench (left), an agent gets a finished program without its source, and writes the program again. A try counts if it reaches a score of at least 95%.
 >
-> The right box has long software tasks, and shows the average score of five tries. In both boxes the team is ahead at each time limit.
+> The authors kept only the 172 tasks whose own solution passes at least 95% of the hidden tests. So do not compare these numbers with other results for ProgramBench. With 8 hours, the team reaches 30.04% and the single agent 20.39%.
+>
+> The right box has long software tasks that need no GPU, and shows the average score of five tries. In both boxes the team is ahead at each time limit.
 
 There is a small thing to notice. On ProgramBench, both lines go down a little from 8 to 12 hours. You might expect that more time never hurts. But only the last state of the work counts, and it can also be changed for the worse. Or it is chance. The paper does not explain it.
 
 Is the lead itself chance? The paper plans 3 tries for each of 172 tasks, so 516 for each side. The published percentages fit 155 successes in 516 tries, and 105 in 515. By the formula from [Part 14](part-14-results.md), the two errors are 2.02 and 1.78 points. If all tries were independent, the error of the difference would be $$\sqrt{2.02^2 + 1.78^2} \approx 2.69$$. Then the lead of 9.7 points would be 3.6 times its error.
 
-But there are up to three tries for each task, and those are alike. If they always agreed, only a third of the tries would count, and the error would grow by $$\sqrt 3$$. Then it would be about 2.1 times. So the lead is less certain than it looks, and the next box gives one more reason.
+But there are up to three tries for each task, and those are alike. If they always agreed, only a third of the tries would count, and the error would grow by $$\sqrt 3$$. Then the lead would be about 2.1 times its error.
+
+Another fact works the other way: both sides solve the same tasks, and this can make the difference more certain. To know, one would need the result of each task, and the paper does not print them. The next box gives one more reason for care.
 
 > [!PAPER] · §5.3.5 · page 36
 > [![The results are preliminary](/img/papers/deepseek-v41/p15-perf.png)](/img/papers/deepseek-v41/p15-perf.png)
@@ -126,7 +130,9 @@ Good papers say where they may be wrong. This one does it on the last page of it
 >
 > **What it means:**
 >
-> You know both of them. The first is from [Part 4](part-4-one-memory-for-many-layers.md): several layers share one choice of cards. If it misses the important card, all of them miss it. The second is from [Part 5](part-5-only-the-last-128.md): windows are made again from the last 128 tokens. The lower half does this when they are lost, and the upper half at every reading. The first of these tokens cannot see what came before them, so the result is not quite the same.
+> You know both of them. The first is from [Part 4](part-4-one-memory-for-many-layers.md): several layers share one choice of cards. If it misses the important card, all of them miss it. The second is from [Part 5](part-5-only-the-last-128.md): windows are made again from the last 128 tokens. The lower half does this when they are lost, and the upper half at every reading.
+>
+> The first of these tokens cannot see the older ones through their window, only through the far memory. So the result is not quite the same.
 
 {{FIG:rk15_edges|In the tests, no systematic harm was seen. That is not a promise for each case.}}
 
@@ -157,7 +163,7 @@ Fifteen pages ago, a memory was too large. This is what each idea did:
 | The upper half borrows from the lower half | reading a long text needs half of the work | [Part 3](part-3-read-with-half-the-model.md) |
 | Layers share their lists | fewer things to keep | [Part 4](part-4-one-memory-for-many-layers.md) |
 | Windows are made again | nothing of them on the disk | [Part 5](part-5-only-the-last-128.md) |
-| Four bits for each number of the global memory | half the size | [Part 6](part-6-four-bits-for-the-memory.md) |
+| Four bits for each number of an entry | an entry takes half the room | [Part 6](part-6-four-bits-for-the-memory.md) |
 | One walk through the stream | less traffic | [Part 7](part-7-read-the-stream-once.md) |
 | Tables and guesses | cheap facts, several words at once | [Part 8](part-8-look-up-and-guess-ahead.md) |
 | Balanced steps | large tables learn with less storage | [Part 9](part-9-balanced-steps-for-big-tables.md) |

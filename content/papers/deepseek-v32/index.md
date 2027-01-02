@@ -28,6 +28,8 @@ The paper then spends the savings on practice: more reinforcement learning, kept
 
 ## The series on one map
 
+**Short on time?** [The whole paper on one page](v32-the-whole-paper-on-one-page.md) tells it all in about 18 minutes.
+
 ## The parts
 
 Each page takes 15 minutes at most and follows the paper's own order. Start with [the road to V3.2](background-the-road-to-v32.md) if you want the story first.

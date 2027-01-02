@@ -28,7 +28,7 @@ def rows(phrases, mult, prime):
 if __name__ == '__main__':
     log = Log('v41_part8_table'); c = config('V4.1-Flash')['text_config']; r = c['engram_num_embeddings']; heads, dim = c['engram_n_heads'], c['engram_head_dim']
     log(f'V4.1: {len(r)} modules, {heads} tables for each of 3 phrase lengths, {sum(r):,} rows of {dim} numbers = {sum(r) * dim:,} weights')
-    log(f'rows in one table, on average: {r[0] / 24:,.0f}. Read for one token: 2 x 3 x {heads} = {2 * 3 * heads} rows, {2 * 3 * heads * dim:,} numbers of 8 bits')
+    log(f'rows in one table, on average: {sum(r) / 48:,.0f}. Read for one token: 2 x 3 x {heads} = {2 * 3 * heads} rows, {2 * 3 * heads * dim:,} numbers of 8 bits')
     ids = np.array(TOK.encode(bytes(text('train')[:3_000_000].tolist()).decode(errors='ignore')).ids); ph = np.lib.stride_tricks.sliding_window_view(ids, 3); u, n = np.unique(ph, axis=0, return_counts=True)
     log(f'our text: {len(ids):,} tokens, {len(u):,} different phrases of 3 tokens, {100 * (n == 1).mean():.0f}% of them occur once')
     g = np.random.default_rng(0); P = primes(100_003, 8); H = [rows(u, g.integers(1, 2 ** 62, 3, dtype=np.uint64) | np.uint64(1), q) for q in P]; out = {}

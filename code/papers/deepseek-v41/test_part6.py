@@ -17,4 +17,5 @@ assert 1024 ** .5 == 32 and 512 + 64 == 576; says('Together 576'); assert e2m1(t
 d = load('v41_part6_fp4'); b = d['full']['loss']; n = [k for k in d if k != 'full']; ex = [d[k]['loss'] - b for k in n]
 assert ex[0] < ex[1] < ex[2] < ex[3]; says(f'full precision, it is {b:.3f}', f'only {ex[0]:.3f} higher', f'it is {ex[1]:.3f} higher', f"The {100 * d[n[1]]['err']:.1f}%", f'larger, {ex[2]:.3f}', f'costs {ex[3]:.3f}, eight times'); assert 7.5 < ex[3] / ex[1] < 8.5
 says('has 1,024 normalized')
+assert e4m3(torch.tensor(.003 / 6)).item() == 0 and fp4(torch.full((16,), .003)).isfinite().all() and e4m3(torch.tensor(2. ** -9)).item() == 2 ** -9 and round(2 ** -9, 3) == .002; says(r'k = \max\!\Big(2^{-9}', r'$$2^{-9} \approx 0.002$$')
 p.done()

@@ -140,7 +140,7 @@ $$
 \text{picture tokens} = \frac{H}{42} \times \frac{W}{42}
 $$
 
-when both sides are multiples of 42. Our visitor's photo is 840 points wide and 420 high. That gives $$20 \times 10 = 200$$ tokens. The published code adds a few marks: one after each row, and two around the picture. We leave them out.
+when both sides are multiples of 42 and the picture is neither very small nor very large. The published code first makes small pictures larger, if they have fewer than 295,936 points. Our visitor's photo is 840 points wide and 420 high, 352,800 points, so it stays as it is. That gives $$20 \times 10 = 200$$ tokens. The published code adds a few marks: one after each row, and two around the picture. We leave them out.
 
 {{FIG:rk2_photo|The photo becomes a row of 200 tokens. Not all squares are drawn.}}
 
@@ -157,7 +157,7 @@ when both sides are multiples of 42. Our visitor's photo is 840 points wide and 
 
 ## Fair work for two kinds of tokens {§2.1.1}
 
-A mixture of experts has an old problem. If everybody runs to the same few specialists, these are overloaded and the others learn nothing. V3 solved it with a small **correction** for each expert: too busy, and its correction goes down. [The V3 page](/writings/deepseek-2-the-v3-architecture) shows how.
+A mixture of experts has an old problem. If everybody runs to the same few specialists, these are overloaded and the others learn nothing. V3 solved it with a small **correction** for each expert: too busy, and its correction goes down. [Our page on busy experts](/writings/deepseek-keeping-the-experts-busy) shows the rule.
 
 Pictures make it harder.
 

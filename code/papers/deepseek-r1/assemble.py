@@ -3,12 +3,13 @@ and write content/papers/deepseek-r1/<slug>.md.  Usage: python assemble.py 1 [2 
 Also refuses em dashes, unreplaced placeholders, missing images and a few words that must never appear,
 and runs an ASD-STE100 (Simplified Technical English) check on our own prose (see ste_report).
 Add --strict to refuse to write a part that has STE problems."""
-import json, os, re, sys
+import glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 OUT = os.path.join(ROOT, 'content', 'papers', 'deepseek-r1')
 SLUGS = {
+    's': 'r1-the-whole-paper-on-one-page',
     'b': 'background-the-road-to-r1',
     '1': 'part-1-the-big-idea',
     '2': 'part-2-grpo',
@@ -19,6 +20,7 @@ SLUGS = {
     '7': 'part-7-results-failures-and-limits',
     '8': 'part-8-train-a-reasoner-from-scratch',
 }
+SOURCES = {'s': 'summary.md'}   # every other source is part<key>.md
 EM_DASH = chr(0x2014)   # never allowed in the site's text
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara', 'Claude']
 
@@ -32,6 +34,10 @@ STE_WORDS = {
     'whilst': 'while', 'hence': 'thus / so', 'ensure': 'make sure', 'in addition': 'also',
     'it is possible to': 'you can', 'a number of': 'some / many', 'due to': 'because of',
 }
+
+
+def source(part):
+    return os.path.join(HERE, SOURCES.get(part, f'part{part}.md'))
 
 
 def prose_blocks(md):
@@ -145,7 +151,7 @@ def homes():
     """(first slug of a source, anchor) -> the page that holds the heading now."""
     home = {}
     for part, first in SLUGS.items():
-        src = os.path.join(HERE, f'part{part}.md')
+        src = source(part)
         if os.path.exists(src):
             for slug, _, body in pages_of(part, open(src).read())[1]:
                 for h in HEAD.findall(re.sub(r'```.*?```', '', body, flags=re.S)):
@@ -174,12 +180,13 @@ def write_pages(part, s):
         open(os.path.join(OUT, slug + '.md'), 'w').write(f'---\n{f}---\n{body}')
         plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', re.sub(r'```[\s\S]*?```', '', body))
         words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())   # as readingMinutes in scripts/build-content.mjs
-        note = '' if words <= 5500 else '   TOO LONG: over 25 minutes, split it'
+        limit = 4000 if part == 's' else 5500
+        note = '' if words <= limit else f'   TOO LONG: over {limit} words'
         print(f'part {part}: wrote {slug}.md, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
 
 
 def build(part, strict=False):
-    src = os.path.join(HERE, f'part{part}.md')
+    src = source(part)
     figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
     F = json.load(open(figs)) if os.path.exists(figs) else {}
     sk = os.path.join(HERE, 'results', 'figs_sketch.json')       # the hand-drawn summaries, from sketches.mjs
@@ -188,6 +195,9 @@ def build(part, strict=False):
     more = os.path.join(HERE, 'results', f'sketches_{part}.json')   # the newer sketches, one file for each source
     if os.path.exists(more):
         F.update(json.load(open(more)))
+    if part == 's':                                              # the summary reuses pictures of every part
+        for f in sorted(glob.glob(os.path.join(HERE, 'results', 'figs_*.json')) + glob.glob(os.path.join(HERE, 'results', 'sketches_*.json'))):
+            F.update(json.load(open(f)))
     s = open(src).read()
     problems = ste_report(MARK.sub('\n', s), part)
     used = set()
@@ -203,7 +213,7 @@ def build(part, strict=False):
     for w in BANNED:
         assert w not in s, f'banned word: {w!r}'
     unused = sorted(set(F) - used)
-    if unused:
+    if unused and part != 's':
         print(f'part {part}: WARNING unused figures: {", ".join(unused)}')
     for img in re.findall(r'\]\((/img/[^)]+)\)|src="(/img/[^"]+)"', s):
         p = next(x for x in img if x)
@@ -216,6 +226,6 @@ def build(part, strict=False):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
-    parts = args or [p for p in SLUGS if os.path.exists(os.path.join(HERE, f'part{p}.md'))]
+    parts = args or [p for p in SLUGS if os.path.exists(source(p))]
     for p in parts:
         build(p, strict='--strict' in sys.argv)

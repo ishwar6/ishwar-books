@@ -44,7 +44,7 @@ With 2 and 1 bits, there are 8 sizes: 0, 0.5, 1, 1.5, 2, 3, 4 and 6. With the si
 These sizes alone would be useless, since a card may hold numbers like 0.02 or 9. So each group of 16 has a **scale** $$k$$:
 
 $$
-k = \text{round}_{\text{E4M3}}\!\Big(\frac{\max_i |x_i|}{6}\Big), \qquad q_i = \text{round}_{\text{E2M1}}\!\Big(\frac{x_i}{k}\Big), \qquad \hat x_i = k\, q_i
+k = \max\!\Big(2^{-9},\ \text{round}_{\text{E4M3}}\!\Big(\frac{\max_i |x_i|}{6}\Big)\Big), \qquad q_i = \text{round}_{\text{E2M1}}\!\Big(\frac{x_i}{k}\Big), \qquad \hat x_i = k\, q_i
 $$
 
 | Sign | Meaning |
@@ -54,7 +54,9 @@ $$
 | $$q_i$$ | the stored number of 4 bits |
 | $$\hat x_i$$ | what we read back |
 
-Take the number that is furthest from zero, and divide its size by 6. That is the scale. Divide all numbers by this scale, and the largest one lands at 6, the end of the ruler. Rounding the scale moves it a little. The paper names the two formats, not this rule. It is the usual way to choose the scale.
+Take the number that is furthest from zero, and divide its size by 6. That is the scale. Divide all numbers by this scale, and the largest one lands at 6, the end of the ruler. Rounding the scale moves it a little.
+
+A group of very small numbers would get the scale 0, and nobody can divide by 0. So $$k$$ never falls below $$2^{-9} \approx 0.002$$, the smallest size above zero in the 8-bit format. The paper names the two formats, not this rule. The rule comes from the [published code](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/kernel.py).
 
 **An example with 8 numbers.** Take $$0.9,\ -0.3,\ 0.05,\ 2.4,\ -1.1,\ 0.6,\ 0.2,\ -0.7$$. The largest is 2.4, and $$2.4 / 6 = 0.4$$. Near this, the 8-bit format has 0.375 and 0.40625. The second is nearer, so $$k = 0.40625$$. Divide, round, and multiply again:
 
@@ -122,7 +124,7 @@ Compare with what the format can hold: the largest scale, 448, times the largest
 >
 > **What it means:**
 >
-> **Quantization-aware training**, QAT, means: round the numbers already in training, so that the model learns to live with it. [The V4 series](/papers/deepseek-v4/part-12-small-numbers-and-interruptions) explains how one can train through a rounding step.
+> **Quantization-aware training**, QAT, means: round the numbers already in training, so that the model learns to live with it. But rounding is a staircase: it has no useful slope to learn from. V4 had a simple way out for its weights. It rounds on the way forward, and on the way back it acts as if nothing was rounded. This is the **straight-through** trick. The V4.1 paper does not say how it does it for the memory.
 >
 > **RoPE** is the turning that marks positions. If you store the card after the turning, you can use it at once. If you store it before, you must turn it again at every use.
 

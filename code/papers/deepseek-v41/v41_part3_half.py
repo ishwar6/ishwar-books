@@ -1,5 +1,6 @@
 """Part 3: reading with half of the model, tried on our small model (v41_tiny.py, version "shared": 8 layers, window 16). A text of 192 bytes is read in two
-ways: with all 8 layers, or with the lower 4, and then the upper 4 run only for the last tokens. Then the next byte is predicted. Are the results the same?"""
+ways: with all 8 layers, or with the lower 4, and then the upper 4 run only for the last tokens. Then the next byte is predicted. Are the results the same?
+First: python v41_tiny.py, which trains the model."""
 import torch
 from common import Log, save
 from v41_tiny import Tiny, L, W, DEV, batch, load, text, rms

@@ -57,7 +57,7 @@ The sending did not become faster. It became invisible. This works as long as th
 >
 > **What it means:**
 >
-> Now the whole model is trained, to predict the next token after words and pictures.
+> Now the picture network and the language model are trained together, to predict the next token after words and pictures. (The paper has some steps before this, which we leave out.)
 >
 > Pictures are uneven work. One text has none, the next has fifty. If each machine handled the pictures of its own texts, some would be busy and others idle. So first, all pictures are shared out evenly and turned into tokens. Then the language model learns from words and picture tokens together, with its usual plan. At the end, the corrections for the picture part are done, again evenly.
 
@@ -72,7 +72,7 @@ Training texts come from a disk. Pictures are heavy. One long text can hold hund
 >
 > **What it means:**
 >
-> The machines that work on one long text together share its pictures. Nobody loads a picture that somebody else already has. And then there is a pretty result: whether loading is fast enough does not depend on the length of the text. Only the mix of words and pictures must stay the same.
+> The machines that work on one long text together share its pictures. Nobody loads a picture that somebody else already has. And then there is a pretty result: whether loading is fast enough does not depend on the length of the text. Only the bytes and the work for each token must stay the same, and so must the two speeds.
 
 Here is why. A text has $$N$$ tokens. Each brings $$\rho$$ bytes from disk and needs $$C$$ calculations. The disk gives $$B_{IO}$$ bytes in a second, and the GPU does $$B_{GPU}$$ calculations in a second. While the GPU trains on one batch, the disk loads the next one of the same kind. So loading is hidden if it is shorter than training:
 
@@ -147,7 +147,7 @@ Why separate them? The jobs are different. Turning a picture into tokens is shor
 
 And the groups can have different sizes. On a day with many long files, you add machines for reading only.
 
-There is a link to [Part 3](part-3-read-with-half-the-model.md). Reading now needs hardly more than the lower half of the model. Most tokens stop there, because the upper half uses what the lower half has stored. So for long new texts, the reading group has nearly half as much to calculate.
+There is a link to [Part 3](part-3-read-with-half-the-model.md). Reading now needs hardly more than the lower half of the model. Most tokens stop there, because the far memory of the upper half is made from their state at the end of the lower half. So for long new texts, the reading group has nearly half as much to calculate.
 
 > [!WARNING] What these numbers do not show
 > The times of the schedule and the speeds of the machine are our examples. Our pictures are screenshots, and photos have other sizes. The paper gives no measured times for these parts. So we can show why the plan works, but not how much DeepSeek gained.
@@ -178,7 +178,7 @@ They must exist before they can be sent. At the end of the picture step they are
 
 <details><summary>A text becomes ten times longer. Is loading now more likely to be too slow?</summary>
 
-No, if the mix of words and pictures stays the same. Loading takes ten times longer, and training too. Only the bytes and the work for each token matter.
+No, if each token still brings as many bytes and needs as much work as before. Loading takes ten times longer, and training too. Only the bytes and the work for each token matter.
 
 </details>
 

@@ -1,5 +1,19 @@
 {
  "pages": {
+  "papers/deepseek-r1/r1-the-whole-paper-on-one-page": {
+   "centre": "The whole R1 paper",
+   "say": "Score only the result, compare answers in a group, then pass the skill on as text.",
+   "at": "before: Check yourself",
+   "title": "This page on one map",
+   "branches": [
+    {"t": "What is the problem?", "c": 0, "n": ["nobody can write enough good thinking", "checking an answer needs one number: 12", "so learn from marks, not from solutions"]},
+    {"t": "What gets a reward?", "c": 1, "n": ["right answer: 1 point", "thinking inside the tags: 1 point", "rules, because a neural judge can be fooled"]},
+    {"t": "How does GRPO learn?", "c": 2, "n": ["ask one question many times", "advantage = (reward − mean) / std", "marks 1, 0, 0, 0: +1.732 and −0.577", "all marks equal: nothing to learn"]},
+    {"t": "What came out?", "c": 3, "n": ["R1-Zero, RL only: 15.6% to 71.0% on AIME", "R1, four stages: 79.8%, next to o1's 79.2%", "answers grew, and some checked themselves"]},
+    {"t": "Who else can learn it?", "c": 4, "n": ["800,000 samples teach six small models", "same 32B model: copying 72.6, RL 47.0"]},
+    {"t": "What should you doubt?", "c": "bad", "n": ["AIME has 30 problems: about 7 points of error", "R1 is weak at tools, JSON and long chats", "step rewards and tree search did not work here"]}
+   ]
+  },
   "papers/deepseek-r1/background-the-road-to-r1": {
    "centre": "The road to R1",
    "say": "A model learns by guessing the next token, thinks better when it writes its steps, and can learn from a score alone.",
@@ -283,7 +297,7 @@
    "title": "The series on one map",
    "say": "The R1 series in one line for each page. Tap a line to open its page.",
    "branches": [
-    {"t": "Before R1, and the idea", "c": 1, "pages": {"papers/deepseek-r1/background-the-road-to-r1": "from next token to learning by score", "papers/deepseek-r1/r1-rlhf-and-ppo": "rankings, a leash, a clip, a critic", "papers/deepseek-r1/part-1-the-big-idea": "reward the result, not the steps", "papers/deepseek-r1/r1-running-a-distilled-model": "a 1.5B student that overthinks"}},
+    {"t": "Before R1, and the idea", "c": 1, "pages": {"papers/deepseek-r1/r1-the-whole-paper-on-one-page": "the whole paper in one sitting", "papers/deepseek-r1/background-the-road-to-r1": "from next token to learning by score", "papers/deepseek-r1/r1-rlhf-and-ppo": "rankings, a leash, a clip, a critic", "papers/deepseek-r1/part-1-the-big-idea": "reward the result, not the steps", "papers/deepseek-r1/r1-running-a-distilled-model": "a 1.5B student that overthinks"}},
     {"t": "GRPO", "c": 2, "pages": {"papers/deepseek-r1/part-2-grpo": "a group replaces the critic", "papers/deepseek-r1/r1-the-grpo-objective": "ratio, clip and KL, term by term", "papers/deepseek-r1/r1-the-group-baseline-and-the-code": "a rare success gets a big push"}},
     {"t": "Rewards and R1-Zero", "c": 3, "pages": {"papers/deepseek-r1/part-3-rewards-and-the-template": "two rules: result and shape", "papers/deepseek-r1/r1-reward-hacking-and-the-template": "why not a learned reward", "papers/deepseek-r1/part-4-r1-zero-and-the-aha-moment": "RL alone: 15.6% to 71.0% on AIME", "papers/deepseek-r1/r1-zero-longer-answers": "longer, when the longer answers win", "papers/deepseek-r1/r1-zero-aha-moment": "“Wait”: a trap with false roots"}},
     {"t": "From R1-Zero to R1", "c": 4, "pages": {"papers/deepseek-r1/part-5-the-r1-pipeline": "four stages, and a clean first push", "papers/deepseek-r1/r1-reasoning-rl-and-rejection-sampling": "one language, keep good answers", "papers/deepseek-r1/r1-data-mix-and-the-last-rl-stage": "800k samples, a fresh start", "papers/deepseek-r1/part-6-distillation": "small models copy the text of R1", "papers/deepseek-r1/r1-distilled-models-tested": "copying beats RL on the same 32B"}},

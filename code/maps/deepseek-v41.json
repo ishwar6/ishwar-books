@@ -1,5 +1,69 @@
 {
-  "pages": {},
+  "pages": {
+    "papers/deepseek-v41/v41-the-whole-paper-on-one-page": {
+      "centre": "The whole paper",
+      "title": "The page on one map",
+      "say": "The whole paper: four ideas make the memory small, practice makes the model useful, and the results need a careful reader.",
+      "branches": [
+        {
+          "t": "The problem",
+          "c": "bad",
+          "n": [
+            "agents read much, write little",
+            "3,514 bytes for each token in V4",
+            "room, work and transport cost"
+          ]
+        },
+        {
+          "t": "A smaller memory",
+          "c": 3,
+          "n": [
+            "read with 20 of 40 layers",
+            "4 lists for 40 layers",
+            "windows are made again",
+            "numbers of 4 bits: 890 bytes"
+          ]
+        },
+        {
+          "t": "A faster machine",
+          "c": 2,
+          "n": [
+            "16 of 552 billion weights at work",
+            "one walk in place of four",
+            "a phone book and a guesser",
+            "even steps for rare rows"
+          ]
+        },
+        {
+          "t": "Practice",
+          "c": 4,
+          "n": [
+            "problem, computer, judge",
+            "a fee for each token of thinking",
+            "nobody waits for the slowest"
+          ]
+        },
+        {
+          "t": "Results",
+          "c": 1,
+          "n": [
+            "ahead of V4-Flash after practice",
+            "strong at work, weaker on facts",
+            "small leads say nothing"
+          ]
+        },
+        {
+          "t": "Limits",
+          "c": 0,
+          "n": [
+            "a shared choice can be wrong",
+            "windows are only nearly right",
+            "few tests of single ideas"
+          ]
+        }
+      ]
+    }
+  },
   "series": {
     "papers/deepseek-v41": {
       "centre": "DeepSeek-V4.1",
@@ -9,6 +73,7 @@
           "t": "The idea",
           "c": 1,
           "pages": {
+            "papers/deepseek-v41/v41-the-whole-paper-on-one-page": "the whole paper on one page",
             "papers/deepseek-v41/background-the-road-to-v4-1": "from V4 to V4.1",
             "papers/deepseek-v41/part-1-the-big-idea": "agents drown in memory",
             "papers/deepseek-v41/part-2-the-whole-machine": "every weight counted"

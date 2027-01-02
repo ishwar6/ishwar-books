@@ -52,7 +52,7 @@ if __name__ == '__main__':
                             o = getattr(l, n); q = f(o); err += (q - o).pow(2).sum().item(); size += o.pow(2).sum().item(); setattr(l, n, q)
                 out = m(b[:, A:-1], past_key_values=c, use_cache=True).logits; tot += F.cross_entropy(out.flatten(0, 1), b[:, A + 1:].flatten()).item() * len(b) / N
             return tot, (err / size) ** .5 if f else 0.
-        log(f'{N} texts: the memory of {A} tokens is squeezed, then the next {B} tokens are predicted')
+        log(f'{N} texts: the memory of {A} tokens is squeezed, then the model gets one more token and predicts the following {B - 1}')
         log(f'{"format of the memory":40}{"bits for a number":>18}{"error of the numbers":>22}{"loss":>9}')
         base = run(None)[0]; res['full'] = {'loss': base}; log(f'{"32 bits":40}{32:>18}{"":>22}{base:>9.4f}')
         for n, (f, bits) in FORMATS.items(): l, e = run(f); res[n] = {'loss': l, 'err': e, 'bits': bits}; log(f'{n:40}{bits:>18}{100 * e:>21.1f}%{l:>9.4f}')

@@ -1,11 +1,25 @@
 {
-  "pages": {},
+  "pages": {
+    "papers/deepseek-v4/v4-the-whole-paper-on-one-page": {
+      "centre": "V4 on one page",
+      "at": "below: What to remember",
+      "say": "The whole paper: short cards, safe shortcuts, a fair learning rule, one student, and scores read with care.",
+      "branches": [
+        {"t": "The problem", "c": "bad", "n": ["notes about every token", "50 GB at a million tokens"]},
+        {"t": "Short cards", "c": 3, "n": ["one for 4 tokens: read the best", "one for 128 tokens: read all", "the newest 128 tokens in full", "10% of the old memory"]},
+        {"t": "Steady layers", "c": 1, "n": ["four copies go past each layer", "mixing only shares things out", "Muon: every direction learns"]},
+        {"t": "Busy chips", "c": 2, "n": ["experts in waves", "at most twice as fast", "same question, same bits"]},
+        {"t": "One student", "c": 4, "n": ["more than ten teachers", "corrects its own text", "compares the whole list"]},
+        {"t": "Limits", "c": "bad", "n": ["weaker beyond 128 thousand tokens", "many parts, none tested alone", "trails the best closed models"]}
+      ]
+    }
+  },
   "series": {
     "papers/deepseek-v4": {
       "centre": "DeepSeek-V4",
       "at": "below: The series on one map",
       "branches": [
-        {"t": "The story", "c": 0, "pages": {"papers/deepseek-v4/background-the-road-to-v4": "from V3.2 to V4, and after"}},
+        {"t": "The story", "c": 0, "pages": {"papers/deepseek-v4/v4-the-whole-paper-on-one-page": "all of it in one sitting", "papers/deepseek-v4/background-the-road-to-v4": "from V3.2 to V4, and after"}},
         {"t": "Idea and machine", "c": 1, "pages": {
           "papers/deepseek-v4/part-1-the-big-idea": "notes that grow with each word",
           "papers/deepseek-v4/part-2-the-whole-machine": "every weight counted",

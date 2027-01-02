@@ -1,5 +1,5 @@
 """Part 7: the walks over the streams of mHC. Counts the traffic for each way, compiles v41_part7_kernels.c, checks that the ways agree, and times them.
-32-bit numbers, d = 5,120 as in V4.1, 4 streams, 1,024 tokens: the streams take 84 MB, more than the caches hold. Timed on one core of a laptop, and on 12 at once."""
+32-bit numbers, d = 5,120 as in V4.1, 4 streams, 1,024 tokens: the streams take 84 MB, more than the caches hold. Timed on a laptop with one thread, and with 12 at once."""
 import ctypes, os, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -29,9 +29,9 @@ if __name__ == '__main__':
                     x, h, co = X.copy(), np.zeros((T, D), np.float32), np.zeros((T, OUT), np.float32); f = getattr(lib, k); s = time.perf_counter()
                     list(pool.map(lambda i: f(part(x, i, c), part(Y, i, c), p(W), part(cin, i, c), part(co, i, c), part(h, i, c), (i + 1) * T // c - i * T // c, D), range(c)))
                     ms.setdefault((k, c), []).append((time.perf_counter() - s) * 1e3); out[k] = (x, h, co)
-    log(f'{"way":9}{"walks":>7}{"read":>7}{"written":>9}{"together":>10}{"numbers for d = 5,120":>23}{"time, 1 core":>15}{"time, 12 cores":>16}'); res = {}
+    log(f'{"way":9}{"walks":>7}{"read":>7}{"written":>9}{"together":>10}{"numbers for d = 5,120":>23}{"time, 1 thread":>17}{"time, 12 threads":>18}'); res = {}
     for k, (r, w, n) in t.items():
-        m, q = (float(np.median(ms[k, c][3:])) for c in (1, CORES)); res[k] = {'walks': n, 'read': r, 'write': w, 'ms': m, 'ms12': q}; log(f'{k:9}{n:>7}{f"{r}d":>7}{f"{w}d":>9}{f"{r + w}d":>10}{(r + w) * D:>23,}{m:>12.1f} ms{q:>13.2f} ms')
+        m, q = (float(np.median(ms[k, c][3:])) for c in (1, CORES)); res[k] = {'walks': n, 'read': r, 'write': w, 'ms': m, 'ms12': q}; log(f'{k:9}{n:>7}{f"{r}d":>7}{f"{w}d":>9}{f"{r + w}d":>10}{(r + w) * D:>23,}{m:>14.1f} ms{q:>15.2f} ms')
     d2 = max(abs(a - b).max() for a, b in zip(out['many'], out['two'])); d1 = max(abs(out['many'][i] - out['single'][i]).max() for i in (0, 2)); dh = abs(out['many'][1] - out['single'][1]).max()
     log(f'largest difference, many and two: {d2:.0e}. many and single: streams and new coefficients {d1:.0e}, input of the block {dh:.2f} (other coefficients, on purpose)')
     save('v41_part7_passes', {**res, 'same': float(max(d1, d2)), 'input': float(dh)})

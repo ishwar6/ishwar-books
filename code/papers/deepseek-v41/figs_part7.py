@@ -17,7 +17,7 @@ def traffic():
 
 
 def clock():
-    d = load('v41_part7_passes'); b = [text(20, 28, 'Time on 12 cores of a laptop, for 1,024 tokens', 't-title')]; k = 400 / d['many']['ms12']
+    d = load('v41_part7_passes'); b = [text(20, 28, 'Time with 12 threads on a laptop, for 1,024 tokens', 't-title')]; k = 400 / d['many']['ms12']
     for i, n in enumerate(('many', 'two', 'single')):
         y = 46 + i * 44; w = d[n]['ms12'] * k; b += [text(170, y + 19, NAME[n], 't-strong', 'end'), f'<g class="mark"><title>{d[n]["ms12"]:.2f} ms</title><path class="{"s1" if n == "single" else "s2"}" d="{bar_path(182, y, w, 26, True)}"/></g>', text(192 + w, y + 19, f"{d[n]['ms12']:.2f} ms", 't-strong')]
     return svg(720, 184, '; '.join(f"{NAME[n]}: {d[n]['ms12']:.2f} ms" for n in ('many', 'two', 'single')), b)

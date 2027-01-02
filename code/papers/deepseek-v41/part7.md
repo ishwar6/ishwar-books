@@ -143,6 +143,8 @@ $$
 
 Compare it with the first equation. One small index changed, from $$A_l$$ to $$A_{l-1}$$.
 
+And the first block, which has no block before it? In the [published code](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py), it starts with the fixed recipe $$(1, 0, 0, 0)$$: take the first stream alone. At this place, all four streams are still equal copies.
+
 {{FIG:rk7_wait|Above: the rule of V4 in two walks. The mix waits for the end of the first. Below: an older recipe is already there.}}
 
 Is this cheating? It is a **different** model, not a faster version of the same one. The authors trained the weights with the shift, and report almost no loss. They show no table for it.
@@ -170,11 +172,11 @@ We wrote the three ways of walking in C, with four streams of 5,120 numbers and 
 
 Count first: for each token, the single walk moves half as many numbers as the four walks. The last line of the output is a check. The streams agree in all versions. The input of the block does not, because the single walk uses the older recipe on purpose.
 
-Then look at the clock. On one core, there is hardly a difference: 33.8 against 33.0 milliseconds. One core is probably busy with calculating most of the time, so the trips hardly matter.
+Then look at the clock. With one thread, there is hardly a difference: 33.8 against 33.0 milliseconds. One core is probably busy with calculating most of the time, so the trips hardly matter.
 
-With 12 cores at work, all of them want numbers from the same memory. Now the single walk needs 4.21 milliseconds in place of 4.97, which is 15% less. This fits the idea that fewer trips help where many cores share one memory. We measured only the time, so it is not a proof.
+With 12 threads at work, all of them want numbers from the same memory. Now the single walk needs 4.21 milliseconds in place of 4.97, which is 15% less. This fits the idea that fewer trips help where many cores share one memory. We measured only the time, not how busy the cores or the memory were. So it is not a proof.
 
-{{FIG:clock|The middle of 20 runs, with 12 cores at work. The last version uses the older recipe.}}
+{{FIG:clock|The middle of 20 runs, with 12 threads at work. The last version uses the older recipe.}}
 
 > [!WARNING] What this test does not show
 > A laptop core is not a GPU. The balance between calculation and trips is different there, and DeepSeek's kernels use smaller number formats. The traffic is counted from the formulas, and we did not measure it. The times hold only for our program on our machine, and the paper gives none.

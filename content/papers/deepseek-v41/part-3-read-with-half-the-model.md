@@ -131,7 +131,9 @@ Our script counts both ways for texts of different lengths:
 
 Look at 1,000 new tokens. The exact way needs 71,200 layer steps, and a usual model only 40,000. The trick would make things worse. With the last 128 tokens only, it is 22,560, or 56%.
 
-All these counts assume a long old text, and that the windows of the lower half are still there. The windows of the upper half are made again at each turn. So with 1,000 new tokens, the exact way must also take 1,560 old ones. The short way is not a detail. Without it, this design would not help an agent with small steps.
+All these counts assume a long old text, and that the windows of the lower half are still there. The windows of the upper half are made again at each turn. So with 1,000 new tokens, the exact way must also take 1,560 old ones up through the upper half.
+
+For this it needs their states from the end of the lower half. We assume that somebody kept them. If not, the exact way costs even more. The short way is not a detail. Without it, this design would not help an agent with small steps.
 
 The short way does not give exactly the same windows. [Part 5](part-5-only-the-last-128.md) shows why, and measures the effect on a small model.
 
@@ -145,7 +147,7 @@ We trained a small model with this plan: 8 layers, a window of 16, and single le
 
 [![Terminal: memory and prediction after full and half reading](/img/papers/deepseek-v41/v41_part3_half-run.png)](/img/papers/deepseek-v41/v41_part3_half-run.png)
 
-Reading with all layers takes $$192 \times 8 = 1{,}536$$ layer steps. The lower half for all letters and the upper half for the last 64 takes $$192 \times 4 + 64 \times 4 = 1{,}024$$. The memories are equal, and so is the prediction of the next letter. The 64 is the exact staircase, in the count of the paper: 4 upper layers times 16.
+Reading with all layers takes $$192 \times 8 = 1{,}536$$ layer steps. The lower half for all letters and the upper half for the last 64 takes $$192 \times 4 + 64 \times 4 = 1{,}024$$. The two lists of the whole text are equal, and so is the prediction of the next letter. The memory column compares only these lists, and not the windows. The 64 is the exact staircase, in the count of the paper: 4 upper layers times 16.
 
 The third line shows what the staircase is for. If only the very last letter climbs, the lists are still the same, but each upper window holds only this one letter. Then one probability changes by 0.89, and the most likely next letter stays the same in only 66% of the texts.
 

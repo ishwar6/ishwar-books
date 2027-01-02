@@ -19,4 +19,5 @@ q = c['11: DeepSWE, framework 1']['score']; assert 65 <= min(q) and max(q) <= 70
 m, s = e['12: MathArena Apex 2025'], e['12: SimpleQA-Verified']; assert 25 <= m[0] < 26 and round(m[-1]) == 66 and 41.5 < min(s) and max(s) < 44; says('about 25% to 66%', 'between 42% and 44%')
 assert f'{(.85 + .7 + .9875 + .975) / 4:.3f}' == '0.878' and round(6000 * math.log(.00015 * 10000 / .3)) == 9657; says('average is 0.878', r'\approx 9{,}657'); assert math.isclose(.3 * .5, .15); says('fees are 0.15 and 0.3', 'up to 60,000 tokens')
 assert round(best(40) - best(25)) == 3000 == 15 * S / TAU and S / TAU == 200; says('3,000 more than at effort 25', '= 200$$ tokens', 'roughly 2.5×')
+import math as _m; assert .9 * (1 - _m.exp(-1)) - .5 > 0 and 2 / 10000 > .9 / 6000; assert f"{load('v41_read_curves')['12: HLE-Text']['score'][-1]:.1f}" == '40.1'; says('near 40.1%', 'says 39.1%', 'zero is better than any short answer')   # with k0 = 2 and the limit 0.5, a long answer beats none
 p.done()

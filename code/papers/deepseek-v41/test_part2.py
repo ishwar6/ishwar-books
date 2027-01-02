@@ -20,4 +20,5 @@ assert round(.60 - .05, 2) == .55 and round(.57 + .01, 2) == .58; says('sums are
 assert (f'{al.max():.2f}', f'{al.min():.2f}', f'{m[1].max():.2f}', f'{m[1].min():.2f}') == ('1.01', '1.00', '3.45', '0.01') and max(m2.max(), al2.max()) < 1.02 and min(m2.min(), al2.min()) > .98; says('between 1.00 and 1.01', '3.45 times its share')
 assert 1260 // 42 * (840 // 42) == 600 and 600 * 9 == 5400; says('$$1260/42 = 30$$ and $$840/42 = 20$$', '= 600$$ tokens', '5,400')
 assert 384 * 5120 == 1966080; says('| 2.0 million |')
+assert 840 * 420 == 352800 > 295936 > 420 * 420; says('fewer than 295,936 points', '352,800 points')
 p.done()

@@ -87,7 +87,7 @@ $$
 L \times n_{\text{win}} = 40 \times 128 = 5{,}120
 $$
 
-tokens again. The paper says that this cost "proved prohibitive" in practice. So the authors stop being exact.
+tokens again. (That is the paper's count, and it is a little generous. A token also sees itself, so each step down adds only 127 tokens: $$128 + 39 \times 127 = 5{,}081$$ are enough.) The paper says that this cost "proved prohibitive" in practice. So the authors stop being exact.
 
 > [!PAPER] · §3.2.2 · page 20
 > [![Bounded replay: only the last window is replayed](/img/papers/deepseek-v41/p5-formula.png)](/img/papers/deepseek-v41/p5-formula.png)
@@ -151,13 +151,15 @@ So is every token after that exact? No. Token 105 has a full window, but it look
 
 ## How close is close?
 
-We tried it on the small model of [Part 4](part-4-one-memory-for-many-layers.md), with 8 layers and a window of 16. It reads bytes, and for English text a byte is a letter, a space or a sign. A text of 160 bytes is old: its global memory is saved, its windows are lost. 32 new bytes follow and complete the prompt. Then the model predicts the next 32 bytes, one after the other.
+We tried it on the small model of [Part 4](part-4-one-memory-for-many-layers.md), with 8 layers and a window of 16. It reads bytes. An English letter or a space is one byte, and a rare sign such as é takes two or more. A text of 160 bytes is old: its global memory is saved, its windows are lost. 32 new bytes follow and complete the prompt. Then the model predicts the next 32 bytes, one after the other.
 
 We vary how many bytes are replayed. At 16, the lower half reads the last 16 old bytes again, and the upper half reads the last 16 bytes of the prompt.
 
 [![Terminal: loss for different replay lengths](/img/papers/deepseek-v41/v41_part5_replay-run.png)](/img/papers/deepseek-v41/v41_part5_replay-run.png)
 
-The **loss** says how surprised the model is by the true next byte, so smaller is better. With nothing lost, it is 1.4426. If no old byte is read again, it is 0.0263 worse. With one full window of 16, the extra loss is below 0.0001. Then the first choice of the model changes in one of 65,536 places. With 64 bytes, four windows, no probability moves by more than a millionth.
+The **loss** says how surprised the model is by the true next byte, so smaller is better. With nothing lost, it is 1.4426. With a replay of 0, the lower half reads no old byte again, and the upper half reads only the last byte of the prompt. Then the loss is 0.0263 worse. We always shorten both replays together, so this test cannot say which one hurts more.
+
+With one full window of 16, the extra loss is below 0.0001. Then the first choice of the model changes in one of 65,536 places. With 64 bytes, four windows, no probability moves by more than a millionth.
 
 The last column tells the other half of the story. With one window, some single probability still moved by as much as 0.17. So the results are **not** the same, but the average loss hardly notices.
 
@@ -167,7 +169,7 @@ The last column tells the other half of the story. With one window, some single 
 > Our model has 4 layers in each half, V4.1 has 20. In a taller house, errors have more floors to grow. Also, our model was not trained with cut windows, and V4.1 was. So the two cases differ in both directions, and our number is not a forecast for V4.1.
 
 > [!TIP] Try it yourself
-> A model has 30 layers and a window of 64. How many tokens does an exact rebuild need, and how many a bounded one? In the bounded one, which place is the first with a full window, if the replay starts at place 1,000?
+> A model has 30 layers and a window of 64. How many tokens does an exact rebuild need, counted as in the paper, and how many a bounded one? In the bounded one, which place is the first with a full window, if the replay starts at place 1,000?
 
 <details><summary>The answer</summary>
 
@@ -178,7 +180,7 @@ Exact: $$30 \times 64 = 1{,}920$$. Bounded: 64. The first full window is at $$i 
 > [!TAKEAWAYS]
 > - Global memory is useful for days, a window only for minutes. V4 kept both on disk for days.
 > - V4.1 keeps windows in main memory for a few minutes. Together with the smaller global memory, the disk needs about one eighth.
-> - An exact rebuild of the windows needs 5,120 tokens. A bounded one reads 128 and accepts states that are not exact.
+> - The paper counts 5,120 tokens for an exact rebuild of the windows. A bounded one reads 128 and accepts states that are not exact.
 > - The lower half uses the trick when a window is lost, the upper half at every prompt.
 > - Saved global memory is never written over by a replay.
 
@@ -186,7 +188,7 @@ Exact: $$30 \times 64 = 1{,}920$$. Bounded: 64. The first full window is at $$i 
 
 <details><summary>Why must replayed tokens not write global entries?</summary>
 
-Their states come from cut windows. The stored entries were made in an ordinary reading. Writing over them would replace them with something less exact.
+Their states come from cut windows. Other answers may already build on the stored entries, so these must stay as they are. New entries from cut windows would also differ a little each time. The stored ones are not always perfect themselves: some may come from a text that followed an earlier replay.
 
 </details>
 

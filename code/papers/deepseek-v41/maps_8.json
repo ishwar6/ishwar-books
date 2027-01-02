@@ -1,4 +1,4 @@
-{"part-8-look-up-and-guess-ahead": {"centre": "Look up and guess ahead", "say": "The whole page: one helper looks fixed phrases up in large tables, the other guesses five tokens and checks only what is worth it.", "branches": [
+{"part-8-look-up-and-guess-ahead": {"centre": "Look up and guess ahead", "say": "The whole page: one helper looks fixed phrases up in large tables, the other guesses five tokens, and the large model checks as many as are worth it.", "branches": [
  {"t": "Engram: a phone book", "c": 1, "n": ["phrases of 2, 3 and 4 tokens", "8 tables for each length", "in layers 1 and 14"]},
  {"t": "Why it is cheap", "c": 3, "n": ["196 billion weights", "48 rows for a token", "the row is known early"]},
  {"t": "Collisions", "c": 4, "n": ["one table: nearly all share", "two tables: almost nobody"]},

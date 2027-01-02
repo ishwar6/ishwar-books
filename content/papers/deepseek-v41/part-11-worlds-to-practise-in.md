@@ -66,7 +66,7 @@ Here is a tiny task. A program should calculate a mean, but it divides by one le
 | the mean of 5, 5 is 5 | fails (10) | passes | fail-to-pass |
 | the mean of 0, 0, 0 is 0 | passes | passes | pass-to-pass |
 
-The third test does not see the error, because zero divided by anything is zero. If the judge had only this test, the model would get full reward for doing nothing. That is a broken task, and such tasks are the reason for the inspection.
+The third test does not see the error, because 0 divided by 2 and 0 divided by 3 are both 0. If the judge had only this test, the model would get full reward for doing nothing. That is a broken task, and such tasks are the reason for the inspection.
 
 ## More practice, better results {§5.1.2}
 

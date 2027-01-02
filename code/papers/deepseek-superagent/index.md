@@ -26,11 +26,13 @@ Imagine five people with one chat and one code repository. In the morning that w
 
 DeepSeek's Harness team describes another kind of agent. It sits in the chat like a colleague. It hears everything, answers briefly, and does its work in rooms that nobody sees. The essay has no new theory. It takes old ideas from computers and puts them around a language model.
 
+**Short on time?** [The whole paper on one page](sa-the-whole-paper-on-one-page.md) tells it all in about 17 minutes.
+
 ## The series on one map
 
 ## The parts
 
-Each page takes 15 minutes at most. One busy morning of a small team runs through all of them. Start with [the background page](background-from-a-chat-window-to-an-always-on-agent.md) if words like session and context window are new to you.
+Each part takes 15 minutes at most. One busy morning of a small team runs through all of them. Start with [the background page](background-from-a-chat-window-to-an-always-on-agent.md) if words like session and context window are new to you.
 
 **The idea**
 

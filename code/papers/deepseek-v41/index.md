@@ -26,11 +26,13 @@ An agent reads a file, writes one line, reads the answer, and writes one line ag
 
 DeepSeek-V4 had already made it small. This paper makes it small again: 890 bytes for each token in place of 3,514. The idea behind it is simple. For each thing that is stored, ask whether somebody else already has it, and whether it can be made again.
 
+**Short on time?** [The whole paper on one page](v41-the-whole-paper-on-one-page.md) tells it all in about 18 minutes.
+
 ## The series on one map
 
 ## The parts
 
-Each page takes 15 minutes at most and follows the paper's own order. Start with [the road to V4.1](background-the-road-to-v4-1.md) if you want the story first.
+Each part takes 15 minutes at most and follows the paper's own order. Start with [the road to V4.1](background-the-road-to-v4-1.md) if you want the story first.
 
 **The idea and the machine**
 

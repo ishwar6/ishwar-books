@@ -2,7 +2,7 @@ by hand: numbers      0.90  -0.30   0.05   2.40  -1.10   0.60   0.20  -0.70
 scale 0.4062, divided   2.22  -0.74   0.12   5.91  -2.71   1.48   0.49  -1.72
 nearest of 15 values   2.0   -0.5    0.0    6.0   -3.0    1.5    0.5   -1.5 
 read back             0.81  -0.20   0.00   2.44  -1.22   0.61   0.20  -0.61
-48 texts: the memory of 512 tokens is squeezed, then the next 128 tokens are predicted
+48 texts: the memory of 512 tokens is squeezed, then the model gets one more token and predicts the following 127
 format of the memory                     bits for a number  error of the numbers     loss
 32 bits                                                 32                         2.4741
 8 bits, E4M3, a scale for 64                           8.5                  1.9%   2.4817

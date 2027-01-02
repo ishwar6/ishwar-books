@@ -13,4 +13,5 @@ v = c['10: ProgramBench']; assert v['teams'][4] < v['teams'][3] and v['single'][
 says('120 that can be shared', r'\frac{120}{k}', '30,000 tokens read, 42,000 written, and 237 seconds', '+ 237 = 3 + 840 + 237')
 import math as _m; e1, e2 = (100 * _m.sqrt(a / n * (1 - a / n) / n) for a, n in ((155, 516), (105, 515))); assert (f"{e1:.2f}", f"{e2:.2f}", f"{_m.hypot(e1, e2):.2f}") == ("2.02", "1.78", "2.69") and 172 * 3 == 516; says("155 successes in 516 tries, and 105 in 515", "2.02 and 1.78 points", r"\approx 2.69", "ends at 1,540", "700, 1,180 and 400 seconds"); assert 100 + 1080 + 360 == 1540
 says('100 + 600 + 360')
+says('only the 172 tasks', 'about 2.1 times its error')
 p.done()

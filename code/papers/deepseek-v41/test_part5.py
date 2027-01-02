@@ -11,7 +11,8 @@ assert sum(len(sees(i, 0, 128)) < 128 for i in range(128)) == 127; says('only th
 assert 30 * 64 == 1920 and len(sees(1063, 1000, 64)) == 64 and len(sees(1062, 1000, 64)) == 63; says(r'= 1{,}920$$', r'i = 1{,}063')
 r = load('v41_part5_replay'); ex = dict(zip(r['R'], [v - r['exact'] for v in r['loss']])); same = dict(zip(r['R'], r['same'])); far = dict(zip(r['R'], r['far']))
 assert abs(ex[64]) < 1e-5 and far[64] < 1e-4 and ex[0] > ex[2] > ex[4] > ex[8] > ex[16] and abs(ex[16]) < 1e-4 and .999 < same[16] < 1
-assert round((1 - dict(zip(r["R"], r["same"]))[16]) * 65536) == 1; says(f"lost, it is {r['exact']:.4f}", f'it is {ex[0]:.4f} worse', 'changes in one of 65,536 places', 'below 0.0001', f'as much as {far[16]:.2f}')
+assert round((1 - dict(zip(r["R"], r["same"]))[16]) * 65536) == 1; says(f"lost, it is {r['exact']:.4f}", f'the loss is {ex[0]:.4f} worse', 'changes in one of 65,536 places', 'below 0.0001', f'as much as {far[16]:.2f}')
 says('With 1,000 new tokens in a turn', 'at place 1,000', 'For $$i = 105$$', 'Token 105 has')
 assert 3514 * 915 // 1000 in (3215, 3216) or abs(one / 3514 - 915) < 1; says('has 3,514 bytes', 'takes 584 bytes', r'\times 584 \text{ bytes}', 'The size of 584 bytes', 'text of 160 bytes', '32 new bytes')
+assert 128 + 39 * 127 == 5081; says(r'128 + 39 \times 127 = 5{,}081', "The paper counts 5,120 tokens", 'the upper half reads only the last byte'); assert len('é'.encode()) == 2
 p.done()

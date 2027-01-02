@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 OUT = os.path.join(ROOT, 'content', 'papers', 'deepseek-v32')
 SLUGS = {
+    's': 'v32-the-whole-paper-on-one-page',   # the source is summary.md
     'b': 'background-the-road-to-v32',
     '1': 'part-1-the-big-idea',
     '2': 'part-2-the-lightning-indexer',
@@ -22,6 +23,7 @@ SLUGS = {
     '10': 'part-10-results',
     '11': 'part-11-speciale-long-searches-and-limits',
 }
+SOURCE = lambda part: os.path.join(HERE, 'summary.md' if part == 's' else f'part{part}.md')
 EM_DASH = chr(0x2014)   # never allowed in the site's text
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara', 'Claude']
 
@@ -148,7 +150,7 @@ def homes():
     """(first slug of a source, anchor) -> the page that holds the heading now."""
     home = {}
     for part, first in SLUGS.items():
-        src = os.path.join(HERE, f'part{part}.md')
+        src = SOURCE(part)
         if os.path.exists(src):
             for slug, _, body in pages_of(part, open(src).read())[1]:
                 for h in HEAD.findall(re.sub(r'```.*?```', '', body, flags=re.S)):
@@ -177,12 +179,12 @@ def write_pages(part, s):
         open(os.path.join(OUT, slug + '.md'), 'w').write(f'---\n{f}---\n{body}')
         plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', re.sub(r'```[\s\S]*?```', '', body))
         words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())   # as readingMinutes in scripts/build-content.mjs
-        note = '' if words <= 3300 else '   TOO LONG: over 15 minutes, split it'
+        note = '' if words <= (4000 if part == 's' else 3300) else '   TOO LONG: over 15 minutes, split it'
         print(f'part {part}: wrote {slug}.md, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
 
 
 def build(part, strict=False):
-    src = os.path.join(HERE, f'part{part}.md')
+    src = SOURCE(part)
     figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
     F = json.load(open(figs)) if os.path.exists(figs) else {}
     sk = os.path.join(HERE, 'results', 'figs_sketch.json')       # the hand-drawn summaries, from sketches.mjs
@@ -191,6 +193,10 @@ def build(part, strict=False):
     more = os.path.join(HERE, 'results', f'sketches_{part}.json')   # the newer sketches, one file for each source
     if os.path.exists(more):
         F.update(json.load(open(more)))
+    if part == 's':                                             # the summary borrows pictures of every part, its own come last
+        R = os.path.join(HERE, 'results')
+        for n in sorted(x for x in os.listdir(R) if re.match(r'(figs|sketches)_.*\.json$', x) and 'summary' not in x) + ['figs_summary.json', 'sketches_summary.json']:
+            F.update(json.load(open(os.path.join(R, n))) if os.path.exists(os.path.join(R, n)) else {})
     s = open(src).read()
     problems = ste_report(MARK.sub('\n', s), part)
     used = set()
@@ -209,7 +215,7 @@ def build(part, strict=False):
     for w in BANNED:
         assert w not in s, f'banned word: {w!r}'
     unused = sorted(set(F) - used)
-    if unused:
+    if unused and part != 's':
         print(f'part {part}: WARNING unused figures: {", ".join(unused)}')
     for img in re.findall(r'\]\((/img/[^)]+)\)|src="(/img/[^"]+)"', s):
         p = next(x for x in img if x)
@@ -222,6 +228,6 @@ def build(part, strict=False):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
-    parts = args or [p for p in SLUGS if os.path.exists(os.path.join(HERE, f'part{p}.md'))]
+    parts = args or [p for p in SLUGS if os.path.exists(SOURCE(p))]
     for p in parts:
         build(p, strict='--strict' in sys.argv)

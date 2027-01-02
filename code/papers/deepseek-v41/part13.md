@@ -68,7 +68,7 @@ The third sounds almost the same as the second. It is not. Look at the 8 answers
 
 We simulated 256 places. Each question gets 8 answers. Learning starts when 16 whole groups are complete, which is 128 answers. This is so under all rules. They differ only in when a new question is sent.
 
-The lengths are random: half are under 2,000 tokens, and a few are over 20,000. The average is 3,663.
+The lengths are random: half are under 2,000 tokens, and a few are over 20,000. The average is 3,663, from a separate draw of a million lengths.
 
 [![Terminal: four rules, and what they cost](/img/papers/deepseek-v41/v41_part13_wait-run.png)](/img/papers/deepseek-v41/v41_part13_wait-run.png)
 
@@ -100,7 +100,7 @@ Could it be better than 1,866? On average, one step uses 128 answers of about 3,
 
 {{FIG:bias|The first training steps see answers that are much too short. Then the long ones arrive.}}
 
-With our last rule, the answers of the first three steps have 2,404 tokens on average. The average of all answers is 3,663. Later, the long ones arrive, and in the last 60 steps the average is 3,675. So in our simulation, this is a problem of the beginning. The paper, too, sees it mostly early in training.
+With our last rule, the answers of the first three steps have 2,404 tokens on average. The true average of our random lengths is about 3,663. Later, the long ones arrive, and in the last 60 steps the average is 3,675. So in our simulation, this is a problem of the beginning. The paper, too, sees it mostly early in training.
 
 > [!PAPER] · §5.2.2 · page 31
 > [![Four repairs](/img/papers/deepseek-v41/p13-fix.png)](/img/papers/deepseek-v41/p13-fix.png)

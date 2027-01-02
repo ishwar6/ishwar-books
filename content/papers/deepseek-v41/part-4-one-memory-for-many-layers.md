@@ -40,7 +40,7 @@ $$
 | $$m_l$$ | how many tokens share one entry in layer $$l$$ |
 | the sum | over the layers that keep a list |
 
-**Where it comes from.** A long text of $$N$$ tokens gives $$N / m_l$$ entries in layer $$l$$, each of $$e$$ bytes. (A last group that is not full yet is left out.) Add the layers and divide by $$N$$. The length of the text drops out.
+**Where it comes from.** A long text of $$N$$ tokens gives $$N / m_l$$ entries in layer $$l$$, each of $$e$$ bytes. (A last group that is not full yet has no entry. In a long text, this hardly matters.) Add the layers and divide by $$N$$. The length of the text drops out.
 
 **A small example.** A model has 12 layers with a list each, entries of 100 bytes, and one entry for each token. That is $$12 \times 100 = 1{,}200$$ bytes. Press two tokens into one entry: 600. Let groups of three layers share a list: $$4 \times 50 = 200$$. Two small cuts, and a sixth is left.
 
@@ -55,7 +55,7 @@ $$
 >
 > So a layer can borrow two different things: a list, or also a choice. "Decoupled" means that it can borrow the first without the second.
 
-How the choice is made is not a topic of this series. Here it is a box that returns up to 512 numbers. [Our page on V3.2](/writings/deepseek-5-sparse-attention-and-v3-2) opens it.
+How the choice is made is not a topic of this series. Here it is a box that returns up to 512 numbers. Close to it is [our page on V3.2](/writings/deepseek-5-sparse-attention-and-v3-2), which explains an older way to choose.
 
 ## Three kinds of layers {§2.3.1}
 
@@ -138,6 +138,8 @@ $$
 That is the number on page 1 of the paper. What would it be without sharing? Give each of the 38 layers its own list. The 18 lower ones leave $$18 / 2 = 9$$ entries for each token, and the 20 upper ones leave 20. That is $$29 \times 356 = 10{,}324$$ bytes:
 
 [![Terminal: bytes per token with and without sharing](/img/papers/deepseek-v41/v41_part4_share-run.png)](/img/papers/deepseek-v41/v41_part4_share-run.png)
+
+The table shows averages for a long text. V4-Flash has two kinds of entries. The 652 bytes are for those with a small key. The others, one for 128 tokens, have no key and take 584 bytes.
 
 <figure class="fig"><svg viewBox="0 0 720 240" role="img" aria-label="V4-Flash: 41 lists, 3,514 bytes. V4.1 if each layer had its own list: 38 lists, 10,324 bytes. V4.1 as published: 4 lists, 890 bytes."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="28.0" text-anchor="start">Bytes of global memory for each token of the text</text><text class="t-note" x="20.0" y="60.0" text-anchor="start">V4-Flash: 41 lists</text><g class="mark"><title>3,514</title><rect class="s2" x="20" y="68" width="146.4" height="22" rx="3"/></g><text class="t-strong" x="174.4" y="84.0" text-anchor="start">3,514 bytes</text><text class="t-note" x="20.0" y="122.0" text-anchor="start">V4.1, if each layer had its own list: 38 lists</text><g class="mark"><title>10,324</title><rect class="s4" x="20" y="130" width="430.0" height="22" rx="3"/></g><text class="t-strong" x="458.0" y="146.0" text-anchor="start">10,324 bytes</text><text class="t-note" x="20.0" y="184.0" text-anchor="start">V4.1, as published: 4 lists</text><g class="mark"><title>890</title><rect class="s1" x="20" y="192" width="37.1" height="22" rx="3"/></g><text class="t-strong" x="65.1" y="208.0" text-anchor="start">890 bytes</text></svg><figcaption>The middle bar is our own count. A list of V4.1 has more entries for each token than a list of V4. Sharing makes the sum small again.</figcaption></figure>
 

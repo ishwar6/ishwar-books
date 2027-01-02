@@ -20,4 +20,5 @@ d = load('v41_part4_recall'); assert all(v['steps'][-1] == 6000 for v in d.value
 r = {k: v['right'] * 100 for k, v in d.items()}; assert f"{r['own']:.1f}" == f"{r['shared']:.1f}" == '99.7' and f"{r['window']:.1f}" == '61.7' and [d[k]['lists'] for k in d] == [7, 2, 0]; says('99.7% of the letters', 'ends at 61.7%')
 o, h = d['own']['curve'], d['shared']['curve']; assert o[0] > h[0] + 2 and o[1] > h[1] + 2 and max(abs(a - b) for a, b in zip(o[2:], h[2:])) < .5; says('In the first 1,000 steps')
 says(r'$$z_2 = 1.1$$', r'e^{1.1} \approx 3'); assert round(math.exp(1.1)) == 3
+L = lists('V4-Flash'); assert E8 + KEY == 652 and {(m, key) for _, m, key in L} == {(4, True), (128, False)} and sum((E8 + KEY * k) / m for _, m, k in L) == v4; says('The 652 bytes are for those with a small key', 'one for 128 tokens, have no key and take 584 bytes')
 p.done()

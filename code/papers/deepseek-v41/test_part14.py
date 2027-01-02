@@ -28,4 +28,5 @@ assert round(100 * error(.742, 800), 1) in (1.5, 1.6); says('about 1.5 points')
 v = T4['DeepSWE v1.1']; assert max(v) == 74.2 and min(v) == 65.5 and 74.0 in [x for r in T3.values() for x in r]; says('"reaches 74.2% pass rate"', 'closed model has 74.0%', 'go from 65.5% to 74.2%')
 assert 65.5 <= sorted(T3["DeepSWE v1.1"])[2] and sum(65.5 <= x <= 74.2 for x in T3["DeepSWE v1.1"]) == 5 and round(-math.log2(.76), 1) == .4 and round(1.55 * 2 ** .5, 1) == 2.2 and sum(v[4] is not None for v in T3.values()) == 16 and T3["HLE, text only"][6] == 39.1 and T3["HLE, text only"][4] == 42.7; says("Five of the seven", "39.1 against 42.7", "in 16 rows", r"\approx 2.2")
 says('the task counts 37.5%'); assert 100 * 3 / 8 == 37.5
+says('there: 3.4% to 8.0%. Against V4-Flash it is 7.6% to 12.7%', 'SimpleQA Verified: 42.3 against 55.2')
 p.done()

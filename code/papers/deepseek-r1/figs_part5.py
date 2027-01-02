@@ -85,7 +85,7 @@ def restart():
         b += [box(x, yb, 140, 40, cls, 8), text(x + 70, yb + 25, n, 't-s1' if n == 'DeepSeek-R1' else 't-tick', 'middle')]
         if i < 4:
             b.append(arrow(x + 142, yb + 20, x + 172, yb + 20))
-    b.append(text(15, yb - 12, 'a second start from the same base', 't-label'))
+    b.append(text(15, yb - 12, 'a fresh start, same base', 't-label'))
     # data flows to the SFT box of the bottom lane
     b += [f'<path class="edge-2" d="M600,134 H245 V{yb - 4}" marker-end="url(#ah-2)"/>',
           text(420, 128, '600k + 200k from V3 = 800k samples', 't-s2', 'middle')]

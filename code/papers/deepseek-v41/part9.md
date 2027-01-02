@@ -26,7 +26,7 @@ The most used rule is **Adam**. For every weight it stores two numbers: the aver
 >
 > **What it means:**
 >
-> The **optimizer state** is the notebook. For 196 billion weights, Adam needs $$2 \times 196 = 392$$ billion extra numbers. The new rule keeps only the direction: 196 billion. Half of the notebook is gone.
+> The **optimizer state** is the notebook. For 196 billion weights, Adam needs $$2 \times 196 = 392$$ billion extra numbers. The new rule keeps only the average of the gradients: 196 billion. Half of the notebook is gone.
 
 {{FIG:rk9_memory|What is stored for each weight during training.}}
 
@@ -39,7 +39,7 @@ A table has a shape that we can use. Each **row** belongs to one token, or to th
 > [!PAPER] · §2.5, Equation 7 · page 15
 > [![Equation 7: scaling rows and columns](/img/papers/deepseek-v41/p9-eq7.png)](/img/papers/deepseek-v41/p9-eq7.png)
 >
-> **What it says:** "Sinkhorn balancing finds diagonal scaling matrices" for rows and for columns, so that the mean square of each row and of each column is about 1.
+> **What it says:** "Sinkhorn balancing finds diagonal scaling matrices" for rows and for columns, so that the mean square of each row and of each column is about 1. Rows that are nearly zero are left out, as we will see below.
 >
 > **What it means:**
 >
@@ -108,7 +108,7 @@ In our small test, the new rule does **not** win. Its best loss is 5.348. Adam r
 
 So we cannot confirm the claim at our size. We can only guess why. Most words in a text are frequent ones, and our model is trained for only 3,000 steps. A rule that gives rare rows the same step as frequent ones may need far more text before this pays.
 
-One thing does agree with the paper. Of the four learning rates, 0.003 was the best for Adam and for the new rule. That fits the purpose of line 18: it makes the steps as large as those of Adam.
+One thing does agree with the paper. Of the four learning rates, 0.003 was the best for Adam and for the new rule. That fits the purpose of line 18, which should make the steps about as large as those of Adam. But we did not measure the size of the steps.
 
 {{FIG:rules|For each rule, the best of its four step sizes. In this small test, the new rule is last.}}
 
