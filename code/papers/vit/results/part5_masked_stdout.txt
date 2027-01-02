@@ -1,0 +1,11 @@
+== 1. one patch ==
+  mean colour (200, 120, 40): steps (6, 3, 1), class 64 x 6 + 8 x 3 + 1 = 409
+
+== 2. 9,469 training pictures of 96 pixels, 64 patches of 12 x 12 ==
+  440 of the 512 colours occur; always the most common one is right 6.2% of the time
+  loss of a blind guess over 512 colours: ln 512 = 6.24; with the right shares: 4.25
+  seed 0: fills 31.2% of the hidden colours; classes after 600 steps: 65.4% pre-trained, 52.8% from a random start, 69.5% random start with 2600 steps   [543 s]
+  seed 1: fills 31.0% of the hidden colours; classes after 600 steps: 65.7% pre-trained, 52.0% from a random start, 71.3% random start with 2600 steps   [530 s]
+  seed 2: fills 30.8% of the hidden colours; classes after 600 steps: 66.1% pre-trained, 51.6% from a random start, 70.1% random start with 2600 steps   [543 s]
+  mean of three: 65.7% pre-trained, 52.1% from scratch, 70.3% from scratch with as many steps in all. 3,925 test pictures, 2,767,306 numbers in the model
+  picture: p5-run-masked.png (1182 x 586)

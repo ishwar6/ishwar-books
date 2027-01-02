@@ -1,0 +1,13 @@
+== 1. the same 400 pictures, smaller and smaller on grey ==
+  224 pixels wide =  196.0 patches   ViT-B/16 83.2%   ResNet-50 77.7%
+  160 pixels wide =  100.0 patches   ViT-B/16 79.8%   ResNet-50 76.2%
+  112 pixels wide =   49.0 patches   ViT-B/16 70.2%   ResNet-50 67.5%
+   80 pixels wide =   25.0 patches   ViT-B/16 50.0%   ResNet-50 43.8%
+   56 pixels wide =   12.2 patches   ViT-B/16 22.8%   ResNet-50 26.8%
+   40 pixels wide =    6.2 patches   ViT-B/16 7.8%   ResNet-50 16.0%
+   28 pixels wide =    3.1 patches   ViT-B/16 2.3%   ResNet-50 7.0%
+  picture: p6-run-small.png (1384 x 224)
+
+== 2. 200 pictures of pure noise ==
+  ViT-B/16  most common answer "tray", mean top probability 21.4%; all 1,000 add up to 100%
+  ResNet-50 most common answer "wool", mean top probability 5.7%; all 1,000 add up to 100%

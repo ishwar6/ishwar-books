@@ -165,7 +165,7 @@ Read it as: the old error rate $$e_{\text{old}}$$ minus the new one $$e_{\text{n
 >
 > The second claim is about where the Huge model helps. "Challenging" means the datasets where accuracy is still far from 100%, so there is room to improve. On CIFAR-10 or Flowers both models are already near the ceiling.
 >
-> The warning is honest and important. The compute numbers come from each team's own training runs, with their own schedules and settings. So "14.6 times cheaper" compares two recipes, not only two designs. Section 4.4 (Part 5, coming soon) runs the controlled version of this comparison.
+> The warning is honest and important. The compute numbers come from each team's own training runs, with their own schedules and settings. So "14.6 times cheaper" compares two recipes, not only two designs. Section 4.4 ([Part 5](part-5-scaling-and-inside-vit.md)) runs the controlled version of this comparison.
 
 **"On all tasks", checked.** The script compares ViT-L/16 (JFT) with BiT-L row by row, and divides each gap by the larger of the two ± values:
 
@@ -703,7 +703,7 @@ Clevr-Count (count the objects in a synthetic scene) gains 21.4 points. Flowers1
 > - **Our from-scratch runs on CIFAR-10** (1,000 to 50,000 pictures, matched cost) show the small-data side of the story. The ResNet beats the ViT at every size, by 15.5 to 20.5 points. With 1,000 pictures both memorise the training set, but the ViT gets only 39.0% of new pictures right, against 54.6%.
 > - **Appendix:** Polyak averaging and 512/518 px fine-tuning add 0.51 to 0.64 points to Table 2; Adam beats SGD for the ResNet baselines on average (+0.54 and +0.29). On ObjectNet ViT-H/14 gets 61.7% top-1 and 82.1% top-5, against 58.7% and 80.0% for BiT-L.
 
-**Next, in Part 5 (coming soon):** Section 4.4 compares ViT, ResNets and hybrids at equal pre-training compute (Figure 5, Table 6). Then Section 4.5 opens the trained model: its patch filters, the position embeddings and how far its attention reaches, recomputed on the released weights. Last, Section 4.6 tries pre-training without labels. Part 5 is coming soon.
+**Next, in [Part 5](part-5-scaling-and-inside-vit.md):** Section 4.4 compares ViT, ResNets and hybrids at equal pre-training compute (Figure 5, Table 6). Then Section 4.5 opens the trained model: its patch filters, the position embeddings and how far its attention reaches, recomputed on the released weights. Last, Section 4.6 tries pre-training without labels.
 
 <details>
 <summary>Run it yourself</summary>

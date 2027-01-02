@@ -704,6 +704,383 @@
      ]
     }
    ]
+  },
+  "papers/vit/part-5-scaling-and-inside-vit": {
+   "centre": "The same work for all",
+   "say": "Count the work, not only the marks: for the same accuracy a ResNet needs several times more compute.",
+   "branches": [
+    {
+     "t": "The test",
+     "c": 1,
+     "n": [
+      "18 models: 7 ResNets, 6 ViTs, 5 hybrids",
+      "303 million pictures, 7 or 14 rounds",
+      "the mark: the mean of five tasks"
+     ]
+    },
+    {
+     "t": "What does one picture cost?",
+     "c": 2,
+     "n": [
+      "a layer: 12 · N · D² + 2 · N² · D multiply-adds",
+      "ViT-B/16: 17.56 billion",
+      "the MLP is the largest part, the pairs only 4%"
+     ]
+    },
+    {
+     "t": "And a whole run?",
+     "c": 4,
+     "n": [
+      "× 2 FLOPs, × 3 for training, × pictures × epochs",
+      "ViT-B/16: 224 exaFLOPs, as in Table 6"
+     ]
+    },
+    {
+     "t": "Who wins?",
+     "c": 3,
+     "n": [
+      "the same mark costs a ResNet 2.8 to 6.0 times more",
+      "the paper says 2 to 4 times",
+      "ViT had not stopped improving at the largest size"
+     ]
+    },
+    {
+     "t": "Does a ResNet in front help?",
+     "c": 0,
+     "n": [
+      "B/32: +1.77 points",
+      "L/16: almost nothing"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-shape-speed-and-axial-attention": {
+   "centre": "Where should compute go?",
+   "say": "Add layers or cut finer patches first; the square of the pairs hurts only for very large pictures.",
+   "branches": [
+    {
+     "t": "Grow one thing",
+     "c": 1,
+     "n": [
+      "more layers help most",
+      "longer tokens help least",
+      "half the patch side: compute × 3.95, no new parameters"
+     ]
+    },
+    {
+     "t": "When does the square hurt?",
+     "c": 2,
+     "n": [
+      "pairs = all the rest when N = 6 · D",
+      "ViT-B/16: 4,608 tokens, about 1,086 pixels a side"
+     ]
+    },
+    {
+     "t": "Our stopwatch",
+     "c": 4,
+     "n": [
+      "from 224 to 512 pixels",
+      "patches × 5.2, pairs × 27.3, time × 7.8"
+     ]
+    },
+    {
+     "t": "Rows, then columns",
+     "c": 3,
+     "n": [
+      "38,416 pairs become 5,488",
+      "two steps are enough to reach every patch",
+      "but two MLPs: 1.92 times the compute"
+     ]
+    },
+    {
+     "t": "Count and clock",
+     "c": 0,
+     "n": [
+      "AxialResNet50 is good in FLOPs and very slow on TPUs",
+      "a design must pass both tests"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-filters-and-positions": {
+   "centre": "What the first layer learned",
+   "say": "Nobody told ViT about edges, rows or columns; training found all three.",
+   "branches": [
+    {
+     "t": "Filters",
+     "c": 1,
+     "n": [
+      "compare each patch with stored patterns",
+      "the main ones: spots, stripes, colour contrasts",
+      "they show fine structure, not plain brightness"
+     ]
+    },
+    {
+     "t": "Positions",
+     "c": 2,
+     "n": [
+      "random at the start, a map at the end",
+      "touching places: mean cosine 0.62 in ViT-L/32",
+      "a ridge along the row and along the column"
+     ]
+    },
+    {
+     "t": "Which kind of position?",
+     "c": 3,
+     "n": [
+      "none: 61.38%",
+      "any kind: 63.96% to 64.29%",
+      "a 14 × 14 grid is easy to learn"
+     ]
+    },
+    {
+     "t": "Shuffle the patches",
+     "c": 4,
+     "n": [
+      "with positions: 80% falls to 14%",
+      "without: the same scores for both orders"
+     ]
+    },
+    {
+     "t": "Who speaks for the picture?",
+     "c": 0,
+     "n": [
+      "the [class] token or the average of all patches",
+      "equally good, each with its own learning rate"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-where-the-model-looks": {
+   "centre": "Where does it look?",
+   "say": "Low layers mix near and far heads, high layers look far, and rollout shows which patches feed the answer.",
+   "branches": [
+    {
+     "t": "Attention distance",
+     "c": 1,
+     "n": [
+      "share of attention × distance, added up",
+      "0.5, 0.3, 0.2 at 0, 16, 32 pixels: 11.2"
+     ]
+    },
+    {
+     "t": "All 384 heads of ViT-L/16",
+     "c": 2,
+     "n": [
+      "layer 1: from 25.7 to 118.2 pixels",
+      "layers 13 to 24: no head below 40 pixels",
+      "an even look would be 116"
+     ]
+    },
+    {
+     "t": "Rollout",
+     "c": 4,
+     "n": [
+      "follow the shares down through all layers",
+      "half attention, half shortcut, then multiply"
+     ]
+    },
+    {
+     "t": "Is the map true?",
+     "c": 3,
+     "n": [
+      "hide the brightest half: 81.0% falls to 32.5%",
+      "hide a random half: 65.5%"
+     ]
+    },
+    {
+     "t": "What it is not",
+     "c": "bad",
+     "n": [
+      "it ignores the MLPs",
+      "it does not explain the decision"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-masked-patch-prediction": {
+   "centre": "Learning from holes",
+   "say": "Damage half of the patches and ask for their mean colour: it helps, but labels help more.",
+   "branches": [
+    {
+     "t": "The damage",
+     "c": 1,
+     "n": [
+      "50% of the patches are chosen",
+      "80% [mask], 10% another patch, 10% unchanged"
+     ]
+    },
+    {
+     "t": "The question",
+     "c": 2,
+     "n": [
+      "which mean colour, out of 512?",
+      "200, 120, 40 → steps 6, 3, 1 → number 409"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "from scratch 77.9%, with the game 79.9%",
+      "with labels on 14 million pictures: 83.97%"
+     ]
+    },
+    {
+     "t": "What else they saw",
+     "c": 4,
+     "n": [
+      "all three targets worked, pixels slightly worse",
+      "little gain after 100k steps",
+      "ImageNet alone gave a similar gain"
+     ]
+    },
+    {
+     "t": "Our small copy",
+     "c": 0,
+     "n": [
+      "the same order in all three runs",
+      "labels only < holes first < labels for longer"
+     ]
+    }
+   ]
+  },
+  "papers/vit/part-6-impact-and-summary": {
+   "centre": "Three open doors",
+   "say": "The paper names what is missing, and later models fill it in without giving up the idea.",
+   "branches": [
+    {
+     "t": "The paper's last words",
+     "c": 0,
+     "n": [
+      "simple and scalable, with large datasets",
+      "open: other tasks, no labels, larger models"
+     ]
+    },
+    {
+     "t": "Less data: DeiT",
+     "c": 1,
+     "n": [
+      "ImageNet only, 83.1% with 86M parameters",
+      "stronger picture changes, and a teacher",
+      "loss = half the label + half the teacher"
+     ]
+    },
+    {
+     "t": "Many things: Swin",
+     "c": 2,
+     "n": [
+      "look only inside windows of 7 × 7 patches",
+      "56 × 56 patches: 13.8 times less work",
+      "move the windows, and the news gets out"
+     ]
+    },
+    {
+     "t": "Larger: ViT-22B",
+     "c": 4,
+     "n": [
+      "34 times the parameters of ViT-H",
+      "attention and MLP side by side",
+      "queries and keys on a fixed scale"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-learning-without-labels": {
+   "centre": "Four games without labels",
+   "say": "A ViT reads the picture in all four; only the game around it changes.",
+   "branches": [
+    {
+     "t": "BEiT: name it",
+     "c": 1,
+     "n": [
+      "hide about 40% of the patches, in blocks",
+      "answer: one of 8,192 dictionary entries"
+     ]
+    },
+    {
+     "t": "MAE: paint it",
+     "c": 2,
+     "n": [
+      "hide 75%, predict the pixels",
+      "the encoder reads only what is visible: 4.0 times less"
+     ]
+    },
+    {
+     "t": "DINO: agree",
+     "c": 3,
+     "n": [
+      "two views of a picture, one answer",
+      "the teacher is a slow average of the student",
+      "its attention is compact on 162 of 200 pictures"
+     ]
+    },
+    {
+     "t": "CLIP: pair it",
+     "c": 4,
+     "n": [
+      "400 million pictures with their sentences",
+      "each picture chooses a caption, and the other way",
+      "new classes from their names alone"
+     ]
+    }
+   ]
+  },
+  "papers/vit/vit-limits-and-the-paper-on-one-page": {
+   "centre": "ViT, folded up",
+   "say": "A picture as a sentence of patches: strong with much data, weak on small things.",
+   "branches": [
+    {
+     "t": "The method",
+     "c": 1,
+     "n": [
+      "patches of 16 × 16, + [class], + positions",
+      "12 layers of looking and thinking",
+      "read the answer from [class]"
+     ]
+    },
+    {
+     "t": "What it showed",
+     "c": 3,
+     "n": [
+      "ViT-H/14: 88.55% on ImageNet",
+      "2 to 4 times less compute for the same mark",
+      "large scale training trumps inductive bias"
+     ]
+    },
+    {
+     "t": "Small things",
+     "c": "bad",
+     "n": [
+      "224 pixels: ViT 83.2%, ResNet-50 77.7%",
+      "56 pixels: ViT 22.8%, ResNet-50 26.8%"
+     ]
+    },
+    {
+     "t": "Large pictures",
+     "c": 2,
+     "n": [
+      "pairs grow with the fourth power of the side",
+      "224 to 1,024 pixels: 437 times more pairs"
+     ]
+    },
+    {
+     "t": "Hungry",
+     "c": 4,
+     "n": [
+      "L/16: 76.53% after 1.3M pictures",
+      "87.12% after 303M"
+     ]
+    },
+    {
+     "t": "It always answers",
+     "c": 0,
+     "n": [
+      "softmax has no place for “none of these”",
+      "noise: often “tray”; the winner gets 21.4% on average"
+     ]
+    }
+   ]
   }
  },
  "series": {
@@ -782,6 +1159,26 @@
      "c": 3,
      "pages": {
       "papers/vit/part-4-results": "who wins, at what cost, with how much data"
+     }
+    },
+    {
+     "t": "Inside the model",
+     "c": 2,
+     "pages": {
+      "papers/vit/part-5-scaling-and-inside-vit": "the same work for ViT and ResNet",
+      "papers/vit/vit-shape-speed-and-axial-attention": "what to grow, and how fast it runs",
+      "papers/vit/vit-filters-and-positions": "it finds edges and the grid by itself",
+      "papers/vit/vit-where-the-model-looks": "near heads, far heads, and the rollout",
+      "papers/vit/vit-masked-patch-prediction": "fill in hidden colours, no labels"
+     }
+    },
+    {
+     "t": "After the paper",
+     "c": 4,
+     "pages": {
+      "papers/vit/part-6-impact-and-summary": "less data, more tasks, larger models",
+      "papers/vit/vit-learning-without-labels": "BEiT, MAE, DINO and CLIP",
+      "papers/vit/vit-limits-and-the-paper-on-one-page": "what it cannot do, and the summary"
      }
     }
    ]

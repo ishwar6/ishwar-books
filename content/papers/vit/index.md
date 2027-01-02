@@ -38,8 +38,16 @@ Each part follows the paper's own sections:
 2. **[Inside ViT: Patches, Embeddings and the Encoder](part-2-the-model.md)**: §2, §3.1, Figure 1, Equations 1 to 4 and Appendix A. The related work, and every step from pixels to a class prediction, with the real model's numbers.
 3. **[Fine-tuning, Higher Resolution and the Setup](part-3-fine-tuning-and-setup.md)**: §3.2, §4.1, Tables 1, 3 and 4, Appendix B.1. How a pre-trained ViT is adapted, the datasets, the baselines, and the training recipe.
 4. **[Results: Beating Big CNNs, and How Much Data It Takes](part-4-results.md)**: §4.2, §4.3, Table 2, Figures 2 to 4, Table 5, Appendix D.1, D.9 and D.10. Every result table and what it proves.
-5. **Scaling, Looking Inside ViT, and Self-supervision** (coming soon): §4.4 to §4.6, Figures 5 to 7, Table 6, Appendix B.1.2 and D.2 to D.8. Compute versus accuracy, what the model learns, and masked patch prediction.
-6. **After ViT: Impact, Limits and Summary** (coming soon): §5 and later work. What came next, what ViT cannot do, and the whole paper on one page.
+5. **Scaling, Looking Inside ViT, and Self-supervision**, in five short pages:
+   - 5.1 **[Scaling: What Does More Compute Buy?](part-5-scaling-and-inside-vit.md)**: §4.4, Figure 5, Table 6. The same work for eighteen models, and where the exaFLOPs come from.
+   - 5.2 **[Deeper, Wider or Finer?](vit-shape-speed-and-axial-attention.md)**: Appendix D.2, D.5 and D.6, Figures 8, 12 and 13. What to grow, real speed, and attention along rows and columns.
+   - 5.3 **[Filters and Positions](vit-filters-and-positions.md)**: §4.5, Figure 7, Appendix D.3 and D.4, Table 8, Figures 9 and 10. What the first layer learned.
+   - 5.4 **[Where the Model Looks](vit-where-the-model-looks.md)**: §4.5, Figures 6, 7, 11 and 14, Appendix D.7 and D.8. Attention distance and attention maps.
+   - 5.5 **[Masked Patches](vit-masked-patch-prediction.md)**: §4.6 and Appendix B.1.2. The paper's first try without labels.
+6. **After ViT: Impact, Limits and Summary**, in three short pages:
+   - 6.1 **[Less Data, More Tasks, Bigger Models](part-6-impact-and-summary.md)**: §5, DeiT, Swin and ViT-22B.
+   - 6.2 **[No Labels Needed](vit-learning-without-labels.md)**: BEiT, MAE, DINO and CLIP.
+   - 6.3 **[What ViT Cannot Do, and the Whole Paper on One Page](vit-limits-and-the-paper-on-one-page.md)**: limits, two tests, and the summary.
 
 ## How to read the boxes
 

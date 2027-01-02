@@ -10,9 +10,12 @@ Every number in the articles that does not come from the paper comes from one of
 | `vit_partN*.py` | the experiments and worked examples of part N (see each file's docstring) |
 | `common.py` | a log that prints and saves to `results/<name>_stdout.txt`, and JSON results |
 | `paper_shots.py`, `shots_partN.py` | download the paper, highlight phrases and crop excerpts into `public/img/papers/vit/` |
+| `sketches_5.mjs`, `sketches_6.mjs` | the hand-drawn figures of parts 5 and 6, as theme-aware SVG (`../sketch.mjs`) |
+| `tint.py`, `vit_tiny.py` | colour maps for pictures of model insides, and the small ViT of the masked patch experiment |
+| `test_part5.py`, `test_part6.py` | compute every worked number of parts 5 and 6 again and check that the pages show it |
 | `figlib.py`, `vitfig.py`, `alammar.py`, `figs_partN.py` | draw the SVG figures from the results (theme-aware CSS classes, no hard-coded colours) |
 | `termshot.py` | renders a saved log as a terminal screenshot PNG |
-| `assemble.py` | turns `partN.md` into `content/papers/vit/<slug>.md`, inserting the figures; checks images, em dashes and banned words |
+| `assemble.py` | turns `partN.md` into `content/papers/vit/<slug>.md`, inserting the figures; checks images, em dashes and banned words. Parts 5 and 6 have several pages: a `<!--PAGE ... -->` mark in the source starts a new one |
 | `reader.py` | builds the side-by-side reader (/papers/vit/read): our annotated copy of the paper and the map from each box to its place in the PDF, in `public/papers/pdf/` |
 | `check_md.mjs` | renders a page's maths with KaTeX and reports errors (run from the repo root) |
 | `results/` | the JSON and text output every number in the articles comes from |

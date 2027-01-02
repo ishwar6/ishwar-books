@@ -1,0 +1,14 @@
+== 1. MAE: the encoder reads only what it can see ==
+  ViT-L/16: 196 patches 61.6 billion multiply-adds, 49 visible patches 15.3 billion: 4.0 times less
+
+== 2. where the [class] token looks in the last layer, 200 pictures ==
+  DINO ViT-S/16         mean distance from the centre of the map 4.44 patches; the 20 strongest patches hold 33%
+  ViT-B/16 with labels  mean distance from the centre of the map 4.88 patches; the 20 strongest patches hold 48%
+  an even map would have 5.35. DINO has the more compact map on 162 of 200 pictures
+  picture: p6-run-dino.png (984 x 586)
+
+== 3. CLIP ==
+  three pairs by hand: pictures [0.066, 0.408, 0.408], sentences [0.143, 0.24, 0.408], loss 0.279
+  ViT-B/32 with the right names: 99.0% of 200 pictures right, from 10 sentences and no training
+  ViT-B/32 with ten made-up words: 14.5% of 200 pictures right, from 10 sentences and no training
+  the cosine is multiplied by 100 before the softmax

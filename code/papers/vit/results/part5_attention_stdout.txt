@@ -1,0 +1,29 @@
+== 1. by hand ==
+  three patches in a row, weights 0.5, 0.3, 0.2 from the first: 0.5 x 0 + 0.3 x 16 + 0.2 x 32 = 11.2 pixels
+  rollout of two layers, row of [class]: [0.36, 0.28, 0.36]; the last layer alone: [0.2, 0.2, 0.6]
+
+== 2. attention distance of ViT-L/16 (google/vit-large-patch16-224-in21k) ==
+  128 pictures. Two patches are at most 294 pixels apart. A head that looks everywhere evenly would have 116.
+  layer   shortest   mean   longest   (pixels, over the 16 heads)
+     1       25.7    99.4    118.2
+     2       21.5    87.7    118.5
+     3       21.0    79.1    114.9
+     4       21.8    77.0    115.7
+     6       33.6    76.1    120.3
+     8       56.1    90.1    124.5
+    12       81.4   101.3    112.4
+    16      108.4   110.8    112.6
+    20      111.5   112.7    115.7
+    24      104.5   114.9    117.4
+  heads below 40 pixels: 11 of 96 in layers 1 to 6, 0 of 192 in layers 13 to 24
+
+== 3 and 4. rollout of ViT-L/16 (google/vit-large-patch16-224), and a test of the map ==
+  picture: p5-run-rollout.png (1384 x 454)
+  the 39 patches (20%) with the most rollout hold 27% of it: the map is soft
+  right answers on 200 pictures, top class out of 1,000: nothing hidden 81.0%
+    grey over most rollout 20%   69.5%
+    grey over least rollout 20%  77.5%
+    grey over random 20%         79.0%
+    grey over most rollout 50%   32.5%
+    grey over least rollout 50%  71.5%
+    grey over random 50%         65.5%

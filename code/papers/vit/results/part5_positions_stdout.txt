@@ -1,0 +1,15 @@
+== 1. the filters of ViT-L/32 (google/vit-large-patch32-224-in21k) ==
+  1,024 filters of 3,072 numbers. The first 28 directions hold 35.1% of the variance between the filters, the first 100 hold 74.6%
+  picture: p5-run-filters.png (708 x 402)
+  9,800 real patches from 200 pictures: 28 directions of the filters keep 0.9% of their variance, 28 random directions 0.9%, the best possible 28 92.3%
+
+== 2. cosine similarity of the position embeddings ==
+  ViT-L/32   7 x 7   next to it +0.62   same row +0.45   same column +0.43   other row and column -0.10
+  picture: p5-run-positions.png (624 x 624)
+  ViT-L/16  14 x 14  next to it +0.72   same row +0.45   same column +0.44   other row and column -0.06
+  ViT-B/16  14 x 14  next to it +0.77   same row +0.48   same column +0.43   other row and column -0.06
+
+== 3. shuffle the 196 patches of each picture (google/vit-base-patch16-224) ==
+  with positions     largest change of a score 1.4e+01   right answers 80% in order, 14% shuffled
+  without positions  largest change of a score 2.2e-05   right answers 18% in order, 18% shuffled
+  50 pictures of ten ImageNet classes; the top class out of all 1,000 must be right

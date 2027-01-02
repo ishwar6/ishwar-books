@@ -1,0 +1,25 @@
+== 1. grow one dimension of the base model of Figure 8 ==
+  base: 70,400,000 parameters by formula, 70,400,000 in the library
+  depth 8 -> 16        parameters x  1.95   compute x  1.96
+  depth 8 -> 64        parameters x  7.68   compute x  7.70
+  width 1024 -> 2048   parameters x  2.95   compute x  2.95
+  MLP 2048 -> 4096     parameters x  1.48   compute x  1.47
+  patch 32 -> 16       parameters x  0.97   compute x  3.95
+
+== 2. axial attention on a 4 x 4 grid, 8 numbers a patch ==
+  row attention = full attention where only the own row is open: largest difference 6.0e-08
+  column attention, the same check: 2.4e-07
+  change one corner patch: after the row step 4 of 16 outputs change, after row and column 16 of 16
+
+== 3. one plain block against a row block and a column block ==
+  B/32: 7 x 7 patches. pairs: 2,401 in full, 686 along rows and columns. compute of the two axial blocks: x 1.98
+  B/16: 14 x 14 patches. pairs: 38,416 in full, 5,488 along rows and columns. compute of the two axial blocks: x 1.92
+
+== 4. time for one picture on this computer ==
+  ViT-B/32  64px:   0.45 ms  128px:   0.84 ms  224px:   1.97 ms  384px:   6.14 ms  512px:  12.19 ms
+  ViT-B/16  64px:   0.79 ms  128px:   2.48 ms  224px:   8.07 ms  384px:  29.27 ms  512px:  62.90 ms
+  ResNet-50 64px:   0.56 ms  128px:   1.05 ms  224px:   3.65 ms  384px:   9.07 ms  512px:  14.74 ms
+  ViT-B/16 by the formula, billion multiply-adds: 1.5, 5.6, 17.6, 55.5, 107.0
+  ViT-B/16 from 224 to 512 pixels: patches x 5.22, pairs x 27.3, formula x 6.1, time x 7.8
+  the pairs cost as much as all the rest at N = 6D = 4,608 tokens: a picture of about 1086 pixels for ViT-B/16
+  mps, 32-bit numbers, 16 pictures at once, the fastest of 10 runs. Random weights: the speed does not depend on them.

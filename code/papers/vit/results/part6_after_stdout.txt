@@ -1,0 +1,17 @@
+== 1. DeiT: learn from the label and from the teacher ==
+  student [0.665, 0.245, 0.09]; the label says cat, the teacher says dog
+  loss = 0.5 x 0.408 + 0.5 x 1.408 = 0.908;  if both say cat: 0.408
+
+== 2. Swin: attention in windows of 7 x 7 ==
+   14 x 14  =    196 patches, C = 96: full         15 million, windows      9 million,    1.6 times
+   28 x 28  =    784 patches, C = 96: full        147 million, windows     36 million,    4.0 times
+   56 x 56  =  3,136 patches, C = 96: full      2,004 million, windows    145 million,   13.8 times
+  112 x 112 = 12,544 patches, C = 96: full     30,674 million, windows    580 million,   52.8 times
+  on a 56 x 56 grid, patches that one patch can reach after 1 to 6 layers: fixed windows [49, 49, 49, 49, 49, 49], shifted windows [49, 196, 441, 784, 1225, 1764]
+
+== 3. ViT-22B ==
+  one block in series and in parallel give different numbers: largest difference 1.42. It is a change of the model, not only of the order of work
+  scores 2, 1, 0 times   1: weights [0.665, 0.245, 0.09], entropy 0.832
+  scores 2, 1, 0 times  10: weights [1.0, 0.0, 0.0], entropy 0.000
+  scores 2, 1, 0 times 100: weights [1.0, 0.0, 0.0], entropy 0.000
+  one big query and key of 4 numbers: score -5,000 as they are, -0.18 after LayerNorm. Its size can never pass 4 / sqrt(4) = 2

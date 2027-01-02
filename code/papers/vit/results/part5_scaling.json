@@ -1,0 +1,264 @@
+{
+ "parts": {
+  "attention": 5.577375744,
+  "pairs": 0.715327488,
+  "mlp": 11.154751488,
+  "embed": 0.115605504
+ },
+ "forward_gflops": 35.126120448,
+ "torch_gflops": 35.126120448,
+ "runs": [
+  [
+   "ViT-B/32",
+   7,
+   56.101531336704,
+   55
+  ],
+  [
+   "ViT-B/16",
+   7,
+   223.507504410624,
+   224
+  ],
+  [
+   "ViT-L/32",
+   7,
+   195.681530806272,
+   196
+  ],
+  [
+   "ViT-L/16",
+   7,
+   783.332240818176,
+   783
+  ],
+  [
+   "ViT-L/16",
+   14,
+   1566.664481636352,
+   1567
+  ],
+  [
+   "ViT-H/14",
+   14,
+   4257.96253876224,
+   4262
+  ]
+ ],
+ "rows": [
+  {
+   "name": "ViT-B/32",
+   "epochs": 7,
+   "imagenet": 80.73,
+   "avg5": 92.5,
+   "exa": 55,
+   "family": "ViT"
+  },
+  {
+   "name": "ViT-B/16",
+   "epochs": 7,
+   "imagenet": 84.15,
+   "avg5": 94.076,
+   "exa": 224,
+   "family": "ViT"
+  },
+  {
+   "name": "ViT-L/32",
+   "epochs": 7,
+   "imagenet": 84.37,
+   "avg5": 94.272,
+   "exa": 196,
+   "family": "ViT"
+  },
+  {
+   "name": "ViT-L/16",
+   "epochs": 7,
+   "imagenet": 86.3,
+   "avg5": 95.122,
+   "exa": 783,
+   "family": "ViT"
+  },
+  {
+   "name": "ViT-L/16",
+   "epochs": 14,
+   "imagenet": 87.12,
+   "avg5": 95.44200000000001,
+   "exa": 1567,
+   "family": "ViT"
+  },
+  {
+   "name": "ViT-H/14",
+   "epochs": 14,
+   "imagenet": 88.08,
+   "avg5": 95.82199999999999,
+   "exa": 4262,
+   "family": "ViT"
+  },
+  {
+   "name": "ResNet50x1",
+   "epochs": 7,
+   "imagenet": 77.54,
+   "avg5": 89.33000000000001,
+   "exa": 50,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet50x2",
+   "epochs": 7,
+   "imagenet": 82.12,
+   "avg5": 92.012,
+   "exa": 199,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet101x1",
+   "epochs": 7,
+   "imagenet": 80.67,
+   "avg5": 91.67,
+   "exa": 96,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet152x1",
+   "epochs": 7,
+   "imagenet": 81.88,
+   "avg5": 92.40599999999999,
+   "exa": 141,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet152x2",
+   "epochs": 7,
+   "imagenet": 84.97,
+   "avg5": 94.01400000000001,
+   "exa": 563,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet152x2",
+   "epochs": 14,
+   "imagenet": 85.56,
+   "avg5": 94.244,
+   "exa": 1126,
+   "family": "ResNet"
+  },
+  {
+   "name": "ResNet200x3",
+   "epochs": 14,
+   "imagenet": 87.22,
+   "avg5": 95.09,
+   "exa": 3306,
+   "family": "ResNet"
+  },
+  {
+   "name": "R50x1+ViT-B/32",
+   "epochs": 7,
+   "imagenet": 84.9,
+   "avg5": 94.272,
+   "exa": 106,
+   "family": "hybrid"
+  },
+  {
+   "name": "R50x1+ViT-B/16",
+   "epochs": 7,
+   "imagenet": 85.58,
+   "avg5": 94.67999999999999,
+   "exa": 274,
+   "family": "hybrid"
+  },
+  {
+   "name": "R50x1+ViT-L/32",
+   "epochs": 7,
+   "imagenet": 85.68,
+   "avg5": 94.85,
+   "exa": 246,
+   "family": "hybrid"
+  },
+  {
+   "name": "R50x1+ViT-L/16",
+   "epochs": 7,
+   "imagenet": 86.6,
+   "avg5": 95.17,
+   "exa": 859,
+   "family": "hybrid"
+  },
+  {
+   "name": "R50x1+ViT-L/16",
+   "epochs": 14,
+   "imagenet": 87.12,
+   "avg5": 95.358,
+   "exa": 1668,
+   "family": "hybrid"
+  }
+ ],
+ "ratio": [
+  [
+   "ViT-B/32",
+   7,
+   152.8864892459764,
+   2.7797543499268436
+  ],
+  [
+   "ViT-B/16",
+   7,
+   678.6652479488434,
+   3.029755571200194
+  ],
+  [
+   "ViT-L/32",
+   7,
+   1166.8632350580813,
+   5.953383852337149
+  ],
+  [
+   "ViT-L/16",
+   7,
+   null,
+   null
+  ],
+  [
+   "ViT-L/16",
+   14,
+   null,
+   null
+  ],
+  [
+   "ViT-H/14",
+   14,
+   null,
+   null
+  ]
+ ],
+ "hybrid": [
+  [
+   "ViT-B/32",
+   7,
+   1.7720000000000056,
+   1.9272727272727272
+  ],
+  [
+   "ViT-B/16",
+   7,
+   0.6039999999999992,
+   1.2232142857142858
+  ],
+  [
+   "ViT-L/32",
+   7,
+   0.5779999999999887,
+   1.2551020408163265
+  ],
+  [
+   "ViT-L/16",
+   7,
+   0.04800000000000182,
+   1.0970625798212006
+  ],
+  [
+   "ViT-L/16",
+   14,
+   -0.08400000000000318,
+   1.0644543714103383
+  ]
+ ]
+}

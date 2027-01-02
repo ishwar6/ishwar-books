@@ -1,0 +1,52 @@
+== 1. one forward pass of ViT-B/16 at 224 pixels ==
+  attention   5.577 billion multiply-adds
+  pairs       0.715 billion multiply-adds
+  mlp        11.155 billion multiply-adds
+  embed       0.116 billion multiply-adds
+  together   17.563 billion multiply-adds = 35.13 billion FLOPs (one multiply + one add)
+  PyTorch counts 35.13 billion FLOPs; difference 0
+
+== 2. a whole pre-training run: FLOPs x 3 x 303 million pictures x epochs ==
+  model       epochs   ours   Table 6
+  ViT-B/32       7       56       55
+  ViT-B/16       7      224      224
+  ViT-L/32       7      196      196
+  ViT-L/16       7      783      783
+  ViT-L/16      14     1567     1567
+  ViT-H/14      14     4258     4262
+
+== 3. the mean of the five tasks: ImageNet, CIFAR-10, CIFAR-100, Pets, Flowers ==
+  ViT-B/32         7 epochs     55 exaFLOPs  mean of five 92.50
+  ViT-B/16         7 epochs    224 exaFLOPs  mean of five 94.08
+  ViT-L/32         7 epochs    196 exaFLOPs  mean of five 94.27
+  ViT-L/16         7 epochs    783 exaFLOPs  mean of five 95.12
+  ViT-L/16        14 epochs   1567 exaFLOPs  mean of five 95.44
+  ViT-H/14        14 epochs   4262 exaFLOPs  mean of five 95.82
+  ResNet50x1       7 epochs     50 exaFLOPs  mean of five 89.33
+  ResNet50x2       7 epochs    199 exaFLOPs  mean of five 92.01
+  ResNet101x1      7 epochs     96 exaFLOPs  mean of five 91.67
+  ResNet152x1      7 epochs    141 exaFLOPs  mean of five 92.41
+  ResNet152x2      7 epochs    563 exaFLOPs  mean of five 94.01
+  ResNet152x2     14 epochs   1126 exaFLOPs  mean of five 94.24
+  ResNet200x3     14 epochs   3306 exaFLOPs  mean of five 95.09
+  R50x1+ViT-B/32   7 epochs    106 exaFLOPs  mean of five 94.27
+  R50x1+ViT-B/16   7 epochs    274 exaFLOPs  mean of five 94.68
+  R50x1+ViT-L/32   7 epochs    246 exaFLOPs  mean of five 94.85
+  R50x1+ViT-L/16   7 epochs    859 exaFLOPs  mean of five 95.17
+  R50x1+ViT-L/16  14 epochs   1668 exaFLOPs  mean of five 95.36
+
+  the best ResNets for their cost: 50, 96, 141, 563, 1126, 3306
+  how much compute does a ResNet need for the same mean? (straight line between two best ResNets, log scale for compute)
+  ViT-B/32    7 epochs:   55 exaFLOPs; a ResNet needs about 153: 2.8 times more
+  ViT-B/16    7 epochs:  224 exaFLOPs; a ResNet needs about 679: 3.0 times more
+  ViT-L/32    7 epochs:  196 exaFLOPs; a ResNet needs about 1167: 6.0 times more
+  ViT-L/16    7 epochs: no ResNet in the table reaches 95.12
+  ViT-L/16   14 epochs: no ResNet in the table reaches 95.44
+  ViT-H/14   14 epochs: no ResNet in the table reaches 95.82
+
+  hybrid against the plain ViT of the same name
+  ViT-B/32   7 epochs: 92.50 -> 94.27 (+1.77), compute x 1.9
+  ViT-B/16   7 epochs: 94.08 -> 94.68 (+0.60), compute x 1.2
+  ViT-L/32   7 epochs: 94.27 -> 94.85 (+0.58), compute x 1.3
+  ViT-L/16   7 epochs: 95.12 -> 95.17 (+0.05), compute x 1.1
+  ViT-L/16  14 epochs: 95.44 -> 95.36 (-0.08), compute x 1.1
