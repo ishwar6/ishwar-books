@@ -43,7 +43,7 @@ Now extend the idea **across requests**. After the annual-leave question is answ
 
 The saved object is not the answer. It is the model's working state for the **shared prefix**, the identical run of token IDs at the very start of two prompts. The match is exact. Two passages that mean roughly the same thing do not count.
 
-Equal token IDs are necessary, but not always enough. The model must be the same, and so must a fine-tuned adapter, any images in the shared part and the cache's privacy setting. The saved state must also still be in memory, on the server that gets the request.
+Equal token IDs are necessary, but not always enough. The model must be the same, and so must a fine-tuned adapter, any images in the shared part and the cache's privacy setting. With the default settings, the saved state must also still be in memory, on the server that gets the request. Both engines can also be set up to keep it [outside GPU memory](inference-vllm-prefix-blocks.md#keep-more-handbooks-outside-gpu-memory), where other servers may reach it.
 
 You still send the whole handbook with each request, and it still fills the model's context window. Reuse saves work. It does not make a longer prompt fit.
 
@@ -195,7 +195,7 @@ vLLM's documentation states the direct effect: reuse removes prefill work, and n
 >
 > **What it means:**
 >
-> This holds for SGLang's tree in the same way. Measure the time to the first token and the total time separately.
+> SGLang's tree also shortens only prefill. But "no gain" is too strong for a long answer: the total falls only a little, yet the first token still comes much sooner. Measure the time to the first token and the total time separately.
 >
 > [Read the vLLM page](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/)
 

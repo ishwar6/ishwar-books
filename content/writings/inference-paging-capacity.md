@@ -68,7 +68,7 @@ $$
 \sum_{i=1}^{N} \left\lceil \frac{n_i}{B} \right\rceil \le K
 $$
 
-I cut the 200,000 requests into 481 groups of 415. In 245 of them, the sum was above 24,766 blocks, so only 236 groups really fit. So a full server needs [a plan for full memory](inference-running-vllm.md#when-memory-runs-out-anyway). How often it needs the plan depends on how requests arrive and leave, which I did not simulate.
+I cut 199,615 of the 200,000 requests into 481 groups of 415. In 245 of them, the sum was above 24,766 blocks, so only 236 groups really fit. So a full server needs [a plan for full memory](inference-running-vllm.md#when-memory-runs-out-anyway). How often it needs the plan depends on how requests arrive and leave, which I did not simulate.
 
 **Long answers stay longer.** The table counts each request once. A running server meets a long answer more often, because it is there for more steps. If I count every step instead, paging fits about 350 requests, and reserving the maximum still fits 48. The gain is then about 7 times, not 8.6 times.
 
@@ -227,7 +227,7 @@ With 64 tokens for each block, the memory still holds 404 requests, 3% fewer. In
 > [![Figure 5 of the paper: the query vector for forth points to three non-contiguous blocks of key and value vectors](/img/writings/llm-inference/p3-figure5.png)](/img/writings/llm-inference/p3-figure5.png)
 > [![The text under Figure 5, with identifies and fetches different KV blocks separately and not contiguous on the physical memory highlighted](/img/writings/llm-inference/p3-kernel-fetch.png)](/img/writings/llm-inference/p3-kernel-fetch.png)
 >
-> **What it says:** the PagedAttention kernel "identifies and fetches different KV blocks separately". In Figure 5 the query of "forth" meets three blocks that are "not contiguous on the physical memory". The kernel multiplies the query with the keys of one block at a time, then with the values.
+> **What it says:** the PagedAttention kernel "identifies and fetches different KV blocks separately". In Figure 5 the query of "forth" meets three blocks that are "not contiguous on the physical memory". The kernel scores the query against the keys, one block at a time, then mixes the values with the softmax weights.
 >
 > **What it means:**
 >
@@ -355,5 +355,5 @@ The oracle must still hold space for tokens that are not written yet. A paged re
 2. G.-I. Yu et al. *Orca: A Distributed Serving System for Transformer-Based Generative Models.* OSDI 2022. (The older system that the vLLM paper rebuilt and compared with.)
 3. vLLM v0.34.0: [release notes](https://github.com/vllm-project/vllm/releases/tag/v0.34.0), the [change of the default block size](https://github.com/vllm-project/vllm/pull/63231) and the [cache configuration of v0.36.0](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/cache.py).
 
-**Next:** [Continuous batching and chunked prefill](inference-continuous-batching.md). Room for many requests helps only if every step is full of them.
+**Next:** [Continuous batching and chunked prefill](inference-continuous-batching.md). Room for many requests helps most when every step is full.
 

@@ -47,7 +47,7 @@ The median error of the fit is 9% and the worst is 46%, so it shows shapes on th
 
 Then I sent it traffic at 1 to 24 requests per second, 4,000 requests per rate. Prompts have a median of 512 tokens and answers a median of 128, some much longer. The SLO is TTFT ≤ 1 s and TPOT ≤ 50 ms, for at least 99% of requests. Latency, SLO share and throughput leave out the first 400 requests, which only warm it up. The batch column is an average over the steps, without the first tenth. Batch and throughput include the slow end, when no new requests come.
 
-<figure class="scene3d"><div class="scene3d-box" data-scene="load"></div><figcaption>Four minutes of the simulated server at three loads. At 4 requests per second a few seats are taken and the words flow. At 8 a short queue appears now and then and clears again, but almost every stream is too slow. At 10 the seats fill up after about two minutes, and a queue grows that does not clear.</figcaption></figure>
+<figure class="scene3d"><div class="scene3d-box" data-scene="load"></div><figcaption>Four minutes of the simulated server at three loads. At 4 requests per second a few seats are taken and the words flow. At 8 a short queue appears now and then and clears again, but almost every stream is too slow. At 10 the seats fill up after about two minutes. The queue clears once more, then grows until the end.</figcaption></figure>
 
 Two things happen, at two different loads.
 
@@ -118,7 +118,9 @@ With $$N = 64$$ users and answers that take 8 s, that is 64 ÷ 8 = 8 requests pe
 
 ### Bursts
 
-The usual model of independent users is the [Poisson arrivals](llm-inference-6-serving-in-production.md#the-last-10-costs-more-than-the-first-90) of the queueing formula: random and independent. They already come in small clumps. `vllm bench serve` makes traffic this way when you give it a request rate. Its `--burstiness` option keeps the target rate. A value below 1 makes the clumps larger, and a value above 1 makes the traffic more regular:
+The usual model of independent users is the [Poisson arrivals](llm-inference-6-serving-in-production.md#the-last-10-costs-more-than-the-first-90) of the queueing formula: random and independent. They already come in small clumps. `vllm bench serve` draws its gaps this way when you give it a request rate. Then it stretches or shrinks them all a little, so that the requests really come at the target rate. My simulator leaves them as they are.
+
+The tool's `--burstiness` option keeps the target rate. A value below 1 makes the clumps larger, and a value above 1 makes the traffic more regular:
 
 | Simulated arrivals at 5 requests/s | TTFT p50 | TTFT p99 | Requests inside the SLO |
 |---|---:|---:|---:|
@@ -146,7 +148,7 @@ You can also repair the closed loop if its users have a schedule, here one reque
 - **Realistic lengths** for prompts and answers. Check that the server really generates the lengths you asked for.
 - **Warm up**, and say what is in the cache. The first requests pay for compilation and an empty prefix cache.
 - **Percentiles of TTFT, TPOT, ITL and E2E, and goodput.** Check both limits for each request. In `vllm bench serve`: `--request-rate 5 --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 --goodput ttft:1000 tpot:50`. Without a rate it sends everything at once, and without the list it leaves out E2E. These flags do not set the number of requests, the warm-up or the lengths, so set those too.
-- **The share on time.** The tool reports goodput in requests per second. Multiply it by the duration and divide by all requests sent. Compare that share with your promise.
+- **The share on time.** The tool reports goodput in requests per second, and the screen rounds it. So add `--save-result` and use the saved file: `request_goodput` × `duration` ÷ (`completed` + `failed`). These counts leave out the warm-up. Compare that share with your promise.
 - **Everything that changes the result**: engine version and flags, GPU, model, number format, lengths, arrivals, and where the client runs.
 
 Be careful with charts that show throughput without latency, one convenient load, averages, or "concurrency" as if it were user traffic. The same goes for two engines compared with different output lengths.
@@ -166,7 +168,7 @@ The first two runs have no stall: an open loop and a closed loop. The other thre
 
 ## Try it yourself
 
-All the code is in [`code/serving/`](https://github.com/ishwar6/ishwar-books/tree/main/code/serving) of this site's repository. The simulations need only Python's standard library. `measure.py` needs NumPy, PyTorch, Transformers and a GPU. `quant.py` also needs PyArrow, and WikiText-2 already in the local Hugging Face cache.
+All the code is in [`code/serving/`](https://github.com/ishwar6/ishwar-books/tree/main/code/serving) of this site's repository. The simulations need only Python's standard library. `measure.py` needs NumPy, PyTorch, Transformers and a GPU. `quant.py` also needs PyArrow, and the raw version of WikiText-2 in the default Hugging Face cache: `hf download Salesforce/wikitext --repo-type dataset --include "wikitext-2-raw-v1/*"`.
 
 ```bash
 python3 code/serving/queueing.py           # M/M/1, M/D/1, the engine under load, benchmarking traps

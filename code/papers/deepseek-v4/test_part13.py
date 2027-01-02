@@ -24,4 +24,6 @@ m = sum([.90, .85, .94, .90, .92, .82, .66, .59]) / 8; assert abs(m - .8225) < 1
 C = math.comb; top, low = sum(k * C(31 - k, 3) for k in range(10)), sum(C(31 - k, 3) for k in range(10)); assert abs(top / low - contest(4)[1]) < 1e-9 and top * 28645 == 101892 * low and f'{101892 / 28645:.1f}' == '3.6'; says('101{,}892', '28{,}645')
 out = open(os.path.join(H, 'results', 'v4_part13_read_stdout.txt')).read(); assert f'{contest(16)[0]:.3%}' == '99.988%' and '99.988% of the draws' in out and '100.0% of the draws' not in out and 'only if V4 also got' in out
 lo, hi = max(90.1 - 4.2, 90.5 - 4.1), min(90.1 + 4.2, 90.5 + 4.1); assert f'{margin(90.5, 198):.1f}' == '4.1' and f'from {lo:.1f} to {hi:.1f}' == 'from 86.4 to 94.3' and 'overlap from 86.4 to 94.3' in json.load(open(os.path.join(H, 'results', 'sketches_13.json')))['rk13_margin']
-says('V3.2-Speciale has 30.6'); print('part 13: all equations and numbers hold')
+says('V3.2-Speciale has 30.6')
+assert [f'{k / 198:.1%}' for k in (178, 179, 180)] == ['89.9%', '90.4%', '90.9%'] and not {f'{k / 198:.1%}' for k in range(199)} & {'90.1%', '90.5%'} and 12 * 10 == 120; says('178 right answers give 89.9%, 179 give 90.4% and 180 give 90.9%', '12 problems with 10 points each')
+print('part 13: all equations and numbers hold')

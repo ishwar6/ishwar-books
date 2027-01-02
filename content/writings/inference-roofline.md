@@ -23,7 +23,7 @@ $$
 \text{arithmetic intensity} = \frac{\text{FLOPs done}}{\text{bytes moved to and from memory}}
 $$
 
-Our small model is Qwen2.5-0.5B, and it holds each token as 896 numbers. All numbers here are in **BF16**, a format of 2 bytes. Start with the weights alone. Each weight costs 2 bytes, and for each token it gives one multiplication and one addition, 2 FLOPs. So the intensity is about **1 FLOP per byte for each token** that uses the weights in the same pass. Decode for one conversation is at about 1. A 512-token prefill is at about 512.
+Our small model is Qwen2.5-0.5B, and it holds each token as 896 numbers. All numbers here are in **BF16**, a format of 2 bytes. Start with the weights alone. Each weight costs 2 bytes, and for each token it gives one multiplication and one addition, 2 FLOPs. So the intensity is about **1 FLOP per byte for each token** that uses the weights in the same pass. Decode for one conversation is at about 1. A matrix that all 512 tokens of a prompt use is at 512.
 
 The token numbers that go in and come out must move too. For a square matrix with $$d$$ rows and columns, and $$n$$ tokens, all at 2 bytes, the count is
 
@@ -31,7 +31,7 @@ $$
 I = \frac{2 n d^2}{2 d^2 + 2 n d + 2 n d} = \frac{n}{1 + 2n/d}
 $$
 
-Above the line are 2 FLOPs per weight and token. Below it are the weights, the inputs and the outputs. Take a tiny matrix with 3 rows and 3 columns, and one token. It gives 1 ÷ (1 + 2/3) = 0.6 instead of 1. For one token in a real matrix the change is tiny. For 512 tokens it is not: our small model, with $$d = 896$$, gets 239 instead of 512. Llama 3.1 8B, with $$d = 4096$$, gets 410.
+Above the line are 2 FLOPs per weight and token. Below it are the weights, the inputs and the outputs. Take a tiny matrix with 3 rows and 3 columns, and one token. It gives 1 ÷ (1 + 2/3) = 0.6 instead of 1. For one token in a real matrix the change is tiny. For 512 tokens it is not: a matrix of our small model, with $$d = 896$$, gets 239 instead of 512. For Llama 3.1 8B, with $$d = 4096$$, it is 410.
 
 Now compare those with the H100's balance point. It is 989 ÷ 3.35, about 295 operations in the time it takes to bring in one byte. Below it, memory cannot deliver bytes fast enough to keep the cores busy. Above it, the cores are the limit. So on an H100 the two 512-token examples fall on opposite sides: 239 is below 295, and 410 is above.
 

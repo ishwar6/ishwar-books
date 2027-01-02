@@ -59,7 +59,7 @@ The bars of plan (b) end at 70.3 and those of plan (c) at 52.2. That gives 1.42 
 
 With 3 waves we get 1.53 times, and with 32 it is 1.92. After that there is almost nothing left to win.
 
-Figure 5 reaches 1.92 with only three drawn waves. Its plan is cleverer than ours. There, tokens arrive while results leave, and the activation, a small step between Linear-1 and Linear-2, runs beside them. So our 32 does not mean that DeepSeek uses 32 waves.
+Figure 5 reaches 1.92 with only three drawn waves. Its plan is cleverer than ours. There, Linear-1 starts before its wave has fully arrived, and Combine starts before Linear-2 has finished the wave. The activation, a small step between Linear-1 and Linear-2, also runs beside the matrix work. In our simulation, each stage of a wave waits for the one before. So our 32 does not mean that DeepSeek uses 32 waves.
 
 > [!NOTE]
 > In the drawing, travel takes slightly longer than computing. The text says that DeepSeek measured the opposite, but it gives no percentages. So 51.7 and 48.3 describe only the drawing. We cannot calculate the speedup of real chips from them.
@@ -109,7 +109,7 @@ Now count both volumes. Let $$h$$ be the numbers that describe a token, and $$d$
 - **Computing:** an expert has three matrices. Two of them, gate and up, form Linear-1, and each turns $$h$$ numbers into $$d$$. The third, down, is Linear-2 and turns $$d$$ numbers back into $$h$$. Each has $$h \times d$$ entries. Each entry needs one multiplication and one addition. That is $$3 \times 2 \times h d = 6hd$$.
 - **Travel:** the token goes out with 1 byte for each number (FP8), and comes back with 2 bytes (BF16). That is $$3h$$.
 
-How do the two results of gate and up become one input for down? The activation puts each gate value through a curve called SiLU and multiplies it by the matching up value. That leaves $$d$$ numbers. This step is small, and the paper's $$6hd$$ counts only the three matrices.
+How do the two results of gate and up become one input for down? V4 first cuts each gate value off at 10, and keeps each up value between −10 and 10. Then the activation puts each gate value through a curve called SiLU and multiplies it by the matching up value. That leaves $$d$$ numbers. This step is small, and the paper's $$6hd$$ counts only the three matrices.
 
 $$
 \frac{6hd}{3h} = 2d = 2 \times 3{,}072 = 6{,}144 \text{ calculations for each byte}
@@ -175,7 +175,7 @@ The model first reads 127 tokens of each text at once. Then it gets the 128th to
 
 Look at the first two columns. Each prompt alone, twice, and the whole batch, twice: all bits are equal. We saw no change between two equal runs.
 
-At each place, the model gives a raw **score** to every possible next token, 151,936 in this model. We compare all these scores, not only the best one. For the single token that makes $$16 \times 151{,}936 = 2{,}430{,}976$$ scores.
+At each place, the model gives a raw **score** to every possible next token. This model has places for 151,936 scores, although its tokenizer knows only 151,665 tokens. We compare all these scores, not only the best one. For the single token that makes $$16 \times 151{,}936 = 2{,}430{,}976$$ scores.
 
 Now the third column, alone against batch. While the model reads on the GPU, the batch changes nothing at all. But for the single token, only 2.1% of the scores have the same bits with 32-bit numbers, and 54.1% with 16-bit numbers. On the CPU, even the reading changes.
 

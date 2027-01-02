@@ -132,7 +132,7 @@ To test the whole recipe, `tp_demo.py` runs **all 24 layers of Qwen2.5-0.5B** in
 
 - The split model writes the **same 24 tokens** as the original. I also compared the scores after the last prompt token. They differ by at most $$5.0\times10^{-5}$$ from the original. My unsplit version differs from it by at most $$4.9\times10^{-5}$$. Such gaps are normal rounding for float32.
 - Each process computes with half of the layer weights (50.006%, because both use the small normalisation weights). This is a count of the numbers used, not of memory saved. The demo loads the whole file first, and its slices keep that memory in use.
-- Each process holds half of the KV cache: 456 KiB against 912 KiB. The 14 prompt tokens and 24 new ones fill 38 places. Each place takes 24 layers × 2 KV heads × 2 (key and value) × 64 numbers × 4 bytes, or 24 KiB.
+- Each process holds half of the KV cache: 456 KiB against 912 KiB. The 14 prompt tokens and 24 new ones fill 38 places. (The demo also feeds the last new token back into the model. An engine can stop before that, with 37.) Each place takes 24 layers × 2 KV heads × 2 (key and value) × 64 numbers × 4 bytes, or 24 KiB.
 - Every new token costs **48 all-reduces**, two for each of the 24 layers.
 
 This run checks correctness, not speed. Both "GPUs" are processes on one CPU, so they share the same cores and memory.
@@ -188,7 +188,7 @@ $$L$$ is the number of layers, with two all-reduces in each, and $$n$$ is the by
 - **Qwen2.5-0.5B in the demo:** 48 calls of 1 × 896 × 4 = 3,584 bytes. That is 168 KiB for each token, exactly what the script counted.
 - **Llama 3.1 70B in BF16:** 2 × 80 = **160 calls** in the layers in every step. An engine that also splits the word table or the output scores adds a few more. For one user each call carries 8,192 × 2 bytes = 16 KiB. For a batch of 64 it carries 1 MiB.
 
-These are the bytes of the vector that is added up. What each GPU sends depends on the method. In the usual ones on 8 GPUs it is 1.75 times the vector, so 28 KiB for each call, or 4.4 MiB for all 160.
+These are the bytes of the vector that is added up. What each GPU sends depends on the method. In a ring or the plain two-step method on 8 GPUs it is 1.75 times the vector, so 28 KiB for each call, or 4.4 MiB for all 160. For messages this small, an engine may let each GPU read the 7 other vectors whole. That is 112 KiB for each call.
 
 In the same step each GPU reads 17.4 GB of weights: one eighth of the 139 GB that [a step of 70B reads](llm-inference-7-beyond-one-gpu.md#speed-decode-is-limited-by-reading-the-weights). Next to that, the bytes are nothing. But there are 160 separate stops, and each one must finish before the layer can go on. [What GPU talk costs](inference-what-gpu-talk-costs.md) turns these stops into milliseconds.
 

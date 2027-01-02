@@ -28,7 +28,7 @@ All these tests were made by DeepSeek itself. A test of code comes later. It has
 >
 > **What it means:**
 >
-> The tasks are everyday ones: reports, e-mails, notices, speeches. The authors give a reason. Gemini sometimes follows its own style more than the wish of the user. (The counts in the next box give 62.65%. Rounded once, that is 62.6%.)
+> The tasks are everyday ones: reports, e-mails, notices, speeches. The authors give a reason. Gemini sometimes follows its own style more than the wish of the user. (The counts in the next box give 62.6498...%. Rounded once, that is 62.6%. Table 12 prints 62.65%.)
 
 > [!PAPER] · Table 12 · page 57
 > [![All kinds of daily writing](/img/papers/deepseek-v4/p14-table12.png)](/img/papers/deepseek-v4/p14-table12.png)
@@ -115,7 +115,7 @@ In the last column, 9e-61 means $$9 \times 10^{-61}$$: a zero, a point, 60 more 
 >
 > Look at the ties: 588 of 956, or 61.5%. In most cases neither answer was judged better. In the others, V4 won 269 to 99. Both facts belong together.
 
-So far V4 did not think first. With thinking, it searches in another way. It sends a question, reads, and asks again, like a person. This is agentic search.
+Table 11 is about plain retrieval, the way that DeepSeek's app searches without thinking. With thinking, V4 searches in another way. It sends a question, reads, and asks again, like a person. This is agentic search.
 
 > [!PAPER] · Table 9 · page 55
 > [![An agent against plain retrieval](/img/papers/deepseek-v4/p14-table9.png)](/img/papers/deepseek-v4/p14-table9.png)

@@ -129,7 +129,7 @@ We built a tiny attention layer and gave it 64 facts, such as "key 17 has value 
 
 <figure class="fig"><svg viewBox="0 0 720 284" role="img" aria-label="Right answers: 100% with no cards. With 4 facts on a card, 28.5% for a plain average and 52.2% for learned weights. With 16 facts, 11.6% and 10.7%."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="28.0" text-anchor="start">Share of questions with the right answer</text><text class="t-note" x="208.0" y="67.0" text-anchor="end">no cards</text><path class="s3" d="M220,48H606.0Q610.0,48 610.0,52V72Q610.0,76 606.0,76H220Z"/><text class="t-strong" x="620.0" y="67.0" text-anchor="start">100.0%</text><text class="t-note" x="208.0" y="109.0" text-anchor="end">4 facts, plain average</text><path class="s2" d="M220,90H327.2744140625Q331.2744140625,90 331.2744140625,94V114Q331.2744140625,118 327.2744140625,118H220Z"/><text class="t-strong" x="341.3" y="109.0" text-anchor="start">28.5%</text><text class="t-note" x="208.0" y="151.0" text-anchor="end">4 facts, learned weights</text><path class="s1" d="M220,132H419.47412109375Q423.47412109375,132 423.47412109375,136V156Q423.47412109375,160 419.47412109375,160H220Z"/><text class="t-strong" x="433.5" y="151.0" text-anchor="start">52.2%</text><text class="t-note" x="208.0" y="193.0" text-anchor="end">16 facts, plain average</text><path class="s2" d="M220,174H261.41748046875Q265.41748046875,174 265.41748046875,178V198Q265.41748046875,202 261.41748046875,202H220Z"/><text class="t-strong" x="275.4" y="193.0" text-anchor="start">11.6%</text><text class="t-note" x="208.0" y="235.0" text-anchor="end">16 facts, learned weights</text><path class="s1" d="M220,216H257.5771484375Q261.5771484375,216 261.5771484375,220V240Q261.5771484375,244 257.5771484375,244H220Z"/><text class="t-strong" x="271.6" y="235.0" text-anchor="start">10.7%</text><text class="t-muted" x="220.0" y="272.0" text-anchor="start">pure luck: 3.1%</text></svg><figcaption>With 4 facts on a card, learned weights give almost twice as many right answers as a plain average. With 16 facts, they do not help.</figcaption></figure>
 
-Without cards, every answer is right. With 4 facts on a card and a plain average, only 28.5% are. There is a simple reason. An average does not keep the pairs: if two keys on a card swap their values, the card stays exactly the same.
+Without cards, every answer is right. With 4 facts on a card and a plain average, only 28.5% are. There is a simple reason. In our test, each fact is the sum of a key part and a value part. A plain average of such sums does not keep the pairs. If two keys on a card swap their values, the card stays exactly the same.
 
 So take a perfect reader who knows the right card and its four values, but not which key has which. Two values can be the same, so the best guess is the most frequent one. It is right about 29.5% of the time, a little more than 1 in 4.
 
@@ -138,7 +138,7 @@ Learned weights can break this tie, because each fact can use its own lines on t
 > [!WARNING] What this test does not show
 > We count right answers, not facts on a card. A wrong answer can also come from the reading, or from too little training. Our cards hold 128 numbers, not 512, and do not overlap. Our model has one layer and trained for 1,500 steps. The values are random, and we tested no real text. So do not read these numbers as the loss in V4.
 
-In this small test, pressing had a price. V4 does not press everything: it also keeps the newest tokens in full. The paper gives the reason: recent tokens usually matter more for the next word.
+In this small test, pressing had a price. V4 presses every complete block, but beside the cards it also keeps the newest 128 tokens in full. The paper gives the reason: recent tokens usually matter more for the next word.
 
 ## Step 2: pick the best cards {§2.3.1}
 
@@ -269,7 +269,7 @@ One step: $$32{,}768 \times 4{,}096 \approx 134$$ million. In groups: $$8 \times
 
 <details><summary>From the second card on, a card is made from 8 tokens. Why are there still only a quarter as many cards as tokens?</summary>
 
-Each finished block of 4 tokens makes one card. The first card uses only these 4. Each later card also borrows the 4 tokens of the block before, but this makes no extra card. The whole memory also depends on the size of an entry, the scorer's small cards, the window and the unfinished block. [Part 6](part-6-the-memory-bill.md) estimates it.
+Each finished block of 4 tokens makes one card. The first card uses only these 4. Each later card also borrows the 4 tokens of the block before, but this makes no extra card. The whole memory also depends on the size of an entry, the scorer's small cards, the window and the unfinished block. [Part 6](part-6-the-memory-bill.md) estimates it, without the unfinished block.
 
 </details>
 

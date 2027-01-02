@@ -47,7 +47,7 @@ The model has 28 layers and 1.5 billion weights, about 3 GB. It is small enough 
 Five settings in that command matter in production:
 
 - `--max-model-len 4096` caps one request at 4,096 tokens, prompt and answer together.
-- `--gpu-memory-utilization 0.85` lets vLLM take 85% of the GPU's memory. The default in this version is 0.92. Since version 0.34.0, vLLM on NVIDIA and AMD GPUs normally sizes the KV cache after warm-up, from the memory that is really free. The default is then 1.0, and the [release notes](https://github.com/vllm-project/vllm/releases/tag/v0.34.0) advise leaving this setting out.
+- `--gpu-memory-utilization 0.85` tells vLLM to plan with 85% of the GPU's memory. The default in this version is 0.92. Since version 0.34.0, vLLM on NVIDIA and AMD GPUs normally sizes the KV cache after warm-up, from the memory that is really free. The default is then 1.0, and the [release notes](https://github.com/vllm-project/vllm/releases/tag/v0.34.0) advise leaving this setting out.
 - `--dtype half` selects float16. This model's weights are stored in bfloat16, which the T4 does not support, so vLLM converts them while it loads.
 - `--host 127.0.0.1` lets only programs on the same machine reach the server. Without it, vLLM listens on every network address. The notebook leaves it out, so add it when you run this on your own machine.
 - `--api-key` makes every request to `/v1` carry a key. It does not protect the whole server: `/invocations` runs the same model without a key. Before you open the port to others, [protect it](https://docs.vllm.ai/en/stable/usage/security/) with a firewall and a login in front.
@@ -69,7 +69,7 @@ init engine (profile, create kv cache, warmup model) took 73.35 s (compilation: 
 
 **The attention backend** is `TRITON_ATTN`. vLLM goes down a fixed list of attention kernels and takes the first one that works on the GPU. On this old card that is a fallback. [What the T4 cannot do](inference-break-and-ship-vllm.md#what-the-t4-cannot-do) says what it costs.
 
-**The weights** took **2.98 GiB** of GPU memory while loading. The weight file itself has 2.88 GiB, which is 3.09 GB. (GiB counts in powers of 1,024, and GB in powers of 1,000.)
+**Loading the model** took **2.98 GiB** of GPU memory. The weights themselves are 2.88 GiB of that, which is 3.09 GB. (GiB counts in powers of 1,024, and GB in powers of 1,000.)
 
 **The KV cache** got **8.38 GiB**. The model saves some of its work on earlier tokens, their keys and values, and reuses it for every next token. Those saved numbers are the KV cache. This one holds **313,920 tokens**, which is the server's whole budget for conversations. You can [check that number by hand](inference-kv-cache-budget.md#check-the-kv-cache-by-hand).
 
@@ -124,7 +124,7 @@ All that reading, for a single token. The same weights could serve more users in
 
 ## More users: the free lunch, and its bill
 
-Now we send requests of the same shape: 512 random prompt tokens, different each time, and exactly 128 output tokens. We keep a fixed number of them **in flight**: 1, then 2, 4, 8 and so on up to 128. As soon as one finishes, the next one starts. This is a [closed loop](inference-capacity-of-one-server.md#benchmarking-honestly): a slow server gets fewer requests. The tool is `vllm bench serve`, the load generator that ships with vLLM:
+Now we send requests of the same shape: 512 made-up prompt tokens, almost always different ones, and exactly 128 output tokens. We keep a fixed number of them **in flight**: 1, then 2, 4, 8 and so on up to 128. As soon as one finishes, the next one starts. This is a [closed loop](inference-capacity-of-one-server.md#benchmarking-honestly): a slow server gets fewer requests. The tool is `vllm bench serve`, the load generator that ships with vLLM:
 
 ```bash
 export OPENAI_API_KEY=colab-demo-key   # the key we gave the server
@@ -221,7 +221,7 @@ Sixteen times more places, but each request holds its place 7.3 times longer. Th
 ## Summary
 
 > [!TAKEAWAYS]
-> - The startup log says what fits. Here the weights took 2.98 GiB, and the KV cache got 8.38 GiB, room for 313,920 tokens.
+> - The startup log says what fits. Here loading the model took 2.98 GiB, and the KV cache got 8.38 GiB, room for 313,920 tokens.
 > - One user got 68 tokens per second in the streaming test. A large part of each step is probably the trip through all the weights, for a single token.
 > - From 1 to 8 requests in flight, the output grew about 5 times, and each stream stayed fast. The median first wait grew from 118 to 667 ms. At 128 in flight, the output was about 11 times as high, but each stream was about 11 times slower.
 > - Choose the number of requests in flight from your latency targets, not from the biggest throughput.
@@ -256,5 +256,5 @@ One decode step can use the same weights for both tokens. The second user adds i
 1. vLLM. [Source code at v0.33.0](https://github.com/vllm-project/vllm/tree/v0.33.0), and the documentation of [`vllm serve`](https://docs.vllm.ai/en/latest/cli/serve/) and [`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/).
 2. Qwen. [Qwen2.5-1.5B-Instruct model card](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct).
 3. NVIDIA. [T4 specifications](https://www.nvidia.com/en-us/data-center/tesla-t4/).
-4. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [server logs and raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run).
+4. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run).
 

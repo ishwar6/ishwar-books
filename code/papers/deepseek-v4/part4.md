@@ -129,7 +129,7 @@ We built a tiny attention layer and gave it 64 facts, such as "key 17 has value 
 
 {{FIG:cards|With 4 facts on a card, learned weights give almost twice as many right answers as a plain average. With 16 facts, they do not help.}}
 
-Without cards, every answer is right. With 4 facts on a card and a plain average, only 28.5% are. There is a simple reason. An average does not keep the pairs: if two keys on a card swap their values, the card stays exactly the same.
+Without cards, every answer is right. With 4 facts on a card and a plain average, only 28.5% are. There is a simple reason. In our test, each fact is the sum of a key part and a value part. A plain average of such sums does not keep the pairs. If two keys on a card swap their values, the card stays exactly the same.
 
 So take a perfect reader who knows the right card and its four values, but not which key has which. Two values can be the same, so the best guess is the most frequent one. It is right about 29.5% of the time, a little more than 1 in 4.
 
@@ -138,7 +138,7 @@ Learned weights can break this tie, because each fact can use its own lines on t
 > [!WARNING] What this test does not show
 > We count right answers, not facts on a card. A wrong answer can also come from the reading, or from too little training. Our cards hold 128 numbers, not 512, and do not overlap. Our model has one layer and trained for 1,500 steps. The values are random, and we tested no real text. So do not read these numbers as the loss in V4.
 
-In this small test, pressing had a price. V4 does not press everything: it also keeps the newest tokens in full. The paper gives the reason: recent tokens usually matter more for the next word.
+In this small test, pressing had a price. V4 presses every complete block, but beside the cards it also keeps the newest 128 tokens in full. The paper gives the reason: recent tokens usually matter more for the next word.
 
 ## Step 2: pick the best cards {§2.3.1}
 
@@ -269,7 +269,7 @@ One step: $$32{,}768 \times 4{,}096 \approx 134$$ million. In groups: $$8 \times
 
 <details><summary>From the second card on, a card is made from 8 tokens. Why are there still only a quarter as many cards as tokens?</summary>
 
-Each finished block of 4 tokens makes one card. The first card uses only these 4. Each later card also borrows the 4 tokens of the block before, but this makes no extra card. The whole memory also depends on the size of an entry, the scorer's small cards, the window and the unfinished block. [Part 6](part-6-the-memory-bill.md) estimates it.
+Each finished block of 4 tokens makes one card. The first card uses only these 4. Each later card also borrows the 4 tokens of the block before, but this makes no extra card. The whole memory also depends on the size of an entry, the scorer's small cards, the window and the unfinished block. [Part 6](part-6-the-memory-bill.md) estimates it, without the unfinished block.
 
 </details>
 

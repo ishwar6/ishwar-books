@@ -92,13 +92,13 @@ The paper compared the two. Recomputing took about 40 ms at every block size. Sw
 
 </details>
 
-In vLLM V1 the default is **recompute**. The docs say it "has lower overhead in the V1 architecture". The engine also tries to avoid the problem. Before it admits a new request, it checks that the whole prompt fits in the free blocks, not only the first slice. With `--kv-offloading-size`, the CPU's memory becomes a second, larger home for cached blocks.
+In vLLM V1 the default is **recompute**. The docs say it "has lower overhead in the V1 architecture". The engine also tries to avoid the problem. Before it admits a new request, it checks that the free blocks can hold the whole prompt, not only the first slice. Shared blocks already in use need no new room. With `--kv-offloading-size`, the CPU's memory becomes a second, larger home for cached blocks.
 
 Preemption is a warning sign in production. If the logs show it often, the server is short of KV memory, and the [settings below](#the-settings-that-matter) help.
 
 ## Running vLLM yourself
 
-All of this starts with one command. These steps are for Linux and an NVIDIA GPU of compute capability 7.5 or higher, such as a T4, an A100 or an H100. (vLLM also [runs on other hardware](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/).) The weights take 16 GB, one request of the full 131,072 tokens takes 17 GB more, and the engine needs working memory. On a smaller GPU, set a shorter `--max-model-len`.
+All of this starts with one command. These steps are for Linux and an NVIDIA GPU of compute capability 7.5 or higher, such as an A100 or an H100. (vLLM also [runs on other hardware](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/).) The weights take 16 GB, one request of the full 131,072 tokens takes 17 GB more, and the engine needs working memory. If the weights fit but the cache does not, set a shorter `--max-model-len`. A T4 cannot hold these weights: use a smaller model there.
 
 Llama 3.1 is a gated model: accept its terms on Hugging Face first, then log in with `hf auth login`. This starts a server:
 
@@ -143,7 +143,7 @@ $$
 \text{concurrency} = \frac{\text{blocks}}{\lceil L / B \rceil}
 $$
 
-$$M$$ is the GPU's memory, and $$u$$ is the share of it that vLLM may use (`--gpu-memory-utilization`). $$W$$ is the size of the weights, and $$A$$ is the working memory. The bottom of the first fraction is the size of one block. $$B$$ is the number of tokens in a block, 16 in this version. $$L$$ is the longest request that you allow.
+$$M$$ is the GPU's memory, and $$u$$ is the share that vLLM plans to use (`--gpu-memory-utilization`). $$W$$ is the size of the weights, and $$A$$ is the working memory. The bottom of the first fraction is the size of one block. $$B$$ is the number of tokens in a block, 16 in this version. $$L$$ is the longest request that you allow.
 
 The numbers below are **computed, not measured**. They follow the formulas of vLLM v0.32.0, for Llama 3.1 8B on one 80 GB H100.
 
@@ -173,7 +173,7 @@ These are the settings people tune most often.
 
 | Flag | What it controls |
 |---|---|
-| `--gpu-memory-utilization` | Share of GPU memory vLLM may use. The default was 0.90 up to v0.19 and 0.92 up to v0.33. Since v0.34 it is 1.0 where vLLM measures the free memory itself, and 0.92 elsewhere. |
+| `--gpu-memory-utilization` | GPU memory vLLM plans for; no hard limit. The default was 0.90 up to v0.19 and 0.92 up to v0.33. Since v0.34 it is 1.0 where vLLM measures the free memory itself, and 0.92 elsewhere. |
 | `--max-model-len` | Longest prompt + answer allowed. A lower value means less memory for each request in the worst case. |
 | `--max-num-seqs` | Most sequences in one step. |
 | `--max-num-batched-tokens` | Token budget for each step. Smaller: smoother streaming. Larger: faster first token. |
@@ -190,7 +190,7 @@ A running server publishes numbers at `http://localhost:8000/metrics`, in the te
 **Are requests waiting?**
 
 - `vllm:num_requests_waiting` is the queue. A short burst is normal. If it keeps growing, more work probably arrives than the server can do. `vllm:num_requests_waiting_by_reason` tells waiting for capacity from other reasons.
-- `vllm:num_requests_running` is the current batch. If it is low while requests wait, look at the memory and at `--max-num-seqs`.
+- `vllm:num_requests_running` counts the running requests. A step can skip some. If it is low while requests wait, look at the memory and at `--max-num-seqs`.
 - `vllm:time_to_first_token_seconds` shows what the queue and long prefills cost the user.
 
 **Is the cache full?**
@@ -209,7 +209,7 @@ sum(rate(vllm:prefix_cache_queries_total[5m]))
 
 **Do users see pauses?**
 
-- `vllm:inter_token_latency_seconds` records each gap between two tokens. Spikes can come from long prefills, a large batch, preemption or another stall.
+- `vllm:inter_token_latency_seconds` records each gap between two outputs of the stream. One output can hold several tokens. Spikes can come from long prefills, a large batch, preemption or another stall.
 - `vllm:request_time_per_output_token_seconds` keeps one average for each request (TPOT). It can hide a stall: gaps of 10, 10 and 100 ms become one entry of 40 ms.
 
 By default, the server also logs a short summary every 10 seconds. The page on [what breaks in production](inference-what-breaks-in-production.md#what-breaks-in-production) turns these metrics into a dashboard and alerts.

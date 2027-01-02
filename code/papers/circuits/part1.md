@@ -716,7 +716,7 @@ Why does the paper say the best $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is "the bigram
 **Step 1: what training rewards.** A language model is trained to make the real next token likely. For one current token $$a$$, the training loss is the average of $$-\log q(b\mid a)$$ over all the times a token $$b$$ followed $$a$$ in the training text. Here $$q(b\mid a)$$ is the model's probability for $$b$$, the softmax of column $$a$$.
 
 > [!DEFINITION] Cross-entropy loss
-> Cross-entropy loss is the usual training loss of a language model. It is the average of $$-\log(\text{probability the model gave to the real next token})$$. If the model gives the real token probability 1, the loss is 0. If it gives it a small probability, the loss is large.
+> Cross-entropy loss is the usual training loss of a language model. It is the average of $$-\log p$$, where $$p$$ is the probability that the model gave to the real next token. If the model gives the real token probability 1, the loss is 0. If it gives it a small probability, the loss is large.
 
 **Step 2: the best possible guess.** Let $$P(b\mid a)$$ be the true fraction of times $$b$$ follows $$a$$ in the data. A standard fact of probability (Gibbs' inequality) says that the average of $$-\log q$$, taken over data drawn from $$P$$, is smallest when $$q=P$$. In words: the loss is lowest when the model's probabilities equal the real frequencies. So the best zero-layer model has
 

@@ -35,14 +35,14 @@ Each page takes 15 minutes at most and follows the paper's own order. Start with
 **The idea and the machine**
 
 1. [**The big idea**](part-1-the-big-idea.md): the notes that grow with each word, measured on a small real model.
-2. [**The whole machine**](part-2-the-whole-machine.md): every part of V4, counted to the last weight.
+2. [**The whole machine**](part-2-the-whole-machine.md): every part of V4, with its weights counted.
 3. [**Safer shortcuts**](part-3-safer-shortcuts.md): mHC, Equations 1 to 8, with real matrices from V4.
 
 **Reading a million tokens**
 
 4. [**Compressed sparse attention**](part-4-compressed-sparse-attention.md): one card for four tokens, Equations 9 to 19.
 5. [**Heavily compressed attention**](part-5-heavily-compressed-attention.md): one card for 128 tokens, Equations 20 to 27.
-6. [**The memory bill**](part-6-the-memory-bill.md): each byte counted, and what goes to the disk.
+6. [**The memory bill**](part-6-the-memory-bill.md): the bytes for each token, and what goes to the disk.
 
 **Learning and computing**
 

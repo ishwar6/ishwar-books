@@ -127,7 +127,9 @@ A larger GPU meets the same limit in one of two ways. With short conversations, 
 
 ### Limit 2: every conversation brings its own notes
 
-A model saves notes about every token it reads or writes, so that it never has to read the text again. These notes are called the **KV cache**, and [the page on the KV cache](llm-inference-2-kv-cache.md) explains what is in them. Each conversation has its own, so the batch cannot share them the way it shares the weights. (Conversations that start with the same text can share the notes of that start. [Prefix caching](inference-sharing-kv-blocks.md#prefix-caching-reuse-across-time) does that.) While a request is active, its notes normally stay in GPU memory. If memory runs out, a server can drop the notes of a request and compute them again later.
+A model saves notes about every token it processes, so that it never has to read the text again. A new token gets its notes in the next step. These notes are called the **KV cache**, and [the page on the KV cache](llm-inference-2-kv-cache.md) explains what is in them.
+
+Each conversation has its own, so the batch cannot share them the way it shares the weights. (Conversations that start with the same text can share the notes of that start. [Prefix caching](inference-sharing-kv-blocks.md#prefix-caching-reuse-across-time) does that.) While a request is active, its notes normally stay in GPU memory. If memory runs out, a server can drop the notes of a request and compute them again later.
 
 The table stores weights and notes in **BF16**, a format with 2 bytes for each number. A KiB is 1,024 bytes, a MiB is 1,024 KiB and a GiB is 1,024 MiB. A GB is 1,000 million bytes. 128K tokens means 131,072.
 
@@ -172,11 +174,11 @@ The batch size sets one goal against another. **Latency** is how long one user w
 |---|---|---|
 | one user, fast | small batches | low TPOT, but an expensive GPU sits mostly idle |
 | many users, cheap | large batches | high throughput per GPU, but each token arrives later |
-| a quick first word | prefills that are not stuck behind other work | a scheduler that limits how long one prompt can hold up the others, as in [chunked prefill](inference-continuous-batching.md#chunked-prefill) |
+| a quick first word | prefills that start soon | they take room in the step from running answers. Reading a long prompt in slices, called [chunked prefill](inference-continuous-batching.md#chunked-prefill), protects those answers, but its own first word can come later |
 
-To choose, start from what a user needs. Suppose each user must get at least 50 tokens per second. Then a step may take 1,000 ÷ 50 = 20 ms. In our first run, batch 64 just met that with 19.7 ms, and batch 128 missed it with 29.3 ms. In the saved repeat, batch 64 just missed it with 20.14 ms. Batch 32 met it in both runs, so it is the safer choice.
+To choose, start from what a user needs. Suppose each user must get at least 50 tokens per second. Then a step may take 1,000 ÷ 50 = 20 ms. In our first run, the median step of batch 64 just met that with 19.7 ms, and batch 128 missed it with 29.3 ms. In the saved repeat, batch 64 just missed it with 20.14 ms. Batch 32 met it in both runs, so it is the safer choice.
 
-These are medians, the middle values of many steps. A promise to every user must also look at the slow steps.
+These are medians, the middle values of many steps, and our tokens per second are calculated from them. A few slow steps can lower the real rate. So a promise to every user must also look at the slow steps.
 
 Real users make this harder: they do not arrive together, and their answers have different lengths. The background section of the vLLM paper names both problems, and [continuous batching](inference-continuous-batching.md#continuous-batching) is the answer.
 

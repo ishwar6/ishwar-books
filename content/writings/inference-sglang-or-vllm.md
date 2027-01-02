@@ -49,7 +49,7 @@ The useful question is: **which configuration answers our actual requests within
 
 1. **One shared handbook, many questions.** This shows the value of reuse.
 2. **More handbooks than fit in memory, each asked about again and again.** Mix the questions, so that a dropped handbook is needed later. This tests eviction.
-3. **A steady stream about one popular handbook, and a few questions about a rare one.** Run it in arrival order and then with the longest prefix first. Look at the wait of the rare questions. This tests starvation.
+3. **A steady stream about one popular handbook, and a few questions about a rare one.** Run it in arrival order and then with the longest prefix first. For SGLang that is `--schedule-policy lpm`. For vLLM 0.36, use `--cache-aware-admission-window 128 --cache-aware-admission-threshold 0`. Look at the wait of the rare questions. This tests starvation.
 4. **Long answers.** This shows whether the writing hides everything else.
 
 Use the same model snapshot, hardware, requests and generation settings. First run the same traffic, with the same arrival times, with prefix caching off and then on. To turn it off, add `--disable-radix-cache` for SGLang or `--no-enable-prefix-caching` for vLLM. Keep the queue order fixed while you change the cache. Compare each engine with itself before you compare the two.
@@ -175,10 +175,10 @@ The last line says "forward passes", but the script only counts groups of tokens
 
 ## Try it yourself
 
-The [companion code](https://github.com/ishwar6/ishwar-books/tree/main/code/sglang) has every script, saved output and figure source of these five pages. From the repository root:
+The [companion code](https://github.com/ishwar6/ishwar-books/tree/main/code/sglang) has every script, saved output and figure source of these five pages. Use Python 3.12, as I did. From the repository root:
 
 ```bash
-python3 -m venv /tmp/sglang-article-env
+python3.12 -m venv /tmp/sglang-article-env
 /tmp/sglang-article-env/bin/pip install -r code/sglang/requirements.txt
 /tmp/sglang-article-env/bin/python code/sglang/walkthrough.py     # three-request trace, attention example
 /tmp/sglang-article-env/bin/python code/sglang/experiments.py     # 64-request workload, attention equivalence
@@ -221,7 +221,7 @@ Use port 8000 and a different output file for vLLM. The probe saves the answers,
 
 This checks that requests work. Two requests cannot establish a throughput winner, and a faster second response alone does not prove a cache hit. Read the engine's cache numbers.
 
-With the two extra flags, SGLang reports the reused tokens of each answer in `usage.prompt_tokens_details.cached_tokens`. For vLLM, read `vllm:prompt_tokens_cached_total` and `vllm:prompt_tokens_total` at `/metrics` before and after the test. The growth of the first divided by the growth of the second is the hit rate $$h$$. The counters `vllm:prefix_cache_hits_total` and `vllm:prefix_cache_queries_total` also count tokens. Their ratio can differ a little, because they cover only the GPU's own cache, and the first pair also counts hits from outside it.
+With the two extra flags, SGLang reports the reused tokens of each answer in `usage.prompt_tokens_details.cached_tokens`. For vLLM, read `vllm:prompt_tokens_cached_total` and `vllm:prompt_tokens_total` at `/metrics` before and after the test. The growth of the first divided by the growth of the second is the hit rate $$h$$. The counters `vllm:prefix_cache_hits_total` and `vllm:prefix_cache_queries_total` also count tokens. But they cover only the GPU's own cache, and the first pair also counts hits from outside it. So with CPU offloading or shared storage, the two ratios can be far apart.
 
 **I did not run these GPU commands**, because no NVIDIA GPU was available. The [README](https://github.com/ishwar6/ishwar-books/blob/main/code/sglang/README.md) records what was run and the limits of each experiment.
 

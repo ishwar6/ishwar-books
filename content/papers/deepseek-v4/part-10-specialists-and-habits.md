@@ -24,6 +24,9 @@ Where do the habits come from? DeepSeek first trains separate models, the **spec
 >
 > The model writes its thoughts between two marks, `<think>` and `</think>`. In the first mode, the prompt already ends with the closing mark. The thinking is over before it begins, and the answer comes at once.
 
+> [!NOTE]
+> These are the modes of the preview in the paper. On 13 August 2026, DeepSeek [announced](https://api-docs.deepseek.com/news/news260813) one more level of effort, low. So its API now offers no thinking, low, high and max.
+
 For the largest mode, a text is put at the very beginning:
 
 > [!PAPER] · Table 3 · page 29
@@ -86,7 +89,7 @@ The form is not all new. [V3.2 already had this token](https://huggingface.co/de
 >
 > A parameter that is a text goes in directly, without escaping. Lists and objects are still written as JSON, with its rules. So there are fewer places for this error, but errors stay possible. The paper does not say how many this saves.
 
-We gave DeepSeek's code a tool call with two lines of Python in it. The lower half of the picture shows its parameters in both forms. Our picture draws the wide bars as normal ones, but all counts use the real text with wide bars:
+We gave DeepSeek's code a tool call with two lines of Python in it. The lower half of the picture shows its parameters in both forms. Our picture draws the wide bars as normal ones, but all counts use the real text with wide bars. To run it yourself, install `tokenizers`. Then put DeepSeek's files [encoding_dsv4.py](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/encoding/encoding_dsv4.py) and [tokenizer.json](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/tokenizer.json) into `~/.cache/deepseek-v4-tables/`:
 
 [![Terminal: the length of the prompt with and without tools, and one tool call in two forms](/img/papers/deepseek-v4/v4_part10_talk-run.png)](/img/papers/deepseek-v4/v4_part10_talk-run.png)
 
@@ -130,7 +133,7 @@ Our run used the real code and the real tokenizer, so the marks are counted too.
 
 <figure class="fig"><svg viewBox="0 0 720 310" role="img" aria-label="Length of the prompt for five questions. Without tools it stays below 100 tokens. With tools it grows to 1,754."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="grid" x1="64" y1="260.0" x2="560" y2="260.0"/><text class="t-tick" x="56.0" y="264.0" text-anchor="end">0</text><line class="grid" x1="64" y1="202.5" x2="560" y2="202.5"/><text class="t-tick" x="56.0" y="206.5" text-anchor="end">500</text><line class="grid" x1="64" y1="145.0" x2="560" y2="145.0"/><text class="t-tick" x="56.0" y="149.0" text-anchor="end">1,000</text><line class="grid" x1="64" y1="87.5" x2="560" y2="87.5"/><text class="t-tick" x="56.0" y="91.5" text-anchor="end">1,500</text><line class="grid" x1="64" y1="30.0" x2="560" y2="30.0"/><text class="t-tick" x="56.0" y="34.0" text-anchor="end">2,000</text><text class="t-tick" x="64.0" y="280.0" text-anchor="middle">1</text><text class="t-tick" x="188.0" y="280.0" text-anchor="middle">2</text><text class="t-tick" x="312.0" y="280.0" text-anchor="middle">3</text><text class="t-tick" x="436.0" y="280.0" text-anchor="middle">4</text><text class="t-tick" x="560.0" y="280.0" text-anchor="middle">5</text><line class="axis" x1="64" y1="260" x2="560" y2="260"/><polyline class="l1" points="64.0,228.0 188.0,185.6 312.0,143.2 436.0,100.8 560.0,58.3"/><g class="mark"><title>with tools, 1: 278</title><circle class="s1 ring" cx="64.0" cy="228.0" r="5"/></g><g class="mark"><title>with tools, 2: 647</title><circle class="s1 ring" cx="188.0" cy="185.6" r="5"/></g><g class="mark"><title>with tools, 3: 1,016</title><circle class="s1 ring" cx="312.0" cy="143.2" r="5"/></g><g class="mark"><title>with tools, 4: 1,384</title><circle class="s1 ring" cx="436.0" cy="100.8" r="5"/></g><g class="mark"><title>with tools, 5: 1,754</title><circle class="s1 ring" cx="560.0" cy="58.3" r="5"/></g><polyline class="l2" points="64.0,257.7 188.0,255.5 312.0,253.3 436.0,251.3 560.0,249.0"/><g class="mark"><title>without, 1: 20</title><circle class="s2 ring" cx="64.0" cy="257.7" r="5"/></g><g class="mark"><title>without, 2: 39</title><circle class="s2 ring" cx="188.0" cy="255.5" r="5"/></g><g class="mark"><title>without, 3: 58</title><circle class="s2 ring" cx="312.0" cy="253.3" r="5"/></g><g class="mark"><title>without, 4: 76</title><circle class="s2 ring" cx="436.0" cy="251.3" r="5"/></g><g class="mark"><title>without, 5: 96</title><circle class="s2 ring" cx="560.0" cy="249.0" r="5"/></g><line class="grid" x1="566.0" y1="58.3" x2="576.0" y2="58.3"/><rect class="s1" x="580.0" y="53.3" width="10" height="10" rx="2"/><text class="t-note" x="596.0" y="62.3" text-anchor="start">with tools: 1,754</text><line class="grid" x1="566.0" y1="249.0" x2="576.0" y2="249.0"/><rect class="s2" x="580.0" y="244.0" width="10" height="10" rx="2"/><text class="t-note" x="596.0" y="253.0" text-anchor="start">without: 96</text><text class="t-tick" x="312.0" y="300.0" text-anchor="middle">question</text><text class="t-tick" x="14.0" y="18.0" text-anchor="start">tokens in the prompt</text></svg><figcaption>The same five questions. With tools, every old thought is still there. The line starts higher because the tool is described too.</figcaption></figure>
 
-There is a second effect, and it is a pleasant one. If nothing is thrown away, the new text begins with the old one, word for word. So the memory from [Part 6](part-6-the-memory-bill.md) can be used again.
+There is a second effect, and it is a pleasant one. Say that nothing is thrown away, and the mode, the instructions and the tools stay the same. Then the new text begins with the old one, word for word. So the memory from [Part 6](part-6-the-memory-bill.md) can be used again. A change from High to Max breaks this, because its extra text stands at the very beginning.
 
 We compared each prompt with the text before it. With tools, 8 to 10 tokens came after the shared beginning. Without tools it was 19 to 21. There the old thought is gone, so the last answer stands in another place and must be read again.
 
@@ -142,7 +145,7 @@ A perfect cache would read only these tokens. V4's disk cache may have to read e
 > [!NOTE]
 > V4 does not remember old thoughts between two requests. With tools, [the program must send them back](https://api-docs.deepseek.com/guides/thinking_mode/) each time, together with the chat.
 >
-> The switch is simple. In the thinking modes, the published code keeps old thoughts when the tools are declared in a system or developer message. Some programs imitate tools with normal user messages. They may miss this rule, and the paper advises them to use the mode without thinking.
+> The switch is simple. In the thinking modes, the published code keeps old thoughts when the tools are declared in a system or developer message. In DeepSeek's API, the tools go into the field `tools` of the request instead, and there is no developer role. Some programs imitate tools with normal user messages. They may miss this rule, and the paper advises them to use the mode without thinking.
 
 ## Side questions from the same memory {§5.1.1}
 
@@ -166,7 +169,7 @@ Before a chat program answers, it may have small questions of its own. Must we s
 >
 > **What it means:**
 >
-> Each task has its own token. For example, the program puts `<｜title｜>` after the mark that ends the first answer. Then the model writes a title for the chat. One task needs more: to judge a web address, the program sends the address between two special tokens.
+> Each task has its own token. For example, the program puts `<｜title｜>` after the mark that ends the first answer, `<｜end▁of▁sentence｜>`. Here too the real bars are wide, and the real lines between the words are `▁`, not `_`. Then the model writes a title for the chat. One task needs more: to judge a web address, the program sends the address between two special tokens.
 
 How much work is it to read everything again? We timed two steps of one small model, Qwen2.5-0.5B, on a Mac. The input is 4,000 random tokens, because only the time matters here:
 
@@ -211,7 +214,7 @@ V3.2 threw them away at that moment. V4 keeps them in the prompt, if the program
 
 <details><summary>Why is a kept text easier for the cache?</summary>
 
-The new text begins exactly like the old one, so the stored memory of that beginning still fits. A perfect cache reads only the new end. V4's disk cache may also have to read earlier tokens again, sometimes more than the new ones.
+If the mode, the instructions and the tools stay the same, the new text begins exactly like the old one. So the stored memory of that beginning still fits. A perfect cache reads only the new end. V4's disk cache may also have to read earlier tokens again, sometimes more than the new ones.
 
 </details>
 

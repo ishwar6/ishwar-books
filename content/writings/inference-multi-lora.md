@@ -11,7 +11,7 @@ accent: "#e8846b"
 
 A company has a hundred customers, and each wants a model that writes in its own style. A hundred copies of an 8B model need 1.61 TB of GPU memory. Most of those copies would sit idle most of the day. Can one copy on one GPU serve all hundred?
 
-It can, if the versions differ only by small add-ons. This page shows how much memory they take and what they cost in time. You need one fact from [the page on batching](inference-batching.md#the-fix-write-many-answers-in-one-step). A GPU is only productive when many requests share one step. So requests for different versions must be able to share a batch. One such step writes one token for every request and is called a **decode step**.
+It can, if the versions differ only by small add-ons. This page shows how much memory they take and what they cost in time. You need one fact from [the page on batching](inference-batching.md#the-fix-write-many-answers-in-one-step). When a GPU writes answers, it is used well only if many requests share one step. So requests for different versions must be able to share a batch. One such step writes one token for every request and is called a **decode step**.
 
 ## Many fine-tunes, one base model: multi-LoRA serving
 
@@ -83,7 +83,7 @@ These are the fastest of 10 steps. By their medians, the batched version took 3.
 
 The loop does one small product after another, for every adapter in every layer. That is 32 × 168 = 5,376 corrections of two products each, 10,752 small jobs in one step. The step takes 0.32 ms per job on average. That includes picking the rows, copying results and waiting for the GPU, not only the launch. I did not measure these parts one by one.
 
-"Gathered" collects an $$A$$ and a $$B$$ for each request. Each layer then needs only two batched products, 336 in the whole step. The script stores both matrices transposed, so $$x$$ can stand on the left:
+"Gathered" collects an $$A$$ and a $$B$$ for each request. Each layer then needs only two batched products, 336 in the whole step. The script stores both matrices transposed, so $$x$$ can stand on the left. Here `x` has the shape (32, 1, d_in): 32 requests with one new token each. `idx` holds the 32 adapter numbers:
 
 ```python
 return out + torch.bmm(torch.bmm(x, A[idx]), B[idx])     # A: (adapters, d_in, r), B: (adapters, r, d_out)

@@ -45,7 +45,7 @@ $$f_1$$ is the same for both, so the first block is reused. $$f_2$$ belongs to r
 > [!PAPER] vLLM documentation · Design · Automatic Prefix Caching
 > [![vLLM design doc diagram: the sentence A gentle breeze stirred the leaves as children laughed in the distance split into three blocks; block 1 is identified by its own tokens; block 2 by the prefix plus its tokens; block 3 by the longer prefix plus its tokens](/img/sglang/vllm-hash-blocks.png)](/img/sglang/vllm-hash-blocks.png)
 >
-> **What it says:** the third block is identified by its own tokens *and* all the tokens before it. In practice each block's hash combines the parent block's hash, the block's tokens, and extra values such as LoRA IDs, image hashes and a cache salt. The same page notes "We only cache full blocks" and that since v0.11 the default hash is SHA-256.
+> **What it says:** the third block is identified by its own tokens *and* all the tokens before it. In practice each block's hash combines the parent block's hash, the block's tokens, and extra values such as LoRA IDs, image hashes and a cache salt. The same page notes "We only cache full blocks". SHA-256 is the default hash since v0.10.2 (the page says v0.11).
 >
 > **What it means:**
 >
@@ -137,7 +137,7 @@ This is a simulation, not a benchmark. The block caches also have a small advant
 | 16,384 | 94.4% | 94.7% | 94.4% | 93.6% |
 | 32,768 | 96.3% | 96.3% | 95.9% | 95.0% |
 
-Answers of 40 to 159 tokens are cached too, in all four caches. The popularity of the handbooks follows a Zipf-like curve.
+Answers of 40 to 159 tokens are cached too, in all four caches. The simulation saves every answer token. A real engine has no keys and values for the last token it picks, because the model never processed it. The popularity of the handbooks follows a Zipf-like curve.
 
 [![Terminal output of simulate.py, sections 5 and 6. Mean tokens lost to rounding: 0.00, 7.52, 15.55, 31.56 and 63.57 for block sizes 1, 16, 32, 64 and 128. These match (B-1)/2. Then the capacity sweep: hit rates of the four caches at capacities of 4,096 to 65,536 tokens](/img/sglang/sim_capacity-run.png)](/img/sglang/sim_capacity-run.png)
 

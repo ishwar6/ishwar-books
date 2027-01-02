@@ -25,4 +25,5 @@ b = load('batch'); w = b['GPU, 32 bits, 1 token']
 assert all(r[0] == r[5] == 1 for r in b.values()) and b['GPU, 32 bits, 127 at once'][1] == b['GPU, 16 bits, 127 at once'][1] == 1 and f'{w[1]:.1%}' == '2.1%' and b['CPU, 32 bits, 127 at once'][1] < .5 and f"{b['GPU, 16 bits, 1 token'][1]:.1%}" == '54.1%' and f'{w[2]:.5f}' == '0.00009'; says('only 2.1%', '54.1% with 16-bit', 'about 0.00009 with 32 bits')
 assert 16 * 151936 == 2430976 and abs(w[1] * 2430976 - 50598) < 1e-6; says('2{,}430{,}976', 'raw **score**')   # the share counts scores, not answers
 g = max(r[2] for r in b.values()); assert f'{g:.3f}' == '0.027' and g == b['GPU, 16 bits, 1 token'][2] and sum(r[3] for r in b.values()) == 0; says('about 0.027 with 16 bits')
+assert 151643 + 22 == 151665 < 151936; says('151,665 tokens', 'cuts each gate value off at 10')     # words and added tokens in Qwen's tokenizer.json
 print('part 8: all equations and numbers hold')

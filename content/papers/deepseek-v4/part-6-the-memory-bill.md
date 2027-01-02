@@ -183,7 +183,9 @@ The lower half of our output compares the ways for a text of 200,000 tokens. Kee
 
 Now keep a copy of the window every 8,192 tokens. That makes 24 copies of 4.56 MB, so only 0.11 GB. A visitor who shares $$h$$ tokens takes the last copy at or before that place, and reads the rest again. If there is no copy yet, it starts at the beginning. Either way it reads the remainder of $$h / 8{,}192$$, on average about 4,060 tokens. Exactly at a copy, that is 0.
 
-Look at the row with 32,768. It needs more reading than no copy at all. A clever system would then use the third way, which never reads more than 7,808. The paper does not say which way DeepSeek uses. It calls them different trade-offs.
+This restores the window only. To go on with CSA cards, the model also needs what the last 4 tokens prepared for the next card. If that was not saved, it must be computed again.
+
+Look at the row with 32,768. It needs more reading than no copy at all. A clever system would then use the third way, which never reads more than 7,808. DeepSeek built all three ways, and chooses "the most suitable strategy" for each deployment. The paper does not say which one serves its API.
 
 > [!WARNING] What this test does not show
 > We count bytes and tokens, not seconds. Our visitors stop at random places. Real agents mostly continue at the end, so their numbers would be different.

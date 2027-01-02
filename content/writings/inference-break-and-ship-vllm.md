@@ -107,12 +107,12 @@ In a closed loop, a new request starts when an old one ends. In an open loop, re
 
 | Setting | What it controls | What we saw |
 |---|---|---|
-| `--gpu-memory-utilization` | The share of GPU memory vLLM may take; all of it beyond weights and working memory becomes KV cache | 0.85 gave 8.38 GiB of KV cache |
-| `--max-model-len` | The longest prompt plus answer for one request | Longer requests were rejected with a 400 |
+| `--gpu-memory-utilization` | The share of GPU memory vLLM plans with at the start; what weights and working memory leave becomes KV cache. Later use can go over it | 0.85 gave 8.38 GiB of KV cache |
+| `--max-model-len` | The longest prompt plus answer for one request. If only the sum is too long, this version shortens the answer | A prompt or a `max_tokens` over 4,096 was rejected with a 400 |
 | `--max-num-seqs` | The most requests in one batch | The batch stopped at 256 |
 | `--max-num-batched-tokens` | The most tokens in one step, prompts and streams together | Not changed; the default here is 2,048 |
 | `--no-enable-prefix-caching` | Turns off prefix caching, which is on by default | TTFT p50 about 5 times slower with a shared prompt |
-| `--kv-cache-memory-bytes` | A fixed KV cache size, in place of the share above | A small cache gave 70 preemptions |
+| `--kv-cache-memory-bytes` | A fixed KV cache size, in place of the calculated one. At the start, the share above must still be free | A small cache gave 70 preemptions |
 
 </details>
 
@@ -121,14 +121,14 @@ In a closed loop, a new request starts when an old one ends. In an open loop, re
 
 | Metric | What it tells you | The warning sign in this run |
 |---|---|---|
-| `vllm:num_requests_running` | Requests admitted to the batch now | Close to the `--max-num-seqs` cap: 251 to 256 for 18 seconds |
+| `vllm:num_requests_running` | Requests that are running; one step can skip some of them | Close to the `--max-num-seqs` cap: 251 to 256 for 18 seconds |
 | `vllm:num_requests_waiting` | Requests in the queue | Highest (25) when the batch was almost full |
 | `vllm:kv_cache_usage_perc` | Share of KV blocks in use | Near 100% together with preemptions |
 | `vllm:num_preemptions_total` | How often a request was stopped to free memory | Any steady rise (70 in one small-cache run) |
-| Rate of `vllm:prefix_cache_hits_total` ÷ rate of `vllm:prefix_cache_queries_total` | Share of prompt tokens reused lately | Near zero when you expected reuse |
+| Rate of `vllm:prefix_cache_hits_total` ÷ rate of `vllm:prefix_cache_queries_total` | Share of prompt tokens reused lately from the GPU cache | Near zero when you expected reuse, and no cache outside the GPU is in use |
 | `vllm:time_to_first_token_seconds` | TTFT, as a histogram | p99 over your SLO: it passed 1 second at 90% load |
 | `vllm:request_time_per_output_token_seconds` | TPOT, one average per request | p99 over your SLO: it passed 100 ms at 90% load |
-| `vllm:inter_token_latency_seconds` | Every single gap between tokens | Long gaps are stalls |
+| `vllm:inter_token_latency_seconds` | Every gap between two streamed outputs; one output can hold several tokens | Long gaps are stalls |
 
 The times in the last column were measured by the load tool, not read from these histograms. The tool also counts the way back to the client. Its p99 for single gaps was 118 ms even at 25% load.
 
@@ -153,7 +153,8 @@ Colab is meant for experiments. The notebook talks to the server from inside the
 | Several GPUs | One GPU per session | `--tensor-parallel-size 2` with a model that does not fit on one GPU ([tensor parallelism](inference-tensor-parallelism.md#tensor-parallelism-split-every-layer)) |
 | Several replicas | One GPU and one machine: no independent copies, no failover | Two servers behind a router: the vLLM production stack or llm-d on Kubernetes |
 | Autoscaling and cold starts | No orchestration | Scale replicas on load, and watch the cold start decide how fast it reacts |
-| Real traffic | Random tokens with fixed lengths | Replay real prompts with their real lengths and arrival times |
+
+Real traffic is also missing here, but Colab can do that. This notebook sends random tokens with fixed lengths. `vllm bench serve` can also send your own prompts (`--dataset-name custom`), or replay recorded arrival times (`timed_trace`).
 
 ## Run it yourself
 
@@ -204,4 +205,4 @@ Here the download alone took 142 seconds of a 295-second cold start. A warm star
 2. vLLM issue [#60821](https://github.com/vllm-project/vllm/issues/60821): Triton attention on Turing GPUs (T4) and its prefill speed.
 3. NVIDIA. [T4](https://www.nvidia.com/en-us/data-center/tesla-t4/), [L4](https://www.nvidia.com/en-us/data-center/l4/) and [A100](https://www.nvidia.com/en-us/data-center/a100/) specifications; [CUDA GPU compute capability](https://developer.nvidia.com/cuda-gpus).
 4. Google. [Colab FAQ](https://research.google.com/colaboratory/faq.html).
-5. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [server logs and raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run), and the [generator of the notebook](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/make_notebook.py).
+5. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run), and the [generator of the notebook](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/make_notebook.py).

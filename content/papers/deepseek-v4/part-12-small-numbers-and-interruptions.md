@@ -63,7 +63,7 @@ The paper does not give the limit, so we worked it out. The largest number in th
 - The largest FP4 number is 6. We can double it six times: $$6 \times 2^6 = 384$$. Once more would be 768, and that is too large.
 - The smallest above zero is 0.5. We can halve it eight times: $$0.5 \times 2^{-8} = 2^{-9}$$.
 
-Now choose the FP8 scale so that the strip with the largest scale is doubled six times. The strip with the smallest scale may then be halved up to eight times. Between the two lie $$6 + 8 = 14$$ doublings. So the largest scale may be up to $$2^{14} = 16{,}384$$ times the smallest, whatever the weights are. [DeepSeek's published converter](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/convert.py) uses the same six doublings.
+Now choose the FP8 scale so that the strip with the largest scale is doubled six times. The strip with the smallest scale may then be halved up to eight times. Between the two lie $$6 + 8 = 14$$ doublings. So the largest scale may be up to $$2^{14} = 16{,}384$$ times the smallest, whatever the weights are. One more condition: the new FP8 scale, the largest strip scale divided by 64, must itself fit into its format. [DeepSeek's published converter](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/convert.py) uses the same six doublings.
 
 Our script checked each number in between, and then looked at real weights:
 
@@ -83,7 +83,7 @@ Be careful with the word "lossless". Only the way from FP4 to FP8 is free. The s
 >
 > **What it means:**
 >
-> The model practises with exactly the numbers that you meet later. There is no surprise on the day it goes online.
+> When the model practises, its weights have the same 4-bit format as the ones that you meet later. So the format brings no surprise on the day it goes online. The weights themselves still change during training.
 
 ## When somebody pulls the plug {§5.2.3}
 
@@ -108,13 +108,13 @@ It was 50% before. Nothing about the model has changed, only the stops.
 
 Now for any length. Suppose that a stop is equally likely at every moment. It does not matter when the last stop came, or how long the answer is. On average there are $$h$$ stops per token. The waiting time for a stop then follows an exponential distribution, and an answer of $$L$$ tokens survives with the chance $$e^{-hL}$$.
 
-Let $$p(L)$$ be the share of answers that should have this length. Multiply each share by its chance, and divide by the sum, so that all shares add up to one:
+Take one question, and let $$p(L)$$ be the share of its answers that should have this length. Multiply each share by its chance, and divide by the sum, so that all shares add up to one:
 
 $$
 p_{\text{seen}}(L) = \frac{p(L) \, e^{-hL}}{\sum_{\ell} p(\ell) \, e^{-h\ell}}
 $$
 
-The longer the answer, the more it is pushed down. Here is the cure:
+The longer the answer, the more it is pushed down. For several different questions, use the formula for each one alone. Here is the cure:
 
 > [!PAPER] · §5.2.3 · page 34
 > [![The write-ahead log](/img/papers/deepseek-v4/p12-log.png)](/img/papers/deepseek-v4/p12-log.png)
@@ -137,7 +137,7 @@ We simulated 200,000 answers of at most 8,000 tokens. A stop comes every 2,000 t
 - **Start again with the same dice** (the same random seed): the lengths are right, because the same answer comes again. But the machine computes 3,465 tokens per answer on average, 2.5 times the average without stops.
 - **Use the log:** the lengths are right, and no token is written twice.
 
-The paper names the second way too. It works only if the machine gives the same bits each time, whatever else it computes in the same batch. You saw this in [Part 8](part-8-the-engine-room.md).
+The paper names the second way too. It is sure to work if the machine gives the same bits each time, whatever else it computes in the same batch. Otherwise another answer may come out. You saw this in [Part 8](part-8-the-engine-room.md).
 
 > [!WARNING] What this test does not show
 > The lengths and the rate of stops are our choice. The paper gives no numbers for its own clusters. We also count the recovery with the log as free. In truth it costs time, above all if the KV cache is lost.

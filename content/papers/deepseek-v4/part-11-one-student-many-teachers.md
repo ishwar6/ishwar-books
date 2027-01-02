@@ -80,7 +80,7 @@ We say "word" to keep it short. The model really works with tokens, which can al
 
 Add the last column with all its decimals: $$-0.16824 + 0.12164 + 0.13863 = 0.09203$$. So the gap is 0.092. (The rounded numbers in the table would give 0.093.)
 
-If both lists were equal, each logarithm would be 0, and so would the gap. It can never be below zero.
+If both lists were equal, the logarithm would be 0 for every word with a chance above 0. A word with no chance at all adds nothing. So the gap would be 0, and it can never be below zero.
 
 **Why this direction?** You could also swap student and teacher, in the fraction and in the weights. That is called forward KL, and here it gives 0.085. The order in the paper is called reverse KL.
 
@@ -103,7 +103,7 @@ On average this is right. Each word appears as often as its chance says, and the
 >
 > Variance is the jumping of a measurement from try to try. V4 compares the whole list of more than 100,000 tokens at each place. For the text that the student wrote, the gap at that place is then exact. Chance is not gone: the student still draws its text by chance. And the whole list needs more computing and memory.
 >
-> The formula in the picture has the teacher on top. It is a reward, and ours is a loss, so the sign is turned. For "bird" the loss is +0.693 and the reward is −0.693. The letters sg mean: in this step, treat the reward as a fixed number.
+> The formula in the picture has the teacher on top, so its sign is the opposite of ours: −0.693 for "bird". It is a reward, not the loss itself. The loss is minus this reward times the logarithm of the student's chance for "bird". The letters sg mean: in this step, treat the reward as a fixed number.
 
 How large is the noise? We let a small model, Qwen2.5-0.5B-Instruct, write eight answers. A larger one, Qwen2.5-1.5B-Instruct, read them as its teacher. That gave 726 places. At each place we drew 2,000 new words from the student's list:
 
@@ -200,7 +200,7 @@ A short row from the last layer of the teacher is stored. The list over all toke
 
 </details>
 
-The student has now learned from its teachers, each in its own subject. [Part 12](part-12-small-numbers-and-interruptions.md) makes its numbers smaller, and shows what happens when somebody pulls the plug.
+The student has now learned from its teachers, each in its own subject. [Part 12](part-12-small-numbers-and-interruptions.md) shows how the same stage of training prepares the model for smaller numbers, and what happens when somebody pulls the plug.
 
 ## The page on one map
 

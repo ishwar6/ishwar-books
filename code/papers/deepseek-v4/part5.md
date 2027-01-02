@@ -11,7 +11,7 @@ Some questions need one exact page. "Where is the key?" is such a question.
 
 Other questions need no page at all, but a feeling for the whole year. "Was this a happy summer?" For that, Mira has a second, much smaller box. One card covers 128 pages. There are so few cards that Mira can simply read all that are finished.
 
-This second box is Heavily Compressed Attention, or **HCA**. V4 does not choose a box for each question. Each layer has one kind, and every question goes through all layers.
+This second box is Heavily Compressed Attention, or **HCA**. V4 does not choose a box for each question. Every question goes through all layers, and the kind of each layer is fixed. Only the first two layers of Flash have no box, just the newest tokens in full.
 
 {{FIG:rk5_month|In this picture, the card for 4 pages keeps the key and the card for 128 pages loses it. What a real card keeps is learned.}}
 
@@ -101,7 +101,7 @@ How did we average? For the values, directly. But a key is turned by its positio
 
 {{FIG:pool|Here, averages of old entries hardly help, although we undid the turn of the keys first. Qwen was not trained with them.}}
 
-The **loss** says how surprised the model is by the real next token. Lower is better. With only the first entry and the newest 128, the loss goes up by 0.372.
+The **loss** says how surprised the model is by the real next token. Lower is better. If we keep only the first entry and the newest 128 of the old ones, the loss goes up by 0.372. The tokens that we give after this cut all stay in the memory.
 
 Averages of 4 win back 0.0163 of that, or 4.4%, with a standard error of 0.0046. Averages of 128 change nothing that we can measure: less than 0.00001, with a standard error of 0.00016. A **standard error** says how far such an average may be off by chance.
 
@@ -136,7 +136,7 @@ The second reason is DeepSeek's. Our test above does not check it, because we ne
 >
 > **What it means:**
 >
-> A **logit** is the raw match between a question and a card. If the numbers in a question or a card get very large, the match can get very large too. If one match is then far above the others, its card takes almost everything. RMSNorm first brings each list to the same size.
+> A **logit** is the raw match between a question and a card. V4's code multiplies them place by place, adds up, and divides the sum by $$\sqrt{512}$$. If the numbers in a question or a card get very large, the match can get very large too. If one match is then far above the others, its card takes almost everything. RMSNorm first brings each list to the same size.
 
 RMSNorm divides a list by its root mean square: square the numbers, take the average, take the root. We leave out two details of the code. It adds a tiny number under the root. And for the entries, it also multiplies by learned factors, but not for the question of each head:
 
@@ -203,7 +203,7 @@ $$
 
 | Symbol | Meaning |
 |---|---|
-| $$z_{h,i,j}$$ | the match between question $$i$$ of head $$h$$ and entry $$j$$ |
+| $$z_{h,i,j}$$ | the logit: the match between question $$i$$ of head $$h$$ and entry $$j$$, already divided by $$\sqrt{512}$$ |
 | $$z'_h$$ | the sink of head $$h$$, one learned number |
 | $$s_{h,i,j}$$ | the share that entry $$j$$ gets |
 
@@ -265,7 +265,7 @@ When no entry fits. If the sink is large against all entries together, the head 
 
 </details>
 
-You now know both boxes of cards. Time to weigh them. [Part 6](part-6-the-memory-bill.md) counts every byte, and rebuilds the chart on the first page of the paper.
+You now know both boxes of cards. Time to weigh them. [Part 6](part-6-the-memory-bill.md) counts the bytes of the cards, the headings and the window, and rebuilds the chart on the first page of the paper.
 
 ## The page on one map
 

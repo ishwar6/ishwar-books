@@ -48,7 +48,7 @@ Attention moves information **between** tokens. An expert changes each token **b
 >
 > **What it means:**
 >
-> The first two floors of Flash see only the last 128 tokens, and keep no cards at all. The paper does not say why Pro and Flash differ here.
+> On each of the first two floors of Flash, a token looks directly only at the last 128 tokens, itself included. These floors keep no cards at all. The paper does not say why Pro and Flash differ here.
 
 We read the order of the layers from the two settings files:
 
@@ -201,7 +201,7 @@ Our script adds up all trained weights in DeepSeek's published code, also the sm
 
 For Flash we get 284.3 billion, and 13.3 billion at work. The paper says 284B and 13B. For Pro we get 1,573 billion and 48.9 billion, and the paper says 1.6T and 49B. These numbers leave out the extra layer, which comes next.
 
-We also compared the sums with the list of contents in DeepSeek's weight files. They agree to the last weight.
+We also compared our totals, for the main model and for the extra layer, with the list of contents in DeepSeek's weight files. They agree to the last weight. The numbers of active weights are not in these files, so they stay our estimate.
 
 > [!TIP] Try it yourself
 > Count the experts of V4-Flash: $$d = 4{,}096$$, $$w = 2{,}048$$, 256 experts and a shared one, 43 layers.

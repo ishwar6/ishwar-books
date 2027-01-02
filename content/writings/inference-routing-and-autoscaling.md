@@ -13,7 +13,7 @@ You run six copies of a model behind one address. A request arrives. One copy ha
 
 This page answers both, and you need two ideas.
 
-An engine can keep its notes on a prompt. The next request with the same first tokens, for the same model and adapter, then [skips most of the prefill](llm-inference-5-sglang-vs-vllm.md#what-reuse-saves-the-pause-not-the-writing), the reading of the prompt. That store is the **prefix cache**.
+An engine can keep its notes on a prompt. The next request with the same first tokens, for the same model and adapter, then [skips the prefill of those tokens](llm-inference-5-sglang-vs-vllm.md#what-reuse-saves-the-pause-not-the-writing), the reading of the prompt. If they are most of the prompt, that saves most of the wait. That store is the **prefix cache**.
 
 And when requests arrive [faster than an engine finishes them](inference-capacity-of-one-server.md#a-batching-engine-fills-its-seats-first), its queue grows for as long as that lasts. Its answers can be too slow long before.
 
@@ -184,7 +184,7 @@ Here $$\lambda = 24$$, $$n = 2$$, a full replica finishes about $$\mu = 9$$ per 
 
 **GPU busy is not a load signal.** A second autoscaler looked at the last 10 seconds. If the GPUs were more than 90% busy and no other replica was starting, it added one. It went to 8 replicas on steady traffic, one at a time, with no jump at all. It paid for 4,170 replica-seconds of service plus 6 cold starts of 20 s, 4,290 in all. The first one paid for 1,670 + 20 = 1,690 there.
 
-**An overload makes the rule overshoot.** Ten seconds after the jump, 197 requests were in progress, and only 3 of them were waiting. Big batches are slow, so each request stays longer and the count rises. The rule asked for ⌈197 ÷ 20⌉ = 10 replicas. The limit of 8 stopped it, but the plan for the new traffic is only 6. Real autoscalers therefore wait for a signal to be stable, and scale down slowly.
+**An overload makes the rule overshoot.** Ten seconds after the jump, 197 requests were in progress, and only 3 of them were waiting. Big batches are slow, so each request stays longer and the count rises. The rule asked for ⌈197 ÷ 20⌉ = 10 replicas. The limit of 8 stopped it, but the plan for the new traffic is only 6. So an autoscaler can be told to act only on a signal that lasts. Kubernetes' autoscaler waits 300 seconds by default before it scales down, but it scales up at once.
 
 In practice, keep the weights on a local disk or in host memory, and keep a few **warm** replicas ready. Plan the base capacity for the jump that you cannot react to in time.
 
@@ -231,7 +231,7 @@ Yes. 90 is more than 1.5 × 40 = 60, but the difference is only 50. Both conditi
 
 <details><summary>In the traffic jump, how many requests are inside 60 seconds after the jump, if no new replica is ready?</summary>
 
-About 28 + (24 − 2 × 9) × 60 = 28 + 360 = 388 requests. It is a rough estimate. The simulation had 593, because the batches were still filling and few answers were finished. The old requests stay where they are, and new replicas only take new arrivals.
+About 28 + (24 − 2 × 9) × 60 = 28 + 360 = 388 requests. It is a rough estimate. In the simulation 1,372 requests arrived and 807 finished, so 593 were inside. The two replicas finished 13.5 per second together, not 18, because their batches were still growing. The old requests stay where they are, and new replicas only take new arrivals.
 
 </details>
 

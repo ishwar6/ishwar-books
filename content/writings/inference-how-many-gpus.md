@@ -146,7 +146,7 @@ $$
 Memory asked for 3 GPUs, prefill arithmetic for 2, and the queue for 4 at full use. The largest one decides, and then you add headroom. One decision about the number format halves the hardware.
 
 > [!WARNING] A paper plan is optimistic
-> The roofline assumes perfect kernels and no time lost between steps. Real engines reach a fraction of it. So run `vllm bench serve` on one real GPU with your traffic. Raise `--request-rate` step by step, with `--goodput ttft:500 tpot:50`, and repeat each rate. The share on time is `request_goodput` × `duration` ÷ all requests sent. Put the highest rate with 99% on time in place of $$\mu_{\text{SLO}}$$, and keep the rest of the formula.
+> The roofline assumes perfect kernels and no time lost between steps. Real engines reach a fraction of it. So run `vllm bench serve` on one real GPU with your traffic. Raise `--request-rate` step by step, with `--goodput ttft:500 tpot:50`, and repeat each rate. Add `--save-result`. In the saved file, the share on time is `request_goodput` × `duration` ÷ (`completed` + `failed`). Put the highest rate with 99% on time in place of $$\mu_{\text{SLO}}$$, and keep the rest of the formula.
 
 > [!PAPER] Agrawal et al. (2024), Sarathi-Serve · Figure 10 · page 11
 > [![Figure 10 of Sarathi-Serve: bar charts of maximum capacity in queries per second for Mistral-7B and Yi-34B with Orca, vLLM and Sarathi-Serve under strict (SLO-S) and relaxed (SLO-R) latency SLOs, on two datasets. Sarathi-Serve reaches 2.78x, 2.15x, 4.00x and 2.44x the capacity on openchat_sharegpt4 and 1.69x to 1.97x on arxiv_summarization](/img/serving/paper-sarathi-capacity.png)](/img/serving/paper-sarathi-capacity.png)
@@ -155,7 +155,7 @@ Memory asked for 3 GPUs, prefill arithmetic for 2, and the queue for 4 at full u
 >
 > **What it means:**
 >
-> "Capacity" here is the same idea as our $$\mu_{\text{SLO}}$$, with another promise. The p99 of the single gaps must stay inside the limit, and the median wait for the first step below 2 seconds. The model and the GPU are the same in each group of bars. Only the scheduler changed, and capacity changed by more than 2.5 times.
+> "Capacity" here is the same idea as our $$\mu_{\text{SLO}}$$, with another promise. The p99 of the single gaps must stay inside the limit, and the median wait for the first step below 2 seconds. The model and the GPU are the same in each group of bars. Only the serving system changed: its scheduler, and for Orca also its use of memory. In this example, capacity changed by more than 2.5 times.
 >
 > So capacity belongs to the whole stack: model, GPU, engine version, settings and traffic. No datasheet contains it. (Their prompts and answers are long, so do not compare the absolute numbers with Step 4.)
 
@@ -352,5 +352,5 @@ The batch shares the read of the weights, but each request's own notes are read 
 1. A. Agrawal et al. [*Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve*](https://arxiv.org/abs/2403.02310). OSDI 2024.
 2. NVIDIA. [H100 Tensor Core GPU](https://www.nvidia.com/en-us/data-center/h100/) (SXM: 80 GB, 3.35 TB/s, 989 dense BF16 TFLOP/s).
 3. Llama Team, Meta. [*The Llama 3 Herd of Models*](https://arxiv.org/abs/2407.21783), Table 3 (8B: 32 layers, width 4,096, 8 KV heads). 2024.
-4. vLLM. [Optimization and tuning](https://docs.vllm.ai/en/latest/configuration/optimization/), and in the source the [cache config](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/config/cache.py) and the [engine defaults](https://github.com/vllm-project/vllm/blob/187a0eb98aa42341d703f83421d693fa7585581b/vllm/engine/arg_utils.py).
+4. vLLM. [Optimization and tuning](https://docs.vllm.ai/en/latest/configuration/optimization/), and in the source the [cache config](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/cache.py) and the [engine defaults](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/engine/arg_utils.py).
 

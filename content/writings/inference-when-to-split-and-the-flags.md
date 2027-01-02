@@ -30,7 +30,7 @@ Try it for 32 conversations of 2,000 tokens. Each token of Llama 3.1 8B keeps $$
 The GPUs can work in three ways:
 
 - **Shared, prefill first.** Every GPU does both jobs. A waiting prompt goes first and is read whole, while the running answers wait.
-- **Shared, chunked.** Every GPU does both jobs. Each step writes one token for every answer, and also reads a slice of a prompt: at most 512 tokens, or at most 256. This limit is for prompt tokens alone.
+- **Shared, chunked.** Every GPU does both jobs. Each step writes one token for every running answer, and also reads from the waiting prompts: at most 512 prompt tokens in all, or at most 256. If one prompt ends early, the next uses the rest.
 - **Split.** "2 + 2" means two GPUs that only read prompts and two that only write.
 
 A shared or writing GPU takes a request only if its prompt and its whole answer fit in memory, with 72 GB usable. That leaves room for about 427,000 tokens of cache. A GPU that only reads keeps room for the prompt, until its cache has arrived on a writing GPU.
@@ -43,7 +43,7 @@ $$
 \text{TPOT} = \frac{t_{\text{last}} - t_{\text{first}}}{O - 1}
 $$
 
-$$t_{\text{first}}$$ and $$t_{\text{last}}$$ are the times of the first and the last token, and $$O$$ is the number of tokens in the answer. An answer of 101 tokens that takes 1.2 s after its first token has a TPOT of 12 ms. Single gaps can be longer. The three pairs of limits are:
+$$t_{\text{first}}$$ and $$t_{\text{last}}$$ are the times of the first and the last token, and $$O$$ is the number of tokens in the answer. Single gaps can be longer. The three pairs of limits are:
 
 - **relaxed:** first token in 1 s, then 40 ms per token;
 - **fast first token:** 0.5 s, then 15 ms;
@@ -118,7 +118,7 @@ def iter_time(decode_reqs, prefill_tokens, extra_flops=0.0, earlier=0):
     return max((W_BYTES + kv) / HBM, (2 * P * toks + extra_flops) / PEAK) + OVH
 ```
 
-After a split, the cache of a prompt with $$T$$ tokens reaches a decode GPU after $$T \times 128\ \text{KiB} / 450\ \text{GB/s}$$. It goes to the one with the fewest running answers that has room. It leaves its prefill GPU only when there is room.
+After a split, the cache of a prompt with $$T$$ tokens reaches a decode GPU after $$T \times 128\ \text{KiB} / 450\ \text{GB/s}$$. Among those with room, it goes to the one with the fewest answers, running or on their way. Overlapping trips do not slow each other. It leaves its prefill GPU only when there is room.
 
 SGLang normally sends the first token later than my simulator: together with the second. With `--disaggregation-decode-first-token-stream admission` it leaves when the decode server takes the request.
 
@@ -174,11 +174,11 @@ vllm serve deepseek-ai/DeepSeek-V3-0324 --host 127.0.0.1 --tensor-parallel-size 
 
 `--host 127.0.0.1` lets only programs on the same machine reach the server. Without it, vLLM listens on every network address and asks for no password. The traffic between nodes is not protected either. So keep the nodes on a private network, and put [a firewall and a login](https://docs.vllm.ai/en/latest/usage/security/) in front of any server that others can reach.
 
-In SGLang, split prefill and decode is three commands, each in its own terminal, with one GPU for each phase. This example moves the cache with Mooncake, the default. It needs a network card with [RDMA](llm-inference-7-beyond-one-gpu.md#inside-a-server-and-between-servers), which copies data straight into the memory of another machine. Put the name of your card in place of `mlx5_roce0`. The first two lines install Mooncake (here for CUDA 13) and the router:
+In SGLang, split prefill and decode is three commands, each in its own terminal, with one GPU for each phase. This example moves the cache with Mooncake, the default. It needs a network card with [RDMA](llm-inference-7-beyond-one-gpu.md#inside-a-server-and-between-servers), which copies data straight into the memory of another machine. Put your card's name in place of `mlx5_roce0`. The first line installs Mooncake (for CUDA 13) and the router. First activate SGLang's environment in all three terminals:
 
 ```bash
-uv pip install "mooncake-transfer-engine-cuda13==0.3.14"
-pip install sgl-router          # already in SGLang's Docker images
+# the router is already in SGLang's Docker images
+uv pip install "mooncake-transfer-engine-cuda13==0.3.14" sgl-router
 
 sglang serve --model-path meta-llama/Llama-3.1-8B-Instruct \
   --disaggregation-mode prefill --port 30000 --disaggregation-ib-device mlx5_roce0

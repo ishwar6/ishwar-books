@@ -50,4 +50,5 @@ import torch; from v4_part7_schulz import schulz; Z = torch.zeros(3, 5); assert 
 T = torch.randn(3, 5); assert torch.equal(T / T.norm(), T / T.norm().clamp_min(1e-30))   # and nothing else changed
 n = sum(p.numel() for p in tr.LM().parameters()); assert 1.8e6 < n < 2e6; says('under two million weights')
 mu = [sum(c) / 3 for c in zip(*r['Muon']['runs'])]; assert mu[3] < A < mu[2]; says('At 400 steps, Muon was already below')
+assert f'{S.min():.4f}' == '0.0022' and f'{run(S, *[C] * 9).min():.2f}' == '0.85' and S.min() * 2 ** 9 > 1; says('starts at 0.0022', 'lift it only to 0.85'); assert 'at most doubles' not in s     # doubling alone would be enough: the steps slow down
 print('part 7: all equations and numbers hold')

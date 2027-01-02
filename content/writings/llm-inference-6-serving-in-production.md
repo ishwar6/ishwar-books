@@ -21,7 +21,7 @@ You need one idea from [the first Inference page](llm-inference-1-prefill-and-de
 > A batching server slows down in two stages. First the batch grows, and every stream gets slower. Then the batch is full, and a queue grows without end. So the useful limit of a server is the highest traffic at which almost every request is still on time. That number tells you how many GPUs you need and what a token costs. Most failures in production are ways to go past it by accident.
 
 > [!NOTE] Three kinds of numbers on these pages
-> **Measured:** real runs of Qwen2.5-0.5B on an Apple M5 Pro (64 GB) with PyTorch. Each timing is the **fastest** of several runs. Other work shared the GPU and may have slowed them. The fastest decode step at batch 1 took 14.1 ms, with 256 tokens cached. [My first measurements](inference-batching.md#from-1-to-128-conversations) say 10.0 ms. That is a median, timed in another way and with a longer context.
+> **Measured:** real runs of Qwen2.5-0.5B on an Apple M5 Pro (64 GB) with PyTorch. The 29 step times behind the simulator are the **fastest** of 30 rounds. The prefix cache times are medians of 9 runs. Other work shared the GPU and may have slowed them. The fastest decode step at batch 1 took 14.1 ms, with 256 tokens cached. [My first measurements](inference-batching.md#from-1-to-128-conversations) say 10.0 ms. That is a median, timed in another way and with a longer context.
 >
 > **Simulated:** a model of a batching engine in pure Python. It takes the cost of each step from the M5 Pro measurements, or from the published limits of an H100, which real engines never reach.
 >
@@ -47,7 +47,9 @@ E2E is what a user waits for when the answer does not stream.
 
 One average for the whole answer hides a single long pause. That is the job of the fourth number, **ITL** (inter-token latency): one gap between two streamed tokens. When the engine pauses your answer to read someone else's long prompt, one ITL becomes long and the text visibly stops.
 
-Both engines can export all four (SGLang with `--enable-metrics`), and [the dashboard page lists their names](inference-what-breaks-in-production.md#the-dashboard-and-the-alerts). One streamed message can carry several tokens. vLLM then records one gap, and SGLang divides the gap among the tokens. The engine's clock for TTFT and E2E starts inside the server. In vLLM it starts when the prompt is cut into tokens. A user also waits for the network, your API gateway and any queue in front of the engine, so measure at the client too.
+Both engines can export all four (SGLang with `--enable-metrics`), and [the dashboard page lists their names](inference-what-breaks-in-production.md#the-dashboard-and-the-alerts). The engine can produce several tokens at once. vLLM then records one gap, and SGLang divides the gap among the tokens. If the server holds tokens back and sends them together, the user sees other gaps than these.
+
+The engine's clock for TTFT and E2E starts inside the server. For a chat in vLLM, it starts just before the messages become a prompt and are cut into tokens. A user also waits for the network, your API gateway and any queue in front of the engine, so measure at the client too.
 
 ### Percentiles, because averages lie
 

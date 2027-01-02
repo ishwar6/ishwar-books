@@ -34,7 +34,7 @@ You can read this page first, or come back to it later. Four words will help:
 >
 > Two kinds of task suffer: a model that thinks for a long time, and an agent that reads many files.
 
-V3.2 had already attacked the reading. For each new token, a small scorer in each layer looks over all the earlier ones. It picks at most 2,048, and only those get the full treatment. [The V3.2 series](/papers/deepseek-v32) tells that story.
+V3.2 had already attacked the reading. For each new token, a small scorer in each layer looks over all tokens so far, the new one included. It picks at most 2,048, and only those get the full treatment. [The V3.2 series](/papers/deepseek-v32) tells that story.
 
 But V3.2 must still keep a record of **every** token, because any of them may be picked later. The record is already pressed: one short list of numbers for all attention heads, the position, and a key for the scorer.
 
@@ -126,7 +126,7 @@ $$
 18 \times 0.028 + 2 \times 0.14 + 1 \times 0.28 = 0.504 + 0.28 + 0.28 = 1.064
 $$
 
-On V3.2, the same day costs $1.484. Two days later DeepSeek cut [the price of cached input](https://web.archive.org/web/20260501050639/https://api-docs.deepseek.com/quick_start/pricing) to a tenth. Then our day costs about $0.61.
+On V3.2, the same day costs $1.484. Two days after the release of V4, DeepSeek cut [its price of cached input](https://web.archive.org/web/20260501050639/https://api-docs.deepseek.com/quick_start/pricing) to a tenth. On V4-Flash, our day then costs about $0.61.
 
 {{FIG:prices|The same day at five prices. The cut of the cache price matters a lot for an agent, because we assume that 18 of its 20 million input tokens hit the cache.}}
 

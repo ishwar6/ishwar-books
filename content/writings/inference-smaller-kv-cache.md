@@ -84,7 +84,7 @@ $$d_c$$ is the length of the latent vector, and $$d_r$$ is the length of the pos
 >
 > The rest comes from rounding. Section 3.2.3 of the paper says that the deployed cache is also compressed to 6 bits per number on average. At 0.75 bytes against 2, the sizes are 25,920 and 389,120 bytes, and 1 − 25,920 ÷ 389,120 = 93.3%.
 >
-> The [attention series](/writings/attention-2-mqa-gqa-mla/) builds MQA, GQA and MLA from scratch, with the shapes of every tensor.
+> The attention series builds [MQA](/writings/attention-2-mqa-gqa-mla/), [GQA](/writings/attention-gqa/) and [MLA](/writings/attention-mla/) from scratch, with the shapes of every tensor.
 
 ### Round the numbers: an FP8 cache
 
@@ -102,9 +102,9 @@ $$
 \text{cache of one conversation} = b \times \min(T, S)
 $$
 
-$$T$$ is the length of the conversation, and min picks the smaller of the two. The first Mistral 7B (v0.1) has a window of $$S$$ = 4,096, and it also leaves 128 KiB per token. So its notes stop at 4,096 × 128 KiB = **512 MiB**, when every layer throws old notes away. An engine may book a little more, for whole blocks and for tokens it is still working on. And the model still has a longest text, 32,768 positions in its config. The price is that a layer cannot look directly at anything older. (Version 0.3 of the same model has no window.)
+$$T$$ is the length of the conversation, and min picks the smaller of the two. The first Mistral 7B (v0.1) has a window of $$S$$ = 4,096, and it also leaves 128 KiB per token. So its notes stop at 4,096 × 128 KiB = **512 MiB**, when every layer throws old notes away. An engine may book a little more, for whole blocks and for tokens it is still working on. And the model still has a longest text: its paper gives a context length of 8,192 tokens, and its config allows 32,768 positions. The price is that a layer cannot look directly at anything older. (Version 0.3 of the same model has no window.)
 
-[The attention series](/writings/attention-3-sliding-window-sparse/) covers these models. All the other numbers on this page are for full attention.
+[What a window stores](/writings/attention-what-a-window-reaches/#what-a-window-stores) shows how Mistral reuses its cache slots. All the other numbers on this page are for full attention.
 
 ## Real GPUs: how many conversations fit
 

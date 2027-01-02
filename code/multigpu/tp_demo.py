@@ -223,7 +223,7 @@ def part_c():
         a, b = rows[-2], rows[-1]
         beta = (b['bytes'] - a['bytes']) / ((b['us'] - a['us']) * 1e-6)         # slope between the two largest sizes
         out[world] = dict(rows=rows, alpha_us=alpha, beta_GBps=beta / 1e9)
-        print(f'gloo all_reduce, {world} processes on this laptop (CPU, shared memory):')
+        print(f'gloo all_reduce, {world} processes on this laptop (CPU, Gloo over local sockets):')
         for r in rows:
             model = alpha + r['bytes'] / beta * 1e6
             print(f"   {r['bytes']:>10,} B  {r['us']:10.1f} us   (fit alpha + n/beta: {model:10.1f} us)")

@@ -36,7 +36,7 @@ An all-reduce is exactly a reduce-scatter followed by an all-gather: first make 
 
 How can GPUs add their vectors without sending everything to one of them? The classic answer is a **ring**. Put the $$p$$ GPUs in a circle, and cut each vector into $$p$$ pieces.
 
-1. **Add on the way, $$p-1$$ steps.** At each step, every GPU sends one piece to its right-hand neighbour, which adds it to its own copy. After $$p-1$$ steps, each GPU holds one finished piece.
+1. **Add on the way, $$p-1$$ steps.** At each step, every GPU sends one piece to its right-hand neighbour, which adds it to its own copy. GPU $$r$$ starts with piece $$r$$. After that, it always passes on the piece that it has just added to. After $$p-1$$ steps, each GPU holds one finished piece. In this order, GPU $$r$$ holds piece $$r+1$$, and the last GPU holds piece 0.
 2. **Share the results, $$p-1$$ more steps.** The finished pieces travel round the ring until everyone has all of them.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ring"></div><figcaption>Four GPUs hold 1, 2, 3 and 4 times the vector [1, 2, 3, 4]. Follow one number round the ring: 1 + 2 = 3, 3 + 3 = 6, 6 + 4 = 10. After 6 steps every GPU has the sum [10, 20, 30, 40]. When every GPU can reach every other directly, 2 steps are enough.</figcaption></figure>
@@ -138,7 +138,7 @@ On 2 GPUs the same formula gives 21.3 + 1.6 = **22.9 ms**. From 2 to 8 GPUs, tal
 
 A Google team saw the same on its own chips, for a layout like this one. With more chips, the time to read and to calculate falls, but the time to talk stays about the same. Past a point, more GPUs for each copy buy almost nothing. Another layout in that paper cuts each matrix in two directions. Its talking time falls with $$1/\sqrt{p}$$.
 
-So **tensor parallelism belongs where messages are cheap**: inside one group of GPUs with NVLink. For H100s that is one server. Newer NVLink groups can join several.
+So **tensor parallelism belongs where messages are cheap**: inside one group of GPUs with NVLink. In the servers with eight H100s that I assume here, that group is one server. Some systems join several servers with NVLink, so check how yours are connected.
 
 <details>
 <summary>The paper on this limit</summary>
@@ -148,7 +148,7 @@ So **tensor parallelism belongs where messages are cheap**: inside one group of 
 >
 > **What it says:** with more chips, memory time and compute time fall, "often near-linearly". But "the communication latency remains roughly constant independent of the number of chips used". In the end "communication becomes a bottleneck".
 >
-> **What it means:** in this layout, every chip must see the whole result after each pair of multiplications, so there is always about the same amount to exchange. The paper analyses it on TPU v4 chips.
+> **What it means:** in this layout, each chip gathers the whole input before a pair of multiplications. Afterwards the partial outputs are added, and each chip keeps its own piece of the sum. So there is always about the same amount to exchange. The paper analyses it on TPU v4 chips.
 >
 > [Read Section 3.2.1](https://arxiv.org/pdf/2211.05102#page=4)
 
@@ -177,7 +177,7 @@ This matrix is a widening one, and its output stays on its GPU. The last block o
 > - A **collective** is a fixed pattern of exchange. An all-reduce gives every GPU the whole sum.
 > - A ring needs $$2(p-1)$$ steps, 14 on 8 GPUs. A two-step version waits **7 times less**, and sends the same bytes or fewer.
 > - For one user of 70B at TP=8, a step takes **6.9 ms**, and 23% of it is talking (calculated, with 5 µs for each step of a message).
-> - In this layout, more GPUs shorten the reading but not the talking. So keep tensor parallelism **where the wires are fast**, which for H100s is inside one server.
+> - In this layout, more GPUs shorten the reading but not the talking. So keep tensor parallelism **where the wires are fast**, which here is inside one server with eight H100s.
 
 **Check yourself**
 

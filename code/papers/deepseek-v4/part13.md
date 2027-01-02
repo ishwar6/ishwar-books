@@ -9,7 +9,7 @@ tags: [deepseek, benchmarks, evaluation, long-context, llm]
 
 Two models take a test with 198 questions. The table says 90.1% for one and 90.5% for the other. Who is better?
 
-Do the sum: 0.4% of 198 is 0.8. So the gap is less than one question. Keep these two scores in mind. We will meet them in the table.
+Do the sum: 0.4% of 198 is 0.8. So the gap is worth less than one question. Keep these two scores in mind. We will meet them in the table.
 
 ## The big table {§5.3.2}
 
@@ -49,7 +49,7 @@ $$
 
 Here $$p$$ is the share of right answers and $$n$$ the number of questions. Why this form? We imagine that each question is drawn by chance, and that no question depends on another. One question gives 1 with chance $$p$$ and 0 otherwise. Its variance, a measure of spread, is $$p(1 - p)$$.
 
-The mean of $$n$$ questions has a variance $$n$$ times smaller, and the root turns it back into a share. We do not know the true $$p$$, so we put in the measured one. With the factor 1.96, the margin covers the true value in about 95% of cases.
+The mean of $$n$$ questions has a variance $$n$$ times smaller, and the root turns it back into a share. We do not know the true $$p$$, so we put in the measured one. With the factor 1.96, the margin covers the true value in about 95% of cases, if there are enough right and wrong answers. With few questions, or a score near 0% or 100%, the rule can be far off.
 
 **By hand**, for our two models. GPQA Diamond has 198 questions:
 
@@ -58,6 +58,8 @@ $$
 $$
 
 So in this simple model, with one right or wrong answer for each question, the margin of each score is about 4 points. That is ten times the gap of 0.4. The paper does not say enough to work out the real margin. From the table alone, we cannot say who is better.
+
+The two scores themselves show that the model is too simple. Out of 198, 178 right answers give 89.9%, 179 give 90.4% and 180 give 90.9%. So neither 90.1% nor 90.5% can come from one answer for each question. They may be averages over several tries.
 
 {{FIG:rk13_margin|The boxes show the margin of each score alone, in our simple model. The gap between the two scores is tiny beside them.}}
 
@@ -74,7 +76,7 @@ For HLE we count only the 2,158 questions without a picture. The 36.4 of K2.6 is
 
 ## How a model gets a contest rating {§5.3.1}
 
-Two lines of the table are ratings and not percentages: Codeforces, with 3,206 for V4-Pro, and GDPval-AA, with 1,554. Take the first. Codeforces holds programming contests, and each person there has a rating. How does a model get one?
+Two lines of the table are ratings and not percentages: Codeforces, with 3,206 for V4-Pro, and GDPval-AA, with 1,554. Take the first. Codeforces holds programming contests, and people can earn a rating there. How does a model get one?
 
 > [!PAPER] · §5.3.1 · page 36
 > [![How the contest rating is made](/img/papers/deepseek-v4/p13-elo.png)](/img/papers/deepseek-v4/p13-elo.png)
@@ -159,10 +161,10 @@ The title of the paper promises a million tokens. Does the model still find thin
 >
 > **What it means:**
 >
-> Up to 128 thousand tokens, V4-Pro stays between 0.85 and 0.94. Then it falls: 0.82, 0.66, and 0.59 at a million. So a million tokens fit in, but the model repeats the right passage less well.
+> Up to 128 thousand tokens, V4-Pro stays between 0.85 and 0.94. Then it falls: 0.82, 0.66, and 0.59 for the longest texts, up to a million. So a million tokens fit in, but the model repeats the right passage less well.
 
 > [!NOTE]
-> Table 6 gives 83.5 for "MRCR 1M". The point for a million tokens in Figure 9 is 0.59, which would be 59. The mean of all eight points is 82.25, close to 83.5 but not equal. Rounding cannot explain the rest. The paper does not say how the 83.5 was made.
+> Table 6 gives 83.5 for "MRCR 1M". The last point in Figure 9 is 0.59, which would be 59. In the original test, it stands for all texts from 524,289 to 1,048,576 tokens, answer included. The mean of all eight points is 82.25, close to 83.5 but not equal. Rounding cannot explain the rest. The paper does not say how the 83.5 was made.
 
 ## Proofs that a machine checks {§5.3.2}
 
@@ -175,9 +177,9 @@ The title of the paper promises a million tokens. Does the model still find thin
 >
 > The proofs are written in Lean, a language in which a small program can check every step of a proof. There is no judge to persuade. In both settings, a proof counts only if a strict checking program, Comparator, accepts it.
 >
-> Left is the lighter setting. Flash at Max solves 81% of 200 problems. "Pass@8" means that a problem counts if at least one of eight tries works. Right is the Putnam contest of 2025, with very much computing.
+> Left is the lighter setting. Flash at Max solves 81% of 200 problems. "Pass@8" means that a problem counts if at least one of eight tries works. Right is the Putnam contest of 2025, with very much computing. It has 12 problems with 10 points each, so 120 points are the full score.
 
-The left side is easier to compare, because all models had the same problems. But DeepSeek used another search tool than the original test, and the paper does not say that all had equal computing. On the right, another system also has 120 of 120.
+The left side is easier to compare, because all models had the same problems. But DeepSeek used another search tool than the original test, and the paper does not say that all had equal computing. On the right, another system also has 120 of 120 points.
 
 > [!TIP] Try it yourself
 > A test has 100 questions, and a model gets 80% right. How large is the margin? Is a rival with 84% clearly better?
@@ -199,7 +201,7 @@ $$1.96 \times \sqrt{0.8 \times 0.2 / 100} = 1.96 \times 0.04 \approx 0.078$$, so
 
 <details><summary>In GPQA, K2.6 has 90.5 and V4-Pro 90.1. What can you conclude?</summary>
 
-From the table alone, not who is better. The gap is less than one question, and in our simple model the margin of each score is about 4 points. A comparison question by question could tell more.
+From the table alone, not who is better. The gap is worth less than one question, and in our simple model the margin of each score is about 4 points. A comparison question by question could tell more.
 
 </details>
 

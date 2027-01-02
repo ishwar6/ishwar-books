@@ -57,6 +57,8 @@ The end of a branch, such as `30 31`, is a **leaf**. A leaf can be removed when 
 <details>
 <summary>The same example in code, and its output</summary>
 
+Run it from the folder `code/sglang` of the [companion code](inference-sglang-or-vllm.md#try-it-yourself).
+
 ```python
 from experiments import Radix
 
@@ -165,6 +167,8 @@ With room for 12, all three questions stay, and question 1 also comes back with 
 
 The table shows the lookup only. An engine must still compute the [last token](inference-vllm-prefix-blocks.md#what-rounding-costs) of every prompt, because its scores choose the first token of the answer. So when all 8 match, it reuses 7 and computes 1.
 
+That one token needs a slot for a moment. With room for exactly 12, this could push out question 1. A real engine would need at least 13 here.
+
 Now the same rule in symbols. Give every part $$v$$ of the tree a last-access time $$a(v)$$ and a count $$\text{ref}(v)$$ of the running requests that use it. The parts that may go are
 
 $$
@@ -222,7 +226,7 @@ $$
 
 It counts tokens, not requests, and only tokens that really skip the prefill. Our three small requests reused $$0+6+7=13$$ of 24 tokens, so $$h=54\%$$, and the other 11 were computed.
 
-To read it from SGLang 1.0.1, start the server with `--enable-metrics` and open `/metrics`. Note two counters before and after a test: `sglang:cached_tokens_total` and `sglang:prompt_tokens_total`. Add up the lines of each counter that belong to your test. Then divide the growth of the first by the growth of the second.
+To read it from SGLang 1.0.1, start the server with `--enable-metrics` and open `/metrics`. Note two counters before and after a test: `sglang:cached_tokens_total` and `sglang:prompt_tokens_total`. Add up the lines of each counter that belong to your test. A counter with no line yet counts as zero. Then divide the growth of the first by the growth of the second.
 
 The hit rate turns into waiting time. Start with $$R$$ requests, one after the other, that share a handbook which stays saved. The first is cold and reads everything. The others are warm and read only their question. For a handbook of 2,048 tokens and a question of 64, I [measured](llm-inference-5-sglang-vs-vllm.md#measured-on-a-real-model) 100.40 ms cold and 13.15 ms warm. That was Qwen2.5-0.5B on an Apple M5 Pro. Both are medians, and I use them here as fixed example costs.
 

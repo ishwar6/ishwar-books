@@ -231,7 +231,7 @@ vllm serve Qwen/Qwen2.5-3B-Instruct --host 127.0.0.1 \
 
 `num_speculative_tokens` is our $$K$$. Start small and measure. For prompt lookup, $$K$$ is an upper limit, because a search without a match gives no guesses. The other two settings say how many tokens must match: here two or three.
 
-vLLM's log helps you measure. Its `Avg Draft acceptance rate` is accepted guesses divided by all guesses made. That is our share kept $$s$$, **not** $$\alpha$$, so use it in $$E = 1 + K s$$. `Mean acceptance length` is $$E$$ itself, for the rounds that had guesses.
+vLLM's log helps you measure. Its `Avg Draft acceptance rate` is accepted guesses divided by all guesses made. That is our share kept $$s$$, **not** $$\alpha$$. Use it in $$E = 1 + K s$$ only if every round makes $$K$$ guesses. `Mean acceptance length` is $$E$$ itself, for the rounds that had guesses.
 
 One default differs from [the rule for sampling](llm-inference-4-speculative-decoding.md#picking-at-random), which keeps a guess with chance $$\min(1, p/q)$$. There $$p$$ is the big model's chance for the token, and $$q$$ is the draft's. In vLLM, a draft model proposes its most likely token, even when the request samples. It is kept only if the big model's own random draw is the same token, so with chance $$p$$. That is still exact.
 
@@ -279,4 +279,4 @@ Checking guesses uses compute that is idle for one user. A large batch often lea
 5. A. Saxena. [*Prompt Lookup Decoding*](https://github.com/apoorvumang/prompt-lookup-decoding). 2023.
 6. vLLM documentation: [Speculative decoding](https://docs.vllm.ai/en/latest/features/speculative_decoding/), [dynamic speculative decoding](https://docs.vllm.ai/en/latest/features/speculative_decoding/dynamic_speculative_decoding/). Read in December 2026. Source of v0.36.0: [settings](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/speculative.py), [log metrics](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/spec_decode/metrics.py).
 
-**Next:** [SGLang and vLLM](llm-inference-5-sglang-vs-vllm.md). Many requests begin with the same text. That page measures how much time an engine saves when it keeps the work for that beginning.
+**Next:** [SGLang and vLLM](llm-inference-5-sglang-vs-vllm.md). Many requests begin with the same text. That page measures how much time it saves to keep the work for that beginning.

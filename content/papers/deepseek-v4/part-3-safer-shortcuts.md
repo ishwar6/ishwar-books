@@ -94,7 +94,7 @@ $$
 
 The start of this page shows the size of the problem: $$1.05^{122} \approx 385$$. We chose 122 because V4-Pro has 122 mixing steps.
 
-[The mHC paper](https://arxiv.org/abs/2512.24880) measured this in a model with 27 billion weights. The authors multiplied the mixing matrices of many layers. For each token, they took the largest sum of a row and, separately, the largest sum of a column, both without the sign. They averaged each of the two over the tokens of a text. With free mixing, the peak was near 3,000. With the new rule, it was about 1.6.
+[The mHC paper](https://arxiv.org/abs/2512.24880) measured this in a model with 27 billion weights. The authors multiplied the mixing matrices of many layers. For each token, they added up each row with its signs, dropped the sign of the sum, and kept the largest. They did the same for the columns. They averaged each of the two over the tokens of a text. With free mixing, the peak was near 3,000, and with the new rule it was about 1.6.
 
 Our tests below measure size in another way, so do not compare the numbers.
 
@@ -196,7 +196,7 @@ Now the repair.
 >
 > **What it means:**
 >
-> Make all numbers positive. Divide each column by its sum. Now the columns are right, but the rows are not. Divide each row by its sum. Now the columns are a little wrong again. Repeat.
+> Make all numbers positive. Divide each column by its sum. Now the columns are right, but the rows are not. Divide each row by its sum. Now the columns are wrong again, and sometimes far off. Repeat.
 >
 > Round by round, the table comes closer to the rule, but a single sum can move away for a while.
 
@@ -216,7 +216,7 @@ $$
 M^{(0)} = \exp(\tilde{B}_l), \qquad M^{(t)} = T_r\big(T_c(M^{(t-1)})\big), \qquad B_l = M^{(20)}
 $$
 
-Here $$T_c$$ divides each column by its sum, and $$T_r$$ does it for each row. Let us run it by hand. We start after the exponential, so this small table is already $$M^{(0)}$$:
+Here exp works on each entry alone: it raises $$e$$ to this number, so 0 becomes 1. $$T_c$$ divides each column by its sum, and $$T_r$$ does it for each row. Let us run it by hand. We start after the exponential, so this small table is already $$M^{(0)}$$:
 
 $$
 \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}
@@ -290,7 +290,7 @@ A trap for readers of [DeepSeek's code](https://huggingface.co/deepseek-ai/DeepS
 >
 > DeepSeek does three things about it. It joins groups of small steps into larger GPU programs. It throws some values away and computes them again later. And it sends data while other work goes on.
 >
-> "1F1B" is a plan for a model that is split over many GPUs. Each GPU holds some layers. Once the pipeline is full, it changes between one forward and one backward pass on small batches, while the others do the same. At the start and the end, some GPUs wait.
+> "1F1B" is a plan for a model that is split over many GPUs. Each GPU holds some layers. Once the pipeline is full, it changes between one forward and one backward pass on small batches, while the others do the same. At the start and the end, some GPUs wait. DeepSeek uses a changed form of this plan, in which the two passes partly overlap. The 6.7% belongs to that form.
 
 The V4 paper shows no test of V4 with and without mHC. The separate mHC paper has one for a model with 27 billion weights. There, mHC beat the old shortcut in all eight benchmarks.
 
@@ -323,7 +323,7 @@ Learned numbers can be negative. The exponential makes each of them positive, an
 
 <details><summary>Does mHC stop all growth in the model?</summary>
 
-No. Each layer still adds its answer, and this can grow with its input. The rule only limits the mixing, and only the combined length: a single copy can still get larger. With 20 rounds, the rule holds nearly, not exactly.
+No. Each layer still adds its answer, and this can grow with its input. The rule only limits the mixing, and only the combined length: a single copy can still get larger. And 20 rounds do not reach the rule exactly. How close they come depends on the raw numbers.
 
 </details>
 

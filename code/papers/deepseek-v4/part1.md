@@ -125,11 +125,11 @@ The brackets mean "round down", because only a complete group gives a card. The 
 
 {{FIG:rk1_cards|Two kinds of layer, each with its own cards. One makes a card every 4 tokens, the other every 128. Both also keep the newest tokens in full.}}
 
-V4 uses two kinds of card, in different layers. Both hold 512 numbers, but they stand for different amounts of text:
+V4 uses two kinds of card, in different layers. Both hold 512 numbers, but they stand for different amounts of text. For each card, CSA also stores a short key of 128 numbers, to choose by:
 
 | Layer type | One new card every | How it reads its cards |
 |---|---|---|
-| **CSA**, Compressed Sparse Attention | 4 tokens | picks the best cards and reads only those |
+| **CSA**, Compressed Sparse Attention | 4 tokens | compares the short keys of all finished cards, then reads only the best cards |
 | **HCA**, Heavily Compressed Attention | 128 tokens | reads all of them, because there are few |
 
 Neighbouring CSA cards overlap. After the first one, each card is made from 8 tokens: its own 4 and the 4 before. HCA cards do not overlap.
@@ -217,7 +217,7 @@ The second is about school.
 > [!PAPER] · §1 · page 6
 > [![Agents, long context, and Pro against Flash](/img/papers/deepseek-v4/p1-agent.png)](/img/papers/deepseek-v4/p1-agent.png)
 >
-> **What it says:** As an agent, V4-Pro is "on par with leading open-source models" but "slightly worse than frontier closed models". Flash "achieves comparable results on reasoning tasks when allocated a larger thinking budget".
+> **What it says:** On public tests for agents, V4-Pro-Max is "on par with leading open-source models" but "slightly worse than frontier closed models". Flash "achieves comparable results on reasoning tasks when allocated a larger thinking budget".
 >
 > **What it means:**
 >

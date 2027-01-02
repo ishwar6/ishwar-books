@@ -53,7 +53,7 @@ The stretches are called **singular values**. They tell how loud each direction 
 
 Muon wants $$U V^T$$: the same turns, with all stretches equal to 1. If the matrix is square, the result is called **orthogonal**. Most matrices in a model are not square. For $$n$$ rows and $$m$$ columns there are only $$r = \min(n, m)$$ stretches, and the result is called semi-orthogonal.
 
-We use the short form of the SVD: $$U$$ is $$n \times r$$, $$\Sigma$$ is $$r \times r$$ and $$V$$ is $$m \times r$$. If the matrix is wider than it is tall, $$V^T$$ does more than turn. It keeps only the $$r$$ directions of the input that the matrix uses.
+We use the short form of the SVD: $$U$$ is $$n \times r$$, $$\Sigma$$ is $$r \times r$$ and $$V$$ is $$m \times r$$. If the matrix is wider than it is tall, $$V^T$$ does more than turn. It keeps only $$r$$ directions of the input. Some of them may have a stretch of 0, and these add nothing.
 
 ## The algorithm {§Algorithm 1}
 
@@ -66,7 +66,7 @@ We use the short form of the SVD: $$U$$ is $$n \times r$$, $$\Sigma$$ is $$r \ti
 >
 > Lines 3 and 4 collect gradients. Line 5 brings most directions to about the same strength. Line 6 sets the size, and line 7 changes the weights.
 
-{{FIG:flow|The five steps of Algorithm 1. Only the blue one is special to Muon.}}
+{{FIG:flow|The five steps of Algorithm 1. The blue one is the heart of Muon. The one after it gives the result a size that fits the settings of AdamW.}}
 
 $$
 M_t = \mu M_{t-1} + G_t, \qquad
@@ -95,7 +95,7 @@ $$
 
 **Line 6 by hand.** Why the root? The larger an orthogonal matrix is, the smaller are its entries. Take 2 rows and 2 columns, with 1 on the diagonal and 0 elsewhere. The average square is $$2/4 = 0.5$$, so a typical entry is $$\sqrt{0.5} = 0.707$$. That is $$1/\sqrt{2}$$.
 
-If all stretches are exactly 1, a typical entry is $$1/\sqrt{\max(n, m)}$$. Multiply by the root, and it is 1 for every size. Multiply by 0.18, and it is 0.18. The ten steps are not exact, so in practice it is close to 0.18.
+If all stretches are exactly 1, a typical entry is $$1/\sqrt{\max(n, m)}$$. Multiply by the root, and it is 1 for every size. Multiply by 0.18, and it is 0.18. The ten steps are not exact, and a stretch of 0 stays 0. So it is close to 0.18 if nearly all stretches come close to 1.
 
 Then line 7 multiplies by the learning rate. At the highest rate of Flash, this moves a typical weight by only $$0.00027 \times 0.18 \approx 0.00005$$. Weight decay comes on top. The paper gives the reason for line 6: this way the settings of AdamW can be used again.
 
@@ -156,7 +156,9 @@ At the start, the loudest direction has a strength of 0.564, and the middle one 
 
 After the 8 fast steps, the values lie between about 0.682 and 1.134, and only 2% are within 1% of 1. The 2 calm steps bring all of them there. With ten fast steps and no calm ones, only 0.8% arrive. So the calm steps are needed.
 
-Are the fast ones needed too? Not here: ten calm steps also bring every value within 1% of 1. But nine would leave 6% of them outside, because a calm step at most doubles a value. Take a quieter direction that starts at 0.001. Ten calm steps lift it to only 0.81, but 8 fast and 2 calm ones reach 1.00. So the fast steps help the very quiet directions.
+Are the fast ones needed too? Not here: ten calm steps also bring every value within 1% of 1. But nine would leave 6% of them outside. A calm step almost doubles a very quiet value, but it slows down on the way to 1. Our quietest value starts at 0.0022, and nine calm steps lift it only to 0.85.
+
+Take a quieter direction that starts at 0.001. Ten calm steps lift it to only 0.81, but 8 fast and 2 calm ones reach 1.00. So the fast steps help the very quiet directions.
 
 The line with 16 bits uses rougher numbers for the same 8 + 2 steps. The largest error is still only about 0.31%. That fits what the paper says about 16 bits, as you will see below.
 
@@ -214,7 +216,7 @@ Muon has one practical problem. AdamW works number by number, so you can cut a m
 >
 > **What it means:**
 >
-> ZeRO is the usual way to split the memory of an optimizer over many GPUs. Here it may only move whole matrices, like boxes into vans. The boxes should fill all vans about equally. In this setup, each GPU holds at most five such matrices. If there are more GPUs than the plan allows, the extra groups compute the same Muon updates again. That costs computing but saves memory.
+> ZeRO is the usual way to split the memory of an optimizer over many GPUs. Here it may only move whole matrices, like boxes into vans. The boxes should fill all vans about equally. In this setup, each GPU updates at most five such matrices. If training runs more copies of the model side by side than this plan covers, the extra groups compute the same Muon updates again. That costs computing but saves memory.
 
 {{FIG:rk7_bins|Five matrices, two GPUs. With a good packing both hold the same, and nothing is cut.}}
 

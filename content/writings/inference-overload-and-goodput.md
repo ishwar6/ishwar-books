@@ -129,7 +129,7 @@ One number may surprise you. Here an average of 26 requests was fine, but the cl
 
 ### Where to run this server
 
-Keep each server below the load where goodput falls, and add replicas before you reach it, not after.
+Add replicas before the share of requests that meet both limits falls below your target. Do not wait for the goodput to fall. It can still rise while more and more answers come too late.
 
 Some products would rather make users wait for the first token than give everyone a slow stream. For them, lower `--max-num-seqs`. That puts the queue back at the door. Then also limit how many may be inside. In this version, `--max-num-queued-reqs` caps the running and waiting requests together, and the server answers the rest with a 503. The [queueing maths](llm-inference-6-serving-in-production.md#queueing-maths-why-latency-explodes-near-full-load) explains the sharp rise.
 
@@ -184,5 +184,5 @@ By Little's law, $$4\times10=40$$ requests, running or waiting.
 1. Y. Zhong et al. [*DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*](https://arxiv.org/abs/2401.09670). OSDI 2024.
 2. A. Agrawal et al. [*Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve*](https://arxiv.org/abs/2403.02310). OSDI 2024. On prompts and streams that share one step.
 3. vLLM. [`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/) and [Metrics](https://docs.vllm.ai/en/latest/usage/metrics/), documentation.
-4. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [server logs and raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run).
+4. Companion files: [the notebook](https://github.com/ishwar6/ishwar-books/blob/main/public/notebooks/vllm-on-colab.ipynb), the [saved results](https://github.com/ishwar6/ishwar-books/blob/main/code/vllm-colab/results/colab_run.json) and the [raw benchmark files](https://github.com/ishwar6/ishwar-books/tree/main/code/vllm-colab/results/run).
 

@@ -62,7 +62,7 @@ Three defences:
 
 1. **Cancel abandoned work.** When the client disconnects, abort the request and free its KV cache. Both engines do this: vLLM with `with_cancellation` around its API handlers, SGLang with `abort_request`. It helps only if every proxy on the way passes the disconnect on. In this run it was not enough alone.
 2. **Wait before a retry, and limit retries.** Wait longer after each failure, and add a random part so that clients do not come back together. In this run a random wait of up to 2, 4 and 8 seconds did not help. The server had too little room to recover. Be careful once an answer has started: a second try can repeat text, or an action that the model took with a tool. Retry by itself only what is safe to repeat.
-3. **Refuse early.** This made the difference here. A request that is rejected at once costs the GPU nothing. One that is accepted and then abandoned can cost its prefill and part of its decode. My limit counts only waiting requests. vLLM's `--max-num-queued-reqs` counts waiting and running ones together, over all data-parallel copies, and answers HTTP 503 at the limit. So start with the number that can run plus the queue you accept, and test it.
+3. **Refuse early.** This made the difference here. A request that is rejected at once costs the GPU nothing. One that is accepted and then abandoned can cost its prefill and part of its decode. My limit counts only waiting requests. vLLM's `--max-num-queued-reqs` counts waiting and running ones together, over all data-parallel copies, and answers HTTP 503 at the limit. Such a total does not fix the length of the queue. In a freeze only a few requests may be running, and then many more can wait. So test the number with a failure like this one, or limit the waiting requests in your gateway.
 
 ## Preemption storms: when the KV cache is too small
 
@@ -134,7 +134,7 @@ histogram_quantile(0.99, sum by (le) (rate(vllm:inter_token_latency_seconds_buck
 
 Long answers have more gaps and weigh more, and a few terrible gaps can hide. In the run with the 1.9-second pause, the p99 of all gaps was 116 ms. With chunks it was 135 ms, although nobody stopped for long. So also count the gaps above a limit such as 1 second.
 
-My simulator records every token. An engine can send several tokens in one message: vLLM then records one gap, and SGLang divides it among them. So measure the gaps at the client too.
+My simulator records every token. When a real engine produces several tokens at once, vLLM records one gap, and SGLang divides it among them. The server can also collect tokens before it sends them. So measure the gaps at the client too.
 
 Two good p99 values also do not prove that 99% of requests met both limits. Count the requests that met both.
 

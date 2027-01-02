@@ -3,4 +3,4 @@
  {"t": "Against closed ones", "c": 2, "n": ["best in 3 of 22 tests", "strong in code and maths"]},
  {"t": "Small gaps", "c": "bad", "n": ["90.1 or 90.5: under one question", "always ask how many questions"]},
  {"t": "Thinking modes", "c": 1, "n": ["maths gains most, mainly with High", "plain facts: Pro gains more from Max"]},
- {"t": "Long texts", "c": 4, "n": ["good up to 128K tokens", "at a million tokens: 0.59"]}]}}
+ {"t": "Long texts", "c": 4, "n": ["good up to 128K tokens", "longest group, up to a million: 0.59"]}]}}

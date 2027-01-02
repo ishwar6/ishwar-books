@@ -1757,7 +1757,7 @@
           "t": "What does the log say?",
           "c": 1,
           "n": [
-            "weights: 2.98 GiB",
+            "loading the model: 2.98 GiB",
             "KV cache: 8.38 GiB, or 313,920 tokens",
             "an old T4 gets a fallback attention kernel"
           ]
@@ -1861,8 +1861,8 @@
           "t": "What to do?",
           "c": 3,
           "n": [
-            "stay below the load where goodput falls",
-            "add replicas before you reach it",
+            "add replicas before the share on time drops",
+            "goodput can rise while answers are late",
             "or lower max-num-seqs: wait first, then stream fast"
           ]
         }

@@ -57,7 +57,9 @@ One part can stay behind. Llama 3.1 8B has a lookup table that turns each input 
 
 Now back to the foreman. Each launch has a fixed cost, however small the kernel is. This **launch overhead** is the CPU work in PyTorch and the driver, plus the start of the kernel on the GPU.
 
-We counted. One decode step of our model at batch 1 runs **880 PyTorch operations** that do work, about 37 per layer. (Another 448 only change how data is viewed or check a type. We sorted them by name.) A tiny operation, an add on 16 numbers, took **3.4 microseconds** with almost no arithmetic inside. If every operation cost only that, they would take 880 × 3.4 µs = **3.0 ms** per step.
+We counted. One decode step of our model at batch 1 runs **880 PyTorch operations** that do work, about 37 per layer. We sorted them by name and left out another 448. Most of those only change how data is viewed. Some convert numbers to another format, which is real work, so 880 is a low count.
+
+A tiny operation, an add on 16 numbers, took **3.4 microseconds** with almost no arithmetic inside. If every operation cost only that, they would take 880 × 3.4 µs = **3.0 ms** per step.
 
 This is a rough estimate. We counted operations, and one operation can start more than one kernel. Another tiny operation, a small matrix times a vector, took 27.7 µs. The CPU can also give new orders while the GPU works. So launches and memory reads can overlap, and you cannot add 3.0 ms and 3.8 ms. To see where the 10 ms really go, you need a trace of the GPU, which we did not make.
 
@@ -90,14 +92,14 @@ If most guesses are right, you get several tokens for one big step plus the help
 
 And if a guess is wrong? Say the model always takes its top token. The helper guesses four tokens, and the third one fails the check. The model keeps the first two, writes its own third token, and drops the fourth. If all four pass, the same pass also gives a fifth token.
 
-This is **speculative decoding**. It can be done so that the big model's answers stay exact. If the model always takes the top token, the text is the same. If it samples, it accepts each guess with a certain chance, and it picks the replacement from corrected chances. Then every token keeps the chance it had without the helper. [The page on speculative decoding](llm-inference-4-speculative-decoding.md) builds it from scratch.
+This is **speculative decoding**. It can be done so that the big model's answers stay exact. If the model always takes the top token, the text is the same, unless rounding swaps two nearly equal scores. If it samples, it accepts each guess with a certain chance, and it picks the replacement from corrected chances. Then every token keeps the chance it had without the helper. [The page on speculative decoding](llm-inference-4-speculative-decoding.md) builds it from scratch.
 
 ## Summary
 
 > [!TAKEAWAYS]
-> - For each operation, the CPU launches a **kernel**, and the GPU spreads its threads over its processor units. An H100 SXM5 has 132 of them.
+> - To run an operation on the GPU, the CPU launches one or more **kernels**, and the GPU spreads its threads over its processor units. An H100 SXM5 has 132 of them.
 > - The fast memory on an H100 chip adds up to about 122 MB. Llama 3.1 8B needs 16.1 GB, so every step must read the weights from HBM again.
-> - Our model runs **880** operations per decode step. At 3.4 µs each, they would take about **3.0 ms**. That shows the possible size of the launch cost, not its measured share of the step.
+> - We counted **880** working operations per decode step. At 3.4 µs each, they would take about **3.0 ms**. That shows the possible size of the launch cost, not its measured share of the step.
 > - **CUDA graphs** record a step and launch it with one call. **Kernel fusion** joins small operations. Both cut the work of launching, but not the read of the weights.
 
 Can you answer these without looking back?

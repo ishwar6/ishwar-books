@@ -19,4 +19,5 @@ t9 = rows(cut('Table 9 | Agentic', 'Table 10 |')); assert t9[-1] == (869, [[536,
 assert f'{13649 / 10453:.2f}' == '1.31' and f'{1526 / 1308 - 1:.0%}' == '17%'; says('\\approx 1.31$$', '\\approx 1.17$$', '31% more tokens', '17% more')
 assert [round(100 * v / 30) for v in (4, 14, 20, 21, 22, 24)] == [13, 47, 67, 70, 73, 80]; says('solved 67% of 30 tasks', 'Opus 4.5 solved 70%'); assert f'{1986 / 3067:.0%}' == '65%' and f'{16 / 27:.0%}' == '59%'
 assert [round(100 * v / 85) for v in (44, 33)] == [52, 39] and 85 - 44 - 33 == 8 and f'{8 / 85:.1%}' == '9.4%'; says('44 and 33 people', 'would be 9.4%')     # the survey
+assert f'{100 * 1986 / 3170:.4f}' == '62.6498'; says('62.6498')
 print('part 14: all equations and numbers hold')
