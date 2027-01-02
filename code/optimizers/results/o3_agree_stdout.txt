@@ -1,0 +1,6 @@
+25 steps, our rule against torch.optim
+AdamW                                            largest difference 1.7e-16
+LAMB, trust ratio fixed at 1  = Adam             largest difference 2.2e-16
+Adafactor                                        largest difference 2.2e-16
+signSGD  = Adam with both betas 0 and eps 0      largest difference 5.6e-17
+momentum, the base of LARS and of our SAM        largest difference 1.1e-16

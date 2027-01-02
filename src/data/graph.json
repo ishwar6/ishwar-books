@@ -1159,10 +1159,26 @@
     },
     {
       "id": "optimizers",
-      "label": "Optimizers: AdamW and Muon",
+      "label": "Optimizers: SGD to AdamW and Muon",
       "group": "training",
-      "route": "writings/racing-adamw-on-a-laptop#two-ways-to-take-a-step",
-      "blurb": "Two ways to turn a gradient into a step, compared in seventeen rounds of experiments on one laptop."
+      "route": "writings/optimizer-what-it-does",
+      "also": [
+        "writings/optimizer-sgd-and-mini-batches",
+        "writings/optimizer-momentum",
+        "writings/optimizer-nesterov",
+        "writings/optimizer-adagrad",
+        "writings/optimizer-rmsprop-and-adadelta",
+        "writings/optimizer-adam",
+        "writings/optimizer-adamw",
+        "writings/optimizer-adam-repairs",
+        "writings/optimizer-lars-and-lamb",
+        "writings/optimizer-adafactor-and-8-bit-adam",
+        "writings/optimizer-lion",
+        "writings/optimizer-sophia",
+        "writings/optimizer-sharpness-aware",
+        "writings/racing-adamw-on-a-laptop"
+      ],
+      "blurb": "How a model turns a slope into a step: momentum, Adam, AdamW and the methods after them, each with its maths and a small run."
     },
     {
       "id": "deepseek-models",

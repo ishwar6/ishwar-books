@@ -1,0 +1,30 @@
+== 1. Four examples, one weight. loss = average of (w - y)^2, y = 1, 2, 4, 5
+at w = 0 the four slopes are [-2.0, -4.0, -8.0, -10.0], their average is -6.0
+all batches of two: [-3.0, -5.0, -6.0, -6.0, -7.0, -9.0]   average -6.0
+batch   1, drawn with replacement: spread of the slope = 3.162
+batch   2, drawn with replacement: spread of the slope = 2.236
+batch   4, drawn with replacement: spread of the slope = 1.581
+batch  16, drawn with replacement: spread of the slope = 0.791
+batch 100, drawn with replacement: spread of the slope = 0.316
+three steps, rate 0.1, examples 4, 1, 5: w = 0 -> 0.800 -> 0.840 -> 1.672
+
+== 2. It never rests: w after many steps of one example each
+rate 0.3 : centre 3.000, typical distance from 3: measured 1.035, formula 1.035
+rate 0.1 : centre 3.000, typical distance from 3: measured 0.527, formula 0.527
+rate 0.01: centre 3.000, typical distance from 3: measured 0.158, formula 0.159
+
+== 3. Noise in a real network (digits, 55,050 weights, after 200 steps of training)
+batch    1: error / true slope =  22.53   error x sqrt(batch) = 22.53
+batch    4: error / true slope =  10.64   error x sqrt(batch) = 21.27
+batch   16: error / true slope =   5.32   error x sqrt(batch) = 21.28
+batch   64: error / true slope =   2.60   error x sqrt(batch) = 20.78
+batch  256: error / true slope =   1.32   error x sqrt(batch) = 21.05
+batch 1024: error / true slope =   0.67   error x sqrt(batch) = 21.46
+batch 4096: error / true slope =   0.33   error x sqrt(batch) = 21.36
+
+== 4. One pass over 60,000 digits, 3 seeds
+batch   16, 3750 steps: rate 0.1 ->   4.6% wrong   rate 0.025  ->   6.9% wrong   (0.6 s)
+batch   64,  937 steps: rate 0.1 ->   6.8% wrong   rate 0.1    ->   6.8% wrong   (0.2 s)
+batch  256,  234 steps: rate 0.1 ->  11.5% wrong   rate 0.4    ->   6.7% wrong   (0.1 s)
+batch 1024,   58 steps: rate 0.1 ->  37.6% wrong   rate 1.6    ->  60.5% wrong   (0.0 s)
+batch 4096,   14 steps: rate 0.1 ->  72.5% wrong   rate 6.4    ->  89.5% wrong   (0.0 s)

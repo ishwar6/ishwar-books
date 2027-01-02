@@ -1,0 +1,48 @@
+{
+  "pages": {
+    "writings/optimizer-what-it-does": {
+      "centre": "One step downhill",
+      "say": "An optimizer feels the slope, takes a step against it, and repeats.",
+      "branches": [
+        { "t": "The loss", "c": 1, "n": ["how wrong the model is", "here (w − 3)², lowest at 3"] },
+        { "t": "The slope", "c": 4, "n": ["change of loss for a tiny nudge", "here 2(w − 3)", "it points uphill"] },
+        { "t": "The step", "c": 3, "n": ["new w = w − rate × slope", "steps shrink near the floor"] },
+        { "t": "The learning rate", "c": 2, "n": ["too small: it creeps", "too large: it flies away", "limit: 2 / largest curvature"] },
+        { "t": "The narrow valley", "c": "bad", "n": ["steep y sets the limit for flat x", "best possible here: 44 steps"] }
+      ]
+    },
+    "writings/optimizer-sgd-and-mini-batches": {
+      "centre": "SGD",
+      "say": "A few random examples give a slope that is rough, cheap and right on average.",
+      "branches": [
+        { "t": "Why a batch?", "c": 1, "n": ["the true slope needs all the data", "one spoon tells you about the soup"] },
+        { "t": "How noisy?", "c": 2, "n": ["spread = s / √B", "half the noise costs 4 times the data"] },
+        { "t": "It never rests", "c": "bad", "n": ["each batch kicks the weight", "a smaller rate calms it"] },
+        { "t": "Larger batch", "c": 4, "n": ["B times k: rate times k", "only while the step is safe", "start slowly: warm-up"] },
+        { "t": "In practice", "c": 3, "n": ["shuffle the data", "use the mean, not the sum"] }
+      ]
+    },
+    "writings/optimizer-momentum": {
+      "centre": "The heavy ball",
+      "say": "Old slopes add up: steady directions speed up and nervous ones calm down.",
+      "branches": [
+        { "t": "The failure", "c": "bad", "n": ["SGD forgets every step", "it jumps from wall to wall"] },
+        { "t": "The rule", "c": 1, "n": ["m = β m + slope", "w = w − rate × m"] },
+        { "t": "What it does", "c": 3, "n": ["steady slope: 1/(1 − β) times longer", "flipping slope: 1/(1 + β)"] },
+        { "t": "The picture", "c": 4, "n": ["a ball that rolls with friction", "β is the speed that stays"] },
+        { "t": "Watch out", "c": 2, "n": ["too heavy: it rolls past the goal", "tune both before you compare"] }
+      ]
+    },
+    "writings/optimizer-nesterov": {
+      "centre": "Nesterov",
+      "say": "Measure the slope where the old momentum will take you, and brake one step earlier.",
+      "branches": [
+        { "t": "The failure", "c": "bad", "n": ["a heavy ball cannot stop in time", "it measures the slope too early"] },
+        { "t": "The change", "c": 1, "n": ["go ahead by the old momentum", "measure the slope there"] },
+        { "t": "Why it brakes", "c": 3, "n": ["felt β = β (1 − rate × curvature)", "steep: 0.18, flat: 0.864"] },
+        { "t": "The price", "c": 2, "n": ["a smaller safe learning rate", "little gain with noisy slopes"] },
+        { "t": "In PyTorch", "c": 4, "n": ["the weight is the look-ahead point", "nesterov=True, no extra cost"] }
+      ]
+    }
+  }
+}

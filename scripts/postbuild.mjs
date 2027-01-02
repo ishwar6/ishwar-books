@@ -59,7 +59,7 @@ const crumbs = (items) => ({
 const pages = []
 const papers = manifest.papers ?? []
 const competitions = manifest.competitions ?? []
-const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}attention/">Attention</a> · <a href="${BASE}inference/">Inference</a> · <a href="${BASE}deepseek/">DeepSeek</a> · <a href="${BASE}history/">History</a> · <a href="${BASE}competitions/">Competitions</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
+const nav = `<nav><a href="${BASE}">Home</a> · <a href="${BASE}writings/">Writings</a> · <a href="${BASE}attention/">Attention</a> · <a href="${BASE}inference/">Inference</a> · <a href="${BASE}deepseek/">DeepSeek</a> · <a href="${BASE}optimizers/">Optimizers</a> · <a href="${BASE}history/">History</a> · <a href="${BASE}competitions/">Competitions</a> · <a href="${BASE}papers/">Research papers</a> · <a href="${BASE}demos/">Demos</a> · <a href="${BASE}videos/">Videos</a> · <a href="${BASE}books/">Books</a> · <a href="${BASE}map/">Topic map</a> · <a href="${BASE}about/">About</a></nav>`
 const list = (items) => `<ul>${items.map(([href, title, desc]) => `<li><a href="${href}">${esc(title)}</a>${desc ? `<p>${esc(desc)}</p>` : ''}</li>`).join('')}</ul>`
 
 const partOf = (slug) => manifest.writings.find((w) => w.slug === slug)
@@ -67,6 +67,7 @@ const sections = [
   ['inference', 'Inference', 'LLM inference explained in order: prefill and decode, the KV cache, vLLM, speculative decoding, SGLang, production serving, many GPUs, and a server you run yourself.'],
   ['attention', 'Attention', 'Attention explained in order, in parts of 15 minutes or less: one look back, position, smaller caches, sparse and linear attention, and all the maths with proofs, 3D scenes and sketches.'],
   ['deepseek', 'DeepSeek', 'DeepSeek explained in order: every model, the V3 architecture and its training, R1 and reasoning by rewards, sparse attention, V4, running and serving it, and a page for the maths.'],
+  ['optimizers', 'Optimizers', 'Optimizers explained in order, from one step downhill to momentum, Adam, AdamW, LAMB, Adafactor, Lion, Sophia and SAM: the maths by hand, small experiments, and the pros and cons of each.'],
   ['history', 'History of AI', 'The history of AI in order, in short illustrated pages: the first neuron, the AI winters, CNNs, attention, AlphaGo, the Transformer, ChatGPT, classical machine learning and reinforcement learning.'],
 ].map(([route, name, description]) => ({ ...JSON.parse(fs.readFileSync(path.join(ROOT, `src/data/${route}.json`), 'utf8')), route, name, description }))
 
@@ -328,7 +329,7 @@ for (const pg of pages) {
     if (pg.body.endsWith('</article>')) pg.body = pg.body.slice(0, -10) + credit(meta, pg.route) + '</article>'
   } else {
     const children = [...sourceMeta.values()].filter((x) => !pg.route || x.route.startsWith(pg.route + '/'))
-    const pageFile = { '': 'Home', writings: 'Writings', inference: 'Inference', attention: 'Attention', deepseek: 'Deepseek', history: 'History', competitions: 'Competitions', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
+    const pageFile = { '': 'Home', writings: 'Writings', inference: 'Inference', attention: 'Attention', deepseek: 'Deepseek', history: 'History', optimizers: 'Optimizers', competitions: 'Competitions', books: 'Books', papers: 'Papers', demos: 'Demos', videos: 'Videos', map: 'Map', about: 'About', projects: 'Projects' }[pg.route]
     const paper = papers.find((p) => pg.route.startsWith(p.route + '/'))
     pg.modified = iso(latestDate(children.map((x) => x.updated), pageFile && sourceDates.get(`src/pages/${pageFile}.tsx`), ['','about','projects'].includes(pg.route) && sourceDates.get('src/data/site.json'), pg.route === 'map' && sourceDates.get('src/data/graph.json'), pg.route === 'demos' && [sourceDates.get('src/demos/catalog.ts'), ...[...sourceDates].filter(([file]) => file.startsWith('src/demos/')).map(([, date]) => date)], paper?.updated, paper && [...sourceDates].filter(([file]) => file.startsWith(`src/demos/${paper.slug}/`)).map(([, date]) => date)))
   }
@@ -432,7 +433,7 @@ console.log(`postbuild: ${pages.length} pages with SEO metadata + prerendered co
 // Optional text discovery index. This supplements HTML/sitemaps; it is not a ranking directive.
 const mdLink = (p) => `- [${p.title.replace(/[\[\]\n]/g, ' ')}](${url(p.route)}): ${(p.description ?? '').replace(/\s+/g, ' ')}${p.markdown ? ` [Markdown](${p.markdown})` : ''}`
 const listed = [
-  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings', 'attention', 'inference', 'deepseek', 'history', 'competitions'].includes(p.route))],
+  ['Start here', pages.filter((p) => ['', 'about', 'map', 'books', 'papers', 'demos', 'videos', 'writings', 'attention', 'inference', 'deepseek', 'optimizers', 'history', 'competitions'].includes(p.route))],
   ['Writings', pages.filter((p) => p.route.startsWith('writings/'))],
   ['Competitions and build logs', pages.filter((p) => p.route.startsWith('competitions/'))],
   ...manifest.books.map((b) => [b.title, pages.filter((p) => p.route === `books/${b.slug}` || p.route.startsWith(`books/${b.slug}/`))]),

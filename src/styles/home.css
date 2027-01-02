@@ -257,6 +257,12 @@
 .subject .subject-sketch .fig.sketch { margin: 0; width: 100%; max-width: none; height: 100%; padding: 0; border: 0; background: none; overflow: hidden; }
 .subject .subject-sketch .fig.sketch svg { display: block; width: 100%; min-width: 0; max-width: none; height: 100%; }
 .subject-links { padding: 0 22px 14px; }
+/* an odd last subject takes the whole row: words on the left, the drawing on the right */
+@media (min-width: 901px) {
+  .subject:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .subject:last-child:nth-child(odd) .subject-sketch { grid-column: 2; grid-row: 1 / 3; }
+  .subject:last-child:nth-child(odd) .subject-links { align-self: end; }
+}
 .subject-name { display: block; padding: 20px 22px 0; }
 .subject-name:focus-visible { outline-offset: -4px; border-radius: 18px; }
 .subject-name h3 { margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; color: var(--text-strong); }

@@ -4,6 +4,7 @@ import type { HeadsStatus } from '../three/attn/headsScene'
 import type { PhasesStatus } from '../three/infer/phasesScene'
 import deepseekSketch from '../data/deepseek-sketch.json'
 import historySketch from '../data/history-sketch.json'
+import optimizersSketch from '../data/optimizers-sketch.json'
 import { partsOf, sections, type Section } from '../lib/sections'
 import { Titled } from './icons'
 import { Scene } from './SceneBox'
@@ -49,6 +50,9 @@ export default function Subjects() {
         </Subject>
         <Subject section={sections.deepseek} text="One lab from the inside: how its models are built, trained, taught to reason and served.">
           <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: deepseekSketch.svg }} /></div>
+        </Subject>
+        <Subject section={sections.optimizers} text="The rule that changes a model after each step: from one step downhill to Adam, AdamW and what came after.">
+          <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: optimizersSketch.svg }} /></div>
         </Subject>
         <Subject section={sections.history} text="From one drawn brain cell to the models of today: who had each idea, and what was stuck before it.">
           <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: historySketch.svg }} /></div>

@@ -1,0 +1,29 @@
+== the valley, each weight is its own layer, step = 10% of its length
+GD 0.09  (9.100, -0.800) loss 47.80  (8.281, 0.640) loss 38.38  (7.536, -0.512) loss 31.01
+GD 0.15  (8.500, -2.000) loss 76.12  (7.225, 4.000) loss 186.10  (6.141, -8.000) loss 658.86
+LARS 0.1 (9.000, 0.900) loss 48.60  (8.100, 0.810) loss 39.37  (7.290, 0.729) loss 31.89
+
+== a network with five layers at its first step: length of the weights, of the gradient, and their ratio
+layer 1  (512, 784)  |w|  13.06   |g|  0.0602   |w|/|g|     217
+layer 2  (512, 512)  |w|  13.06   |g|  0.0493   |w|/|g|     265
+layer 3  (512, 512)  |w|  13.06   |g|  0.0517   |w|/|g|     253
+layer 4  (512, 512)  |w|  13.07   |g|  0.0518   |w|/|g|     252
+layer 5  (10, 512)   |w|   1.83   |g|  0.0472   |w|/|g|      39
+
+== digits, batch 128, 1950 steps (5.0 passes over the data), best of 6 rates, 5 new seeds
+momentum  best lr 0.1     test 98.32%  (98.14 to 98.46)   rates within 1 point of the best: 3 of 6
+LARS      best lr 0.003   test 98.35%  (98.25 to 98.54)   rates within 1 point of the best: 2 of 6
+AdamW     best lr 0.003   test 98.39%  (98.28 to 98.56)   rates within 1 point of the best: 4 of 6
+LAMB      best lr 0.01    test 98.34%  (98.27 to 98.43)   rates within 1 point of the best: 2 of 6
+
+== digits, batch 8192, 30 steps (4.9 passes over the data), best of 9 rates, 5 new seeds
+momentum  best lr 0.175   test 72.38%  (55.95 to 82.81)   rates within 1 point of the best: 1 of 9
+LARS      best lr 0.018   test 87.32%  (86.01 to 88.69)   rates within 1 point of the best: 1 of 9
+AdamW     best lr 0.000972 test 88.08%  (87.64 to 88.36)   rates within 1 point of the best: 1 of 9
+LAMB      best lr 0.0175  test 88.25%  (87.22 to 89.21)   rates within 1 point of the best: 2 of 9
+
+== digits, batch 8192, 120 steps (19.7 passes over the data), best of 9 rates, 5 new seeds
+momentum  best lr 0.0972  test 92.05%  (91.35 to 92.52)   rates within 1 point of the best: 1 of 9
+LARS      best lr 0.018   test 98.00%  (97.88 to 98.14)   rates within 1 point of the best: 3 of 9
+AdamW     best lr 0.0102  test 96.79%  (96.54 to 96.94)   rates within 1 point of the best: 4 of 9
+LAMB      best lr 0.03149 test 97.78%  (97.64 to 97.92)   rates within 1 point of the best: 3 of 9

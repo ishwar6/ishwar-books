@@ -1,0 +1,20 @@
+== the shared valley, lr 0.05, rho 0.5
+step 1: slope (10.00, 20.00)  up (10.22, 1.45)  slope there (10.22, 28.94)  new (9.49, -0.45)  loss 47.02
+step 2: slope (9.49, -8.94)  up (9.85, -0.79)  slope there (9.85, -15.80)  new (9.00, 0.34)  loss 41.64
+step 3: slope (9.00, 6.86)  up (9.39, 0.65)  slope there (9.39, 12.92)  new (8.53, -0.30)  loss 37.27
+
+== a level floor: loss = (1 + y^2) x^2 / 2. The place (x, y) after k steps, and the curvature 1 + y^2
+plain   1: (0.50, 1.80)  10: (0.00, 1.73)  50: (0.00, 1.73)  200: (0.00, 1.73)   curvature 4.00
+SAM 0.5 1: (0.15, 1.53)  10: (-0.06, 1.11)  50: (-0.03, 0.33)  200: (-0.03, 0.00)   curvature 1.00
+
+== 4,000 digits, correct labels. 100 passes plain, or 50 with SAM, cost the same
+plain, 100 passes             test 94.20% (93.97 to 94.26)  training labels repeated 100.0%  rise nearby 0.0000
+SAM rho 0.5, 50 passes        test 94.88% (94.75 to 95.03)  training labels repeated 99.8%  rise nearby 0.0015
+plain, best length: 100       test 94.20% (93.97 to 94.26)  training labels repeated 100.0%  rise nearby 0.0000
+SAM rho 0.5, best length: 50  test 94.88% (94.75 to 95.03)  training labels repeated 99.8%  rise nearby 0.0015
+
+== 4,000 digits, 40% wrong labels. 100 passes plain, or 50 with SAM, cost the same
+plain, 100 passes             test 67.34% (66.87 to 67.79)  training labels repeated 100.0%  rise nearby 0.0002
+SAM rho 0.2, 50 passes        test 72.75% (72.54 to 73.03)  training labels repeated 97.5%  rise nearby 0.0083
+plain, best length: 4         test 89.96% (89.60 to 90.25)  training labels repeated 58.4%  rise nearby 0.0256
+SAM rho 0.2, best length: 12  test 91.17% (91.02 to 91.34)  training labels repeated 60.9%  rise nearby 0.0187

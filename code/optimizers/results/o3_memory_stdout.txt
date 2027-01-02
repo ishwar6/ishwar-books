@@ -1,0 +1,26 @@
+== rows times columns: four squared gradients from two row sums and two column sums
+true [[4.0, 8.0], [1.0, 3.0]]   rows [12.0, 4.0]  columns [5.0, 11.0]  sum 16   rebuilt [[3.75, 8.25], [1.25, 2.75]]
+
+== the average of squared gradients inside a letter model after 200 steps of Adam: true value against rebuilt value
+tok.weight             (27, 128)     3,456 numbers from  155   step size within a factor of 2: 98.0%
+blocks.0.qkv.weight    (384, 128)   49,152 numbers from  512   step size within a factor of 2: 76.9%
+blocks.0.out.weight    (128, 128)   16,384 numbers from  256   step size within a factor of 2: 94.1%
+blocks.0.up.weight     (512, 128)   65,536 numbers from  640   step size within a factor of 2: 91.5%
+blocks.0.down.weight   (128, 512)   65,536 numbers from  640   step size within a factor of 2: 94.8%
+head.weight            (27, 128)     3,456 numbers from  155   step size within a factor of 2: 99.5%
+
+== one byte for each number: the average gradient of the same model, 409,600 numbers
+even levels, one scale        middle error 100.0%   became exactly zero: 77.2%
+even levels, blocks of 2048   middle error   2.5%   became exactly zero: 3.9%
+dense near zero, one scale    middle error   5.1%   became exactly zero: 0.0%
+dense near zero, blocks       middle error   1.6%   became exactly zero: 0.0%
+
+== letter model, 409,600 weights, 400 steps, 5 learning rates on 2 seeds, then 3 new seeds
+AdamW                  best lr 0.004    held-out loss 1.932  (1.908 to 1.952)
+                       memory between steps 3,276,800 bytes, 8.00 for each weight
+Adafactor              best lr 0.16     held-out loss 1.895  (1.884 to 1.906)
+                       memory between steps    23,512 bytes, 0.06 for each weight
+8-bit Adam             best lr 0.004    held-out loss 1.916  (1.892 to 1.935)
+                       memory between steps   869,920 bytes, 2.12 for each weight
+8-bit, naive           best lr 0.008    held-out loss 2.865  (2.865 to 2.865)
+                       memory between steps   868,424 bytes, 2.12 for each weight

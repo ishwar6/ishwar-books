@@ -1,0 +1,31 @@
+== 1. One weight. loss = (w - 3)^2, start at w = 0
+nudge w = 1 by 0.01: loss 4.0000 -> 3.9601, change / nudge = -3.99;  rule 2(w - 3) = -4
+rate 0.01  w:   0.00    0.06    0.12    0.18    0.23    0.29  ...  after 10:    0.55
+rate 0.1   w:   0.00    0.60    1.08    1.46    1.77    2.02  ...  after 10:    2.68
+rate 0.5   w:   0.00    3.00    3.00    3.00    3.00    3.00  ...  after 10:    3.00
+rate 0.9   w:   0.00    5.40    1.08    4.54    1.77    3.98  ...  after 10:    2.68
+rate 1.0   w:   0.00    6.00    0.00    6.00    0.00    6.00  ...  after 10:    0.00
+rate 1.1   w:   0.00    6.60   -1.32    8.18   -3.22   10.46  ...  after 10:  -15.58
+
+== 2. Two weights. loss = (x^2 + 20 y^2) / 2, start (10, 1), loss 60
+rate 0.01   after 20 steps: x =   8.179  y =    0.0115  loss      33.4   below 0.01 after: not in 400
+rate 0.05   after 20 steps: x =   3.585  y =         0  loss      6.43   below 0.01 after: 84
+rate 0.09   after 20 steps: x =   1.516  y =    0.0115  loss      1.15   below 0.01 after: 46
+rate 0.0952 after 20 steps: x =   1.352  y =     0.133  loss      1.09   below 0.01 after: 44
+rate 0.101  after 20 steps: x =   1.189  y =      1.49  loss      22.8   below 0.01 after: never
+rate 0.11   after 20 steps: x =   0.972  y =      38.3  loss  1.47e+04   below 0.01 after: never
+
+== 3. The same three steps, by hand and by PyTorch 2.14.1
+step 1: PyTorch (9.1000, -0.8000)   by hand (9.1000, -0.8000)
+step 2: PyTorch (8.2810, 0.6400)   by hand (8.2810, 0.6400)
+step 3: PyTorch (7.5357, -0.5120)   by hand (7.5357, -0.5120)
+
+== 4. A network of 55,050 weights learns to read digits (one pass, 938 steps, 3 seeds)
+rate 0.0001  loss  2.303   wrong on new digits  91.2%
+rate 0.001   loss  2.278   wrong on new digits  80.9%
+rate 0.01    loss  0.868   wrong on new digits  21.8%
+rate 0.03    loss  0.360   wrong on new digits  10.4%
+rate 0.1     loss  0.220   wrong on new digits   6.8%
+rate 0.3     loss  0.140   wrong on new digits   4.9%
+rate 1.0     loss  0.177   wrong on new digits   5.7%
+rate 3.0     loss  2.318   wrong on new digits  89.6%

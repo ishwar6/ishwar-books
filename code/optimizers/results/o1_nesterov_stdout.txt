@@ -1,0 +1,24 @@
+== 1. Three steps in the valley, rate 0.04, beta 0.9
+step 1: look at (10.0000, 1.0000)  g (10.000, 20.000)  m (10.000, 20.000)  w (9.6000, 0.2000)
+        next look-ahead point (9.2400, -0.5200)   PyTorch weight (9.2400, -0.5200)
+step 2: look at (9.2400, -0.5200)  g (9.240, -10.400)  m (18.240, 7.600)  w (8.8704, -0.1040)
+        next look-ahead point (8.2138, -0.3776)   PyTorch weight (8.2138, -0.3776)
+step 3: look at (8.2138, -0.3776)  g (8.214, -7.552)  m (24.630, -0.712)  w (7.8852, -0.0755)
+        next look-ahead point (6.9985, -0.0499)   PyTorch weight (6.9985, -0.0499)
+
+== 2. The same settings for both: rate 0.04, beta 0.9
+momentum: below 0.01 after 82 steps;  farthest x on the other side -4.36;  largest |y| after step 10: 0.5612
+nesterov: below 0.01 after 54 steps;  farthest x on the other side -3.08;  largest |y| after step 10: 0.0001
+beta that each weight feels, 0.9 x (1 - 0.04 x curvature): flat 0.864, steep 0.180
+curvature  1: part of the distance left after each step, momentum 0.949, nesterov 0.930
+curvature 20: part of the distance left after each step, momentum 0.949, nesterov 0.424
+
+== 3. The price: a smaller safe range (steep weight, curvature 20)
+beta 0.5: nesterov 0.0750 (formula 0.0750), momentum 0.1500
+beta 0.9: nesterov 0.0679 (formula 0.0679), momentum 0.1900
+
+== 4. Digits, one pass, batch 64, 3 seeds
+beta 0.9  momentum: best rate 0.1    loss 0.133  wrong 4.7%     at rate 0.1: loss 0.133
+beta 0.9  nesterov: best rate 0.1    loss 0.129  wrong 4.8%     at rate 0.1: loss 0.129
+beta 0.99 momentum: best rate 0.01   loss 0.166  wrong 5.7%     at rate 0.1: loss 2.343
+beta 0.99 nesterov: best rate 0.01   loss 0.153  wrong 5.5%     at rate 0.1: loss 2.325

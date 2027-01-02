@@ -1,0 +1,59 @@
+{
+  "pages": {
+    "writings/optimizer-adagrad": {
+      "centre": "AdaGrad",
+      "say": "Each weight divides the learning rate by the root of the sum of its own squared slopes.",
+      "branches": [
+        { "t": "The failure", "c": "bad", "n": ["one rate for all weights", "rare words hardly learn"] },
+        { "t": "The rule", "c": 1, "n": ["G adds up all squared slopes", "step = rate × slope / root of G"] },
+        { "t": "Why this formula", "c": 4, "n": ["two costs: too slow, too jumpy", "best where both are equal"] },
+        { "t": "What you get", "c": 3, "n": ["first step = the rate, for every weight", "film reviews: 14.9% to 11.7% wrong"] },
+        { "t": "The flaw", "c": 2, "n": ["G only grows", "the steps fade like 1/√t"] }
+      ]
+    },
+    "writings/optimizer-rmsprop-and-adadelta": {
+      "centre": "Learn to forget",
+      "say": "A moving average forgets old slopes, so the steps do not fade away.",
+      "branches": [
+        { "t": "The failure", "c": "bad", "n": ["AdaGrad never forgets", "old large slopes freeze the weight"] },
+        { "t": "RMSProp", "c": 1, "n": ["v = β v + (1 − β) g²", "looks back about 1/(1 − β) steps"] },
+        { "t": "Why not the sign?", "c": 4, "n": ["nine times +0.1, once −0.9", "the sign alone runs away"] },
+        { "t": "AdaDelta", "c": 3, "n": ["divides by typical slopes", "multiplies by its own last moves", "no learning rate, slow start"] },
+        { "t": "Still weak", "c": 2, "n": ["the first step is too long", "it hops around the goal"] }
+      ]
+    },
+    "writings/optimizer-adam": {
+      "centre": "Adam",
+      "say": "Momentum for the direction, RMSProp for the size, and a repair for the start.",
+      "branches": [
+        { "t": "Two memories", "c": 1, "n": ["m: average slope, β₁ is 0.9", "v: average squared slope, 0.999"] },
+        { "t": "A fair start", "c": 2, "n": ["both averages start at 0", "divide by 1 − β to the power t", "else: up to 6.6 times too long"] },
+        { "t": "The step", "c": 3, "n": ["rate × m / root of v", "about one rate long, or shorter", "short when slopes disagree"] },
+        { "t": "Good to know", "c": 4, "n": ["first try: rate 0.001", "the scale of the loss cancels"] },
+        { "t": "Weak at", "c": "bad", "n": ["two more numbers per weight", "weight decay inside the slope"] }
+      ]
+    },
+    "writings/optimizer-adamw": {
+      "centre": "AdamW",
+      "say": "Shrink the weight directly, and keep the pull out of Adam's memories.",
+      "branches": [
+        { "t": "Weight decay", "c": 1, "n": ["each weight loses a small share", "a weight must earn its size"] },
+        { "t": "What broke", "c": "bad", "n": ["L2 puts the pull into the slope", "Adam divides it away", "loud: hardly pulled, quiet: crushed"] },
+        { "t": "The repair", "c": 3, "n": ["move one term out of the slope", "same share for every weight"] },
+        { "t": "Settings", "c": 2, "n": ["share = rate × decay", "decay 0.01 to 0.1", "none for biases and scales"] },
+        { "t": "Today", "c": 4, "n": ["LLaMA, Llama 3, DeepSeek-V3", "in PyTorch: AdamW, not Adam"] }
+      ]
+    },
+    "writings/optimizer-adam-repairs": {
+      "centre": "Repairs of Adam",
+      "say": "Each repair changes one part: the size, the direction or the start.",
+      "branches": [
+        { "t": "The size", "c": 3, "n": ["AMSGrad: never forget the largest", "AdaMax: largest slope, no average", "AdaBelief: divide by the surprise"] },
+        { "t": "The direction", "c": 1, "n": ["NAdam: a look ahead", "Adan: adds the change of the slope"] },
+        { "t": "The start", "c": 2, "n": ["RAdam: a warm-up that is built in", "no v in the first 5 steps"] },
+        { "t": "The honest race", "c": 4, "n": ["15 optimizers, over 50,000 runs", "none beats a tuned Adam everywhere"] },
+        { "t": "What to do", "c": 0, "n": ["start with AdamW", "tune the rate before the name"] }
+      ]
+    }
+  }
+}

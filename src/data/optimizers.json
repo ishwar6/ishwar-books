@@ -1,0 +1,114 @@
+{
+  "title": "Optimizers",
+  "series": "Optimizers from the Ground Up",
+  "lead": "An optimizer is the rule that changes a model after each training step. Start with one step downhill. Then each page takes one thing that goes wrong, and repairs it: momentum, Adam, AdamW and the methods after them. Every page has the maths, a run of our own, and the pros and cons.",
+  "stages": [
+    {
+      "title": "Walking downhill",
+      "text": "The simplest rule, and what memory adds to it.",
+      "parts": [
+        {
+          "slug": "optimizer-what-it-does",
+          "line": "The loss, the slope, the step and the learning rate, by hand."
+        },
+        {
+          "slug": "optimizer-sgd-and-mini-batches",
+          "line": "Why a few examples are enough, and what the batch size buys."
+        },
+        {
+          "slug": "optimizer-momentum",
+          "line": "Old slopes add up: jumps cancel, steady progress grows."
+        },
+        {
+          "slug": "optimizer-nesterov",
+          "line": "Measure the slope where you are about to land."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "A step for each weight",
+      "text": "Some weights see large slopes, some see them rarely. The road to Adam, and to AdamW, which trains most large models.",
+      "parts": [
+        {
+          "slug": "optimizer-adagrad",
+          "line": "Rare slopes get longer steps."
+        },
+        {
+          "slug": "optimizer-rmsprop-and-adadelta",
+          "line": "A memory that fades, so the steps do not."
+        },
+        {
+          "slug": "optimizer-adam",
+          "line": "Direction and size together, with a corrected start."
+        },
+        {
+          "slug": "optimizer-adamw",
+          "line": "Why Adam divides the decay away, and the one moved term."
+        },
+        {
+          "slug": "optimizer-adam-repairs",
+          "line": "Six small changes, what each one repairs, and a race."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/transformer/tr-adam-and-warm-up",
+          "text": "Adam and warm-up in the Transformer paper"
+        }
+      ]
+    },
+    {
+      "title": "Bigger batches, less memory",
+      "text": "Hundreds of GPUs need longer steps, and large models leave little room for the notes of Adam.",
+      "parts": [
+        {
+          "slug": "optimizer-lars-and-lamb",
+          "line": "Every layer takes a step that fits its own size, for very large batches."
+        },
+        {
+          "slug": "optimizer-adafactor-and-8-bit-adam",
+          "line": "Two ways to shrink the 8 bytes that Adam keeps for each weight."
+        },
+        {
+          "slug": "optimizer-lion",
+          "line": "Keep only the direction of each slope, and store half as much as Adam."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "The shape of the ground",
+      "text": "How fast the slope changes tells how far the bottom is, and how safe it is to stop there.",
+      "parts": [
+        {
+          "slug": "optimizer-sophia",
+          "line": "Divide by a cheap estimate of the curvature, and never step farther than the learning rate."
+        },
+        {
+          "slug": "optimizer-sharpness-aware",
+          "line": "Look a little uphill first, to end in a place that is low all around."
+        }
+      ],
+      "more": []
+    },
+    {
+      "title": "Muon, and a race on a laptop",
+      "text": "Muon makes one step for a whole matrix of weights. These pages are in other parts of the site.",
+      "parts": [],
+      "pages": [
+        {
+          "to": "/papers/deepseek-v4/part-7-the-muon-optimizer",
+          "title": "The Muon Optimizer",
+          "line": "How it works, and why DeepSeek-V4 uses it for most of its weights and AdamW for the rest."
+        },
+        {
+          "to": "/writings/racing-adamw-on-a-laptop",
+          "title": "Racing AdamW on a Laptop",
+          "line": "AdamW and Muon in many rounds of experiments on one small language model."
+        }
+      ],
+      "more": []
+    }
+  ]
+}

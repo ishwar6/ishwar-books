@@ -1,0 +1,31 @@
+{"pages":{
+"writings/optimizer-lars-and-lamb":{"centre":"LARS and LAMB","say":"Each layer takes a step that fits its own size.","branches":[
+{"t":"The failure","c":"bad","n":["large batch, few steps, so long steps","one rate: too small for A, too large for B","step B: 10 times its own length"]},
+{"t":"The trust ratio","c":1,"n":["length of weights ÷ length of step","one number for each layer","every step = the same share, such as 1%"]},
+{"t":"Two recipes","c":2,"n":["LARS: scale the gradient, add momentum","LAMB: scale the whole step of Adam"]},
+{"t":"Take care","c":4,"n":["a layer at zero never moves","biases get no trust ratio"]},
+{"t":"The reality check","c":3,"n":["2021: tuned Nesterov and Adam keep up","so it is a help, not the only way"]}]},
+"writings/optimizer-adafactor-and-8-bit-adam":{"centre":"Less memory","say":"Adam stores 8 bytes for each weight. Two ways to store less.","branches":[
+{"t":"The problem","c":"bad","n":["two averages of 4 bytes each","7 billion weights: 56 GB of notes"]},
+{"t":"Adafactor","c":2,"n":["keep row sums and column sums","row × column ÷ total","exact if each entry is row part × column part"]},
+{"t":"Its other parts","c":4,"n":["memory that grows, no bias correction","clip the whole update","step as a share of the weights"]},
+{"t":"8-bit Adam","c":1,"n":["one byte for each number","a scale for each block of 2,048","many levels near zero"]},
+{"t":"Which one?","c":3,"n":["8-bit first: same settings as AdamW","Adafactor when 2 bytes are too much"]}]},
+"writings/optimizer-lion":{"centre":"Lion","say":"Keep the direction of each slope and throw the size away.","branches":[
+{"t":"Only the sign","c":1,"n":["Adam's first step is already ±1","best step if no weight may move more than η"]},
+{"t":"What it loses","c":"bad","n":["−1, −1, −1, +4: the vote is wrong","average first, then take the sign"]},
+{"t":"Lion","c":2,"n":["10% new gradient in the mix for today","1% in the memory","one number for each weight"]},
+{"t":"The step","c":4,"n":["never gets shorter by itself","needs a falling learning rate","rate 3 to 10 times below AdamW"]},
+{"t":"Results","c":3,"n":["found by a search over programs","later tests: close to AdamW"]}]},
+"writings/optimizer-sophia":{"centre":"Sophia","say":"Slope divided by curvature tells how far the bottom is.","branches":[
+{"t":"Newton's step","c":1,"n":["− slope ÷ curvature","perfect in a parabola","goes up where the surface bends down"]},
+{"t":"The clip","c":3,"n":["small step: trust the curvature","large step: only the sign","never longer than the learning rate"]},
+{"t":"Cheap curvature","c":2,"n":["random signs: the rest cancels","labels drawn from the model, squared","only once in 10 steps"]},
+{"t":"The dispute","c":"bad","n":["claim: half the steps of AdamW","later: the AdamW rate was too low","tune the old method with equal care"]}]},
+"writings/optimizer-sharpness-aware":{"centre":"SAM","say":"Look for a place where the whole neighbourhood is low.","branches":[
+{"t":"The goal","c":1,"n":["good results on new data","lower the worst loss within ρ"]},
+{"t":"One step","c":2,"n":["slope here","climb by ρ","slope up there","go back, then step"]},
+{"t":"What it does","c":3,"n":["loss + ρ × length of the gradient","slides to the wide end of a level floor"]},
+{"t":"The cost","c":4,"n":["two gradients for each step","a wrapper around any optimizer"]},
+{"t":"Open question","c":"bad","n":["sharpness can change, outputs the same","flat models can still be bad"]}]}
+}}

@@ -116,7 +116,7 @@ export default function Prose({ html }: { html: string }) {
   }, [html, navigate])
 
   const kind = boxes[0]?.dataset.scene ?? ''   // one page has scenes of one subject
-  const Scenes = kind.startsWith('attn_') ? AttentionScenes : kind.startsWith('ds_') ? DeepseekScenes : kind.startsWith('pp_') ? PaperScenes : OPTIMIZERS.includes(kind) ? OptimizerScenes : InferenceScenes
+  const Scenes = kind.startsWith('attn_') ? AttentionScenes : kind.startsWith('ds_') ? DeepseekScenes : kind.startsWith('pp_') ? PaperScenes : kind.startsWith('opt_') || OPTIMIZERS.includes(kind) ? OptimizerScenes : InferenceScenes
   return (
     <>
       <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />

@@ -6,6 +6,9 @@ import type { InputsStatus } from '../three/optim/inputsScene'
 import type { MuonStatus } from '../three/optim/muonScene'
 import type { RaceStatus } from '../three/optim/raceScene'
 import { Key, Modes, Scene } from './SceneBox'
+import { SCENES as O1 } from './optimizers/o1'
+import { SCENES as O2 } from './optimizers/o2'
+import { SCENES as O3 } from './optimizers/o3'
 
 function Race() {
   return (
@@ -126,7 +129,7 @@ function Inputs() {
   )
 }
 
-const SCENES: Record<string, () => ReactNode> = { race: Race, adamw: Adamw, muon: Muon, average: Average, inputs: Inputs }
+const SCENES: Record<string, () => ReactNode> = { ...O1, ...O2, ...O3, race: Race, adamw: Adamw, muon: Muon, average: Average, inputs: Inputs }
 
 /** Puts each scene into its placeholder in the article. */
 export default function OptimizerScenes({ boxes }: { boxes: HTMLElement[] }) {

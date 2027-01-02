@@ -1,0 +1,22 @@
+== the valley with Lion, lr 0.5, beta1 0.9, beta2 0.99
+step 1: gradient (10.00, 20.00)  mix (1.0000, 2.0000)  sign (+1, +1)  new place (9.5, 0.5)  loss 47.625
+step 2: gradient (9.50, 10.00)  mix (1.0400, 1.1800)  sign (+1, +1)  new place (9.0, 0.0)  loss 40.500
+step 3: gradient (9.00, 0.00)  mix (1.0746, 0.2682)  sign (+1, +1)  new place (8.5, -0.5)  loss 38.625
+after 20 steps: x = 0.0, y = 0.0, loss 0.00.   The step never gets shorter: last ten losses 2.00 to 17.62
+
+== one noisy weight: true slope 1, noise 3 times as large. How often is the sign right?
+workers  1:  majority of signs 63.1%   sign of the full average 63.1%   bits for each weight  1 or 32
+workers  3:  majority of signs 69.1%   sign of the full average 72.0%   bits for each weight  3 or 96
+workers  9:  majority of signs 79.4%   sign of the full average 84.1%   bits for each weight  9 or 288
+workers 27:  majority of signs 91.8%   sign of the full average 95.8%   bits for each weight 27 or 864
+workers 81:  majority of signs 99.2%   sign of the full average 99.9%   bits for each weight 81 or 2,592
+
+== letter model, the same 25,600 pieces of text in each row, 5 learning rates on 2 seeds, then 3 new seeds
+AdamW batch 16         best lr 0.008    held-out loss 1.748  (1.740 to 1.757)
+Lion batch 16          best lr 0.0008   held-out loss 1.881  (1.876 to 1.885)
+AdamW                  best lr 0.004    held-out loss 1.932  (1.908 to 1.952)
+Lion batch 64          best lr 0.0008   held-out loss 2.147  (2.124 to 2.167)
+AdamW batch 256        best lr 0.002    held-out loss 2.386  (2.357 to 2.426)
+Lion batch 256         best lr 0.0008   held-out loss 2.380  (2.378 to 2.383)
+signSGD batch 64       best lr 0.0016   held-out loss 2.269  (2.256 to 2.291)   (largest or smallest lr)
+sign of momentum       best lr 0.0004   held-out loss 2.093  (2.082 to 2.111)

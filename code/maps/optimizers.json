@@ -1,0 +1,49 @@
+{
+ "pages": {},
+ "series": {
+  "optimizers": {
+   "centre": "Optimizers",
+   "say": "All fourteen pages in one line each. Tap a line to open its page.",
+   "branches": [
+    {
+     "t": "Walking downhill",
+     "c": 1,
+     "pages": {
+      "writings/optimizer-what-it-does": "a step against the slope",
+      "writings/optimizer-sgd-and-mini-batches": "a spoon of data, not the pot",
+      "writings/optimizer-momentum": "steady slopes add up",
+      "writings/optimizer-nesterov": "look where you will land"
+     }
+    },
+    {
+     "t": "A step for each weight",
+     "c": 2,
+     "pages": {
+      "writings/optimizer-adagrad": "rare slopes, longer steps",
+      "writings/optimizer-rmsprop-and-adadelta": "a memory that fades",
+      "writings/optimizer-adam": "direction and size together",
+      "writings/optimizer-adamw": "weight decay outside Adam",
+      "writings/optimizer-adam-repairs": "six small changes"
+     }
+    },
+    {
+     "t": "Bigger batches, less memory",
+     "c": 4,
+     "pages": {
+      "writings/optimizer-lars-and-lamb": "a step that fits each layer",
+      "writings/optimizer-adafactor-and-8-bit-adam": "the same step, less memory",
+      "writings/optimizer-lion": "only plus or minus"
+     }
+    },
+    {
+     "t": "The shape of the ground",
+     "c": 3,
+     "pages": {
+      "writings/optimizer-sophia": "divide by the curvature",
+      "writings/optimizer-sharpness-aware": "look uphill first"
+     }
+    }
+   ]
+  }
+ }
+}

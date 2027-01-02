@@ -1,0 +1,28 @@
+== 1. A steady slope of 1: how large does m get? (beta = 0.9)
+m after 1, 2, 3, 10, 50 steps: 1.00, 1.90, 2.71, 6.51, 9.95   limit 1 / (1 - 0.9) = 10
+a slope that flips, +1, -1, +1 ...: after 50 steps m = -0.52, limit in size 1 / 1.9 = 0.53
+
+== 2. Three steps in the valley, rate 0.04, beta 0.5
+step 1: g (10.000, 20.000)  m (10.000, 20.000)  w (9.6000, 0.2000)   PyTorch (9.6000, 0.2000)
+step 2: g (9.600, 4.000)  m (14.600, 14.000)  w (9.0160, -0.3600)   PyTorch (9.0160, -0.3600)
+step 3: g (9.016, -7.200)  m (16.316, -0.200)  w (8.3634, -0.3520)   PyTorch (8.3634, -0.3520)
+
+== 3. Steps until the loss stays below 0.01
+plain, rate 0.09                             46 steps
+plain, best rate 2/21 = 0.0952               44 steps
+momentum 0.5, rate 0.09                      17 steps
+momentum 0.403, rate 0.1336 (Polyak)         16 steps
+momentum 0.9, rate 0.09                      83 steps
+momentum 0.9, rate 0.01                      83 steps
+best of 3,678 settings on a grid: 10 steps, rate 0.138, beta 0.46
+
+== 4. The largest safe rate for the steep weight (curvature 20)
+beta 0: measured 0.1000   2(1 + beta) / 20 = 0.1000
+beta 0.5: measured 0.1500   2(1 + beta) / 20 = 0.1500
+beta 0.9: measured 0.1900   2(1 + beta) / 20 = 0.1900
+
+== 5. Digits, one pass, batch 64, 3 seeds, each with its best rate
+plain      best rate 0.3    loss 0.140  wrong 4.9%     at rate 0.01: loss 0.868
+beta 0.5   best rate 0.3    loss 0.119  wrong 4.4%     at rate 0.01: loss 0.447
+beta 0.9   best rate 0.1    loss 0.133  wrong 4.7%     at rate 0.01: loss 0.223
+beta 0.99  best rate 0.01   loss 0.166  wrong 5.7%     at rate 0.01: loss 0.166

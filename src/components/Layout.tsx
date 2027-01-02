@@ -21,9 +21,9 @@ export function FontSizeControl({ size, setSize }: { size: FontSize; setSize: (f
 }
 
 /** In the header row. Every page, these too, is in the menu. */
-const MAIN = [['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/history', 'History'], ['/papers', 'Papers'], ['/writings', 'Writings'], ['/about', 'About']] as const
+const MAIN = [['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/optimizers', 'Optimizers'], ['/history', 'History'], ['/papers', 'Papers'], ['/writings', 'Writings'], ['/about', 'About']] as const
 const ALL = [
-  ['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/history', 'History'], ['/papers', 'Papers'], ['/demos', 'Demos'],
+  ['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/optimizers', 'Optimizers'], ['/history', 'History'], ['/papers', 'Papers'], ['/demos', 'Demos'],
   ['/writings', 'Writings'], ['/videos', 'Videos'], ['/books', 'Books'], ['/competitions', 'Competitions'], ['/map', 'Topic map'], ['/about', 'About'],
 ] as const
 
@@ -109,6 +109,7 @@ export default function Layout() {
               <Link to="/attention">Attention</Link>
               <Link to="/inference">Inference engineering</Link>
               <Link to="/deepseek">DeepSeek</Link>
+              <Link to="/optimizers">Optimizers</Link>
               <Link to="/history">History</Link>
               <Link to="/competitions">Competitions ({competitions.length})</Link>
               <Link to="/papers">Research papers ({papers.length})</Link>
