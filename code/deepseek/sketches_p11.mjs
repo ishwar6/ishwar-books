@@ -1,4 +1,4 @@
-// The whiteboard sketches of DeepSeek Part 11 (the releases of September to December 2026). Every number is on the page the sketch is in.
+// The whiteboard sketches of DeepSeek Part 11 (the ideas in the models of September to December 2026, and the kernels under them). Every number is on the page the sketch is in.
 // Usage: node code/deepseek/sketches_p11.mjs   (writes results/sketches_p11.json; build.sh runs it before the assembler)
 // Colours: blue = input or the earlier state, orange = the model, green = what is kept or gained, violet = a tool or a helper, red = the cost.
 import fs from 'node:fs'
@@ -6,16 +6,18 @@ import { Sketch } from '../papers/sketch.mjs'
 const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
-// kind: a timeline (page 1)
-draw('d11_time', 400, 'A timeline of late 2026. 10 September: V4.1-Flash and lower prices. 17 October: V4.1-Flash-1017 and the Search API. 13 November: the application APIs. 14 December: V4.1-Flash-1214 with parallel tool calls and computer use.', (s) => {
-  s.text(14, 30, 'September to December 2026', { size: 22, bold: true, anchor: 'start' })
-  s.arrow(20, 200, 584, 200, 0, { thick: true })
-  ;[[84, '10 Sep', 'V4.1-Flash', 'lower prices', 3, 1], [232, '17 Oct', 'Flash-1017', 'Search API', 1, 0], [380, '13 Nov', 'app features', 'as APIs', 4, 1], [516, '14 Dec', 'Flash-1214', 'tools in parallel', 3, 0]].forEach(([x, d, a, b, c, up]) => {
-    s.circle(x, 200, 24, c)
-    if (up) s.text(x, 96, d, { size: 21, bold: true }).text(x, 126, a, { size: 20 }).text(x, 154, b, { size: 20 })
-    else s.text(x, 250, d, { size: 21, bold: true }).text(x, 280, a, { size: 20 }).text(x, 308, b, { size: 20 })
-  })
-  s.text(300, 372, 'one new generation, then the same network trained again', { size: 19.5, c: 'q' })
+// kind: strips, one above the other (page 1)
+draw('d11_prefix', 400, 'Two prompts as strips of pieces. Top: rules, tools, history and a new line at the end. The first three match the last request and are reused; only the new line is computed. Bottom: a clock on line 1 has changed, so the clock, the rules, the tools and the history are all computed again.', (s) => {
+  s.text(14, 30, 'the next request, in two orders', { size: 22, bold: true, anchor: 'start' })
+  s.text(14, 76, 'the change is at the end', { size: 20, anchor: 'start' })
+  ;[[14, 108, 'rules'], [126, 108, 'tools'], [238, 238, 'history']].forEach(([x, w, t]) => s.box(x, 90, w, 54, 3, [t], { size: 20, r: 8 }))
+  s.box(480, 90, 106, 54, 'bad', ['clock'], { size: 20, r: 8 })
+  s.text(245, 178, 'reused from the cache', { size: 20, c: 3, bold: true }).text(533, 178, 'computed', { size: 20, c: 'bad', bold: true })
+  s.line(14, 206, 586, 206, 0, { dash: true })
+  s.text(14, 250, 'the same change is at the top', { size: 20, anchor: 'start' })
+  ;[[14, 106, 'clock'], [124, 108, 'rules'], [236, 108, 'tools'], [348, 238, 'history']].forEach(([x, w, t]) => s.box(x, 264, w, 54, 'bad', [t], { size: 20, r: 8 }))
+  s.text(300, 352, 'all computed again', { size: 20, c: 'bad', bold: true })
+  s.text(300, 386, 'a match must start at the first token', { size: 19.5, c: 'q' })
 })
 
 // kind: before and after (page 1)

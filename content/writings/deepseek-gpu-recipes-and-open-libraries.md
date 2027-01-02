@@ -158,7 +158,7 @@ TFLOPS means a million million arithmetic operations per second, a measure of ho
 > [!DEFINITION] RDMA
 > Remote direct memory access. One machine's network card writes straight into another machine's memory, without the other CPU's help. InfiniBand uses it; DeepEP depends on it for low latency.
 
-The list grew in the autumn of 2026. DeepSeek's GitHub account added DeepSelect in September ("TopK kernels for DeepSeek Sparse Attention (DSA) and Samplers") and DeepJIT ("A lightweight library for xPU kernel JIT compilation"). It also added DeepEP-Ascend and DeepGEMM-Ascend, the versions of two libraries above for Huawei's chips. DeepInfer uses all of them. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers the other new repositories and models of those months.
+The list grew in the autumn of 2026. DeepSeek's GitHub account added DeepSelect in September ("TopK kernels for DeepSeek Sparse Attention (DSA) and Samplers") and DeepJIT ("A lightweight library for xPU kernel JIT compilation"). It also added DeepEP-Ascend and DeepGEMM-Ascend, the versions of two libraries above for Huawei's chips. DeepInfer uses all of them. [The page under the late-2026 models](deepseek-late-2026-kernels-chips-and-sandboxes.md#the-ports-to-huawei-ascend) explains these kernels and ports.
 
 FlashMLA's 2026 updates come with a warning for older models. In September 2026 the main branch "removed support for the Hopper architecture and for earlier models (including DeepSeek V3 / V3.2 / V4.0)". Hopper is the family of the H100, H800 and H200. The older kernels live on at commit `ba89a34`.
 

@@ -232,7 +232,7 @@ Second, V4 is a new run, and the recipe changed a lot. It trains on twice the da
 
 Third, the reports of V3.2, V4 and V4.1 and the card of V3.1 give no GPU hours. Only R1 has a second public table: 147K GPU hours on top of the V3 base, or $294K (R1 paper, page 37). Any cost you read for V4 is somebody's estimate.
 
-We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-1017 and V4.1-Flash-1214 (14 December 2026), come with release notes and no new report. The change log says that V4.1-Flash "was jointly trained on NVIDIA and Ascend 950DT GPUs". It gives no training tokens, no number of chips and no cost. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what they do say. The training libraries are still maintained: the DeepGEMM news of 26 November 2026 lists faster fused kernels for expert layers and stochastic rounding for FP8 products.
+We checked this again on 1 January 2027. The two newest releases, V4.1-Flash-1017 and V4.1-Flash-1214 (14 December 2026), come with release notes and no new report. The change log says that V4.1-Flash "was jointly trained on NVIDIA and Ascend 950DT GPUs". It gives no training tokens, no number of chips and no cost. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains what training the same network again can change. The training libraries are still maintained: the DeepGEMM news of 26 November 2026 lists faster fused kernels for expert layers and stochastic rounding for FP8 products.
 
 **That is the whole of V3's training.** A bill of GPU hours, a plan that fits a weak link, a schedule that hides the network, and one-byte numbers with a scale for each small group.
 

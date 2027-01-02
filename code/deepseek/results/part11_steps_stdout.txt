@@ -1,0 +1,14 @@
+Six tool calls: start 4 s, write 1 s for each call, tools 2 s
+what depends on what         turns  formula  measured
+no call needs another            1     12 s    12.1 s
+find, 3 reads, edit, test        4     30 s    30.6 s
+every call needs the last        6     42 s    42.9 s
+
+A task of n steps, each right with chance 0.95 (200,000 tasks)
+"check": a check finds 80% of the wrong steps and gives one more try
+   n   no check   0.95^n   with check   0.988^n
+   1      95.0%    95.0%        98.8%     98.8%
+   5      77.3%    77.4%        94.2%     94.1%
+  10      59.9%    59.9%        88.6%     88.6%
+  20      35.9%    35.8%        78.4%     78.5%
+  50       7.8%     7.7%        54.8%     54.7%

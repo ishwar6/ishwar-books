@@ -28,14 +28,126 @@
   "ok": true
  },
  {
-  "id": "agent-cache-bill",
-  "name": "The input bill of a 100-step agent (inline)",
+  "id": "graph-of-calls",
+  "name": "The time of calls that need each other (inline)",
   "tex": [],
-  "kind": "count",
-  "source": "DeepSeek pricing page, read 1 January 2027",
-  "url": "https://api-docs.deepseek.com/quick_start/pricing",
-  "matters": "A hit costs one fiftieth of a miss, so the cache decides the price of an agent.",
-  "at": "the-new-prices",
+  "kind": "derived",
+  "source": "Our own sum over the turns",
+  "url": "",
+  "matters": "The longest chain of calls that need each other sets the smallest number of turns.",
+  "at": "when-one-call-needs-another",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "one-push",
+  "name": "One push of a policy with two actions",
+  "tex": [
+   "z_j \\leftarrow z_j + \\eta \\, (r - b) \\left(\\mathbb{1}[j = a] - p_j\\right)"
+  ],
+  "kind": "standard",
+  "source": "Williams (1992), REINFORCE, for a softmax",
+  "url": "https://doi.org/10.1007/BF00992696",
+  "matters": "It changes what the model tends to do without any change of its shape.",
+  "at": "one-push-by-hand",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "agent-input",
+  "name": "The input tokens of an agent",
+  "tex": [
+   "I = \\sum_{i=0}^{n-1} (P + i\\,d) = nP + d\\,\\frac{n(n-1)}{2}"
+  ],
+  "kind": "derived",
+  "source": "Our own sum over the requests",
+  "url": "",
+  "matters": "The input grows with the square of the number of turns, because each request repeats the history.",
+  "at": "count-the-tokens-not-the-requests",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "agent-computed",
+  "name": "The tokens that a perfect prefix cache leaves to compute",
+  "tex": [
+   "M = P + (n-1)\\,d, \\qquad \\text{hit rate} = 1 - \\frac{M}{I}"
+  ],
+  "kind": "derived",
+  "source": "Our own count",
+  "url": "",
+  "matters": "With a perfect cache the work grows with the length of the last request, not with the square of the turns.",
+  "at": "count-the-tokens-not-the-requests",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "steps-multiply",
+  "name": "The chance to finish a task of n steps",
+  "tex": [
+   "P_{\\text{task}} = p^{\\,n}"
+  ],
+  "kind": "standard",
+  "source": "The product rule for independent events",
+  "url": "https://en.wikipedia.org/wiki/Independence_(probability_theory)",
+  "matters": "A step that is right 95% of the time still fails most long tasks.",
+  "at": "small-errors-multiply",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "step-with-check",
+  "name": "A step with a check and one retry",
+  "tex": [
+   "q = p + (1 - p)\\,c\\,p"
+  ],
+  "kind": "derived",
+  "source": "Our own sum over the cases",
+  "url": "",
+  "matters": "It shows how much a check is worth without any change of the model.",
+  "at": "small-errors-multiply",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "search-helps",
+  "name": "A right answer with search",
+  "tex": [
+   "P_{\\text{right}} = h\\,u + (1 - h)\\,m"
+  ],
+  "kind": "standard",
+  "source": "The law of total probability",
+  "url": "https://en.wikipedia.org/wiki/Law_of_total_probability",
+  "matters": "Even a perfect search cannot give more than the chance that the model reads the page correctly.",
+  "at": "the-weights-are-not-the-whole-system",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "pass-at-k",
+  "name": "At least one pass in k tries",
+  "tex": [
+   "\\text{pass@}k = 1 - (1 - p)^k"
+  ],
+  "kind": "standard",
+  "source": "The complement rule for independent tries",
+  "url": "https://en.wikipedia.org/wiki/Complementary_event",
+  "matters": "A best-of-five score looks far better than a first-try score of the same model.",
+  "at": "how-to-read-a-table-of-scores",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "score-noise",
+  "name": "The standard error of a pass rate",
+  "tex": [
+   "\\text{SE} = \\sqrt{\\frac{p\\,(1 - p)}{n}}"
+  ],
+  "kind": "standard",
+  "source": "The binomial proportion",
+  "url": "https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval",
+  "matters": "On a test of 82 tasks a gap of 8 points can be luck.",
+  "at": "how-to-read-a-table-of-scores",
   "main": false,
   "ok": true
  },

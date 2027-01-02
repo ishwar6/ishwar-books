@@ -707,7 +707,7 @@ The totals and active counts are the papers' own numbers (V4 paper pages 1, 24 a
 
 Two updates of V4.1-Flash followed. **V4.1-Flash-1017** (17 October) is, in its model card, "a minor update". **V4.1-Flash-1214** (14 December) adds parallel tool calls. The API name `deepseek-flash` has pointed to it since that day (DeepSeek change log). We compared the three `config.json` files on 1 January 2027: they are identical. So the structure, and the 890 bytes per token, did not change.
 
-On that day the Hugging Face list of DeepSeek held no V4.1-Pro and no newer generation. The API still serves V4-Pro-0813 as `deepseek-v4-pro`. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers everything else DeepSeek shipped from September to December.
+On that day the Hugging Face list of DeepSeek held no V4.1-Pro and no newer generation. The API still serves V4-Pro-0813 as `deepseek-v4-pro`. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains what the two later updates teach.
 
 > [!WARNING] Engram is not part of V4
 > Many articles written before the V4 release said V4 would use Engram, DeepSeek's January 2026 memory module. It does not. The V4 paper never mentions Engram, and the V4-Flash and V4-Pro configs have no Engram fields. Engram first appears in **V4.1-Flash** (`engram_layer_ids: [1, 14]` in its config). The same holds for the causal encoder-decoder and CSA2 (both explained above): they are V4.1 only.

@@ -9,7 +9,7 @@ tags: [deepseek, maths, reference]
 
 This page is a list to come back to. It holds the main equations of the series, in the order of the topics. Each one has its source, the reason it matters, and a link to the page that builds it step by step. If the signs are new to you, start with [the maths from zero](deepseek-10-the-maths-from-zero.md).
 
-**How we tested them.** Every displayed equation of this series, and of our pages on [the DeepSeek-R1 paper](/papers/deepseek-r1/), has a test in [our code](https://github.com/ishwar6/ishwar-books/tree/main/code/deepseek/eqs). There are 452 tests for 493 displayed equations. A test works out the result from the definitions and compares it with the number on the page.
+**How we tested them.** Every displayed equation of this series, and of our pages on [the DeepSeek-R1 paper](/papers/deepseek-r1/), has a test in [our code](https://github.com/ishwar6/ishwar-books/tree/main/code/deepseek/eqs). There are 470 tests for 506 displayed equations. A test works out the result from the definitions and compares it with the number on the page.
 
 A derivation is checked on many random inputs, or with computer algebra. The tests check our maths. They do not check that a lab measured its own results correctly.
 

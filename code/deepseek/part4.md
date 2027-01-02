@@ -1167,7 +1167,7 @@ The V4.1-Flash paper (September 2026) makes a statement that sums up the whole a
 >
 > It is the same lesson as R1-Zero, one level up. R1-Zero showed that a checkable reward is enough to grow reasoning. V4.1 says that making more, and better, checkable tasks is where the progress now comes from.
 
-Two updates came after that paper. V4.1-Flash-1017 came on 17 October 2026, and its card calls it a minor update. V4.1-Flash-1214 came on 14 December 2026. For the December update, the change log and the model card report benchmark scores, parallel tool calls and computer use. They say nothing new about the post-training recipe, and there is no new paper. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers that update and the other releases of those months.
+Two updates came after that paper. V4.1-Flash-1017 came on 17 October 2026, and its card calls it a minor update. V4.1-Flash-1214 came on 14 December 2026. For the December update, the change log and the model card report benchmark scores, parallel tool calls and computer use. They say nothing new about the post-training recipe, and there is no new paper. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains the ideas behind that update.
 
 ## Benchmarks across the line
 

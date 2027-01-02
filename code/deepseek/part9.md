@@ -651,7 +651,7 @@ The second is the runtime. The entry says the engine now captures "target sampli
 
 The third is a rule we met on the page before: the spare places of a sliding-window ring went from 6 to 16. The fourth is in the Q&A. Its revenue figure changed from one number to two, one for each kind of chip. The section on DeepSeek's reports below gives them.
 
-The engine also depends on libraries that DeepSeek published in the same months. They are DeepJIT, DeepSelect, deepseek-recipe and the two Ascend kernel libraries. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers what else DeepSeek shipped in those months.
+The engine also depends on libraries that DeepSeek published in the same months. They are DeepJIT, DeepSelect, deepseek-recipe and the two Ascend kernel libraries. [The page under the late-2026 models](deepseek-late-2026-releases.md#the-ports-to-huawei-ascend) explains the kernels.
 
 ## Numbers, kernels and the rest
 
@@ -770,7 +770,7 @@ vLLM and SGLang are general engines: they must serve hundreds of models on many 
 
 ## Next
 
-[The page on the late-2026 releases](deepseek-late-2026-releases.md) lists everything DeepSeek shipped from September to December 2026. [The maths page](deepseek-10-the-maths-from-zero.md) builds the formulas of the whole series from zero. And [the page on running DeepSeek](deepseek-7-running-deepseek.md) shows what you can run yourself, with llama.cpp, KTransformers, vLLM and SGLang.
+[The page on the late-2026 models](deepseek-late-2026-releases.md) turns to agents: prefix caches, parallel tool calls, and how to doubt a score. [The maths page](deepseek-10-the-maths-from-zero.md) builds the formulas of the whole series from zero. And [the page on running DeepSeek](deepseek-7-running-deepseek.md) shows what you can run yourself, with llama.cpp, KTransformers, vLLM and SGLang.
 
 <details><summary>Research notes: commits, method and open questions</summary>
 

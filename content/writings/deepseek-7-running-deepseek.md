@@ -157,7 +157,7 @@ Third, the V4 family already ships its experts in FP4. The official V4-Pro previ
 > [!DEFINITION] GGUF
 > A single-file model format used by llama.cpp, Ollama and similar tools that run models on ordinary computers. A GGUF file holds the weights in one of many quantized types (Q8_0, Q4_K_M, IQ1_S and so on) plus the tokenizer and settings.
 
-Two official files changed after the first releases, and the output above keeps the first ones. The final V4-Flash-0731 is 166.9 GB, against 159.6 GB for the April preview. The final V4-Pro-0813 is 892.8 GB, against 864.7 GB for its preview, partly because it ships with a module that drafts several tokens at once. The newest V4.1-Flash-1214, from December 2026, is 510.3 GB, the same as V4.1-Flash-1017. [The page on the late-2026 releases](deepseek-late-2026-releases.md) says what changed in it.
+Two official files changed after the first releases, and the output above keeps the first ones. The final V4-Flash-0731 is 166.9 GB, against 159.6 GB for the April preview. The final V4-Pro-0813 is 892.8 GB, against 864.7 GB for its preview, partly because it ships with a module that drafts several tokens at once. The newest V4.1-Flash-1214, from December 2026, is 510.3 GB, the same as V4.1-Flash-1017. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains what changed in it.
 
 ### The GB versus GiB trap
 

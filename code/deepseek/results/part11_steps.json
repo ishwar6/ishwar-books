@@ -1,0 +1,60 @@
+{
+ "calls": [
+  {
+   "name": "no call needs another",
+   "turns": 1,
+   "formula": 12,
+   "measured": 12.120490000233985
+  },
+  {
+   "name": "find, 3 reads, edit, test",
+   "turns": 4,
+   "formula": 30,
+   "measured": 30.600356679642573
+  },
+  {
+   "name": "every call needs the last",
+   "turns": 6,
+   "formula": 42,
+   "measured": 42.86594083998352
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "plain": 0.950485,
+   "plain_formula": 0.95,
+   "checked": 0.98819,
+   "checked_formula": 0.988
+  },
+  {
+   "n": 5,
+   "plain": 0.77291,
+   "plain_formula": 0.7737809374999998,
+   "checked": 0.94181,
+   "checked_formula": 0.9414228234311679
+  },
+  {
+   "n": 10,
+   "plain": 0.59919,
+   "plain_formula": 0.5987369392383787,
+   "checked": 0.885725,
+   "checked_formula": 0.886276932477112
+  },
+  {
+   "n": 20,
+   "plain": 0.35867,
+   "plain_formula": 0.3584859224085419,
+   "checked": 0.784045,
+   "checked_formula": 0.7854868010410394
+  },
+  {
+   "n": 50,
+   "plain": 0.07768,
+   "plain_formula": 0.07694497527671315,
+   "checked": 0.547675,
+   "checked_formula": 0.5468235743788142
+  }
+ ],
+ "q": 0.988
+}

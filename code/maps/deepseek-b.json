@@ -145,15 +145,15 @@
    ]
   },
   "writings/deepseek-late-2026-releases": {
-   "centre": "Sept to Dec 2026",
-   "say": "One new model generation, two retrained updates of it, a cheaper and wider API, and a model that calls tools in parallel.",
+   "centre": "Three models, one shape",
+   "say": "The same network can learn to act better: reuse the start of the prompt, call tools together, check each step, and doubt every score.",
    "branches": [
-    { "t": "Three models, one shape", "c": 1, "n": ["10 Sept: V4.1-Flash, the one new generation", "17 Oct: -1017, trained again with self-feedback", "14 Dec: -1214, parallel tools and computer use", "same config file: higher scores do not come from a new shape"] },
-    { "t": "Why did the price fall?", "c": 2, "n": ["agents send the same context again at every step", "a cache hit costs 1/50 of a miss", "peak, 1M tokens: 0.30 dollars in, 1.20 out, 0.006 for a hit", "change an early line, and the text after it is a miss"] },
-    { "t": "What did the API gain?", "c": 4, "n": ["17 Oct: search and fetch", "13 Nov: server-side search, files, links, speech", "none of these tools come with the open weights"] },
-    { "t": "Why call tools in parallel?", "c": 3, "n": ["time = trips × (start + tool) + calls × write", "6 file reads: 42 s one by one, 12 s in one turn", "saved = (calls − 1) × (start + tool)", "only if no call needs the result of another"] },
-    { "t": "How good is -1214?", "c": 0, "n": ["Terminal-Bench 4.1: 39.2 → 61.1, measured by DeepSeek", "DeepSeek: still behind the leading closed models", "weights open (MIT), training method not published"] },
-    { "t": "What did not come?", "c": "bad", "n": ["no V4.1-Pro, no V5, no new R model", "V4-Pro was to end on 14 Sept, but it stayed", "trained on NVIDIA and Ascend chips: no split given"] }
+    { "t": "Why better, same shape?", "c": 1, "n": ["config file = the shape, weights = the behaviour", "RL: act, score it, make good actions more likely", "one push: 50% → 62.2%, and no layer was added"] },
+    { "t": "Why read it all again?", "c": 2, "n": ["each request carries the full history", "a prefix cache works up to the first changed token", "perfect cache: computed tokens = the last request", "our run: 85.8% hits, with a clock on line 1 only 0.2%"] },
+    { "t": "Calls in parallel", "c": 3, "n": ["time = turns × (start + tool) + calls × write", "6 reads: 42 s one by one, 12 s in one turn", "the longest chain sets the smallest number of turns"] },
+    { "t": "Do errors add up?", "c": "bad", "n": ["they multiply: 95% a step is 35.8% after 20 steps", "a check and one retry: 78.5%", "ask a person before what cannot be undone"] },
+    { "t": "Around the weights", "c": 4, "n": ["search, files and the safety check are not in them", "right = found × read well + not found × from memory", "a page is evidence, not an order"] },
+    { "t": "Can I trust the score?", "c": 0, "n": ["which unit, which harness, how many tries?", "82 tasks at random: 83 ± 8 points, a rough scale", "best of 5 looks better than the first try"] }
    ]
   },
   "writings/deepseek-late-2026-kernels-chips-and-sandboxes": {
@@ -299,7 +299,7 @@
     { "t": "The engine and news", "c": 0, "pages": {
      "writings/deepseek-9-deepinfer": "DeepInfer: scheduler, cache, busy experts",
      "writings/deepseek-deepinfer-deeper-and-compared": "which guesses to check, which engine to use",
-     "writings/deepseek-late-2026-releases": "September to December 2026, by date",
+     "writings/deepseek-late-2026-releases": "agents, prefix caches, and how to doubt a score",
      "writings/deepseek-late-2026-kernels-chips-and-sandboxes": "top-k kernel, Huawei chips, sandboxes"
     } },
     { "t": "The maths, from zero", "c": 1, "pages": {

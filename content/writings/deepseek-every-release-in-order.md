@@ -185,7 +185,7 @@ Two things have not appeared as of 1 January 2027. DeepSeek's news page of Septe
 
 ### September to December 2026, release by release
 
-The last four months of 2026 were the busiest of all. The table lists every public release we found in DeepSeek's own sources for those months, one line each. [The page on the late-2026 releases](deepseek-late-2026-releases.md) explains them in detail.
+The last four months of 2026 were the busiest of all. The table lists every public release we found in DeepSeek's own sources for those months, one line each. [The page on the late-2026 models](deepseek-late-2026-releases.md) teaches the main ideas in the models among them.
 
 | Date | Release | What it is | Source |
 |---|---|---|---|

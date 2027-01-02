@@ -9,7 +9,7 @@ motif: timeline
 accent: "#2f9e8f"
 ---
 
-The [page before this one](deepseek-late-2026-releases.md#every-release-by-date) lists what DeepSeek released from September to December 2026. Three of those releases have a mechanism worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day.
+The [page before this one](deepseek-late-2026-releases.md) covers the ideas in DeepSeek's models of September to December 2026. Three other releases of those months have a mechanism worth opening: a top-k kernel, the ports to a second kind of chip, and a system that runs millions of sandboxes each day.
 
 A number to start with. A sparse attention layer must pick the best entries, 512 of them in V4-Flash, out of a very long list of scores. DeepSeek's new method for that job reads each score once. In our copy of it, with one million random scores, the small top-k calls after that handled only 10,815 entries. That is 1.08% of the input size.
 

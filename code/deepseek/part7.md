@@ -157,7 +157,7 @@ Third, the V4 family already ships its experts in FP4. The official V4-Pro previ
 > [!DEFINITION] GGUF
 > A single-file model format used by llama.cpp, Ollama and similar tools that run models on ordinary computers. A GGUF file holds the weights in one of many quantized types (Q8_0, Q4_K_M, IQ1_S and so on) plus the tokenizer and settings.
 
-Two official files changed after the first releases, and the output above keeps the first ones. The final V4-Flash-0731 is 166.9 GB, against 159.6 GB for the April preview. The final V4-Pro-0813 is 892.8 GB, against 864.7 GB for its preview, partly because it ships with a module that drafts several tokens at once. The newest V4.1-Flash-1214, from December 2026, is 510.3 GB, the same as V4.1-Flash-1017. [The page on the late-2026 releases](deepseek-late-2026-releases.md) says what changed in it.
+Two official files changed after the first releases, and the output above keeps the first ones. The final V4-Flash-0731 is 166.9 GB, against 159.6 GB for the April preview. The final V4-Pro-0813 is 892.8 GB, against 864.7 GB for its preview, partly because it ships with a module that drafts several tokens at once. The newest V4.1-Flash-1214, from December 2026, is 510.3 GB, the same as V4.1-Flash-1017. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains what changed in it.
 
 ### The GB versus GiB trap
 
@@ -846,7 +846,7 @@ TFLOPS means a million million arithmetic operations per second, a measure of ho
 > [!DEFINITION] RDMA
 > Remote direct memory access. One machine's network card writes straight into another machine's memory, without the other CPU's help. InfiniBand uses it; DeepEP depends on it for low latency.
 
-The list grew in the autumn of 2026. DeepSeek's GitHub account added DeepSelect in September ("TopK kernels for DeepSeek Sparse Attention (DSA) and Samplers") and DeepJIT ("A lightweight library for xPU kernel JIT compilation"). It also added DeepEP-Ascend and DeepGEMM-Ascend, the versions of two libraries above for Huawei's chips. DeepInfer uses all of them. [The page on the late-2026 releases](deepseek-late-2026-releases.md) covers the other new repositories and models of those months.
+The list grew in the autumn of 2026. DeepSeek's GitHub account added DeepSelect in September ("TopK kernels for DeepSeek Sparse Attention (DSA) and Samplers") and DeepJIT ("A lightweight library for xPU kernel JIT compilation"). It also added DeepEP-Ascend and DeepGEMM-Ascend, the versions of two libraries above for Huawei's chips. DeepInfer uses all of them. [The page under the late-2026 models](deepseek-late-2026-releases.md#the-ports-to-huawei-ascend) explains these kernels and ports.
 
 FlashMLA's 2026 updates come with a warning for older models. In September 2026 the main branch "removed support for the Hopper architecture and for earlier models (including DeepSeek V3 / V3.2 / V4.0)". Hopper is the family of the H100, H800 and H200. The older kernels live on at commit `ba89a34`.
 

@@ -1,6 +1,6 @@
-"""The equations of code/deepseek/part11.md: parallel tool calls, the DeepSelect bound, the folded indexer.
+"""The equations of code/deepseek/part11.md: one RL push, prefix caching, tool calls, error over steps, noise in scores, the DeepSelect bound, the folded indexer.
 The top-k of the design note runs here in plain Python, and small inputs go through EVERY block order, with exact fractions."""
-import itertools, math, random
+import itertools, json, math, pathlib, random
 from fractions import Fraction as Fr
 import numpy as np
 from bench import eq, close
@@ -77,13 +77,151 @@ def _():
     close(sum(4 + 1 + 2 for _ in range(6)) - (4 + 6 * 1 + 2), 30, 1e-9)
 
 
-@eq('agent-cache-bill', 'The input bill of a 100-step agent (inline)', tex=[], kind='count',
-    source='DeepSeek pricing page, read 1 January 2027', url='https://api-docs.deepseek.com/quick_start/pricing',
-    matters='A hit costs one fiftieth of a miss, so the cache decides the price of an agent.', at='the-new-prices')
+PAGE = (pathlib.Path(__file__).parents[1] / 'part11.md').read_text().split('<!--PAGE')[0]     # the first page
+RES = pathlib.Path(__file__).parents[1] / 'results'
+
+
+def says(*parts):
+    """Each text is on the first page, letter for letter."""
+    for p in parts: assert p in PAGE, f'not on the page: {p}'
+
+
+def pct(x, digits=1): return f'{100 * x:.{digits}f}%'
+
+
+@eq('graph-of-calls', 'The time of calls that need each other (inline)', tex=[], kind='derived', source='Our own sum over the turns', url='',
+    matters='The longest chain of calls that need each other sets the smallest number of turns.', at='when-one-call-needs-another')
 def _():
-    hit, miss, step = 0.006, 0.30, 200_000
-    bill = lambda misses: sum(step * (miss if i < misses else hit) / 1e6 for i in range(100))
-    close(bill(100), 6.00, 1e-9); close(bill(0), 0.12, 1e-9); close(bill(1), 0.1788, 1e-9); close(miss / hit, 50, 1e-9)
+    def turns(needs):                                      # the smallest number of turns = the longest chain
+        depth = lambda c: 1 + max([depth(d) for d in needs[c]], default=0)
+        return max(map(depth, needs))
+    def greedy(needs):
+        done, n = set(), 0
+        while len(done) < len(needs): done |= {c for c in needs if set(needs[c]) <= done}; n += 1
+        return n
+    plans = [{i: [] for i in range(6)}, {0: [], 1: [0], 2: [0], 3: [0], 4: [1, 2, 3], 5: [4]}, {i: [i - 1] if i else [] for i in range(6)}]
+    assert [turns(p) for p in plans] == [greedy(p) for p in plans] == [1, 4, 6]
+    assert [turns(p) * 6 + 6 for p in plans] == [12, 30, 42]
+    saved = json.loads((RES / 'part11_steps.json').read_text())['calls']
+    assert [c['formula'] for c in saved] == [12, 30, 42]
+    says('it took {:.1f}, {:.1f} and {:.1f} seconds'.format(*(c['measured'] for c in saved)))
+    assert 6 * 20_000 == 120_000
+    r = random.Random(5)
+    for _ in range(200):
+        p = {i: [j for j in range(i) if r.random() < .3] for i in range(r.randint(1, 9))}
+        assert turns(p) == greedy(p)
+
+
+@eq('one-push', 'One push of a policy with two actions',
+    tex=r"""z_j \leftarrow z_j + \eta \, (r - b) \left(\mathbb{1}[j = a] - p_j\right)""",
+    kind='standard', source='Williams (1992), REINFORCE, for a softmax', url='https://doi.org/10.1007/BF00992696',
+    matters='It changes what the model tends to do without any change of its shape.', at='one-push-by-hand')
+def _():
+    soft = lambda z: [math.exp(v) / sum(map(math.exp, z)) for v in z]
+    r = random.Random(3)
+    for _ in range(100):                                   # the bracket is the slope of ln p_a
+        z = [r.uniform(-2, 2) for _ in range(4)]; a = r.randrange(4); p = soft(z)
+        for j in range(4):
+            up, dn = z[:], z[:]; up[j] += 1e-5; dn[j] -= 1e-5
+            close((math.log(soft(up)[a]) - math.log(soft(dn)[a])) / 2e-5, (j == a) - p[j], 1e-6)
+    p = soft([0, 0]); z = [0 + 1 * (1 - .5) * ((j == 1) - p[j]) for j in (0, 1)]
+    close(z[1], .25, 1e-12); close(z[0], -.25, 1e-12); assert pct(soft(z)[1]) == '62.2%'; says('62.2\\%')
+
+
+def agent(P, d, n):
+    """Send every request as a list of token names and count the matches with the request before. Returns input, computed."""
+    sent = computed = 0; last = []
+    for i in range(n):
+        now = list(range(P + i * d)); k = 0
+        while k < min(len(last), len(now)) and last[k] == now[k]: k += 1
+        sent += len(now); computed += len(now) - k; last = now
+    return sent, computed
+
+
+@eq('agent-input', 'The input tokens of an agent',
+    tex=r"""I = \sum_{i=0}^{n-1} (P + i\,d) = nP + d\,\frac{n(n-1)}{2}""",
+    kind='derived', source='Our own sum over the requests', url='',
+    matters='The input grows with the square of the number of turns, because each request repeats the history.', at='count-the-tokens-not-the-requests')
+def _():
+    f = lambda P, d, n: n * P + d * n * (n - 1) // 2
+    for P, d, n in ((7, 3, 5), (20, 1, 20), (11, 4, 9)): assert agent(P, d, n)[0] == f(P, d, n)
+    assert f(20_000, 1_000, 20) == 590_000 and f(20_000, 1_000, 40) == 1_580_000 and f(10_000, 500, 11) == 137_500
+    says('590,000', '1,580,000', '137{,}500')
+
+
+@eq('agent-computed', 'The tokens that a perfect prefix cache leaves to compute',
+    tex=r"""M = P + (n-1)\,d, \qquad \text{hit rate} = 1 - \frac{M}{I}""",
+    kind='derived', source='Our own count', url='',
+    matters='With a perfect cache the work grows with the length of the last request, not with the square of the turns.', at='count-the-tokens-not-the-requests')
+def _():
+    for P, d, n in ((7, 3, 5), (20, 1, 20), (11, 4, 9)): assert agent(P, d, n)[1] == P + (n - 1) * d
+    sent, left = agent(20, 1, 20); assert pct(1 - left / sent) == '93.4%'         # in thousands of tokens
+    assert 20_000 + 19 * 1_000 == 39_000 and 20_000 + 39 * 1_000 == 59_000 and 19 * 50 == 950 and pct(950 / 590_000) == '0.2%'
+    assert 10_000 + 10 * 500 == 15_000 and pct(1 - 15_000 / 137_500) == '89.1%'
+    saved = json.loads((RES / 'part11_prefix.json').read_text()); rate = {k: sum(v['hits']) / sum(v['sizes']) for k, v in saved.items()}
+    s = saved['only add at the end']; assert sum(s['sizes']) - sum(s['hits']) == s['sizes'][-1] == 4_071 and len(s['sizes']) == 13
+    says('93.4%', '39,000', '59,000', '89.1%', '4,071', f"{pct(rate['only add at the end'])} matched", f"hits to {pct(rate['clock on line 1'])}",
+         f"cut them to {pct(rate['tools in a new order'])}", f"a clock at the end it is {pct(rate['clock at the end'])}")
+
+
+@eq('steps-multiply', 'The chance to finish a task of n steps', tex=r"""P_{\text{task}} = p^{\,n}""",
+    kind='standard', source='The product rule for independent events', url='https://en.wikipedia.org/wiki/Independence_(probability_theory)',
+    matters='A step that is right 95% of the time still fails most long tasks.', at='small-errors-multiply')
+def _():
+    for n in range(1, 8):                                  # every pattern of right and wrong steps, with exact fractions
+        p = Fr(19, 20); total = {k: sum(math.prod(p if s else 1 - p for s in o) for o in itertools.product((0, 1), repeat=n) if sum(o) == k) for k in range(n + 1)}
+        assert total[n] == p ** n and sum(total.values()) == 1
+    assert pct(.95 ** 20) == '35.8%' and pct(.9 ** (1 / 20)) == '99.5%'; says('35.8%', '99.5\\%')
+
+
+@eq('step-with-check', 'A step with a check and one retry', tex=r"""q = p + (1 - p)\,c\,p""",
+    kind='derived', source='Our own sum over the cases', url='',
+    matters='It shows how much a check is worth without any change of the model.', at='small-errors-multiply')
+def _():
+    p, c = Fr(95, 100), Fr(8, 10)
+    q = sum(w1 * w2 * w3 for first, w1 in ((1, p), (0, 1 - p)) for caught, w2 in ((1, c), (0, 1 - c)) for again, w3 in ((1, p), (0, 1 - p))
+            if first or (caught and again))
+    assert q == Fr(988, 1000) == p + (1 - p) * c * p and pct(float(q) ** 20) == '78.5%' and float(q) ** 20 > 2 * .95 ** 20
+    row = next(r for r in json.loads((RES / 'part11_steps.json').read_text())['steps'] if r['n'] == 20)
+    says('0.988', '78.5\\%', f"{pct(row['plain'])} finished without a check and {pct(row['checked'])} with one")
+
+
+@eq('search-helps', 'A right answer with search', tex=r"""P_{\text{right}} = h\,u + (1 - h)\,m""",
+    kind='standard', source='The law of total probability', url='https://en.wikipedia.org/wiki/Law_of_total_probability',
+    matters='Even a perfect search cannot give more than the chance that the model reads the page correctly.', at='the-weights-are-not-the-whole-system')
+def _():
+    h, u, m = Fr(9, 10), Fr(9, 10), Fr(3, 10)
+    right = sum(a * b for found, a in ((1, h), (0, 1 - h)) for ok, b in ((1, u if found else m), (0, 1 - (u if found else m))) if ok)
+    assert right == h * u + (1 - h) * m == Fr(84, 100) and h * u == Fr(81, 100) and (1 - h) * m == Fr(3, 100)
+    says('0.81 + 0.03 = 84\\%')
+
+
+@eq('pass-at-k', 'At least one pass in k tries', tex=r"""\text{pass@}k = 1 - (1 - p)^k""",
+    kind='standard', source='The complement rule for independent tries', url='https://en.wikipedia.org/wiki/Complementary_event',
+    matters='A best-of-five score looks far better than a first-try score of the same model.', at='how-to-read-a-table-of-scores')
+def _():
+    def any_pass(p, k): return sum(math.prod(p if s else 1 - p for s in o) for o in itertools.product((0, 1), repeat=k) if any(o))
+    assert pct(any_pass(.3, 5)) == '83.2%' and pct(1 - .7 ** 5) == '83.2%'
+    close((any_pass(.6, 1) + any_pass(0, 1)) / 2, .3, 1e-12); assert pct((any_pass(.6, 5) + any_pass(0, 5)) / 2) == '49.5%'
+    says('83.2%', '49.5%')
+
+
+@eq('score-noise', 'The standard error of a pass rate', tex=r"""\text{SE} = \sqrt{\frac{p\,(1 - p)}{n}}""",
+    kind='standard', source='The binomial proportion', url='https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval',
+    matters='On a test of 82 tasks a gap of 8 points can be luck.', at='how-to-read-a-table-of-scores')
+def _():
+    def se(p, n):                                          # from the whole binomial distribution, not from the formula
+        w = [math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n + 1)]
+        mean = sum(k / n * v for k, v in enumerate(w)); return math.sqrt(sum((k / n - mean) ** 2 * v for k, v in enumerate(w)))
+    for p, n in ((.833, 82), (.749, 82), (.427, 65), (.657, 65), (.5, 10)): close(se(p, n), math.sqrt(p * (1 - p) / n), 1e-9)
+    a, b = se(.749, 82), se(.833, 82); close(b, .041); close(a, .048); close(math.hypot(a, b), .063)
+    assert round(196 * b) == 8 and round(196 * a) == 9 and round(196 * math.hypot(a, b)) == 12
+    close(83.3 - 74.9, 8.4, 1e-9); close(65.7 - 42.7, 23.0, 1e-9); assert round(196 * math.hypot(se(.427, 65), se(.657, 65))) == 17
+    assert not any(round(100 * k / 82, 1) == 83.3 for k in range(83))                  # not a whole number of tasks
+    x, y = se(.52, 100), se(.48, 100); assert round(100 * x) == round(100 * y) == 5 and round(100 * math.hypot(x, y)) == 7 and round(196 * math.hypot(x, y)) == 14
+    r = random.Random(4)                                   # part marks between 0 and 1 never have more variance than p(1 - p)
+    for _ in range(200):
+        v = [r.random() for _ in range(9)]; q = sum(v) / 9; assert sum((t - q) ** 2 for t in v) / 9 <= q * (1 - q) + 1e-12
 
 
 @eq('entries-per-block', 'How many numbers enter from the i-th block',

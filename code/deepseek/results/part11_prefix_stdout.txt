@@ -1,0 +1,12 @@
+13 requests of one agent, tokenizer of DeepSeek-V4.1-Flash-1214
+hit = longest match with any earlier request, from the first token on
+
+order of the prompt       input      hit  computed  hit rate
+only add at the end      28,746   24,675     4,071     85.8%
+clock at the end         28,876   24,675     4,201     85.5%
+tools in a new order     28,746    3,458    25,288     12.0%
+clock on line 1          28,876       72    28,804      0.2%
+
+tools in a new order: requests that met an old order again: [10]
+only add at the end: the first request has 227 tokens, the last 4,071
+clock on line 1: at most 6 tokens match before the clock changes

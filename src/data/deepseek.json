@@ -295,11 +295,11 @@
     },
     {
       "title": "New since September 2026",
-      "text": "Everything DeepSeek shipped in the last four months of 2026, checked against its own pages.",
+      "text": "The ideas inside DeepSeek's newest models: agents, caches and scores, then the kernels and sandboxes under them.",
       "parts": [
         {
           "slug": "deepseek-late-2026-releases",
-          "line": "Each release from September to December, with dates, prices and what is open."
+          "line": "Why one network can get better, how agents reuse a prompt and call tools together, and how to doubt a score."
         },
         {
           "slug": "deepseek-late-2026-kernels-chips-and-sandboxes",
