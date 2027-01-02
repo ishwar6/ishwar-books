@@ -8,6 +8,7 @@
      "word": "door",
      "p": 0.9586,
      "nll": 0.0423,
+     "exact": 0.042276371799700715,
      "top3": [
       "door",
       "gate",
@@ -18,6 +19,7 @@
      "word": "key",
      "p": 0.1324,
      "nll": 2.0222,
+     "exact": 2.0222143994235746,
      "top3": [
       "key",
       "hand",
@@ -28,6 +30,7 @@
      "word": "kitchen",
      "p": 0.1823,
      "nll": 1.7022,
+     "exact": 1.702227558639927,
      "top3": [
       "room",
       "kitchen",
@@ -35,30 +38,33 @@
      ]
     }
    ],
-   "bert_mean_nll": 1.2554,
+   "bert_mean_nll": 1.2556,
    "bert_ppl": 3.51,
    "gpt2": [
     {
      "word": "door",
      "left": "she opened the",
      "p": 0.4204,
-     "nll": 0.8666
+     "nll": 0.8666,
+     "exact": 0.8665610609612195
     },
     {
      "word": "key",
      "left": "she opened the door with her",
      "p": 0.0006,
-     "nll": 7.3912
+     "nll": 7.3912,
+     "exact": 7.391192185444325
     },
     {
      "word": "kitchen",
      "left": "she opened the door with her key and walked into the",
      "p": 0.0577,
-     "nll": 2.8526
+     "nll": 2.8526,
+     "exact": 2.8526294877971945
     }
    ],
-   "gpt2_mean_nll": 3.7125,
-   "gpt2_ppl": 40.96
+   "gpt2_mean_nll": 3.7035,
+   "gpt2_ppl": 40.59
   },
   {
    "sentence": "the cat sat on the mat because it was tired .",
@@ -68,6 +74,7 @@
      "word": "cat",
      "p": 0.015,
      "nll": 4.2025,
+     "exact": 4.20247240819212,
      "top3": [
       "car",
       "man",
@@ -78,6 +85,7 @@
      "word": "mat",
      "p": 0.0015,
      "nll": 6.4933,
+     "exact": 6.493293279205269,
      "top3": [
       "floor",
       "ground",
@@ -88,6 +96,7 @@
      "word": "tired",
      "p": 0.0008,
      "nll": 7.1757,
+     "exact": 7.175655262580166,
      "top3": [
       "cold",
       "empty",
@@ -95,30 +104,33 @@
      ]
     }
    ],
-   "bert_mean_nll": 5.9443,
-   "bert_ppl": 381.57,
+   "bert_mean_nll": 5.9571,
+   "bert_ppl": 386.5,
    "gpt2": [
     {
      "word": "cat",
      "left": "the",
      "p": 0.0001,
-     "nll": 9.1011
+     "nll": 9.1011,
+     "exact": 9.101149979472254
     },
     {
      "word": "mat",
      "left": "the cat sat on the",
      "p": 0.0039,
-     "nll": 5.5572
+     "nll": 5.5572,
+     "exact": 5.557201909272422
     },
     {
      "word": "tired",
      "left": "the cat sat on the mat because it was",
      "p": 0.0082,
-     "nll": 4.8016
+     "nll": 4.8016,
+     "exact": 4.801614430776016
     }
    ],
-   "gpt2_mean_nll": 6.5202,
-   "gpt2_ppl": 678.75
+   "gpt2_mean_nll": 6.4867,
+   "gpt2_ppl": 656.32
   }
  ],
  "params": [

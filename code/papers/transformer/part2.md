@@ -1,15 +1,15 @@
 ---
-title: "The Architecture: Stacks, Feed-Forward Layers and Positions"
-description: "How the Transformer is built, block by block: the encoder and decoder stacks, the add and norm step, the feed-forward layer, the embeddings and the sine waves that give each word its place. We open a released English to German model, rebuild each piece in our own Python code and check it against the model."
+title: "The Architecture: Two Halves and Six Layers"
+description: "The one picture of the whole model, box by box: an encoder that reads, a decoder that writes, and the same layer six times on each side. With the shapes of one real sentence."
 part: 2
-covers: "§3, Figure 1, §3.1, §3.3, §3.4, §3.5"
+covers: "§3, Figure 1, §3.1"
 date: 2026-10-18
 tags: [transformer, attention, architecture, positional-encoding, nlp]
 ---
 
-Part 1 showed the promise: a translation model with no recurrence, built on attention. This part opens the box and names every block in Figure 1, except attention itself, which gets [Part 3](part-3-attention.md) for itself.
+Open the case of a strange machine and you see wires and boxes everywhere. It gets easy when someone tells you that one box is used twelve times.
 
-To make each block concrete, we load a released English to German Transformer and send one sentence through it. We also write each block from scratch and compare it with the model. Each number below comes from our scripts.
+The Transformer is such a machine. It has two halves, and each half is the same kind of layer, six times. This page reads the one picture that shows it all, Figure 1, and names every box. To keep it concrete, we send one English sentence through a released English-to-German Transformer and watch the shapes.
 
 ## An encoder and a decoder {§3}
 
@@ -20,11 +20,11 @@ To make each block concrete, we load a released English to German Transformer an
 >
 > **What it means:**
 >
-> Think of a human interpreter. First she listens to the whole English sentence and builds an understanding of it in her head. Then she speaks the German sentence, one word after the other. The encoder is the listening half. The decoder is the speaking half.
+> Think of a human interpreter. First the interpreter listens to the whole English sentence and understands it. Then comes the German sentence, one word after the other. The encoder is the listening half. The decoder is the speaking half.
 >
-> The "continuous representations" are the understanding. For each input word, the encoder writes one list of numbers, a vector. So a sentence of 12 tokens becomes 12 vectors. The paper calls this set $$z$$. The decoder can look at all of $$z$$ at any time, as the interpreter can think back to any part of the sentence she heard.
+> The "continuous representations" are the understanding. For each input word, the encoder writes one list of numbers, a vector. So a sentence of 12 tokens becomes 12 vectors. The paper calls this set $$z$$. The decoder can look at all of $$z$$ at any time, as the interpreter can think back to any part of the sentence.
 >
-> "Auto-regressive" says how the speaking works. To choose word 5, the decoder reads $$z$$ and also the 4 words it already said. Then word 5 joins the input for word 6. The Transformer keeps this outer design from the older models of the [Background](background-the-road-to-the-transformer.md) page. What it changes is what is inside each half.
+> "Auto-regressive" says how the speaking works. To choose word 5, the decoder reads $$z$$ and also the 4 words it already said. Then word 5 joins the input for word 6. The Transformer keeps this outer design from [the older models](tr-encoder-decoder-and-the-bottleneck.md). What it changes is what is inside each half.
 
 > [!DEFINITION] Token
 > One piece of text that the model reads as a unit. It can be a whole word, part of a word or a punctuation mark. A tokenizer cuts the text into tokens, and each token has a number, its **id**, in a fixed **vocabulary**.
@@ -75,7 +75,7 @@ The `▁` sign marks the start of a word. The tokenizer adds `</s>`, an "end of 
 >
 > On the right, the decoder does the same with the words it already wrote ("Outputs (shifted right)"). Its grey box has three parts, not two. The middle part receives an arrow from the encoder: this is where the German side reads the English side. At the top, a Linear layer and a Softmax turn each decoder vector into a probability for each word of the vocabulary.
 >
-> Notice what is missing. There is no loop and no arrow from one word to the next word. Each yellow "Add & Norm" box has a second arrow that goes around the block below it. These two facts are the whole story of this part.
+> Notice what is missing. There is no loop and no arrow from one word to the next word. Each yellow "Add & Norm" box has a second arrow that goes around the block below it. These two facts shape the whole design.
 
 {{FIG:sk2_map|In short: Figure 1 again, with plain names. Read each side from the bottom up.}}
 
@@ -88,7 +88,7 @@ The `▁` sign marks the start of a word. The tokenizer adds `</s>`, an "end of 
 >
 > This sentence lists the only two kinds of blocks in the model. "Self-attention" lets the words of one sentence exchange information. "Point-wise, fully connected layers" then work on each word alone. "Stacked" means that the model repeats this pair many times.
 >
-> A useful way to see it: attention is a meeting where everyone listens to everyone. The point-wise layer is the time after the meeting, where each person thinks alone about what they heard. The Transformer alternates meeting and thinking, six times on each side.
+> A useful way to see it: attention is a meeting where everyone listens to everyone. The point-wise layer is the time after the meeting, where each person thinks alone about what they heard. The encoder alternates meeting and thinking, six times. A decoder layer has two meetings before each thinking: one among the German words, and one with the English side.
 
 ## The encoder stack {§3.1}
 
@@ -101,12 +101,12 @@ The `▁` sign marks the start of a word. The tokenizer adds `</s>`, an "end of 
 >
 > "Identical" means the same design, not the same weights. Each of the six layers has its own learned numbers. A sentence goes into layer 1, and its output goes into layer 2, and so on up to layer 6.
 >
-> The formula $$\text{LayerNorm}(x + \text{Sublayer}(x))$$ is the "Add & Norm" box of Figure 1. The sub-layer does not replace its input. It computes a change, and the model adds that change to the input. Then a layer norm puts the numbers back into a standard range. We explain both steps below.
+> The formula $$\text{LayerNorm}(x + \text{Sublayer}(x))$$ is the "Add & Norm" box of Figure 1. The sub-layer does not replace its input. It computes a change, and the model adds that change to the input. Then a layer norm puts the numbers back into a standard range. [The next page](tr-residual-connections-and-layer-norm.md) explains both steps.
 >
 > The last sentence is a rule that makes the additions possible. You can add two vectors only if they have the same length. So every sub-layer, and the embedding too, must give vectors of exactly 512 numbers. The paper calls this number $$d_{\text{model}}$$.
 
 > [!DEFINITION] Layer and sub-layer
-> A **layer** is one copy of the grey box of Figure 1. A **sub-layer** is one block inside it, such as attention or the feed-forward network, together with its Add & Norm. An encoder layer has two sub-layers; a decoder layer has three.
+> A **layer** is one copy of the grey box of Figure 1. A **sub-layer** is one block inside it, such as attention or the feed-forward network. Each sub-layer is wrapped in an Add & Norm. An encoder layer has two sub-layers; a decoder layer has three.
 
 {{FIG:p2_layer|One encoder layer of our model, with the real shapes for our sentence of 12 tokens. The two curved arrows are the residual connections. The weight counts come from the released model.}}
 
@@ -126,16 +126,95 @@ Our script follows the 12 tokens through the six encoder layers:
 
 The first number, 1, is the batch: one sentence. The shape never changes. Twelve vectors of 512 numbers go in, and twelve vectors of 512 numbers come out of each layer. What changes is the content: at the end, each vector also carries information about the other words of the sentence. This final set is the $$z$$ of Section 3.
 
-In the sections below, we write each block of this layer as our own short Python function. Next to it is the library's version of the same block. At the end, we stack our functions into a full encoder and compare its $$z$$ with the library's $$z$$. All of that code is in `tx_part2_scratch.py`. It starts from the same sentence and turns it into a tensor of token ids:
+On the next pages, we write each block of this layer as our own short Python function, next to the library's version. Then we [stack our functions into a full encoder](tr-an-encoder-layer-checked.md) and compare its $$z$$ with the library's $$z$$. That code starts from the same sentence and turns it into a tensor of token ids:
 
 ```text
 sentence: The cat sat on the mat because it was tired.
 ids (1, 12): [36, 12064, 10369, 32, 4, 19160, 433, 56, 58, 15871, 3, 0]
 ```
 
-The shape (1, 12) means one sentence of 12 token ids. Keep the number 12 in mind. It is $$n$$, the length of the sentence, in every shape below.
+The shape (1, 12) means one sentence of 12 token ids. Keep the number 12 in mind. It is $$n$$, the length of the sentence, in every shape of these pages.
 
-### The residual connection
+## The decoder stack {§3.1}
+
+> [!PAPER] · §3.1
+> [![The Decoder paragraph of Section 3.1, with inserts a third sub-layer, over the output of the encoder stack, prevent positions from attending to subsequent positions and offset by one position highlighted](/img/papers/transformer/p2-decoder.png)](/img/papers/transformer/p2-decoder.png)
+>
+> **What it says:** the decoder is also "a stack of N = 6 identical layers". It "inserts a third sub-layer" that attends "over the output of the encoder stack". Its self-attention is changed "to prevent positions from attending to subsequent positions", and the output embeddings are "offset by one position".
+>
+> **What it means:**
+>
+> The decoder layer has the same two sub-layers as the encoder layer, plus one in the middle. That middle sub-layer is the bridge of Figure 1. Its questions come from the German side, and its answers come from the 12 English vectors of $$z$$. Our script counts its cost: a decoder layer has 1,051,648 more weights than an encoder layer. That is one more attention block (1,050,624) and its layer norm (1,024).
+>
+> The two last phrases solve one problem. In training, the model sees the whole German sentence at once, to train all positions in parallel. But at position 5, it must not read word 5 or any later word. That would be cheating, and in real use those words do not exist yet. So the self-attention of the decoder hides all later positions. [A later page](tr-three-uses-of-attention.md#the-mask-no-looking-ahead) shows this mask in detail.
+>
+> "Offset by one position" is the other half of the trick. The decoder input is the German sentence moved one step to the right, with a start token in front. So at each position, the model reads the words before it and predicts the word at that position.
+
+Our model shows the shift. The decoder starts from a start token, which is `<pad>` in MarianMT, and the output ends with `</s>`:
+
+```text
+  output tokens: <pad> ▁Die ▁Katze ▁saß ▁auf ▁der ▁Matt e , ▁weil ▁sie ▁müde ▁war . </s>
+```
+
+From `<pad>`, the model predicted `▁Die`. From `<pad> ▁Die`, it predicted `▁Katze`, and so on. The word "Matte" became two tokens, `▁Matt` and `e`, because the vocabulary has no single token for it.
+
+Count the lengths. The line shows 15 tokens. The decoder reads the first 14, from `<pad>` to the full stop. It predicts the last 14, from `▁Die` to `</s>`. So the German side has 14 positions, and the English side has 12.
+
+> [!TIP] Try it yourself
+> A sentence has 20 tokens. What is the shape of the encoder output for one sentence? And for a batch of 32 such sentences?
+>
+> <details><summary>Show the answer</summary>
+>
+> (1, 20, 512), and (32, 20, 512). The number of tokens changes, the 512 does not.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Two halves.** The encoder reads the whole input and writes one vector of 512 numbers for each token. The decoder writes the output one token at a time.
+> - **Six layers on each side,** each with its own weights. In the encoder, the shape (12 tokens, 512 numbers) never changes on the way.
+> - **An encoder layer has two sub-layers:** attention, then a small network for each token. A decoder layer has one more, which reads the English side.
+> - **The decoder may not look ahead.** Its input is the German sentence moved one step to the right, and a mask hides the later words.
+
+## Check yourself
+
+<details><summary>The six layers are "identical". Do they have the same weights?</summary>
+
+No. They have the same design, and each one has its own learned numbers.
+
+</details>
+
+<details><summary>Where does the German side read the English side?</summary>
+
+In the middle sub-layer of each decoder layer. Its questions come from the German side, its answers from the encoder output.
+
+</details>
+
+<details><summary>Why must every sub-layer give vectors of exactly 512 numbers?</summary>
+
+Its output is added to its input, and you can add two vectors only if they have the same length.
+
+</details>
+
+**Next:** what the second arrow around each box does, and [what "Add & Norm" means](tr-residual-connections-and-layer-norm.md).
+
+## The paper and the code
+
+`tx_part2.py` prints the shapes and the weight counts.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017), §3 and §3.1 · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-residual-connections-and-layer-norm
+title: "Add and Norm: How a Deep Stack Stays Healthy"
+description: "Each block of the Transformer adds a change to its input and then resets the scale. Both steps by hand, in code, and checked against a released model."
+covers: "§3.1 (residual connection, layer normalization)"
+-->
+
+Twelve people edit the same letter, one after the other. If each of them writes it again from memory, little of the first version is left at the end. If each one only marks changes, nothing gets lost.
+
+A Transformer passes each word vector through a dozen blocks in its encoder. It uses the second method. Every block writes $$\text{LayerNorm}(x + \text{Sublayer}(x))$$, the "Add & Norm" box of [Figure 1](part-2-the-architecture.md#figure-1-the-whole-model-in-one-picture). Here $$x$$ is a vector of 512 numbers, and the sub-layer is attention or a small network. This page takes that formula apart.
+
+## The residual connection
 
 Imagine you edit a document with "track changes" on. You do not write the document again. You only write your changes, and the editor adds them to the old text. If you have nothing useful to add, the document stays as it was.
 
@@ -147,7 +226,17 @@ $$
 
 Here $$x$$ is the vector that enters, $$\text{Sublayer}(x)$$ is what attention or the feed-forward network computes from it, and $$y$$ is the result. For example, if $$x = (2, 0)$$ and the sub-layer returns $$(0.5, -1)$$, then $$y = (2.5, -1)$$.
 
-Why is this useful? In a deep stack, a network without this path must pass all the information through every block. The path "around" the block keeps the original vector always available. In training, the error signal can also flow back along this direct path, so the lower layers keep learning. The paper takes the idea from ResNet, its reference [11].
+Why is this useful? In a deep stack, a network without this path must pass all the information through every block. The path "around" the block passes the original vector on, next to the change. In training, the error signal can also flow back along this direct path, so the lower layers keep learning. The paper takes the idea from ResNet, its reference [11].
+
+A derivative shows the direct path. For one number, the slope of $$y = x + F(x)$$ is
+
+$$
+\frac{dy}{dx} = 1 + F'(x)
+$$
+
+Here $$F$$ is the sub-layer, and $$F'(x)$$ is its own slope. The 1 is the direct path. Suppose each of 6 blocks has a small slope of 0.1. Without the direct path, the signal is multiplied by 0.1 six times: $$0.1^6 = 0.000001$$. With it, the factor is $$1.1^6 = 1.77$$.
+
+So in this example the signal still arrives. It is not a guarantee: a block with the slope −1 would cancel the direct path. The real model also has a layer norm after each sum, which this small example leaves out.
 
 Our model shows how much each sub-layer adds. The vectors that enter layer 1 have a length of 11 to 20. The attention outputs have a length of about 3 to 10:
 
@@ -162,9 +251,11 @@ The change is smaller than the input, so the output still points in a similar di
 > [!DEFINITION] Norm (length) of a vector
 > The square root of the sum of the squares of its numbers. The vector $$(3, 4)$$ has the norm $$\sqrt{9 + 16} = 5$$. **Cosine similarity** compares two vectors by direction only: 1 means the same direction, 0 means at right angles.
 
+{{FIG:sk2_residual|In short: the block writes only a change. The old vector takes the direct path around it, the two are added, and the layer norm resets the scale.}}
+
 ### The residual wrapper in code
 
-In code, the residual connection with its layer norm is one line. We write it as a function with two arguments, the sub-layer and the norm. The same wrapper goes around attention and around the feed-forward network:
+In code, the residual connection with its layer norm is one line. We write it as a function of three things: the vector, the sub-layer and the norm. The same wrapper goes around attention and around the feed-forward network:
 
 ```python
 def add_and_norm(x, sublayer, norm):
@@ -172,13 +263,13 @@ def add_and_norm(x, sublayer, norm):
     return norm(x + sublayer(x))
 ```
 
-`sublayer` and `norm` are functions. The line reads like the paper's formula: compute `sublayer(x)`, add it to `x`, then normalize the sum. In our sentence, `x` has the shape (1, 12, 512), and `sublayer(x)` must have the same shape, or the addition fails. This is the $$d_{\text{model}}$$ rule in practice.
+`sublayer` and `norm` are functions. The line reads like the paper's formula: compute `sublayer(x)`, add it to `x`, then normalize the sum. In our sentence, `x` has the shape (1, 12, 512), and `sublayer(x)` must have the same shape. With a wrong shape, the addition usually fails. Sometimes PyTorch stretches one tensor silently, which is worse. This is the $$d_{\text{model}}$$ rule in practice.
 
 A common mistake is to write `norm(sublayer(x))` and forget the `+ x`. The code still runs, and the shapes still fit, but the direct path is gone. In a deep stack, such a model is much harder to train. With the released weights, its outputs would be wrong.
 
-Another mistake is the order. `x + sublayer(norm(x))` is the "pre-norm" form of later models, explained below. It needs different weights, so it does not match this model.
+Another mistake is the order. `x + sublayer(norm(x))` is the "pre-norm" form of later models, which the next section explains. It needs different weights, so it does not match this model.
 
-### Layer normalization
+## Layer normalization
 
 After each addition, the numbers of a vector can drift: one layer may make them large, another small. Layer normalization resets each vector to a standard scale, like a sound engineer who sets each track to the same volume before the mix.
 
@@ -202,13 +293,15 @@ The word "layer" in the name means that the statistics come from the numbers of 
   max |our layer 1 output - library layer 1 output| = 0.00e+00
 ```
 
-The second line is the full test. We rebuilt encoder layer 1 from the formula $$\text{LayerNorm}(x + \text{Sublayer}(x))$$, twice, with the model's own weights. Our output and the library's output agree exactly. This confirms that the released model uses the same order as the paper: first add, then normalize.
+The last line is the full test. We rebuilt encoder layer 1 from the formula $$\text{LayerNorm}(x + \text{Sublayer}(x))$$, twice, with the library's own attention, network and layer norm inside. The two outputs agree exactly. With [all pieces written by ourselves](tr-an-encoder-layer-checked.md), a rounding difference of 0.000002 remains.
+
+This confirms that the released model uses the same order as the paper: first add, then normalize.
 
 The order matters. Here, the layer norm sits after the addition, on the main path. Many later models move it before the sub-layer, to the form $$x + \text{Sublayer}(\text{LayerNorm}(x))$$, which is easier to train in very deep stacks. The 2017 paper uses the form after the addition.
 
 ### Layer normalization in code
 
-The check above used the model's layer norm on one token. Here is our own function for all 12 tokens at once, our **Method 1**. Each line is one symbol of the formula:
+That check used the model's layer norm on one token. Here is our own function for all 12 tokens at once, our **Method 1**. The code pieces on this page come from one script, `tx_part2_scratch.py`. It first builds `x0`, the 12 vectors that enter layer 1, [from the embeddings](tr-feed-forward-and-embeddings.md#the-embedding-and-the-output-layer-in-code) and [the positions](tr-word-order-from-sines.md#the-position-encoding-in-code). Each line is one symbol of the formula:
 
 ```python
 def layer_norm(x, gamma, beta, eps=1e-5):
@@ -222,7 +315,7 @@ def layer_norm(x, gamma, beta, eps=1e-5):
 `dim=-1` means "along the last axis", the 512 numbers of one token. So `mu` has one mean for each of the 12 tokens. `keepdim=True` keeps that axis with size 1, so `mu` has the shape (1, 12, 1), not (1, 12). Then `x - mu` works: PyTorch repeats the one mean over the 512 numbers of its token. This repetition is called **broadcasting**, and it appears in almost every line of Transformer code.
 
 > [!DEFINITION] Broadcasting
-> PyTorch's rule for maths between tensors of different shapes. An axis of size 1 is repeated to match the other tensor. A (1, 12, 1) tensor of means minus a (1, 12, 512) tensor subtracts each token's mean from all 512 of its numbers.
+> PyTorch's rule for maths between tensors of different shapes. An axis of size 1 is repeated to match the other tensor. In `x - mu`, the means have the shape (1, 12, 1) and `x` has (1, 12, 512). So each token's mean is subtracted from all 512 of its numbers.
 
 **Method 2** is the model's own `nn.LayerNorm`. We feed both the input of layer 1, the 12 vectors of embedding plus position:
 
@@ -245,37 +338,68 @@ with torch.no_grad():
   mistake, dividing by d - 1 (torch.var default): max |wrong - nn.LayerNorm| = 3.70e-03
 ```
 
-Read the output from the top. The token "cat" enters with mean 0.255 and standard deviation 0.794. After the normalising step, its mean is 0 (the $$-2.6 \times 10^{-8}$$ is rounding) and its standard deviation is exactly 1.
+Read the output from the top. The token "cat" enters with mean 0.255 and standard deviation 0.794. After the normalising step, its mean is 0 (the $$-2.6 \times 10^{-8}$$ is rounding) and its standard deviation is 1.0000. (The small $$\epsilon$$ keeps it a tiny bit below 1.)
 
 Then $$\gamma$$ and $$\beta$$ act. The learned $$\gamma$$ is not 1 everywhere: its mean is 1.167, and it ranges from 0.113 to 1.997. So the model keeps some of the 512 numbers small and makes others large. Our function and `nn.LayerNorm` agree to $$7 \times 10^{-7}$$.
 
-The last line is a real trap. `torch.var` divides by $$d - 1$$ by default, the "unbiased" variance of statistics. Layer norm divides by $$d$$. With $$d = 512$$, the difference is small, 0.0037 at most here. But it is not rounding: it is a bug, and it grows through six layers. Our function avoids it by computing the mean of the squares itself.
+The last line is a real trap. `torch.var` divides by $$d - 1$$ by default, the "unbiased" variance of statistics. Layer norm divides by $$d$$. With $$d = 512$$, the difference is small, 0.0037 at most here. But it is not rounding: it is a bug. Our function avoids it by computing the mean of the squares itself.
 
 > [!DEFINITION] Mean, variance and standard deviation
 > The **mean** is the average. The **variance** is the average of the squared distances from the mean. The **standard deviation** is the square root of the variance: a typical distance from the mean.
 
-## The decoder stack {§3.1}
+> [!TIP] Try it yourself
+> Normalize the vector $$v = (4, 0)$$. What are the mean, the standard deviation and the result?
+>
+> <details><summary>Show the answer</summary>
+>
+> The mean is 2. The squared distances are 4 and 4, so $$\sigma^2 = 4$$ and $$\sigma = 2$$. The result is $$(1, -1)$$.
+>
+> </details>
 
-> [!PAPER] · §3.1
-> [![The Decoder paragraph of Section 3.1, with inserts a third sub-layer, over the output of the encoder stack, prevent positions from attending to subsequent positions and offset by one position highlighted](/img/papers/transformer/p2-decoder.png)](/img/papers/transformer/p2-decoder.png)
->
-> **What it says:** the decoder is also "a stack of N = 6 identical layers". It "inserts a third sub-layer" that attends "over the output of the encoder stack". Its self-attention is changed "to prevent positions from attending to subsequent positions", and the output embeddings are "offset by one position".
->
-> **What it means:**
->
-> The decoder layer has the same two sub-layers as the encoder layer, plus one in the middle. That middle sub-layer is the bridge of Figure 1. Its questions come from the German side, and its answers come from the 12 English vectors of $$z$$. Our script counts its cost: a decoder layer has 1,051,648 more weights than an encoder layer, which is one more attention block.
->
-> The two last phrases solve one problem. In training, the model sees the whole German sentence at once, to train all positions in parallel. But at position 5, it must not read word 5 or any later word. That would be cheating, and in real use those words do not exist yet. So the self-attention of the decoder hides all later positions. [Part 3](part-3-attention.md) shows this mask in detail.
->
-> "Offset by one position" is the other half of the trick. The decoder input is the German sentence moved one step to the right, with a start token in front. So at each position, the model reads the words before it and predicts the word at that position.
+> [!TAKEAWAYS] Key takeaways
+> - **Add:** the block computes a change, and the model adds it to the input. The input has a direct path around the block.
+> - **The direct path also helps training.** The slope of $$x + F(x)$$ is $$1 + F'(x)$$, so the learning signal has a direct path too, and it vanishes less easily.
+> - **Norm:** each token vector is moved to mean 0 and standard deviation 1 (almost exactly). Then two learned vectors scale and shift it.
+> - **First add, then normalize.** The paper and our released model use this order. Many later models normalize before the block.
 
-Our model shows the shift. The decoder starts from a start token, which is `<pad>` in MarianMT, and the output ends with `</s>`:
+## Check yourself
 
-```text
-  output tokens: <pad> ▁Die ▁Katze ▁saß ▁auf ▁der ▁Matt e , ▁weil ▁sie ▁müde ▁war . </s>
-```
+<details><summary>You write <code>norm(sublayer(x))</code> by mistake. Does the program stop?</summary>
 
-From `<pad>`, the model predicted `▁Die`. From `<pad> ▁Die`, it predicted `▁Katze`, and so on. The word "Matte" became two tokens, `▁Matt` and `e`, because the vocabulary has no single token for it.
+No. All shapes fit. But the direct path is gone, and the numbers are wrong.
+
+</details>
+
+<details><summary>Does layer norm mix the words of a sentence?</summary>
+
+No. Each mean and each standard deviation comes from the 512 numbers of one token.
+
+</details>
+
+<details><summary>The attention block changed the vector of "cat" by 3.7, and the vector had a length of 18.9. What does that tell you?</summary>
+
+The block edits the vector. It does not replace it.
+
+</details>
+
+**Next:** what is inside [the small network that follows attention](tr-feed-forward-and-embeddings.md), and where the word vectors come from.
+
+## The paper and the code
+
+`tx_part2.py` rebuilds layer 1. `tx_part2_scratch.py` holds `add_and_norm` and `layer_norm`.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §3.1 · [ResNet](https://arxiv.org/abs/1512.03385) · [Layer normalization](https://arxiv.org/abs/1607.06450) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-feed-forward-and-embeddings
+title: "The Small Network and the Big Table"
+description: "Two thirds of the weights of an encoder layer sit in a small network that looks at one word at a time. One big table turns words into vectors and back. By hand and in code."
+covers: "§3.3, §3.4"
+-->
+
+Ask where the weights of a Transformer are, and most people say: in the attention. They are not. In each encoder layer, attention holds one third of them. A plain two-step network holds the rest. And the largest single piece of the model is a table of words.
+
+This page is about these two parts. The first is the **feed-forward network**, which works on each word alone, after [attention](part-3-attention.md) has let the words exchange information. The second is the **embedding** table, which turns a word into 512 numbers at the start, and 512 numbers into a word at the end.
 
 ## The feed-forward network {§3.3}
 
@@ -286,7 +410,7 @@ From `<pad>`, the model predicted `▁Die`. From `<pad> ▁Die`, it predicted `�
 >
 > **What it means:**
 >
-> After the meeting (attention), each token thinks alone. The same small network runs on each of the 12 vectors, one at a time. "Identically" means that all positions use the same weights, so the word in position 1 and the word in position 9 get the same treatment.
+> Attention is a meeting of all the words. After it, each token thinks alone. The same small network runs on each of the 12 vectors, one at a time. "Identically" means that all positions use the same weights, so the word in position 1 and the word in position 9 get the same treatment.
 >
 > The network makes each vector wider and then narrow again: 512 numbers go to 2048, and then back to 512. The wide middle gives the model room to compute many features of each token. The ReLU in the middle sets the negative numbers to zero, so the network is not one big linear function.
 >
@@ -298,7 +422,7 @@ From `<pad>`, the model predicted `▁Die`. From `<pad> ▁Die`, it predicted `�
 > A multiplication by a matrix of learned weights, plus a learned vector called the **bias**: $$xW + b$$. It turns a vector of one size into a vector of another size. Each number of the output is a weighted sum of all the numbers of the input.
 
 > [!DEFINITION] ReLU
-> The function $$\max(0, x)$$: it keeps a positive number and changes a negative number to 0. Without a function like this between two linear transformations, the two would collapse into one linear transformation.
+> The function $$\max(0, x)$$: it keeps a positive number and changes a negative number to 0. Without a function like this between two linear transformations, the two would collapse into one: $$(xW_1 + b_1)W_2 + b_2 = x(W_1W_2) + (b_1W_2 + b_2)$$.
 
 Equation 2 reads from the inside out. Multiply the vector $$x$$ by $$W_1$$ (512 × 2048) and add $$b_1$$: now there are 2048 numbers. Apply the ReLU: each negative number becomes 0. Multiply by $$W_2$$ (2048 × 512) and add $$b_2$$: we are back to 512 numbers.
 
@@ -326,7 +450,7 @@ Our script checks the shapes and the "separately" claim in the released model:
 
 We ran the network on each token alone and on all 12 tokens at once. The results agree to about 0.00006, the size of rounding differences in 32-bit numbers. So the feed-forward network never mixes tokens: only attention does that.
 
-The last line shows one difference from the paper. MarianMT uses the **swish** function, $$x \cdot \text{sigmoid}(x)$$, in place of ReLU. Swish is close to 0 for negative inputs but not exactly 0. So only 0.2% of the hidden numbers are near zero here; with ReLU, many would be exactly zero.
+The last line shows one difference from the paper. MarianMT uses the **swish** function, also called SiLU, in place of ReLU. It is $$x \cdot \text{sigmoid}(x)$$, where $$\text{sigmoid}(x) = 1/(1 + e^{-x})$$ lies between 0 and 1. For $$x = -2$$ the sigmoid is 0.119, so swish gives −0.238. Swish is close to 0 for negative inputs but not exactly 0. So only 0.2% of the hidden numbers are near zero here; with ReLU, many would be exactly zero.
 
 The feed-forward network is small in idea but large in weights. Our script counts them:
 
@@ -380,7 +504,7 @@ Follow the shapes of the second line. The 12 vectors of 512 numbers become 12 ve
 
 The last two lines show how swish differs from ReLU. Swish lets a small negative value through: $$\text{swish}(-2) = -0.238$$, where ReLU gives 0. For large inputs, the two are close: $$\text{swish}(2) = 1.762$$, against 2.
 
-If we put ReLU into this layer, 93.2% of the 2048 hidden numbers become exactly 0. So only a few units are "on" for each token. The output then changes by up to 1.59, so the swap would break this model. A model must use the activation that it was trained with.
+If we put ReLU into this layer, 93.2% of the hidden numbers of the 12 tokens become exactly 0. So on average, few of the 2048 units are "on" for a token. The output of the layer then changes by up to 1.59. That is a different computation, so released weights should run with the activation that they were trained with. With ReLU in this one layer, our test sentence still got the same translation. One sentence does not show how much quality is lost.
 
 ## Embeddings and the shared matrix {§3.4}
 
@@ -393,9 +517,9 @@ If we put ReLU into this layer, 93.2% of the 2048 hidden numbers become exactly 
 >
 > An embedding is a table with one row for each token of the vocabulary. Each row is a vector of 512 learned numbers. To read the token with id 12064 ("cat"), the model takes row 12064. Training moves the rows so that tokens with similar uses get similar vectors.
 >
-> At the top of the decoder, the model must do the reverse. It has a vector of 512 numbers and must give a score to each token of the vocabulary. The paper uses the same table for this. The score of a token is the dot product of the decoder vector with that token's row. So a vector that is close to the row of "Katze" gives a high score to "Katze".
+> At the top of the decoder, the model must do the reverse. It has a vector of 512 numbers and must give a score to each token of the vocabulary. The paper uses the same table for this. The score of a token is the dot product of the decoder vector with that token's row. So a vector that points the way of the "Katze" row gives a high score to "Katze". (The length of a row counts too.)
 >
-> One table does three jobs: the encoder input, the decoder input and the output scores. This needs a vocabulary that both languages share, which the paper builds in Section 5. The saving is large, as our numbers show.
+> One table does three jobs: the encoder input, the decoder input and the output scores. This needs a vocabulary that both languages share, which [the paper builds in Section 5](part-5-training.md). The saving is large, as our numbers show.
 
 > [!DEFINITION] Embedding
 > A learned table that maps each token id to a vector. The table has one row per token in the vocabulary and $$d_{\text{model}}$$ columns.
@@ -411,7 +535,9 @@ Our model shares the table in the same way:
   without sharing: 3 x 29,747,712 = 89,243,136 numbers; with sharing: 29,747,712
 ```
 
-The script checked that the three layers point to the same memory, not to three equal copies. Sharing saves about 59.5 million numbers. The whole model has 74,410,496 weights, so the shared table alone is 40% of it. For comparison, Table 3 of the paper gives 65 million weights for its base model. Its vocabulary of about 37,000 tokens is smaller than Marian's 58,101.
+The script checked that the three layers point to the same memory, not to three equal copies. Sharing saves about 59.5 million numbers. The script counts 74,410,496 numbers in the whole model, so the shared table alone is 40% of it. Of these, $$2 \times 512 \times 512 = 524{,}288$$ are two fixed tables of positions. The trained weights are 73,886,208: the table and the twelve layers.
+
+For comparison, Table 3 of the paper gives 65 million weights for its base model. Its vocabulary of about 37,000 tokens is smaller than Marian's 58,101.
 
 ### Why multiply by $$\sqrt{d_{\text{model}}}$$?
 
@@ -425,7 +551,9 @@ In our model, the rows of the table are small, and the position vectors are not:
   position vector norm: 16.00 at pos 0, 16.00 at pos 10, sqrt(256) = 16
 ```
 
-A row has a typical length of 1.08. A position vector always has the length 16, because it holds 256 pairs of $$\sin$$ and $$\cos$$, and each pair gives $$\sin^2 + \cos^2 = 1$$. Without the scale, the word would be a whisper next to its position. With $$\sqrt{512} = 22.63$$, the word has a typical length of 24.5 and the position 16. The word now leads, and the position is still clearly present. The row with length 0.00 is the padding token, which the model never needs to read.
+A row has a typical length of 1.08. A position vector always has the length 16, because it holds 256 pairs of $$\sin$$ and $$\cos$$, and each pair gives $$\sin^2 + \cos^2 = 1$$. Without the scale, the word would be a whisper next to its position. With $$\sqrt{512} = 22.63$$, the word has a typical length of 24.5 and the position 16. The word now leads, and the position is still clearly present. The row with length 0.00 belongs to the token `<pad>`.
+
+Marian also starts its decoder with this token. So the first input of the decoder is a word vector of zeros plus the vector of position 0.
 
 The shared table explains why the rows are small. The same rows also make the output scores, and large rows would give extreme scores. So the table stays small, and the scale is applied only where the table is used as an embedding.
 
@@ -454,7 +582,7 @@ with torch.no_grad():
   max |ours - library| = 0.00e+00
 ```
 
-The row of "cat" starts with 0.0251, 0.0315, and so on: small numbers, as the median length of 1.08 above suggests. The scale makes them 0.5674, 0.7125. Our lookup equals the library's `nn.Embedding` exactly, because `nn.Embedding` is this lookup and nothing more.
+The row of "cat" starts with 0.0251, 0.0315, and so on: small numbers, as the median length of 1.08 suggests. The scale makes them 0.5674, 0.7125. Our lookup equals the library's `nn.Embedding` exactly, because `nn.Embedding` is this lookup and nothing more.
 
 Now the other end of the model. The decoder's last layer gives one vector of 512 numbers for each German position. The output layer must turn each one into 58,101 scores. With the shared table, this is a product with the transposed table, $$h E^\top$$, plus a bias:
 
@@ -474,9 +602,65 @@ with torch.no_grad():
   position 1: the row of ▁Katze gets score rank 1 of 58,101
 ```
 
-Follow the shapes. The decoder gives 14 vectors, one for each German token. Each vector times $$E^\top$$ (512 × 58,101) gives 58,101 scores. The result has the shape (1, 14, 58101), and it equals the model's own logits exactly. MarianMT adds one small extra: `final_logits_bias`, a fixed bias of one number per token. The paper does not have it.
+Follow the shapes. The decoder gives 14 vectors, one for each German token. Each vector times $$E^\top$$ (512 × 58,101) gives 58,101 scores. The result has the shape (1, 14, 58101), and it equals the model's own logits exactly. MarianMT adds one small extra: `final_logits_bias`, a bias of one number per token. The paper does not mention one.
 
-The score of a token is the dot product of the decoder vector with that token's row of $$E$$. At position 0, after the start token, the vector is closest to the row of "Die": the softmax gives it 0.768. At position 1, the row of "Katze" gets the highest score of all 58,101 rows. So the same row that told the encoder "this is a cat" now tells the decoder "write cat". This is the meaning of tied weights.
+The score of a token is the dot product of the decoder vector with that token's row of $$E$$, plus the token's bias. At position 0, after the start token, "Die" gets the highest score: the softmax gives it 0.768. Without the bias it would get only 0.414, so this small extra matters. At position 1, the row of "Katze" gets the highest score of all 58,101 rows. 
+
+"cat" and "Katze" are different tokens, so they have different rows of the one table. What is shared is each token's own row. The row that says "Katze" when the decoder reads the word is also the row that scores "Katze" when the decoder writes. This is the meaning of tied weights.
+
+> [!TIP] Try it yourself
+> Use the small network of this page with $$x = (3, 1)$$. What comes out?
+>
+> <details><summary>Show the answer</summary>
+>
+> $$xW_1 = (3, 1, -2)$$. Add $$b_1 = (0, -3, 0)$$: $$(3, -2, -2)$$. The ReLU gives $$(3, 0, 0)$$. Times $$W_2$$, the output is $$(3, 0)$$.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **The feed-forward network works on each token alone:** 512 numbers to 2048, a ReLU, and back to 512.
+> - **It holds two thirds of the weights** of an encoder layer, 2,099,712 of 3,152,384.
+> - **One table, three jobs.** The same matrix is the encoder embedding, the decoder embedding and the output layer. In our model this saves about 59.5 million numbers.
+> - **The scale $$\sqrt{512} = 22.63$$** lifts the small rows of the table (typical length 1.08) above the position vectors (length 16).
+
+## Check yourself
+
+<details><summary>Why does the network need the ReLU?</summary>
+
+Without it, the two steps would act like one matrix and one bias. The second step would add nothing new.
+
+</details>
+
+<details><summary>What does "position-wise" mean?</summary>
+
+The same network, with the same weights, runs on each token alone. Only attention mixes tokens.
+
+</details>
+
+<details><summary>How can one table both read and write words?</summary>
+
+To read, the model takes the row of a token. To write, it compares its vector with every row, and the best match gets the highest score.
+
+</details>
+
+**Next:** the model still cannot tell the order of the words, and [waves repair that](tr-word-order-from-sines.md).
+
+## The paper and the code
+
+`tx_part2.py` counts the weights. `tx_part2_scratch.py` holds `ffn` and `embed`. `tx_part2_checks.py` makes the tests with ReLU and without the bias.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §3.3 and §3.4 · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-word-order-from-sines
+title: "Word Order from Sines and Cosines"
+description: "Attention alone sees a bag of words. The paper adds a vector for each position, made of waves. Why waves, how a shift becomes a rotation, and the whole table in code."
+covers: "§3.5"
+-->
+
+"Dog bites man" is a bad day for a man. "Man bites dog" is news. The words are the same, and only the order differs.
+
+[Attention](part-3-attention.md) compares every word with every other word, and it does not see the order at all. So the model must be told where each word stands. This page shows how the paper does it. It adds a second vector to each word vector, and that vector is a clock with 256 hands.
 
 ## Positional encoding {§3.5}
 
@@ -487,7 +671,7 @@ The score of a token is the dot product of the decoder vector with that token's 
 >
 > **What it means:**
 >
-> Attention compares every token with every token, but it does not know which token came first. To attention, a sentence is a bag of words. "Dog bites man" and "man bites dog" would look the same. A recurrent model knows the order because it reads word after word. A convolution knows it because it looks at neighbours. The Transformer has neither, so it must get the order from outside.
+> Attention compares every token with every token, but it does not know which token came first. To the attention of the encoder, a sentence is a bag of words. "Dog bites man" and "man bites dog" would look the same. A recurrent model knows the order because it reads word after word. A convolution knows it because it looks at neighbours. The Transformer has neither, so it must get the order from outside.
 >
 > The solution is a label of position. For each position (0, 1, 2 and so on), the model has a vector of 512 numbers. It adds this vector to the embedding of the token in that position. The token "cat" in position 1 then has a different input vector than "cat" in position 7.
 
@@ -513,7 +697,7 @@ The first line is the problem in numbers: without positions, the layer cannot se
 >
 > The fastest hand makes a full turn every $$2\pi = 6.28$$ positions, so it tells near neighbours apart. The slowest needs about $$10000 \cdot 2\pi$$ positions, so over a sentence it moves slowly and tells the beginning from the end. Each hand is a fixed factor slower than the one before: that is a "geometric progression".
 >
-> The last sentence is the deep reason. To move a clock forward by 5 minutes, you turn each hand by a fixed angle, the same for any start time. In the same way, $$PE_{pos+k}$$ is $$PE_{pos}$$ turned by fixed angles that depend only on $$k$$. So "the word 3 places back" looks the same everywhere in the sentence, and a linear layer can learn to find it.
+> The last sentence is the deep reason. To move a clock forward by 5 minutes, you turn each hand by a fixed angle, the same for any start time. In the same way, $$PE_{pos+k}$$ is $$PE_{pos}$$ turned by fixed angles that depend only on $$k$$. So "3 places back" is the same turn everywhere in the sentence. The authors expected that this makes it easy to learn to attend by relative positions.
 
 The formula, read from left to right:
 
@@ -557,7 +741,7 @@ The released model stores the same numbers in a different order: first all 256 s
   max |paper formula (reordered) - model table| = 2.98e-08
 ```
 
-The order of the dimensions does not matter to the model, because the first linear layer can learn any order. The values are the paper's formula.
+The values are the paper's formula. A new model could be trained with either order. But a trained model needs the order that it was trained with.
 
 ### Why a shift is a rotation
 
@@ -570,7 +754,7 @@ $$
 \begin{pmatrix} \sin \omega\, pos \\ \cos \omega\, pos \end{pmatrix}
 $$
 
-The matrix in the middle depends on $$k$$ and $$\omega$$ but not on $$pos$$. It is a rotation by the angle $$\omega k$$. So "move $$k$$ places forward" is the same matrix at every position. This is the "linear function" of the paper. Our script applied this matrix with $$k = 5$$ to every pair and every position from 0 to 49:
+The matrix in the middle depends on $$k$$ and $$\omega$$ but not on $$pos$$. It is a rotation by the angle $$\omega k$$ (clockwise, if the sine is drawn to the right and the cosine up). So "move $$k$$ places forward" is the same matrix at every position. This is the "linear function" of the paper. Our script applied this matrix with $$k = 5$$ to every pair and every position from 0 to 49:
 
 ```text
   PE(pos + 5) = rotation(k=5) applied to PE(pos), max error over pos 0..49 and all 256 pairs: 6.2e-15
@@ -592,13 +776,13 @@ A second consequence is useful for attention, which compares vectors with dot pr
     k = 20:  157.57   157.57   157.57   157.57
 ```
 
-Each row has four equal numbers. The starting position does not matter; only the distance does. And the number falls as the distance grows, so near positions look more alike than far positions.
+Each row has four equal numbers. The starting position does not matter; only the distance does. The number is the same for 3 places ahead and 3 places back, so it does not tell the direction. In this table, the number falls as the distance grows, so near positions look more alike than far ones. Over longer distances, the curve also has small bumps: from 43 to 44 places apart, it rises from 134.76 to 134.77.
 
 {{FIG:p2_dots|The dot product of two position vectors against their distance k. The curves from position 0 and from position 3 are the same: the dot product depends only on the distance.}}
 
 ### The position encoding in code
 
-Our first script filled the table above with two loops, one value at a time. Real code computes the whole table at once. Here is our **Method 1**, in the paper's order:
+Our first script filled the table of sines and cosines with two loops, one value at a time. Real code computes the whole table at once. Here is our **Method 1**, in the paper's order:
 
 ```python
 def positional_encoding(n_pos, d_model):
@@ -650,11 +834,65 @@ In the paper's order, our table differs from the model's by 2.00. That is the la
 >
 > The other choice is a learned table, like the word embedding: one row of 512 free numbers for each position. Training fills the rows. It worked just as well, which tells us that the exact form of the label is not critical. The model mostly needs some distinct label for each position.
 >
-> The sine version has one advantage in theory. A learned table has rows only for the positions seen in training; a sentence longer than that has no label. The formula gives a value for any position, even position 10,000. Note the word "may": the paper does not test this claim. [Part 6](part-6-results-and-impact.md) reads row E of Table 3.
+> The sine version has one advantage in theory. A learned table has rows only for the positions seen in training; a sentence longer than that has no label. The formula gives a value for any position, even position 10,000. Note the word "may": the paper does not test this claim. [A later page](tr-what-matters-in-the-design.md) reads row E of Table 3.
+
+> [!TIP] Try it yourself
+> Take one hand with the speed $$\omega = \pi/2$$, so it makes a quarter turn for each position. Write the pair $$(\sin, \cos)$$ at positions 0, 1 and 2. What does "one place forward" do?
+>
+> <details><summary>Show the answer</summary>
+>
+> The pairs are $$(0, 1)$$, $$(1, 0)$$ and $$(0, -1)$$. Each step turns the hand by 90 degrees, at every position.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Without positions, the encoder's attention sees a bag of words.** In our test, swapping two tokens only swapped the outputs.
+> - **Each position gets a vector of sines and cosines.** The model adds it to the word vector.
+> - **It is a clock with 256 hands.** The fastest turns once in 6.3 positions, the slowest once in about 60,611.
+> - **A shift by $$k$$ places is a fixed rotation,** the same at every position. The dot product of two positions depends only on their distance.
+
+## Check yourself
+
+<details><summary>Why is one wave not enough?</summary>
+
+It repeats. With a wave of 6.3 positions, a place and another one about 6 places later look almost alike. Slower waves tell them apart.
+
+</details>
+
+<details><summary>Learned position vectors gave nearly the same score. Why did the authors choose sines?</summary>
+
+The formula gives a value for any position. They hoped it would work for longer sentences than those in training, but they did not test it in this paper.
+
+</details>
+
+<details><summary>Our table and the model's table differed by 2.00 at first. Was one of them wrong?</summary>
+
+No. They held the same numbers in a different order. But a trained model works only with the order that it learned.
+
+</details>
+
+**Next:** we put all the pieces together and [test a full encoder](tr-an-encoder-layer-checked.md).
+
+## The paper and the code
+
+`tx_part2.py` computes the table and tests the rotation. `tx_part2_scratch.py` holds `positional_encoding`.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §3.5 · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-an-encoder-layer-checked
+title: "A Whole Encoder from Our Own Pieces"
+description: "We stack our own functions into the six-layer encoder of a released translator and get its numbers back. Then we break one detail at a time and measure the damage."
+covers: "§3.1 (the full encoder), checked in code"
+-->
+
+You built every part of a clock, and now you put it together. Does it keep time? The only way to know is to hold it next to a clock that you trust.
+
+Our clock is the **encoder** of the Transformer, the half that reads the sentence. Its parts are [the residual connection and the layer norm](tr-residual-connections-and-layer-norm.md), [the feed-forward network and the embedding](tr-feed-forward-and-embeddings.md) and [the positions](tr-word-order-from-sines.md). The trusted clock is a released English-to-German model. We use its trained weights in our own code, and every number must agree.
 
 ## One encoder layer from our own pieces
 
-We now have every block of the encoder except attention. [Part 3](part-3-attention.md) explains attention line by line. Here we only need a working version, so that we can build a full layer. The comments give the shapes for our 12 tokens:
+We have every block of the encoder except attention, and [the pages on attention](part-3-attention.md) explain it line by line. Here we only need a working version, so that we can build a full layer. The comments give the shapes for our 12 tokens:
 
 ```python
 def self_attention(x, attn):
@@ -673,7 +911,9 @@ def self_attention(x, attn):
     return concat @ attn.out_proj.weight.T + attn.out_proj.bias  # (1, n, 512)
 ```
 
-The only new idea for this part is the shape (1, 8, 12, 64). The 512 numbers of each token are cut into 8 heads of 64 numbers, and each head computes its own 12 × 12 table of scores. At the end, the 8 heads are put side by side again, back to 512 numbers.
+Each token first gives three new vectors: a query (what it looks for), a key (what it offers) and a value (what it hands over). Each is made from all 512 numbers of the token.
+
+The new idea for this page is the shape (1, 8, 12, 64). These new vectors are cut into 8 heads of 64 numbers, and each head computes its own 12 × 12 table of scores. [The page on heads](tr-multi-head-attention.md#multi-head-attention-from-scratch-line-by-line) goes through the code. At the end, the 8 heads are put side by side again, back to 512 numbers.
 
 ```text
 == 5. multi-head self-attention (shapes; Part 3 explains the formula)
@@ -681,7 +921,7 @@ The only new idea for this part is the shape (1, 8, 12, 64). The 512 numbers of 
   max |ours - library attention| = 1.43e-06
 ```
 
-Now the whole layer is two calls of our residual wrapper. The first wraps attention, and the second wraps the feed-forward network. Each sub-layer has its own layer norm, with its own $$\gamma$$ and $$\beta$$:
+Now the whole layer is two calls of [our residual wrapper](tr-residual-connections-and-layer-norm.md#the-residual-wrapper-in-code), `add_and_norm`, with our `layer_norm` and [our `ffn`](tr-feed-forward-and-embeddings.md#the-feed-forward-network-in-code). The first wraps attention, and the second wraps the feed-forward network. Each sub-layer has its own layer norm, with its own $$\gamma$$ and $$\beta$$:
 
 ```python
 def encoder_layer(x, L):
@@ -704,11 +944,13 @@ A `lambda` is a small function without a name. `ln1` is "our layer norm with the
   our encoder layer (1, 12, 512); max |ours - Marian layer 1| = 1.91e-06
 ```
 
-The first line puts numbers on the residual idea. The vector of "cat" has a length of 18.9, and attention adds a change of length 3.7. So the layer edits the vector, it does not replace it. After the layer norm, the length is 22.6, which is $$\sqrt{512}$$. A vector of 512 numbers with mean 0 and standard deviation 1 always has this length. Our full layer equals the Marian layer to $$2 \times 10^{-6}$$.
+The first line puts numbers on the residual idea. The vector of "cat" has a length of 18.9, and attention adds a change of length 3.7. So the layer edits the vector, it does not replace it.
+
+After the normalizing step, the length is 22.6, which is $$\sqrt{512}$$. A vector of 512 numbers with mean 0 and standard deviation 1 always has this length. The learned scale and shift then change it a little. Our full layer equals the Marian layer to $$2 \times 10^{-6}$$.
 
 ### The whole encoder
 
-The encoder is our layer six times, each time with the weights of the next Marian layer. The input is our embedding plus our position table:
+The encoder is our layer six times, each time with the weights of the next Marian layer. The input is [our embedding](tr-feed-forward-and-embeddings.md#the-embedding-and-the-output-layer-in-code) plus [our position table](tr-word-order-from-sines.md#the-position-encoding-in-code):
 
 ```python
 with torch.no_grad():
@@ -730,9 +972,9 @@ log(f'  encoder output z {tuple(z.shape)}; max |ours - library encoder| = {diff(
   encoder output z (1, 12, 512); max |ours - library encoder| = 1.43e-06
 ```
 
-The difference stays near $$2 \times 10^{-6}$$ after every layer: it does not grow. So our six functions, about 50 lines in all, are the encoder of a released translation model. The only things that we took from the library are the trained numbers. [Part 7](part-7-build-it-from-scratch.md) puts the whole model, encoder and decoder, into one file of this kind.
+The difference stays near $$2 \times 10^{-6}$$ after every layer: it does not grow. So our six functions, about 50 lines in all, are the encoder of a released translation model. The only things that we took from the library are the trained numbers. [A later page](tr-layers-and-the-whole-model.md#the-whole-model) puts the whole model, encoder and decoder, into one file of this kind.
 
-### What goes wrong when one detail is missing
+## What goes wrong when one detail is missing
 
 A from-scratch model can run, give tensors of the right shape, and still be wrong. To show how much each detail matters, we break one detail at a time and run the whole encoder again:
 
@@ -753,45 +995,59 @@ def encode(ids, scale=math.sqrt(d_model), pe=PE_marian.float(), use_pe=True):
   the decoder reads the unscaled z and writes: s s ow en s  in s ow s s , s  in s
 ```
 
-The cosine compares each wrong vector with the right one: 1 would mean "same direction". Without the $$\sqrt{d_{\text{model}}}$$ scale, the mean cosine falls to 0.113: the encoder output has almost nothing in common with the right one. The word vectors are a whisper next to the positions, as the section on the scale predicted, so the encoder mostly sees positions.
+The cosine compares each wrong vector with the right one: 1 would mean "same direction". Without the $$\sqrt{d_{\text{model}}}$$ scale, the mean cosine falls to 0.113: the vectors point in almost unrelated directions. The word vectors are a whisper next to the positions, as [the section on the scale](tr-feed-forward-and-embeddings.md) predicted, so the encoder mostly sees positions.
 
 The last two lines give the same decoder both versions of $$z$$. From our correct $$z$$, it writes the correct German sentence. From the unscaled $$z$$, it writes nonsense. One missing multiplication breaks the translation completely.
 
-The other two rows are smaller, but they are still bugs. The wrong order of sines and cosines gives a mean cosine of 0.776. Without positions, it is 0.641, and the model sees a bag of words. None of these bugs gives an error message. The only safe test is the one that we used all through this part: compare your numbers with a trusted model.
+The other two rows are smaller, but they are still bugs. The wrong order of sines and cosines gives a mean cosine of 0.776. Without positions, it is 0.641, and the model sees a bag of words. None of these bugs gives an error message. The safe test is the one that we use on all these pages: compare your numbers with a trusted model.
+
+{{FIG:sk2_bugs|In short: how close each broken encoder stays to the right one. A cosine of 1 means the same direction, and 0 means a right angle.}}
 
 ## What our model cannot show
 
 MarianMT has the paper's shapes and the paper's order of operations, and it shares one table across its three jobs. But it is not the paper's model. It was trained on other data, with a larger vocabulary, and it uses swish where the paper uses ReLU. Its weights tell us how the design works; they do not tell us what the paper's own weights looked like. We report no translation scores of our own.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Two halves.** The encoder reads the whole input and writes one vector of 512 numbers per token ($$z$$). The decoder writes the output one token at a time, reading $$z$$ and its own earlier tokens.
-> - **Six identical layers on each side,** each with its own weights. An encoder layer has two sub-layers (self-attention, feed-forward); a decoder layer has three (masked self-attention, attention over $$z$$, feed-forward).
-> - **Add, then normalize.** Each sub-layer output is $$\text{LayerNorm}(x + \text{Sublayer}(x))$$. The residual path keeps the input; the layer norm resets each vector to mean 0 and standard deviation 1. We rebuilt layer 1 of the released model by hand with an exact match.
-> - **The feed-forward network works on each token alone:** 512 to 2048 to 512 with a ReLU. It holds two thirds of the weights of an encoder layer (2,099,712 of 3,152,384).
-> - **One table, three jobs.** In our model, the same 58,101 × 512 matrix is the encoder embedding, the decoder embedding and the output layer. This saves about 59.5 million numbers.
-> - **The $$\sqrt{512} = 22.63$$ scale** lifts the small embedding rows (median length 1.08) above the position vectors (length 16).
-> - **Without positions, attention sees a bag of words.** Swapping two tokens only swapped the outputs.
-> - **The position encoding is a clock with 256 hands,** with wavelengths from 6.3 to about 60,612 positions. A shift by $$k$$ is a fixed rotation, and the dot product of two positions depends only on their distance.
-> - **Every block fits in a few lines of our own code.** Our embedding, position table, layer norm, feed-forward network and attention, stacked six times, gave the library's encoder output to $$1.43 \times 10^{-6}$$.
-> - **Small details are not optional.** Without the $$\sqrt{d_{\text{model}}}$$ scale, the encoder output had a mean cosine of 0.113 with the right one, and the decoder wrote nonsense. None of these bugs gives an error message.
-
-**Next, in Part 3:** attention itself. The scaled dot-product formula, why it divides by $$\sqrt{d_k}$$, the 8 heads and the mask of the decoder.
-
-<details>
-<summary>Run it yourself</summary>
-
-The script [`code/papers/transformer/tx_part2.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part2.py) loads the released English to German model, counts its weights and translates one sentence. It rebuilds encoder layer 1 by hand, tests the feed-forward network token by token and checks the shared table. It also computes the position encoding from the formula and tests the rotation rule. The second script, [`tx_part2_scratch.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part2_scratch.py), holds all the code blocks of this page. Every number of this part is in `results/part2_stdout.txt` and `results/part2_scratch_stdout.txt`.
-
-```bash
-pip install torch transformers sentencepiece
-python tx_part2.py           # uses Helsinki-NLP/opus-mt-en-de (about 300 MB), CPU, a few seconds
-python tx_part2_scratch.py   # every block by hand against the library, the full encoder and the usual mistakes
-```
-
 <figure><img src="/img/papers/transformer/part2-run.png" alt="Terminal output of tx_part2.py: the configuration and weight counts, the translation of one sentence, the shapes through the encoder, layer 1 rebuilt by hand, the feed-forward and shared-table checks, and the position encoding table" loading="lazy" /><figcaption>The first part of the output of tx_part2.py, as it ran for this article.</figcaption></figure>
+
+> [!TIP] Try it yourself
+> You build the same encoder, and your output differs from the library by 0.0037 after the first layer norm. Is it rounding?
+>
+> <details><summary>Show the answer</summary>
+>
+> No. Rounding in 32-bit numbers is near 0.000001 here. A gap of that size is a bug. One suspect is the variance with $$d - 1$$ in place of $$d$$. In our test on the input of the layer, it gave a gap of this size.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Our pieces are the real encoder.** After six layers, our output and the library's differ by less than 0.000003.
+> - **A layer edits its vectors.** Attention changed the vector of "cat" by 3.7, and the vector has a length of 18.9.
+> - **Small details are not optional.** Without the scale of 22.63 on the word vectors, the decoder wrote nonsense.
+> - **None of these bugs gives an error message.** Compare your numbers with a model that you trust.
+
+## Check yourself
+
+<details><summary>Why does the whole encoder need so little code?</summary>
+
+The six layers have one design. The same function runs six times, each time with other weights.
 
 </details>
 
+<details><summary>Without positions, the mean cosine with the right output was 0.641. What does the encoder see then?</summary>
+
+A bag of words. It knows which words are there, but not in which order.
+
+</details>
+
+<details><summary>Why can this test not tell us how well the paper's own model translates?</summary>
+
+The weights come from another model, with other training data. We check the design, not the score.
+
+</details>
+
+**Next:** the one block that we have only used so far: [attention itself](part-3-attention.md).
+
 ## The paper and the code
 
-[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017) · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+`python tx_part2_scratch.py` runs every block of these pages against the library, then the full encoder and the broken versions. It needs `torch`, `transformers` and `sentencepiece`, and a CPU is enough.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)

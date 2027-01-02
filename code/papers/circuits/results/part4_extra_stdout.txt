@@ -1,0 +1,4 @@
+== 5b. HEAD 0.2 READS " keep": THE PUSH OF ONE FULL READ, WITH AND WITHOUT THE POSITION
+  token only: mind +3.13, bay +7.66, ratio 2.44
+  token and position: mind +2.59, bay +7.67, ratio 2.96
+  head 0.0 on "R": through " Ralph" alone it adds +7.67 to the logit of "alph"

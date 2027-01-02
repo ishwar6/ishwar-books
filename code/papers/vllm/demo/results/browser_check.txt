@@ -22,7 +22,7 @@ page http://localhost:4190/papers/vllm/demo: the browser's TypeScript engine (sr
   arrivals/recompute : browser 41 steps, 5 preemptions, 0 blocks swapped out, at most 0 in CPU memory; Python 41, 5, 0, 0; every field of every step equal: yes; totals and finish steps equal: yes
   arrivals/swap      : browser 42 steps, 4 preemptions, 12 blocks swapped out, at most 9 in CPU memory; Python 42, 4, 12, 9; every field of every step equal: yes; totals and finish steps equal: yes
   samples/recompute  : browser 38 steps, 4 preemptions, 0 blocks swapped out, at most 0 in CPU memory; Python 38, 4, 0, 0; every field of every step equal: yes; totals and finish steps equal: yes
-  samples/swap       : browser 34 steps, 5 preemptions, 16 blocks swapped out, at most 8 in CPU memory; Python 34, 5, 16, 8; every field of every step equal: yes; totals and finish steps equal: yes
+  samples/swap       : browser 34 steps, 4 preemptions, 14 blocks swapped out, at most 8 in CPU memory; Python 34, 4, 14, 8; every field of every step equal: yes; totals and finish steps equal: yes
   the three workloads the page offers are these same cases: yes
 
 4. The page

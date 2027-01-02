@@ -1,0 +1,1338 @@
+{
+ "pages": {
+  "papers/transformer-circuits/circuits-the-whole-paper-on-one-page": {
+   "centre": "The whole paper",
+   "say": "A small model made only of attention can be multiplied out into paths, and two of its heads together learn to repeat what they have seen.",
+   "branches": [
+    {
+     "t": "The problem",
+     "c": 0,
+     "n": [
+      "a model is millions of numbers without names",
+      "goal: read the rules from the weights",
+      "start small: only attention, at most two layers"
+     ]
+    },
+    {
+     "t": "One stream, one sum",
+     "c": 1,
+     "n": [
+      "layers only add, so a score splits into shares",
+      "no layers: one table of word pairs",
+      "freeze the patterns: the model is a sum of paths"
+     ]
+    },
+    {
+     "t": "One head, two matrices",
+     "c": 4,
+     "n": [
+      "QK: where to look",
+      "OV: what to carry",
+      "one layer: rules of three words that mostly copy"
+     ]
+    },
+    {
+     "t": "Two heads learn to repeat",
+     "c": 3,
+     "n": [
+      "head 0.3 notes: “the token before me”",
+      "head 1.6 searches the notes and copies",
+      "random tokens twice: loss 14.83 → 3.41"
+     ]
+    },
+    {
+     "t": "What is missing?",
+     "c": "bad",
+     "n": [
+      "MLP layers: two thirds of a normal model",
+      "a frozen pattern is given, not explained",
+      "rules for three words can have bugs"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-1-the-residual-stream": {
+   "centre": "Rules from weights",
+   "say": "A trained model is like a program without its source code, so the paper takes a small one and removes what is only in the way.",
+   "branches": [
+    {
+     "t": "What is the goal?",
+     "c": 1,
+     "n": [
+      "training = compiler, weights = binary",
+      "find the exact steps, not only watch the output"
+     ]
+    },
+    {
+     "t": "How does it start?",
+     "c": 3,
+     "n": [
+      "with zero, one and two layers",
+      "each step adds a new kind of rule"
+     ]
+    },
+    {
+     "t": "What costs nothing?",
+     "c": 4,
+     "n": [
+      "a bias = a weight on an input that is always 1",
+      "layer norm: its weights fold in, the division stays"
+     ]
+    },
+    {
+     "t": "What is a real loss?",
+     "c": "bad",
+     "n": [
+      "MLP layers are gone",
+      "in GPT-2 small, one has 4.7 million weights"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-the-model-in-four-equations": {
+   "centre": "The model",
+   "say": "A token becomes a vector, every head adds to it, and the last vector becomes one score for each possible next token.",
+   "branches": [
+    {
+     "t": "In",
+     "c": 1,
+     "n": [
+      "a token is a list of zeros with a single 1",
+      "the embedding picks one column of its table"
+     ]
+    },
+    {
+     "t": "In the middle",
+     "c": 2,
+     "n": [
+      "each layer: the stream + the output of every head",
+      "no head replaces anything"
+     ]
+    },
+    {
+     "t": "Out",
+     "c": 3,
+     "n": [
+      "the unembedding gives one score for each token",
+      "the softmax turns scores into probabilities"
+     ]
+    },
+    {
+     "t": "Watch the shapes",
+     "c": 4,
+     "n": [
+      "embedding: 512 × 48,262",
+      "the code stores all matrices turned over",
+      "the two tables hold 95% of the weights"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-the-stream-is-a-sum": {
+   "centre": "The stream is a sum",
+   "say": "Layers only add to the stream, so a prediction can be split into shares, one for each part of the model.",
+   "branches": [
+    {
+     "t": "What is it?",
+     "c": 1,
+     "n": [
+      "a shared board: all read it, all add to it",
+      "no layer wipes it"
+     ]
+    },
+    {
+     "t": "Who made this prediction?",
+     "c": 3,
+     "n": [
+      "20 pieces add up to the last vector",
+      "the score of “ley” is 20.65",
+      "head 1.6 alone gives 9.63"
+     ]
+    },
+    {
+     "t": "Why does it split?",
+     "c": 2,
+     "n": [
+      "the last step is only a matrix",
+      "matrix × sum = sum of the shares"
+     ]
+    },
+    {
+     "t": "What means nothing?",
+     "c": "bad",
+     "n": [
+      "one dimension alone: you can rotate the stream",
+      "a long vector is not always an important one"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-virtual-weights-and-bandwidth": {
+   "centre": "Virtual weights",
+   "say": "Two layers that never touch are still joined, by the product of what one writes and what the other reads.",
+   "branches": [
+    {
+     "t": "The link",
+     "c": 1,
+     "n": [
+      "virtual weight = later read matrix · earlier write",
+      "2 in the toy: the reader hears the writer",
+      "0: they use different directions"
+     ]
+    },
+    {
+     "t": "The lanes",
+     "c": 2,
+     "n": [
+      "the stream has 512 dimensions",
+      "each head uses only a small part",
+      "many layers can talk without meeting"
+     ]
+    },
+    {
+     "t": "The crowd",
+     "c": "bad",
+     "n": [
+      "GPT-2 small: 46,080 numbers for 768 places",
+      "that is 60 times more than fits"
+     ]
+    },
+    {
+     "t": "What follows?",
+     "c": 3,
+     "n": [
+      "places in the stream are precious",
+      "some parts may clear the board for others"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-zero-layers-a-table-of-word-pairs": {
+   "centre": "Zero layers",
+   "say": "Take all layers away, and a language model is one table: for each word, the scores of the next one.",
+   "branches": [
+    {
+     "t": "The table",
+     "c": 1,
+     "n": [
+      "T = U · E",
+      "column: the present token, row: the next one"
+     ]
+    },
+    {
+     "t": "The best values",
+     "c": 3,
+     "n": [
+      "the log of the bigram probabilities",
+      "plus any constant: the softmax removes it",
+      "two of three: log = −0.405"
+     ]
+    },
+    {
+     "t": "In a real model",
+     "c": 2,
+     "n": [
+      "Barack → Obama",
+      "the same path stays in every larger model"
+     ]
+    },
+    {
+     "t": "The limit",
+     "c": "bad",
+     "n": [
+      "it sees one token and never looks back",
+      "rank 512 at most: it can only be close"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-2-one-attention-head": {
+   "centre": "Many heads, one sum",
+   "say": "The heads of a layer are stacked and multiplied by one matrix, but this is the same as letting each head work alone and adding.",
+   "branches": [
+    {
+     "t": "Two recipes",
+     "c": 1,
+     "n": [
+      "stack all results, multiply once",
+      "each head alone, then add"
+     ]
+    },
+    {
+     "t": "Why are they equal?",
+     "c": 3,
+     "n": [
+      "a wide matrix is blocks side by side",
+      "each block meets only its own head"
+     ]
+    },
+    {
+     "t": "On a real model",
+     "c": 2,
+     "n": [
+      "the two ways differ by 0.000006 at most",
+      "this is rounding noise"
+     ]
+    },
+    {
+     "t": "What it buys",
+     "c": 4,
+     "n": [
+      "you can study one head at a time",
+      "heads of one layer never meet"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-a-head-moves-information": {
+   "centre": "One head",
+   "say": "A head decides what to read, mixes what it has read, and writes the result into the stream of the reader.",
+   "branches": [
+    {
+     "t": "Three steps",
+     "c": 1,
+     "n": [
+      "value: what each token offers",
+      "pattern A: who reads whom, and how much",
+      "output: write the mix into the stream"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 2,
+     "n": [
+      "0.8 × 2 + 0.2 × 1 = 1.8",
+      "then write it into dimension 3"
+     ]
+    },
+    {
+     "t": "In a real head",
+     "c": 3,
+     "n": [
+      "on “green”, it reads “tea” with weight 0.37",
+      "and it raises “tea” most of all"
+     ]
+    },
+    {
+     "t": "In one line",
+     "c": 4,
+     "n": [
+      "h(x) = (A ⊗ OV) x",
+      "A mixes places, OV works inside a place",
+      "the order does not matter"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-two-matrices-are-the-whole-head": {
+   "centre": "Two matrices",
+   "say": "A head has four weight matrices, but only two products count, one for where to look and one for what to carry.",
+   "branches": [
+    {
+     "t": "QK: where to look",
+     "c": 2,
+     "n": [
+      "QK = Q turned · K",
+      "score = reader · QK · source"
+     ]
+    },
+    {
+     "t": "OV: what to carry",
+     "c": 3,
+     "n": [
+      "OV = O · V",
+      "reads some directions, writes others"
+     ]
+    },
+    {
+     "t": "Why not q, k, v?",
+     "c": 4,
+     "n": [
+      "change the values, undo it in O",
+      "the head does the same as before"
+     ]
+    },
+    {
+     "t": "Both are thin",
+     "c": 1,
+     "n": [
+      "512 × 512 numbers each",
+      "but only 64 directions count"
+     ]
+    },
+    {
+     "t": "What is not linear?",
+     "c": "bad",
+     "n": [
+      "only the pattern, because of its softmax",
+      "hold it fixed, and the head is linear"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-qk-and-ov-read-as-words": {
+   "centre": "Two circuits in words",
+   "say": "Put words on both ends of the two matrices, and you can read what a head looks for and what it says.",
+   "branches": [
+    {
+     "t": "The QK table",
+     "c": 2,
+     "n": [
+      "embed turned · QK · embed",
+      "reader against source",
+      "on “in”, head 0.3 looks for place names"
+     ]
+    },
+    {
+     "t": "The OV table",
+     "c": 3,
+     "n": [
+      "unembed · OV · embed",
+      "read this word, which scores go up?",
+      "reads “tea”, raises “tea”"
+     ]
+    },
+    {
+     "t": "Does it copy?",
+     "c": 1,
+     "n": [
+      "for 34% of 2,000 tokens, the top word is itself",
+      "no text was needed to see this"
+     ]
+    },
+    {
+     "t": "What is missing?",
+     "c": "bad",
+     "n": [
+      "positions and biases are left out",
+      "one table has 2.33 billion numbers"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-3-paths-through-the-model": {
+   "centre": "Paths",
+   "say": "Multiply out the brackets, and a model becomes a sum of routes from the words to the scores.",
+   "branches": [
+    {
+     "t": "The product",
+     "c": 1,
+     "n": [
+      "unembed · (keep + heads) · embed",
+      "“keep” is the stream itself"
+     ]
+    },
+    {
+     "t": "The trick",
+     "c": 3,
+     "n": [
+      "(1 + 2) × (1 + 3) = 1 + 2 + 3 + 2 × 3",
+      "the same rule works for matrices"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 2,
+     "n": [
+      "one direct path + one path for each head",
+      "eight heads: 9 terms"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 4,
+     "n": [
+      "two words, three letters, one head",
+      "direct + head = the normal run"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-the-paths-of-a-real-model": {
+   "centre": "Paths of a real model",
+   "say": "The score of the next word is a list of shares, one for each path, and the shares add up exactly.",
+   "branches": [
+    {
+     "t": "The direct path",
+     "c": 1,
+     "n": [
+      "adds 5.501 to “tea” after “green”",
+      "it sees only the present word"
+     ]
+    },
+    {
+     "t": "The path of one head",
+     "c": 3,
+     "n": [
+      "head 0.3 adds 5.465",
+      "4.497 of this comes from reading “tea”"
+     ]
+    },
+    {
+     "t": "Does it add up?",
+     "c": 2,
+     "n": [
+      "all paths: 20.128, as in the real model",
+      "largest error 0.000021"
+     ]
+    },
+    {
+     "t": "A weight is not alone",
+     "c": "bad",
+     "n": [
+      "each weight depends on the whole row",
+      "change “drink”, and the others move too"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-freeze-the-attention": {
+   "centre": "Freeze it",
+   "say": "Write the patterns down once, hold them fixed, and everything else in the model is linear.",
+   "branches": [
+    {
+     "t": "The trick",
+     "c": 1,
+     "n": [
+      "run 1 records the patterns",
+      "run 2 uses them again with any words"
+     ]
+    },
+    {
+     "t": "The test",
+     "c": 3,
+     "n": [
+      "frozen: the sum test fails by 0.000044",
+      "not frozen: by up to 17"
+     ]
+    },
+    {
+     "t": "Two layers",
+     "c": 2,
+     "n": [
+      "1 + 16 + 64 = 81 paths",
+      "the same algebra, more terms"
+     ]
+    },
+    {
+     "t": "The price",
+     "c": "bad",
+     "n": [
+      "the patterns are given, not explained",
+      "on another text, other patterns hold"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-4-one-layer-models": {
+   "centre": "Three words, one rule",
+   "say": "A head in a one-layer model is a pile of rules: this word earlier, that word now, so this word next.",
+   "branches": [
+    {
+     "t": "The rule",
+     "c": 1,
+     "n": [
+      "source ... destination → next token",
+      "“Ralph” ... “R” → “alph”"
+     ]
+    },
+    {
+     "t": "The push",
+     "c": 2,
+     "n": [
+      "attention weight × OV entry",
+      "0.5 × 4 = 2"
+     ]
+    },
+    {
+     "t": "On a real model",
+     "c": 3,
+     "n": [
+      "with “Ralph”: 0.83",
+      "with “Bob”: 0.02"
+     ]
+    },
+    {
+     "t": "The catch",
+     "c": "bad",
+     "n": [
+      "51.0 million weights become 37.3 billion entries",
+      "each is easy, all together are too many"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-heads-that-copy": {
+   "centre": "Heads that copy",
+   "say": "Most heads of a one-layer model read a word and raise the same word again, where it fits.",
+   "branches": [
+    {
+     "t": "What do they copy?",
+     "c": 3,
+     "n": [
+      "the word itself, or its other spellings",
+      "pieces of a name: “Ralph” → “alph”"
+     ]
+    },
+    {
+     "t": "When?",
+     "c": 2,
+     "n": [
+      "QK picks places where the word fits",
+      "OV says it again"
+     ]
+    },
+    {
+     "t": "How much does it help?",
+     "c": 1,
+     "n": [
+      "“perfect” earlier: 16 times more likely",
+      "one earlier word can move a guess by 40 times"
+     ]
+    },
+    {
+     "t": "Heads that count places",
+     "c": 4,
+     "n": [
+      "some read only the token just before",
+      "made by position, not by meaning"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-skip-trigram-bugs": {
+   "centre": "Built-in bugs",
+   "say": "The two tables of a head do not talk to each other, so some wrong phrases come with the right ones.",
+   "branches": [
+    {
+     "t": "What goes wrong?",
+     "c": "bad",
+     "n": [
+      "“keep in mind” and “keep at bay”",
+      "give also “keep in bay”"
+     ]
+    },
+    {
+     "t": "Why?",
+     "c": 1,
+     "n": [
+      "the reader sets only the volume",
+      "the source sets the song"
+     ]
+    },
+    {
+     "t": "In a real head",
+     "c": 2,
+     "n": [
+      "bay ÷ mind = 2.96 in both prompts",
+      "reading weight 0.27 or 0.38"
+     ]
+    },
+    {
+     "t": "What repairs it?",
+     "c": 3,
+     "n": [
+      "a second head can hold the other phrase",
+      "other paths: “mind” still gets 0.64"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-eigenvalues-find-copying": {
+   "centre": "One number for copying",
+   "say": "The eigenvalues of a head say whether a group of words pushes itself up, and one fraction sums them up.",
+   "branches": [
+    {
+     "t": "Eigenvalue",
+     "c": 1,
+     "n": [
+      "same line in and out, only longer or turned back",
+      "positive: a group raises itself"
+     ]
+    },
+    {
+     "t": "Three small heads",
+     "c": 4,
+     "n": [
+      "copy: 3 and 1",
+      "swap: +1 and −1",
+      "turn: no fixed line at all"
+     ]
+    },
+    {
+     "t": "The score",
+     "c": 3,
+     "n": [
+      "sum of λ ÷ sum of |λ|",
+      "1: all copy, −1: all push down, about 0: random"
+     ]
+    },
+    {
+     "t": "A huge table, made small",
+     "c": 2,
+     "n": [
+      "48,262 wide, but of rank 64",
+      "turn the product over: a 64 × 64 matrix"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-what-the-copy-score-says": {
+   "centre": "Is the score a proof?",
+   "say": "A high copy score means copying on average, and one single word can still push itself down.",
+   "branches": [
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "paper: 10 of 12 heads copy",
+      "our model: six of eight above 0.7",
+      "random heads stay within ±0.07"
+     ]
+    },
+    {
+     "t": "The trap",
+     "c": "bad",
+     "n": [
+      "a matrix with score 1 can lower token 1",
+      "its two special directions are almost the same"
+     ]
+    },
+    {
+     "t": "Other tests",
+     "c": 2,
+     "n": [
+      "the diagonal: does each word raise itself?",
+      "top word: is it the word itself?"
+     ]
+    },
+    {
+     "t": "Head 0.7",
+     "c": 4,
+     "n": [
+      "score 0.97, but almost never the same word",
+      "so look at the words too"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-5-two-layer-models": {
+   "centre": "Two layers",
+   "say": "With a second layer, a head can read what an earlier head wrote, and the model gets a new kind of path.",
+   "branches": [
+    {
+     "t": "Three kinds",
+     "c": 1,
+     "n": [
+      "Q and K: change where a head looks",
+      "V: changes what it carries"
+     ]
+    },
+    {
+     "t": "The paths",
+     "c": 2,
+     "n": [
+      "1 direct + 16 single heads + 64 pairs",
+      "the 81 terms match to within 0.00005"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 4,
+     "n": [
+      "three numbers, two heads",
+      "the last token gets 3 + 1 + 6 + 2 = 12"
+     ]
+    },
+    {
+     "t": "What hides?",
+     "c": "bad",
+     "n": [
+      "the second patterns are taken as given",
+      "Q and K composition sit inside them"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-attention-scores-as-paths": {
+   "centre": "Scores are sums too",
+   "say": "In the second layer, a score is a meeting of two sums, so the same word in two places can get two scores.",
+   "branches": [
+    {
+     "t": "The form",
+     "c": 1,
+     "n": [
+      "(word + notes) · QK · (word + notes)",
+      "one score has 81 parts"
+     ]
+    },
+    {
+     "t": "Four groups",
+     "c": 2,
+     "n": [
+      "none: word meets word",
+      "Q: the reader has a note",
+      "K: the source has a note",
+      "both"
+     ]
+    },
+    {
+     "t": "Why it helps",
+     "c": 3,
+     "n": [
+      "two cats, one word, two different notes",
+      "weights 0.047 and 0.953"
+     ]
+    },
+    {
+     "t": "In a real head",
+     "c": 4,
+     "n": [
+      "without K terms: the pattern changes by 0.75",
+      "without Q terms: by 0.20"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-which-heads-talk": {
+   "centre": "Which heads talk?",
+   "say": "Multiply two weight matrices, take the size, and you see which head reads the notes of which.",
+   "branches": [
+    {
+     "t": "The score",
+     "c": 1,
+     "n": [
+      "size of the product ÷ product of the sizes",
+      "between 0 and 1, no text needed"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "head 0.3 into the key of 1.6: 0.124",
+      "random matrices: 0.044"
+     ]
+    },
+    {
+     "t": "The bug",
+     "c": "bad",
+     "n": [
+      "the old diagram turned a product around",
+      "the trace allows it, the norm does not",
+      "3.162 against 4.243"
+     ]
+    },
+    {
+     "t": "After the repair",
+     "c": 2,
+     "n": [
+      "the main link stays",
+      "many weaker links appear"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-which-terms-matter": {
+   "centre": "Which paths do the work?",
+   "say": "Switch the groups of paths on one after another, and the loss shows what each group is worth.",
+   "branches": [
+    {
+     "t": "The test",
+     "c": 1,
+     "n": [
+      "freeze the patterns, add one order of paths at a time",
+      "each step lowers the loss"
+     ]
+    },
+    {
+     "t": "The paper",
+     "c": 3,
+     "n": [
+      "single heads 5.2 nats",
+      "virtual heads only 0.3"
+     ]
+    },
+    {
+     "t": "Our model",
+     "c": 2,
+     "n": [
+      "single heads 4.04, virtual heads 1.13",
+      "but 0.90 comes through the start token",
+      "through real words: 0.07 to 0.23"
+     ]
+    },
+    {
+     "t": "Virtual heads",
+     "c": 4,
+     "n": [
+      "two heads in a row act like one",
+      "one back + one back = two back"
+     ]
+    },
+    {
+     "t": "What it cannot see",
+     "c": "bad",
+     "n": [
+      "the patterns stay fixed",
+      "Q and K composition are not tested"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-6-induction-heads": {
+   "centre": "Repeat",
+   "say": "Find the earlier copy of the present word, and say what came after it.",
+   "branches": [
+    {
+     "t": "The rule",
+     "c": 1,
+     "n": [
+      "[A][B] ... [A] → [B]",
+      "nothing found: look at the first token"
+     ]
+    },
+    {
+     "t": "The example",
+     "c": 3,
+     "n": [
+      "“Brindlewick”, a made-up name",
+      "two layers: 0.63, 0.93 and 0.98"
+     ]
+    },
+    {
+     "t": "One layer fails",
+     "c": "bad",
+     "n": [
+      "it knows that a word appeared",
+      "not what it came after",
+      "“wick” gets 0.00"
+     ]
+    },
+    {
+     "t": "Why it matters",
+     "c": 2,
+     "n": [
+      "it learns from the text it reads",
+      "no weight changes"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-random-tokens-test": {
+   "centre": "The test",
+   "say": "Random tokens have no grammar, so a model that gets the second copy right must be looking back.",
+   "branches": [
+    {
+     "t": "What is it?",
+     "c": 1,
+     "n": [
+      "50 random tokens, then the same 50",
+      "an even guess costs 10.78 nats"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "two layers: 15.04 → 3.41",
+      "one layer: 15.52 → 14.83"
+     ]
+    },
+    {
+     "t": "Who did it?",
+     "c": 2,
+     "n": [
+      "head 1.6: 0.67 on the right token",
+      "an even spread would give about 0.014"
+     ]
+    },
+    {
+     "t": "The partner",
+     "c": 4,
+     "n": [
+      "head 0.3: 0.52 on the token just before",
+      "it sits one layer below"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-how-two-heads-do-it": {
+   "centre": "One step to the right",
+   "say": "The first head leaves a note one place later, so the second head, searching for a word, lands on what came after it.",
+   "branches": [
+    {
+     "t": "Head one",
+     "c": 2,
+     "n": [
+      "writes at each place: “the token before me”",
+      "a dull job, one layer below"
+     ]
+    },
+    {
+     "t": "Head two",
+     "c": 3,
+     "n": [
+      "its key is the note, its query the present word",
+      "match found: copy the word that stands there"
+     ]
+    },
+    {
+     "t": "The equation",
+     "c": 4,
+     "n": [
+      "present word · W · word before the source",
+      "W close to the identity: same meets same"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 1,
+     "n": [
+      "text: a b c a",
+      "“b” carries the note “a”",
+      "its weight: 0.948"
+     ]
+    },
+    {
+     "t": "In the real head",
+     "c": 0,
+     "n": [
+      "note of 0.3: +4.18, note of 0.0: +2.24",
+      "the word itself: only +0.05"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-prove-it-from-the-weights": {
+   "centre": "Is the story true?",
+   "say": "Two checks: the weights must say “copy” and “match”, and without the helper the circuit must break.",
+   "branches": [
+    {
+     "t": "From the weights",
+     "c": 1,
+     "n": [
+      "head 1.6 copies: +1.00",
+      "with head 0.3 it matches: +1.00",
+      "without the note: −0.64"
+     ]
+    },
+    {
+     "t": "Break it",
+     "c": 3,
+     "n": [
+      "without 0.3: loss 3.41 → 11.85",
+      "without 1.6: 13.04"
+     ]
+    },
+    {
+     "t": "The lesson",
+     "c": 2,
+     "n": [
+      "a pattern shows where, not why",
+      "dull head 0.3 is half of the circuit"
+     ]
+    },
+    {
+     "t": "Another way",
+     "c": 4,
+     "n": [
+      "some models use position vectors",
+      "the same skill, another circuit"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/part-7-after-the-paper": {
+   "centre": "The unread two thirds",
+   "say": "MLP layers hold most of the weights, and their curved function stops the trick of multiplying out.",
+   "branches": [
+    {
+     "t": "How much?",
+     "c": 0,
+     "n": [
+      "attention 4d², MLP 8d²",
+      "share of the MLP: 0.667"
+     ]
+    },
+    {
+     "t": "Where does it stop?",
+     "c": "bad",
+     "n": [
+      "GeLU(1) + GeLU(−1) = 0.683",
+      "GeLU(0) = 0: the paths do not split"
+     ]
+    },
+    {
+     "t": "What still works?",
+     "c": 3,
+     "n": [
+      "words into a neuron: read matrix · embed",
+      "neuron to scores: unembed · write matrix"
+     ]
+    },
+    {
+     "t": "Two real neurons",
+     "c": 2,
+     "n": [
+      "1996: capital letters, in and out",
+      "847: writes days, fires on anything"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-induction-in-large-models": {
+   "centre": "From toy to large model",
+   "say": "The skill to learn from the text appears suddenly in training, at the same time as induction heads.",
+   "branches": [
+    {
+     "t": "A new definition",
+     "c": 1,
+     "n": [
+      "looks at the right place",
+      "raises the word it finds"
+     ]
+    },
+    {
+     "t": "The score",
+     "c": 4,
+     "n": [
+      "loss at token 500 − loss at token 50",
+      "more negative is better"
+     ]
+    },
+    {
+     "t": "In training",
+     "c": 3,
+     "n": [
+      "it jumps in a short window",
+      "not with one layer"
+     ]
+    },
+    {
+     "t": "Our models",
+     "c": 2,
+     "n": [
+      "one layer: about 0.2 nats",
+      "two layers: about 0.6"
+     ]
+    },
+    {
+     "t": "Is it proof?",
+     "c": "bad",
+     "n": [
+      "good timing is not a cause",
+      "the authors say so"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-superposition": {
+   "centre": "Five things, two shelves",
+   "say": "If features are rare, a model can store more of them than it has places, and pays with a little noise.",
+   "branches": [
+    {
+     "t": "The idea",
+     "c": 1,
+     "n": [
+      "rare things seldom meet",
+      "so they can share a place"
+     ]
+    },
+    {
+     "t": "The toy",
+     "c": 3,
+     "n": [
+      "five features, two numbers",
+      "stores 2, then 4, then 5",
+      "the five make a pentagon"
+     ]
+    },
+    {
+     "t": "The noise",
+     "c": "bad",
+     "n": [
+      "an echo of 0.35 or 0.38",
+      "a negative bias and the ReLU cut most of it"
+     ]
+    },
+    {
+     "t": "What follows?",
+     "c": 2,
+     "n": [
+      "one number belongs to several features",
+      "so neurons are hard to read"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-sparse-autoencoders": {
+   "centre": "Get the features out",
+   "say": "A second network copies the activation through a wide layer where almost everything must stay off.",
+   "branches": [
+    {
+     "t": "The design",
+     "c": 1,
+     "n": [
+      "wide middle layer, few units on",
+      "each unit is one hoped-for feature"
+     ]
+    },
+    {
+     "t": "The loss",
+     "c": 4,
+     "n": [
+      "a good copy",
+      "plus a price for each unit that is on"
+     ]
+    },
+    {
+     "t": "Our test",
+     "c": 3,
+     "n": [
+      "40 true features in 10 numbers",
+      "32 found almost exactly"
+     ]
+    },
+    {
+     "t": "In a large model",
+     "c": 2,
+     "n": [
+      "up to 34M features",
+      "force the bridge feature on, and it talks as a bridge"
+     ]
+    },
+    {
+     "t": "The dark part",
+     "c": "bad",
+     "n": [
+      "at least 65% of the variance explained",
+      "the rest is not"
+     ]
+    }
+   ]
+  },
+  "papers/transformer-circuits/circuits-circuit-tracing": {
+   "centre": "Follow one answer",
+   "say": "For one prompt, draw which feature pushed which, and a hidden step of the answer becomes visible.",
+   "branches": [
+    {
+     "t": "The graph",
+     "c": 1,
+     "n": [
+      "nodes: readable features",
+      "edges: activation × virtual weight"
+     ]
+    },
+    {
+     "t": "Old tools",
+     "c": 4,
+     "n": [
+      "freeze the attention patterns",
+      "follow all linear paths"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 2,
+     "n": [
+      "2 × 0.5 = 1.0 and 3 × 0.1 = 0.3",
+      "the edges add up to what the target reads"
+     ]
+    },
+    {
+     "t": "What it shows",
+     "c": 3,
+     "n": [
+      "Dallas → Texas → Austin",
+      "“Texas” is in no text"
+     ]
+    },
+    {
+     "t": "What it misses",
+     "c": "bad",
+     "n": [
+      "why a head looked there",
+      "“Aunt Sally”: the induction story is lost"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "papers/transformer-circuits": {
+   "centre": "Circuits",
+   "say": "Take a small model apart into paths, read each one from the weights, and find two heads that learn to repeat. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {
+     "t": "Start here",
+     "c": 0,
+     "pages": {
+      "papers/transformer-circuits/circuits-the-whole-paper-on-one-page": "the whole story in one sitting",
+      "papers/transformer-circuits/part-1-the-residual-stream": "why read a model from its weights",
+      "papers/transformer-circuits/circuits-the-model-in-four-equations": "in, add, out",
+      "papers/transformer-circuits/circuits-the-stream-is-a-sum": "who made this prediction?",
+      "papers/transformer-circuits/circuits-virtual-weights-and-bandwidth": "how far layers can talk",
+      "papers/transformer-circuits/circuits-zero-layers-a-table-of-word-pairs": "no layers, one table"
+     }
+    },
+    {
+     "t": "One head",
+     "c": 1,
+     "pages": {
+      "papers/transformer-circuits/part-2-one-attention-head": "many heads are one sum",
+      "papers/transformer-circuits/circuits-a-head-moves-information": "read, mix, write",
+      "papers/transformer-circuits/circuits-two-matrices-are-the-whole-head": "where to look, what to carry",
+      "papers/transformer-circuits/circuits-qk-and-ov-read-as-words": "the two tables in words"
+     }
+    },
+    {
+     "t": "One layer",
+     "c": 2,
+     "pages": {
+      "papers/transformer-circuits/part-3-paths-through-the-model": "multiply the model out",
+      "papers/transformer-circuits/circuits-the-paths-of-a-real-model": "every share of one score",
+      "papers/transformer-circuits/circuits-freeze-the-attention": "what makes it linear",
+      "papers/transformer-circuits/part-4-one-layer-models": "three words, one rule",
+      "papers/transformer-circuits/circuits-heads-that-copy": "what most heads do",
+      "papers/transformer-circuits/circuits-skip-trigram-bugs": "keep in bay",
+      "papers/transformer-circuits/circuits-eigenvalues-find-copying": "one number for copying",
+      "papers/transformer-circuits/circuits-what-the-copy-score-says": "when the number misleads"
+     }
+    },
+    {
+     "t": "Two layers",
+     "c": 4,
+     "pages": {
+      "papers/transformer-circuits/part-5-two-layer-models": "a head reads a note",
+      "papers/transformer-circuits/circuits-attention-scores-as-paths": "a score has four parts",
+      "papers/transformer-circuits/circuits-which-heads-talk": "one clear line, and a bug",
+      "papers/transformer-circuits/circuits-which-terms-matter": "which paths do the work"
+     }
+    },
+    {
+     "t": "Induction heads",
+     "c": 3,
+     "pages": {
+      "papers/transformer-circuits/part-6-induction-heads": "say what came next last time",
+      "papers/transformer-circuits/circuits-random-tokens-test": "nonsense, twice",
+      "papers/transformer-circuits/circuits-how-two-heads-do-it": "one step to the right",
+      "papers/transformer-circuits/circuits-prove-it-from-the-weights": "check it, then break it"
+     }
+    },
+    {
+     "t": "Afterwards",
+     "c": "bad",
+     "pages": {
+      "papers/transformer-circuits/part-7-after-the-paper": "the unread two thirds",
+      "papers/transformer-circuits/circuits-induction-in-large-models": "from toy to large model",
+      "papers/transformer-circuits/circuits-superposition": "five things, two shelves",
+      "papers/transformer-circuits/circuits-sparse-autoencoders": "get the features out",
+      "papers/transformer-circuits/circuits-circuit-tracing": "follow one answer"
+     }
+    }
+   ]
+  }
+ }
+}

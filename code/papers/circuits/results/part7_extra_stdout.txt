@@ -1,0 +1,12 @@
+== 3b. THE GAP BETWEEN TWO MODELS ON THE SAME 300 WINDOWS (mean and standard error of the 300 differences)
+  attn-only-1l  averaged score -0.187 (+/- 0.086)
+  attn-only-2l  averaged score -0.620 (+/- 0.077)
+  gelu-1l       averaged score -0.216 (+/- 0.078)
+  gelu-2l       averaged score -0.575 (+/- 0.075)
+  attn-only-2l minus attn-only-1l, single: -0.34 (+/- 0.14)
+  attn-only-2l minus attn-only-1l, averaged: -0.43 (+/- 0.05)
+  gelu-2l minus gelu-1l, single: -0.37 (+/- 0.14)
+  gelu-2l minus gelu-1l, averaged: -0.36 (+/- 0.04)
+== D2. WHAT WOULD CHANCE GIVE IN 10 DIMENSIONS? (random directions, seed 0)
+  best |cosine| of a random direction with one of the 10 axes: median 0.60
+  best cosine of a random direction with 40 random directions: median 0.64

@@ -1,17 +1,19 @@
 ---
-title: "Training: Data, Schedule, Adam and Regularization"
-description: "How the Transformer was trained: the data, the batches, eight GPUs for twelve hours, Adam with a warm-up learning rate, dropout and label smoothing. We write each rule in Python, check it against PyTorch, and train a tiny Transformer step by step."
+title: "Training: The Data and the Hardware"
+description: "What the Transformer learned from, how its sentences were cut into pieces and packed into batches, and why twelve hours on one machine were enough."
 part: 5
-covers: "§5, Eq. 3"
+covers: "§5, §5.1, §5.2"
 date: 2026-10-18
 tags: [transformer, attention, training, adam, learning-rate, label-smoothing, dropout]
 ---
 
-A good network can still fail if you train it badly. Section 5 of the paper is one page long, and each line of it is a choice that made the Transformer train fast and well.
+You pack sentences into boxes, and every box must be as long as its longest sentence. Mix short and long ones, and you ship a lot of air.
+
+The team that trained the first Transformers had to pack 4.5 million pairs of sentences this way, again and again. Section 5 of the paper is short, and nearly every line in it is a decision like this one. This page asks what the model learned from, how the text was cut and packed, and why twelve hours on one machine were enough. A **Transformer**, for this page, is a network that reads an English sentence and learns to write the German one.
 
 ## The training regime {§5}
 
-Parts 2 to 4 described the machine. This part describes how the machine learned. The section has four short pieces: the data, the hardware, the optimizer and the regularization. We read them in order.
+Section 5 has four short pieces. This page reads the first two, the data and the hardware. The others are [the optimizer](tr-adam-and-warm-up.md) and [the regularization](tr-dropout-and-label-smoothing.md).
 
 > [!DEFINITION] Training step
 > One update of the weights. The model reads one batch of examples, measures its error with a loss, computes the gradient of that loss, and changes every weight a little. A training run is many thousands of steps.
@@ -25,16 +27,16 @@ Parts 2 to 4 described the machine. This part describes how the machine learned.
 >
 > **What it means:**
 >
-> A sentence pair is one English sentence and its German translation, written by a human. WMT is a yearly translation competition, and its 2014 data is a fixed test bench. Every team trains and tests on the same sentences, so the scores in Part 6 compare like with like.
+> A sentence pair is one English sentence and its German translation, written by a human. WMT is a yearly translation competition, and its 2014 data is a fixed test bench. Every team is tested on the same sentences, so [the scores](part-6-results-and-impact.md) can be compared. The training data can still differ from team to team.
 >
-> The model does not read words. It reads tokens, and byte-pair encoding decides what a token is. Frequent words stay whole. Rare words break into frequent pieces, so the model never meets a word that it cannot write. The box below shows how.
+> The model does not read words. It reads tokens, and byte-pair encoding decides what a token is. Frequent words stay whole. Rare words break into frequent pieces, so the model can also write a rare word. The next yellow box shows how.
 >
-> The key word is "shared". English and German use one vocabulary of about 37,000 tokens. Many pieces are the same in both languages: names, numbers, "Hotel", "Computer". With one shared list, the encoder input and the decoder output can use the same embedding table. Part 2 showed that the paper ties these weights; this sentence is what makes that possible.
+> The key word is "shared". English and German use one vocabulary of about 37,000 tokens. Many pieces are the same in both languages: names, numbers, "Hotel", "Computer". With one shared list, the encoder input and the decoder output can use the same embedding table. [The paper ties these weights](tr-feed-forward-and-embeddings.md#embeddings-and-the-shared-matrix), and this sentence is what makes that possible.
 
 > [!DEFINITION] Byte-pair encoding (BPE)
 > A way to build a vocabulary from data. Start with single characters. Find the pair of symbols that occurs most often, for example "t" + "h", and join it into one new symbol "th". Repeat until the vocabulary has the size you want. A frequent word ends as one token; a rare word stays as a few pieces. Word-piece, used for French, is a close cousin of the same idea.
 
-The released model that we use in this series, Helsinki-NLP/opus-mt-en-de, has the paper's base shapes but a different vocabulary. It splits text with SentencePiece into 58,101 tokens. Our test sentence becomes these German pieces: `▁Matt` + `e` for "Matte" (mat), and whole tokens for "Katze", "saß" and "müde". The `▁` sign marks the start of a word.
+The released model that we use on these pages, Helsinki-NLP/opus-mt-en-de, has the paper's base shapes but a different vocabulary. It splits text with SentencePiece into 58,101 tokens. Our test sentence becomes these German pieces: `▁Matt` + `e` for "Matte" (mat), and whole tokens for "Katze", "saß" and "müde". The `▁` sign marks the start of a word.
 
 ## Batches of similar length {§5.1}
 
@@ -49,23 +51,23 @@ The released model that we use in this series, Helsinki-NLP/opus-mt-en-de, has t
 >
 > Think of packing books on shelves of equal height. If you mix tall atlases with small paperbacks, much of each shelf is air. If you put the atlases together and the paperbacks together, the shelves are almost full. Sorting sentences "by approximate sequence length" does the same thing.
 >
-> Note the unit of the batch size. It counts tokens, not sentences. A batch of short sentences holds many of them, and a batch of long sentences holds few. Each step then sees about the same amount of text, so each step costs about the same time.
+> Note the unit of the batch size. It counts tokens, not sentences. A batch of short sentences holds many of them, and a batch of long sentences holds few. Each step then sees about the same amount of text, so the cost of a step is easier to predict. It is not exactly equal: attention compares every pair in a sentence, so long sentences still cost more per token.
 
-We tested this with the Marian tokenizer on the text of the paper itself. Its first ten pages give 213 sentences, with 6,722 tokens. A sentence has 31.6 tokens on average, from 8 to 102. We packed them into batches of at most 600 slots (rows × longest row), once in random order and once sorted by length.
+We tested this with the Marian tokenizer on the text of the paper itself. We cut its first ten pages at the ends of sentences and kept the pieces of 5 to 60 words. That gives 213 sentences, with 6,722 tokens. A sentence has 31.6 tokens on average, from 8 to 102. We packed them into batches of at most 600 slots (rows × longest row), once in random order and once sorted by length.
 
 ```text
 random order     :  23 batches of <= 600 slots, real tokens 6722, slots 12456, padding 46.0%
 sorted by length :  13 batches of <= 600 slots, real tokens 6722, slots 7280, padding 7.7%
 ```
 
-In random order, almost half of the GPU's work is padding. Sorted by length, the waste falls to 7.7%, and the same text needs 13 batches instead of 23. At our mean length, a batch of 25,000 tokens would hold about 792 sentences. This is our own corpus and our own batch size. On WMT data the exact numbers will differ, but the gap will stay large.
+In random order, almost half of the places in the batches are padding. Sorted by length, the waste falls to 7.7%, and the same text needs 13 batches instead of 23. At our mean length, a batch of 25,000 tokens would hold about 792 sentences. This is our own corpus and our own batch size. On WMT data the exact numbers will differ, but the gap will stay large.
 
 ### Batching and padding masks in code
 
 Padding has a second problem, and it is worse than wasted work. Attention mixes every token with every other token. If the padding tokens take part, the output of a real word changes when you add padding next to it. So each batch carries a **padding mask** that tells the attention which positions to ignore.
 
 > [!DEFINITION] Padding mask
-> A table of 1s and 0s with the same shape as the batch. 1 marks a real token, 0 marks padding. Inside attention, the score of every padding key is set to minus infinity before the softmax, so its weight becomes exactly 0. The loss also skips the padding positions.
+> A table of 1s and 0s with the same shape as the batch. Here 1 marks a real token and 0 marks padding; some libraries use the opposite sign. Inside attention, the score of every padding key is set to minus infinity before the softmax, so its weight becomes exactly 0. The loss also skips the padding positions.
 
 **Method 1: from scratch.** The first function sorts the sentences by length and fills each batch until it would pass a budget of slots. The second function turns rows of different lengths into one rectangle and builds the mask at the same time.
 
@@ -105,7 +107,7 @@ batch of sentences [1, 6]: shape (2, 22), real tokens 41, padding 3
 one batch of all 8 in the given order would hold 66 padding tokens; the sorted batches hold 16
 ```
 
-The four short sentences travel together, and so do the two longest ones. The batch size in sentences changes from 4 to 2, but the size in slots stays near the budget. That is the paper's "25000 source tokens" rule at a small scale.
+The four short sentences travel together, and so do the two longest ones. The batch size in sentences changes from 4 to 2, but the size in slots stays near the budget. The 66 is for one batch of all eight, which needs 176 places and breaks the budget. With the same budget of 48, the given order makes four batches with 30 padding tokens. So sorting alone saves 14 of them. That is the paper's "25000 source tokens" rule at a small scale.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_shelf"></div><figcaption>The eight sentences of the example, one row for each. Amber places are padding that the GPU works on for nothing. Press "Sorted" and watch the rows regroup into three batches: 66 padding tokens become 16.</figcaption></figure>
 
@@ -142,13 +144,68 @@ With the mask, the sentence gets the same vectors as when it is alone; 0.0000014
 >
 > **What it means:**
 >
-> This is the headline of the paper in numbers. In 2017, the best translation systems trained for many days or weeks on many GPUs. The base Transformer beat most of them after half a day on one machine. Part 4 explained why. Attention has no chain of steps through time, so the GPU works on all the tokens of a batch at once.
+> This is the headline of the paper in numbers. In 2017, the best translation systems trained for many days on many GPUs. After half a day on one machine, the base Transformer beat every earlier English-German score in Table 2, with 27.3. On English-French, its 38.1 stayed below all of them. [One reason is the missing chain](tr-waiting-steps-and-paths.md). Attention has no chain of steps through time, so the GPU works on all the tokens of a batch at once.
 >
-> Check the arithmetic. 100,000 steps × 0.4 seconds = 40,000 seconds, which is 11.1 hours. The paper rounds this to 12 hours; the extra time is likely spent on saving checkpoints and other work. For the big model, 300,000 × 1.0 seconds = 300,000 seconds = 3.47 days, the paper's 3.5 days.
+> Check the arithmetic. 100,000 steps × 0.4 seconds = 40,000 seconds, which is 11.1 hours. The paper says 12 hours, which is 0.432 seconds per step; "about 0.4" is a rounded number. For the big model, 300,000 × 1.0 seconds = 300,000 seconds = 3.47 days, the paper's 3.5 days.
 >
 > Each step reads about 25,000 source tokens, split over 8 GPUs, so each GPU gets about 3,125. Over 100,000 steps, the base model reads 2.5 billion source tokens. The big model reads 7.5 billion. The data set has 4.5 million sentence pairs, so the model reads the same sentences many times; each full pass is called an epoch.
 
-The "big" model is the bottom line of Table 3, which Part 6 covers. It has d_model = 1024 instead of 512, 16 heads instead of 8, and a feed-forward size of 4096. Each step is 2.5 times slower, and it trains 3 times longer.
+The "big" model is the bottom line of Table 3, which [a later page](tr-what-matters-in-the-design.md) covers. It has d_model = 1024 instead of 512, 16 heads instead of 8, and a feed-forward size of 4096. Each step takes 2.5 times as long, and there are 3 times as many steps. So the training takes 7 times as long: 84 hours in place of 12.
+
+> [!TIP] Try it yourself
+> Pack sentences of 5, 6, 20 and 21 tokens into two batches of two. How many padding tokens do you need if you sort them? And if you pair 5 with 20 and 6 with 21?
+>
+> <details><summary>Show the answer</summary>
+>
+> Sorted: $$1 + 1 = 2$$. Mixed: $$15 + 15 = 30$$.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **The data:** about 4.5 million pairs of English and German sentences, cut into pieces from one shared list of about 37,000.
+> - **A batch is counted in tokens,** about 25,000 on each side, not in sentences.
+> - **Sort by length before you pack.** In our test, the wasted places fell from 46.0% to 7.7%.
+> - **A padding mask keeps the empty places out.** Without it, the vectors of the real words changed by up to 0.44.
+> - **The base model took 100,000 steps of 0.4 seconds,** about 12 hours on 8 GPUs.
+
+## Check yourself
+
+<details><summary>Why does the paper count a batch in tokens?</summary>
+
+Each step then has about the same amount of work and uses about the same memory, for short and for long sentences.
+
+</details>
+
+<details><summary>How many times does the base model see the data? Take about 30 tokens for a sentence; that number is ours.</summary>
+
+It reads 2.5 billion source tokens. The data has about $$4.5 \text{ million} \times 30 = 135$$ million. That is about 18 to 19 passes.
+
+</details>
+
+<details><summary>Why must the padding score be minus infinity before the softmax?</summary>
+
+Then its weight is exactly 0, and the weights of the real words still add up to 1.
+
+</details>
+
+**Next:** the model sees its errors, and [Adam decides how far each weight moves](tr-adam-and-warm-up.md).
+
+## The paper and the code
+
+`tx_part5.py` tests the packing. `tx_part5_code.py` holds the two functions and the mask test.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017), §5.1 and §5.2 · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-adam-and-warm-up
+title: "Adam and the Warm-Up: How Far to Move"
+description: "Every weight gets its own step size, and the speed of all of them rises and then falls. Both rules by hand, in code and against PyTorch."
+covers: "§5.3, Equation 3"
+-->
+
+You ride a new bicycle down a hill for the first time. You start slowly, because you do not know the brakes yet. Then you let it run, and near the end you slow down.
+
+Training a network is such a ride. After each batch, a **gradient** tells every weight which way reduces the error. It does not say how far to go. The paper uses two rules for that. **Adam** sets the step of each weight, and a **schedule** sets the speed of all of them. This page works out both with small numbers.
 
 ## The optimizer: Adam {§5.3}
 
@@ -163,7 +220,7 @@ The "big" model is the bottom line of Table 3, which Part 6 covers. It has d_mod
 >
 > Adam gives each weight its own step size. It keeps two running averages for each weight: the mean of its recent gradients, and the mean of their squares. It divides the first by the square root of the second. A weight with steady large gradients and a weight with steady small gradients then both move by about one learning rate per step.
 >
-> The paper changes one default. Most code uses β2 = 0.999; the paper uses 0.98. We show below why that matters.
+> The paper changes two of Adam's usual settings. Most code uses β2 = 0.999 and ϵ = 10⁻⁸; the paper uses 0.98 and 10⁻⁹. A test on this page shows why β2 matters.
 
 > [!DEFINITION] Learning rate
 > The number that scales each weight update. Too small, and training is slow. Too large, and the updates overshoot and the loss jumps up or becomes "NaN" (not a number). Most training runs change the learning rate over time; that plan is the learning-rate schedule.
@@ -193,13 +250,17 @@ A gradient 100 times larger gives the same step. That is the point of Adam: the 
 
 Now β2. A running average with factor β remembers about $$1/(1-\beta)$$ steps. With 0.999, that is about 1,000 steps; with 0.98, about 50. We fed one weight a gradient of 1.0 for 200 steps, then a sudden jump to 10.0. We measured each step in units of the learning rate.
 
-{{FIG:p5_adam|After the gradient jumps from 1 to 10 at step 200, the Adam step grows for a while. With the paper's β2 = 0.98, it peaks at about 1.56 learning rates and is back to 1.07 by step 300. With β2 = 0.999, it peaks at about 2.76 and is still 1.34 at step 400.}}
+{{FIG:p5_adam|After step 200 the gradient jumps from 1 to 10, and the Adam step grows for a while. The drawing uses eight chosen steps. With the paper's β2 = 0.98, the step is 1.56 learning rates at step 210 and back to 1.07 by step 300. With β2 = 0.999, it is 2.76 at step 210 and still 1.34 at step 400.}}
 
-With 0.999, the mean of squares still remembers the small old gradients. So it is too small, and the step grows to almost three learning rates. With 0.98, the memory is short and the step stays near its normal size. In a Transformer, gradient sizes change fast early in training, so a short memory keeps the steps under control. The paper does not give this reason in words; this test shows the effect.
+With 0.999, the mean of squares still remembers the small old gradients. So it is too small, and the step grows to almost three learning rates. We also looked at every step: the true peaks are 2.786 at step 213, and 1.568 at step 212 for 0.98.
+
+Why about 2.8 and not 10? The new large gradient enters both averages. The mean in the numerator moves to 10 within a few dozen steps, because $$\beta_1 = 0.9$$ remembers only about 10 steps. The mean of squares in the denominator follows more slowly. Until it arrives, the quotient is larger than 1.
+
+With 0.98, the memory is short and the step stays near its normal size. In a Transformer, gradient sizes change fast early in training, so a short memory keeps the steps under control. The paper does not give this reason in words; this test shows the effect.
 
 ### Adam in code
 
-**Method 1: from scratch.** Here is Adam as a small class. It keeps one $$m$$ and one $$v$$ for every weight, with the same shape as the weight. Each line of `step` is one line of the equations above.
+**Method 1: from scratch.** Here is Adam as a small class. It keeps one $$m$$ and one $$v$$ for every weight, with the same shape as the weight. Each line of `step` is one piece of the two equations.
 
 ```python
 class AdamByHand:
@@ -248,7 +309,9 @@ step 4: loss 3.696066   max |A - B| = 0.0e+00   mean |change of a weight| = 0.00
 step 5: loss 3.689773   max |A - B| = 0.0e+00   mean |change of a weight| = 0.004999
 ```
 
-The two copies are identical to the last bit after every step. Look at the last column too. After step $$t$$, the mean change of a weight is $$t \times 0.001$$: one learning rate per step. The twelve weights have gradients of very different sizes, and Adam still gives them steps of the same size. That is the property of the worked example, now on a real matrix.
+The two copies are identical to the last bit after every step. Look at the last column too. After step $$t$$, the mean change of a weight is $$t \times 0.001$$: one learning rate per step. The twelve weights have gradients of very different sizes, and Adam still gives them steps of almost the same size. That is the property of the worked example, now on a real matrix.
+
+It holds here because each gradient changes little in five steps. When a gradient changes its sign often, its mean is small, and so is the step.
 
 ## The warm-up schedule {§5.3, Eq. 3}
 
@@ -261,7 +324,7 @@ The two copies are identical to the last bit after every step. Look at the last 
 >
 > Think of a new driver on an icy road. At the start they go slowly, because they do not yet know how the car responds. Once they have a feel for it, they speed up. Near the end of the trip they slow down again to park exactly. The schedule does the same: a slow start, a peak, then a long, gentle slow-down.
 >
-> Why a slow start? At step 1, the weights are random, and so are Adam's running averages. Its estimate of the gradient size comes from only a few steps, so it can be badly wrong. A large learning rate then makes large, wrong updates, and training can break before it begins. 4,000 small steps give Adam time to learn the scale of the gradients.
+> Why a slow start? At step 1, the weights are random, and both of Adam's running averages start at 0. Its estimate of the gradient size comes from only a few steps, so it can be badly wrong. A large learning rate then makes large, wrong updates, and training can break before it begins. 4,000 small steps give Adam time to learn the scale of the gradients.
 >
 > Why the slow-down? Late in training, the model is near a good solution. Large steps would make it jump around that point. Smaller steps let it settle in. The square root makes the fall gentle: at four times the step number, the rate is half as large.
 
@@ -287,7 +350,7 @@ step 300,000: d=512 -> 0.0000807   d=1024 -> 0.0000571
 
 At the last step of the base run, step 100,000, the rate is 0.000140, one fifth of the peak. The big model never uses a higher rate than 0.000494, because its front factor is $$1024^{-0.5} = 0.03125$$. The paper does not say why it ties the rate to $$d_{\text{model}}$$. A fair reading: wider layers sum more numbers in each product. So the same change to each weight moves the output more, and a smaller rate balances that.
 
-Warm-up became a standard part of Transformer training after this paper. Later work showed one main reason. In the paper's design, layer normalization comes after the residual sum ("post-norm", Part 2). Such networks can fail without warm-up. Moving the normalization before each sub-layer ("pre-norm") makes training less sensitive to it.
+Warm-up became a standard part of Transformer training after this paper. Later work by Xiong et al. (2020) gives one reason. In the paper's design, [layer normalization comes after the residual sum](tr-residual-connections-and-layer-norm.md) ("post-norm"). Such networks can fail without warm-up. Moving the normalization before each sub-layer ("pre-norm") makes training less sensitive to it.
 
 ### The schedule in code
 
@@ -331,9 +394,65 @@ max abs difference over 20,000 steps: 0.0e+00
 
 The two agree at every one of the 20,000 steps. A common bug is to forget the shift. Then `LambdaLR` asks for step 0, and $$0^{-0.5}$$ is a division by zero. The order of the two calls matters too: `opt.step()` uses the current rate, and `sched.step()` then moves to the next one.
 
+> [!TIP] Try it yourself
+> What is the learning rate of the base model at step 2,000? And at step 64,000?
+>
+> <details><summary>Show the answer</summary>
+>
+> Step 2,000 is half of the warm-up, so the rate is half of the peak: 0.000349. Step 64,000 is 16 times the peak step. The rate falls by $$\sqrt{16} = 4$$, to 0.000175.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Adam divides the mean of the gradients by their typical size.** So a steady gradient moves its weight by about one learning rate per step, large or small.
+> - **$$\beta_2 = 0.98$$ gives Adam a short memory,** about 50 steps. Its steps return to normal sooner after a jump.
+> - **The learning rate rises for 4,000 steps** and then falls like $$1/\sqrt{\text{step}}$$. For the base model the peak is 0.000699.
+> - **The warm-up protects the start,** when Adam knows little about the gradients.
+
+## Check yourself
+
+<details><summary>The first gradient is 50 in place of 0.5. Why is the first step the same?</summary>
+
+After the correction, the mean is $$g$$ and the mean square is $$g^2$$. So the quotient is $$g/|g|$$. That is 1 for any positive gradient and −1 for any negative one, as long as it is much larger than $$\epsilon$$.
+
+</details>
+
+<details><summary>Why does Adam need the bias correction?</summary>
+
+Both averages start at 0. Without the correction, they would be too small in the first steps.
+
+</details>
+
+<details><summary>Why does a wider model get a lower rate?</summary>
+
+The paper does not say. A fair reading is that a wider layer adds up more numbers, so the same change of each weight moves the output more.
+
+</details>
+
+**Next:** the model can also learn too well, and [two kinds of noise prevent it](tr-dropout-and-label-smoothing.md).
+
+## The paper and the code
+
+`tx_part5.py` makes the curves. `tx_part5_code.py` holds `AdamByHand` and `lrate`. `tx_part5_checks.py` finds the true peaks.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §5.3 · [Adam](https://arxiv.org/abs/1412.6980) · [Xiong et al. 2020, on layer normalization and warm-up](https://arxiv.org/abs/2002.04745) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-dropout-and-label-smoothing
+title: "Dropout and Label Smoothing: Do Not Be Too Sure"
+description: "One rule hides a tenth of the numbers. The other tells the model that even the right answer is only 90 percent right. Why both help, with every number worked out."
+covers: "§5.4"
+-->
+
+A pupil who learns the answers by heart gets every old question right and every new one wrong. A large network can do the same with its training sentences.
+
+The paper works against this with two rules. **Dropout** removes random numbers inside the network during training, so no part can rely on one other part. **Label smoothing** changes the answer sheet, so that the right word counts for 90% and not for 100%. Why does it help to make the task harder and the answers less clear?
+
 ## Regularization {§5.4}
 
-A large model can learn its training sentences by heart and then translate new sentences badly. This is overfitting. The paper uses "three types of regularization" against it. The page break splits the list: the two named types on page 8 are residual dropout and label smoothing.
+A large model can learn its training sentences by heart and then translate new sentences badly. This is overfitting. The paper says that it uses "three types of regularization", but its section now names only two in bold: residual dropout and label smoothing.
+
+The [first version of the paper](https://arxiv.org/abs/1706.03762v1) names the third: attention dropout. It sets some attention weights to 0 after the softmax. That version says it was "beneficial for our parsing experiments". Later versions removed the paragraph and kept the word "three".
 
 > [!DEFINITION] Regularization
 > Any method that stops a model from fitting its training data too exactly, so that it does better on new data. It often adds noise or a penalty during training. It is turned off when the model is used.
@@ -351,12 +470,12 @@ A large model can learn its training sentences by heart and then translate new s
 >
 > Picture a team where any member may be absent on a given day. No one can rely on one colleague to do a job, so the team learns to spread each skill over several people. Dropout does this to the numbers of a network. At each step, it sets a random 10% of them to zero, and the network must still give the right answer.
 >
-> The place matters. Recall the shape of each sub-layer from Part 2: output = LayerNorm(x + Sublayer(x)). Dropout acts on Sublayer(x) only, before the sum. The residual path x always passes through whole. So the noise hits what each layer adds, but never cuts the main road through the stack.
+> The place matters. Each sub-layer has [the form](tr-residual-connections-and-layer-norm.md) output = LayerNorm(x + Sublayer(x)). Dropout acts on Sublayer(x) only, before the sum. The residual path x always passes through whole. So the noise hits what each layer adds, but never cuts the main road through the stack.
 >
 > The second place is the input: the token embedding plus the position code. Here dropout hides parts of each input vector, so the model cannot depend on a few exact numbers of one word.
 
 > [!DEFINITION] Dropout
-> During training, each number of a vector is set to 0 with probability p, and the numbers that stay are divided by 1 − p. The division keeps the mean of the vector unchanged. At inference, dropout does nothing.
+> During training, each number of a vector is set to 0 with probability p, and the numbers that stay are divided by 1 − p. The division keeps the expected value the same: a 1 becomes $$0.1 \times 0 + 0.9 \times 1/0.9 = 1$$ on average. One single draw can differ a little. At inference, dropout does nothing.
 
 We ran a PyTorch dropout layer with p = 0.1 on ten ones, and then on one million:
 
@@ -391,7 +510,7 @@ Our function and the library dropped the same 3,301 numbers and gave identical o
 
 Count the dropout places in the base model. Each of the 6 encoder layers has 2 sub-layers, so 12. Each of the 6 decoder layers has 3, so 18. Add the 2 embedding sums, and the total is 32. The released Marian model uses the same rate: its configuration has `dropout 0.1`, with no extra dropout inside attention or the feed-forward layer.
 
-### Label smoothing
+## Label smoothing
 
 > [!PAPER] · §5.4
 > [![The Label Smoothing paragraph of Section 5.4: label smoothing of value epsilon_ls = 0.1, which hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score](/img/papers/transformer/p5-smoothing.png)](/img/papers/transformer/p5-smoothing.png)
@@ -402,17 +521,17 @@ Count the dropout places in the base model. Each of the 6 encoder layers has 2 s
 >
 > At each position, the decoder gives a probability to every token of the vocabulary. The normal target says: the correct token gets 100%, all others get 0%. To reach that target, the model pushes its scores toward infinity and becomes more and more certain. A model that is always certain is often wrong with full confidence, and small differences between good choices are lost.
 >
-> Label smoothing changes the target. The correct token gets 90%, and the other 10% is spread over the whole vocabulary. Now the best answer is no longer "100% sure". The model is rewarded for a high but not total confidence, and it keeps some probability for other tokens.
+> Label smoothing changes the target. The correct token gets 90% directly. The other 10% is spread evenly over the whole vocabulary, and the correct token gets its small share of that too. Now the best answer is no longer "100% sure". The model is rewarded for a high but not total confidence, and it keeps some probability for other tokens.
 >
 > The trade in the last sentence is honest. Perplexity measures how surprised the model is by the correct text, so a less certain model scores worse on it. But the model picks the correct word more often, and its translations score higher. The paper prefers the better translations.
 
 > [!DEFINITION] Perplexity
-> The exponential of the mean cross-entropy loss per token. A perplexity of 4 means the model is as unsure as if it chose fairly between 4 tokens at each position. Lower is better, and 1 means the model is always certain and right. BLEU, the translation score, is defined in Part 6.
+> The exponential of the mean cross-entropy loss per token. A perplexity of 4 means the model is as unsure as if it chose fairly between 4 tokens at each position. Lower is better, and 1 means the model is always certain and right. BLEU is [the score for translations](part-6-results-and-impact.md), from 0 to 100.
 
 The smoothed target for token $$k$$, when the correct token is $$y$$ and the vocabulary has $$V$$ tokens, is:
 
 $$
-q_k = (1-\epsilon)\cdot[k = y] + \frac{\epsilon}{V}, \qquad \mathcal{L} = -\sum_{k=1}^{V} q_k \log p_k
+q_k = (1-\epsilon)\cdot[k = y] + \frac{\epsilon}{V}, \qquad \mathcal{L} = -\sum_{k=0}^{V-1} q_k \log p_k
 $$
 
 Read it left to right. $$[k = y]$$ is 1 for the correct token and 0 for the others. So the correct token gets $$1 - \epsilon$$ plus its share of the spread, and every token gets $$\epsilon / V$$. The loss is the cross-entropy between this target $$q$$ and the model's prediction $$p$$. With $$\epsilon = 0$$ it is the normal loss, $$-\log p_y$$.
@@ -426,10 +545,12 @@ A tiny example with $$V = 5$$ words, where word 0 is correct. The target becomes
 Now compare three predictions. One is almost certain (0.999 on word 0), one equals the target, and one is unsure (0.6).
 
 ```text
-confident 0.999 : plain loss 0.0010  smoothed loss 0.6644
-model = target  : plain loss 0.0834  smoothed loss 0.3897
-unsure 0.60     : plain loss 0.5108  smoothed loss 0.6542
+confident 0.999 : p = [0.999, 0.00025, 0.00025, 0.00025, 0.00025]  plain loss 0.0010  smoothed loss 0.6644
+model = target  : p = [0.92, 0.02, 0.02, 0.02, 0.02]  plain loss 0.0834  smoothed loss 0.3897
+unsure 0.60     : p = [0.6, 0.1, 0.1, 0.1, 0.1]  plain loss 0.5108  smoothed loss 0.6542
 ```
+
+Work out the first one. The natural logarithm of 0.00025 is −8.294. The four wrong words add $$4 \times 0.02 \times 8.294 = 0.6635$$, and the correct word adds $$0.92 \times 0.0010 = 0.0009$$. The sum is 0.6644.
 
 The normal loss loves the confident prediction: 0.0010. The smoothed loss punishes it: 0.6644, worse than the unsure one. The lowest smoothed loss, 0.3897, is at the target itself. That is the whole effect in three lines: the model is pulled toward 92%, not toward 100%.
 
@@ -444,11 +565,13 @@ mean plain loss 0.184 (perplexity 1.20),  mean smoothed loss 1.545
 lowest possible smoothed loss with 58,101 tokens (prediction = target): 1.422; each other token gets 1.72e-06
 ```
 
-The model gives its chosen tokens 0.834 on average, never close to 1. The smoothed loss looks large, 1.545, but even a perfect prediction cannot go below 1.422 here. The reason is the spread: each of the 58,100 other tokens should get 0.1/58,101 = 0.0000017, and that costs about 1.33 alone. We did not check how Marian was trained. So this test shows the size of the two losses, not the effect of smoothing on this model. The perplexity of 1.20 is on the model's own output, which is an easy test; the paper's perplexities in Part 6 are on human translations.
+The table shows 3 of the 14 tokens; the means are over all 14. The perplexity comes from the plain loss: $$e^{0.184} = 1.20$$. The model gives its chosen tokens 0.834 on average, and 0.944 is the largest of these three.
+
+The smoothed loss looks large, 1.545, but even a perfect prediction cannot go below 1.422 here. The reason is the spread: each of the 58,100 other tokens should get 0.1/58,101 = 0.0000017, and that costs about 1.33 alone. We did not check how Marian was trained. So this test shows the size of the two losses, not the effect of smoothing on this model. The perplexity of 1.20 is on the model's own output, which is an easy test; [the paper's perplexities](tr-what-matters-in-the-design.md) are on human translations.
 
 ### Label smoothing in code
 
-The paper's sentence, "label smoothing of value ϵls = 0.1", does not say where the 0.1 goes. There are two common answers, and they give different targets. PyTorch gives $$\epsilon / V$$ to every token, the correct one too, as in the formula above. Other code, the paper's own tensor2tensor library among them, gives $$1 - \epsilon$$ to the correct token and $$\epsilon / (V - 1)$$ to each wrong one. We write both.
+The paper's sentence, "label smoothing of value ϵls = 0.1", does not say where the 0.1 goes. There are two common answers, and they give different targets. PyTorch gives $$\epsilon / V$$ to every token, the correct one too, as in our formula. Other code, the paper's own tensor2tensor library among them, gives $$1 - \epsilon$$ to the correct token and $$\epsilon / (V - 1)$$ to each wrong one. We write both.
 
 > [!DEFINITION] Logits
 > The raw scores that the last layer gives to each token, before the softmax. They can be any real number. The softmax turns them into probabilities that sum to 1. Loss functions in PyTorch take logits, not probabilities, because they compute the logarithm more exactly that way.
@@ -478,7 +601,7 @@ def smoothed_loss_by_hand(logits, y, eps=0.1, spread_over='all', ignore_index=No
     return per_position.mean()
 ```
 
-**Method 2: with the library.** `nn.CrossEntropyLoss(label_smoothing=0.1)` does all of this in one call, and `ignore_index` names the padding token. We compared the two on our five-word example, on a batch with padding, and on the real Marian logits from above:
+**Method 2: with the library.** `nn.CrossEntropyLoss(label_smoothing=0.1)` does all of this in one call, and `ignore_index` names the padding token. We compared the two on our five-word example, on a batch with padding, and on the Marian logits for the German sentence about the cat:
 
 ```text
 5 words, logits [4.0, 0.5, 0.0, -0.5, 0.2], correct word 0, p = [0.9242, 0.0279, 0.0169, 0.0103, 0.0207]
@@ -490,17 +613,73 @@ loss with eps over the wrong words only: 0.473805
 Marian, 14 target tokens, V = 58,101: by hand 1.545421   library 1.545421   eps over the wrong tokens only 1.545445
 ```
 
-Our loss equals the library's in all three cases; the 0.0000019 on the padded batch is rounding. On the Marian sentence, both give 1.545, the number of the table above.
+Our loss equals the library's in all three cases; the 0.0000019 on the padded batch is rounding. On the Marian sentence, both give 1.545, the mean over all 14 German tokens.
 
 With five words, the two readings of the paper differ clearly. One target is 0.92 for the correct word and the other is 0.90, and the losses are 0.395 and 0.474. With 58,101 tokens, the difference almost vanishes: 1.545421 against 1.545445. The share of each wrong token changes from $$0.1/58{,}101$$ to $$0.1/58{,}100$$, which is no real change. So for a translation vocabulary, you can use PyTorch's version and still follow the paper. For a small vocabulary, choose on purpose and say which one you use.
 
+> [!TIP] Try it yourself
+> A vocabulary has 10 words and $$\epsilon = 0.2$$. Write the target for the correct word and for the others, with the formula of this page.
+>
+> <details><summary>Show the answer</summary>
+>
+> Correct word: $$0.8 + 0.2/10 = 0.82$$. Each other word: $$0.02$$. Check: $$0.82 + 9 \times 0.02 = 1$$.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Dropout sets 10% of the numbers to 0** in training and scales up the rest by $$1/0.9$$. When the model is used, it does nothing.
+> - **It acts at 32 places in the base model:** on each sub-layer output before the sum, and on the two input sums.
+> - **Label smoothing spreads 10% of the target** over the whole vocabulary. The model is pulled toward "quite sure", not toward "certain".
+> - **The trade:** the model gets more surprised by the text (perplexity), but its translations get better (BLEU).
+
+## Check yourself
+
+<details><summary>Why are the kept numbers divided by 0.9?</summary>
+
+So that the mean stays the same on average. The next layer sees the same average signal in training and in use.
+
+</details>
+
+<details><summary>The plain loss of a confident, correct prediction is 0.0010, and the smoothed loss is 0.6644. Why so large?</summary>
+
+The target gives each wrong word 0.02, but the model gives it almost 0. The logarithm of a tiny number is a large negative number, and the minus sign of the loss makes it positive.
+
+</details>
+
+<details><summary>Why does dropout not touch the residual path?</summary>
+
+Then the vector always passes through whole. The noise only hits the change that each block adds.
+
+</details>
+
+**Next:** all the rules come together in [one training step](tr-one-training-step.md).
+
+## The paper and the code
+
+`tx_part5.py` makes the small examples. `tx_part5_code.py` holds the functions.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §5.4 · [Dropout](https://jmlr.org/papers/v15/srivastava14a.html) · [Label smoothing, Szegedy et al.](https://arxiv.org/abs/1512.00567) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-one-training-step
+title: "One Training Step, from Batch to Update"
+description: "Seven moves in a fixed order, thousands of times. We run the whole recipe of the paper on a tiny Transformer that learns to write a list of digits backwards."
+covers: "§5 (all rules together)"
+-->
+
+Cooking needs more than good ingredients. Salt the pasta water after you pour it away, and it does not help.
+
+Training is the same. The paper lists its ingredients one by one: [batches with padding](part-5-training.md), [Adam and the learning rate](tr-adam-and-warm-up.md), [dropout and label smoothing](tr-dropout-and-label-smoothing.md). This page puts them in order. A tiny **Transformer**, small enough for a laptop, learns to read up to eight digits and write them backwards, and you can follow every move.
+
 ## One training step, written out {§5}
 
-Section 5 lists its rules one by one. A training program uses them all at once, in a fixed order, many thousands of times. Here is that order on a tiny Transformer that we trained on the CPU. Its task: read a list of 3 to 8 digits and write it backwards. Lists of different lengths need padding, so every rule of this page takes part.
+Section 5 lists its rules one by one. A training program uses them all at once, in a fixed order, many thousands of times. Here is that order on a tiny Transformer that we trained on the CPU. Its task: read a list of 3 to 8 digits and write it backwards. Lists of different lengths need padding, so every rule of Section 5 takes part.
 
-{{FIG:sk5_step|In short: the seven moves of one training step, in the order of the code below.}}
+{{FIG:sk5_step|In short: the seven moves of one training step, in the order of our code.}}
 
-The model is PyTorch's own `nn.Transformer`, which has the paper's post-norm layers, with our embeddings and sine-wave positions around it. ([Part 7](part-7-build-it-from-scratch.md) builds the whole network from scratch; here the subject is the training loop.)
+The model is PyTorch's own `nn.Transformer`, which has the paper's post-norm layers, with our embeddings and sine-wave positions around it. ([Part 7](tr-layers-and-the-whole-model.md) builds the whole network from scratch; here the subject is the training loop.)
+
+Each token is a vector of `D_MODEL = 64` numbers. There are `HEADS = 4` heads, `LAYERS = 2` layers on each side, and a feed-forward size of `D_FF = 128`. The vocabulary has `V = 13` tokens: ten digits, and the three signs for padding (0), start (1) and end (2).
 
 ```python
 class TinyTransformer(nn.Module):
@@ -532,12 +711,12 @@ class TinyTransformer(nn.Module):
         return self.out(h)                    # (batch, m, V) scores for the next token
 ```
 
-Three masks go into `self.core`. The causal mask stops the decoder from looking at future tokens (Part 3). The two padding masks stop all attention from looking at padding. Dropout acts on the embedding sums here, and `nn.Transformer` applies it to each sub-layer output, as §5.4 asks.
+Three masks go into `self.core`. The causal mask stops the decoder from looking at [future tokens](tr-three-uses-of-attention.md#the-mask-no-looking-ahead). The padding masks stop all attention from looking at padding. In PyTorch's masks, `True` means "ignore this place", the opposite of the 1 in the Marian mask. Dropout acts on the embedding sums here, and `nn.Transformer` applies it to each sub-layer output, as §5.4 asks.
 
 The `small_init` switch in `__init__` taught us a lesson; the result is at the end of this section.
 
 > [!DEFINITION] Gradient clipping
-> A guard against one very large update. Compute the length (norm) of all gradients together, as one long vector. If it is larger than a limit, scale all gradients down by the same factor, so the length equals the limit. The direction of the update stays the same.
+> A guard against one very large update. Compute the length (norm) of all gradients together, as one long vector. If it is larger than a limit, scale all gradients down by the same factor, so the length equals the limit. The direction of the gradient stays the same. Adam then turns it into the update.
 
 The paper does not mention gradient clipping. We add it because most training programs today use it, and it shows where such a guard goes. First we checked our own version against PyTorch's `clip_grad_norm_`:
 
@@ -571,9 +750,11 @@ def train_step(model, batch, opt, sched, loss_fn, max_norm=1.0):
     return loss.item(), norm.item()
 ```
 
-Read it as a story. The model makes its guesses (1), and the loss grades them against the smoothed targets (2). PyTorch adds new gradients to old ones, so we clear the old ones first (3). The backward pass computes the new gradients (4), and clipping limits their total length (5). Adam moves every weight (6), and the schedule sets the rate for the next step (7). If you swap 5 and 6, the clip comes too late; if you forget 3, each step uses the sum of all past gradients.
+Read it as a story. The model makes its guesses (1), and the loss grades them against the smoothed targets (2). PyTorch adds new gradients to old ones, so we clear the old ones first (3). The backward pass computes the new gradients (4), and clipping limits their total length (5). Adam moves every weight (6), and the schedule sets the rate for the next step (7).
 
-The batch gives the decoder the target shifted right by one. The decoder reads the start token and the first $$k$$ digits, and it must predict digit $$k + 1$$. This is "teacher forcing" from Part 1: during training, the decoder always sees the correct past, not its own guesses.
+If you swap 5 and 6, the clip comes too late. If you forget 3, each new gradient is added to what is left from the steps before.
+
+The batch gives the decoder the target shifted right by one. The decoder reads the start token and the first $$k$$ digits, and it must predict digit $$k + 1$$. A digit $$d$$ has the number $$d + 3$$. So for the list [2, 5, 7], the encoder reads [5, 8, 10, 2]. The decoder reads [1, 10, 8, 5] and must predict [10, 8, 5, 2], where the last 2 is the end sign. This is [teacher forcing](tr-teacher-forcing-and-writing.md): during training, the decoder always sees the correct past, not its own guesses.
 
 ```python
 def make_batch(n_rows, gen):
@@ -585,7 +766,7 @@ def make_batch(n_rows, gen):
     return src, tgt[:, :-1], tgt[:, 1:]      # decoder input is the target shifted right by one
 ```
 
-Everything else comes from the earlier sections: the paper's Adam, Eq. 3 through `LambdaLR` with 200 warm-up steps, and label smoothing that ignores padding.
+Everything else comes from the other pages on training. We use [the paper's Adam, and Eq. 3](tr-adam-and-warm-up.md) through `LambdaLR` with 200 warm-up steps, and [label smoothing](tr-dropout-and-label-smoothing.md) that ignores padding.
 
 ```python
 opt = torch.optim.Adam(model_t.parameters(), lr=1.0, betas=(0.9, 0.98), eps=1e-9)
@@ -609,7 +790,11 @@ example: [5, 4, 9, 5, 6, 1] -> [1, 6, 5, 9, 4, 5]
 exact reversals on 500 new lists: 491 / 500
 ```
 
-The learning rate climbs to its peak at step 200 and then falls, as Eq. 3 says. The loss falls from 2.640 toward 0.598. It can never reach 0, because of label smoothing: with 13 tokens, the floor is 0.537. On 500 new lists that the model never saw, it wrote 491 exactly backwards. Our tiny model has $$d_{\text{model}} = 64$$, so its peak rate, 0.00884, is much higher than the base model's 0.000699. The factor $$d_{\text{model}}^{-0.5}$$ of Eq. 3 does that on its own.
+The learning rate climbs to its peak at step 200 and then falls, as Eq. 3 says. The loss falls from 2.640 toward 0.598. It can never reach 0, because of label smoothing: with 13 tokens, the floor is 0.537. On 500 random test lists, it wrote 491 exactly backwards.
+
+The script calls these lists "new", but short lists repeat easily. We counted: 154 of the 500 had also come up in training. Of the 346 that had not, the model got 338 right, or 97.7%. So it learned the rule and not only the examples.
+
+Our tiny model has $$d_{\text{model}} = 64$$, so its peak rate, 0.00884, is much higher than the base model's 0.000699. Two things make it higher: the smaller width, and the 200 warm-up steps in place of 4,000. Together they give $$\sqrt{(512 \times 4000) / (64 \times 200)} = \sqrt{160} = 12.65$$ times the rate.
 
 Now the lesson of `small_init`. The paper multiplies each embedding by $$\sqrt{d_{\text{model}}}$$, here 8, before it adds the position code. PyTorch starts an embedding with a spread of 1. After the factor 8, the token vectors are about 8 times larger than the position codes. We trained the same model again on the same batches, but with that default start:
 
@@ -617,30 +802,57 @@ Now the lesson of `small_init`. The paper multiplies each embedding by $$\sqrt{d
 same run, embeddings started with spread 1 (PyTorch default): loss 1.160, exact reversals 144 / 500
 ```
 
-Only 144 of 500 lists came out right, against 491. The model hardly saw the positions, and reversal is a task about positions. With a starting spread of $$d_{\text{model}}^{-0.5}$$, the product is about 1, the same size as the sines and cosines. The paper names the factor $$\sqrt{d_{\text{model}}}$$ in §3.4 but not the starting spread. The two only work as a pair.
+Only 144 of 500 lists came out right, against 491. But that run also had other random start weights, so it is not a clean comparison. We made a clean one. It has the same start weights, the same batches and the same dropout, and only the embeddings are 8 times larger at the start. This model got just 50 of 500 right.
+
+A likely reason: the large word vectors drown the positions, and reversal is a task about positions. With a starting spread of $$d_{\text{model}}^{-0.5}$$, the product is about 1, the same size as the sines and cosines. The paper names [the factor $$\sqrt{d_{\text{model}}}$$](tr-feed-forward-and-embeddings.md) in §3.4 but not the starting spread. In our test, the two only worked as a pair.
 
 ## What these choices bought {§5}
 
-None of these rules is new on its own. Adam, dropout, label smoothing and length-sorted batches all existed before 2017. The new parts are the warm-up schedule tied to $$d_{\text{model}}$$, and a recipe that worked for a network with no recurrence. Part 6 shows the result. The base model beat most earlier systems after 12 hours, and Table 3 tests other values of dropout and label smoothing.
+None of these rules is new on its own. Adam, dropout, label smoothing and length-sorted batches all existed before 2017. The new parts are the warm-up schedule tied to $$d_{\text{model}}$$, and a recipe that worked for a network with no recurrence. [The results](part-6-results-and-impact.md) show what it bought. After 12 hours, the base model scored 27.3 on English-German, above every earlier system in Table 2. Table 3 tests other values of dropout and label smoothing.
 
 What our tests cannot show: we did not train a full-size Transformer here. Our tiny model learns a toy task in 26 seconds; WMT needs the paper's 12 hours on 8 GPUs. The batching test uses the paper's own text, not WMT data. The Adam test uses one weight with a made-up gradient. The Marian model has the base shapes, but its data, vocabulary and training settings are not the paper's.
 
-The code of the sections "in code" is in [`tx_part5_code.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part5_code.py), and its full output is in `results/part5_code_stdout.txt`. It runs on a laptop CPU in under a minute.
-
 <figure><img src="/img/papers/transformer/part5-run.png" alt="Terminal output of tx_part5.py: the batching test, the schedule arithmetic, Adam worked by hand, the learning rate of Eq. 3 at chosen steps, the dropout test, and label smoothing on five words and on the Marian model" loading="lazy" /><figcaption>The output of tx_part5.py, as it ran for this article.</figcaption></figure>
 
+> [!TIP] Try it yourself
+> The gradients have the norm 2.24 and the limit is 1.0. By which factor are they scaled? What happens to the direction?
+>
+> <details><summary>Show the answer</summary>
+>
+> By $$1.0 / 2.24 = 0.446$$. The direction stays the same, because every number gets the same factor.
+>
+> </details>
+
 > [!TAKEAWAYS] Key takeaways
-> - The base model trained on 4.5 million English-German sentence pairs, with one shared BPE vocabulary of about 37,000 tokens.
-> - Batches hold about 25,000 tokens, not a fixed number of sentences. Sorting by length cut padding from 46.0% to 7.7% in our test.
-> - 8 P100 GPUs, 100,000 steps of 0.4 seconds: 11.1 hours of steps, about 12 hours in total. The big model: 300,000 steps, 3.5 days.
-> - Adam gives each weight its own step size. With β2 = 0.98, its memory is about 50 steps, so steps stay near one learning rate when gradients jump.
-> - The rate of Eq. 3 rises for 4,000 steps and peaks at 0.000699 for d_model = 512. Then it falls with one over the square root of the step.
-> - Warm-up protects the first steps, when Adam's averages are still unreliable.
-> - Dropout of 0.1 acts at 32 places in the base model: on each sub-layer output before the residual sum, and on the input embeddings.
-> - Label smoothing with ε = 0.1 sets the target to 0.92 instead of 1.00 in a five-word example. It hurts perplexity but improves accuracy and BLEU.
-> - Each rule fits in a few lines of Python, and our versions of Eq. 3, Adam, dropout, label smoothing and clipping match PyTorch exactly.
-> - A training step has a fixed order: forward, loss, clear the gradients, backward, clip, Adam, schedule. With it, a tiny Transformer reversed 491 of 500 new digit lists.
+> - **Seven moves, always in this order:** forward, loss, clear the gradients, backward, clip, Adam, next learning rate.
+> - **The recipe works at a tiny scale.** After 1,000 steps and 26 seconds, 491 of 500 test lists were right. Of the lists that it never saw in training, it got 97.7%.
+> - **The loss does not reach 0.** With label smoothing and 13 tokens, its floor is 0.537.
+> - **One detail can break it.** With a standard start of the embeddings, only 144 of 500 lists were right. With nothing else changed, it was 50.
+
+## Check yourself
+
+<details><summary>What happens if you forget to clear the gradients?</summary>
+
+PyTorch adds the new gradients to the old ones. So each step would also use what is left of the gradients from the steps before.
+
+</details>
+
+<details><summary>Why does our tiny model have a higher peak learning rate than the base model?</summary>
+
+The factor is $$d_{\text{model}}^{-0.5}$$, and the warm-up is 200 steps in place of 4,000. Both make the peak higher.
+
+</details>
+
+<details><summary>Which move is ours and not the paper's?</summary>
+
+Clipping the gradients. The paper does not mention it.
+
+</details>
+
+**Next:** did it work? [The scores](part-6-results-and-impact.md).
 
 ## The paper and the code
 
-[Paper (arXiv 1706.03762)](https://arxiv.org/abs/1706.03762) · [Official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [Our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+`python tx_part5_code.py` runs the whole page on a laptop CPU in under a minute. Its output is in `results/part5_code_stdout.txt`. `tx_part5_checks.py` counts the repeated lists and makes the clean comparison.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §5 · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)

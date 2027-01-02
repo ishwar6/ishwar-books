@@ -1,23 +1,20 @@
 ---
 title: "The Big Idea: An Image Is Worth 16×16 Words"
-description: "The title, the abstract and the introduction of the Vision Transformer paper, line by line: what it means to cut a picture into 16×16 patches and read them like words, why convolutional networks ruled computer vision, what inductive bias, locality and translation equivariance are, and the claim that enough data beats built-in assumptions. With a real run of ViT-B/16 and ResNet-50 on the same picture and the quadratic cost of attention worked out by hand."
+description: "The title, Figure 1 and the abstract of the Vision Transformer paper, line by line: what it means to cut a picture into patches and read them like words, and what the paper claims."
 part: 1
-covers: "Title, Abstract, §1"
+covers: "Title, Figure 1, Abstract"
 date: 2026-10-06
 tags: [vit, vision-transformer, transformers, computer-vision]
 ---
 
-On 22 October 2020, twelve researchers at Google posted a paper with an odd title: *An Image is Worth 16×16 Words*. It took the Transformer, the network design that had taken over language processing, cut photographs into small squares, and fed the squares to the Transformer as if they were words. On the standard photo benchmark, ImageNet, the model matched or beat the best convolutional networks of the day, once it had been trained on enough pictures. The paper was accepted at ICLR 2021, and the model it introduced, the Vision Transformer (ViT), is today the base of most image models and of the image half of models that read both text and pictures.
+You show a computer a photo of a cat. For ten years, the best programs for this job slid small filters over the picture. In October 2020, twelve researchers at Google tried something else. They cut the photo into small squares and gave the squares to a network made for reading sentences.
 
-This series reads the paper slowly, in the paper's own order. Each piece shows the exact lines of the paper as a highlighted screenshot in a teal box, then explains what they mean. Pictures and real code, with its real output, help where they can.
+The network is a Transformer, and the squares play the part of words. The result is called the **Vision Transformer**, or **ViT**. Can a network that knows nothing about pictures really beat the ones that were built for them?
 
-The small `Paper §1` tag above each heading tells you which section of the paper you are reading. The screenshots come from the paper's second arXiv version (3 June 2021), the one most people read today. We run every experiment on the model weights Google released, through the Hugging Face `transformers` library, on one ordinary computer, an Apple M5 Pro (64 GB).
+This page reads the title, the one drawing of the model and the abstract. Each teal box shows the exact lines of the paper, then explains them. A yellow box explains one technical word. Skip it if you know the word.
 
 > [!TIP] Try it
-> [Vision Transformer, step by step](/papers/vit/demo): pick a picture or your own photo, and watch a real ViT turn it into a class, one step at a time.
-
-> [!DEFINITION] Definition boxes
-> A yellow box like this explains one technical word, the first time it appears. If you already know the word, skip the box.
+> [Vision Transformer, step by step](/papers/vit/demo): pick a picture or your own photo. Watch a real ViT turn it into a class, one step at a time.
 
 ## The title {§Title}
 
@@ -32,13 +29,13 @@ The small `Paper §1` tag above each heading tells you which section of the pape
 >
 > Every page of the paper carries the line "Published as a conference paper at ICLR 2021". ICLR is one of the three big machine-learning conferences, so the paper passed peer review there.
 
-Let us take the title apart, one piece at a time.
+Take the title apart, one piece at a time.
 
-- **An image.** A digital picture. For this paper, a photograph of one main thing: a cat, a car, a bird.
-- **16×16 words.** The picture is cut into squares of 16 pixels by 16 pixels. Each square is treated as one "word". A 224×224 picture gives 14×14 = 196 such squares. The paper calls them **patches**.
-- **Transformers.** The kind of neural network used. It was introduced in 2017 for translating sentences, and by 2020 it was the standard network for text. The paper uses it with almost no changes.
-- **Image recognition.** The task: look at a picture and say what is in it. The paper's version of the task is **image classification**: choose one label out of a fixed list (for ImageNet, one of 1,000 labels).
-- **At scale.** The key words. The method only works well when the model is trained on very many pictures: 14 million to 300 million. On the "ordinary" 1.3 million pictures of ImageNet, it loses to convolutional networks. This is the paper's main finding, and most of the paper is about it.
+- **An image.** A digital picture. For this paper, a photo of one main thing: a cat, a car, a bird.
+- **16×16 words.** The picture is cut into squares of 16 by 16 pixels, and each square is treated as one "word". The paper calls the squares **patches**. A 224×224 picture gives 14 × 14 = 196 of them.
+- **Transformers.** The kind of network. It was made in 2017 to translate sentences, and by 2020 it was the standard network for text.
+- **Image recognition.** The task: say what is in the picture. Here it means choosing one label from a fixed list.
+- **At scale.** The words that carry the finding. In this paper the method wins after training on very many pictures: it catches up at 14 million and leads at 300 million. On the 1.3 million pictures of ImageNet alone, it loses.
 
 > [!DEFINITION] Image recognition and image classification
 > **Image recognition** is the general job of understanding what a picture shows. **Image classification** is the simplest version: the model gets a picture and must pick one label from a fixed list ("tabby cat", "sports car", "goldfinch"). It does not say *where* the thing is, only *what* it is.
@@ -47,53 +44,29 @@ Let us take the title apart, one piece at a time.
 > One dot of a digital picture. A 224×224 picture has 224 rows of 224 dots, 50,176 in all. Each dot stores a colour as numbers.
 
 > [!DEFINITION] Channel (RGB)
-> A colour pixel is stored as three numbers: how much red, how much green and how much blue. Each of the three is a **channel**. So a 224×224 colour picture is really 3 × 224 × 224 = 150,528 numbers.
-
-> [!DEFINITION] Patch
-> A small square cut out of the picture, here 16 pixels by 16 pixels by 3 channels, that is 768 numbers. ViT treats each patch as one token.
+> A colour pixel is stored as three numbers: how much red, green and blue. Each of the three is a **channel**. So a 224×224 colour picture is really 3 × 224 × 224 = 150,528 numbers.
 
 > [!DEFINITION] Token
-> One unit of input to a Transformer. In language, a token is a word or a piece of a word. In ViT, a token is a patch. The model never sees words or pictures directly: it sees a list of tokens, each turned into a list of numbers.
+> One unit of input to a Transformer. In language, it is a word or a piece of a word. In ViT, it is a patch. The model sees only a list of tokens, each one turned into a list of numbers.
 
 > [!DEFINITION] Transformer
-> A neural network design built around **attention**: every token computes how much it should "look at" every other token, and mixes in information from the tokens it looks at. If attention is new to you, the [attention series](/writings/attention-1-self-attention/) explains it from zero. For this paper you only need the idea: tokens look at other tokens. ViT uses the same **encoder** half of the Transformer as [BERT](/papers/bert/).
+> A neural network built around **attention**. Every token decides how much to look at every other token, and mixes in information from the ones it looks at. ViT uses the **encoder**, the half that reads, as [BERT](/papers/bert/) does. The [attention series](/writings/attention-1-self-attention/) explains it from zero.
+
+The analogy carries the whole paper. A language model reads a sentence as a list of word tokens, each turned into a vector, which is a list of numbers. ViT reads a picture as a list of patch tokens, each turned into a vector of the same size. After that step, the Transformer cannot tell a sentence from a photo.
+
+{{FIG:p1_analogy|The analogy of the title. Left: a sentence becomes six word tokens, and each token becomes a vector of 768 numbers. Right: a picture is cut into nine patches, each patch becomes a token, and each token becomes a vector of 768 numbers. The same kind of Transformer reads both, trained separately for each.}}
+
+## Where the idea comes from
+
+Two lines of research meet in this paper.
 
 {{FIG:p1_timeline|Two lines of research meet. In vision, AlexNet (2012) and ResNet (2015) made convolutional networks the standard. In language, the Transformer (2017) and BERT (2018) replaced older designs and introduced the pre-train-then-fine-tune recipe. ViT (2020) takes the language design, unchanged, to pictures.}}
 
-<details>
-<summary>History: the five milestones on this timeline (optional reading)</summary>
+In vision, AlexNet won the ImageNet contest in 2012 with a deep convolutional network. Its top-5 error was 15.3%, against 26.2% for the next team. (A top-5 error means that the right label is not among the model's five best guesses.) In 2015, ResNet made networks of 152 layers trainable. Its trick is a shortcut around each block, $$y = F(x) + x$$: the block $$F$$ learns only what to change in its input $$x$$.
 
-If you want the back-story behind each dot on the line, read on. If not, skip to the next section; nothing below is needed for the paper.
+In language, the Transformer of 2017 used attention, not recurrence, to connect the words. In 2018, BERT made a recipe famous: train once on a huge amount of text, then adapt the model to each task. ViT takes both the network and the recipe from language. It also has ResNet's shortcut, because the Transformer itself borrowed it.
 
-**2012: AlexNet.** Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton (University of Toronto) entered a deep convolutional network in the ImageNet contest and won by a large margin: a top-5 error of 15.3%, against 26.2% for the runner-up, which used hand-made features. Three choices made it work: the **ReLU** activation, which is simply $$f(x) = \max(0, x)$$ and trains much faster than the smooth curves used before; training on two GPUs; and a trick called dropout to fight overfitting. The result convinced the field that learning features from data beats designing them by hand, and it started the deep-learning era in computer vision.
-
-**2015: ResNet.** Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun (Microsoft Research Asia) found that very deep networks were *harder* to train than shallow ones, even on the training data. Their fix was the **residual connection**: instead of making a block of layers learn a new output $$H(x)$$, make it learn only the change, so the block computes
-
-$$
-y = F(x) + x
-$$
-
-where $$x$$ is the block's input, $$F(x)$$ is what the layers compute, and the "$$+\,x$$" is a shortcut that passes the input straight through. If a block has nothing useful to add, it can learn $$F(x) \approx 0$$ and do no harm. This let them train 152-layer networks, win ImageNet 2015 with 3.57% top-5 error, and it is why ViT has a "+" after every block too (Part 2, Equations 2 and 3). The ResNets in this paper are direct descendants.
-
-**2017: the Transformer.** Ashish Vaswani and seven colleagues at Google published *Attention Is All You Need*, a network for translating sentences that used no recurrence and no convolution, only **attention**: every word computes how much to look at every other word,
-
-$$
-\text{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
-$$
-
-where $$Q$$, $$K$$ and $$V$$ are three versions of the word vectors (queries, keys and values), $$QK^\top$$ scores every pair of words, $$\sqrt{d_k}$$ keeps the scores from growing too large, and softmax turns each row into weights that add up to 1. Because every word can reach every other word in one step, the design trains fast on GPUs and TPUs, and it scales: bigger models kept getting better. ViT uses this encoder with almost no change.
-
-**2018: BERT.** Jacob Devlin, Ming-Wei Chang, Kenton Lee and Kristina Toutanova (Google) took the Transformer encoder, hid 15% of the words in billions of sentences, and trained the model to guess the hidden words from both sides (the **masked language model**). The pre-trained model was then **fine-tuned**, with one small new layer, for eleven different language tasks, and set a new best result on all of them. Two things carry over to ViT directly: the recipe (pre-train once on a huge dataset, fine-tune cheaply per task) and the special `[CLS]` token whose output vector stands for the whole input. ViT's `[class]` token is the same idea, and its model sizes (Base and Large) are copied from BERT. The [BERT breakdown](/papers/bert/) on this site reads that paper in full.
-
-**2020: ViT.** Twelve researchers at Google Research (Brain Team), led by Alexey Dosovitskiy and Neil Houlsby, asked what happens if the two lines meet: cut a picture into 16×16 patches, treat each patch as a word, and feed them to the BERT-style encoder. The answer, as the rest of this part explains, is that it loses on 1.3 million pictures and wins on 300 million. That finding, "large scale training trumps inductive bias", is the paper's thesis, and it made the Transformer the common design for text and images alike.
-
-</details>
-
-The title's analogy is worth drawing out, because the whole paper rests on it. A language model reads a sentence as a sequence of word tokens, each turned into a vector of numbers. ViT reads a picture as a sequence of patch tokens, each turned into a vector of numbers of the same size. After that step, the Transformer cannot tell whether it is reading a sentence or a photo.
-
-{{FIG:p1_analogy|The analogy of the title. Left: a sentence becomes six word tokens, and each token becomes a vector of 768 numbers. Right: a picture is cut into nine patches, each patch becomes a token, and each token becomes a vector of 768 numbers. The same Transformer reads both.}}
-
-Here is the paper's own drawing of the model, which Part 2 explains block by block. We show it now because it makes the title concrete.
+## Figure 1: the picture becomes a sentence
 
 > [!PAPER] · Figure 1
 > [![Figure 1 of the ViT paper: a picture is cut into nine patches, the patches are flattened and passed through a linear projection, a class token and position embeddings are added, the sequence goes through a Transformer encoder, and an MLP head on the class token outputs the class. On the right, the Transformer encoder block with layer norm, multi-head attention, an MLP and residual connections](/img/papers/vit/p1-figure1.png)](/img/papers/vit/p1-figure1.png)
@@ -104,7 +77,9 @@ Here is the paper's own drawing of the model, which Part 2 explains block by blo
 >
 > Look at the bottom row of the left panel. Nine small photo squares, numbered 1 to 9, go into a box. That row *is* the title: the picture has become a short sentence of patches.
 >
-> Everything above that box is a Transformer encoder, copied from the language world with almost no change. This is the only drawing of the model in the paper. Part 2 takes it apart block by block.
+> Everything above that box is a Transformer encoder, copied from the language world with almost no change. This is the only drawing of the model in the paper.
+
+The rest of this series takes the drawing apart. [From Pixels to Tokens](part-2-the-model.md) starts with the bottom row.
 
 ## The authors and the footnotes {§Title}
 
@@ -119,10 +94,6 @@ Here is the paper's own drawing of the model, which Part 2 explains block by blo
 >
 > The names also explain the baseline. Kolesnikov, Beyer, Zhai and Houlsby had just written the Big Transfer paper, which scaled up convolutional networks on the same giant datasets. Those Big Transfer models are the main competitors here, so the team tests ViT against its own earlier work. One more author, Jakob Uszkoreit, is also an author of the original Transformer paper.
 
-When this series says "the authors", it means the team.
-
-The last sentence of the abstract carries one footnote.
-
 > [!PAPER] · Footnote 1
 > [![Footnote 1 of the ViT paper: Fine-tuning code and pre-trained models are available at https://github.com/google-research/vision_transformer](/img/papers/vit/p1-footnote.png)](/img/papers/vit/p1-footnote.png)
 >
@@ -132,7 +103,7 @@ The last sentence of the abstract carries one footnote.
 >
 > This one line is the reason this series can run the real model. Google released the trained weights. The Hugging Face checkpoints we use (`google/vit-base-patch16-224` and its relatives) are conversions of those files.
 >
-> Read the wording with care: it says *fine-tuning* code. The pre-training itself ran on Google's private JFT-300M dataset. So you can download the finished models and adapt them, but you cannot repeat the most expensive step at home.
+> Read the wording with care: it says *fine-tuning* code. The best models were pre-trained on Google's private JFT-300M dataset. So you can download released models and adapt them, but you cannot repeat that step at home.
 
 ## The abstract, sentence by sentence {§Abstract}
 
@@ -147,27 +118,24 @@ The abstract is one paragraph of four sentences. We read it in two halves.
 >
 > Think of a workshop that buys a new tool but uses it only inside its old machines. Vision in 2020 was like that. It had borrowed attention from language, but always inside a convolutional design that stayed in charge.
 >
-> The two sentences set up the gap that the paper fills. Nobody had thrown the convolutions away completely and shown that the result works. The last two sentences of the abstract claim to do exactly that.
+> The two sentences set up the gap that the paper fills. A few small models had already worked without convolutions. But none had matched the best CNNs at large scale. The last two sentences of the abstract claim to do exactly that.
 
-**Sentence 1** says that in language the question was settled. "De-facto standard" means "the standard in practice, even if nobody voted on it". By 2020 every strong language model was a Transformer. The second half of the sentence says vision had not followed.
+**Sentence 1** says that in language the question was settled. "De-facto standard" means the standard in practice, even if nobody voted on it. Vision had not followed.
 
-**Sentence 2** names the two ways vision had used attention so far. Both keep the **convolutional network** in charge. To see why that matters, we need the two words.
+**Sentence 2** names the two ways in which vision had used attention so far. Both keep the **convolutional network** in charge.
 
-> [!DEFINITION] Convolution
-> A small table of numbers (the **filter**) is slid over the picture. At each position, the filter's numbers are multiplied with the pixels under it and added up, giving one output number. Sliding it over the whole picture gives a new, filtered picture. A 3×3 filter looks at 9 neighbouring pixels at a time.
-
-> [!DEFINITION] Filter (kernel)
-> The small table of learned numbers that a convolution slides over the picture, for example 3×3 = 9 numbers. One filter might light up on vertical edges, another on a patch of orange. "Kernel" means the same thing.
+> [!DEFINITION] Convolution and filter
+> A small table of learned numbers, the **filter** or kernel, slides over the picture. At each place, its numbers are multiplied with the pixels under it and added up. That gives one output number. A 3×3 filter looks at 9 neighbouring pixels at a time.
 
 > [!DEFINITION] Convolutional neural network (CNN)
-> A neural network built from layers of convolutions. Early layers find edges and colours, middle layers find textures and parts, late layers find whole objects. From 2012 to 2020, essentially every strong image model was a CNN.
+> A network built from layers of convolutions. Early layers find edges and colours, middle layers find textures and parts, late layers find whole objects. From 2012 to 2020, almost every strong image model was a CNN.
 
 > [!DEFINITION] Self-attention
-> The core operation of a Transformer. Each token produces a score for every other token (how relevant is that one to me?), turns the scores into weights that add up to 1, and takes a weighted mix of the other tokens' vectors. "Self" because the tokens attend to each other, within one input.
+> The core step of a Transformer. Each token gives every token a score: how useful is that one to me? The scores become weights that add up to 1. Then the token takes a weighted mix of all the vectors.
 
-{{FIG:p1_local_vs_global|The two operations side by side. Left: a convolution slides a 3×3 window over the picture; each output sees only its 9 neighbours and the same 9 weights are used at every position. Right: in a Transformer one patch attends to all 49 patches at once, in the very first layer, with weights that are learned rather than fixed by position.}}
+{{FIG:p1_local_vs_global|The two operations side by side. Left: a convolution slides a 3×3 window over the picture; each output sees only a 3×3 window, and the same 9 learned weights are used at every position (27 for a colour picture). Right: in a Transformer one patch attends to all 49 patches at once, in the very first layer, with weights that are learned rather than fixed by position.}}
 
-The figure shows the real difference between the two operations. A convolution is **local** (each output looks at a small neighbourhood) and **shares weights** (the same filter is used everywhere). Self-attention is **global** (each token can look at every token) and its weights depend on the content, not on the position. Hold on to those two words, local and global; the introduction will come back to them under the name "inductive bias".
+A convolution is **local**: each output sees a small neighbourhood. It also **shares weights**: the same filter works everywhere. Self-attention is **global**: each token can look at every token, and the weights depend on what the tokens contain.
 
 > [!PAPER] · Abstract
 > [![The second half of the ViT abstract: we show that this reliance on CNNs is not necessary and a pure transformer applied directly to sequences of image patches can perform very well on image classification tasks. When pre-trained on large amounts of data and transferred to multiple mid-sized or small image recognition benchmarks (ImageNet, CIFAR-100, VTAB, etc.), Vision Transformer (ViT) attains excellent results compared to state-of-the-art convolutional networks while requiring substantially fewer computational resources to train](/img/papers/vit/p1-abstract-2.png)](/img/papers/vit/p1-abstract-2.png)
@@ -178,49 +146,129 @@ The figure shows the real difference between the two operations. A convolution i
 >
 > Two sentences hold three separate claims. First, no convolutions are needed. Second, the model works when it is pre-trained on a lot of data and then transferred. Third, it costs less to train than the best convolutional networks.
 >
-> The second claim is the condition on the first. The abstract does not say that a Transformer beats a CNN on any data. It says this happens after pre-training "on large amounts of data". Parts 4 and 5 test each of the three claims against the paper's own tables.
+> The second claim is the condition on the first. The abstract does not say that a Transformer beats a CNN on any data. It says this happens after pre-training "on large amounts of data". [The results](part-4-results.md) and [the scaling study](part-5-scaling-and-inside-vit.md) test the three claims.
 
-**Sentence 3** is the thesis. "Pure transformer" means no convolution layers inside the network (Part 2 will show that the very first step, the patch embedding, can be written as one convolution, but the authors mean no CNN *body*). "Sequences of image patches" is the title again.
+**Sentence 3** is the claim. "Pure transformer" means that no convolutional network sits inside. "Sequences of image patches" is the title again.
 
-**Sentence 4** is the method and the result, and it introduces the two-step recipe that the whole paper follows.
+**Sentence 4** gives the recipe and the result. It brings in the words that the rest of the paper uses.
 
 > [!DEFINITION] Pre-training
-> Training a model first on a very large, general dataset, before it ever sees the task you care about. For ViT, pre-training means learning to classify the 14 million pictures of ImageNet-21k or the 303 million pictures of JFT-300M. It is the expensive step, done once.
+> Training a model first on a very large, general dataset, before it sees the task you care about. For ViT this means learning to name the 14 million pictures of ImageNet-21k or the 303 million of JFT-300M. It is the expensive step, done once.
 
 > [!DEFINITION] Fine-tuning and transfer
-> Taking the pre-trained model and training it a little more on a smaller target task, with a new output layer for that task's labels. The knowledge "transfers" from the big dataset to the small one. In this paper, every reported number is a pre-trained model that was then fine-tuned on the benchmark in question. Part 3 covers the details.
+> Taking the pre-trained model and training it a little more on a smaller task, with a new output layer for that task's labels. What it learned on the big dataset "transfers" to the small one.
 
-> [!DEFINITION] Benchmark
-> A fixed, public dataset and scoring rule that everyone uses, so results can be compared fairly. The abstract names three: ImageNet, CIFAR-100 and VTAB.
+> [!DEFINITION] Benchmark and state of the art
+> A **benchmark** is a fixed, public dataset and scoring rule, so that results can be compared. The **state of the art** is the best published result on it so far.
 
-> [!DEFINITION] ImageNet (ImageNet-1k)
-> The standard image classification benchmark since 2012: about 1.3 million training photos sorted into 1,000 classes (120 dog breeds among them), with 50,000 test photos. "ImageNet" in this paper means this 1,000-class set, officially the ILSVRC-2012 dataset.
+The three benchmarks in the sentence are very different:
 
-> [!DEFINITION] CIFAR-100
-> A small benchmark of 60,000 tiny 32×32 colour pictures in 100 classes (apple, bicycle, whale, ...), 50,000 for training and 10,000 for testing. Models are often tested on it after pre-training elsewhere, because 50,000 tiny pictures are not enough to learn from scratch.
+| Name | What is in it |
+|---|---|
+| ImageNet | about 1.3 million training photos in 1,000 classes, and 50,000 validation photos for testing |
+| CIFAR-100 | 60,000 tiny 32×32 pictures in 100 classes, 50,000 of them for training |
+| VTAB | 19 different tasks, from photos to satellite images, each with only 1,000 training examples |
 
-> [!DEFINITION] VTAB
-> The Visual Task Adaptation Benchmark: 19 different classification tasks (natural photos, medical and satellite images, and tasks about counting or distance), each with only 1,000 training examples. It tests how well a pre-trained model adapts to new kinds of pictures with very little data. The score is the average over the 19 tasks.
+{{FIG:p1_recipe|The recipe of the paper. Step 1: pre-train ViT once on a very large labelled picture set (ImageNet-21k or JFT-300M), which costs hundreds to thousands of TPU-core-days. Step 2: for each small benchmark, start from a copy of the pre-trained model, add one new output layer, and fine-tune.}}
 
-> [!DEFINITION] State of the art (SOTA)
-> The best result anyone has published so far on a benchmark. "Compared to state-of-the-art convolutional networks" means "compared to the best CNN results published".
+BERT learns from text without labels: it hides words and guesses them. ViT's pre-training here is **supervised**: every picture comes with a label, such as "tabby cat". (JFT's labels were made automatically, so some are wrong.) The paper tries to learn without labels only in one small experiment, in [Masked Patches](vit-masked-patch-prediction.md).
 
-{{FIG:p1_recipe|The recipe of the paper. Step 1: pre-train ViT once on a very large labelled picture set (ImageNet-21k or JFT-300M), which costs thousands of TPU-core-days. Step 2: for each small benchmark, start from a copy of the pre-trained model, add one new output layer, and fine-tune.}}
+The abstract also shows what the paper does *not* do. It says "image classification tasks", and no more.
 
-If you have read the [BERT breakdown](/papers/bert/), this recipe is familiar: BERT pre-trains on text once and fine-tunes a copy per task. ViT does the same with pictures, with one difference. BERT's pre-training needs no labels (it hides words and guesses them). ViT's pre-training in this paper is **supervised**: every pre-training picture comes with a class label.
+{{FIG:p1_scope|What the paper does and does not do. It trains ViT for image classification: one label for the whole picture. Object detection (a box around every object) and segmentation (a class for every pixel) are left to later work, such as Swin.}}
 
-> [!DEFINITION] Supervised learning
-> Learning from examples that come with the right answer attached. For ViT, every training picture has a label such as "tabby cat", and the model is trained to output that label. The opposite is learning from unlabelled data, which the paper only tries in a small side experiment (Part 5).
+> [!TAKEAWAYS]
+> - **The title is the method.** Cut a picture into patches of 16×16 pixels, treat each patch as a word, and let a standard Transformer read the list.
+> - **"At scale" is the finding.** With 1.3 million pictures ViT loses to CNNs. With 14 million to 300 million it matches or beats them.
+> - A convolution is local and shares its weights. Attention is global, and its weights depend on the content.
+> - The recipe has two steps: pre-train once on a huge labelled set, then fine-tune a copy for each task.
+> - The paper claims three things: no convolutions are needed, it works after large pre-training, and it costs less to train.
 
-The abstract also says what the paper does *not* do. It says "image classification tasks", not detection or segmentation.
+## Check yourself
 
-{{FIG:p1_scope|What the paper does and does not do. It trains ViT for image classification: one label for the whole picture. Object detection (a box around every object) and segmentation (a class for every pixel) are left to later work, which Part 6 covers.}}
+<details><summary>Why does the Transformer not care whether it reads words or patches?</summary>
 
-### Let us run it
+It never sees either of them. It sees a list of vectors, all of the same length. A word and a patch are both turned into such a vector before the Transformer starts.
 
-Before reading the introduction, it helps to see the object the paper is talking about. We loaded the released ViT-B/16 model (`google/vit-base-patch16-224`: pre-trained on ImageNet-21k, fine-tuned on ImageNet) and gave it one picture, the test photo from the `huggingface/cats-image` dataset.
+</details>
 
-<figure><img src="/img/papers/vit/p1-sample.png" alt="The sample picture: two tabby cats lying on a pink sofa, with a remote control between them" loading="lazy" width="480" /><figcaption>The picture we use throughout this part: two tabby cats on a pink sofa, with two remote controls. It is 640×480 pixels; the model resizes it to 224×224.</figcaption></figure>
+<details><summary>The abstract says ViT does "very well". Under which condition?</summary>
+
+It must first be pre-trained "on large amounts of data" and then transferred to smaller benchmarks. Trained on ImageNet alone, it does worse than a ResNet of similar size.
+
+</details>
+
+**Try it yourself.** A picture has 320×320 pixels. How many patches of 16×16 does it give, and how many numbers does one patch hold?
+
+<details><summary>Answer</summary>
+
+$$320 / 16 = 20$$ patches on each side, so $$20 \times 20 = 400$$ patches. One patch holds $$16 \times 16 \times 3 = 768$$ numbers, whatever the size of the picture.
+
+</details>
+
+Next: we give a real ViT [one picture of two cats](vit-one-picture.md), and count every number on the way.
+
+## The paper and the code
+
+[The paper (arXiv 2010.11929)](https://arxiv.org/abs/2010.11929) · [The released models](https://github.com/google-research/vision_transformer) · [BERT](https://arxiv.org/abs/1810.04805) · [ResNet](https://arxiv.org/abs/1512.03385) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vit)
+
+<!--PAGE
+slug: vit-one-picture
+title: "One Picture Through a Real ViT"
+description: "A photo of two cats goes through the released ViT-B/16. We count every number on the way, from 150,528 pixel values to 1,000 class scores, and give the same photo to a ResNet-50."
+covers: "§1 (the method)"
+-->
+
+Two cats sleep on a red sofa, on a pink blanket, with two remote controls beside them. We give this photo to a ViT that Google released. It answers "Egyptian cat", with a probability of 94%. What happened to the picture between the sofa and the answer?
+
+This page follows the numbers once from start to end. It needs only multiplication and one formula.
+
+## The fewest possible modifications {§1}
+
+The introduction of the paper describes the whole method in four sentences.
+
+> [!PAPER] · §1
+> [![The third paragraph of the ViT introduction: inspired by the Transformer scaling successes in NLP, we experiment with applying a standard Transformer directly to images, with the fewest possible modifications. To do so, we split an image into patches and provide the sequence of linear embeddings of these patches as an input to a Transformer. Image patches are treated the same way as tokens (words) in an NLP application. We train the model on image classification in supervised fashion](/img/papers/vit/p1-intro-ours.png)](/img/papers/vit/p1-intro-ours.png)
+>
+> **What it says:** apply "a standard Transformer directly to images, with the fewest possible modifications". Split the image into patches, feed "the sequence of linear embeddings of these patches" to the Transformer. "Image patches are treated the same way as tokens (words) in an NLP application." Train "on image classification in supervised fashion".
+>
+> **What it means:**
+>
+> "Fewest possible modifications" is a choice about the experiment, not only about the design.
+>
+> The body of the network stays the same, and only the input and the output layer are new. So a good result speaks for the plain Transformer, not for a clever new design. The choice also has a practical side: fast code for language Transformers can be used "almost out of the box".
+
+**"Split an image into patches."** The picture is cut into a grid of equal squares. The squares are read row by row, like text.
+
+{{FIG:p1_grid_flatten|An image cut into a 3×3 grid of patches and flattened, row by row, into a sequence of nine patch tokens. Patch 1 is the top-left corner and patch 9 the bottom-right. The order is fixed. A position embedding, added later, tells the model where each patch came from.}}
+
+**"The sequence of linear embeddings of these patches."** One patch is 16 × 16 × 3 = 768 pixel numbers. An **embedding** is the vector that stands for one token inside the model. ViT makes it with a single matrix:
+
+$$
+\mathbf{x}_p^i \mathbf{E}, \qquad \mathbf{x}_p^i \in \mathbb{R}^{1 \times 768}, \quad \mathbf{E} \in \mathbb{R}^{768 \times D}
+$$
+
+| Sign | Meaning |
+|---|---|
+| $$\mathbf{x}_p^i$$ | patch number $$i$$, written as one row of 768 numbers |
+| $$\mathbf{E}$$ | a learned matrix, the same one for every patch |
+| $$D$$ | the width of the Transformer: how many numbers describe a token. It is 768 for ViT-B |
+
+"Linear" means that there is only this multiplication. The released model also adds one learned vector, a bias, which the paper does not write.
+
+To see it with small numbers, take a patch of two pixels, $$(2, 1)$$, and the matrix with rows $$(1, 0, 3)$$ and $$(0, 4, 1)$$. The result is $$2 \cdot (1, 0, 3) + 1 \cdot (0, 4, 1) = (2, 4, 7)$$. Two pixel numbers became a token of three numbers.
+
+{{FIG:p1_patch_vector|One patch becomes one token. The 16×16×3 block of pixels is flattened into a row of 768 numbers, multiplied by a learned 768×768 matrix E (the "linear embedding"), and comes out as a vector of 768 numbers, the same shape as a word vector in BERT.}}
+
+**"Treated the same way as tokens (words)."** After this step the Transformer holds 196 vectors of 768 numbers. A sentence of 196 words in BERT looks the same. Nothing in the design of the Transformer knows about pixels, rows or columns. What it needs to know about places, it must learn.
+
+**"In supervised fashion."** Every training picture has a label. BERT needed a trick to learn without labels. ViT does not, because Google had hundreds of millions of labelled pictures.
+
+## Let us run it
+
+We load `google/vit-base-patch16-224`. It was pre-trained on ImageNet-21k (14 million pictures) and fine-tuned on ImageNet (1,000 classes).
+
+<figure><img src="/img/papers/vit/p1-sample.png" alt="The sample picture: two tabby cats lying on a pink blanket on a red sofa, with two remote controls beside them" loading="lazy" width="480" /><figcaption>The picture of this series, from the huggingface/cats-image dataset. It has 640×480 pixels. The model's preparation step resizes it to 224×224.</figcaption></figure>
 
 The code is in [`vit_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1.py):
 
@@ -246,19 +294,13 @@ ViT-B/16 (google/vit-base-patch16-224)
   output scores: (1, 1000)  (one score per ImageNet class)
 ```
 
-Every number in that output is one line of arithmetic, and it is worth doing the arithmetic once by hand. The picture is a block of numbers of shape channels × height × width:
+Each line of that output is one piece of arithmetic. The picture is a block of numbers, channels × height × width:
 
 $$
 \mathbf{x} \in \mathbb{R}^{C \times H \times W}, \qquad C \cdot H \cdot W = 3 \times 224 \times 224 = 150{,}528
 $$
 
-where:
-
-- $$C = 3$$ is the number of colour channels (red, green, blue);
-- $$H = W = 224$$ are the height and width in pixels, after the model's preprocessing resized the photo;
-- $$150{,}528$$ is how many numbers the model receives for one picture.
-
-Cutting it into patches of side $$P = 16$$ gives
+Here $$C = 3$$ counts the colours, and $$H = W = 224$$ are the height and the width in pixels. Cut it into patches of side $$P = 16$$:
 
 $$
 N = \frac{H}{P} \cdot \frac{W}{P} = \frac{224}{16} \cdot \frac{224}{16} = 14 \times 14 = 196 \ \text{patches},
@@ -266,29 +308,42 @@ N = \frac{H}{P} \cdot \frac{W}{P} = \frac{224}{16} \cdot \frac{224}{16} = 14 \ti
 P^2 C = 16 \times 16 \times 3 = 768 \ \text{numbers per patch}
 $$
 
-and the sequence the Transformer reads has one extra token at the front, the `[class]` token (explained in Part 2), so its length is
+Cutting loses nothing. The patches hold $$196 \times 768 = 150{,}528$$ numbers, exactly as many as the picture.
+
+One more token goes to the front, the `[class]` token. It is a learned vector. In the 12 layers it collects information from the patches through attention. At the end, a last layer turns its 768 numbers into 1,000 scores. The count of tokens is now:
 
 $$
 N + 1 = 197
 $$
 
-The 196 × 768 = 150,528 numbers of the patches are exactly the 150,528 numbers of the picture: nothing is lost or added by cutting, only rearranged. The name **ViT-B/16** encodes two of these numbers: "B" for Base (the BERT-base size: 12 layers, 768-wide vectors, 12 attention heads) and "/16" for the patch side. The model has 86.6 million parameters, which the paper rounds to 86M in its Table 1.
-
-> [!DEFINITION] Parameter
-> One learned number inside a model: a weight. ViT-B/16 has about 86 million of them; they are set by training and then fixed. "Parameters", "weights" and "model size" are used almost interchangeably.
-
-> [!DEFINITION] Sequence
-> An ordered list of tokens. A Transformer always reads a sequence. ViT's sequence has 197 tokens: 196 patches plus the class token.
-
 {{FIG:p1_arithmetic|The arithmetic of ViT-B/16. A 224×224 picture is a 14×14 grid of 16×16 patches: 196 patches, each 16 × 16 × 3 = 768 numbers. With one class token the sequence has 197 tokens, each a vector of 768 numbers.}}
 
-Now the answer. The model outputs 1,000 scores, one per ImageNet class; a softmax turns them into probabilities that add up to 1:
+The name **ViT-B/16** holds two of these facts. "B" is for Base, the size of BERT-base: 12 layers, vectors of 768 numbers, 12 attention heads. "/16" is the side of a patch.
+
+> [!DEFINITION] Parameter
+> One learned number inside a model, also called a weight. ViT-B/16 has about 86 million of them. Training sets them, and then they stay fixed.
+
+## From scores to an answer
+
+At the end the model gives 1,000 raw scores, one for each ImageNet class. A **softmax** turns them into probabilities that add up to 1:
 
 $$
 p_k = \frac{e^{s_k}}{\sum_{j=1}^{1000} e^{s_j}}
 $$
 
-where $$s_k$$ is the raw score for class $$k$$ and $$p_k$$ is its probability. We printed the five largest, and then did the same with a classic convolutional network, ResNet-50 (`microsoft/resnet-50`), on the same picture:
+Here $$s_k$$ is the score of class $$k$$ and $$p_k$$ its probability. The exponential makes every number positive, and the division makes the sum 1. With three scores 3, 1 and 0: $$e^3 = 20.086$$, $$e^1 = 2.718$$ and $$e^0 = 1$$, together 23.804. So the probabilities are 0.844, 0.114 and 0.042.
+
+We run the model and print the five largest:
+
+```python
+with torch.no_grad():
+    out = vit(pixel_values=x, output_hidden_states=True)
+p_vit = torch.softmax(out.logits[0], -1)
+for p, i in zip(*p_vit.topk(5)):
+    print(f'{float(p):.4f}', vit.config.id2label[int(i)].split(',')[0])
+```
+
+Then we do the same with a well-known convolutional network, ResNet-50:
 
 ```python
 rproc = AutoImageProcessor.from_pretrained('microsoft/resnet-50')
@@ -325,20 +380,62 @@ ResNet-50 (microsoft/resnet-50), a convolutional network
 both models agree on the top class: False  (ViT: Egyptian cat, ResNet-50: tiger cat)
 ```
 
-{{FIG:p1_top5|The same picture through two models. ViT-B/16 says Egyptian cat with probability 0.937; ResNet-50 says tiger cat with 0.942. Both are sure it is a cat and both put "tabby" second. They disagree about the breed, and ResNet-50 also noticed the remote control.}}
+{{FIG:p1_top5|The same picture through two models. ViT-B/16 says Egyptian cat with probability 0.937; ResNet-50 says tiger cat with 0.942. Both are sure it is a cat and both put "tabby" second. They disagree about the kind of cat, and ResNet-50 has "remote control" in third place, with 0.0016.}}
 
 Three things to notice:
 
-- **Both models are right**, in the sense that matters: the picture shows cats, and both put about 94% on a cat class. ImageNet has several house-cat classes (Egyptian cat, tabby, tiger cat, Persian, Siamese), and the picture does not clearly belong to one, so the disagreement is about a fine label, not about the object.
-- **ResNet-50 is a different shape of machine.** Its printed "feature maps" shrink from 56×56 to 7×7 as the picture passes through five stages, while the number of channels grows from 64 to 2,048. That is what a CNN does: it summarises larger and larger neighbourhoods. ViT keeps its 197 tokens of 768 numbers at every layer; nothing shrinks.
-- **ResNet-50 has 25.6 million parameters, ViT-B/16 86.6 million.** The paper's fair comparison is against much bigger CNNs (Part 4). This run is only a first look, not a contest.
+- **Both see cats.** ImageNet has several house-cat classes, such as Egyptian cat, tabby and tiger cat. This photo does not clearly belong to one. The two models disagree about a fine label, not about the object.
+- **ResNet-50 is a different kind of machine.** Its grids shrink from 56×56 to 7×7, while the channels grow from 64 to 2,048. It sums up larger and larger neighbourhoods. ViT keeps 197 tokens of 768 numbers in every layer.
+- **The sizes differ.** ResNet-50 has 25.6 million parameters, ViT-B/16 86.6 million. So this is a first look, not a contest. The paper's own contest is in [the results](part-4-results.md).
 
-> [!DEFINITION] Accuracy (top-1)
-> The share of test pictures for which the model's single most probable class is the correct label. If a model gets 885 of 1,000 pictures right, its top-1 accuracy is 88.5%. All the headline numbers of this paper are top-1 accuracies.
+<figure><img src="/img/papers/vit/part1-run.png" alt="Terminal output of vit_part1.py: the picture size, the ViT-B/16 tensor shapes and patch arithmetic, its top-5 classes led by Egyptian cat 0.9374, the ResNet-50 feature-map shapes and its top-5 classes led by tiger cat 0.9416" loading="lazy" /><figcaption>The real output of vit_part1.py. It runs on a CPU in under a minute.</figcaption></figure>
+
+> [!TAKEAWAYS]
+> - A 224×224 picture is 150,528 numbers. As patches it is 196 rows of 768 numbers: the same numbers in another order.
+> - One learned matrix turns each patch into a token. With the [class] token, the Transformer reads 197 tokens.
+> - The number of tokens and their width stay the same in all 12 layers. In a CNN the grid shrinks.
+> - Softmax turns 1,000 scores into probabilities. ViT-B/16 said "Egyptian cat" with 0.937, ResNet-50 "tiger cat" with 0.942.
+
+## Check yourself
+
+<details><summary>Does cutting the picture into patches throw anything away?</summary>
+
+No. $$196 \times 768$$ is 150,528, the same count as $$3 \times 224 \times 224$$. Only the order changes. What is lost is not a number: the list no longer shows which patches were neighbours.
+
+</details>
+
+<details><summary>What do "L" and "16" mean in ViT-L/16?</summary>
+
+"L" is the Large size of the Transformer. "16" is the side of a patch in pixels. A ViT-L/32 has the same Transformer and reads four times fewer patches.
+
+</details>
+
+**Try it yourself.** Work out the softmax of the two scores 2 and 0.
+
+<details><summary>Answer</summary>
+
+$$e^2 = 7.39$$ and $$e^0 = 1$$, together 8.39. The probabilities are $$7.39 / 8.39 = 0.881$$ and $$1 / 8.39 = 0.119$$.
+
+</details>
+
+Next: why squares of 16×16 pixels, and not [every pixel as a word](vit-why-patches-not-pixels.md)?
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [ViT-B/16](https://huggingface.co/google/vit-base-patch16-224) · [ResNet-50](https://huggingface.co/microsoft/resnet-50) · [the picture](https://huggingface.co/datasets/huggingface/cats-image) · [vit_part1.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1.py)
+
+<!--PAGE
+slug: vit-why-patches-not-pixels
+title: "Why Patches, Not Pixels"
+description: "Language models grew and grew, and vision stayed with convolutions. The reason is a cost that grows with the square of the input: 10 GB for one attention table over pixels, 155 kB over patches."
+covers: "§1 (first two paragraphs)"
+-->
+
+By 2020, a language model could have 175 billion parameters, and larger ones kept getting better. So why not simply give such a network a photo, one pixel for each word? The answer is a table. For a small photo of 224×224 pixels, one attention table over all pixels would fill 10 GB of memory.
+
+This page reads the first two paragraphs of the introduction. Then it works out that number, and the one that replaces it.
 
 ## Transformers took over language {§1}
-
-Now the introduction. Its first paragraph is about language, not pictures.
 
 > [!PAPER] · §1
 > [![The first paragraph of the ViT introduction: self-attention-based architectures, in particular Transformers, have become the model of choice in natural language processing. The dominant approach is to pre-train on a large text corpus and then fine-tune on a smaller task-specific dataset. Thanks to Transformers' computational efficiency and scalability, it has become possible to train models of unprecedented size, with over 100B parameters. With the models and datasets growing, there is still no sign of saturating performance](/img/papers/vit/p1-intro-nlp.png)](/img/papers/vit/p1-intro-nlp.png)
@@ -351,7 +448,7 @@ Now the introduction. Its first paragraph is about language, not pictures.
 >
 > The paragraph says nothing about pictures, and that is the point. It is the motivation for everything that follows. If the same design and the same recipe keep getting better with scale in language, do pictures behave the same way?
 
-Each of the four citations stands for one idea, and the paper leans on all four. We screenshot the sentences it points to.
+The paragraph leans on four papers. Each stands for one idea:
 
 > [!PAPER] Vaswani et al. (2017), Attention Is All You Need · Abstract
 > [![The first sentences of the Transformer paper's abstract: the dominant sequence transduction models are based on complex recurrent or convolutional neural networks. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely](/img/papers/vit/p1-vaswani-abstract.png)](/img/papers/vit/p1-vaswani-abstract.png)
@@ -399,10 +496,7 @@ Each of the four citations stands for one idea, and the paper leans on all four.
 
 {{FIG:p1_params|How big the language Transformers in that paragraph are, on a log scale: 213 million parameters for the 2017 Transformer's large version, 340 million for BERT-large, 175 billion for GPT-3 and 600 billion for GShard. The ViT models of this paper (86 million to 632 million) are BERT-sized, not GPT-3-sized.}}
 
-The paragraph's last sentence is the one to remember: "there is still no sign of saturating performance". In language, the curve of accuracy against model size and data size had not flattened. The rest of the introduction asks whether the same curve exists for pictures, and answers yes, with a catch.
-
-> [!DEFINITION] Embedding
-> The vector of numbers that stands for one token inside the model. A word embedding is the vector for a word; a patch embedding is the vector for a patch. ViT-B uses embeddings of 768 numbers, the same width as BERT-base.
+Keep the last sentence of the paragraph: "there is still no sign of saturating performance". In language, a bigger model with more text was still a better model. Is that also true for pictures?
 
 ## In vision, convolutions still ruled {§1}
 
@@ -413,62 +507,64 @@ The paragraph's last sentence is the one to remember: "there is still no sign of
 >
 > **What it means:**
 >
-> This paragraph explains *why nobody had done the obvious thing*. Plain attention over every pixel is far too expensive. So people invented clever local attention patterns that look only at nearby pixels.
+> This paragraph explains *why the obvious thing had not worked at full size*. Plain attention over every pixel is far too expensive. So people invented clever attention patterns, in which a pixel looks only at some of the others.
 >
 > Those patterns work on paper ("theoretically efficient"). But the chips that train big models are fast only at plain, dense matrix work, and the custom patterns did not run fast on them. So those models never grew large. The paper's way out is to attend over patches, not pixels, so that plain attention becomes cheap enough.
 
-Let us take the three sentences in turn.
+Take its sentences in turn.
 
-**"Convolutional architectures remain dominant."** The three citations are the history of CNNs in three steps. LeCun et al. (1989) trained a convolutional network to read handwritten postcodes, the first practical CNN. Krizhevsky et al. (2012), the AlexNet paper, won the 2012 ImageNet contest by a large margin with a deep CNN trained on GPUs, which started the deep-learning era in vision. He et al. (2016), the ResNet paper, made CNNs of 100+ layers trainable.
+**"Convolutional architectures remain dominant."** The paper names three steps. In 1989, LeCun and others trained a convolutional network to read handwritten postcodes. In 2012, AlexNet won the ImageNet contest. In 2015, ResNet made networks with more than 100 layers trainable:
 
 > [!PAPER] He et al. (2015), Deep Residual Learning (ResNet) · Abstract
 > [![A sentence from the ResNet abstract: on the ImageNet dataset we evaluate residual nets with a depth of up to 152 layers, 8 times deeper than VGG nets but still having lower complexity. An ensemble of these residual nets achieves 3.57% error on the ImageNet test set. This result won the 1st place on the ILSVRC 2015 classification task](/img/papers/vit/p1-resnet-abstract.png)](/img/papers/vit/p1-resnet-abstract.png)
 >
-> **What it says:** residual networks "with a depth of up to 152 layers" reached "3.57% error on the ImageNet test set" and "won the 1st place on the ILSVRC 2015 classification task".
+> **What it says:** residual networks "with a depth of up to 152 layers" reached "3.57% error on the ImageNet test set" (top-5 error, several networks together) and "won the 1st place on the ILSVRC 2015 classification task".
 >
 > **What it means:**
 >
-> ResNet, from 2015, is the CNN design that every vision baseline in the ViT paper is built on. The "ResNet-like architectures" of the paragraph are its descendants.
+> ResNet, from 2015, is the CNN design behind most baselines in the ViT paper. (One rival, Noisy Student, uses another CNN, EfficientNet.) The "ResNet-like architectures" of the paragraph are its descendants.
 >
-> So this is what ViT has to beat. The strongest baseline in the paper, Big Transfer (BiT), is a very large ResNet trained on the same giant datasets as ViT. Same data, different design: that makes the comparison fair.
+> So this is what ViT has to beat. The main rival in the paper, Big Transfer (BiT), is a very large ResNet trained on the same giant datasets as ViT. Same pictures, different design: that makes the comparison useful.
 
 > [!DEFINITION] ResNet
-> A family of CNNs from 2015 built from "residual blocks", in which each block adds its output to its input, so that very deep stacks (50, 101, 152 layers) can be trained. ResNet-50 is the everyday workhorse; the ViT paper's baselines are ResNets with 152 layers made several times wider.
+> A family of CNNs from 2015. In each block, the input is added to the output, so very deep stacks of 50, 101 or 152 layers can be trained. The paper's baselines are ResNets too, and the largest are several times wider than usual.
 
-**"Combining CNN-like architectures with self-attention."** The second sentence lists what people had tried. Non-local networks (Wang et al., 2018) added an attention layer inside a CNN for video. DETR (Carion et al., 2020) put a Transformer on top of a CNN's output to detect objects. Stand-alone self-attention (Ramachandran et al., 2019) and Axial-DeepLab (Wang et al., 2020a) went further and replaced every convolution with a *local* form of attention. The abstract's two categories are these: attention *with* a CNN, and attention *replacing parts of* a CNN while "keeping their overall structure in place".
+**"Combining CNN-like architectures with self-attention."** People had tried it in two ways. Some added attention to a CNN: Non-local networks for video, and DETR for finding objects. Others replaced the convolutions by a restricted kind of attention. Stand-alone self-attention looks only at nearby pixels. Axial-DeepLab looks along one row, then along one column.
 
 {{FIG:p1_prior|The three earlier ways of using attention in vision, next to ViT. (1) A CNN does the work and attention is added on top (Non-local networks, DETR). (2) Some CNN layers are swapped for local attention, but the CNN skeleton stays (stand-alone self-attention, Axial-DeepLab). (3) Every layer is local attention with a special pattern, efficient in theory but hard to run fast. ViT is a standard Transformer with global attention over patch tokens: the "fewest possible modifications".}}
 
-**"Specialized attention patterns."** The third sentence is the technical heart of the paragraph. Why did the convolution-free models need special patterns at all? Because plain attention over pixels is impossibly expensive. The paper spells this out in its related work (Part 2): "each pixel attends to every other pixel. With quadratic cost in the number of pixels, this does not scale to realistic input sizes." Let us compute the cost, because the whole design of ViT follows from it.
+**"Specialized attention patterns."** This is the technical heart of the paragraph. Why did attention need special patterns at all?
 
 > [!DEFINITION] Hardware accelerator (GPU, TPU)
-> A chip built to do many multiplications at once, which is what neural networks need. GPUs (graphics processing units) came from video games; TPUs (tensor processing units) are Google's own chips. Both are fastest on big, regular blocks of arithmetic, such as multiplying two large matrices. Irregular "patterns" of attention, where each pixel looks at a hand-picked subset of others, do not map well onto them.
+> A chip that does very many multiplications at once. GPUs came from video games, TPUs are Google's own chips. Both are fastest on large, regular blocks of numbers. A pattern in which each pixel looks at a hand-picked set of others does not fit them well.
 
 ### The quadratic cost of attention over pixels
 
-Self-attention computes, for every token, a score against every token. With $$n$$ tokens that is an $$n \times n$$ table of scores per attention head per layer. The [attention series](/writings/attention-1-self-attention/) derives the formula; here it is with the shapes written in:
+Attention gives every token a score for every token. With $$n$$ tokens that is a table of $$n \times n$$ scores.
+
+One **head** is one separate set of comparisons. In ViT-B, each token gives a head a query and a key of 64 numbers. A score multiplies them number by number and adds: $$(1, 2) \cdot (3, 4) = 3 + 8 = 11$$. The sign $$\top$$ turns the rows of $$K$$ into columns, so that one matrix product computes every pair. Here is the formula with its shapes:
 
 $$
 \text{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}\right) V
 $$
 
-where:
+| Sign | Shape | Meaning |
+|---|---|---|
+| $$Q$$ | $$n \times d$$ | the **queries**: what each token is looking for |
+| $$K$$ | $$n \times d$$ | the **keys**: what each token offers |
+| $$V$$ | $$n \times d$$ | the **values**: what each token hands over |
+| $$QK^\top$$ | $$n \times n$$ | the score of each query against each key |
+| $$d$$ | one number | the length of a query. Dividing by $$\sqrt{d}$$ keeps the scores small |
 
-- $$Q$$, $$K$$, $$V$$ are the queries, keys and values, three $$n \times d$$ tables made from the $$n$$ token vectors (for ViT-B, $$d = 64$$ per head);
-- $$QK^\top$$ is the $$n \times n$$ table of scores: entry $$(i, j)$$ says how much token $$i$$ should look at token $$j$$;
-- the softmax turns every row into weights that add up to 1;
-- the result is $$n \times d$$: one new vector per token.
-
-The expensive part is the $$n \times n$$ table. Its size is
+The softmax turns each row of scores into weights that add up to 1. The expensive part is the $$n \times n$$ table. Each of its numbers takes 4 bytes in the usual 32-bit format:
 
 $$
 \text{attention weights per head per layer} = n^2, \qquad \text{memory in float32} = 4\,n^2 \ \text{bytes}
 $$
 
-> [!DEFINITION] Quadratic cost
-> A cost that grows with the square of the input size. Doubling the number of tokens makes a quadratic cost four times larger; multiplying the tokens by 255 makes it about 65,000 times larger. Attention has a quadratic cost in the number of tokens.
+This is a **quadratic cost**: it grows with the square of the input. Three tokens need $$3 \times 3 = 9$$ weights. Six tokens need $$6 \times 6 = 36$$, four times as many.
 
-We computed this table for several choices of what a token is ([`vit_part1_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py), part (a)):
+Now with real sizes, from [`vit_part1_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py):
 
 ```python
 for name, n in [('32 x 32 CIFAR pixels', 32 * 32), ('224 x 224 ImageNet pixels', 224 * 224),
@@ -489,63 +585,254 @@ for name, n in [('32 x 32 CIFAR pixels', 32 * 32), ('224 x 224 ImageNet pixels',
     ViT-B/16 has 12 heads x 12 layers = 144 attention tables of 197 x 197 = 5,588,496 weights for one image
 ```
 
-{{FIG:p1_quadratic|Attention weights per head per layer, on a log scale. Over the 50,176 pixels of a 224×224 picture, one attention table has 2.5 billion entries (10 GB in float32). Over ViT-B/16's 197 patch tokens it has 38,809 entries (155 kB). Even the 1,024 pixels of a tiny CIFAR picture need a million entries.}}
+{{FIG:p1_quadratic|Attention weights per head per layer, on a log scale. Over the 50,176 pixels of a 224×224 picture, one attention table has 2.5 billion entries (10 GB in float32). Over ViT-B/16's 197 tokens it has 38,809 entries (155 kB). Even the 1,024 pixels of a tiny CIFAR picture need a million entries.}}
 
-Read the second row. If every pixel of a 224×224 picture attended to every other pixel, one attention table of one head of one layer would hold $$50{,}176^2 \approx 2.5$$ billion numbers, about 10 GB. ViT-B has 144 such tables (12 heads × 12 layers), and training needs several copies of each. It cannot be done. Even for the tiny 32×32 pictures of CIFAR, one table has a million entries. That is why the earlier convolution-free models restricted each pixel to a local neighbourhood, and why those restrictions needed "specialized attention patterns" that ran poorly on accelerators.
+Read the second row. One table over all pixels would hold $$50{,}176^2 \approx 2.5$$ billion numbers, about 10 GB. ViT-B has 12 heads in each of 12 layers, so 144 such tables. Keeping them all for training would take about 1,450 GB for one picture. Programs can save memory by computing the tables in pieces. But the work, 2.5 billion pairs in each table, stays.
 
-Now read the fourth row. With 16×16 patches as tokens, $$n = 197$$ and one table has 38,809 entries. The ratio between the two is
+Even the tiny pictures of CIFAR, with 32×32 pixels, need a million numbers in one table. So the earlier models let each pixel look only at its neighbours, or along its row. These are the "specialized attention patterns" that ran badly on the chips.
+
+Now read the fourth row. With patches of 16×16 pixels, $$n = 197$$. One table has 38,809 numbers, about 155 kB. The two differ by this factor:
 
 $$
 \frac{50{,}176^2}{197^2} = \left(\frac{50{,}176}{197}\right)^2 \approx 254.7^2 \approx 64{,}872
 $$
 
-Patches make attention about 65,000 times cheaper than pixels. That single fact is the engineering reason the title says "16×16 words" rather than "50,176 words". And 197 tokens is a very ordinary sequence length for a Transformer (BERT was trained with 512), so the standard, dense, accelerator-friendly attention can be used unchanged. The paper's related work (Part 2) credits Cordonnier et al. (2020) with the patch idea, using 2×2 patches on small pictures; the ViT authors use bigger patches, bigger pictures and far more data.
+**Patches make the table about 65,000 times smaller.** That is why the title says "16×16 words". And 197 tokens is an ordinary length for a Transformer: BERT reads up to 512. So the plain, dense attention that the chips like can be used without a change.
 
-**"Classic ResNet-like architectures are still state of the art."** The paragraph closes with the three results that defined the top of the ImageNet leaderboard in 2020: Mahajan et al. (2018) pre-trained ResNeXt CNNs on 3.5 billion Instagram pictures; Xie et al. (2020), Noisy Student, used 300 million unlabelled pictures with a self-training loop; and Kolesnikov et al. (2020), Big Transfer (BiT), pre-trained very large ResNets on the same ImageNet-21k and JFT-300M datasets that ViT will use. All three are CNNs made better with *more data*, which is the same lever ViT pulls.
+**"Classic ResNet-like architectures are still state of the art."** The paragraph ends with the three best results of the time. Mahajan and others pre-trained CNNs on 3.5 billion Instagram pictures. Noisy Student learned from 300 million pictures without labels. Big Transfer (BiT) pre-trained very large ResNets on the two datasets that ViT will use. All three are CNNs made better by *more data*. ViT will use the same lever.
 
-## The fewest possible modifications {§1}
+> [!TAKEAWAYS]
+> - In language, larger Transformers with more text kept getting better. The paper asks whether pictures behave in the same way.
+> - Attention compares every token with every token, so its table grows with $$n^2$$.
+> - Over 50,176 pixels, one table has 2.5 billion weights, or 10 GB. Over 197 tokens it has 38,809, or 155 kB.
+> - Others made attention cheaper with special patterns that run badly on chips. ViT keeps plain attention and makes the list shorter.
 
-> [!PAPER] · §1
-> [![The third paragraph of the ViT introduction: inspired by the Transformer scaling successes in NLP, we experiment with applying a standard Transformer directly to images, with the fewest possible modifications. To do so, we split an image into patches and provide the sequence of linear embeddings of these patches as an input to a Transformer. Image patches are treated the same way as tokens (words) in an NLP application. We train the model on image classification in supervised fashion](/img/papers/vit/p1-intro-ours.png)](/img/papers/vit/p1-intro-ours.png)
+## Check yourself
+
+<details><summary>ViT does not make attention cheaper. What does it do?</summary>
+
+It makes the list shorter. The cost for $$n$$ tokens is still $$n^2$$. But a token is now a square of 256 pixels, so $$n$$ falls from 50,176 to 197.
+
+</details>
+
+<details><summary>Why was "theoretically efficient" not good enough?</summary>
+
+A pattern can need few multiplications on paper and still run slowly. Chips are fast on large, regular blocks of numbers. Hand-made patterns jump around in memory, so those models never grew large.
+
+</details>
+
+**Try it yourself.** With patches of 32×32 pixels, how many weights does one attention table need for a 224×224 picture? Include the [class] token.
+
+<details><summary>Answer</summary>
+
+$$224 / 32 = 7$$, so $$7 \times 7 = 49$$ patches and 50 tokens. The table has $$50^2 = 2{,}500$$ weights, about 15.5 times fewer than with patches of 16×16.
+
+</details>
+
+Next: others had put attention on pictures before. [What did they try, and what was new in ViT?](vit-attention-on-images-before-vit.md)
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [Attention Is All You Need](https://arxiv.org/abs/1706.03762) · [GPT-3](https://arxiv.org/abs/2005.14165) · [GShard](https://arxiv.org/abs/2006.16668) · [Big Transfer](https://arxiv.org/abs/1912.11370) · [vit_part1_math.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py)
+
+<!--PAGE
+slug: vit-attention-on-images-before-vit
+title: "Attention on Images Before ViT"
+description: "Section 2 of the paper: local, sparse and axial attention, 2×2 patches, attention on top of a CNN, and a GPT that reads pixels. What each one gave up, and what was really new in ViT."
+covers: "§2"
+-->
+
+A meeting of 10 people is easy: 100 pairs, and everybody can hear everybody. A meeting of 50,176 people, one for each pixel of a small photo, has 2.5 billion pairs. Before ViT, several teams had put attention on pictures, and each had to cut that number down. How did they do it, and what did each of them give up?
+
+This page reads Section 2, the related work. At the end you can say what was old in ViT and what was new.
+
+## Related work: attention on images before ViT {§2}
+
+> [!PAPER] · §2
+> [![The first paragraph of Section 2: Transformers were proposed by Vaswani et al. (2017) for machine translation and have since become the state of the art method in many NLP tasks. Large Transformer-based models are often pre-trained on large corpora and then fine-tuned: BERT uses a denoising self-supervised pre-training task, while the GPT line of work uses language modeling as its pre-training task](/img/papers/vit/p2-related-transformers.png)](/img/papers/vit/p2-related-transformers.png)
 >
-> **What it says:** apply "a standard Transformer directly to images, with the fewest possible modifications". Split the image into patches, feed "the sequence of linear embeddings of these patches" to the Transformer. "Image patches are treated the same way as tokens (words) in an NLP application." Train "on image classification in supervised fashion".
+> **What it says:** Transformers "were proposed by Vaswani et al. (2017) for machine translation" and are now the standard in language. Big ones are pre-trained and then fine-tuned: BERT with "a denoising self-supervised pre-training task" (hide words, predict them), the GPT line with "language modeling" (predict the next word).
 >
 > **What it means:**
 >
-> Imagine a test of whether a new fuel helps a car. You change only the fuel and keep the engine the same, so any change in speed comes from the fuel. "Fewest possible modifications" is the same kind of choice.
+> Related Work opens with language, not pictures, because language is where the recipe comes from. A plain Transformer is pre-trained on a lot of data, then fine-tuned for each task. BERT and GPT play different games in pre-training: fill in hidden words, or guess the next one. (GPT also hides the later words from each word.)
 >
-> By changing nothing but the input, the authors can link everything they find to the data and the scale, not to a clever new design. The choice also has a practical side. Every tool built for language Transformers, from training code to scaling tricks, works without change.
+> This is the recipe ViT wants to copy for images. The whole paper asks one question: does the recipe survive the move from words to pixels?
 
-The four sentences are the whole method. We illustrate each.
+> [!PAPER] · §2
+> [![The second paragraph of Section 2: naive application of self-attention to images would require that each pixel attends to every other pixel, with quadratic cost in the number of pixels. Parmar et al. applied self-attention only in local neighborhoods for each query pixel; such local blocks can completely replace convolutions (Hu, Ramachandran, Zhao); Sparse Transformers (Child et al.) employ scalable approximations; attention in blocks of varying sizes (Weissenborn) or only along individual axes (Ho, Wang); these require complex engineering to be implemented efficiently on hardware accelerators](/img/papers/vit/p2-related-approx.png)](/img/papers/vit/p2-related-approx.png)
+>
+> **What it says:** attention over pixels means "each pixel attends to every other pixel", which has "quadratic cost in the number of pixels" and "does not scale to realistic input sizes". So people approximated: attention "only in local neighborhoods for each query pixel" (Parmar et al., 2018), local attention blocks that "can completely replace convolutions" (Hu et al., 2019; Ramachandran et al., 2019; Zhao et al., 2020), "Sparse Transformers" (Child et al., 2019), attention "in blocks of varying sizes" (Weissenborn et al., 2019) or "only along individual axes" (Ho et al., 2019; Wang et al., 2020a). All of them work, but "require complex engineering to be implemented efficiently on hardware accelerators".
+>
+> **What it means:**
+>
+> Picture a meeting where every person must talk to every other person. With 10 people that is 100 talks; with 50,176 people (the pixels of a 224×224 picture) it is about 2.5 billion. Every method in this paragraph cuts the talks: neighbours only, rows and columns only, or fixed patterns.
+>
+> The last sentence is the real argument. Each shortcut is a custom attention pattern, and custom patterns need custom code to run fast on GPUs and TPUs. ViT solves the problem another way. It does not make attention cheaper; it makes the sequence shorter (196 patches instead of 50,176 pixels), so plain attention is affordable.
 
-**"Split an image into patches."** The picture is cut into a grid of equal squares and the squares are read off in order, row by row, like text.
+> [!DEFINITION] Global and local
+> A **global** step lets every position see every other position at once, as plain attention does. A **local** step lets each position see only a neighbourhood, as a convolution does. Global is freer. Local is cheaper, and it assumes that near things matter most.
 
-{{FIG:p1_grid_flatten|An image cut into a 3×3 grid of patches and flattened, row by row, into a sequence of nine patch tokens. Patch 1 is the top-left corner and patch 9 the bottom-right. The order is fixed; in Part 2 a position embedding tells the model where each patch came from.}}
+> [!DEFINITION] Sparse and axial attention
+> In **sparse** attention, each token looks at a chosen subset of the tokens, by a fixed pattern. **Axial** attention is the version for grids. A pixel looks along its row, and in the next layer along its column. Two cheap passes cover the whole picture.
 
-**"The sequence of linear embeddings of these patches."** Each patch is 16 × 16 × 3 = 768 raw pixel numbers. A "linear embedding" multiplies those 768 numbers by a learned matrix to give the patch's token vector. In the paper's notation (Equation 1, which Part 2 covers in full) a flattened patch $$\mathbf{x}_p^i$$ becomes
+How much does each pattern save? Take a grid of 64×64 = 4,096 tokens:
 
-$$
-\mathbf{x}_p^i \mathbf{E}, \qquad \mathbf{x}_p^i \in \mathbb{R}^{1 \times 768}, \quad \mathbf{E} \in \mathbb{R}^{768 \times D}
-$$
+| Pattern | Each token looks at | Pairs in all |
+|---|---|---|
+| all tokens | 4,096 | 16,777,216 |
+| its row, then its column | 64 + 64 = 128 | 524,288 |
+| a window of 7×7 around it | 49 | about 200,000 |
 
-where $$D$$ is the Transformer's width ($$D = 768$$ for ViT-B, so $$\mathbf{E}$$ happens to be square, 768 × 768). "Linear" means no non-linearity: it is one matrix multiplication, the simplest possible way to turn a patch into a vector. The output has the same shape as a word embedding in BERT, which is the point.
+The savings are large. The price is a pattern that somebody must design, and write special code for.
 
-{{FIG:p1_patch_vector|One patch becomes one token. The 16×16×3 block of pixels is flattened into a row of 768 numbers, multiplied by a learned 768×768 matrix E (the "linear embedding"), and comes out as a vector of 768 numbers, the same shape as a word vector in BERT.}}
+Two of these ideas are worth seeing in their own papers. First the Image Transformer, which went local:
 
-Our code found this layer in the released model. In the implementation it is stored as a convolution with a 16×16 filter and a stride of 16, which is exactly the same computation as "cut into 16×16 patches and multiply each by $$\mathbf{E}$$", because a stride-16 filter of size 16 touches each pixel exactly once:
+> [!PAPER] Parmar et al. (2018), Image Transformer · Abstract
+> [![The abstract of the Image Transformer: by restricting the self-attention mechanism to attend to local neighborhoods we significantly increase the size of images the model can process in practice, despite maintaining significantly larger receptive fields per layer than typical convolutional neural networks](/img/papers/vit/p2-ext-parmar.png)](/img/papers/vit/p2-ext-parmar.png)
+>
+> **What it says:** "By restricting the self-attention mechanism to attend to local neighborhoods we significantly increase the size of images the model can process in practice", while still seeing more than a convolution does.
+>
+> **What it means:**
+>
+> The Image Transformer is the paper that ViT cites for "self-attention only in local neighborhoods". Its goal was different: it generated images pixel by pixel, and did not classify them.
+>
+> Its abstract shows the trade that every method in the paragraph makes. Give up global attention, and you can afford larger images. ViT makes the opposite trade: it keeps global attention and gives up single pixels as tokens.
 
-```text
-    patch embedding layer: Conv2d(3, 768, kernel_size=(16, 16), stride=(16, 16))
-    patch vectors: (196, 768) = 196 patches x 768 numbers, arranged on a 14 x 14 grid
-```
+And here are the patterns of the Sparse Transformer:
 
-**"Treated the same way as tokens (words)."** After the embedding, the Transformer sees 196 vectors of 768 numbers. It would see the same thing for a 196-word sentence in BERT. Nothing in the attention layers, the feed-forward layers or the normalisation knows about pixels, rows or columns.
+> [!PAPER] Child et al. (2019), Generating Long Sequences with Sparse Transformers · Figure 3
+> [![Figure 3 of the Sparse Transformer paper: three connectivity patterns for a 6 by 6 image. (a) full attention of a standard Transformer, (b) strided sparse attention where a position attends to its row and to every k-th position, (c) fixed sparse attention where positions attend within blocks and to summary positions; the bottom row shows each pattern as a connectivity matrix](/img/papers/vit/p2-ext-child-fig3.png)](/img/papers/vit/p2-ext-child-fig3.png)
+>
+> **What it says:** in (a) every output can see every input (the full lower triangle of the matrix). In (b) and (c) only the coloured cells are computed: a row, a column stride, a block. The patterns are chosen so that a few layers together still connect everything.
+>
+> **What it means:**
+>
+> The figure compares full attention with "two 2d factorized attention schemes" on a tiny 6×6 image. Each grid in the bottom row is an attention matrix: a coloured cell means "this output may look at this input".
+>
+> These pictures make "scalable approximations to global self-attention" concrete. It means deleting most cells of the attention matrix by hand, with a pattern that a person designs. ViT deletes nothing. Its matrix is a full square of 197×197, without even the empty upper half of (a).
 
-**"In supervised fashion."** Pre-training is ordinary classification with labels, on a very large labelled set. BERT's label-free pre-training was its big trick; ViT does not need a trick, because Google had hundreds of millions of labelled pictures. (Part 5 shows a first attempt at label-free pre-training for ViT, and Part 6 shows how later papers made it work.)
+## The closest relative: patches of 2×2
+
+> [!PAPER] · §2
+> [![The third paragraph of Section 2: most related to ours is the model of Cordonnier et al. (2020), which extracts patches of size 2 by 2 from the input image and applies full self-attention on top. This model is very similar to ViT, but our work goes further to demonstrate that large scale pre-training makes vanilla transformers competitive with state-of-the-art CNNs. Cordonnier et al. use a small patch size of 2 by 2 pixels, which makes the model applicable only to small-resolution images](/img/papers/vit/p2-related-cordonnier.png)](/img/papers/vit/p2-related-cordonnier.png)
+>
+> **What it says:** Cordonnier et al. (2020) "extracts patches of size 2 × 2 from the input image and applies full self-attention on top". "This model is very similar to ViT." The differences the authors claim: ViT shows that "large scale pre-training makes vanilla transformers competitive with (or even better than) state-of-the-art CNNs", and 2×2 patches make the earlier model "applicable only to small-resolution images", while 16×16 patches handle "medium-resolution images as well".
+>
+> **What it means:**
+>
+> This is the honest answer to "was the idea new?". No: cutting a picture into patches and running full attention on top already existed.
+>
+> What was new is the scale, of both the patches and the data. Patches of 2×2 pixels keep the sequence long, so the earlier model could only handle small pictures. Patches of 16×16 make medium-sized pictures affordable, and huge pre-training sets make the plain Transformer competitive. The result that followed is the real contribution.
+
+The Cordonnier paper is about another question. It proves that attention *can* do what a convolution does. Its 2×2 step is a detail of the experiments:
+
+> [!PAPER] Cordonnier, Loukas and Jaggi (2020), On the Relationship between Self-Attention and Convolutional Layers · Abstract
+> [![The abstract of Cordonnier et al.: this work provides evidence that attention layers can perform convolution and indeed they often learn to do so in practice. Specifically, we prove that a multi-head self-attention layer with sufficient number of heads is at least as expressive as any convolutional layer](/img/papers/vit/p2-ext-cordonnier-abs.png)](/img/papers/vit/p2-ext-cordonnier-abs.png)
+> [![The experimental setup of Cordonnier et al.: in all experiments, we use a 2 by 2 invertible down-sampling on the input to reduce the size of the image, since the attention coefficient tensors scale quadratically with the size of the input image and full attention cannot be applied to bigger images](/img/papers/vit/p2-ext-cordonnier-2x2.png)](/img/papers/vit/p2-ext-cordonnier-2x2.png)
+>
+> **What it says:** they "prove that a multi-head self-attention layer with sufficient number of heads is at least as expressive as any convolutional layer". In the experiments "we use a 2 × 2 invertible down-sampling on the input", because the attention tensors "scale quadratically with the size of the input image" and "full attention cannot be applied to bigger images".
+>
+> **What it means:**
+>
+> The two crops come from the abstract and from the experiments on CIFAR-10, whose pictures are only 32×32 pixels. The 2×2 groups of the experiments are the "patches" that the ViT paper refers to.
+>
+> Count the tokens. A 32×32 picture in 2×2 groups gives 256 tokens. A 224×224 picture would give 12,544, far too many for full attention. ViT's 16×16 patches give 196 at 224×224. It is the same idea with patches eight times as wide. It also serves a different question: what attention *can* do, against what it does at scale.
+
+## Attention on top of a CNN
+
+> [!PAPER] · §2
+> [![The fourth paragraph of Section 2: there has also been a lot of interest in combining convolutional neural networks with forms of self-attention, by augmenting feature maps for image classification (Bello et al.) or by further processing the output of a CNN using self-attention, for object detection (Hu et al., Carion et al.), video processing (Wang et al., Sun et al.), image classification (Wu et al.), unsupervised object discovery (Locatello et al.) or unified text-vision tasks (Chen et al., Lu et al., Li et al.)](/img/papers/vit/p2-related-cnn-attn.png)](/img/papers/vit/p2-related-cnn-attn.png)
+>
+> **What it says:** people have combined CNNs "with forms of self-attention", either "by augmenting feature maps" inside the CNN (Bello et al., 2019) or "by further processing the output of a CNN using self-attention". The second kind covers object detection (relation networks; DETR), video (non-local networks; VideoBERT), classification (Visual Transformers), object discovery (slot attention) and joint text-and-image models (UNITER, ViLBERT, VisualBERT).
+>
+> **What it means:**
+>
+> In all these models the CNN does the seeing and attention does the reasoning on top. Attention is an add-on to the CNN, not a replacement for it.
+>
+> ViT's "hybrid" model, defined at the end of Section 3.1, is exactly this kind of design. The paper builds it so that it can test the add-on design against the pure Transformer, with everything else the same.
+
+> [!DEFINITION] Feature map
+> The output of a convolutional layer: a grid of places, each holding a vector. A ResNet can turn a 224×224×3 picture into a 14×14×1024 feature map. That is 196 places with 1,024 numbers each.
+
+## A GPT that reads pixels
+
+> [!PAPER] · §2
+> [![The fifth paragraph of Section 2: another recent related model is image GPT (iGPT), which applies Transformers to image pixels after reducing image resolution and color space. The model is trained in an unsupervised fashion as a generative model, and the resulting representation can then be fine-tuned or probed linearly for classification performance, achieving a maximal accuracy of 72% on ImageNet](/img/papers/vit/p2-related-igpt.png)](/img/papers/vit/p2-related-igpt.png)
+>
+> **What it says:** iGPT "applies Transformers to image pixels after reducing image resolution and color space". It is trained "as a generative model" (predict the next pixel), and its representation "can then be fine-tuned or probed linearly", reaching "a maximal accuracy of 72% on ImageNet".
+>
+> **What it means:**
+>
+> iGPT ran a large Transformer on pixels, and then tested it on classification. It shows the other way to shorten the sequence. It shrinks the picture (to 32×32 or 64×64) and squashes the colours into 512 values, so that one pixel is one token.
+>
+> It reached 72% on ImageNet. The best CNNs had 85% to 88%, but they learned with labels or extra pictures. So the lost detail is only one possible reason for the gap. ViT keeps the resolution and shortens the sequence by cutting it into patches.
+
+> [!DEFINITION] Generative model and linear probe
+> A **generative** model is trained to produce the data itself, such as the next pixel after the ones before. No labels are needed. A **linear probe** then tests what it has learned. Freeze the model, and train only one linear layer on its output vectors.
+
+## More pictures, not a new layer
+
+> [!PAPER] · §2
+> [![The last paragraph of Section 2: our work adds to the increasing collection of papers that explore image recognition at larger scales than the standard ImageNet dataset. Additional data sources allow state-of-the-art results (Mahajan et al., Touvron et al., Xie et al.). Sun et al. (2017) study how CNN performance scales with dataset size, and Kolesnikov et al. (2020) and Djolonga et al. (2020) explore CNN transfer learning from ImageNet-21k and JFT-300M. We focus on these two latter datasets as well, but train Transformers instead of ResNet-based models](/img/papers/vit/p2-related-scale.png)](/img/papers/vit/p2-related-scale.png)
+>
+> **What it says:** the paper "adds to the increasing collection of papers that explore image recognition at larger scales than the standard ImageNet dataset": Mahajan et al. (2018, Instagram hashtags), Touvron et al. (2019), Xie et al. (2020, Noisy Student). Sun et al. (2017) studied "how CNN performance scales with dataset size"; Kolesnikov et al. (2020, Big Transfer) and Djolonga et al. (2020) studied transfer from "ImageNet-21k and JFT-300M". ViT uses "these two latter datasets as well, but train[s] Transformers instead of ResNet-based models".
+>
+> **What it means:**
+>
+> The closing paragraph places ViT in the "more data" line of work, not in the "new attention" line. Its idea is not a clever new layer. Its idea is a plain design fed with far more pictures.
+>
+> This tells you how to read [the results](part-4-results.md). The comparison that matters to the authors is with Big Transfer, ResNets by several of the same authors, trained on the same pictures. So the data is not the reason for a difference. The design may be, but the optimizer and the training schedule differ too. [The scaling study](part-5-scaling-and-inside-vit.md) uses one recipe for all.
+
+{{FIG:p2_related_map|The related work on one map. Five earlier ways of putting attention on images, each a different answer to the quadratic cost: local attention, sparse and axial patterns, 2×2 patches with full attention, attention bolted on to a CNN, and iGPT on shrunken pixels. ViT, below, keeps full attention and the standard encoder, uses 16×16 patches, and joins the large-data line of work.}}
+
+> [!TAKEAWAYS]
+> - Attention over pixels is too expensive. Local, sparse and axial attention cut the *pairs*. iGPT shrank the *picture*.
+> - ViT cuts the *list*: 196 patches in place of 50,176 pixels. Attention itself stays complete.
+> - Patches with full attention existed before, in Cordonnier et al. (2020), with 2×2 pixels and small pictures.
+> - New in ViT are the scale of the patches and the scale of the data. The layers are not new.
+> - The comparison to watch is with Big Transfer: several of the same authors, the same data, and ResNets in place of Transformers.
+
+## Check yourself
+
+<details><summary>Was ViT the first model that cut a picture into patches for attention?</summary>
+
+No, and the paper says so. Cordonnier et al. (2020) used patches of 2×2 pixels with full attention. Such small patches keep the list long, so it worked only for small pictures. ViT used 16×16 patches and far more training data.
+
+</details>
+
+<details><summary>What did iGPT give up to fit a picture into a Transformer?</summary>
+
+Detail. It made the picture smaller and reduced the colours, so that each pixel could be one token. It reached at most 72% on ImageNet.
+
+</details>
+
+**Try it yourself.** How many tokens does a 224×224 picture give with patches of 2×2, and how many pairs is that?
+
+<details><summary>Answer</summary>
+
+$$112 \times 112 = 12{,}544$$ tokens, and $$12{,}544^2 \approx 157$$ million pairs in each attention table. With patches of 16×16 it is 196 tokens and 38,416 pairs.
+
+</details>
+
+Next: a CNN starts with knowledge about pictures, and ViT does not. [What is that knowledge, and when does it stop helping?](vit-inductive-bias.md)
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [Image Transformer](https://arxiv.org/abs/1802.05751) · [Sparse Transformers](https://arxiv.org/abs/1904.10509) · [Cordonnier et al.](https://arxiv.org/abs/1911.03584) · [Big Transfer](https://arxiv.org/abs/1912.11370)
+
+<!--PAGE
+slug: vit-inductive-bias
+title: "What a CNN Knows Before Training"
+description: "Inductive bias, locality and translation equivariance, with an exact test on a small filter and on the real ViT-B/16. Then the sentence the paper is known for: large scale training trumps inductive bias."
+covers: "§1 (last paragraphs), part of §4.3, Table 5"
+-->
+
+Two students take the same test. One gets a sheet with rules before the lessons. The other gets only examples. With ten examples, the one with the rules wins. What happens with ten million?
+
+A convolutional network is the first student. Its design already holds two rules about pictures. ViT is the second. This page shows the two rules, tests them on real models, and reads the numbers that show when the rules stop helping.
 
 ## Mid-sized data, and the inductive-bias explanation {§1}
-
-The fourth paragraph reports the first, disappointing result, and explains it.
 
 > [!PAPER] · §1
 > [![The fourth paragraph of the ViT introduction, first part: when trained on mid-sized datasets such as ImageNet without strong regularization, these models yield modest accuracies of a few percentage points below ResNets of comparable size. This seemingly discouraging outcome may be expected: Transformers lack some of the inductive biases](/img/papers/vit/p1-intro-midsize.png)](/img/papers/vit/p1-intro-midsize.png)
@@ -559,41 +846,37 @@ The fourth paragraph reports the first, disappointing result, and explains it.
 >
 > The authors expected it, and their reason is the centre of the paper. A CNN comes with built-in assumptions about pictures; a Transformer does not. Think of two students: one gets a summary sheet before the test, the other must work everything out from examples. With few examples, the summary sheet wins. With many examples, the story changes.
 
-Four technical words appear here, and the rest of the series uses all of them, so we take them slowly.
+Four words in this passage come back on almost every page of this series.
 
 > [!DEFINITION] Regularization
-> Any technique that stops a model from memorising its training set instead of learning general rules: adding noise, randomly dropping parts of the network during training (dropout), shrinking the weights (weight decay), or distorting the training pictures. "Without strong regularization" means the authors did not lean hard on such tricks in this first comparison. Part 4 shows that heavy regularization helps ViT on small data.
+> Any method that stops a model from learning its training pictures by heart. Examples: drop parts of the network at random (dropout), shrink the weights (weight decay), or distort the pictures. "Without strong regularization" means that little of this was used here.
 
 > [!DEFINITION] Inductive bias
-> The built-in assumptions of a model design, the things it "believes" about the data before seeing any. A CNN assumes that nearby pixels belong together and that an object looks the same wherever it appears. These assumptions let it learn from fewer examples, but they also limit what it can learn. A Transformer has far fewer such assumptions: it must learn from data even that neighbouring patches are related.
+> What a design assumes about the data before it sees any. A CNN assumes that near pixels belong together, and that an object looks the same wherever it is. This helps it learn from few examples. It also limits what it can learn.
 
 > [!DEFINITION] Locality
-> The assumption that what matters for a pixel is mostly its neighbours. A convolution with a 3×3 filter builds this in: each output depends on 9 nearby pixels and nothing else. Far-away parts of the picture only meet after many layers. Attention has no such rule: in layer 1, any patch can look at any patch.
-
-The ResNet-50 run above showed locality in action: its feature maps shrink from 56×56 to 7×7 stage by stage, which is how a CNN gradually lets far-away pixels meet. ViT's 197 tokens all meet in the first layer.
+> The assumption that what matters for a pixel is mostly its neighbours. With a 3×3 filter, each output depends on 9 pixels and nothing else. Far parts of the picture meet only after many layers. In ViT, all patches can meet in layer 1.
 
 > [!DEFINITION] Translation equivariance
-> "Translation" here means *shifting*: moving the picture (or an object in it) left, right, up or down. A function is **equivariant** to shifts if shifting the input shifts the output by the same amount, and changes nothing else. A convolution is equivariant: if the cat moves 2 pixels right, the "cat features" move 2 pixels right. This is different from **invariance**, which means the output does not change at all when the input shifts. A classifier should be *invariant* (a cat is a cat wherever it sits); the layers inside a CNN are *equivariant*, and a final pooling step turns equivariant features into an invariant answer.
+> "Translation" means a shift. A step is **equivariant** if a shifted input gives the same output, shifted by the same amount. If the cat moves 2 pixels to the right, the "cat features" move 2 pixels too. **Invariance** is something else: the output does not change at all.
 
-Let us write these two properties down, because they are often confused. A picture is a function $$x[i, j]$$ of its row $$i$$ and column $$j$$. A two-dimensional convolution with a filter $$w$$ (here 3×3) computes
+A classifier should be invariant: a cat is a cat wherever it sits. The layers inside a CNN are equivariant. A last step averages over all places and turns one into the other.
+
+### The two properties as formulas
+
+A picture is a function $$x[i, j]$$ of its row $$i$$ and its column $$j$$. A 3×3 filter $$w$$ computes:
 
 $$
 (x * w)[i, j] = \sum_{u=0}^{2} \sum_{v=0}^{2} w[u, v] \, x[i + u, \, j + v]
 $$
 
-where:
-
-- $$x[i + u, j + v]$$ are the 9 pixels under the filter when its top-left corner sits at $$(i, j)$$;
-- $$w[u, v]$$ are the 9 filter weights, the same at every position (that is **weight sharing**);
-- the sum is one output number; sliding over all $$(i, j)$$ gives the filtered picture.
-
-Define the **shift** operator $$T_{t}$$ that moves a picture $$t$$ pixels to the right:
+For each place $$(i, j)$$, take the 9 pixels from that place on, multiply each by its weight, and add. The weights $$w[u, v]$$ are the same at every place. Now let $$T_t$$ be the shift by $$t$$ pixels to the right:
 
 $$
 (T_{t}\, x)[i, j] = x[i, \, j - t]
 $$
 
-Then equivariance and invariance of a function $$f$$ are
+The value that stood at column $$j - t$$ now stands at column $$j$$. With it, the two properties of a step $$f$$ are:
 
 $$
 \text{equivariance:}\quad f(T_{t}\, x) = T_{t}\, f(x)
@@ -601,9 +884,17 @@ $$
 \text{invariance:}\quad f(T_{t}\, x) = f(x)
 $$
 
-In words: an equivariant $$f$$ lets the shift pass through (shift then filter equals filter then shift); an invariant $$f$$ swallows the shift. A convolution is equivariant because the same weights $$w$$ are used at every position: the sum at output position $$(i, j + t)$$ of the shifted picture sees exactly the pixels that the sum at $$(i, j)$$ saw in the original.
+Equivariant: shift and then filter, or filter and then shift, and you get the same. Why does a convolution have this property? Put the shifted picture into the sum:
 
-**Equivariance with real numbers.** We built a 12×12 toy picture with a bright 5×5 square in it, applied a 3×3 vertical-edge filter, then shifted the picture 2 pixels right and applied the same filter ([`vit_part1_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py), part (b)):
+$$
+\sum_{u,v} w[u, v]\,(T_t\,x)[i + u,\ j + v] = \sum_{u,v} w[u, v]\, x[i + u,\ (j - t) + v] = (x * w)[i,\ j - t]
+$$
+
+The right side is the old output, $$t$$ columns further left. That is the shifted output. The step works because $$w$$ does not depend on $$j$$.
+
+### A test with real numbers
+
+We draw a bright 5×5 square on a dark 12×12 picture. Then we apply a filter that finds vertical edges, shift the picture by 2 pixels, and apply it again:
 
 ```python
 img = torch.zeros(1, 1, 12, 12)
@@ -627,21 +918,25 @@ diff = (out_s[..., shift:] - out[..., :-shift]).abs().max().item()   # move the 
     the same filter weights (9 numbers) are used at every one of the 100 output positions (weight sharing)
 ```
 
-Read the two printed rows. The filter fires +4 where the square's left edge is (dark to bright) and -4 where its right edge is (bright to dark). In the shifted picture the very same values appear, two columns to the right. Moving the second output back by two columns and subtracting the first gives a maximum difference of exactly 0.0. That is equivariance: *the feature moved with the object, nothing else changed.* The filter never had to learn anything about "the square at column 4" versus "the square at column 6"; one set of 9 weights handles every position.
+Read the two printed rows. The filter gives +4 at the left edge of the square and −4 at the right edge. One +4 by hand: the filter's right column covers bright pixels and its left column dark ones, so $$1 \cdot 1 + 2 \cdot 1 + 1 \cdot 1 = 4$$.
+
+In the shifted picture the same values come back, two columns to the right. Move them back, and the largest difference is exactly 0.0. The feature moved with the object, and nothing else changed.
 
 {{FIG:p1_equivariance|Translation equivariance made concrete. Left pair: the toy picture and the edge filter's output, which marks the square's left edge (positive) and right edge (negative). Right pair: the same picture moved 2 pixels to the right, and the output, which has moved by exactly 2 pixels and is otherwise identical. The maximum difference after shifting back is 0.0.}}
 
-This is why a CNN can learn from fewer examples. A cat in the top-left corner teaches the same filters as a cat in the bottom-right. The network does not need to see cats everywhere; the design guarantees that what it learns in one place applies in every place.
+This is why a CNN needs fewer examples. A cat in the top left corner teaches the same filters as a cat in the bottom right.
 
 ### Patch tokens are not shift-equivariant
 
-Now the other side. ViT's first step cuts the picture along a fixed 16-pixel grid. Shift the picture by less than 16 pixels and every patch now contains a different mix of pixels, so every patch vector changes. Shift by exactly 16 and each patch's content moves, whole, into the neighbouring slot. We measured this on the real cat picture and the real ViT-B/16 patch-embedding layer, using cosine similarity to compare vectors:
+ViT cuts the picture along a fixed grid of 16 pixels. Shift the picture by 5 pixels, and every patch holds a new mix of pixels. Shift it by 16, and each patch moves, whole, to the next place. We measured this on a [photo of two cats](vit-one-picture.md) and the real patch layer of ViT-B/16. To compare two vectors we use the cosine:
 
 $$
 \cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\lVert \mathbf{a} \rVert \, \lVert \mathbf{b} \rVert}
 $$
 
-where $$\mathbf{a}$$ and $$\mathbf{b}$$ are two 768-number patch vectors, the dot is their dot product and $$\lVert \cdot \rVert$$ is the length. The cosine is 1 for identical directions, 0 for unrelated ones, and negative for opposite ones. For each shift $$k$$ we compared patch $$(i, j)$$ of the original with patch $$(i, j + \lfloor k/16 \rfloor)$$ of the shifted picture, that is, we move the token grid back by the whole number of patches the picture moved (0 for shifts under 16, 1 for a shift of 16):
+The top is the dot product, and the bottom divides by the two lengths. The cosine is 1 for the same direction, 0 for unrelated ones, and below 0 for opposite ones. For $$(1, 0)$$ and $$(1, 1)$$ it is $$1 / (1 \cdot \sqrt{2}) = 0.707$$.
+
+For a shift of 16 pixels we first move the grid of tokens back by one place. For smaller shifts there is no whole place to move:
 
 ```python
 embed = vit.vit.embeddings.patch_embeddings                          # one 16 x 16 convolution with stride 16 = the linear patch projection
@@ -667,12 +962,12 @@ cos = Fn.cosine_similarity(a.reshape(-1, 768), b.reshape(-1, 768), dim=-1)
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_vt_shift"></div><figcaption>The frame of patches stays, and the picture slides under it. Move it by 4 or 12 pixels: every patch gets a new mix of pixels. Move it by 16: the pink frame finds its old pixels again, one place further on.</figcaption></figure>
 
-Two lessons sit in this table.
+Two lessons:
 
-- **The patch tokens are not equivariant.** A 1-pixel shift, invisible to a person, already changes the average patch vector's cosine to 0.935 and the worst one to 0.643. By 12 pixels the mean is 0.457 and some vectors point in the opposite direction. Only a shift of exactly one patch (16 pixels) restores a cosine of 1.000, and then only because we moved the token grid back by one slot. Compared at the same slot, the 16-pixel shift gives 0.428. A convolution has none of this: its output moved by exactly 2 pixels and changed by exactly 0.0.
-- **ViT still gets the answer right.** At every shift its top class stays "Egyptian cat" with probability between 0.847 and 0.939. The model was never told that shifts do not matter; it learned it, from millions of pictures in which cats sat in different places. That is the paper's argument in one table: what the CNN has by design, the Transformer can learn from data, *if there is enough data*. ResNet-50 also keeps "tiger cat" throughout, as expected for a CNN.
+- **The patch tokens are not equivariant.** A shift of 1 pixel, which no person would see, brings the average cosine down to 0.935, and the worst one to 0.643. At 12 pixels the average is 0.457. Only a shift of one whole patch gives 1.000 again.
+- **ViT still gives the same answer.** At every shift it says "Egyptian cat", with a probability between 0.847 and 0.939. The patch layer does not guarantee that. Training probably taught it, but one picture cannot prove it.
 
-An honesty note on the ResNet column: its confidence drops to 0.607 at a 12-pixel shift and 0.737 at 16. A real ResNet is not perfectly equivariant either, because its strided layers and pooling sample the picture on coarse grids, and our shift fills the strip that enters on the left by repeating the edge column, which adds a small artificial band. The toy filter above is exactly equivariant; a whole ResNet is only approximately so. The qualitative point stands: both networks keep their answer under shifts that scramble every ViT patch vector.
+ResNet-50 also keeps its answer, but its probability falls to 0.607 at 12 pixels. A whole ResNet is only roughly equivariant, because it skips pixels on its way to smaller grids. Our shift also fills the free strip by repeating the edge, which adds a small false band.
 
 ## Large scale training trumps inductive bias {§1}
 
@@ -687,19 +982,12 @@ An honesty note on the ResNet column: its confidence drops to 0.607 at a 12-pixe
 >
 > Go back to the two students. The one with the summary sheet starts faster, but the sheet also limits them: it holds only the rules a teacher thought of. Give the other student millions of examples, and they can learn better rules than the sheet holds. With enough data, the model with fewer built-in assumptions wins.
 
-The two datasets named here are the paper's fuel.
-
-> [!DEFINITION] ImageNet-21k
-> The full ImageNet collection, of which the usual 1,000-class benchmark is a subset: about 14 million pictures labelled with about 21,000 classes (the paper writes "21k classes and 14M images"). It is public, so anyone with enough compute can repeat the ImageNet-21k experiments, and the released ViT weights were pre-trained on it.
-
-> [!DEFINITION] JFT-300M
-> Google's internal dataset of about 303 million pictures with about 18,000 noisy labels, described in Sun et al. (2017). It is not public. The paper's very best numbers come from models pre-trained on it; its ImageNet-21k models are the ones the rest of us can download.
-
-"14M-300M images" refers to these two: 14 million for ImageNet-21k, 303 million for JFT-300M. Against them, the 1.3 million pictures of ImageNet are "mid-sized", which is a startling thing to call the dataset that defined the field for a decade.
+> [!DEFINITION] ImageNet-21k and JFT-300M
+> **ImageNet-21k** is the full ImageNet collection: about 14 million pictures in about 21,000 classes. It is public. **JFT-300M** is Google's own set of about 303 million pictures in about 18,000 classes, with noisy labels. It is not public.
 
 {{FIG:p1_data_sketch|A sketch of the paper's claim. With little pre-training data, a convolutional network's built-in assumptions help, and it beats ViT. With a lot of data, ViT learns those assumptions, and more, from the pictures themselves, and overtakes. This is a drawing of the idea, not measured data; the measured numbers follow.}}
 
-The paper proves the sketch in Section 4.3, which Part 4 reads in full. Two sentences from it are worth seeing now, because they are the evidence behind "the picture changes".
+The evidence comes in Section 4.3 of the paper. Two sentences from it are worth seeing now:
 
 > [!PAPER] · §4.3
 > [![A passage from Section 4.3: first, we pre-train ViT models on datasets of increasing size: ImageNet, ImageNet-21k, and JFT-300M. When pre-trained on the smallest dataset, ImageNet, ViT-Large models underperform compared to ViT-Base models](/img/papers/vit/p1-sec43-small.png)](/img/papers/vit/p1-sec43-small.png)
@@ -709,122 +997,69 @@ The paper proves the sketch in Section 4.3, which Part 4 reads in full. Two sent
 >
 > **What it means:**
 >
-> These sentences come from Section 4.3, "Pre-training Data Requirements", the experiment that tests the claim of the introduction. They report two crossovers, and both go the way the inductive-bias story predicts.
+> These sentences come from Section 4.3, "Pre-training Data Requirements", the experiment that tests the claim of the introduction. They report two crossovers. Only the second compares a CNN with a Transformer.
 >
 > First, a bigger Transformer is worse than a smaller one on small data. More freedom means more ways to learn the wrong thing from too few pictures. Second, a CNN beats the Transformer on small data and loses on large data. Its built-in assumptions help while data is short, and hold it back once there is plenty.
-
-The exact numbers are in the paper's Table 5 (appendix), which Part 4 redraws in full. Here is the table, and the ImageNet rows for the two 16-pixel-patch models as a chart.
 
 > [!PAPER] · Table 5
 > [![Table 5 of the ViT paper: top-1 accuracy of ViT-B/16, ViT-B/32, ViT-L/16, ViT-L/32 and ViT-H/14 on CIFAR-10, CIFAR-100, ImageNet, ImageNet ReaL, Oxford Flowers-102 and Oxford-IIIT Pets, after pre-training on ImageNet, ImageNet-21k or JFT-300M. The ImageNet rows are highlighted: 77.91, 73.38, 76.53, 71.16 after ImageNet pre-training; 83.97, 81.28, 85.15, 80.99, 85.13 after ImageNet-21k; 84.15, 80.73, 87.12, 84.37, 88.04 after JFT-300M](/img/papers/vit/p1-table5.png)](/img/papers/vit/p1-table5.png)
 >
-> **What it says:** every model gets better as the pre-training set grows. Read the highlighted ImageNet rows for ViT-B/16 and ViT-L/16: 77.91 and 76.53 after ImageNet, 83.97 and 85.15 after ImageNet-21k, 84.15 and 87.12 after JFT-300M.
+> **What it says:** on ImageNet, almost every model gets better as the pre-training set grows. (ViT-B/32 slips at the end, from 81.28 to 80.73.) B and L mean Base and Large, and 16 is the side of a patch. Read the highlighted ImageNet rows for ViT-B/16 and ViT-L/16: 77.91 and 76.53 after ImageNet, 83.97 and 85.15 after ImageNet-21k, 84.15 and 87.12 after JFT-300M.
 >
 > **What it means:**
 >
 > Table 5 sits in Appendix C and holds the numbers behind Figure 3 of the main text. All models here were fine-tuned on pictures of 384 pixels.
 >
-> Compare the two highlighted model rows. With 1.3 million pictures, the larger model (L/16) is *worse* than the smaller one (B/16). With 14 million or 303 million pictures, it is *better*. That is "large scale training trumps inductive bias" in five numbers: a bigger, freer model needs more data before its freedom pays.
+> Compare the two highlighted model rows. With 1.3 million pictures, the larger model (L/16) is *worse* than the smaller one (B/16). With 14 million or 303 million pictures, it is *better*. So a bigger model needs more data before its size pays. This compares two ViTs, so it does not test inductive bias itself. That test is ViT against the CNNs.
 
 {{FIG:p1_table5|The ImageNet rows of Table 5 for ViT-B/16 and ViT-L/16, against the size of the pre-training set on a log scale. With 1.3 million pictures the smaller model wins (77.91 against 76.53). With 14 million the larger model is ahead (85.15 against 83.97), and with 303 million it is far ahead (87.12 against 84.15).}}
 
-Now the four headline numbers. They all belong to the paper's biggest model, ViT-H/14 (632 million parameters, 14-pixel patches), pre-trained on JFT-300M.
+A model that loses at 1.3 million pictures is 2.97 points ahead at 303 million. (Part of that is longer training: 14 passes over the pictures against 7. With 7 each, the lead is 2.15.) [How Much Data Does ViT Need?](vit-how-much-data.md) reads the whole experiment.
+
+Now the four numbers of the introduction. They belong to the largest model, ViT-H/14, with 632 million parameters and patches of 14 pixels, pre-trained on JFT-300M:
+
+| Benchmark | What it tests | ViT-H/14 |
+|---|---|---|
+| ImageNet | photos in 1,000 classes | 88.55% |
+| ImageNet-ReaL | the same photos with corrected labels | 90.72% |
+| CIFAR-100 | tiny 32×32 pictures in 100 classes | 94.55% |
+| VTAB | the average of 19 tasks with 1,000 training examples each | 77.63% |
 
 {{FIG:p1_headline|The four headline results of the introduction: 88.55% top-1 on ImageNet, 90.72% on ImageNet-ReaL (ImageNet with cleaner labels), 94.55% on CIFAR-100 and 77.63% averaged over the 19 tasks of VTAB. All from ViT-H/14 pre-trained on JFT-300M.}}
 
-| Benchmark | What it tests | ViT-H/14 (JFT) | Note |
-|---|---|---|---|
-| ImageNet | 1,000-class photo classification, 50,000 test pictures | 88.55% | the standard number everyone compares |
-| ImageNet-ReaL | the same pictures with corrected labels (Beyer et al., 2020) | 90.72% | higher because fewer "wrong" labels in the test set |
-| CIFAR-100 | 100 classes of tiny 32×32 pictures | 94.55% | shows transfer to a very different kind of picture |
-| VTAB (19 tasks) | 19 varied tasks with 1,000 training examples each | 77.63% | shows transfer with very little data |
+> [!TAKEAWAYS]
+> - An inductive bias is what a design assumes before training. A CNN assumes locality and translation equivariance.
+> - A convolution is exactly equivariant: our shifted output differed by 0.0.
+> - ViT's patch tokens are not. A shift of 12 pixels brought their mean cosine down to 0.457. The final answer still stayed the same on this picture.
+> - On ImageNet alone ViT is a few points below ResNets. With 14 million to 300 million pictures it catches up and passes them.
+> - ViT-L/16 against ViT-B/16 on ImageNet: 76.53 against 77.91 with little data, 87.12 against 84.15 with JFT-300M.
 
-These numbers are compared with the best CNNs in Table 2 of the paper (Part 4). The short version: ViT-H/14 beat the Big Transfer ResNet and Noisy Student on every one of these benchmarks, and did so with less pre-training compute. Part 4 goes through every row and every error bar.
+## Check yourself
 
-## Who's who: the papers the introduction is talking to
+<details><summary>What is the difference between equivariant and invariant?</summary>
 
-The introduction cites sixteen earlier works in five paragraphs. Here they are in one place, so the rest of the series can refer back to them. Each is listed in full in the references at the end of this part.
-
-| Short name | Paper | Year | What it is, in one line | Role in the ViT paper |
-|---|---|---|---|---|
-| Transformer | Vaswani et al., [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762) | 2017 | the attention-only network for translation | ViT is its encoder, unchanged |
-| BERT | Devlin et al., [*BERT*](https://arxiv.org/abs/1810.04805) | 2018 | pre-train a Transformer encoder, fine-tune per task | the recipe, the model sizes and the class token |
-| GPT-3 | Brown et al., [*Language Models are Few-Shot Learners*](https://arxiv.org/abs/2005.14165) | 2020 | a 175-billion-parameter language model | "over 100B parameters" |
-| GShard | Lepikhin et al., [*GShard*](https://arxiv.org/abs/2006.16668) | 2020 | a 600-billion-parameter translation model | "over 100B parameters" |
-| LeNet | LeCun et al., [*Backpropagation Applied to Handwritten Zip Code Recognition*](https://doi.org/10.1162/neco.1989.1.4.541) | 1989 | the first practical CNN | "convolutional architectures remain dominant" |
-| AlexNet | Krizhevsky et al., [*ImageNet Classification with Deep CNNs*](https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html) | 2012 | the deep CNN that won ImageNet 2012 | start of the deep-learning era in vision |
-| ResNet | He et al., [*Deep Residual Learning*](https://arxiv.org/abs/1512.03385) | 2015 | CNNs of 100+ layers | the "ResNet-like architectures" ViT must beat |
-| Non-local | Wang et al., [*Non-local Neural Networks*](https://arxiv.org/abs/1711.07971) | 2018 | attention blocks inside a CNN, for video | CNN + attention |
-| DETR | Carion et al., [*End-to-End Object Detection with Transformers*](https://arxiv.org/abs/2005.12872) | 2020 | a Transformer on top of a CNN, for detection | CNN + attention |
-| Stand-alone | Ramachandran et al., [*Stand-Alone Self-Attention in Vision Models*](https://arxiv.org/abs/1906.05909) | 2019 | local attention replacing every convolution | "replacing the convolutions entirely" |
-| Axial-DeepLab | Wang et al. (2020a), [*Axial-DeepLab*](https://arxiv.org/abs/2003.07853) | 2020 | attention along rows, then along columns | "replacing the convolutions entirely" |
-| Instagram pre-training | Mahajan et al., [*Exploring the Limits of Weakly Supervised Pretraining*](https://arxiv.org/abs/1805.00932) | 2018 | CNNs pre-trained on 3.5 billion Instagram pictures | ResNets are still state of the art |
-| Noisy Student | Xie et al., [*Self-training with Noisy Student*](https://arxiv.org/abs/1911.04252) | 2020 | CNN self-training with 300M unlabelled pictures | ResNets are still state of the art |
-| BiT | Kolesnikov et al., [*Big Transfer*](https://arxiv.org/abs/1912.11370) | 2020 | very large ResNets pre-trained on ImageNet-21k and JFT | the main baseline, by the same team |
-| ImageNet | Deng et al., [*ImageNet: A Large-Scale Hierarchical Image Database*](https://doi.org/10.1109/CVPR.2009.5206848) | 2009 | the 14-million-picture collection behind ImageNet-1k and 21k | the public pre-training set |
-| JFT | Sun et al., [*Revisiting Unreasonable Effectiveness of Data*](https://arxiv.org/abs/1707.02968) | 2017 | Google's 300-million-picture internal dataset | the private pre-training set |
-
-> [!TAKEAWAYS] Key takeaways
-> - **The title is the method.** A picture is cut into 16×16-pixel patches, each patch is treated as a word token, and a standard Transformer encoder reads the sequence. A 224×224 picture gives 14 × 14 = 196 patches of 16 × 16 × 3 = 768 numbers; with the class token the sequence has 197 tokens.
-> - **"At scale" is the finding.** With only ImageNet's 1.3 million pictures ViT is a few points below ResNets; with 14 million (ImageNet-21k) or 303 million (JFT-300M) it matches or beats the best CNNs. In the paper's words, "large scale training trumps inductive bias".
-> - **Why pixels would not work:** attention costs $$n^2$$ per head per layer. Over 50,176 pixels that is 2.5 billion weights (10 GB); over 197 patch tokens it is 38,809 (155 kB), about 65,000 times less. Patches, not clever attention patterns, make a plain Transformer affordable.
-> - **Inductive bias** means the assumptions a design builds in. CNNs build in **locality** (look at neighbours) and **translation equivariance** (shift the input, the output shifts the same way). We checked equivariance on a real convolution: output shifted by exactly 2 pixels, maximum difference 0.0.
-> - **ViT has neither built in.** Shifting the cat picture by 1 to 12 pixels changed every patch vector (mean cosine 0.935 down to 0.457); only a 16-pixel shift, one whole patch, restored them. Yet ViT kept answering "Egyptian cat" (probability 0.847 to 0.939): it had learned shift-robustness from data.
-> - **Two steps:** pre-train once on a huge labelled set (supervised), then fine-tune a copy with one new output layer per benchmark. The same recipe as BERT, but with labels.
-> - **The crossover in numbers (Table 5):** ViT-B/16 vs ViT-L/16 on ImageNet after pre-training on 1.3M / 14M / 303M pictures: 77.91 / 83.97 / 84.15 against 76.53 / 85.15 / 87.12. The bigger model loses on small data and wins on large data.
-> - **Headline results** of ViT-H/14 pre-trained on JFT-300M: **88.55%** ImageNet, **90.72%** ImageNet-ReaL, **94.55%** CIFAR-100, **77.63%** VTAB.
-> - On our sample picture, ViT-B/16 (86.6M parameters) and ResNet-50 (25.6M) both said "cat" with about 94% confidence and disagreed only on the breed (Egyptian cat 0.937 vs tiger cat 0.942).
-> - The paper does classification only. Detection, segmentation and label-free pre-training came later (Part 6).
-
-**Next, in [Part 2](part-2-the-model.md):** the related work the paper builds on (local attention, Sparse Transformers, iGPT, and the 2×2-patch model of Cordonnier et al.), and then the model itself: Figure 1 block by block, Equations 1 to 4 with the real numbers of ViT-B/16 (the patch embedding, the class token, the position embeddings, one encoder layer), the Appendix A formulas, and where the 86 million parameters live.
-
-<details>
-<summary>Run it yourself</summary>
-
-The two scripts behind this part are [`code/papers/vit/vit_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1.py) (the cat picture through ViT-B/16 and ResNet-50) and [`code/papers/vit/vit_part1_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py) (the quadratic cost table, the equivariance check on a toy convolution, and the patch-shift experiment). Both run on a CPU in under a minute each and download `google/vit-base-patch16-224` (about 350 MB) and `microsoft/resnet-50` (about 100 MB) the first time.
-
-```bash
-pip install torch transformers datasets pillow
-python vit_part1.py         # shapes, patch arithmetic, top-5 of both models; writes results/part1.json
-python vit_part1_math.py    # quadratic cost, equivariance, patch shifts; writes results/part1_math.json
-```
-
-<figure><img src="/img/papers/vit/part1-run.png" alt="Terminal output of vit_part1.py: the picture size, the ViT-B/16 tensor shapes and patch arithmetic, its top-5 classes led by Egyptian cat 0.9374, the ResNet-50 feature-map shapes and its top-5 classes led by tiger cat 0.9416" loading="lazy" /><figcaption>The real output of vit_part1.py.</figcaption></figure>
-
-<figure><img src="/img/papers/vit/part1_math-run.png" alt="Terminal output of vit_part1_math.py: the table of attention weights for pixels versus patches, the toy convolution equivariance check with a maximum difference of 0.0, and the patch-shift table with mean cosine similarities and both models' top-1 classes for shifts of 0, 1, 4, 8, 12 and 16 pixels" loading="lazy" /><figcaption>The real output of vit_part1_math.py.</figcaption></figure>
+Shift the cat by 2 pixels. An equivariant step gives the same features, 2 pixels further on. An invariant step gives exactly the same output as before. The layers of a CNN are (roughly) equivariant, and its final answer should be invariant.
 
 </details>
 
-## References
+<details><summary>Why can a built-in rule become a disadvantage?</summary>
 
-**The ViT paper**
+It limits what the model can learn. A 3×3 filter cannot connect two far corners in one step, even when that would help. With few pictures the rule saves work. With many pictures the model can learn better rules by itself.
 
-1. A. Dosovitskiy, L. Beyer, A. Kolesnikov, D. Weissenborn, X. Zhai, T. Unterthiner, M. Dehghani, M. Minderer, G. Heigold, S. Gelly, J. Uszkoreit, N. Houlsby. [*An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale*](https://arxiv.org/abs/2010.11929) (ViT). ICLR 2021 ([OpenReview](https://openreview.net/forum?id=YicbFdNTTy)). arXiv:2010.11929, version 2 (June 2021), which is the version shown in the screenshots.
-2. Google Research. [Vision Transformer code and pre-trained models](https://github.com/google-research/vision_transformer). GitHub, 2020.
+</details>
 
-**Papers the ViT paper cites in this part**
+**Try it yourself.** Is "take the largest value of the whole picture" equivariant or invariant to shifts, as long as nothing leaves the picture?
 
-3. A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, I. Polosukhin. [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762) (the Transformer). NeurIPS 2017.
-4. J. Devlin, M.-W. Chang, K. Lee, K. Toutanova. [*BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding*](https://arxiv.org/abs/1810.04805) (BERT). NAACL 2019.
-5. T. B. Brown et al. [*Language Models are Few-Shot Learners*](https://arxiv.org/abs/2005.14165) (GPT-3). NeurIPS 2020.
-6. D. Lepikhin, H. Lee, Y. Xu, D. Chen, O. Firat, Y. Huang, M. Krikun, N. Shazeer, Z. Chen. [*GShard: Scaling Giant Models with Conditional Computation and Automatic Sharding*](https://arxiv.org/abs/2006.16668) (GShard). ICLR 2021.
-7. Y. LeCun, B. Boser, J. S. Denker, D. Henderson, R. E. Howard, W. Hubbard, L. D. Jackel. [*Backpropagation Applied to Handwritten Zip Code Recognition*](https://doi.org/10.1162/neco.1989.1.4.541). Neural Computation 1(4), 1989.
-8. A. Krizhevsky, I. Sutskever, G. E. Hinton. [*ImageNet Classification with Deep Convolutional Neural Networks*](https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html) (AlexNet). NeurIPS 2012.
-9. K. He, X. Zhang, S. Ren, J. Sun. [*Deep Residual Learning for Image Recognition*](https://arxiv.org/abs/1512.03385) (ResNet). CVPR 2016.
-10. X. Wang, R. Girshick, A. Gupta, K. He. [*Non-local Neural Networks*](https://arxiv.org/abs/1711.07971). CVPR 2018.
-11. N. Carion, F. Massa, G. Synnaeve, N. Usunier, A. Kirillov, S. Zagoruyko. [*End-to-End Object Detection with Transformers*](https://arxiv.org/abs/2005.12872) (DETR). ECCV 2020.
-12. P. Ramachandran, N. Parmar, A. Vaswani, I. Bello, A. Levskaya, J. Shlens. [*Stand-Alone Self-Attention in Vision Models*](https://arxiv.org/abs/1906.05909). NeurIPS 2019.
-13. H. Wang, Y. Zhu, B. Green, H. Adam, A. Yuille, L.-C. Chen. [*Axial-DeepLab: Stand-Alone Axial-Attention for Panoptic Segmentation*](https://arxiv.org/abs/2003.07853) ("Wang et al., 2020a" in the paper). ECCV 2020.
-14. D. Mahajan, R. Girshick, V. Ramanathan, K. He, M. Paluri, Y. Li, A. Bharambe, L. van der Maaten. [*Exploring the Limits of Weakly Supervised Pretraining*](https://arxiv.org/abs/1805.00932). ECCV 2018.
-15. Q. Xie, M.-T. Luong, E. Hovy, Q. V. Le. [*Self-training with Noisy Student improves ImageNet classification*](https://arxiv.org/abs/1911.04252) (Noisy Student). CVPR 2020.
-16. A. Kolesnikov, L. Beyer, X. Zhai, J. Puigcerver, J. Yung, S. Gelly, N. Houlsby. [*Big Transfer (BiT): General Visual Representation Learning*](https://arxiv.org/abs/1912.11370) (BiT). ECCV 2020.
-17. J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, L. Fei-Fei. [*ImageNet: A Large-Scale Hierarchical Image Database*](https://doi.org/10.1109/CVPR.2009.5206848). CVPR 2009.
-18. C. Sun, A. Shrivastava, S. Singh, A. Gupta. [*Revisiting Unreasonable Effectiveness of Data in Deep Learning Era*](https://arxiv.org/abs/1707.02968) (JFT-300M). ICCV 2017.
+<details><summary>Answer</summary>
 
-**Other sources used in this part**
+Invariant. The largest value is the same wherever it stands, so $$f(T_t\,x) = f(x)$$.
 
-19. X. Zhai, J. Puigcerver, A. Kolesnikov, et al. [*A Large-scale Study of Representation Learning with the Visual Task Adaptation Benchmark*](https://arxiv.org/abs/1910.04867) (VTAB). arXiv 2019. The benchmark behind the 77.63% number.
-20. L. Beyer, O. J. Hénaff, A. Kolesnikov, X. Zhai, A. van den Oord. [*Are we done with ImageNet?*](https://arxiv.org/abs/2006.07159) (ImageNet-ReaL). arXiv 2020. The cleaned-up labels behind the 90.72% number.
-21. A. Krizhevsky. [*The CIFAR-10 and CIFAR-100 datasets*](https://www.cs.toronto.edu/~kriz/cifar.html). University of Toronto, 2009.
-22. Hugging Face model cards: [`google/vit-base-patch16-224`](https://huggingface.co/google/vit-base-patch16-224) and [`microsoft/resnet-50`](https://huggingface.co/microsoft/resnet-50); the sample picture is the [`huggingface/cats-image`](https://huggingface.co/datasets/huggingface/cats-image) dataset.
-23. Code for this part: [`vit_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1.py) and [`vit_part1_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py).
+</details>
+
+Next: we open the model and follow a picture [from pixels to tokens](part-2-the-model.md).
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [JFT-300M](https://arxiv.org/abs/1707.02968) · [ImageNet-ReaL](https://arxiv.org/abs/2006.07159) · [VTAB](https://arxiv.org/abs/1910.04867) · [vit_part1_math.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part1_math.py)
+
+<figure><img src="/img/papers/vit/part1_math-run.png" alt="Terminal output of vit_part1_math.py: the table of attention weights for pixels versus patches, the toy convolution equivariance check with a maximum difference of 0.0, and the patch-shift table with mean cosine similarities and both models' top-1 classes for shifts of 0, 1, 4, 8, 12 and 16 pixels" loading="lazy" /><figcaption>The real output of vit_part1_math.py.</figcaption></figure>

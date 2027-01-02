@@ -129,7 +129,7 @@ $$
 \text{score}_{qk} = \frac{q \cdot k}{\sqrt{D_h}} + \frac{q \cdot r_{\,p_q - p_k}}{\sqrt{D_h}}
 $$
 
-The first part asks "does the content fit?". The second asks "does the distance fit?". Here $$q$$ and $$k$$ are the query and the key from [Part 2](part-2-the-model.md), and $$D_h$$ is the size of a head. The paper describes this in words, and the formula is our writing of it. For example, take $$q = (1, 2, 0, 1)$$, $$k = (2, 1, 3, 0)$$ and $$r = (1, 0, 2, 0)$$, so $$D_h = 4$$. The score is $$4/2 + 1/2 = 2.5$$.
+The first part asks "does the content fit?". The second asks "does the distance fit?". Here $$q$$ and $$k$$ are the query and the key from [Attention by Hand](vit-attention-by-hand.md), and $$D_h$$ is the size of a head. The paper describes this in words, and the formula is our writing of it. For example, take $$q = (1, 2, 0, 1)$$, $$k = (2, 1, 3, 0)$$ and $$r = (1, 0, 2, 0)$$, so $$D_h = 4$$. The score is $$4/2 + 1/2 = 2.5$$.
 
 > [!PAPER] · Appendix D.4 · pages 17 and 18
 > [![D.4: where to add the position, part one](/img/papers/vit/p5-d4-place-a.png)](/img/papers/vit/p5-d4-place-a.png)

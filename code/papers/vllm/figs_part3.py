@@ -207,7 +207,7 @@ def softmax_split():
     T = R['tiny']
     sc, ex, part, den = T['scores'], T['exps'], T['block_sums'], T['den']
     W, H = 720, 340
-    b = [text(20, 24, 'Eq. 4 on the Background example: query (1, 0), three tokens, blocks of 2', 't-title'),
+    b = [text(20, 24, 'Attention over two blocks: query (1, 0), three tokens, blocks of 2', 't-title'),
          text(150, 52, '1. each block alone', 't-label', 'middle'),
          text(400, 52, '2. one addition', 't-label', 'middle'),
          text(600, 52, '3. each block again', 't-label', 'middle')]

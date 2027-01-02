@@ -1,29 +1,28 @@
 ---
-title: "The Experiments"
-description: "How the paper tests vLLM against FasterTransformer and three versions of Orca, how to read its latency plots, and what the ablations show. We rebuild the main experiments as a small serving simulation on real request lengths."
+title: "The Experiments: How to Test a Server"
+description: "A load test sends requests faster and faster and watches how long users wait. We meet the three servers, the two sets of requests and the one number of the paper: seconds of waiting for each token of the answer."
 part: 5
-covers: "§6 to §10, Figures 11 to 19"
+covers: "§6.1, Table 1, Figure 11, normalized latency"
 date: 2026-10-24
-tags: [llm-serving, inference, kv-cache, benchmarks, simulation]
+tags: [llm-serving, inference, benchmarks, throughput, kv-cache]
 ---
 
-Parts 1 to 4 built the idea. Store each request's KV cache in small blocks, hand them out on demand, and share them when requests can. This part asks the question that decides whether any of it matters. On a real GPU with real requests, does vLLM serve more people at the same speed?
+A restaurant says that it can serve 200 guests in an evening. Is that good? It depends on when they come, what they order, and how long they have to wait. One number without the others says little.
 
-Each piece below shows the exact lines of the paper, then explains them. Next to the paper's numbers we put our own: a small serving simulator fed with real request lengths. Those numbers come from a laptop, not from the paper's A100 GPUs, and the page says so each time.
+The paper says that vLLM serves 2 to 4 times more requests than the systems before it. Before we believe it, we need to know how such a number is measured. This page reads the setup of the paper's tests and works the one measure behind every plot.
 
-> [!DEFINITION] Definition boxes
-> A yellow box like this explains one technical word, the first time that the word occurs. If you know the word, skip the box.
+One term first: the **KV cache** of a request is its stored keys and values, one **slot** for each token.
 
-Parts 3 and 4 opened the boxes of vLLM one by one. This part closes them again. It treats the whole system as one machine: requests go in on the left, answers come out, and a stopwatch measures each request. The map below is the paper's Figure 4, redrawn. The highlighted scheduler, with its KV cache manager, is the piece that changes from one system to the next.
+A test treats the whole system as one machine: requests go in on the left, answers come out, and a stopwatch measures each request. The map below is the paper's Figure 4, redrawn. The highlighted scheduler, with its KV cache manager, is the piece that changes from one system to the next.
 
-{{FIG:p5_arch|The vLLM architecture, redrawn from the paper's Figure 4 as a map. Part 5 measures it from the outside. Each baseline keeps the workers and the model, and replaces the highlighted scheduler and memory manager with its own.}}
+{{FIG:p5_arch|The vLLM architecture, redrawn from the paper's Figure 4 as a map. The test measures it from the outside. The baselines run the same models on the same GPUs, with their own way to schedule requests and manage memory. FasterTransformer also has its own GPU code.}}
 
 ## How a serving system is tested
 
 Before we read the paper's tests, we need the shape of any serving test. It is the same for a web server, a database or a language model.
 
-> [!NOTE] Where this idea comes from: load testing
-> Engineers tested web servers and databases this way long before language models. A program called a **load generator** plays thousands of users. It sends requests at a set pace and records when each answer comes back. Then it raises the pace and repeats.
+> [!NOTE] A load test
+> A program called a **load generator** plays thousands of users. It sends requests at a set pace and records when each answer comes back. Then it raises the pace and repeats.
 >
 > Think of testing a restaurant kitchen. You send in diners at one table a minute, then two, then three. At each pace you note how long a diner waits for the food. At some pace the kitchen cannot keep up, and the waits explode. That pace is the kitchen's capacity.
 
@@ -49,12 +48,12 @@ A good server has both: high throughput and low latency. The two pull against ea
 >
 > **What it means:**
 >
-> Three servers, from one GPU to eight, as Part 4 explained. The last row of the table matters most for this part. A slot holds the keys and values of one token. The 13B server has room for 15.7 thousand tokens of cache, all requests together, and every scheduler in this part fights over those slots.
+> Three servers, from one GPU to eight, because [a large model needs several cards](vllm-one-model-on-many-gpus.md). The last row of the table matters most here. A slot holds the keys and values of one token. The 13B server has room for 15.7 thousand tokens of cache, all requests together, and every scheduler in this test fights over those slots.
 
 > [!DEFINITION] KV cache slot
 > Room for the keys and values of one token, in every layer of the model. For OPT-13B one slot is 800 KB. A server with 15.7K slots can keep 15.7 thousand tokens in memory at once, shared among all its running requests.
 
-Table 1 is a division: the memory for the KV cache over the size of one slot, from Part 2. A tiny case first. If one slot were 1 MB and the cache had 10 MB, there would be 10 slots. We check the real table with the real model configurations. The function gives the bytes of one slot; look at the last two columns of the output, ours and the paper's:
+Table 1 is a division: the memory for the KV cache over the [size of one slot](vllm-how-large-is-the-cache.md). A tiny case first. If one slot were 1 MB and the cache had 10 MB, there would be 10 slots. We check the real table with the real model configurations. The function gives the bytes of one slot; look at the last two columns of the output, ours and the paper's:
 
 ```python
 def kv_bytes_per_token(layers, hidden, bytes_per_value=2):
@@ -72,7 +71,7 @@ our simulated server: 15,728 slots (OPT-13B on one A100); with 2048-token reques
 the same 15,728 slots of OPT-125M take 580 MB, so a laptop can hold them
 ```
 
-Two rows match exactly once we read "GB" as binary gigabytes (GiB, $$2^{30}$$ bytes). For OPT-66B we get 9,557 slots, a little under the table's 9.7K; the table probably rounds the memory. The first row is our server for the rest of this part: 15,728 slots. Only 7.68 requests of the full 2,048 tokens fit in it. Remember that number.
+Two rows match exactly once we read "GB" as binary gigabytes (GiB, $$2^{30}$$ bytes). For OPT-66B we get 9,557 slots, a little under the table's 9.7K; the table probably rounds the memory. The first row is the server of all our simulations: 15,728 slots. Only 7.68 requests of the full 2,048 tokens fit in it.
 
 ## The workloads {§6.1}
 
@@ -84,16 +83,11 @@ Two rows match exactly once we read "GB" as binary gigabytes (GiB, $$2^{30}$$ by
 >
 > **What it means:**
 >
-> A serving test needs two things: how long each request is, and when it arrives. The words of a request do not matter to memory, only its lengths do.
+> A serving test needs two things: how long each request is, and when it arrives. In these tests, the words of a request do not matter to memory, only its lengths do.
 >
-> ShareGPT is a set of real conversations that users shared from a chat service, with long prompts and long answers. Alpaca is a set of short instructions with short answers. The two datasets are the two ends of the scale. Short requests leave less room for memory waste than long ones.
+> ShareGPT is a set of real conversations that users shared from a chat service, with long prompts and long answers. Alpaca is a set of short instructions with short answers. The two datasets are the two ends of the scale. Short requests need few slots, so many fit at once. But a system that books 2,048 slots for each one wastes even more on them.
 
-> [!NOTE] Where the two datasets come from
-> **ShareGPT** comes from a website of the same name. From December 2022, users of a popular chat assistant could share their conversations there with one click. People then collected tens of thousands of these shared chats into a public dataset. Its prompts are what real users typed, and its answers are what a strong model wrote back. So it is a fair picture of chat traffic: long questions, pasted documents, long answers.
->
-> **Alpaca** comes from a Stanford project of 2023. It started from 175 example tasks that people had written by hand. Then a GPT-3.5 model wrote 52,000 more instructions with answers in the same style, a method called self-instruct. The first entry is "Give three tips for staying healthy." Most entries are that short, and so are their answers. The team used the data to fine-tune a 7B LLaMA model.
->
-> Neither dataset has timestamps. Nobody recorded when each chat happened. That is why the paper invents the arrival times, as the next box explains.
+Neither dataset says when a request was sent. So the paper has to make up the arrival times.
 
 > [!DEFINITION] Request rate
 > How many requests arrive per second, on average. A rate of 2 means 7,200 requests in an hour, but not one every half second exactly.
@@ -105,13 +99,6 @@ The picture shows the difference. Both rows have the same average rate of 1 requ
 
 {{FIG:p5_poisson|Regular arrivals against Poisson arrivals at the same average rate. The random row has clumps, three requests in less than a tenth of a second, and long quiet gaps. A server must absorb the clumps, so random arrivals are harder to serve than regular ones.}}
 
-> [!NOTE] Where this idea comes from: Poisson and the telephone exchange
-> The distribution carries the name of the French mathematician Siméon Denis Poisson, who described it in 1837. Its use for arrivals came later. Around 1909, the Danish engineer Agner Krarup Erlang studied calls at the Copenhagen telephone exchange. He found that calls arrive like this: many people, each deciding on their own, at random moments.
->
-> The same model fits shoppers at a till, cars at a toll gate and users of a chat service. Each user acts alone, so the sum of their requests looks random. That is why load tests use it when real timestamps are missing.
-
-We repeat the counting on 4,000 requests of each dataset, with the OPT tokenizer. For ShareGPT we take the first question and its answer. The paper does not say exactly how it cut the conversations, so our ShareGPT numbers cannot match to the token:
-
 ```text
 == 2. Figure 11: prompt and output lengths (OPT tokenizer)
 dataset   requests mean prompt mean output paper prompt paper output
@@ -122,7 +109,7 @@ ShareGPT / Alpaca: prompts 8.1x longer, outputs 5.0x longer (paper: 8.4x and 5.8
 
 {{FIG:p5_fig11|Our requests, counted with the OPT tokenizer. ShareGPT prompts and answers spread out to 2,000 tokens; Alpaca is packed near zero. Compare with the paper's Figure 11 above.}}
 
-Alpaca matches closely: 18.2 and 59.1 tokens against the paper's 19.31 and 58.45. ShareGPT is near too, with 8.1 times longer prompts against the paper's 8.4. Note the long tail of ShareGPT answers: the unknown length of Part 2, now with real data.
+Alpaca matches closely: 18.2 and 59.1 tokens against the paper's 19.31 and 58.45. ShareGPT is less close. Its prompts are 8.1 times longer than Alpaca's, against 8.4 in the paper, and its answers 5.0 times longer, against 5.8. Note the long tail of ShareGPT answers: nobody knows in advance which request will be one of them.
 
 The arrival times come from a few lines of code. Each gap is drawn from an exponential distribution with a mean of one over the rate. At 2 requests per second, the mean gap is half a second. The function adds the gaps one by one to get the arrival times:
 
@@ -135,80 +122,12 @@ def poisson(n, rate, seed):
     return out
 ```
 
-## The baselines {§6.1}
-
-A **baseline** is the system you compare against. A new system is only as good as the strongest baseline it beats. The paper picks two families: the fastest engine of the day, and the best scheduler of the day.
-
-> [!NOTE] Where FasterTransformer comes from
-> FasterTransformer is an open-source library from NVIDIA, the company that makes the A100. It holds hand-tuned GPU code for the layers of a transformer: attention, the matrix products, the layer normalization. Several small steps are merged into one GPU program, so data makes fewer trips to memory. Its later work went into NVIDIA's TensorRT-LLM.
->
-> It is an engine, not a server. It runs one batch as fast as it can, but it does not decide which requests go into the batch. Serving tools such as NVIDIA's Triton Inference Server do that part, with dynamic batching.
-
-> [!DEFINITION] Dynamic batching
-> A scheduler collects the requests that have arrived, up to a maximum batch size, and sends them to the GPU as one batch. The batch then runs until every request in it is done. New requests wait for the next batch. Part 2 called this the minibus.
-
-> [!PAPER] · §6.1 · page 10
-> [![The first lines on FasterTransformer, with highly optimized for latency highlighted](/img/papers/vllm/p5-ft.png)](/img/papers/vllm/p5-ft.png)
-> [![The rest of the paragraph, with dynamic batching, maximum batch size, large as possible and earliest arrived requests highlighted](/img/papers/vllm/p5-ft-2.png)](/img/papers/vllm/p5-ft-2.png)
->
-> **What it says:** FasterTransformer is an inference engine "highly optimized for latency". It has no scheduler of its own, so the authors add one with "dynamic batching". They set the "maximum batch size" as "large as possible" for the GPU memory, and the scheduler sends the "earliest arrived requests" as one batch.
->
-> **What it means:**
->
-> FasterTransformer has very fast GPU code, but it is the minibus of Part 2. A batch runs until its longest request ends, and new requests wait for the next trip. It also books the full maximum length for every request. If vLLM beats it, the reason cannot be faster arithmetic; it must be scheduling and memory.
-
-> [!NOTE] Where Orca comes from
-> Orca is a serving system from a team at Seoul National University and FriendliAI, published at the OSDI conference in 2022. Its main idea is **iteration-level scheduling**, the city bus of Part 2. The scheduler looks at the batch after every single token. A finished request leaves at once, and a waiting request joins at once.
->
-> Orca also gave this paper its yardstick. The normalized latency of the next section is the metric that the Orca paper used. So vLLM is tested against Orca on Orca's own measure.
->
-> One part of Orca stayed old-fashioned: memory. Like FasterTransformer, it gives each request one contiguous chunk of KV cache when the request joins. The chunk must be large enough for the whole answer, so Orca must guess the answer length in advance.
-
-> [!PAPER] · §6.1 · page 10
-> [![The Orca baseline paragraph with its three versions, with implement our own version of Orca, buddy allocation algorithm, infeasible to achieve in practice, reserves 32 positions for outputs and i.e., 2048 tokens highlighted](/img/papers/vllm/p5-orca.png)](/img/papers/vllm/p5-orca.png)
->
-> **What it says:** Orca is not public, so the authors "implement our own version of Orca". They assume it uses the "buddy allocation algorithm". There are three versions. **Orca (Oracle)** knows the real output length in advance, which is "infeasible to achieve in practice". **Orca (Pow2)** books up to twice the output length: for 25 tokens it "reserves 32 positions for outputs". **Orca (Max)** books up to the maximum, "i.e., 2048 tokens".
->
-> **What it means:**
->
-> Orca is the strong baseline. It has iteration-level batching, the city bus of Part 2, and only its memory works the old way: one contiguous chunk per request.
->
-> Orca must guess how long each answer will be. Max guesses the worst case, Pow2 guesses within a factor of two, and Oracle never guesses wrong, which no real system can do. If vLLM beats even Oracle, then better guessing would never close the gap.
-
-> [!DEFINITION] Buddy allocator
-> A classic way to hand out memory. Every chunk is a power of two in size: 16, 32, 64 slots and so on. A request for 25 slots gets a chunk of 32. When a chunk is freed, it merges with its "buddy", the neighbour of the same size, if that one is free too. It is fast, but it wastes the rounding.
-
-> [!NOTE] Where the buddy allocator comes from
-> Kenneth Knowlton described the buddy system in 1965, for the memory of early computers. It is still in use: Linux hands out the physical pages of a computer's memory with a buddy allocator. The rule is easy to check. A chunk of 64 slots splits into two buddies of 32, and two free buddies of 32 join back into 64.
->
-> The paper does not know what allocator Orca used. It assumes a buddy allocator because it is the standard choice for chunks of mixed sizes.
-
-The three Orca versions differ only in how much answer they book. Max books for the worst case, Pow2 books up to twice the real answer, and Oracle books the real answer. In our simulator, this function gives the slots each version books for a prompt of $$p$$ tokens and an answer of $$o$$ tokens. Then our buddy allocator rounds that up to a power of two:
-
-```python
-def reserve(system, p, o):
-    """Slots that an Orca version books for a request at admission (before the buddy allocator rounds it up)."""
-    if system == 'Orca (Max)':
-        return 2048                                            # the model's maximum sequence length
-    if system == 'Orca (Pow2)':
-        return p + (1 << (o - 1).bit_length())                 # output booked up to 2x: 25 -> 32
-    return p + o                                               # Oracle: knows the real output length
-```
-
-A worked example. A request has a prompt of 19 tokens and an answer of 25. Oracle books $$19 + 25 = 44$$ slots, and the buddy allocator gives it 64. Pow2 books $$19 + 32 = 51$$, which also becomes 64. Max books 2,048.
-
-With 16-token blocks, vLLM holds 2 blocks (32 slots) right after the prompt. At the end, after all 44 tokens, it holds 3 blocks (48 slots).
-
-{{FIG:p5_reserve|One request, five systems. Blue is the prompt, orange is the answer that the model really writes, and the dashed red part is memory set aside but never used. Only vLLM keeps the waste below one block.}}
-
-The picture is the whole experiment in small. Every system writes the same 44 tokens. FasterTransformer and Orca (Max) block 2,048 slots to do it, about 46 times more than needed. Even the perfect guess of Oracle loses 20 slots to the buddy rounding. The vLLM bar loses 4, and it takes its blocks one at a time, as the answer grows.
-
 ## Normalized latency {§6.1}
 
 > [!PAPER] · §6.1 · page 10
 > [![The key metrics paragraph, with normalized latency, end-to-end latency divided by its output length, retain low normalized latency against high request rates and 1-hour traces highlighted](/img/papers/vllm/p5-metrics.png)](/img/papers/vllm/p5-metrics.png)
 >
-> **What it says:** the main measure is "normalized latency": each request's "end-to-end latency divided by its output length", averaged over all requests. A high-throughput system should "retain low normalized latency against high request rates". Most tests use "1-hour traces".
+> **What it says:** the main measure is "normalized latency": each request's "end-to-end latency divided by its output length", averaged over all requests. A high-throughput system should "retain low normalized latency against high request rates". Most tests use "1-hour traces", and those with the 175B model use 15 minutes.
 >
 > **What it means:**
 >
@@ -235,18 +154,132 @@ A tiny example with three requests, small enough to check by hand:
 | B | 1 s | 5 s | 50 | 4 / 50 = 0.08 |
 | C | 1.5 s | 3.5 s | 10 | 2 / 10 = 0.20 |
 
-The mean is $$(0.02 + 0.08 + 0.20) / 3 = 0.10$$ s/token. Request B waited in a queue, and its number is four times that of A. Request C wrote only 10 tokens, so each of its seconds weighs heavily. The short requests count as much as the long ones in the mean.
+The mean is $$(0.02 + 0.08 + 0.20) / 3 = 0.10$$ s/token. Request B waited in a queue, and its number is four times that of A. Request C wrote only 10 tokens, so each of its seconds weighs heavily. The short requests count as much as the long ones in the mean. All seconds divided by all tokens would give another number, $$8 / 160 = 0.05$$.
 
 The paper says it focuses on throughput, but it plots latency. The two are linked. The throughput of a server, in the paper's sense, is the highest request rate it can take while the normalized latency stays low. A user never sees throughput. A user sees the wait for each token.
 
+> [!NOTE] What our counts leave out
+> The request lengths are real, but the requests of ShareGPT are cut in our own way. The paper does not say exactly how it did this, so the means differ a little.
+
+> [!TIP] Try it yourself
+> Request A arrives at 0 s, finishes at 3 s and has 30 tokens. Request B arrives at 1 s, finishes at 2 s and has 5 tokens. What is the normalized latency of the two together?
+
+<details><summary>The answer</summary>
+
+A: 3 / 30 = 0.1 seconds per token. B: 1 / 5 = 0.2. The mean is 0.15 seconds per token.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **A serving test** keeps the requests and their arrival times fixed and changes only the server.
+> - **Table 1 is a division:** the memory for the cache over the cache of one token. OPT-13B on one A100 has 15.7K slots, so only 7 requests fit if each books 2,048.
+> - **Two kinds of requests:** ShareGPT has long ones (161 and 338 tokens on average), and Alpaca has short ones (19 and 58).
+> - **Random arrivals** come in clumps, so they are harder to serve than regular ones.
+> - **Normalized latency** is the time from arrival to the last token, divided by the length of the answer. It includes the wait in the queue.
+
+## Check yourself
+
+<details><summary>Why divide the latency by the length of the answer?</summary>
+
+A long answer takes longer in any system. Seconds per token make short and long answers comparable.
+
+</details>
+
+<details><summary>Why does the paper vary the request rate and not only measure full speed?</summary>
+
+Users notice waiting. The question is how much load a server can take before the waiting grows.
+
+</details>
+
+<details><summary>What about a request matters to the memory?</summary>
+
+Only its lengths: the tokens of the prompt and of the answer. The words themselves do not.
+
+</details>
+
+Against whom does vLLM run? [The Baselines and a Small Simulator](vllm-baselines-and-simulator.md) shows the other systems, and builds our own test.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-baselines-and-simulator
+title: "The Baselines and a Small Simulator"
+description: "One request with a 44-token life takes 48 slots in vLLM, 64 in two versions of Orca and 2,048 in two other systems. We see what each system books, then build a simulator that runs all five on real request lengths."
+covers: "§6.1, the baselines"
+-->
+A hotel can ask each guest how long they will stay. It can also guess, or it can book every room for a year to be safe. The last choice fills the hotel with a handful of guests.
+
+The systems that vLLM is compared with differ in exactly this. Each of them books memory for the **KV cache** of a request, its stored keys and values, before the answer is written. How much does each one book, and how could we test the difference without a server GPU? This page answers both.
+
+## The baselines {§6.1}
+
+A **baseline** is the system you compare against. A new system is only as good as the strongest baseline it beats. The paper picks two families: the fastest engine of the day, and the best scheduler of the day.
+
+**FasterTransformer** is a library of hand-tuned GPU code from NVIDIA. It is an engine, not a server. It runs one batch as fast as it can, but it does not decide which requests go into the batch.
+
+> [!DEFINITION] Dynamic batching
+> A scheduler collects the requests that have arrived, up to a maximum batch size, and sends them to the GPU as one batch. The batch then runs until every request in it is done. New requests wait for the next batch. It is a [minibus](vllm-batching.md) that leaves only when everybody is home.
+
+> [!PAPER] · §6.1 · page 10
+> [![The first lines on FasterTransformer, with highly optimized for latency highlighted](/img/papers/vllm/p5-ft.png)](/img/papers/vllm/p5-ft.png)
+> [![The rest of the paragraph, with dynamic batching, maximum batch size, large as possible and earliest arrived requests highlighted](/img/papers/vllm/p5-ft-2.png)](/img/papers/vllm/p5-ft-2.png)
+>
+> **What it says:** FasterTransformer is an inference engine "highly optimized for latency". It has no scheduler of its own, so the authors add one with "dynamic batching". They set the "maximum batch size" as "large as possible" for the GPU memory, and the scheduler sends the "earliest arrived requests" as one batch.
+>
+> **What it means:**
+>
+> FasterTransformer has very fast GPU code, but it works like a minibus. A batch runs until its longest request ends, and new requests wait for the next trip. It also books the full maximum length for every request. If vLLM beats it, the reason cannot be faster arithmetic; it must be scheduling and memory.
+
+**Orca** is a serving system whose main idea is **iteration-level scheduling**. It works like a city bus. The scheduler looks at the batch after every single token. A finished request leaves at once, and a waiting request joins at once.
+
+One part stayed old-fashioned: memory. Like FasterTransformer, it gives each request one contiguous chunk of KV cache when the request joins. The chunk must be large enough for the whole answer, so Orca must guess the answer length in advance.
+
+> [!PAPER] · §6.1 · page 10
+> [![The Orca baseline paragraph with its three versions, with implement our own version of Orca, buddy allocation algorithm, infeasible to achieve in practice, reserves 32 positions for outputs and i.e., 2048 tokens highlighted](/img/papers/vllm/p5-orca.png)](/img/papers/vllm/p5-orca.png)
+>
+> **What it says:** Orca is not public, so the authors "implement our own version of Orca". They assume it uses the "buddy allocation algorithm". There are three versions. **Orca (Oracle)** knows the real output length in advance, which is "infeasible to achieve in practice". **Orca (Pow2)** books up to twice the output length: for 25 tokens it "reserves 32 positions for outputs". **Orca (Max)** books up to the maximum, "i.e., 2048 tokens".
+>
+> **What it means:**
+>
+> Orca is the strong baseline. It has iteration-level batching, and only its memory works the old way: one contiguous chunk per request.
+>
+> Orca must guess how long each answer will be. Max guesses the worst case, Pow2 guesses within a factor of two, and Oracle never guesses wrong, which no real system can do. If vLLM beats even Oracle, then better guessing would never close the gap.
+
+> [!DEFINITION] Buddy allocator
+> A classic way to hand out memory. Every chunk is a power of two in size: 16, 32, 64 slots and so on. A request for 25 slots gets a chunk of 32. When a chunk is freed, it merges with its "buddy", the neighbour of the same size, if that one is free too. It is fast, but it wastes the rounding.
+
+The paper does not know which allocator Orca used. It assumes this one. [Paging](vllm-paging.md) works an example.
+
+The three Orca versions differ only in how much answer they book. Max books for the worst case, Pow2 books up to twice the real answer, and Oracle books the real answer. In our simulator, this function gives the slots each version books for a prompt of $$p$$ tokens and an answer of $$o$$ tokens. Then our buddy allocator rounds that up to a power of two:
+
+```python
+def reserve(system, p, o):
+    """Slots that an Orca version books for a request at admission (before the buddy allocator rounds it up)."""
+    if system == 'Orca (Max)':
+        return 2048                                            # the model's maximum sequence length
+    if system == 'Orca (Pow2)':
+        return p + (1 << (o - 1).bit_length())                 # output booked up to 2x: 25 -> 32
+    return p + o                                               # Oracle: knows the real output length
+```
+
+A worked example. A request has a prompt of 19 tokens and an answer of 25. Oracle books $$19 + 25 = 44$$ slots, and the buddy allocator gives it 64. Pow2 books $$19 + 32 = 51$$, which also becomes 64. Max books 2,048.
+
+With 16-token blocks, vLLM holds 2 blocks (32 slots) right after the prompt. It takes the third block when token 33 arrives, and it ends with 3 blocks (48 slots).
+
+{{FIG:p5_reserve|One request, five systems. Blue is the prompt, orange is the answer that the model really writes, and the dashed red part is memory set aside but never used. Only vLLM keeps the waste below one block.}}
+
+The picture is the whole experiment in small. Every system writes the same 44 tokens. FasterTransformer and Orca (Max) block 2,048 slots to do it, more than 46 times what is needed. Even the perfect guess of Oracle loses 20 slots to the buddy rounding. The vLLM bar loses 4, and it takes its blocks one at a time, as the answer grows.
+
 ## The simulator
 
-We cannot run OPT-13B on an A100 here. We can rebuild the experiment's logic and keep the part that the paper is about: memory. Our simulator has five pieces.
+We cannot run OPT-13B on an A100 here. We can rebuild the logic of the experiment and keep the part that the paper is about: memory. Our simulator has five pieces.
 
 1. **Requests**: 1,000 real (prompt, answer) lengths from ShareGPT or Alpaca, with Poisson arrival times.
 2. **Memory**: 15,728 slots, the Table 1 budget of OPT-13B on one A100.
-3. **Five ways to store the cache**: FasterTransformer, three Orca versions with a real buddy allocator, and vLLM. Its 16-token blocks come with preemption by recomputation (Part 4, and the box below).
-4. **A scheduler**: first come, first served, at most 256 running requests, as in vLLM's default setting.
+3. **Five ways to store the cache**: FasterTransformer, three Orca versions with a real buddy allocator, and vLLM. FasterTransformer runs up to 7 requests as one batch, and all answers come back when the longest one ends. The vLLM version has 16-token blocks and preemption by recomputation (the next box).
+4. **A scheduler**: first come, first served, at most 256 running requests, the default of the first vLLM versions.
 5. **A clock**: each iteration costs a time from a step-time model measured on our laptop.
 
 > [!DEFINITION] Preemption by recomputation
@@ -289,7 +322,7 @@ One decode step costs 8.62 ms even for a single request: the fixed cost of a pas
 
 The heart of the simulator is the vLLM path. Before each iteration, every running request needs room for one more token. If a new block is needed and none is free, the latest arrival gives up all its blocks. It goes back to the front of the queue.
 
-A small case shows the rule. Say 2 blocks are free, and three running requests each need a new block. The first two get them. The third finds none, so the request that arrived last is preempted, and its blocks pay for the third. In the code, `need` is the number of new blocks a request needs, `free` the free blocks, and `hold` the blocks each request holds:
+A small case shows the rule. Say 2 blocks are free, and four running requests each need a new block. The first two get them. The third finds none, so the fourth, which arrived last, is preempted, and its blocks pay for the third. In the code, `need` is the number of new blocks a request needs, `free` the free blocks, and `hold` the blocks each request holds:
 
 ```python
         if paged:                                              # room for one more token in each running request
@@ -307,22 +340,75 @@ A small case shows the rule. Say 2 blocks are free, and three running requests e
 
 The expression `-(-x // block)` is the number of blocks that $$x$$ tokens need, rounded up. For 17 tokens and blocks of 16, it gives 2. In the Orca path there is no such loop. A request joins only if the buddy allocator finds a chunk for its whole reservation, and it never needs more.
 
-## Figure 12: latency against request rate {§6.2}
+> [!WARNING] What the simulator cannot show
+> It is a model, not vLLM. Its clock comes from OPT-125M on a busy laptop, with a fit that is off by up to 29%. It joins the step times of a small model with the memory of a large one, and it ignores the cost of reading scattered blocks. What it shows reliably is the memory side: how many requests fit, and why.
 
-### How to read a latency plot
+> [!TIP] Try it yourself
+> A request has a prompt of 100 tokens and an answer of 40. How many slots does each version of Orca give it, after the buddy rounding? And vLLM with blocks of 16, at the end?
+
+<details><summary>The answer</summary>
+
+Max: 2,048. Pow2: 100 + 64 = 164, rounded up to 256. Oracle: 140, rounded up to 256. vLLM: 9 blocks, so 144 slots.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **FasterTransformer** has very fast GPU code, but a batch stays together until its longest answer ends.
+> - **Orca** lets requests in and out at every step, but it books one piece of memory for each whole answer.
+> - **Three versions of Orca** guess the answer length: the maximum, the next power of two, or the true length. No real system can know the last one.
+> - **For a request of 44 tokens,** they book 2,048, 64 and 64 slots. vLLM ends with 48.
+> - **Our simulator** counts memory exactly, and takes its clock from steps measured on a laptop.
+
+## Check yourself
+
+<details><summary>Why does the paper compare with Orca (Oracle), if no such system can exist?</summary>
+
+It is the best that guessing could ever reach. If vLLM beats it, better guessing is not the answer.
+
+</details>
+
+<details><summary>Why does even Oracle lose memory?</summary>
+
+The buddy allocator rounds 44 up to 64. And the slots for later tokens wait empty.
+
+</details>
+
+<details><summary>Which request does vLLM stop when no block is free?</summary>
+
+The one that arrived last. It goes back to the front of the queue and is computed again later.
+
+</details>
+
+Now we turn up the load. [Latency Against Load](vllm-latency-against-load.md) reads the main result of the paper.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-latency-against-load
+title: "Latency Against Load: The Main Result"
+description: "Most lines in the paper's Figure 12 are flat, then bend up like a wall. We learn to read it, derive from a shop with one cashier why the bend is so sharp, and rebuild the figure with our simulator."
+covers: "§6.2, Figure 12"
+-->
+At nine in the morning, a shop has no queue. At ten, there are a few more customers, and the queue goes out of the door. Nothing broke. Why did a small change in the crowd make such a large change in the wait?
+
+Servers for language models behave in the same way, and the main figure of the paper shows it six times. This page teaches how to read that figure. The vertical axis is the **normalized latency**: the time from arrival to the last token, divided by the length of the answer. The systems are **vLLM**, **FasterTransformer** and three versions of **Orca**, which [book memory in different ways](vllm-baselines-and-simulator.md).
+
+## How to read a latency plot
 
 The paper's main figures all have the same shape, so it pays to learn to read one first. The picture below is drawn on our own ShareGPT run, with only two systems. Read the four numbered marks in order.
 
-{{FIG:p5_howto|Anatomy of a latency plot. (1) At low load every system sits on the same flat floor. (2) At the knee the batch is full and a queue starts. (3) Past the knee the line becomes a wall. (4) The system whose knee is further right serves more users on the same GPU.}}
+{{FIG:p5_howto|Anatomy of a latency plot. (1) At low load both systems sit on the same flat floor. (2) At the knee the batch is full and a queue starts. (3) Past the knee the line becomes a wall. (4) The system whose knee is further right serves more users on the same GPU.}}
 
 The horizontal axis is the load: requests per second. The vertical axis is the normalized latency: how slow each token feels to a user. A point on a line answers one question. If users arrive at this rate, how slow does this system feel?
 
 On the floor, the server has spare room. Each request is served at once, and the latency is just the time to compute a token. At the knee, the batch is as large as memory allows, and newcomers start to wait. The wall follows: the queue grows, and so does every wait. So the plot is not about the height of the lines. It is about where each line leaves the floor.
 
-### The paper's plot
+## The paper's plot
 
 > [!PAPER] · Figure 12 · page 10
-> [![Figure 12 of the paper: six panels of normalized latency against request rate for OPT-13B, 66B and 175B on ShareGPT and Alpaca. In each panel FasterTransformer rises first, then Orca Max, Pow2 and Oracle, and vLLM last](/img/papers/vllm/p5-figure12.png)](/img/papers/vllm/p5-figure12.png)
+> [![Figure 12 of the paper: six panels of normalized latency against request rate for OPT-13B, 66B and 175B on ShareGPT and Alpaca. In most panels FasterTransformer rises first, then Orca Max, Pow2 and Oracle, and vLLM last](/img/papers/vllm/p5-figure12.png)](/img/papers/vllm/p5-figure12.png)
 >
 > **What it says:** "Single sequence generation with OPT models on the ShareGPT and Alpaca dataset." Each panel plots normalized latency in s/token against the request rate, for the three models (columns) and two datasets (rows).
 >
@@ -330,7 +416,7 @@ On the floor, the server has spare room. Each request is served at once, and the
 >
 > This is the main result of the paper, so learn to read one panel. The horizontal axis is the load in requests per second. The vertical axis is how slow each token feels to a user, cut off at 1 second per token. Each line is one system.
 >
-> Every line is flat at first and then turns up almost vertically. The point where it turns is the system's capacity. In panel (a), FasterTransformer turns before 0.5 requests per second. Orca (Max) turns near 0.5, Orca (Oracle) near 1.1, and vLLM near 1.9. Further right means more users served on the same GPU.
+> The lines of Orca and vLLM are flat at first and then turn up almost vertically. FasterTransformer climbs almost from the start. The point where it turns is the system's capacity. In panel (a), FasterTransformer turns near 0.25 requests per second. Orca (Max) turns near 0.5, Orca (Oracle) near 1.1, and vLLM near 1.9. Further right means more users served on the same GPU.
 
 > [!PAPER] · §6.2 · page 11
 > [![The paragraph on basic sampling, with initially increases at a gradual pace, suddenly explodes and queue length continues to grow infinitely highlighted](/img/papers/vllm/p5-explode.png)](/img/papers/vllm/p5-explode.png)
@@ -346,10 +432,10 @@ On the floor, the server has spare room. Each request is served at once, and the
 > [!DEFINITION] Capacity in a latency plot
 > The request rate where a system's curve bends up. Two systems are compared by how far apart their bends are, at the same latency. "2 times higher request rate" means the second system bends at twice the rate of the first.
 
-### Why the bend is so sharp
+## Why the bend is so sharp
 
-> [!NOTE] Where this idea comes from: queueing theory
-> Erlang's telephone studies grew into a whole field, **queueing theory**: the mathematics of waiting lines. It explains why a road near its capacity jams so suddenly. On a road at half its capacity, one extra car changes nothing. On a road at 95% of capacity, one car that brakes starts a jam that lasts long after it has gone. A serving system is a road for requests, and the curves in Figure 12 are its traffic jams.
+> [!NOTE] Waiting lines
+> **Queueing theory** is the mathematics of waiting lines. It explains why a road near its capacity jams so suddenly. On a road at half its capacity, one extra car changes nothing. On a road at 95% of capacity, one car that brakes starts a jam that lasts long after it has gone. A serving system is a road for requests, and the curves in Figure 12 are its traffic jams.
 
 The simplest queue has one cashier and random arrivals. Customers arrive at a rate $$\lambda$$ (lambda) per minute, and the cashier serves $$\mu$$ (mu) per minute on average, also at random. Queueing theory gives the mean time a customer spends in the shop, queue and checkout together:
 
@@ -359,15 +445,23 @@ $$
 
 Read it from left to right. $$W$$ is the mean time in the shop. The bottom, $$\mu - \lambda$$, is the spare speed of the cashier: how many more customers a minute it could serve. The formula holds only while $$\lambda < \mu$$.
 
+Where does it come from? Write $$\rho = \lambda / \mu$$ for the share of time that the cashier is busy.
+
+1. Over a long time, the shop goes from $$n$$ to $$n + 1$$ people as often as back. So $$\lambda P_n = \mu P_{n+1}$$, where $$P_n$$ is the share of time with $$n$$ people. This gives $$P_{n+1} = \rho P_n$$.
+2. So $$P_n = \rho^n P_0$$. All shares add up to 1, and $$1 + \rho + \rho^2 + \dots = 1/(1 - \rho)$$, so $$P_0 = 1 - \rho$$. The mean number of people $$\sum n P_n$$ is then $$L = \rho / (1 - \rho) = \lambda / (\mu - \lambda)$$.
+3. In a time $$W$$, as many people arrive as are in the shop on average: $$L = \lambda W$$. Divide by $$\lambda$$, and $$W = 1 / (\mu - \lambda)$$ is left.
+
 A worked example with a cashier who serves $$\mu = 10$$ customers a minute. At $$\lambda = 5$$, $$W = 1/5$$ of a minute, or 12 seconds. At $$\lambda = 8$$, $$W = 1/2$$ minute, 30 seconds. At $$\lambda = 9$$, $$W = 1$$ minute. At $$\lambda = 9.9$$, $$W = 10$$ minutes. The last 10% of load costs far more than the first 90%.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_queue"></div><figcaption>The same cashier, with more and more people each minute. The picture shows how many are in the shop on average. From 5 to 9 the line stays short. At 9.9 it fills the room. This is the sharp bend of every latency plot.</figcaption></figure>
 
-{{FIG:p5_queue|The cashier's queue from the formula above. The mean time in the shop stays low up to about half the cashier's speed, then climbs ever faster, and has no limit at 10 customers a minute. It is the same shape as each line in Figure 12.}}
+{{FIG:p5_queue|The cashier's queue from the formula. The mean time in the shop stays low up to about half the cashier's speed, then climbs ever faster, and has no limit at 10 customers a minute. It is the same shape as each line in Figure 12.}}
 
 A language model server is not a single cashier. It serves a whole batch at once, and its speed changes with the batch. But the shape carries over. Its "cashier speed" is the rate at which its memory lets requests through. vLLM raises that speed, because more requests fit in memory. So its wall moves to the right.
 
-Here is our simulator on the same experiment. Each point is a run of 1,000 requests. We use OPT-125M step times and the 15,728 slots of OPT-13B. Each row is one request rate, and each column one system. Read down a column: the number stays near 0.01, then jumps. Look at which column jumps first:
+Here is our simulator on the same experiment. Each point is a run of 1,000 requests. We use OPT-125M step times and the 15,728 slots of OPT-13B. Each row is one request rate, and each column one system. Do not compare our rates with the paper's, because our clock is a much smaller model. Compare the order.
+
+Read down a column of Orca or vLLM: the number stays near 0.01, then jumps. Look at which column jumps first:
 
 ```text
 == 4. Figure 12 rebuilt: normalized latency (s/token) against request rate, 1000 requests per point, 15,728 slots
@@ -428,7 +522,61 @@ paper, ShareGPT: vLLM sustains 1.7x to 2.7x the rate of Orca (Oracle), 2.7x to 8
 
 {{FIG:p5_read|How to read "times higher". Fix a latency (the dashed line), find where each curve crosses it, and divide the two rates. On our ShareGPT run, Orca (Oracle) crosses at 2.1 requests per second and vLLM at 3.0.}}
 
-The choice of 0.1 s/token is ours; the paper does not give the latency level it used. Another line would give other ratios, but in our table the order of the systems is the same at every rate.
+The choice of 0.1 s/token is ours; the paper does not give the latency level it used. The crossings are read between two measured rates, so they are rough where the steps are wide, as for Orca (Max) on Alpaca. Another line would give other ratios, but in our table the order of the systems is the same at every rate.
+
+> [!TIP] Try it yourself
+> A cashier serves 20 customers a minute. What is the mean time in the shop at 10, at 18 and at 19 customers a minute?
+
+<details><summary>The answer</summary>
+
+1 / (20 − 10) = 0.1 minutes, which is 6 seconds. At 18: 1/2 minute. At 19: 1 minute. One more customer a minute doubled the time.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Flat, bend, wall.** While memory has room, load costs little. When the batch is full, a queue starts, and it grows without end.
+> - **The place of the bend is the result,** not the height above it. Further right means more users on the same GPU.
+> - **One cashier explains the shape:** the time is $$1 / (\mu - \lambda)$$. At half load it is 12 seconds in our shop, and at 99% it is 10 minutes.
+> - **In the paper's panel (a),** Orca (Oracle) bends near 1.1 requests per second and vLLM near 1.9.
+> - **In our simulation,** the order of the systems is the same. On ShareGPT, vLLM takes 1.4 times the load of Orca (Oracle) and 2.0 times that of Orca (Max). Both are below the paper's ranges.
+
+## Check yourself
+
+<details><summary>Two systems have the same latency at low load. Are they equally good?</summary>
+
+Not yet known. At low load nobody waits. The difference shows where each line bends.
+
+</details>
+
+<details><summary>Why does the exact height past the bend mean little?</summary>
+
+The queue grows for as long as the test runs. A longer test gives a higher number.
+
+</details>
+
+<details><summary>What does "1.7 times higher request rate" mean?</summary>
+
+At the same latency, one system can take 1.7 times as many requests per second as the other.
+
+</details>
+
+vLLM runs the same models on the same GPUs, and its attention code is even a little slower than FasterTransformer's. [Why It Is Faster](vllm-why-it-is-faster.md) looks for the cause, and finds where the gain ends.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-why-it-is-faster
+title: "Why It Is Faster: More Requests at Once"
+description: "With the same memory, vLLM runs 30 requests at once where the best possible Orca runs 14. We count both with a simulator and with a formula, and see why more requests do not always mean as much more speed."
+covers: "§6.2, Figure 13"
+-->
+Two buses have the same engine and the same road. One carries 14 people, the other 30. The second one is no faster, and still it moves twice as many people in an hour.
+
+This is the whole secret of vLLM's result. Its model and its GPU are the same as in the systems it beats. The bus is the **batch**, all requests that run together. The seats are memory for the **KV cache**, the stored keys and values of each request. This page reads the paper's numbers, counts the seats in two ways, and shows when more seats stop helping.
+
+The three versions of **Orca** book one piece of memory for each request. Max books the longest sequence, 2,048 slots, where one slot is the room for one token. Pow2 books up to twice the answer, and Oracle exactly the answer. Then the **buddy allocator** rounds each piece up to a power of two.
 
 ## How much faster, and why {§6.2}
 
@@ -439,7 +587,7 @@ The choice of 0.1 s/token is ours; the paper does not give the latency level it 
 >
 > **What it means:**
 >
-> Each range is the smallest and the largest gain over the three models. Our simulated 13B server gives 1.4 times Orca (Oracle) and 2.0 times Orca (Max) on ShareGPT, smaller gains for a reason we come to below.
+> Each range is the smallest and the largest gain over the three models. Our simulated 13B server takes 1.4 times the request rate of Orca (Oracle) and 2.0 times that of Orca (Max) on ShareGPT. These gains are smaller. The end of this page shows why.
 >
 > The second half of the paragraph names the cause. More requests fit in memory at once, so each step of the model does more useful work. The cost of reading the weights is shared by more requests. Nothing about the model or its GPU code got faster. FasterTransformer loses by the most because it adds request-level batching to Orca (Max)'s memory waste.
 
@@ -454,7 +602,9 @@ The choice of 0.1 s/token is ours; the paper does not give the latency level it 
 >
 > The other bars depend on the data. On ShareGPT, vLLM runs 30 requests at once against 14 for the best possible Orca.
 
-Our simulator gives the same bars. We let all 1,000 requests arrive at time 0, so the queue is never empty, and we count the running requests at each iteration. We also check the count with a second method. When memory is full, the slots held by the running requests add up to the budget. A request stays in the batch for $$o$$ steps, so a running request is a long request more often than a short one. That gives a closed form:
+Our simulator rebuilds the bars under a heavier load. The paper sends 2 requests a second (30 for Alpaca). We let all 1,000 arrive at time 0. We count the running requests at each iteration while others wait, so memory is the limit.
+
+We also check the count with a second method. When memory is full, the slots held by the running requests add up to the budget. A request stays in the batch for $$o$$ steps, so a running request is a long request more often than a short one. That gives a closed form:
 
 $$
 \text{batch} \approx S \cdot \frac{\sum_i o_i}{\sum_i \sum_{g=1}^{o_i} m_i(g)}
@@ -464,7 +614,7 @@ Read it from left to right. $$S$$ is the budget, 15,728 slots. The top sum adds 
 
 The fraction is one over the slots of an average running request. For Orca, $$m_i(g)$$ is its buddy chunk at every step; for vLLM, the blocks it holds so far.
 
-A tiny example. Two requests, with answers of 1 and 3 tokens. Each holds 4 slots at every step. The sums are $$1 + 3 = 4$$ request-steps and $$4 \cdot 1 + 4 \cdot 3 = 16$$ slot-steps, so a running request holds 4 slots on average. With $$S = 40$$, the batch is $$40 \cdot 4 / 16 = 10$$.
+A tiny example. Two requests, with answers of 1 and 3 tokens. Each holds 4 slots at every step, and such pairs keep coming. The sums are $$1 + 3 = 4$$ request-steps and $$4 \cdot 1 + 4 \cdot 3 = 16$$ slot-steps, so a running request holds 4 slots on average. With $$S = 40$$, the batch is $$40 \cdot 4 / 16 = 10$$.
 
 ```python
 def closed_form_batch(system, reqs, block=16, slots=S):
@@ -501,9 +651,9 @@ note: we cap a batch at 256 requests, as vLLM did by default
 
 {{FIG:p5_fig13|Requests in the batch, our simulation next to the paper's Figure 13. The Orca bars are close to the paper's on both datasets. Our vLLM bars are higher than the paper's, most of all on Alpaca.}}
 
-Orca (Max) gives exactly 7.00, as in the paper. The closed form says 7.68, and the gap is the buddy allocator. The budget of 15,728 is not a power of two, so it is split into pieces of 8,192, 4,096 and fewer slots. Only seven chunks of 2,048 fit in them. That lost 0.68 of a request is external fragmentation: free memory cut into pieces too small to use. It appears on its own.
+Orca (Max) gives exactly 7.00, as in the paper. The closed form says 7.68, because it allows a part of a request. The budget of 15,728 is not a power of two, so it is split into pieces of 8,192, 4,096 and fewer slots. Only seven chunks of 2,048 fit in them. The other 1,392 slots are free, but too few for an eighth request.
 
-For Orca (Pow2) and Orca (Oracle), the simulation sits 5% to 13% below the closed form: chunks of mixed sizes leave holes. For vLLM on ShareGPT, the two methods agree within 1.3%, because equal blocks leave no holes. On Alpaca, the 256-request cap and the 274 preemptions break the formula's assumption of a steady, full memory.
+For Orca (Pow2) and Orca (Oracle), the simulation sits 5% to 13% below the closed form: chunks of mixed sizes leave holes. For vLLM on ShareGPT, the two methods agree within 1.3%, because equal blocks leave no holes. On Alpaca, the two differ more, because they average over different steps. The simulation counts only the 248 steps with a queue, when many short requests run. Over all 581 steps its average is 103.92, and then it lies under the closed form, as it should.
 
 Our Orca bars are close to the paper's: 9.30 against 9.81, 14.91 against 13.62, 43.98 against 43.24, 75.91 against 72.75. Memory counts depend only on lengths and budget, so a laptop can get them right. Our vLLM bars are higher, 37.54 against 30.42 and 204 against 132, because a real server has limits that we leave out.
 
@@ -511,7 +661,7 @@ The picture below puts the ShareGPT bars into memory. Each bar is the same 15,72
 
 {{FIG:p5_memory|Before vLLM and with vLLM, on the same memory. Orca (Max) cuts it into 7 chunks of 2,048 slots, mostly empty, and 1,392 slots are left over, too small for an eighth chunk. Orca (Oracle) fits about 15 requests, with empty room and holes in each. vLLM fills the memory with about 37 requests.}}
 
-The blue part is the same size in all three bars: about 419 slots, or 15,728 divided by vLLM's 37.54 requests. That is fair, because a running request holds the same tokens whatever system serves it. Only the empty part around it changes. Remove the empty part, and the same memory holds 5.4 times as many requests as Orca (Max).
+The blue part is the same size in all three bars: 419 slots, or 15,728 divided by vLLM's 37.54 requests. About 404 of them hold tokens, and the rest are half-filled last blocks and free blocks. The same size is fair, because a running request holds nearly the same number of tokens whatever system serves it. Only the empty part around it changes. Remove the empty part, and the same memory holds 5.4 times as many requests as Orca (Max).
 
 Now the reason our speed gains are smaller. On ShareGPT, vLLM writes 2.4 times as many tokens per step as Orca (Oracle), but only 1.3 times as many per second. On our laptop, a step with 38 requests and their caches takes much longer than a step with 15. On an A100, each step must read 26 GB of weights, a fixed cost that a bigger batch shares. The next box shows what happens when that stops being true.
 
@@ -529,6 +679,60 @@ Now the reason our speed gains are smaller. On ShareGPT, vLLM writes 2.4 times a
 > [!DEFINITION] Compute-bound and memory-bound
 > A system is **compute-bound** when its arithmetic sets the speed, and **memory-bound** when memory sets it. In this paper, "memory-bound" means the amount of KV cache memory limits how many requests run at once. Freeing memory helps only a memory-bound system.
 
+> [!TIP] Try it yourself
+> A memory has 100 slots. Every request has an answer of 4 tokens and holds 5 slots for its whole life. How many run at once? What if a request holds 2, 3, 4 and 5 slots in its four steps?
+
+<details><summary>The answer</summary>
+
+With 5 slots each: 100 × 4 / (4 × 5) = 20 requests. With growing slots, the sum is 2 + 3 + 4 + 5 = 14 slot-steps, so 100 × 4 / 14 = 28.6 requests.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **The gain comes from the batch.** For OPT-13B on ShareGPT, vLLM runs 30.42 requests at once, and Orca (Oracle) runs 13.62.
+> - **Orca (Max) runs exactly 7.00** on both datasets, because it books 2,048 slots for everybody. Our simulator gives the same 7.00.
+> - **A closed form** checks the count: the budget, divided by the slots that an average running request holds.
+> - **More requests are not always as much more speed.** On our laptop, 2.4 times the tokens per step became only 1.3 times the tokens per second.
+> - **When arithmetic is the limit,** saving memory no longer helps. The paper sees this with the 175B model and short requests.
+
+## Check yourself
+
+<details><summary>Why is the average running request longer than the average request?</summary>
+
+Long answers stay in the batch for more steps. At any moment, you are more likely to meet one of them.
+
+</details>
+
+<details><summary>Why does our simulation give more requests for vLLM than the paper?</summary>
+
+The load differs. We send all requests at once and count only while a queue waits. The paper sends them at a fixed rate, so its batch is not always full. Our simulator also leaves out some limits of a real server.
+
+</details>
+
+<details><summary>Why is the gain small for OPT-175B on Alpaca?</summary>
+
+That server has much memory for the cache, and the requests are short. Even the wasteful systems fit enough requests.
+
+</details>
+
+So far each request had one answer. [Sharing, Measured](vllm-sharing-measured.md) tests what happens when requests share memory.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-sharing-measured
+title: "Sharing, Measured: Samples, Beams, Prefixes and Chats"
+description: "How much memory does sharing save on real requests? From 6% to 66%, depending on what is shared. We rebuild one of the paper's figures with a block manager and with a formula, and the two agree to every digit."
+covers: "§6.3, §6.4, §6.5, Figures 14 to 17"
+-->
+One office prints a 20-page manual for each new worker. Another office keeps one copy on a shelf, and each worker adds only their own notes. How much paper does the second office save? It depends on how thick the manual is, and how long the notes are.
+
+vLLM keeps the **KV cache**, the stored keys and values of a request, in **blocks** of 16 tokens. Several answers can use the same block. The paper tests this in four settings: several samples, beam search, a shared instruction, and a chat. This page reads the results, and we rebuild one of them in two ways.
+
+The comparison is **Orca**, which stores a full copy for each answer. Its version **Oracle** knows the length of each answer in advance, which no real system can.
+
 ## Parallel sampling and beam search {§6.3}
 
 > [!PAPER] · Figure 14 · page 11
@@ -539,9 +743,9 @@ Now the reason our speed gains are smaller. On ShareGPT, vLLM writes 2.4 times a
 >
 > **What it means:**
 >
-> Read Figure 14 like Figure 12. From left to right, each request asks for more outputs: 2, 4 or 6 samples on top, 2, 4 or 6 beams below. Every system bends earlier, but Orca bends much earlier than vLLM. Orca stores the prompt once per output, and vLLM once per request.
+> Each curve is flat while the server keeps up, and it bends where the queue starts to grow. From left to right, each request asks for more outputs: 2, 4 or 6 samples on top, 2, 4 or 6 beams below. Every system bends earlier, but Orca bends much earlier than vLLM. Orca stores the prompt once per output, and vLLM once per request.
 >
-> Beam search gains the most because its beams share more than the prompt. As Part 4 showed, beams often agree for many tokens before they split, and vLLM keeps one copy of each shared block.
+> Beam search gains the most because its beams share more than the prompt. Beams [often agree](vllm-beam-search-and-shared-prefixes.md) for many tokens before they split, and vLLM keeps one copy of each shared block.
 
 > [!PAPER] · Figure 15 · page 11
 > [![Figure 15 of the paper: memory saving from sharing KV blocks for OPT-13B on Alpaca. Parallel sampling with 2, 4, 6 outputs: 6.09, 8.53, 9.79 percent. Beam search with width 2, 4, 6: 37.56, 53.13, 55.16 percent](/img/papers/vllm/p5-figure15.png)](/img/papers/vllm/p5-figure15.png)
@@ -555,7 +759,7 @@ Now the reason our speed gains are smaller. On ShareGPT, vLLM writes 2.4 times a
 >
 > Beam search saves much more, because beams share parts of their answers too, not only the prompt.
 
-We rebuild the parallel sampling bars two ways. Method 1 is a small block manager with reference counts and copy-on-write, as in Part 4. Method 2 is a closed form. After the first step, only the $$\lfloor p / 16 \rfloor$$ full prompt blocks stay shared, so with $$n$$ samples and $$\ell = p + g$$ tokens each:
+We rebuild the parallel sampling bars two ways. Method 1 is a small block manager with reference counts and copy-on-write, as in [Part 4](part-4-sharing-scheduling-and-many-gpus.md). Method 2 is a closed form. After the first step, only the $$\lfloor p / 16 \rfloor$$ full prompt blocks stay shared, so with $$n$$ samples and $$\ell = p + g$$ tokens each:
 
 $$
 \text{blocks without sharing} = n \left\lceil \frac{\ell}{16} \right\rceil, \qquad \text{blocks with sharing} = \left\lfloor \frac{p}{16} \right\rfloor + n \left( \left\lceil \frac{\ell}{16} \right\rceil - \left\lfloor \frac{p}{16} \right\rfloor \right)
@@ -563,7 +767,7 @@ $$
 
 Read it this way. $$\lceil \ell / 16 \rceil$$ is the blocks one sample needs for $$\ell$$ tokens, rounded up. Without sharing, each of the $$n$$ samples has all of them. With sharing, the full prompt blocks are stored once, and each sample keeps only its own blocks after them.
 
-A tiny example: $$p = 18$$, two samples, each with 6 new tokens, so $$\ell = 24$$. Without sharing, $$2 \cdot 2 = 4$$ blocks. With sharing, $$1 + 2 \cdot (2 - 1) = 3$$ blocks. That saves 1 block of 4, or 25%, at this step.
+A tiny example: $$p = 18$$, two samples, each with 6 new tokens, so $$\ell = 24$$. Without sharing, $$2 \cdot 2 = 4$$ blocks. With sharing, $$1 + 2 \cdot (2 - 1) = 3$$ blocks. That saves 1 block of 4, or 25%, at this step. For a whole dataset, we add up the blocks of every step of 300 requests, with and without sharing, and compare the two sums.
 
 ```python
 def sharing_refcount(p, o, n, block=16):
@@ -617,7 +821,9 @@ The block manager and the formula agree to every digit. Our Alpaca savings, 4.51
 >
 > **What it means:**
 >
-> Many services put the same long text in front of every user's input: instructions, rules, a few worked examples. Part 4 showed that vLLM can compute the cache of that prefix once and map its blocks into every request. Orca must store a fresh copy in each request's chunk.
+> Many services put the same long text in front of every user's input: instructions, rules, a few worked examples. 
+>
+> vLLM can compute the cache of that prefix [once](vllm-beam-search-and-shared-prefixes.md#shared-prefix). Every request then maps its blocks. Orca must store a fresh copy in each request's chunk.
 >
 > The longer the shared part, the bigger the win. With 80 shared tokens the gain is 1.67×. With 341 shared tokens it is 3.58×, the largest gain over Orca (Oracle) in the paper. Here vLLM saves not only memory but also compute, because the prefix is never processed again.
 
@@ -630,13 +836,67 @@ The block manager and the formula agree to every digit. Our Alpaca savings, 4.51
 >
 > **What it means:**
 >
-> Long chats fill the prompt to its 1,024-token limit, and any answer at all pushes the total past 1,024. The next power of two is 2,048. So Max, Pow2 and Oracle all get the same 2,048-slot chunk, and their curves fall on top of each other.
+> Long chats fill the prompt to its 1,024-token limit, and any answer at all pushes the total past 1,024. The next power of two is 2,048. So Max, Pow2 and Oracle all get the same 2,048-slot chunk, and their curves lie close together.
 >
 > This is the buddy allocator's rounding at its worst. It shows why even a perfect length prediction cannot save a contiguous design. The blocks of vLLM grow 16 tokens at a time, so the same answer costs only the blocks it uses.
 
+> [!TIP] Try it yourself
+> Blocks hold 16 tokens. A prompt has 40 tokens, there are 4 samples, and each has written 10 tokens. How many blocks are used without and with sharing, and what is the saving?
+
+<details><summary>The answer</summary>
+
+Each sample has 50 tokens, so 4 blocks. Without sharing: 16 blocks. The prompt has 2 full blocks. With sharing: 2 + 4 × (4 − 2) = 10 blocks. The saving is 6 of 16, or 37.5%.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Parallel samples** share only the full blocks of the prompt. The paper saves 6.1% to 9.8% on short Alpaca prompts and 16.2% to 30.5% on ShareGPT.
+> - **Beams** also share parts of their answers: 37.6% to 55.2%, and 44.3% to 66.3%.
+> - **A shared instruction** of 341 tokens gave 3.58 times the throughput of Orca (Oracle), because it is stored once and computed once.
+> - **In a chat with long prompts,** all three versions of Orca end up with the same 2,048 slots, and vLLM takes twice their load.
+> - **Our two counts agree** in every digit: a block manager that simulates each step, and a formula.
+
+## Check yourself
+
+<details><summary>Why do short prompts save so little?</summary>
+
+Only full blocks stay shared. A prompt of 18 tokens has one full block of 16, and everything after it belongs to one sample.
+
+</details>
+
+<details><summary>Why do the three versions of Orca behave the same in the chat test?</summary>
+
+Most prompts are cut at exactly 1,024 tokens, so with any answer the total is more than 1,024. The next power of two is 2,048 for all three.
+
+</details>
+
+<details><summary>What saves computing time, and not only memory?</summary>
+
+The shared prefix. Its keys and values are computed once, so each request computes only its own part. Its attention still reads the shared cache.
+
+</details>
+
+Every design has a price. [The Ablations and the Limits](vllm-ablations-and-limits.md) asks what the blocks cost, and when the idea is not worth it.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-ablations-and-limits
+title: "The Ablations and the Limits"
+description: "Looking up blocks makes attention 20% to 26% slower. Blocks can be too small and too large, and a stopped request can come back in two ways. We read the price of the design, and where the authors say not to use it."
+covers: "§7 to §10, Figures 18 and 19"
+-->
+A library that puts books on any free shelf never runs out of gaps. But every reader must first look into the catalogue. Is the walk to the catalogue worth it?
+
+vLLM stores the **KV cache**, the keys and values of each request, in small **blocks** wherever there is room. A table says where each block is. That fits many more requests into memory. 
+
+This page reads the other side. What does the table cost? How large should a block be? How does a request come back that had to leave? And when is the whole idea the wrong tool?
+
 ## The cost of the indirection {§7.1}
 
-An **ablation** test removes or changes one part of a system to see what that part contributes. Section 7 asks what vLLM's design costs and which settings are right.
+An **ablation** test removes or changes one part of a system to see what that part contributes. In §7, the paper asks what vLLM's design costs and which settings are right.
 
 > [!DEFINITION] Kernel
 > One program that runs on the GPU, on thousands of threads at once. The attention of one layer is one kernel. The block table adds a step to that kernel: before it reads a block, it looks up where the block lives.
@@ -649,7 +909,7 @@ An **ablation** test removes or changes one part of a system to see what that pa
 >
 > **What it means:**
 >
-> Nothing is free. A contiguous kernel computes one address and reads straight through. The paged kernel must first look up each block in the block table. Figure 18a measures the cost: the vLLM lines sit a little above the FasterTransformer lines at every context length.
+> Nothing is free. A contiguous kernel computes one address and reads straight through. The paged kernel must first look up each block in the block table. Figure 18a measures the cost: the vLLM lines sit above the FasterTransformer lines at every context length. Not every point fits the text. For a batch of 8 and 64 tokens, we read about 31 against 22 microseconds, which is about 40% more.
 >
 > The authors' argument is about proportion. The large matrix products of the other layers are not touched, so a slower attention costs only part of a step. In return, the batch is two or more times larger.
 
@@ -663,11 +923,13 @@ An **ablation** test removes or changes one part of a system to see what that pa
 >
 > **What it means:**
 >
-> Block size is a tug of war between two costs. Small blocks waste no memory, but the GPU reads them in tiny pieces, and many tiny reads are slow. Large blocks are read efficiently, but the last block of each request is mostly empty. An Alpaca request of 80 tokens in a 256-token block wastes more than two thirds of it.
+> Block size is a tug of war between two costs. Small blocks waste little memory, but the GPU reads them in tiny pieces, and many tiny reads are slow. Large blocks are read efficiently, but the last block of each request is mostly empty. An Alpaca request of 80 tokens in a 256-token block wastes more than two thirds of it.
 >
 > Figure 18b shows both sides. At block sizes 1 to 4, latency is high on both datasets: that is the slow-read side. Above 64, Alpaca's latency climbs steeply: that is the fragmentation side. In between, at 16 and 32, both datasets do well. The paper picks 16.
 
-Our simulator can show only one side of this tug of war. It counts memory exactly, but its step time does not depend on the block size, so tiny blocks cost nothing in it. We run vLLM with block sizes 1 to 256, at the rate where 16-token blocks reach our 0.1 s/token line:
+Our simulator can show only one side of this tug of war. It counts memory exactly, but its step time does not depend on the block size, so tiny blocks cost nothing in it. We run vLLM with block sizes 1 to 256, at about the rate where 16-token blocks cross our 0.1 s/token line. (On ShareGPT we round this rate to 3.0, where the latency is still 0.076.)
+
+The output:
 
 ```text
 == 7. Figure 18b rebuilt: vLLM in the simulator with block sizes 1 to 256 (memory only, no kernel cost)
@@ -677,14 +939,11 @@ Alpaca at 102.3 req/s: 1: 0.084, 2: 0.085, 4: 0.086, 8: 0.092, 16: 0.100, 32: 0.
 
 {{FIG:p5_fig18b|Our simulator with block sizes 1 to 256. Without a kernel cost, small blocks are free, so only the right side of the paper's Figure 18b appears: large blocks hurt, and they hurt short Alpaca requests far more.}}
 
-The right side of the paper's figure appears clearly. From 16 to 256, Alpaca's latency grows almost four times, from 0.100 to 0.392 s/token. ShareGPT's grows by about half, from 0.076 to 0.150. Short requests suffer more from large blocks, as the paper says.
+The right side of the paper's figure appears clearly. From 16 to 256, Alpaca's latency grows almost four times, from 0.100 to 0.392 s/token. ShareGPT's about doubles, from 0.076 to 0.150. Short requests suffer more from large blocks, as the paper says.
 
 The left side does not appear, and that is the lesson. In our simulator, block size 1 is the best. The paper's high latency at block sizes 1 to 4 comes from the GPU kernel, which we did not model. So memory alone pushes toward small blocks, and the GPU kernel sets the lower limit.
 
 ## Recompute or swap {§7.3}
-
-> [!NOTE] Where this idea comes from: swapping
-> Operating systems have done this since the early 1960s. The Atlas computer at Manchester kept the pages that a program was not using on a magnetic drum, and brought them back on demand. Today the drum is a disk, and the move is called swapping. The vLLM engine does the same with GPU memory and CPU memory: CPU memory plays the disk.
 
 > [!PAPER] · Figure 19 · page 13
 > [![Figure 19 of the paper: (a) time in milliseconds of recompute, swap in, swap out and swap in plus out against block size; (b) normalized latency of recompute and swap against block size for OPT-13B on ShareGPT](/img/papers/vllm/p5-figure19.png)](/img/papers/vllm/p5-figure19.png)
@@ -694,9 +953,11 @@ The left side does not appear, and that is the lesson. In our simulator, block s
 >
 > **What it means:**
 >
-> Part 4 described the two ways to bring back a preempted request. Swapping copies its blocks to CPU memory and back. Recomputing throws the blocks away and runs the prompt phase again over the prompt and the tokens written so far.
+> When no block is free, vLLM stops a request and [brings it back later](vllm-when-memory-runs-out.md) in one of two ways. Swapping copies its blocks to CPU memory and back. Recomputing throws the blocks away and runs the prompt phase again over the prompt and the tokens written so far.
 >
 > Each copy between CPU and GPU has a fixed start-up cost, whatever its size. With 1-token blocks, a request's cache becomes thousands of tiny copies, and the start-up costs dominate. Recomputation does not care about blocks at all: it is one prompt pass, one big matrix product of the kind GPUs do well.
+>
+> The "20%" does not fit the paper's own chart. In panel (a), recomputation stays near 40 ms. Swapping both ways falls from about 137 ms to about 33 ms. So with large blocks, recomputation takes about 20% longer than swapping, and with small blocks it takes less. Read the sentence as "at most about 20% above swapping".
 
 > [!DEFINITION] PCIe bandwidth
 > PCIe is the link between the CPU's memory and the GPU. Its bandwidth is how many bytes per second it moves. A big copy reaches the full bandwidth; a tiny copy spends most of its time starting up, so its effective bandwidth is low.
@@ -736,22 +997,22 @@ swap in + out against recompute: 599x slower at block size 1, 2.8x at block size
 
 {{FIG:p5_fig19|Our laptop version of Figure 19a, on a log scale. Swapping gets cheaper as blocks grow, because there are fewer copies. Recomputing does not depend on the block size at all.}}
 
-The shape is the paper's. With 1-token blocks, the cache becomes 24,576 copies: 7,350 ms to move it out and 5,299 ms to move it back. With 256-token blocks it is 96 copies, 29.2 ms out and 29.4 ms back. The start-up cost of each copy dominates. Recomputation takes 21.1 ms at every block size.
+The shape is the paper's. With 1-token blocks, the cache becomes 24,576 copies: 7,350 ms to move it out and 5,299 ms to move it back. With 256-token blocks it is 96 copies, 29.2 ms out and 29.4 ms back. The start-up cost of each copy dominates. Recomputation does not use blocks. We timed it once, at 21.1 ms.
 
-The ending differs. On the A100, swapping wins at large blocks. On our laptop, recomputation wins at every size, by 2.8 times even at 256. An Apple laptop has no PCIe link, each small copy is a separate GPU command, and a 125M model recomputes 1,024 tokens very quickly. So the winner depends on the hardware, which is why vLLM supports both.
+The ending differs. On the A100, swapping wins at large blocks. On our laptop, recomputation wins at every size, by 2.8 times even at 256. An Apple laptop has one memory for CPU and GPU and no PCIe link. Each small copy has its own start-up cost, and a 125M model recomputes 1,024 tokens very quickly. So the winner depends on the hardware, and the vLLM of the paper supports both.
 
 ## What the idea is good for {§8}
 
 > [!PAPER] · §8 · page 13
 > [![The discussion paragraph on other GPU workloads, with dynamic memory allocation, bound by the GPU memory capacity, tensor shapes are typically static, primarily compute-bound and may rather degrade the performance highlighted](/img/papers/vllm/p5-disc-other.png)](/img/papers/vllm/p5-disc-other.png)
 >
-> **What it says:** paging works for LLM serving because the workload needs "dynamic memory allocation" and its performance is "bound by the GPU memory capacity". That is not true of every GPU workload. In training, "tensor shapes are typically static". Serving smaller models is "primarily compute-bound". There, vLLM's techniques "may rather degrade the performance".
+> **What it says:** paging works for LLM serving because the workload needs "dynamic memory allocation" and its performance is "bound by the GPU memory capacity". That is not true of every GPU workload. In training, "tensor shapes are typically static". Serving neural networks that are not LLMs is "primarily compute-bound". There, vLLM's techniques "may rather degrade the performance".
 >
 > **What it means:**
 >
 > This paragraph says when not to use the idea. Paging pays off only when two things are true at once. Memory needs must change at run time in ways nobody can predict, and memory, not arithmetic, must limit the speed. LLM serving has both.
 >
-> Training has neither: every batch has the same shapes, so a framework can plan all memory before the first step. Smaller models on a server are limited by arithmetic. There, the block table is just an extra lookup, the 20% to 26% of §7.1 with nothing to buy.
+> Training usually has neither: the batches have known shapes, so a framework can plan the memory before the first step. Many other networks, such as image models, are limited by arithmetic when they are served. There, the block table is just an extra lookup, a price with nothing to buy.
 
 > [!PAPER] · §8 · page 13
 > [![The start of the paragraph on LLM-specific optimizations, with application-specific semantics and all-or-nothing highlighted](/img/papers/vllm/p5-disc-llm.png)](/img/papers/vllm/p5-disc-llm.png)
@@ -793,27 +1054,56 @@ The ending differs. On the A100, swapping wins at large blocks. On our laptop, r
 
 Some limits are the paper's. Orca was not public, so the authors rebuilt it with an assumed buddy allocator. The largest numbers, 8× and 22×, compare against Orca (Max) and FasterTransformer; against the best possible Orca the ShareGPT gain is 1.7× to 2.7×. Arrival times are random, while real traffic comes in bursts. And the gain shrinks when memory is not the limit, as Figure 12 (f) and §8 say.
 
-Some limits are ours. The simulator is a model, not vLLM. Its clock comes from OPT-125M on a busy laptop, with a fit that is off by up to 29%. It also leaves out some limits of a real server. On our laptop a larger batch makes each step much slower than on an A100, so our speed gains are smaller than the paper's. What our runs show reliably is the memory side: how many requests fit, and why.
+Some limits are ours. The simulator is a model, not vLLM. Its clock comes from OPT-125M on a busy laptop, with a fit that is off by up to 29%. It also leaves out some limits of a real server. 
+
+In it, a larger batch makes each step slower: 19.8 ms with Orca (Oracle) and 36.6 ms with vLLM on ShareGPT. So 2.4 times the tokens a step become only 1.3 times the tokens a second. We did not measure this on an A100.
+
+ What our runs show reliably is the memory side: how many requests fit, and why.
+
+> [!TIP] Try it yourself
+> Attention takes 30% of a step, and the block table makes attention 25% slower. How much longer is the step? Is it worth it if the batch becomes twice as large and the step takes 1.5 times as long because of that?
+
+<details><summary>The answer</summary>
+
+The step becomes 0.7 + 0.3 × 1.25 = 1.075 times as long, so 7.5% longer. With both effects it takes 1.075 × 1.5 = 1.61 times as long, but writes 2 times the tokens. That is 1.24 times the throughput.
+
+</details>
 
 > [!TAKEAWAYS] Key takeaways
-> - **Table 1** is a division: KV cache memory over the cache of one token. OPT-13B on one A100 gets 15.7K slots, enough for only 7 requests that book 2,048 tokens.
-> - **Normalized latency** is time in the system divided by answer length. Its curve stays flat, then bends up where the queue starts to grow without end. The bend is the capacity.
-> - **"2 to 4 times"** compares the request rates at which two systems reach the same latency. On ShareGPT, vLLM sustains 1.7× to 2.7× the rate of Orca (Oracle); our laptop simulation gives 1.4×.
-> - **The cause is batch size.** On ShareGPT, OPT-13B runs 30.42 requests at once with vLLM against 13.62 with Orca (Oracle). Our simulator gives 37.54 against 14.91, and exactly 7.00 for Orca (Max).
-> - **Sharing helps most with long prompts and beam search:** up to 66.3% memory saved in the paper. Our block manager and closed form agree exactly.
-> - **The paged kernel is 20% to 26% slower in attention**, a price the larger batches repay.
-> - **Block size 16** balances slow tiny reads against wasted large blocks; our memory-only simulator shows only the waste side.
-> - **Swap or recompute** depends on the hardware. On our laptop, recomputing beat swapping at every block size.
-> - **Paging is not for every workload.** It helps when memory needs change unpredictably and memory limits the speed.
+> - **The price of the table:** the attention kernel is 20% to 26% slower. The rest of the step does not change.
+> - **The size of a block:** small blocks are slow to read, large blocks stay half empty. The paper takes 16 tokens.
+> - **Swap or compute again:** swapping is slow with small blocks. Computing again takes the same time for every block size. On our laptop it always won.
+> - **Not for everything:** paging helps when the memory needs change in ways nobody can predict, and when memory is the limit.
+> - **The largest gains,** 8 and 22 times, are against the most wasteful systems. Against the best possible Orca, the gain on ShareGPT is 1.7 to 2.7 times.
 
-**Next, in Part 6:** build it from scratch. A small paged KV cache and serving loop in Python, checked against a library model.
+## Check yourself
+
+<details><summary>Our simulator finds a block size of 1 best. Why is this wrong for a real server?</summary>
+
+The simulator counts only memory. Tiny blocks are slow for the GPU to read, and it does not model that.
+
+</details>
+
+<details><summary>Why does paging not help in training?</summary>
+
+All batches have the same shapes. The program can plan its memory before the first step.
+
+</details>
+
+<details><summary>Orca schedules better, vLLM stores better. Why does one need the other?</summary>
+
+Scheduling at every step makes requests come and go all the time. That makes the memory harder to manage, and blocks solve exactly this.
+
+</details>
+
+You have seen every idea of the paper. [Part 6](part-6-build-it-from-scratch.md) builds them in Python, one after another, until a small server runs.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script behind this part is [`code/papers/vllm/vllm_part5.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_part5.py). It checks Table 1 and counts the lengths of ShareGPT and Alpaca requests. It times OPT-125M steps on the laptop GPU and fits a step-time model. Then it runs the serving simulator for five systems and checks its batch sizes with a closed form.
+The script behind these six pages is [`code/papers/vllm/vllm_part5.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_part5.py). It checks Table 1 and counts the lengths of ShareGPT and Alpaca requests. It times OPT-125M steps on the laptop GPU and fits a step-time model. Then it runs the serving simulator for five systems and checks its batch sizes with a closed form.
 
-Last, it counts the blocks of parallel sampling two ways, sweeps the block size, and times swapping against recomputing. Every number is saved in `results/part5.json`. On an Apple M-series laptop it takes a few minutes after the downloads. The timings change from run to run.
+Last, it counts the blocks of parallel sampling two ways, sweeps the block size, and times swapping against recomputing. The numbers are saved in `results/part5.json`, and the full output is in `results/part5_stdout.txt`. On an Apple M-series laptop it takes a few minutes after the downloads. The timings change from run to run.
 
 ```bash
 pip install torch transformers datasets numpy
@@ -826,4 +1116,4 @@ python vllm_part5.py   # downloads facebook/opt-125m, two OPT configs, tatsu-lab
 
 ## The paper and the code
 
-[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)

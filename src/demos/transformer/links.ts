@@ -1,5 +1,5 @@
 /* Links from the demo to the parts of the series that explain each step. */
-const S = '/papers/transformer/'
+export const S = '/papers/transformer/'
 export const BG = S + 'background-the-road-to-the-transformer'
 export const P1 = S + 'part-1-the-big-idea'
 export const P2 = S + 'part-2-the-architecture'

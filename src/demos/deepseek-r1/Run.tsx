@@ -168,7 +168,7 @@ export default function Run() {
         </div>
       </Step>
       <ReadMore>
-        The two runs are read in detail in <Link to={`${P8}#the-run-first-try-the-base-model`}>Part 8, GRPO from scratch on a pretrained model</Link>.
+        The two runs are read in detail in <Link to={`/papers/deepseek-r1/r1-the-laptop-run#the-run-first-try-the-base-model`}>Part 8, GRPO from scratch on a pretrained model</Link>.
       </ReadMore>
     </div>
   )

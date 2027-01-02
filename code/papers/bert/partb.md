@@ -1,32 +1,30 @@
 ---
-title: "Before and After BERT"
+title: "Before BERT: Counting Words, Word Vectors and Memory"
 label: Background
-description: "How machines learned to read: from counting word pairs to word vectors, recurrent networks, attention and pre-training, then BERT and everything after it, up to 2026. With the maths of each step and small runs you can check."
-covers: "From n-grams (1948) to UltraBERT (2026)"
+description: "Three ways to guess a word, each with its equation and a small run: count pairs, give each word a vector, and read in order with a memory. And the weak point of each."
+covers: "From n-grams to LSTMs"
 date: 2026-10-21
 tags: [bert, nlp, history, word2vec, transformers, pre-training]
 ---
 
-BERT did not come from nowhere. It joined three ideas that took decades to grow: words as vectors, attention, and pre-training on plain text. After BERT, the field split into new branches. One of them grew into the chat models of today, and BERT's own branch is still growing in 2026.
+A phone suggests the next word while you type. After "good" it offers "morning". It has seen this pair many times. But after "good zebra" it has nothing to offer, because nobody writes that.
 
-This page tells that story in order, with the key equation of each step and a small run you can check. Read it before Part 1 if you want the background, or after Part 6 to see where BERT stands.
+Counting was the first good way to guess a word, and this is its weak point. BERT also guesses words, and it joined ideas that took decades to grow. This page shows the first three steps on that road: counts, word vectors, and networks that read in order. What did each one solve, and what was left?
 
-{{FIG:pb_timeline|The road to BERT and beyond. Blue steps came before BERT; orange steps came after it. Each step fixed a weakness of the one before.}}
+{{FIG:pb_timeline|The road to BERT and beyond. Blue steps came before BERT; orange steps came after it. Many steps answered a weakness of an earlier one.}}
 
 ## The one question every model answers
 
-Every model on this page answers the same question in some form: given some words, which word fits here? A model that answers it well has learned a lot about language. To guess the word after "The capital of France is", it must know some geography. To guess the word after "She dropped the glass and it", it must know some physics.
+Every model in this story answers the same question in some form: given some words, which word fits here? A model that answers it well has learned a lot about language. To guess the word after "The capital of France is", it must know some geography. To guess the word after "She dropped the glass and it", it must know some physics.
 
 The question can be asked in two ways, and the difference matters for BERT. A **left-to-right** model sees only the words before the gap and guesses the next word. A **fill-in-the-blank** model sees the words on both sides of the gap. BERT is the second kind. Most of the models before it, and most of the famous ones after it, are the first kind.
 
 > [!DEFINITION] Language model
 > A model that gives a probability to each possible next word, given the words so far. A good language model gives high probability to the words that really come next.
 
-## Before BERT
+## Step 1: counting words (n-grams)
 
-### Step 1: counting words (n-grams)
-
-The oldest method is to count. In 1948, the mathematician Shannon showed how to imitate English text. He picked each letter or word from counts of what followed the previous ones. This became the **n-gram model**, the standard tool of speech recognition and translation for decades.
+The oldest method is to count. It became the **n-gram model**, the standard tool of speech recognition and translation for decades.
 
 The idea is simple. To guess the word after "the", look at every "the" in a large text and count the words that follow it. If "first" follows "the" 1.2% of the time, then the model says $$P(\text{first} \mid \text{the}) = 0.012$$.
 
@@ -56,7 +54,6 @@ def p_bigram(prev, w):
     """Add-one smoothing: every pair gets one extra imaginary count, so no probability is zero."""
     return (bi[(prev, w)] + 1) / (uni[prev] + V)
 
-
 def p_interp(prev, w, lam=0.7):
     """Interpolation: trust the pair count with weight lam, fall back on the single-word count otherwise."""
     ml = bi[(prev, w)] / uni[prev] if uni[prev] else 0.0
@@ -80,9 +77,9 @@ The result shows both the power and the weakness of counting. With one word of c
 
 The deeper problem is the last useful line: 36.3% of the word pairs in the test text never appear in the 1.7 million training words. Counting cannot generalise. The pair "cat sat" teaches it nothing about "dog sat", because to a counter, "cat" and "dog" are just different symbols. Longer contexts make this worse, since most triples and quadruples are never seen at all.
 
-### Step 2: words as vectors (word2vec)
+## Step 2: words as vectors (word2vec)
 
-The fix is to give each word a list of numbers, a **vector**, so that similar words get similar vectors. Then "dog sat" can borrow from "cat sat", because "dog" and "cat" are close. Yoshua Bengio and colleagues showed in 2003 that a neural network can learn such vectors while it learns to predict the next word. It worked, but it was slow.
+The fix is to give each word a list of numbers, a **vector**, so that similar words get similar vectors. Then "dog sat" can borrow from "cat sat", because "dog" and "cat" are close. A neural network can learn such vectors while it learns to predict the next word. An early model of 2003 showed this. It worked, but it was slow.
 
 > [!DEFINITION] Word vector (embedding)
 > A list of numbers, often 100 to 300 of them, that stands for one word. Words used in similar ways get vectors that point in similar directions. "Embedding" means the same thing.
@@ -94,9 +91,9 @@ The fix is to give each word a list of numbers, a **vector**, so that similar wo
 >
 > **What it means:**
 >
-> This is the paper that made word vectors cheap. Bengio's model had a large network on top of the vectors. word2vec threw almost all of it away. It kept only the vectors and a dot product between them. The model became so simple that it could read a billion words in a day.
+> This is the paper that made word vectors cheap. The earlier model had a large network on top of the vectors. word2vec removed almost all of it. It kept only the vectors and a dot product between them. The model became so simple that it could read a billion words in a day.
 >
-> The trade was deliberate. A simpler model learns less per word, but it can read a thousand times more words. That lesson, that more data can beat a cleverer model, comes back again and again in this story.
+> The trade was deliberate. A simpler model learns less per word, but it can read many more words. That lesson, that more data can beat a cleverer model, comes back again and again in this story.
 
 > [!PAPER] Mikolov et al. (2013), Efficient Estimation of Word Representations in Vector Space · §1.1 · page 2
 > [![The passage about vector arithmetic, with simple algebraic operations and results in a vector that is closest to the vector representation of the word Queen highlighted](/img/papers/bert/pb-w2v-king.png)](/img/papers/bert/pb-w2v-king.png)
@@ -107,7 +104,7 @@ The fix is to give each word a list of numbers, a **vector**, so that similar wo
 >
 > This result made word vectors famous. Directions in the vector space seem to carry meaning. The step from "man" to "woman" is about the same as the step from "king" to "queen". Nobody told the model about gender or royalty; it found these directions by reading text.
 >
-> The result needs a lot of text, as our run below shows. It also has a hidden limit that BERT later fixes: each word gets exactly one vector.
+> The result needs a lot of text, as our run shows. There is also a hidden limit: each word gets exactly one vector.
 
 The second word2vec paper gave the training objective that most people use, **skip-gram with negative sampling**. The skip-gram idea: for each word in the text, predict the words around it.
 
@@ -127,7 +124,7 @@ The second word2vec paper gave the training objective that most people use, **sk
 >
 > **What it means:**
 >
-> Computing a real probability means comparing the centre word with every word of the vocabulary, which is slow. Negative sampling asks an easier question: is this pair real, or did I draw it at random? The model learns to say "yes" to the real neighbour and "no" to a few random words. That is enough to learn good vectors, and it is much faster.
+> Computing a real probability means comparing the centre word with every word of the vocabulary, which is slow. Negative sampling asks an easier question: is this pair real, or is it drawn at random? The model learns to say "yes" to the real neighbour and "no" to a few random words. That is enough to learn good vectors, and it is much faster.
 
 Here is the objective for one centre word $$w_I$$ and one real neighbour $$w_O$$, written as a loss to make small:
 
@@ -151,7 +148,6 @@ def sgns_loss_by_hand(c, o, k):
     pos = (u_out(o) * vc).sum(-1)                           # (B,)   score of the real context word
     neg = torch.bmm(u_out(k), vc[:, :, None])[..., 0]       # (B, K) scores of the noise words
     return -(F.logsigmoid(pos) + F.logsigmoid(-neg).sum(-1)).mean()
-
 
 def sgns_loss_library(c, o, k):
     """Method 2: the same as binary classification, real pair = 1, noise pair = 0, with PyTorch's BCE."""
@@ -177,14 +173,14 @@ king - man + woman: closest words vira, narasimha, eldest, brienne, regency; "qu
 
 The two losses agree to six decimal places. The neighbours show what word vectors learn. "France" sits among other European countries, and "river" among tributaries and confluences. "King" sits among the names of kings from the Wikipedia articles, which is not wrong: the model groups words that occur in the same places.
 
-The famous analogy fails here: "queen" comes 445th. Our text is under 2 million words; the paper's Google News text had 6 billion. Vector arithmetic needs a lot of reading before the directions line up. Keep this in mind, because it is exactly why pre-training on huge text became the rule.
+The famous analogy fails here: "queen" comes 445th. Our text is under 2 million words; the paper's Google News text had 6 billion. Vector arithmetic needs a lot of reading before the directions line up. This is one reason why pre-training on very large text became the rule.
 
 Now look at "bank". Its neighbours are all about rivers: waterway, Susquehanna, Loyalsock Creek. In these Wikipedia articles, banks are mostly river banks. A money bank in a new sentence would get the same vector, because word2vec has **one vector per word**. That is the limit that ELMo and BERT remove.
 
 > [!DEFINITION] Static and contextual vectors
 > A **static** vector is fixed for a word, whatever sentence it is in (word2vec, GloVe). A **contextual** vector is computed for each use of a word from the words around it (ELMo, BERT). "Bank" in "river bank" and "bank loan" gets one static vector but two contextual ones.
 
-### Step 3: reading in order (RNNs and LSTMs)
+## Step 3: reading in order (RNNs and LSTMs)
 
 Word vectors give each word a meaning, but a sentence is more than a bag of words. "Dog bites man" and "man bites dog" use the same words. A **recurrent neural network**, or RNN, reads the words in order and keeps a running summary, its **hidden state**:
 
@@ -234,12 +230,77 @@ largest relative difference between the two methods: 0.0e+00
 
 Both methods agree exactly. Ten words back, the signal is 66,000 times weaker than at the last word. Twenty words back it is a billion times weaker. A plain RNN cannot learn that a word at the start of a paragraph matters for a word at the end.
 
-The **LSTM** (long short-term memory), published by Hochreiter and Schmidhuber in 1997, fixed much of this. It adds a separate memory cell and gates that decide what to keep, what to forget and what to output. Because the cell is updated by addition rather than repeated multiplication, a signal can pass through many steps without fading. By 2014, LSTMs were the standard tool for text.
+The **LSTM** (long short-term memory), published in 1997, fixed much of this. It adds a separate memory cell and gates that decide what comes in and what goes out. The gate that forgets was added some years later. Because the cell is updated by addition rather than repeated multiplication, a signal can pass through many steps without fading. By 2014, LSTMs were the standard tool for text.
 
 > [!DEFINITION] LSTM
 > Long short-term memory: an RNN with a memory cell and three gates (input, forget, output). The gates are small networks with outputs between 0 and 1 that scale what enters, stays in and leaves the cell.
 
-### Step 4: from one vector to attention (seq2seq)
+> [!TIP] Try it yourself
+> The text is "a b a b a c". What does a bigram model give for $$P(b \mid a)$$? And what does add-one smoothing give, with three different words?
+
+<details><summary>The answer</summary>
+
+"a" appears three times with a word after it: twice "b" and once "c". So $$P(b \mid a) = 2/3$$. With add-one smoothing it is $$(2 + 1)/(3 + 3) = 1/2$$.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - A **bigram** model counts pairs. In our run, one word of context halves the perplexity, from 2,079 to 1,059.
+> - But 36.3% of the word pairs in the test text never occur in the training text. Counting cannot share knowledge between similar words.
+> - **word2vec** gives each word one vector. Real neighbours are pushed together, random words apart.
+> - One vector for each word cannot separate the two meanings of "bank".
+> - An **RNN** reads in order, but the signal fades. Ten words back, it is 66,000 times weaker in our run.
+
+## Check yourself
+
+<details><summary>Why is a perplexity of 8,342 worse than 2,079, although that model sees one word more?</summary>
+
+Add-one smoothing gives too much chance to pairs that never occur. So the real pairs get too little.
+
+</details>
+
+<details><summary>Why does negative sampling use random words?</summary>
+
+To compare with the whole vocabulary is slow. Some random words are enough to teach "this pair is not real".
+
+</details>
+
+<details><summary>How does an LSTM keep a signal alive?</summary>
+
+It updates its memory cell by adding, and not by multiplying again and again.
+
+</details>
+
+The network reads in order, but it must still press a sentence into one vector. Next: [attention, and then pre-training](bert-from-attention-to-pre-training.md).
+
+<details>
+<summary>Run it yourself</summary>
+
+```bash
+pip install torch transformers datasets
+python bert_partb.py      # about three minutes; downloads WikiText-2 and BERT-base
+```
+
+<figure><img src="/img/papers/bert/partb-run.png" alt="Terminal output of bert_partb.py: the bigram perplexities, the word2vec training and neighbours, the RNN gradient table, the bank similarities, the scaling law and the benchmark scores" loading="lazy" /><figcaption>The full output of bert_partb.py, as it ran for this page.</figcaption></figure>
+
+</details>
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [word2vec](https://arxiv.org/abs/1301.3781) · [Negative sampling](https://arxiv.org/abs/1310.4546) · [LSTM](https://direct.mit.edu/neco/article/9/8/1735/6109/Long-Short-Term-Memory) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-from-attention-to-pre-training
+title: "From Attention to Pre-training"
+description: "How one vector for a whole sentence became attention, attention became the Transformer, and three models of 2018 learned from plain text first. BERT stands where these roads meet."
+covers: "From seq2seq to BERT"
+-->
+
+An interpreter listens to a speech of one minute and then repeats it in French, from memory. With five words this is easy. With a hundred, something gets lost. It would help to look back at the notes for each French word.
+
+A translation network of 2014 had the same trouble. The cure was called **attention**, and it changed everything after it. This page follows the road from there to BERT. Why did attention replace memory, and why did models begin to read plain text before they learned a task?
+
+## Step 4: from one vector to attention (seq2seq)
 
 In 2014 the LSTM was used for translation, and the way it was used set up the next big idea.
 
@@ -252,7 +313,7 @@ In 2014 the LSTM was used for translation, and the way it was used set up the ne
 >
 > One LSTM, the **encoder**, reads the English sentence and ends with one hidden state. A second LSTM, the **decoder**, starts from that state and writes the French sentence word by word. The whole meaning of the input must fit into that one vector.
 >
-> This design, **sequence to sequence** or seq2seq, worked surprisingly well. But think about what it asks. A sentence of 5 words and a sentence of 50 words must both be squeezed into the same few hundred numbers.
+> This design, **sequence to sequence** or seq2seq, worked surprisingly well. But think about what it asks. A sentence of 5 words and a sentence of 50 words must both be squeezed into the same 8,000 numbers.
 
 > [!DEFINITION] Encoder and decoder
 > An **encoder** reads an input and turns it into vectors. A **decoder** produces an output, one token at a time, from those vectors. BERT is an encoder only; GPT is a decoder only; translation models use both.
@@ -286,9 +347,9 @@ A tiny example. Three input words have scores 2, 0 and 0 for the current output 
 > [!DEFINITION] Softmax
 > A function that turns a list of scores into weights that are positive and add up to 1: $$\text{softmax}(z)_i = e^{z_i} / \sum_k e^{z_k}$$. The largest score gets the largest weight.
 
-### Step 5: attention only (the Transformer)
+## Step 5: attention only (the Transformer)
 
-By 2017, every good translation model was an RNN with attention on top. The RNN still read the words one at a time, so training could not use the full parallel power of a GPU.
+By 2017, most of the best translation models were RNNs with attention on top. The RNN still read the words one at a time, so training could not use the full parallel power of a GPU.
 
 > [!PAPER] Vaswani et al. (2017), Attention Is All You Need · §1 · page 2
 > [![The passage on recurrent models, with inherently sequential nature precludes parallelization and The fundamental constraint of sequential computation, however, remains highlighted](/img/papers/bert/pb-transformer.png)](/img/papers/bert/pb-transformer.png)
@@ -314,9 +375,9 @@ $$
 
 This is Bahdanau's weighted sum again, done for all words at once with matrices. $$Q$$, $$K$$ and $$V$$ hold the queries, keys and values of all words as rows, and $$d_k$$ is the length of a key. Dividing by $$\sqrt{d_k}$$ keeps the scores in a range where the softmax still learns. The [Transformer series](/papers/transformer/) works through it in full; here we need only the idea that every word reads every other word in one step.
 
-The Transformer had two halves, an encoder and a decoder, for translation. The next year, two groups took one half each. GPT took the decoder. BERT took the encoder.
+The Transformer had two halves for translation, an encoder and a decoder. The next year, two groups took one half each. GPT took the decoder. BERT took the encoder.
 
-### Step 6: pre-training arrives (2018)
+## Step 6: pre-training arrives (2018)
 
 All the models so far were trained for one task at a time, from scratch or from word vectors. In 2018, three papers showed a better way: train a language model on lots of plain text first, then reuse it.
 
@@ -330,7 +391,7 @@ All the models so far were trained for one task at a time, from scratch or from 
 >
 > **What it means:**
 >
-> Computer vision had done this for years: train a network on millions of photos, then fine-tune it to spot tumours or tell cats from dogs. ULMFiT did the same for text. It trained an LSTM language model on Wikipedia, then fine-tuned the whole model, layer by layer, for each classification task. With only 100 labelled examples, it matched a model trained from scratch on 100 times more data.
+> Computer vision had done this for years: train a network on millions of photos, then fine-tune it to spot tumours or tell cats from dogs. ULMFiT did the same for text. It trained an LSTM language model on Wikipedia, then fine-tuned the whole model, layer by layer, for each classification task. On film reviews, 100 labelled examples were as good as training from scratch on 10 times more data. With 50,000 unlabelled reviews added, they were as good as 100 times more.
 
 > [!PAPER] Peters et al. (2018), Deep Contextualized Word Representations · §1 · page 1
 > [![The ELMo introduction, with each token is assigned a representation that is a function of the entire input, bidirectional LSTM and language model (LM) objective highlighted](/img/papers/bert/pb-elmo.png)](/img/papers/bert/pb-elmo.png)
@@ -375,15 +436,15 @@ Read it this way. $$k$$ is the position of the token. $$h_{k,j}^{LM}$$ is the st
 >
 > **What it means:**
 >
-> This is the bigram model of Step 1, grown up. The probability of each token still depends only on the tokens before it, but now on up to $$k$$ of them. A 12-layer Transformer replaces the table of counts. The left-to-right direction is the same. That is the one thing BERT changes.
+> This is the [bigram model](background-before-and-after-bert.md#step-1-counting-words-n-grams), grown up. The probability of each token still depends only on the tokens before it, but now on up to $$k$$ of them. A 12-layer Transformer replaces the table of counts. The left-to-right direction is the same. That is the one thing BERT changes.
 
-GPT's fine-tuning loss adds the language model loss as a helper, with a weight $$\lambda$$:
+GPT's fine-tuning goal adds the language model goal as a helper, with a weight $$\lambda$$:
 
 $$
 L_3(\mathcal{C}) = L_2(\mathcal{C}) + \lambda \cdot L_1(\mathcal{C})
 $$
 
-$$L_2$$ is the loss of the task, for example the log probability of the right label. $$L_1$$ is the next-word loss on the same task text. Keeping a little of the old job while learning the new one helps the model not to forget what it learned in pre-training.
+All three are log probabilities, so training makes them **large**. With a minus sign they become losses. $$L_2$$ is the log probability of the right label. $$L_1$$ is the next-word goal on the same task text. The paper reports that this helper improved the results on new data and made training faster.
 
 To compare all these models, the field needed one test. It arrived in the same year.
 
@@ -409,7 +470,9 @@ $$
 \mathcal{L}_{\text{MLM}} = -\sum_{i \in M} \log P\left(x_i \mid x_{\setminus M}\right)
 $$
 
-Read it this way. $$M$$ is the set of masked positions. $$x_{\setminus M}$$ is the sentence with those positions hidden. For each hidden position $$i$$, the model gives a probability to the real token $$x_i$$, using every visible token on both sides. The loss is the sum of the negative log probabilities. [Part 3](part-3-pre-training.md) works through it on the real model, including the 80/10/10 rule for what replaces a masked token.
+Read it this way. $$M$$ is the set of masked positions. $$x_{\setminus M}$$ is the sentence with those positions hidden. For each hidden position $$i$$, the model gives a probability to the real token $$x_i$$, using every visible token on both sides. The loss is the sum of the negative log probabilities.
+
+[Pre-training](part-3-pre-training.md) works through it on the real model. [The 80/10/10 rule](bert-the-80-10-10-rule.md) says what replaces a masked token.
 
 The result was a jump. On the GLUE leaderboard, GPT had a score of 72.8. BERT-large reached 80.5, a gain of 7.7 points in four months.
 
@@ -430,13 +493,64 @@ BERT last layer, cosine similarity of "bank" between sentences:
 
 {{FIG:pb_bank|Our run with BERT-base. The two river banks are close (0.899) and the two money banks are close (0.787). Across the two meanings the similarity drops to 0.40 to 0.49.}}
 
-The river bank and the stream bank have a similarity of 0.899, though the sentences share almost no other words. The two money banks have 0.787. Across the two meanings, the similarity falls to between 0.400 and 0.487. BERT sorted the four uses by meaning without being told that "bank" has two meanings. That is the problem of Step 2, solved.
+The river bank and the stream bank have a similarity of 0.899, though, apart from "the" and "of", the sentences share no other words. The two money banks have 0.787. Across the two meanings, the similarity falls to between 0.400 and 0.487. BERT sorted the four uses by meaning without being told that "bank" has two meanings. That solves the problem of [one vector per word](background-before-and-after-bert.md#step-2-words-as-vectors-word2vec).
 
-Parts 1 to 6 read the BERT paper itself, line by line. The rest of this page jumps ahead to what happened next.
+> [!TIP] Try it yourself
+> The scores for three input words are 1, 1 and 0. What are the weights of attention?
 
-## After BERT
+<details><summary>The answer</summary>
 
-### The curve: scores that rose faster than anyone expected
+$$e^1 = 2.718$$ and $$e^0 = 1$$. The sum is $$6.437$$. So the weights are $$0.422$$, $$0.422$$ and $$0.155$$. They add up to 1, apart from rounding.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Attention** mixes all input states with weights from a softmax, new for each output word.
+> - The **Transformer** keeps only attention. Every word reads every other word in one step.
+> - **ULMFiT, ELMo and GPT** learned from plain text first, in 2018. Each of them read in one direction at a time.
+> - **BERT** took the encoder and let each word see both sides, by hiding 15% of the tokens.
+> - In our run, two river banks have a similarity of 0.899, and a river bank and a money bank 0.400 to 0.487.
+
+## Check yourself
+
+<details><summary>What does "soft" mean in soft search?</summary>
+
+The model does not choose one word. It gives each word a weight, and the weights add up to 1.
+
+</details>
+
+<details><summary>Which half of the Transformer did GPT take, and which BERT?</summary>
+
+GPT took the decoder, which sees only the left side. BERT took the encoder, which sees both sides.
+
+</details>
+
+<details><summary>What does ELMo train for a new task, and what stays frozen?</summary>
+
+It trains the weights of the layers, the scale and the model for the task. The language model itself stays frozen.
+
+</details>
+
+BERT was out. What happened to the scores after that? Next: [the curve since 2018](bert-the-curve-since-2018.md).
+
+The similarities of "bank" come from [`bert_partb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_partb.py).
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [seq2seq](https://arxiv.org/abs/1409.3215) · [Attention](https://arxiv.org/abs/1409.0473) · [Transformer](https://arxiv.org/abs/1706.03762) · [ULMFiT](https://arxiv.org/abs/1801.06146) · [ELMo](https://arxiv.org/abs/1802.05365) · [GPT](https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf) · [GLUE](https://arxiv.org/abs/1804.07461) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-the-curve-since-2018
+title: "The Curve Since 2018"
+description: "How fast the scores rose after BERT, why two tests were used up in two years each, which three families of models grew, and what a power law says about size. With the sources of each number."
+covers: "From GLUE to GPT-3"
+-->
+
+A teacher writes an exam that should last for years. After little more than a year, the class scores better than the people who were paid to take it. So the teacher writes a harder one. It lasts for less than two years.
+
+This happened to GLUE and SuperGLUE, the two exams for language models. This page draws that curve with the numbers from the papers. Then it asks where the gains came from: better ideas, better training, or only more size?
+
+## The curve: scores that rose fast
 
 > [!PAPER] Wang et al. (2019), SuperGLUE: A Stickier Benchmark · Abstract · page 1
 > [![The SuperGLUE abstract, with recently surpassed the level of non-expert humans and limited headroom for further research highlighted](/img/papers/bert/pb-superglue.png)](/img/papers/bert/pb-superglue.png)
@@ -491,11 +605,11 @@ Two cautions. First, "human performance" here is the score of paid crowd workers
 >
 > DeBERTa is still a BERT-style encoder trained to fill in blanks. Its main change is to keep separate vectors for what a word is and where it is. It is a fair summary of the encoder branch after BERT: the same basic recipe, refined, beating a model seven times its size.
 
-### Three branches grow from one trunk
+## Three branches grow from one trunk
 
 After BERT, work split into three branches, following the three ways to use a Transformer.
 
-1. **Encoders, like BERT.** They read the whole input at once and are best at understanding: classification, search, finding names in text. RoBERTa, ALBERT, ELECTRA and DeBERTa refine this branch. [Part 6](part-6-impact-and-summary.md) covers each of them.
+1. **Encoders, like BERT.** They read the whole input at once and are best at understanding: classification, search, finding names in text. RoBERTa, ALBERT, ELECTRA and DeBERTa refine this branch. [After BERT](part-6-impact-and-summary.md) and [Today's encoders](bert-todays-encoders.md) cover them.
 2. **Encoder-decoders, like the original Transformer.** They read an input and write an output. T5 and BART belong here.
 3. **Decoders, like GPT.** They read left to right and write the next token. GPT-2 and GPT-3 grew this branch, and today's chat models come from it.
 
@@ -519,7 +633,7 @@ After BERT, work split into three branches, following the three ways to use a Tr
 >
 > T5 used the full encoder-decoder and a BERT-like pre-training task: hide spans of the input and write them out. Its 11-billion-parameter version topped GLUE at 90.3.
 
-### Bigger and bigger: the scaling curve
+## Bigger and bigger: the scaling curve
 
 > [!PAPER] Brown et al. (2020), Language Models are Few-Shot Learners · §1 · page 4
 > [![The passage on model size, with 100 million parameters, 300 million parameters, 1.5 billion parameters, 8 billion parameters, 11 billion parameters, 17 billion parameters and smooth trend of improvement with scale highlighted](/img/papers/bert/pb-gpt3-trend.png)](/img/papers/bert/pb-gpt3-trend.png)
@@ -560,7 +674,7 @@ ten times the parameters multiplies the loss by 10^-0.076 = 0.839
 (the law is fitted on non-embedding parameters of models trained on WebText2; the sizes above are total counts)
 ```
 
-These are predictions for left-to-right models on the authors' web text, not measured losses of BERT or T5, which were trained differently. The point is the shape: from GPT to GPT-3, the law predicts the loss falls from 2.83 to 1.60. Because the gains were predictable, companies could plan and pay for very large training runs. That is how the decoder branch grew so fast.
+These are predictions for left-to-right models on the authors' web text, not measured losses of BERT or T5, which were trained differently. The point is the shape: from GPT to GPT-3, the law predicts the loss falls from 2.83 to 1.60. With such a law, one can plan a very large training run before it starts.
 
 > [!PAPER] Brown et al. (2020), Language Models are Few-Shot Learners · Abstract · page 1
 > [![The GPT-3 abstract, with 175 billion parameters, 10x more than any previous non-sparse language model and without any gradient updates or fine-tuning highlighted](/img/papers/bert/pb-gpt3.png)](/img/papers/bert/pb-gpt3.png)
@@ -576,7 +690,62 @@ These are predictions for left-to-right models on the authors' web text, not mea
 > [!DEFINITION] Few-shot learning (in-context learning)
 > Solving a task from a handful of examples given in the prompt, with no change to the model's weights. "Zero-shot" means with no examples at all, only an instruction.
 
-### Where BERT stands today
+> [!TIP] Try it yourself
+> By the power law, how much does the loss fall if a model becomes 100 times larger?
+
+<details><summary>The answer</summary>
+
+Two steps of ten: $$100^{-0.076} = 0.839^2 = 0.705$$. The loss falls by about 30%.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **GLUE** rose from 70.0 to 90.3 in eighteen months and passed its human score of 87.1.
+> - **SuperGLUE** rose from 69.0 to 89.9. To pass a test does not mean to understand as people do.
+> - Three families grew: **encoders** such as RoBERTa, **encoder-decoders** such as T5, and **decoders** such as GPT-3.
+> - RoBERTa showed that much of the gain of 2019 was better **training**, not a better design.
+> - By the **power law**, ten times more parameters cut the loss by about 16%, for left-to-right models.
+
+## Check yourself
+
+<details><summary>Who is the "human" on the GLUE line?</summary>
+
+Paid crowd workers with a short training. They are not experts.
+
+</details>
+
+<details><summary>How does T5 solve a task with labels?</summary>
+
+It writes the label as text. Each task has text as input and text as output.
+
+</details>
+
+<details><summary>What does GPT-3 need for a new task, and what does BERT need?</summary>
+
+GPT-3 needs some examples in the prompt. BERT needs a labelled data set and some training.
+
+</details>
+
+The decoders grew very large. Why did people still build encoders? Next: [the modern encoders](bert-the-modern-encoders.md).
+
+The law at each size, and the table of scores, come from [`bert_partb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_partb.py).
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [SuperGLUE](https://arxiv.org/abs/1905.00537) · [RoBERTa](https://arxiv.org/abs/1907.11692) · [T5](https://arxiv.org/abs/1910.10683) · [Scaling laws](https://arxiv.org/abs/2001.08361) · [GPT-3](https://arxiv.org/abs/2005.14165) · [DeBERTa](https://arxiv.org/abs/2006.03654) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-the-modern-encoders
+title: "The Modern Encoders: BERT Rebuilt"
+description: "ModernBERT next to BERT, setting by setting, with its attention cost counted. Then NeoBERT, mmBERT, and a fair test between encoders and decoders of the same size."
+covers: "From ModernBERT to Ettin"
+-->
+
+Your mail program must decide for each new mail: spam or not? A chat model can do it, but it is like a truck that brings one letter. You do not need a written answer. You need one good vector and a yes or no.
+
+This is why people still build models like BERT. This page opens one of them, **ModernBERT**, and compares it with BERT setting by setting. Then it asks the fair question: with the same size and the same data, is an encoder really better at this than a decoder?
+
+## Why encoders are still built
 
 If decoders can do everything, why does anyone still train encoders? Because for many jobs, an encoder is far cheaper. Think of deciding whether an email is spam, or finding the ten documents closest to a question. You need a good vector for the text, not a written answer. An encoder gives that vector in one pass.
 
@@ -587,14 +756,14 @@ If decoders can do everything, why does anyone still train encoders? Because for
 >
 > **What it means:**
 >
-> Six years after BERT, its design is still the workhorse behind search engines, spam filters and the retrieval step of RAG systems. ModernBERT keeps the fill-in-the-blank encoder and updates the rest. It reads 8,192 tokens instead of BERT's 512. Its training data has 2 trillion tokens; BERT's had about 3.3 billion words, and ModernBERT's data also includes code.
+> Six years after BERT, its design is still in use for search, for sorting texts and for the retrieval step of RAG systems. ModernBERT keeps the fill-in-the-blank encoder and updates the rest. It reads 8,192 tokens instead of BERT's 512. Its training data has 2 trillion tokens; BERT's had about 3.3 billion words, and ModernBERT's data also includes code.
 >
-> The gain shows in the paper's Table 1. On GLUE, BERT-base scores 84.7 and ModernBERT-base scores 88.4. At the large size, BERT gets 85.2 and ModernBERT gets 90.4. ModernBERT-large is second only to DeBERTaV3-large (91.4), but the paper reports that it processes tokens in about half the time.
+> The gain shows in the paper's Table 1. GLUE is a set of language tests with one mean score, up to 100. On GLUE, BERT-base scores 84.7 and ModernBERT-base scores 88.4. At the large size, BERT gets 85.2 and ModernBERT gets 90.4. ModernBERT-large is second only to DeBERTaV3-large (91.4), but the paper reports that it processes tokens in about half the time.
 
 > [!DEFINITION] Retrieval
 > Finding the documents that best match a query, usually by comparing their vectors. In RAG (retrieval-augmented generation), a retriever, often a BERT-style encoder, finds documents that a decoder then reads before it answers.
 
-### What ModernBERT changed
+## What ModernBERT changed
 
 ModernBERT is not a new idea. It is BERT rebuilt with six years of lessons from the decoder world. Think of a classic car with a new engine, new brakes and new tyres. The body is the same, and it does the same job, but faster. Here is what changed, read from the two released models.
 
@@ -619,9 +788,9 @@ parameters (millions)              109.5             149.7
 (ModernBERT uses GeGLU: its first feed-forward layer makes 2 x 1,152 = 2,304 numbers, one half a value, the other a gate)
 ```
 
-The width is the same, 768 numbers per token, but ModernBERT is almost twice as deep: 22 layers against 12. The paper calls this "Deep & Narrow" and chose it because deeper models did better on tasks at the same size. The vocabulary grew from 30,522 to 50,368 pieces, because the new tokenizer also has to cut up code. The longest input grew sixteen times, from 512 to 8,192 tokens.
+The width is the same, 768 numbers per token, but ModernBERT is almost twice as deep: 22 layers against 12. The paper calls this "Deep & Narrow" and chose it because deeper models did better on tasks at the same size. The vocabulary grew from 30,522 to 50,368 pieces. The authors chose a newer tokenizer that is more efficient and works better on code. The longest input grew sixteen times, from 512 to 8,192 tokens.
 
-Two of the changes come straight from decoders. **RoPE** replaces BERT's table of learned position vectors, so the model is not tied to the positions it saw in training. **GeGLU** replaces the plain feed-forward layer. One half of its numbers is a value, and the other half is a gate that decides how much of each value passes.
+Two of the changes are now common in decoders. **RoPE** replaces BERT's table of learned position vectors, so the model is not tied to the positions it saw in training. **GeGLU** replaces the plain feed-forward layer. One half of its numbers is a value, and the other half is a gate that decides how much of each value passes.
 
 > [!DEFINITION] RoPE (rotary position embedding)
 > A way to tell attention where each token is. Instead of adding a position vector to the input, it rotates each query and key vector by an angle that grows with the position. The score between two tokens then depends on how far apart they are.
@@ -646,6 +815,8 @@ layers: 22; global layers (0-based): [0, 3, 6, 9, 12, 15, 18, 21] -> 8 global, 1
 query-key pairs at 8,192 tokens: all global 1.476e+09, alternating 5.516e+08 -> 37.4% of the work
 ```
 
+{{FIG:rkb_window|What one token (the small dot) may look at. In every third layer it sees the whole text. In the others it sees only 128 tokens around it.}}
+
 Eight of the 22 layers are global. At the full length, the attention does 37.4% of the work that 22 global layers would do. That count leaves out the feed-forward layers, so it is a share of the attention cost only. ModernBERT also drops padding tokens before the first layer ("unpadding"), so a batch of short and long texts wastes no work on empty places.
 
 > [!PAPER] Warner et al. (2024), ModernBERT · §2.2.2 · page 4
@@ -655,7 +826,7 @@ Eight of the 22 layers are global. At the full length, the attention does 37.4% 
 >
 > **What it means:**
 >
-> BERT hid 15% of the words, a number its authors chose and did not test much (Part 3 reads that choice). A 2023 study found that 15% is not the best rate, and ModernBERT doubles it. Each sentence now gives twice as many blanks to learn from. Keep this number in mind: how much to hide becomes the main question of the papers that follow.
+> BERT hid 15% of the words, and its authors did not test other shares in the paper. A 2023 study found that 15% is not the best rate, and ModernBERT doubles it. Each sentence now gives twice as many blanks to learn from. Keep this number in mind: how much to hide becomes the main question of the papers that follow.
 
 Does all this change what the model knows? Here is the same blank for both models:
 
@@ -666,13 +837,9 @@ BERT-base        on a 2,000-token input: fails: RuntimeError
 ModernBERT-base  on a 2,000-token input: runs
 ```
 
-Both models know the answer, but ModernBERT is far surer: 0.92 against 0.42. It also keeps capital letters (BERT-base lower-cases everything). And it reads a 2,000-token text in one pass, where BERT stops with an error, because it has no position vector after place 512.
+Both models know the answer, but ModernBERT is far surer: 0.92 against 0.42. It also keeps capital letters (BERT-base lower-cases everything). And it reads a text of 2,000 tokens in one pass. BERT stops with an error, because its position table has only 512 rows.
 
-## 2025 and 2026: after ModernBERT
-
-ModernBERT started a small revival. In the next two years, groups built new encoders, tested encoders against decoders fairly, and found a way to make BERT's own objective write text. One question ran through all of it: how much of the text should the model hide?
-
-### More encoders: NeoBERT and mmBERT
+## After ModernBERT: NeoBERT and mmBERT
 
 > [!PAPER] Le Breton et al. (2025), NeoBERT: A Next-Generation BERT · Abstract · page 1
 > [![The NeoBERT abstract, with encoders like BERT and RoBERTa have not seen the same level of progress, 4,096 tokens and 250M parameter footprint highlighted](/img/papers/bert/pb-neobert.png)](/img/papers/bert/pb-neobert.png)
@@ -693,9 +860,9 @@ ModernBERT started a small revival. In the next two years, groups built new enco
 >
 > **What it means:**
 >
-> The original BERT had a multilingual version, mBERT, and in 2019 XLM-R followed. The mmBERT authors write that XLM-R, over six years old, was still the best multilingual encoder. mmBERT replaces it with the ModernBERT design. It also changes the masking rate during training, one stage at a time: 30% first, then 15%, then 5% in the last stage. Think of a teacher who first gives hard exercises with many blanks, then easier ones with few blanks to polish the details.
+> The original BERT had a multilingual version, mBERT, and in 2019 XLM-R followed. The mmBERT authors write that XLM-R, "over six years old", was still the best multilingual encoder. mmBERT replaces it with the ModernBERT design. It also changes the masking rate during training, one stage at a time: 30% first, then 15%, then 5% in the last stage. Think of a teacher who first gives hard exercises with many blanks, then easier ones with few blanks to polish the details.
 
-### Encoder or decoder? A fair test
+## Encoder or decoder? A fair test
 
 > [!PAPER] Weller et al. (2025), Seq vs Seq: An Open Suite of Paired Encoders and Decoders · Abstract · page 1
 > [![The Ettin abstract, with encoder-only models excel at classification and retrieval tasks while decoders excel at generative tasks and a 400M encoder outperforms a 1B decoder on MNLI highlighted](/img/papers/bert/pb-ettin.png)](/img/papers/bert/pb-ettin.png)
@@ -706,9 +873,76 @@ ModernBERT started a small revival. In the next two years, groups built new enco
 >
 > Since GPT-3, many people assumed that a big enough decoder could do an encoder's job too. Earlier tests could not settle it, because the models they compared differed in size, data and training. Ettin trains pairs of models from 17 million to 1 billion parameters. In each pair, only the objective differs: fill in the blanks, or predict the next word. The paper was published at ICLR 2026.
 >
-> The answer is clear. The objective you train with shapes what the model is good at, and it is hard to change later. An encoder of 400 million parameters beat a decoder of 1 billion parameters on MNLI, even after the decoder got extra training with BERT's objective. The reverse held for writing text. This is the strongest evidence so far for the point of the last section: BERT's branch is not a dead end.
+> MNLI is a test with two sentences: does the second follow from the first, contradict it, or neither?
+>
+> The answer is clear. The objective you train with shapes what the model is good at, and it is hard to change later. An encoder of 400 million parameters beat a decoder of 1 billion parameters on MNLI, even after the decoder got extra training with BERT's objective. The reverse held for writing text. This is strong evidence that BERT's branch is not a dead end.
 
-### BERT learns to write: masked diffusion
+> [!TIP] Try it yourself
+> An encoder has 12 layers. Every fourth layer is global, and the others look at 128 tokens. The text has 4,096 tokens. Which share of the full attention work is left?
+
+<details><summary>The answer</summary>
+
+Three layers are global and nine local. A local layer does $$128/4{,}096 = 1/32$$ of the work of a global one. So the share is $$(3 + 9/32)/12 = 0.273$$, or about 27%.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - An encoder gives a vector in one pass. For search and sorting, this is much cheaper than writing.
+> - **ModernBERT** is BERT with newer parts: 22 layers, RoPE, GeGLU, 8,192 tokens and 30% hidden tokens.
+> - Eight of its 22 layers are global. In our count, its attention does 37.4% of the full work at 8,192 tokens.
+> - On GLUE, the base model rises from 84.7 for BERT to 88.4, by the ModernBERT paper.
+> - **Ettin** trained pairs with the same data and size: an encoder of 400M beats a decoder of 1B on MNLI.
+
+## Check yourself
+
+<details><summary>Why does a local layer save so much?</summary>
+
+A full layer compares each token with all others, so the cost grows with the square. A local one compares it with at most 128.
+
+</details>
+
+<details><summary>What is fair in the Ettin test?</summary>
+
+In each pair, the data, the size and the recipe are equal. Only the training task is different.
+
+</details>
+
+<details><summary>How does mmBERT change the share of hidden tokens?</summary>
+
+It starts with 30%, goes to 15%, and ends with 5%.
+
+</details>
+
+One thing was still missing: an encoder cannot write. Or can it? Next: [blanks that write](bert-blanks-that-write.md).
+
+<details>
+<summary>Run it yourself</summary>
+
+```bash
+pip install torch transformers datasets
+python bert_partb_after.py      # about a minute on a CPU; needs transformers 4.48 or later
+```
+
+<figure><img src="/img/papers/bert/partb_after-run.png" alt="Terminal output of bert_partb_after.py: the BERT and ModernBERT comparison, the alternating attention count, the LLaDA loss by hand and by library, BERT writing a sentence and the masking ratios" loading="lazy" /><figcaption>The full output of bert_partb_after.py.</figcaption></figure>
+
+</details>
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [ModernBERT](https://arxiv.org/abs/2412.13663) · [NeoBERT](https://arxiv.org/abs/2502.19587) · [mmBERT](https://arxiv.org/abs/2509.06888) · [Ettin](https://arxiv.org/abs/2507.11412) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-blanks-that-write
+title: "Blanks That Write: Masked Diffusion"
+description: "A model that fills blanks can write a text if it starts with blanks only. The loss of LLaDA by hand and on BERT, eight blanks filled by plain BERT, and how much each model hides."
+covers: "From LLaDA to UltraBERT"
+-->
+
+Write a sentence, but not from left to right. Start with the word you are surest about, wherever it is. Then take the next one. Perhaps you begin with the full stop.
+
+It sounds strange, but it is how a model like BERT can write. **Masked diffusion** is the name of this method. This page shows the one change to BERT's loss that it needs. Then we let plain BERT write a sentence, with no extra training.
+
+## BERT learns to write
 
 BERT can fill blanks, but it cannot write a paragraph. Or can it? Start with a row of blanks, fill the one you are surest about, and repeat. Image models such as Stable Diffusion work in a similar way: they start from noise and remove a little of it at each step. For text, the "noise" is the [MASK] token.
 
@@ -741,7 +975,7 @@ BERT can fill blanks, but it cannot write a paragraph. Or can it? Start with a r
 >
 > With $$t = 0.1$$, about one token is hidden and the weight is 10. The weight keeps light and heavy masking on the same scale. The paper shows that with it, the loss is an upper bound on the negative log-likelihood, the quantity a language model wants to make small.
 >
-> Compare it with BERT's loss in the table at the end of this page. It is the same sum of log-probabilities over the hidden tokens. Two things are new: $$t$$ changes for every sentence, and the $$1/t$$ weight.
+> Compare it with BERT's loss. It is the same sum of log-probabilities over the hidden tokens. Two things are new: $$t$$ changes for every sentence, and the $$1/t$$ weight.
 
 We computed the loss two ways on BERT's own predictions, once by hand and once with PyTorch's cross-entropy, at three masking levels:
 
@@ -766,7 +1000,9 @@ t = 0.90: 14 of 16 tokens masked; loss by hand 94.4002, library 94.4002; per mas
 BERT itself is the t = 0.15 case without the 1/t weight: one fixed masking ratio
 ```
 
-The two methods agree. Look at the loss per hidden token: 0.209 when BERT sees most of the sentence, 6.069 when almost all of it is hidden. BERT was trained only at 15%, so it never practised with a nearly empty sentence. A writing model must start from an empty one, and that is why LLaDA trains at every masking level.
+The two methods agree. (A **nat** is the unit of a loss made with the natural logarithm. A loss of 0.209 means a chance of about $$e^{-0.209} = 0.81$$ for the true token, and 6.069 means about 0.002.)
+
+Look at the loss per hidden token: 0.209 when BERT sees most of the sentence, 6.069 when almost all of it is hidden. BERT was trained only at 15%, so it never practised with a nearly empty sentence. A writing model must start from an empty one, and that is why LLaDA trains at every masking level.
 
 > [!PAPER] Nie et al. (2025), LLaDA · §2.1 · page 3
 > [![A line of the LLaDA paper, with masking ratio that varies randomly between 0 and 1 while BERT uses a fixed ratio highlighted](/img/papers/bert/pb-llada-bert.png)](/img/papers/bert/pb-llada-bert.png)
@@ -797,27 +1033,27 @@ BERT writes a correct sentence: "the best thing about a quiet morning is not to 
 
 Look at the order. It fills the full stop first, at 0.98, because it is sure the sentence ends there. Then it writes from both ends: "a" near the end comes before "be" in the middle. A left-to-right model cannot do this. The weak point is also visible: "a" got only 0.15, a guess made with almost nothing around it. Training at every masking level, as LLaDA does, is what makes those early steps reliable.
 
-<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_fill"></div><figcaption>BERT writes eight words, one blank at a time, and the height of a tower is how sure it was. Watch the order: the end, then the start, then the middle. Then compare it with the only order that a left-to-right model has.</figcaption></figure>
+{{SCENE:pp_bt_fill|BERT fills eight blanks, one at a time, and the height of a tower is how sure it was. Watch the order: the end, then the start, then the middle. Then compare it with the only order that a left-to-right model has.}}
 
-### 2026: how much to hide?
+## How much to hide?
 
 > [!PAPER] Park et al. (2026), UltraBERT: Beyond the Limit of BERT Pre-training · Abstract · page 1
 > [![The UltraBERT abstract, with Encoders saturate on downstream tasks beyond a few trillion tokens, lower masking ratios benefit classification while higher ones benefit retrieval, separate LM heads to low and high masking ratios and 91.0 on GLUE and 47.7 on BEIR highlighted](/img/papers/bert/pb-ultrabert.png)](/img/papers/bert/pb-ultrabert.png)
 >
-> **What it says:** Three findings. "Encoders saturate on downstream tasks beyond a few trillion tokens". "lower masking ratios benefit classification while higher ones benefit retrieval". And distillation helps only at the low ratio. UltraBERT gives "separate LM heads to low and high masking ratios" and reports "91.0 on GLUE and 47.7 on BEIR".
+> **What it says:** Three findings. "Encoders saturate on downstream tasks beyond a few trillion tokens". "lower masking ratios benefit classification while higher ones benefit retrieval". And distillation helps only at the low ratio. UltraBERT gives "separate LM heads to low and high masking ratios" and reports "91.0 on GLUE and 47.7 on BEIR". GLUE tests classification and BEIR tests search. An LM head is the output layer that turns a vector into word probabilities.
 >
 > **What it means:**
 >
-> The first finding is a surprise after the scaling curve above. The authors trained encoders on up to 8.8 trillion tokens. Task scores stopped rising at about 1 to 2 trillion tokens, even though the training loss kept falling. The paper contrasts this with decoders, which keep improving. More data is not a free lunch for an encoder.
+> The first finding is a surprise after the [scaling curve](bert-the-curve-since-2018.md#bigger-and-bigger-the-scaling-curve). The authors trained encoders on up to 8.8 trillion tokens. Task scores stopped rising at about 1 to 2 trillion tokens, even though the training loss kept falling. The paper contrasts this with decoders, which keep improving. So more data stops to help an encoder at some point.
 >
-> The second finding explains why no one ratio was right. Few blanks (5%) train the fine detail that classification needs. Many blanks (50%) force the model to rebuild whole passages, and that helps search. UltraBERT does both: every batch mixes 5% and 50% masking at a ratio of 4 to 1, and each ratio gets its own output layer. The models have 150 million and 380 million parameters and read up to 32K tokens. They are pruned and distilled from a 1.3-billion-parameter teacher.
+> The second finding says that no single ratio is best for both jobs. Few blanks (5%) helped classification, and many blanks (50%) helped search. The paper does not settle why. UltraBERT does both: every batch mixes 5% and 50% masking at a ratio of 4 to 1, and each ratio gets its own output layer. The models have 150 million and 380 million parameters and read up to 32K tokens. They are pruned and distilled from a 1.3-billion-parameter teacher.
 >
-> This paper appeared on 10 October 2026 as a preprint under review. Its results are the authors' own and are not yet checked by peer review or by other groups.
+> This paper is a preprint of October 2026, under review. Its results are the authors' own and are not yet checked by peer review or by other groups.
 
 > [!DEFINITION] Distillation
 > Training a small "student" model to copy the outputs of a large "teacher" model, not only the correct answers. The student learns which wrong answers the teacher found nearly right, and that carries extra information.
 
-The masking ratio started as one number in the BERT paper. Eight years later, it is the main design choice of the encoder branch:
+The masking ratio started as one number in the BERT paper. Eight years later, it is one of the main design choices of the encoder branch:
 
 {{FIG:pb_mask|How much of the text each model hides during training, from the papers named. BERT and RoBERTa used 15%; ModernBERT doubled it; mmBERT lowers it stage by stage; LLaDA draws a new share for every sequence; UltraBERT uses 5% and 50% together.}}
 
@@ -839,52 +1075,54 @@ The masking ratio started as one number in the BERT paper. Eight years later, it
 | LLaDA | 2025 | fill the blanks to write | $$-\mathbb{E}\big[\tfrac{1}{t}\sum_{i \in M} \log p(x_i \mid x_t)\big]$$ | write as fast as it reads |
 | UltraBERT | 2026 | two masking ratios at once | BERT's loss at 5% and 50% | (a preprint; too early to say) |
 
-Each row fixed the weakness in the row above. That is the "curve of learning" of the whole field: not one leap, but a chain of fixes, each one possible only because of the last.
+Many rows answer a weakness from an earlier row, but not always from the row just above. The field did not move in one leap. It moved in many repairs, and some ran side by side.
 
 ## What our small runs cannot show
 
-Our runs used small data and small models on a laptop. The bigram model and our word2vec saw 1.7 million words of Wikipedia; the real systems saw billions, and our analogy test failed for that reason. Our RNN had random weights and was never trained; it shows how the signal fades, not how a trained LSTM behaves. The scaling numbers are the law's predictions, not measured losses. The benchmark scores are copied from the papers, with their tables named above, and we did not rerun any of those systems.
+The runs in this background used small data and small models on a laptop. The bigram model and our word2vec saw 1.7 million words of Wikipedia; the real systems saw billions, and our analogy test failed for that reason. Our RNN had random weights and was never trained; it shows how the signal fades, not how a trained LSTM behaves. The scaling numbers are the law's predictions, not measured losses. The benchmark scores are copied from the papers, with their tables named above, and we did not rerun any of those systems.
 
 Our writing test used plain BERT, which was never trained to start from an empty sentence; it shows the idea of LLaDA, not its quality. The results of UltraBERT come from a preprint that is still under review.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Counting (n-grams)** guesses the next word from counts. In our run, one word of context halved the perplexity (2,079 to 1,059). But 36.3% of test word pairs never occur in training.
-> - **word2vec** gives each word one vector, learned by telling real neighbours from random words. Our from-scratch loss matched PyTorch's to six decimal places. One vector per word cannot separate the two meanings of "bank".
-> - **RNNs** read in order but forget: in our run the signal reaching a word 10 steps back was 66,000 times weaker. LSTMs eased this; attention removed it.
-> - **Attention** started as a weighted sum over input words for translation (2014). The **Transformer** (2017) kept only attention, so every word reads every other word in one step.
-> - **Pre-training** arrived in 2018 with ULMFiT, ELMo and GPT. All of them read in one direction at a time.
-> - **BERT** trained a Transformer encoder to fill in blanks with both sides visible. Its GLUE score of 80.5 beat GPT's 72.8. In our run, its last layer put the two river banks at 0.899 and the money and river banks at 0.40 to 0.49.
-> - **After BERT**, GLUE passed its human baseline (87.1) in a little over a year, and SuperGLUE passed its own (89.8) with DeBERTa at 89.9.
-> - **Three branches:** encoders (RoBERTa, DeBERTa, ModernBERT) for understanding and search, encoder-decoders (T5), and decoders (GPT-2, GPT-3), which grew into today's chat models.
-> - **Scaling laws** made size predictable: each tenfold increase in parameters cuts the loss by about 16%.
-> - **ModernBERT** (2024) rebuilt BERT with decoder-era parts: 22 layers, RoPE, GeGLU, 8,192 tokens and 30% masking. Its GLUE score at base size rose from BERT's 84.7 to 88.4. Its alternating attention does 37.4% of the attention work at full length, in our count.
-> - **In 2025**, NeoBERT and mmBERT kept the encoder branch growing. Ettin trained encoders and decoders the same way and found that a 400M encoder beats a 1B decoder on MNLI.
-> - **LLaDA** (2025) turned BERT's objective into a writer: a random masking ratio $$t$$ and a $$1/t$$ weight. Even plain BERT, filling one blank per step, wrote a correct sentence in our run.
-> - **In 2026**, UltraBERT reports that encoders stop improving after about 1 to 2 trillion tokens. It also finds that a low masking ratio (5%) helps classification and a high one (50%) helps search.
+> [!TIP] Try it yourself
+> A sentence has 20 tokens, and $$t = 0.25$$. Exactly 5 tokens are hidden, and the model gives each true token the probability 0.8. What is the loss?
 
-**Next:** [Part 1](part-1-the-big-idea.md) reads the BERT paper itself, starting with its title and abstract.
+<details><summary>The answer</summary>
 
-<details>
-<summary>Run it yourself</summary>
-
-The script behind this page is [`code/papers/bert/bert_partb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_partb.py). It builds the bigram model and trains word2vec on WikiText-2. It measures the fading gradient of a plain RNN two ways and compares the vectors of "bank" in word2vec and BERT. It also applies the scaling law and prints the benchmark scores with their sources. Every number is saved in `results/partb.json`. On an Apple M-series laptop it takes about three minutes.
-
-The second script, [`bert_partb_after.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_partb_after.py), covers ModernBERT and after. It compares BERT and ModernBERT, counts the alternating attention, computes the LLaDA loss two ways and lets BERT write. Its numbers are in `results/partb_after.json`; it runs in about a minute on the CPU.
-
-```bash
-pip install torch transformers datasets
-python bert_partb.py         # downloads Salesforce/wikitext (wikitext-2-raw-v1) and bert-base-uncased
-python bert_partb_after.py   # downloads answerdotai/ModernBERT-base (needs transformers 4.48 or later)
-```
-
-<figure><img src="/img/papers/bert/partb-run.png" alt="Terminal output of bert_partb.py: the bigram perplexities, the word2vec training and neighbours, the RNN gradient table, the bank similarities, the scaling law and the benchmark scores" loading="lazy" /><figcaption>The full output of bert_partb.py, as it ran for this page.</figcaption></figure>
-
-<figure><img src="/img/papers/bert/partb_after-run.png" alt="Terminal output of bert_partb_after.py: the BERT and ModernBERT comparison, the alternating attention count, the LLaDA loss by hand and by library, BERT writing a sentence and the masking ratios" loading="lazy" /><figcaption>The full output of bert_partb_after.py.</figcaption></figure>
+Each term is $$-\ln 0.8 = 0.223$$. Five of them are $$1.116$$. The weight is $$1/0.25 = 4$$, so the loss is $$4.46$$.
 
 </details>
 
-## The papers
+> [!TAKEAWAYS] Key takeaways
+> - To write, a model starts with blanks only and fills the one it is surest about, step by step.
+> - **LLaDA** draws a new share $$t$$ for each text, from 0 to 1, and weights the loss with $$1/t$$. BERT has one fixed share.
+> - BERT's loss for each hidden token rises from 0.209 to 6.069 in our run as more of the text is hidden. It never practised that.
+> - Plain BERT still completed a correct sentence. It filled eight blanks: seven words, and the full stop, which came first.
+> - **UltraBERT** reports that 5% hidden tokens help classification and 50% help search. It is a preprint.
 
-Before BERT: [word2vec](https://arxiv.org/abs/1301.3781) · [negative sampling](https://arxiv.org/abs/1310.4546) · [seq2seq](https://arxiv.org/abs/1409.3215) · [attention](https://arxiv.org/abs/1409.0473) · [Transformer](https://arxiv.org/abs/1706.03762) · [ULMFiT](https://arxiv.org/abs/1801.06146) · [ELMo](https://arxiv.org/abs/1802.05365) · [GPT](https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf) · [GLUE](https://arxiv.org/abs/1804.07461) · [BERT](https://arxiv.org/abs/1810.04805)
+## Check yourself
 
-After BERT: [SuperGLUE](https://arxiv.org/abs/1905.00537) · [RoBERTa](https://arxiv.org/abs/1907.11692) · [T5](https://arxiv.org/abs/1910.10683) · [scaling laws](https://arxiv.org/abs/2001.08361) · [GPT-3](https://arxiv.org/abs/2005.14165) · [DeBERTa](https://arxiv.org/abs/2006.03654) · [ModernBERT](https://arxiv.org/abs/2412.13663) · [NeoBERT](https://arxiv.org/abs/2502.19587) · [LLaDA](https://arxiv.org/abs/2502.09992) · [Ettin](https://arxiv.org/abs/2507.11412) · [mmBERT](https://arxiv.org/abs/2509.06888) · [UltraBERT](https://arxiv.org/abs/2610.15028) · [our scripts](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+<details><summary>Why must LLaDA train with nearly empty sentences?</summary>
+
+Writing starts with an empty sentence. A model that never saw one guesses badly in the first steps.
+
+</details>
+
+<details><summary>What does the weight 1/<em>t</em> do?</summary>
+
+It keeps light and heavy masking on the same scale. With few hidden tokens, each counts more.
+
+</details>
+
+<details><summary>In which order did BERT write?</summary>
+
+From both ends: first the full stop, then the start, then the words in between.
+
+</details>
+
+That is the whole background. The paper itself begins with [the big idea](part-1-the-big-idea.md).
+
+The loss, the sentence and the table of shares come from [`bert_partb_after.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_partb_after.py).
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [LLaDA](https://arxiv.org/abs/2502.09992) · [UltraBERT](https://arxiv.org/abs/2610.15028) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)

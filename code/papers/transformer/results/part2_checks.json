@@ -1,0 +1,21 @@
+{
+ "rows": {
+  "\u2581cat": 12064,
+  "\u2581Katze": 23859
+ },
+ "die": [
+  0.41429173946380615,
+  0.7683826684951782
+ ],
+ "len": [
+  22.62723731994629,
+  23.00160789489746
+ ],
+ "relu": [
+  "Die Katze sa\u00df auf der Matte, weil sie m\u00fcde war.",
+  "Die Katze sa\u00df auf der Matte, weil sie m\u00fcde war."
+ ],
+ "all": 74410496,
+ "pos": 524288,
+ "wave": 3.081560134887695e-05
+}

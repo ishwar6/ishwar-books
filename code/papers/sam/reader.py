@@ -34,9 +34,10 @@ def jobs():
 def boxes_in_order():
     """(part slug, [screenshot names]) for every box of this paper, in the order the articles show them."""
     parts = []
-    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'sam', 'part-*.md')):
-        n = int(re.search(r'^part:\s*(\d+)', open(f).read(), re.M).group(1))
-        parts.append((n, f))
+    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'sam', '*.md')):
+        n = re.search(r'^part:\s*([\d.]+)', open(f).read(), re.M)      # 4, or 5.2 for a part with several pages
+        if n:
+            parts.append((float(n.group(1)), f))
     out = []
     for _, f in sorted(parts):
         slug = os.path.basename(f)[:-3]
@@ -58,8 +59,12 @@ def boxes_in_order():
     return [(slug, names) for slug, names in out if names]
 
 
+USED = {}   # page number -> centres of the dots already drawn
+
+
 def mark(pg, clip, n):
-    """A thin bar along the excerpt and a numbered dot, in the margin nearest to the excerpt."""
+    """A thin bar along the excerpt and a numbered dot, in the margin nearest to the excerpt.
+    Two boxes can show the same excerpt: the later dot moves down."""
     W = pg.rect.width
     left = (clip.x0 + clip.x1) / 2 < W / 2
     x = clip.x0 - 9 if left else clip.x1 + 9
@@ -69,6 +74,9 @@ def mark(pg, clip, n):
     sh.finish(color=TEAL, width=1.6, lineCap=1)
     cx = min(max(x - 9 if left else x + 9, 9), W - 9)   # keep the dot inside the page (the title spans the full width)
     cy = clip.y0 + 7
+    while any(abs(cx - x2) < 16 and abs(cy - y2) < 16 for x2, y2 in USED.get(pg.number, [])):
+        cy += 17
+    USED.setdefault(pg.number, []).append((cx, cy))
     sh.draw_circle((cx, cy), 7.5)
     sh.finish(color=TEAL, fill=TEAL)
     sh.commit()

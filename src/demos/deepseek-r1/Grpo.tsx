@@ -213,7 +213,7 @@ export default function Grpo() {
         </Fig>
       </Step>
       <ReadMore>
-        Each equation is worked term by term in <Link to={`${P2}#equation-1-term-by-term`}>Part 2, GRPO</Link>; our code is
+        Each equation is worked term by term in <Link to={`/papers/deepseek-r1/r1-the-grpo-objective#equation-1-term-by-term`}>Part 2, GRPO</Link>; our code is
         in <Link to={`${P8}#group-relative-policy-optimization`}>Part 8</Link>.
       </ReadMore>
     </div>

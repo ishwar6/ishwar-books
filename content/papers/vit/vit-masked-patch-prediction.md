@@ -164,7 +164,7 @@ Each channel: 90 / 32 = 2.8, so step 2. The class is 64 × 2 + 8 × 2 + 2 = 146.
 
 </details>
 
-This was the paper's last experiment. Part 6 reads its conclusion, and [what other teams made of it](part-6-impact-and-summary.md).
+This was the paper's last experiment. [The next page](part-6-impact-and-summary.md) reads its conclusion, and what other teams made of it.
 
 ## The paper and the code
 

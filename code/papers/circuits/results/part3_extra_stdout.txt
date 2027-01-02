@@ -1,0 +1,6 @@
+== 4b. WHAT MUST BE FROZEN? (the test of section 4; max difference for g(a + b) vs g(a) + g(b), and for g(2a) vs 2 g(a))
+  the real logits on this prompt run from -14.9 to 20.1
+  frozen: patterns and scales  sum 0.00004, double 0.00005
+  frozen: patterns only        sum 8.70664, double 16.46729
+  frozen: scales only          sum 19.64072, double 35.40715
+  frozen: nothing              sum 16.53471, double 26.53386

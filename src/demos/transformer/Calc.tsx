@@ -206,8 +206,8 @@ export default function Calc() {
           {isStart
             ? <>These are the numbers of <Link to={`${P3}#equation-1-step-by-step`}>Part 3's worked example</Link>: weights 0.576, 0.140 and 0.284, output (7.18, 2.82).</>
             : <>Part 3's example starts from queries (1, 0), (0, 1), (1, 1), keys (2, 0), (0, 2), (1, 1) and values (10, 0), (0, 10), (5, 5). The reset button brings it back.</>}
-          {' '}Switch the scale off: every score grows by a factor of 1.414 and the weights get sharper. A head of the paper has d_k = 64, so there the factor would be 8, and the softmax would put most of the weight on one key; this is <Link to={`${P3}#why-divide-by-the-square-root-of-d_k`}>why the paper divides by √d_k</Link>.
-          {' '}Switch on the mask and look at row 1: it can only see itself, so its weight on t1 is 1 (<Link to={`${P3}#the-mask-no-looking-ahead`}>the mask</Link>).
+          {' '}Switch the scale off: every score grows by a factor of 1.414 and the weights get sharper. A head of the paper has d_k = 64, so there the factor would be 8, and the softmax would put most of the weight on one key; this is <Link to={`/papers/transformer/tr-why-divide-by-the-square-root#why-divide-by-the-square-root-of-d_k`}>why the paper divides by √d_k</Link>.
+          {' '}Switch on the mask and look at row 1: it can only see itself, so its weight on t1 is 1 (<Link to={`/papers/transformer/tr-three-uses-of-attention#the-mask-no-looking-ahead`}>the mask</Link>).
         </p>
       </div>
     </div>

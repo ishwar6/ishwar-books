@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { toy, loadToyMeta, type ToyMeta, type Encoded, type Decoded, type Timing } from './data'
 import { softmax, argmax, topK, sample, humanDate, randomDate, fix } from './txMath'
 import { AttnGrid, PEWaves, Seg, TokenWeights, TopBars, VecHeat, tokText } from './views'
-import { P1, P2, P3, P5, P6, P7, CODE } from './links'
+import { P2, P3, P7, CODE, S } from './links'
 
 type LiveState = { phase: 'idle' | 'loading' | 'ready' | 'error'; done: number; total: number; timing?: Timing; error?: string }
 const sec = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)
@@ -197,7 +197,7 @@ export default function Toy() {
       {enc && dsel && (
         <>
           <Step n="1" id="tx-tokens" title="Characters become tokens, tokens become ids"
-            read={<>Read: <Link to={`${P2}#embeddings-and-the-shared-matrix`}>Part 2, embeddings</Link> · <Link to={`${P3}#what-an-attention-function-is`}>Part 3, tokens</Link></>}>
+            read={<>Read: <Link to={`${S}tr-feed-forward-and-embeddings#embeddings-and-the-shared-matrix`}>Part 2, embeddings</Link> · <Link to={`${P3}#what-an-attention-function-is`}>Part 3, tokens</Link></>}>
             <p>
               A model reads numbers, not text. Our toy model cuts the input into single characters; each one is a token
               with a number, its id, in a vocabulary of {vocab.length} tokens. The released translator in the second tab of this
@@ -220,7 +220,7 @@ export default function Toy() {
           <EmbedStep enc={enc} toks={srcToks} D={D} pos={pos} layout={c.pos_layout} />
 
           <Step n="3" id="tx-encoder" title="The encoder: every character looks at every character"
-            read={<>Read: <Link to={`${P3}#the-three-uses-of-attention`}>Part 3, self-attention</Link> · <Link to={`${P3}#multi-head-attention`}>multi-head attention</Link> · <Link to={`${P2}#the-encoder-stack`}>Part 2, the encoder stack</Link></>}>
+            read={<>Read: <Link to={`${S}tr-three-uses-of-attention#the-three-uses-of-attention`}>Part 3, self-attention</Link> · <Link to={`${S}tr-multi-head-attention#multi-head-attention`}>multi-head attention</Link> · <Link to={`${P2}#the-encoder-stack`}>Part 2, the encoder stack</Link></>}>
             <p>
               Each encoder layer runs {H} attention heads side by side. In a head, each token sends a query, compares it with
               the key of every token, and takes a weighted mix of their values. A row of the grid is one query; it adds up
@@ -252,7 +252,7 @@ export default function Toy() {
           </Step>
 
           <Step n="4" id="tx-decode" title="The decoder writes one token at a time"
-            read={<>Read: <Link to={`${P1}#training-is-parallel-writing-is-not`}>Part 1, writing is not parallel</Link> · <Link to={`${P3}#the-mask-no-looking-ahead`}>Part 3, the mask</Link> · <Link to={`${P2}#the-decoder-stack`}>Part 2, the decoder stack</Link></>}>
+            read={<>Read: <Link to={`${S}tr-teacher-forcing-and-writing#training-is-parallel-writing-is-not`}>Part 1, writing is not parallel</Link> · <Link to={`${S}tr-three-uses-of-attention#the-mask-no-looking-ahead`}>Part 3, the mask</Link> · <Link to={`${P2}#the-decoder-stack`}>Part 2, the decoder stack</Link></>}>
             <p>
               The decoder starts from &lt;s&gt;. Each call reads everything written so far and gives a score (a logit) to each
               of the {vocab.length} tokens for the next place. A softmax turns the scores into probabilities. We pick one token, add it,
@@ -286,7 +286,7 @@ export default function Toy() {
           </Step>
 
           <Step n="5" id="tx-output" title="The output"
-            read={<>Read: <Link to={`${P6}#averaged-checkpoints-and-beam-search`}>Part 6, greedy and beam search</Link> · <Link to={`${P5}#label-smoothing`}>Part 5, label smoothing</Link></>}>
+            read={<>Read: <Link to={`${S}tr-beam-search-and-averaging#averaged-checkpoints-and-beam-search`}>Part 6, greedy and beam search</Link> · <Link to={`${S}tr-dropout-and-label-smoothing#label-smoothing`}>Part 5, label smoothing</Link></>}>
             <div className="transformer-demo-final">
               <div><span className="transformer-demo-label">Input</span><code>{input}</code></div>
               <div><span className="transformer-demo-label">Model output{done ? '' : ' so far'}</span><code>{written || ' '}</code></div>
@@ -306,7 +306,7 @@ export default function Toy() {
           </Step>
 
           <Step n="6" id="tx-break" title="Break it: no positions, no mask"
-            read={<>Read: <Link to={`${P2}#positional-encoding`}>Part 2, positional encoding</Link> · <Link to={`${P3}#the-mask-no-looking-ahead`}>Part 3, the mask</Link></>}>
+            read={<>Read: <Link to={`${S}tr-word-order-from-sines#positional-encoding`}>Part 2, positional encoding</Link> · <Link to={`${S}tr-three-uses-of-attention#the-mask-no-looking-ahead`}>Part 3, the mask</Link></>}>
             <div className="transformer-demo-controls">
               <Seg label="Position encoding" value={pos ? 1 : 0} onChange={(v) => setPos(!!v)} options={[{ v: 1, label: 'positions on' }, { v: 0, label: 'off' }]} />
               <Seg label="Decoder mask" value={masked ? 1 : 0} onChange={(v) => setMasked(!!v)} options={[{ v: 1, label: 'mask on' }, { v: 0, label: 'off' }]} />
@@ -362,7 +362,7 @@ function EmbedStep({ enc, toks, D, pos, layout }: { enc: Encoded; toks: string[]
   const data = which === 'emb' ? enc.emb : which === 'pe' ? enc.pe : enc.x0
   return (
     <Step n="2" id="tx-embed" title="Embedding plus position encoding"
-      read={<>Read: <Link to={`${P2}#embeddings-and-the-shared-matrix`}>Part 2, embeddings</Link> · <Link to={`${P2}#positional-encoding`}>Part 2, positional encoding</Link></>}>
+      read={<>Read: <Link to={`${S}tr-feed-forward-and-embeddings#embeddings-and-the-shared-matrix`}>Part 2, embeddings</Link> · <Link to={`${S}tr-word-order-from-sines#positional-encoding`}>Part 2, positional encoding</Link></>}>
       <p>
         Each id picks one row of a learned table: a vector of {D} numbers, multiplied by √{D} = {Math.sqrt(D).toFixed(1)}. Attention
         compares tokens but has no sense of order, so the model adds a second vector that depends only on the position: the

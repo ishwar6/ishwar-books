@@ -69,7 +69,7 @@ export default function Waste() {
         Before vLLM, a server kept each request&apos;s cache in one <Tip tip={T.contiguous}>contiguous</Tip> chunk. It booked the chunk when the request
         started, before anyone knew the answer&apos;s length. Serve six requests four ways and watch where the memory goes.
       </p></>}
-      more={<>Read more: <More to={`${P2}#figure-3-three-kinds-of-waste`}>Part 2, three kinds of waste</More> and <More to={`${P1}#figure-2-in-miniature`}>Part 1, Figure 2 in miniature</More>.</>}>
+      more={<>Read more: <More to={`/papers/vllm/vllm-three-kinds-of-waste#figure-3-three-kinds-of-waste`}>Part 2, three kinds of waste</More> and <More to={`/papers/vllm/vllm-where-the-memory-is-wasted#figure-2-in-miniature`}>Part 1, Figure 2 in miniature</More>.</>}>
       <Bar>
         <Field label="How to book memory">
           <Seg label="How to book memory" value={policy} onChange={(v) => { setPolicy(v); setPlaying(false) }} options={POL.map((p) => ({ v: p.v, label: p.label }))} />

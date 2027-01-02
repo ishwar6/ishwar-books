@@ -28,12 +28,12 @@ draw('skb_lstm', 400, 'An LSTM has a memory line. A forget gate erases, an input
   s.arrow(490, 308, 490, 342, 4).text(490, 368, 'hidden state', { bold: true })
   s.text(200, 356, 'Each gate is a number', { size: 20 }).text(200, 381, 'from 0 to 1.', { size: 20 })
 })
-draw('skb_keep', 400, 'What the Transformer keeps from older models, what it drops, and what is new.', (s) => {
+draw('skb_keep', 400, 'What the Transformer keeps from older models, what it drops, and what takes its place.', (s) => {
   s.box(14, 14, 278, 262, 3).box(308, 14, 278, 262, 'bad')
   s.text(153, 50, 'keeps', { size: 24, bold: true, c: 3 }).text(447, 50, 'drops', { size: 24, bold: true, c: 'bad' })
   ;[['an encoder', 'and a decoder'], ['attention:', 'score, weigh, mix'], ['all positions at', 'once in training']].forEach((t, i) => { s.tick(42, 98 + i * 66); s.text(66, 94 + i * 66, t[0], { anchor: 'start' }).text(66, 118 + i * 66, t[1], { anchor: 'start' }) })
   ;[['reading word', 'after word'], ['the note that goes', 'from step to step'], ['waiting for the', 'step before']].forEach((t, i) => { s.cross(336, 98 + i * 66, 8); s.text(360, 94 + i * 66, t[0], { anchor: 'start' }).text(360, 118 + i * 66, t[1], { anchor: 'start' }) })
-  s.box(14, 296, 572, 88, 1, ['*new: self-attention', 'the words of one sentence look at each other'], { hatch: true })
+  s.box(14, 296, 572, 88, 1, ['*in its place: self-attention', 'the words of one sentence look at each other'], { hatch: true })
 })
 // ------------------------------------------------------------------ part 1
 draw('sk1_idea', 400, 'Before: two recurrent networks with attention as a bridge between them. The Transformer: attention is the material of both halves.', (s) => {
@@ -158,10 +158,10 @@ draw('sk4_cross', 330, 'Attention does less work while the sentence is shorter t
   s.text(150, 266, 'n < d').text(300, 280, 'n = d = 512', { bold: true, c: 2 }).text(462, 266, 'n > d')
   s.text(300, 316, 'length of the sentence, n (in tokens)', { size: 19.5, c: 'q' }).text(300, 30, 'work: n² · d against n · d²', { size: 22, bold: true })
 })
-draw('sk4_score', 370, 'Scores for a sentence of 27 tokens. Attention: 0.37 million multiplications, 1 step, 1 hop. Recurrent: 7.1 million, 27 steps, 27 hops. Convolution: 21 million, 1 step, 3 to 13 layers.', (s) => {
+draw('sk4_score', 370, 'Scores for a sentence of 27 tokens. Attention: 0.37 million multiplications, 1 step, 1 hop. Recurrent: 7.1 million, 27 steps, 26 hops. Convolution: 21 million, 1 step, 3 to 13 layers.', (s) => {
   s.text(300, 28, 'one sentence of 27 tokens', { size: 22, bold: true })
   ;['work', 'waiting', 'distance'].forEach((t, i) => s.text(238 + i * 144, 68, t, { size: 20, c: 'q' }))
-  ;[['attention', ['0.37 M', '1 step', '1 hop'], 3], ['recurrent', ['7.1 M', '27 steps', '27 hops'], 'bad'], ['convolution', ['21 M', '1 step', '3 to 13'], 2]].forEach(([n, v, c], i) => {
+  ;[['attention', ['0.37 M', '1 step', '1 hop'], 3], ['recurrent', ['7.1 M', '27 steps', '26 hops'], 'bad'], ['convolution', ['21 M', '1 step', '3 to 13'], 2]].forEach(([n, v, c], i) => {
     const y = 84 + i * 94
     s.box(14, y, 572, 80, c, [], { hatch: !i }).text(30, y + 47, n, { bold: true, anchor: 'start', size: 21 })
     v.forEach((t, k) => s.text(238 + k * 144, y + 47, t, { bold: !i, size: 21 }))
@@ -198,7 +198,7 @@ draw('sk5_step', 470, 'One training step in seven moves: forward, loss, clear th
 // ------------------------------------------------------------------ part 6
 draw('sk6_score', 390, 'English to German. The best older ensemble scored 26.36 BLEU, the base Transformer 27.3 and the big Transformer 28.4, at a lower training cost.', (s) => {
   s.text(192, 30, 'score (BLEU)', { size: 20, bold: true, c: 3 }).text(446, 30, 'training cost', { size: 20, bold: true, c: 2 })
-  ;[['best before', 'an ensemble', '26.36', 77, 0], ['base Transformer', '12 hours', '27.3', 3.3, 1], ['big Transformer', '3.5 days', '28.4', 23, 1]].forEach(([n, d, b, cost, t], i) => {
+  ;[['best before', 'ConvS2S ensemble', '26.36', 77, 0], ['base Transformer', '12 hours', '27.3', 3.3, 1], ['big Transformer', '3.5 days', '28.4', 23, 1]].forEach(([n, d, b, cost, t], i) => {
     const y = 46 + i * 108
     s.box(14, y, 294, 92, t ? 3 : 0, [], { hatch: i === 2 }).text(30, y + 40, n, { anchor: 'start', bold: true, size: 20 }).text(30, y + 68, d, { anchor: 'start', size: 19.5, c: 'q' })
     s.text(292, y + 56, b, { anchor: 'end', bold: true, size: 25 })
@@ -231,7 +231,7 @@ draw('sk6_family', 420, 'What came after. BERT kept the encoder and reads text. 
 // ------------------------------------------------------------------ part 7
 draw('sk7_proof', 330, 'Three proofs that the code is right: each block matches PyTorch, released weights give the same translations, and a small model learns.', (s) => {
   const x = [14, 210, 406]
-  s.text(300, 30, 'is our code right? three proofs', { size: 22, bold: true })
+  s.text(300, 30, 'is our code right? three checks', { size: 22, bold: true })
   ;[['1', 'each block', 'our block =', 'PyTorch\'s block', 1], ['2', 'the whole', 'real weights in,', 'same German out', 2], ['3', 'learning', 'a small model', 'learns dates', 3]].forEach(([n, t, a, b, c], i) => {
     s.box(x[i], 56, 180, 256, c).circle(x[i] + 90, 104, 56, c, n, 26)
     s.text(x[i] + 90, 172, t, { size: 22, bold: true }).text(x[i] + 90, 214, a, { size: 20 }).text(x[i] + 90, 240, b, { size: 20 }).tick(x[i] + 88, 280, 11)

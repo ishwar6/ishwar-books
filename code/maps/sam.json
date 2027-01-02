@@ -1,0 +1,316 @@
+{
+ "pages": {
+  "papers/sam/sam-the-whole-paper-on-one-page": {
+   "centre": "SAM on one page",
+   "say": "Point at a thing and get its mask: a fast split model, three guesses for a doubtful click, and a billion masks that it helped to make.",
+   "branches": [
+    {"t":"What was the problem?","c":1,"n":["older models: a fixed list of things","a new type of thing: new masks by hand","no large set of masks existed"]},
+    {"t":"What is the task?","c":4,"n":["any hint in: click, box, rough mask, text","a valid mask out: right for one sensible meaning","one click on an ear: 427, 470 or 49,520 pixels"]},
+    {"t":"How does the model work?","c":2,"n":["a large encoder reads the photo once","a small decoder answers each click: 17.5 ms for us","mask = dot product of 32 numbers, above 0 is inside"]},
+    {"t":"How does it learn?","c":1,"n":["three masks, only the best one learns","loss: 20 × focal + dice","a learned score puts one mask first"]},
+    {"t":"Where do the masks come from?","c":4,"n":["people with SAM: 4.3 million","SAM first, then people: 5.9 million","SAM alone: 1.1 billion on 11 million photos"]},
+    {"t":"Does it work?","c":3,"n":["ahead of RITM on 16 of 23 new datasets","best of its three masks: on all 23","limits: thin parts, slow first reading, no names"]}
+   ]
+  },
+  "papers/sam/background-the-road-to-sam": {
+   "centre": "Before SAM",
+   "say": "Three models learned to say what is in a photo, where it is and which pixels it has, but only for a list that was fixed before.",
+   "branches": [
+    {"t":"What did FCN add?","c":1,"n":["a class for every pixel","trained with cross-entropy, −log p","two cats get the same label"]},
+    {"t":"What did YOLO add?","c":2,"n":["one look at the picture, boxes and names","7 × 7 × 30 = 1,470 numbers","fast, but a fixed list of types"]},
+    {"t":"What did Mask R-CNN add?","c":4,"n":["a mask of 28 × 28 inside each box","loss = class + box + mask","each object gets its own mask"]},
+    {"t":"What stayed the same?","c":"bad","n":["the list is fixed at training","a new type: new photos, masks and training"]}
+   ]
+  },
+  "papers/sam/sam-prompts-meet-masks": {
+   "centre": "Prompts meet masks",
+   "say": "GPT-3 and CLIP showed that a prompt can replace a fixed list, and SAM takes that idea to the pixels.",
+   "branches": [
+    {"t":"What did the second road bring?","c":4,"n":["GPT-3: examples in the prompt, weights stay fixed","CLIP: match a picture with any caption","but CLIP gives no pixels"]},
+    {"t":"What does SAM take?","c":3,"n":["a mask from the first road","a prompt from the second","the pixels of a thing, never its name"]},
+    {"t":"YOLO or SAM on one photo?","c":0,"n":["YOLO: 10 ms, 2.9 million weights, four named objects","SAM: 2,948 ms, 641 million weights","SAM can cut out an ear, which has no name in the list"]},
+    {"t":"Why use both?","c":1,"n":["a detector gives boxes and names","SAM turns each box into a mask"]}
+   ]
+  },
+  "papers/sam/part-1-the-big-idea": {
+   "centre": "Segment Anything",
+   "say": "One model gives a mask for any object that you point at, because a task, a model and a dataset were built to help each other.",
+   "branches": [
+    {"t":"What is the promise?","c":1,"n":["a click, box, rough mask or text goes in","a mask comes out, without a name","new pictures and jobs with no more training"]},
+    {"t":"What is a mask?","c":4,"n":["a grid: 1 on the object, 0 elsewhere","area = the number of 1s","one for each object, not one for each class"]},
+    {"t":"Why three things at once?","c":2,"n":["the task needs a model with many masks","nobody had the masks","SAM helps to label, and the labels train SAM"]},
+    {"t":"What does the abstract claim?","c":3,"n":["over 1 billion masks on 11M pictures","“often competitive”, so not always"]}
+   ]
+  },
+  "papers/sam/sam-one-click-three-masks": {
+   "centre": "One click",
+   "say": "One click on a cat's ear has several right answers, so SAM gives three masks and a score for each.",
+   "branches": [
+    {"t":"What happens to the photo?","c":1,"n":["640 × 480, scaled by 1.6, padded to a square","encoder: 64 × 64 places, 256 numbers each","decoder: three masks and three scores"]},
+    {"t":"What came back?","c":3,"n":["the ear: 427 and 470 pixels","the whole cat: 49,520 pixels","all are valid: right for one meaning"]},
+    {"t":"How do we compare masks?","c":4,"n":["IoU = pixels in both ÷ pixels in at least one","our two ear masks: 424 ÷ 473 = 0.896","the whole picture as “cat”: only 0.16"]},
+    {"t":"Can we trust the score?","c":"bad","n":["it is SAM's guess of its own IoU","it helps to choose, but it can be wrong"]}
+   ]
+  },
+  "papers/sam/sam-foundation-models": {
+   "centre": "One big model",
+   "say": "Train one large model once, then ask it for new jobs with a prompt: it worked for words, and masks lacked only the data.",
+   "branches": [
+    {"t":"What is the recipe?","c":1,"n":["broad data, one large training","then a prompt for each new job","the weights stay as they are"]},
+    {"t":"Who showed it first?","c":4,"n":["GPT-3: text in, text out","CLIP: pictures and captions in one space"]},
+    {"t":"What was missing for masks?","c":"bad","n":["CLIP found 400 million pairs on the web","nobody puts masks on the web"]},
+    {"t":"Is SAM one?","c":3,"n":["broad data and many jobs: yes","self-supervised: no, it learns from masks"]}
+   ]
+  },
+  "papers/sam/sam-slow-once-fast-per-click": {
+   "centre": "Slow once",
+   "say": "The large part of SAM runs once for each photo and the small part once for each click, so many clicks share one wait.",
+   "branches": [
+    {"t":"Why three blocks?","c":1,"n":["image encoder: reads the photo","prompt encoder: reads the click","mask decoder: joins both, draws the mask"]},
+    {"t":"Where are the weights?","c":2,"n":["99.4% in the image encoder","decoder: 4.06 million","prompt encoder: 6,476"]},
+    {"t":"What does a click cost?","c":4,"n":["encoder time ÷ k + decoder time","1 click: about 3,087 ms","100 clicks: about 48 ms each"]},
+    {"t":"What stays slow?","c":"bad","n":["each new picture waits for the encoder","only the prompt step is real-time"]}
+   ]
+  },
+  "papers/sam/sam-data-that-did-not-exist": {
+   "centre": "The data",
+   "say": "The masks did not exist, so the model helped people to make them and then made more than a billion alone.",
+   "branches": [
+    {"t":"What was the gap?","c":"bad","n":["no web source of masks","Open Images, the largest before: 2.7 million masks"]},
+    {"t":"How did they fill it?","c":1,"n":["SAM helps people: 4.3 million","people fill the gaps: 5.9 million","SAM alone: 1.1 billion"]},
+    {"t":"What is SA-1B?","c":3,"n":["1,129 million masks on 11 million pictures","about 103 for each picture","94% of the checked pairs above 90% IoU"]},
+    {"t":"How is SAM tested?","c":4,"n":["new kinds of pictures, no more training","one point, edges, proposals, instances, text"]}
+   ]
+  },
+  "papers/sam/part-2-the-task": {
+   "centre": "The task",
+   "say": "Return a valid mask for any prompt: a doubtful click has several right answers, so one output is not enough.",
+   "branches": [
+    {"t":"What can a prompt be?","c":1,"n":["points, also “not here”","a box, a rough mask, a short text","the same task for training and for use"]},
+    {"t":"When is a mask valid?","c":3,"n":["a good fit with one sensible meaning","click on the head: head 0.739, cat 0.996","cat plus 86,200 wrong pixels: 0.401, not valid"]},
+    {"t":"Why three masks, not one?","c":2,"n":["one output learns the average: best at p = q","half say cat, half do not: p = 0.5, a blur","three nested masks: 2,347, 12,024, 50,290 pixels"]},
+    {"t":"How do you remove the doubt?","c":4,"n":["a second point picks the level","a box tells the size"]}
+   ]
+  },
+  "papers/sam/sam-the-training-game": {
+   "centre": "Training game",
+   "say": "Train the model as people use it: give a first hint, look where the mask is wrong, click there, and repeat.",
+   "branches": [
+    {"t":"What are the rounds?","c":1,"n":["11 in all: one first prompt","8 corrections","2 with no new point"]},
+    {"t":"How does it start?","c":2,"n":["a random point or a noisy box, equal chance","noise: 10% of the side, at most 20 pixels"]},
+    {"t":"Where does the next click go?","c":4,"n":["a random pixel in the error region","+ with chance missed ÷ (missed + extra)","the old mask goes back in as logits"]},
+    {"t":"What did our game show?","c":3,"n":["one point: IoU 0.027 → 0.972","20 games: 0.979 with the old mask, 0.967 without"]}
+   ]
+  },
+  "papers/sam/sam-one-model-many-jobs": {
+   "centre": "Many jobs",
+   "say": "A new job needs no new training: some other program makes the prompt, and SAM makes the mask.",
+   "branches": [
+    {"t":"What is a promptable model?","c":1,"n":["one task learned, many jobs later","a multi-task model knows only its own jobs","the first answer must already be valid"]},
+    {"t":"How do you build a new tool?","c":3,"n":["a cat detector gives boxes","SAM gives one mask for each box","like CLIP inside DALL·E"]},
+    {"t":"Does a bad box matter?","c":4,"n":["noise as in training: mean IoU 0.995","four times the noise, no limit: 0.225"]},
+    {"t":"What can it not do?","c":"bad","n":["jobs that need the names of things","those need a partner model"]}
+   ]
+  },
+  "papers/sam/part-3-the-model": {
+   "centre": "Image encoder",
+   "say": "A large Vision Transformer reads the photo once and writes 256 numbers for each place of a 64 × 64 grid.",
+   "branches": [
+    {"t":"How does it see?","c":1,"n":["1024 × 1024 pixels → 4,096 patches","attention: each patch asks the others","32 blocks, 637 million weights"]},
+    {"t":"Why windows?","c":2,"n":["28 blocks look inside 14 × 14 tokens","17.5 times fewer scores","blocks 8, 16, 24 and 32 see everything"]},
+    {"t":"What comes out?","c":4,"n":["the neck: 1,280 → 256 numbers","image embedding: 256 × 64 × 64"]},
+    {"t":"What does it cost?","c":3,"n":["5.96 TFLOPs","paid once for each picture"]}
+   ]
+  },
+  "papers/sam/sam-how-a-click-becomes-numbers": {
+   "centre": "A click as numbers",
+   "say": "A click becomes 256 numbers: waves that say where it is, plus a learned vector that says what kind it is.",
+   "branches": [
+    {"t":"Where is the click?","c":1,"n":["128 sines and 128 cosines","from a fixed table of random stripes","never trained"]},
+    {"t":"Why does it work?","c":3,"n":["one cell away: similarity 0.979","sixteen cells away: about 0"]},
+    {"t":"What kind is it?","c":4,"n":["a learned vector for each type","a box = two corner points","a mask = a grid, added to the image"]},
+    {"t":"How big is this block?","c":2,"n":["only 6,476 weights","256 of them are the random table"]}
+   ]
+  },
+  "papers/sam/sam-the-mask-decoder": {
+   "centre": "Mask decoder",
+   "say": "A few tokens read the photo's notes, and each mask is a dot product between one short description and every cell.",
+   "branches": [
+    {"t":"Who is in the room?","c":1,"n":["7 tokens for one click","4,096 image vectors"]},
+    {"t":"What does a layer do?","c":2,"n":["the tokens talk, then read the image","each token passes an MLP","then the image reads the tokens"]},
+    {"t":"How is the mask drawn?","c":3,"n":["32 numbers for the mask, 32 for each cell","dot product above 0: inside","cat's body: ear card −22.51, cat card +4.14"]},
+    {"t":"How small is it?","c":4,"n":["4.06 million weights, two layers","our own version matches to 0.0004"]}
+   ]
+  },
+  "papers/sam/sam-how-sam-learns": {
+   "centre": "How SAM learns",
+   "say": "SAM gives three masks, and only the nearest one learns, so each can keep a clear meaning.",
+   "branches": [
+    {"t":"What is wrong with one answer?","c":"bad","n":["ear and cat become a blur","88 times worse for the ear, 11 for the cat"]},
+    {"t":"How do three answers help?","c":1,"n":["loss of each, then the smallest counts","“ear”: mask 2 wins, 0.0152","“cat”: mask 3 wins, 0.0471"]},
+    {"t":"What is in the mask loss?","c":2,"n":["20 × focal + dice","focal: easy pixels count little","dice: overlap, so small objects count"]},
+    {"t":"Who ranks the masks?","c":4,"n":["a small head guesses each IoU","it learns from the squared error"]}
+   ]
+  },
+  "papers/sam/sam-the-training-recipe": {
+   "centre": "Recipe",
+   "say": "The encoder is the whole bill, so eleven rounds of clicks on one photo cost almost nothing extra.",
+   "branches": [
+    {"t":"What does a step cost?","c":1,"n":["photo: 5.96 TFLOPs, once","click: 3.62 GFLOPs, 0.06% of that"]},
+    {"t":"Why many rounds?","c":3,"n":["each round reuses the same embedding","in our game the second point: 0.953 → 0.995"]},
+    {"t":"What are the settings?","c":2,"n":["AdamW, 90,000 steps of 256 pictures","about two passes over SA-1B","no data augmentation"]},
+    {"t":"How is old knowledge kept?","c":4,"n":["layer-wise decay of 0.8","first block: about 1,260 times slower"]}
+   ]
+  },
+  "papers/sam/part-4-data-engine-and-sa-1b": {
+   "centre": "Data engine",
+   "say": "SAM first helped people to draw masks, then people helped SAM, and at last SAM worked alone.",
+   "branches": [
+    {"t":"Stage 1: who draws?","c":1,"n":["people click, SAM helps: 4.3M masks","34 → 14 seconds for each mask","6 retrains"]},
+    {"t":"Stage 2: what is new?","c":2,"n":["SAM fills in the sure masks","people add the hard ones: 5.9M","5 retrains"]},
+    {"t":"Stage 3: no people?","c":3,"n":["a net of 32 × 32 points","1.1B masks on 11M pictures"]},
+    {"t":"Which SAM drew SA-1B?","c":4,"n":["a special one, trained on stages 1 and 2","SA-1B did not exist yet"]}
+   ]
+  },
+  "papers/sam/sam-which-masks-to-keep": {
+   "centre": "Keep or drop",
+   "say": "SAM clicks everywhere and makes thousands of masks, and a few simple tests keep only the good ones.",
+   "branches": [
+    {"t":"Is SAM sure?","c":1,"n":["predicted IoU above 0.88","3,072 → 2,507 on our cat photo"]},
+    {"t":"Is the edge clear?","c":4,"n":["stability: pixels above +1 ÷ above −1","keep at 0.95 or more","one mask: score 0.916, stability 0.024"]},
+    {"t":"Is it a copy?","c":2,"n":["NMS keeps the best of the same object","2,127 → 30","563 points give the same blanket"]},
+    {"t":"What about small things?","c":3,"n":["20 zoomed crops: 70 → 101 masks","pieces under 100 pixels are cleaned"]}
+   ]
+  },
+  "papers/sam/sam-sa-1b-the-dataset": {
+   "centre": "SA-1B",
+   "say": "A billion masks from a machine, checked by people, and described by size, place and shape.",
+   "branches": [
+    {"t":"What is in it?","c":1,"n":["11M photos, 1.1B masks","every released mask is automatic"]},
+    {"t":"Are the masks good?","c":3,"n":["people corrected about 50k masks","94% of the pairs above 90% IoU","two people agree at 85% to 91%"]},
+    {"t":"Where and how large?","c":4,"n":["more small masks than other sets","masks reach into the corners"]},
+    {"t":"How do we measure shape?","c":2,"n":["relative size: root of the area share","concavity: empty space in a rubber band","our 130 masks: small, nearly convex"]}
+   ]
+  },
+  "papers/sam/sam-fairness": {
+   "centre": "Fairness",
+   "say": "SA-1B spreads over the world better than older sets, but not evenly, and one gap between groups is clear.",
+   "branches": [
+    {"t":"Where are the photos from?","c":1,"n":["North America: 48.3% of COCO, 7.7% of SA-1B","places are estimates from captions"]},
+    {"t":"Who is still missing?","c":"bad","n":["low income countries: 0.9%","Africa: under 5% in all three sets"]},
+    {"t":"Do all places get as many masks?","c":3,"n":["94 to 108 for each picture","on average, in every group of places"]},
+    {"t":"Does it work for all people?","c":2,"n":["most intervals overlap","older 62.9, middle-aged 54.5","clothing: masculine 81.0, feminine 76.3"]}
+   ]
+  },
+  "papers/sam/part-5-zero-shot-experiments": {
+   "centre": "The exam",
+   "say": "One frozen SAM meets 23 new datasets, and a fair click and a fair score make the result mean something.",
+   "branches": [
+    {"t":"What is tested?","c":1,"n":["one point, then four new jobs","the weights stay, the prompts change"]},
+    {"t":"What is the score?","c":4,"n":["IoU for each object","mIoU: the mean over all of them"]},
+    {"t":"Where do we click?","c":2,"n":["the point farthest from the edge","later: the middle of the largest error"]},
+    {"t":"What is unfair?","c":"bad","n":["a click has several right answers","each dataset stores only one"]}
+   ]
+  },
+  "papers/sam/sam-our-own-test": {
+   "centre": "Our 40 objects",
+   "say": "SAM often has the right mask but puts another one first, and a second click settles most of it.",
+   "branches": [
+    {"t":"How good is the top mask?","c":3,"n":["mean IoU 0.601","best of the three: 0.789"]},
+    {"t":"Why the gap?","c":"bad","n":["a stop sign: SAM gave the letter O","a right mask for another thing scores low"]},
+    {"t":"What does the paper find?","c":1,"n":["ahead of RITM on 16 of 23","with the best of three: on all 23"]},
+    {"t":"Do more clicks help?","c":2,"n":["second click: 0.718 with points only","0.774 when the old mask goes back in"]}
+   ]
+  },
+  "papers/sam/sam-what-people-say": {
+   "centre": "Human judges",
+   "say": "An IoU knows only the stored answer, while people look at the photo, and they rate SAM higher.",
+   "branches": [
+    {"t":"What does IoU miss?","c":"bad","n":["only one right answer is stored","habits of the people who drew it"]},
+    {"t":"How was it asked?","c":1,"n":["valid object? clean edge? fits the click?","a mark from 1 to 10","1,000 masks for each dataset and source"]},
+    {"t":"What did they say?","c":3,"n":["SAM above RITM on all seven datasets","by 1.2 to 2.2 points"]},
+    {"t":"Can we trust it?","c":4,"n":["five people on one mask: spread 0.83","OVIS: a legend has two models swapped"]}
+   ]
+  },
+  "papers/sam/sam-edges-and-proposals": {
+   "centre": "Two old jobs",
+   "say": "A net of clicks turns SAM into an edge finder and an object finder, with no training for either.",
+   "branches": [
+    {"t":"How do masks give edges?","c":1,"n":["many clicks, many masks","then the outline of each one"]},
+    {"t":"How good are the edges?","c":3,"n":["ODS: SAM .768, Sobel .539, HED .788","recall is high: R50 .928","it draws more than people do"]},
+    {"t":"What are proposals?","c":4,"n":["up to 1,000 masks for each picture","graded by what they miss"]},
+    {"t":"How good are they?","c":2,"n":["AR@1000: SAM 59.3, detector 63.0","rare objects: 65.8 against 58.3","one mask for each click: 54.9"]}
+   ]
+  },
+  "papers/sam/sam-boxes-and-words": {
+   "centre": "A partner",
+   "say": "SAM cuts but never names, so a detector or a sentence tells it what to cut.",
+   "branches": [
+    {"t":"How does a detector help?","c":1,"n":["it gives a box for each object","SAM cuts inside the box"]},
+    {"t":"Who wins on the score?","c":"bad","n":["COCO: SAM 46.5, ViTDet 51.0","LVIS: 44.7 and 46.6"]},
+    {"t":"Who wins with people?","c":3,"n":["SAM 8.1, ViTDet 7.9","COCO's own masks: 7.6"]},
+    {"t":"Point or box?","c":2,"n":["our 40 objects: 0.601 with a point","0.808 with a box"]},
+    {"t":"How does text work?","c":4,"n":["train with CLIP's picture vector","ask with the text vector","a first proof, not released"]}
+   ]
+  },
+  "papers/sam/sam-what-matters-most": {
+   "centre": "Key parts",
+   "say": "Leave one thing out and look: fewer photos hurt little, a small encoder hurts more.",
+   "branches": [
+    {"t":"Which masks?","c":1,"n":["automatic masks alone: about 0.5 lower","so the simple recipe is enough"]},
+    {"t":"How many photos?","c":2,"n":["1 million: almost as good as eleven","0.1 million: much worse"]},
+    {"t":"How large an encoder?","c":3,"n":["ViT-H far better than ViT-B","only a little better than ViT-L"]},
+    {"t":"How sure are we?","c":"bad","n":["our 40 objects: standard error 0.046","ViT-L to ViT-H: no proof at this size"]},
+    {"t":"What does SAM know?","c":4,"n":["masks of like things get like vectors","but no names"]}
+   ]
+  },
+  "papers/sam/part-6-impact-and-summary": {
+   "centre": "Where it fails",
+   "say": "SAM draws on a grid of 256 × 256 cells, and thin spokes, small teeth and clean gaps often get lost.",
+   "branches": [
+    {"t":"What limits the detail?","c":1,"n":["a small grid, made larger at the end","and what SAM learned: a wheel is a disc"]},
+    {"t":"Thin spokes","c":"bad","n":["1 and 2 pixels: recall 0.000 and 0.208","6 pixels: the wheel becomes a disc"]},
+    {"t":"Stray islands","c":"bad","n":["34% to 82% of our raw masks","filters remove most of them"]},
+    {"t":"Soft edges","c":"bad","n":["teeth up to 4 pixels wide disappear","the mask is a straight line"]},
+    {"t":"Why can a score hide it?","c":4,"n":["almost no spoke found, IoU still 0.835","the spokes are few pixels"]}
+   ]
+  },
+  "papers/sam/sam-when-to-use-sam": {
+   "centre": "When to use it",
+   "say": "SAM is a tool for many jobs: use it when something can point, and take another tool for names and perfect edges.",
+   "branches": [
+    {"t":"When does it fit?","c":3,"n":["a click, a box or a program can point","a good mask now is enough"]},
+    {"t":"Is it a foundation model?","c":1,"n":["one thing, for many uses","most skill from 1.1 billion masks"]},
+    {"t":"When not?","c":"bad","n":["exact edges after many clicks","names, special fields, live video"]},
+    {"t":"Is the small one enough?","c":2,"n":["ViT-B and ViT-H: median IoU 0.915","but the mean is 0.753"]}
+   ]
+  },
+  "papers/sam/sam-five-papers-after-sam": {
+   "centre": "After SAM",
+   "say": "Five later papers each take one limit of SAM and change one piece, and the rest of the model stays useful.",
+   "at": "before: Check yourself",
+   "branches": [
+    {"t":"SAM 2: video","c":1,"n":["a memory of earlier frames","photos: 130.1 against 21.7 in a second"]},
+    {"t":"MobileSAM: speed","c":2,"n":["a small encoder copies ViT-H","5.78M weights, 8 ms in place of 452"]},
+    {"t":"HQ-SAM: edges","c":3,"n":["one more token and early features","boundary score 52.8 → 70.4"]},
+    {"t":"MedSAM: medicine","c":4,"n":["trained further on 1,570,263 pairs","thin vessels stay hard"]},
+    {"t":"SAM 3: words","c":1,"n":["a noun phrase finds all matches","unknown concepts stay hard"]}
+   ]
+  }
+ },
+ "series": {
+  "papers/sam": {
+   "centre": "SAM",
+   "say": "Give one model a click or a box and it cuts out the object, because the model itself helped to label a billion masks. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {"t":"Start here","c":0,"pages":{"papers/sam/sam-the-whole-paper-on-one-page":"the whole story in one sitting","papers/sam/background-the-road-to-sam":"boxes and masks from a fixed list","papers/sam/sam-prompts-meet-masks":"the prompt arrives"}},
+    {"t":"The idea","c":1,"pages":{"papers/sam/part-1-the-big-idea":"one model, any object","papers/sam/sam-one-click-three-masks":"a real run, and IoU","papers/sam/sam-foundation-models":"train once, then prompt","papers/sam/sam-slow-once-fast-per-click":"why the model is split","papers/sam/sam-data-that-did-not-exist":"where masks come from","papers/sam/part-2-the-task":"a hint in, a valid mask out","papers/sam/sam-the-training-game":"eleven rounds of clicks","papers/sam/sam-one-model-many-jobs":"a part of other tools"}},
+    {"t":"The model","c":2,"pages":{"papers/sam/part-3-the-model":"the encoder reads the photo once","papers/sam/sam-how-a-click-becomes-numbers":"where, and what kind","papers/sam/sam-the-mask-decoder":"a dot product draws the mask","papers/sam/sam-how-sam-learns":"only the best of three learns","papers/sam/sam-the-training-recipe":"costs and settings"}},
+    {"t":"The data","c":4,"pages":{"papers/sam/part-4-data-engine-and-sa-1b":"three stages to a billion","papers/sam/sam-which-masks-to-keep":"sure, stable, no copies","papers/sam/sam-sa-1b-the-dataset":"what is in it, how good","papers/sam/sam-fairness":"who is in the photos"}},
+    {"t":"Does it work?","c":3,"pages":{"papers/sam/part-5-zero-shot-experiments":"23 new datasets, one click","papers/sam/sam-our-own-test":"right mask, wrong rank","papers/sam/sam-what-people-say":"people as judges","papers/sam/sam-edges-and-proposals":"two old jobs","papers/sam/sam-boxes-and-words":"a detector or a sentence helps","papers/sam/sam-what-matters-most":"leave one thing out"}},
+    {"t":"What is left?","c":"bad","pages":{"papers/sam/part-6-impact-and-summary":"thin parts and soft edges","papers/sam/sam-when-to-use-sam":"the right job for it","papers/sam/sam-five-papers-after-sam":"five fixes"}}
+   ]
+  }
+ }
+}

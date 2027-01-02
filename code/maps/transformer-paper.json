@@ -1,0 +1,1522 @@
+{
+ "pages": {
+  "papers/transformer/tr-the-whole-paper-on-one-page": {
+   "centre": "The whole paper",
+   "say": "Drop the loop, let every word look at every other word, and translation gets better while training gets faster.",
+   "branches": [
+    {
+     "t": "What was the problem?",
+     "c": "bad",
+     "n": [
+      "each step waits for the step before",
+      "12 tokens: 12 steps in a row",
+      "old words fade: 0.7616 falls to 0.0224"
+     ]
+    },
+    {
+     "t": "Attention",
+     "c": 3,
+     "n": [
+      "query, key, value",
+      "score, shrink, share, mix",
+      "÷ √dₖ, or the shares become all or nothing",
+      "8 heads of 64 cost about as much as 1 of 512"
+     ]
+    },
+    {
+     "t": "The model",
+     "c": 1,
+     "n": [
+      "waves tell each word its place",
+      "each block writes a change, then a norm",
+      "six encoder layers, six decoder layers",
+      "a mask hides the later words"
+     ]
+    },
+    {
+     "t": "The training",
+     "c": 2,
+     "n": [
+      "4.5 million sentence pairs, 12 hours (base)",
+      "the rate climbs for 4,000 steps, then falls",
+      "dropout and label smoothing: never too sure"
+     ]
+    },
+    {
+     "t": "The results",
+     "c": 4,
+     "n": [
+      "English to German: 28.4 BLEU",
+      "the base model has 27.3 and the lowest cost",
+      "grammar trees: 91.3 F1 from 40,000 sentences"
+     ]
+    },
+    {
+     "t": "The limits",
+     "c": 0,
+     "n": [
+      "the work grows with n²",
+      "writing still goes one token at a time",
+      "a picture of a head is a clue, not a proof"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/background-the-road-to-the-transformer": {
+   "centre": "Reading in a row",
+   "say": "A recurrent network reads one word at a time and keeps one memory, and that memory fades unless a gate protects it.",
+   "branches": [
+    {
+     "t": "The task",
+     "c": 0,
+     "n": [
+      "a sentence in, a sentence out",
+      "the two can have different lengths",
+      "“black cat” becomes “chat noir”: new order"
+     ]
+    },
+    {
+     "t": "RNN: how does it read?",
+     "c": 1,
+     "n": [
+      "one word at a time, one hidden state as memory",
+      "new state = tanh(W · word + U · old state + b)",
+      "each step waits for the step before"
+     ]
+    },
+    {
+     "t": "Why does it forget?",
+     "c": "bad",
+     "n": [
+      "the learning signal is multiplied once per step",
+      "0.5 per step: almost nothing after 50 steps",
+      "our network: from about 4 to 2 × 10⁻¹⁶"
+     ]
+    },
+    {
+     "t": "What does the LSTM add?",
+     "c": 3,
+     "n": [
+      "a memory line, the cell, next to the state",
+      "cell = forget gate · old cell + input gate · new",
+      "gate near 0.95: the signal lives for 50 steps"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-encoder-decoder-and-the-bottleneck": {
+   "centre": "One vector for all",
+   "say": "Two networks translate together, but the whole sentence must pass through one vector of a fixed size.",
+   "branches": [
+    {
+     "t": "Who does what?",
+     "c": 1,
+     "n": [
+      "encoder: reads the source, word by word",
+      "its last state goes to the decoder",
+      "decoder: writes, one word at a time"
+     ]
+    },
+    {
+     "t": "What is the loss?",
+     "c": 2,
+     "n": [
+      "the probability of a sentence is a product",
+      "0.9 × 0.7 × 0.6 = 0.378",
+      "−log turns the product into a sum"
+     ]
+    },
+    {
+     "t": "What is the bottleneck?",
+     "c": "bad",
+     "n": [
+      "one vector of a fixed size",
+      "it does not grow with the sentence",
+      "long sentences suffer"
+     ]
+    },
+    {
+     "t": "What stays today?",
+     "c": 3,
+     "n": [
+      "an encoder and a decoder",
+      "the loss for the next word",
+      "the single vector goes away"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-the-first-attention": {
+   "centre": "Look back",
+   "say": "For each new word, the decoder scores all source words, turns the scores into weights and takes the weighted mix.",
+   "branches": [
+    {
+     "t": "What is new?",
+     "c": 1,
+     "n": [
+      "keep one vector for each source word",
+      "each output word gets its own mix"
+     ]
+    },
+    {
+     "t": "Three steps",
+     "c": 3,
+     "n": [
+      "score: how well do they fit?",
+      "softmax: weights that add up to 1",
+      "weighted sum: the mix for this word",
+      "writing “noir”: “black” gets 71% of the weight"
+     ]
+    },
+    {
+     "t": "Does it help?",
+     "c": 4,
+     "n": [
+      "task: write 12 digits backwards",
+      "without attention: 19.2% of lists right",
+      "with attention: 97.4%"
+     ]
+    },
+    {
+     "t": "A cheaper score",
+     "c": 2,
+     "n": [
+      "dot product: multiply and add",
+      "all pairs in one matrix product",
+      "graphics cards do this very fast"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-the-price-of-one-step-at-a-time": {
+   "centre": "The chain",
+   "say": "Attention fixed the quality, but the recurrent chain still made training slow, so the next step was to drop the chain.",
+   "branches": [
+    {
+     "t": "What was the price?",
+     "c": "bad",
+     "n": [
+      "GNMT: about 6 days on 96 GPUs",
+      "96 × 6 = 576 GPU-days for one basic model"
+     ]
+    },
+    {
+     "t": "Why not more cards?",
+     "c": 2,
+     "n": [
+      "step 2 needs the result of step 1",
+      "a chain cannot be split"
+     ]
+    },
+    {
+     "t": "Our test, 256 tokens",
+     "c": 1,
+     "n": [
+      "LSTM layer: 99.1 ms",
+      "self-attention layer: 33.0 ms",
+      "both on a laptop CPU"
+     ]
+    },
+    {
+     "t": "What does the Transformer do?",
+     "c": 3,
+     "n": [
+      "keeps: encoder, decoder, loss, attention",
+      "drops: the recurrence"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-1-the-big-idea": {
+   "centre": "No loop",
+   "say": "The paper claims that a translation model needs no loop and no convolution, and its abstract shows the scores.",
+   "branches": [
+    {
+     "t": "What is the claim?",
+     "c": 1,
+     "n": [
+      "remove recurrence and convolutions",
+      "attention alone moves the information"
+     ]
+    },
+    {
+     "t": "The two halves",
+     "c": 4,
+     "n": [
+      "encoder: reads the whole sentence",
+      "decoder: writes one token at a time"
+     ]
+    },
+    {
+     "t": "What did it reach?",
+     "c": 3,
+     "n": [
+      "English to German: 28.4 BLEU",
+      "over 2 BLEU better than the best before",
+      "English to French: 41.8"
+     ]
+    },
+    {
+     "t": "A model you can run",
+     "c": 2,
+     "n": [
+      "the same shapes, 74.4 million parameters",
+      "it wrote “er” for “it”",
+      "the right word for the dog"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-one-word-at-a-time": {
+   "centre": "Chain or table?",
+   "say": "In a recurrent layer each word waits for the one before; in attention all words are ready at once.",
+   "branches": [
+    {
+     "t": "Why is recurrence slow?",
+     "c": "bad",
+     "n": [
+      "hₜ = f(hₜ₋₁, xₜ): each state waits",
+      "a GPU cannot split the words of one sentence"
+     ]
+    },
+    {
+     "t": "What happens to word 1?",
+     "c": 2,
+     "n": [
+      "its trace fades along the chain",
+      "0.7616 falls to 0.0224 at word 6"
+     ]
+    },
+    {
+     "t": "What does attention change?",
+     "c": 3,
+     "n": [
+      "each output needs only the inputs",
+      "all outputs can start together",
+      "every word is one step away"
+     ]
+    },
+    {
+     "t": "Our test on a laptop GPU",
+     "c": 1,
+     "n": [
+      "one attention layer against one GRU layer",
+      "1.9 to 3.8 times faster",
+      "for 16 to 1,024 words"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-teacher-forcing-and-writing": {
+   "centre": "Train at once, write in a row",
+   "say": "In training the right sentence is known, so one call scores all words; when the model writes, each word needs its own call.",
+   "branches": [
+    {
+     "t": "Training",
+     "c": 3,
+     "n": [
+      "the correct sentence is the input",
+      "our model: 14 tokens in 1 decoder call"
+     ]
+    },
+    {
+     "t": "Writing",
+     "c": 2,
+     "n": [
+      "the next word is not known yet",
+      "the same sentence: 14 calls"
+     ]
+    },
+    {
+     "t": "Why no cheating?",
+     "c": 4,
+     "n": [
+      "the input is shifted by one place",
+      "a mask hides the later words",
+      "without it, the model could copy"
+     ]
+    },
+    {
+     "t": "Are both the same?",
+     "c": 1,
+     "n": [
+      "the same scores, to 0.00001",
+      "one call = 14 separate calls"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-the-models-that-came-closest": {
+   "centre": "How many layers apart?",
+   "say": "Convolutional models already ran in parallel, but two distant words needed many layers to meet.",
+   "branches": [
+    {
+     "t": "Words 200 places apart",
+     "c": 1,
+     "n": [
+      "recurrent network: 200 steps",
+      "convolutions of width 3: 100 layers",
+      "with growing gaps: 8 layers"
+     ]
+    },
+    {
+     "t": "And self-attention?",
+     "c": 3,
+     "n": [
+      "1 step, at every distance",
+      "each word reaches each other word directly"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": "bad",
+     "n": [
+      "an average of many words is a blur",
+      "answer: several heads side by side"
+     ]
+    },
+    {
+     "t": "What was really new?",
+     "c": 4,
+     "n": [
+      "attention itself was older",
+      "new: a translator with only self-attention"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-2-the-architecture": {
+   "centre": "Two stacks of six",
+   "say": "The encoder turns the input into one vector for each token, and the decoder reads them while it writes.",
+   "branches": [
+    {
+     "t": "The encoder",
+     "c": 1,
+     "n": [
+      "six layers, each with its own weights",
+      "two sub-layers: attention, then a small network"
+     ]
+    },
+    {
+     "t": "The decoder",
+     "c": 2,
+     "n": [
+      "six layers with three sub-layers",
+      "the extra one reads the English side",
+      "writes one token at a time"
+     ]
+    },
+    {
+     "t": "What is the shape?",
+     "c": 4,
+     "n": [
+      "12 tokens, 512 numbers each",
+      "it never changes on the way"
+     ]
+    },
+    {
+     "t": "What may it see?",
+     "c": "bad",
+     "n": [
+      "the input moves one step to the right",
+      "a mask hides the later words"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-residual-connections-and-layer-norm": {
+   "centre": "Add, then norm",
+   "say": "Each block only adds a change to its input, and then the result is brought back to a normal size.",
+   "branches": [
+    {
+     "t": "Add",
+     "c": 1,
+     "n": [
+      "output = LayerNorm(x + Sublayer(x))",
+      "the block computes a change, not a new vector"
+     ]
+    },
+    {
+     "t": "Why does it help training?",
+     "c": 3,
+     "n": [
+      "the slope is 1 + the slope of the block",
+      "slope 0.1 in 6 blocks: 0.000001",
+      "with the direct path: 1.77"
+     ]
+    },
+    {
+     "t": "Norm",
+     "c": 2,
+     "n": [
+      "mean 0, standard deviation 1",
+      "then a learned scale and shift"
+     ]
+    },
+    {
+     "t": "Take care",
+     "c": "bad",
+     "n": [
+      "divide by d, not by d − 1",
+      "in our test, the wrong one is 0.0037 off"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-feed-forward-and-embeddings": {
+   "centre": "Each token alone",
+   "say": "Between two attention steps, a small network works on each token by itself, and one big table turns tokens into vectors and back.",
+   "branches": [
+    {
+     "t": "The small network",
+     "c": 1,
+     "n": [
+      "max(0, x · W₁ + b₁) · W₂ + b₂",
+      "512 numbers to 2048, and back to 512",
+      "the same weights for every token"
+     ]
+    },
+    {
+     "t": "How big is it?",
+     "c": 2,
+     "n": [
+      "2,099,712 of 3,152,384 weights",
+      "two thirds of an encoder layer"
+     ]
+    },
+    {
+     "t": "One table, three jobs",
+     "c": 3,
+     "n": [
+      "input of the encoder and the decoder",
+      "scores for the output",
+      "saves about 59.5 million numbers"
+     ]
+    },
+    {
+     "t": "Why × √512?",
+     "c": 4,
+     "n": [
+      "a row of the table has a length of 1.08",
+      "a position vector has a length of 16",
+      "× 22.63, and the word leads again"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-word-order-from-sines": {
+   "centre": "Where am I?",
+   "say": "Attention does not see the order, so each place adds its own pattern of sines and cosines to the word.",
+   "branches": [
+    {
+     "t": "What is the problem?",
+     "c": "bad",
+     "n": [
+      "without positions: a bag of words",
+      "swap two tokens: only the outputs swap"
+     ]
+    },
+    {
+     "t": "What is added?",
+     "c": 1,
+     "n": [
+      "sine and cosine of the position",
+      "each pair of numbers with its own speed"
+     ]
+    },
+    {
+     "t": "A clock with 256 hands",
+     "c": 4,
+     "n": [
+      "fastest: one turn in 6.3 positions",
+      "slowest: one turn in about 60,611"
+     ]
+    },
+    {
+     "t": "Why waves?",
+     "c": 3,
+     "n": [
+      "a shift by k is the same turn everywhere",
+      "the dot product depends only on the distance"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-an-encoder-layer-checked": {
+   "centre": "Does it match?",
+   "say": "Our own pieces give the numbers of the released encoder, and a single forgotten detail breaks it without an error.",
+   "branches": [
+    {
+     "t": "The check",
+     "c": 1,
+     "n": [
+      "the same sentence through both",
+      "six layers: less than 0.000003 apart"
+     ]
+    },
+    {
+     "t": "What does a layer do?",
+     "c": 3,
+     "n": [
+      "it edits its vectors",
+      "“cat” moved by 3.7, its length is 18.9"
+     ]
+    },
+    {
+     "t": "What breaks it?",
+     "c": "bad",
+     "n": [
+      "no scale of 22.63: the decoder writes nonsense",
+      "no error message for any of these bugs"
+     ]
+    },
+    {
+     "t": "What to do?",
+     "c": 2,
+     "n": [
+      "compare with a model that you trust",
+      "number by number"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-3-attention": {
+   "centre": "Query, key, value",
+   "say": "Each word asks a question, all words answer with a share, and the answer is the mix of their values.",
+   "branches": [
+    {
+     "t": "Who asks, who answers?",
+     "c": 1,
+     "n": [
+      "query: what am I looking for?",
+      "key: the label on the book",
+      "value: the content of the book"
+     ]
+    },
+    {
+     "t": "Equation 1",
+     "c": 3,
+     "n": [
+      "softmax(Q · K turned ÷ √dₖ) · V",
+      "score, shrink, weigh, mix"
+     ]
+    },
+    {
+     "t": "By hand",
+     "c": 2,
+     "n": [
+      "query (1, 0) against three keys",
+      "weights 0.576, 0.140, 0.284"
+     ]
+    },
+    {
+     "t": "Why is it fast?",
+     "c": 4,
+     "n": [
+      "all scores in one matrix product",
+      "a graphics card computes them together"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-why-divide-by-the-square-root": {
+   "centre": "Keep the scores small",
+   "say": "Long vectors give large scores, large scores slow the learning, and a division by the square root repairs it.",
+   "branches": [
+    {
+     "t": "How big is a score?",
+     "c": 1,
+     "n": [
+      "the variance grows like dₖ",
+      "64 numbers: a typical score of 8"
+     ]
+    },
+    {
+     "t": "Why is that bad?",
+     "c": "bad",
+     "n": [
+      "the softmax becomes all or nothing",
+      "its slope w(1 − w) goes to 0"
+     ]
+    },
+    {
+     "t": "The repair",
+     "c": 3,
+     "n": [
+      "divide by √dₖ",
+      "the typical score is 1 again, for any length"
+     ]
+    },
+    {
+     "t": "The other way",
+     "c": 2,
+     "n": [
+      "additive attention: a small network scores",
+      "slower, but it does not grow so large"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-multi-head-attention": {
+   "centre": "Eight small looks",
+   "say": "Eight small attention steps run side by side, and each one can look for something else.",
+   "branches": [
+    {
+     "t": "Why more than one?",
+     "c": 1,
+     "n": [
+      "one average blurs two questions",
+      "each head has its own matrices"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": 2,
+     "n": [
+      "8 heads of 64 = 1 head of 512",
+      "one block: 1,050,624 weights"
+     ]
+    },
+    {
+     "t": "In code",
+     "c": 4,
+     "n": [
+      "one wide product, then cut it",
+      "view and transpose to split",
+      "transpose and reshape to merge"
+     ]
+    },
+    {
+     "t": "Is it right?",
+     "c": 3,
+     "n": [
+      "our function against a released model",
+      "the same to about 1.5 × 10⁻⁶"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-three-uses-of-attention": {
+   "centre": "Who may look where?",
+   "say": "The same equation works in three places; only the source of the queries, the keys and the mask changes.",
+   "branches": [
+    {
+     "t": "In the encoder",
+     "c": 1,
+     "n": [
+      "English asks, English answers",
+      "every word may look at every word"
+     ]
+    },
+    {
+     "t": "Between the halves",
+     "c": 3,
+     "n": [
+      "German asks, English answers",
+      "this is cross-attention"
+     ]
+    },
+    {
+     "t": "In the decoder",
+     "c": 2,
+     "n": [
+      "German asks the German so far",
+      "a word sees itself and the words before"
+     ]
+    },
+    {
+     "t": "How does the mask work?",
+     "c": 4,
+     "n": [
+      "a forbidden score becomes −∞",
+      "after the softmax its weight is 0"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-three-silent-attention-bugs": {
+   "centre": "Runs, but wrong",
+   "say": "Three small mistakes in attention code give no error, only bad numbers.",
+   "branches": [
+    {
+     "t": "No scale",
+     "c": "bad",
+     "n": [
+      "the largest weight: 0.866 becomes 1.000",
+      "a soft choice becomes a hard one"
+     ]
+    },
+    {
+     "t": "Mask after the softmax",
+     "c": 2,
+     "n": [
+      "the rows no longer add up to 1",
+      "the future still leaks in"
+     ]
+    },
+    {
+     "t": "No transpose",
+     "c": 4,
+     "n": [
+      "a “head” gets pieces of a few tokens",
+      "not a piece of every token"
+     ]
+    },
+    {
+     "t": "How to find them?",
+     "c": 3,
+     "n": [
+      "compare with a library",
+      "number by number"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-4-why-self-attention": {
+   "centre": "The work of a layer",
+   "say": "For sentences, the core of self-attention needs less work than a recurrent layer, because a sentence is shorter than a vector.",
+   "branches": [
+    {
+     "t": "Three questions",
+     "c": 0,
+     "n": [
+      "how much work?",
+      "how many steps must wait?",
+      "how long is the path between two words?"
+     ]
+    },
+    {
+     "t": "How much work?",
+     "c": 1,
+     "n": [
+      "attention: n² · d",
+      "recurrent: n · d²",
+      "the ratio is n ÷ d"
+     ]
+    },
+    {
+     "t": "Are sentences short?",
+     "c": 3,
+     "n": [
+      "our six had 7 to 39 tokens",
+      "the vectors have 512 numbers"
+     ]
+    },
+    {
+     "t": "What is left out?",
+     "c": "bad",
+     "n": [
+      "the projections, for 27 tokens: 28,311,552",
+      "the core of attention: only 746,496"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-waiting-steps-and-paths": {
+   "centre": "Wait and walk",
+   "say": "A recurrent layer waits once per word and passes each signal from word to word; attention does both in one step.",
+   "branches": [
+    {
+     "t": "Who has to wait?",
+     "c": 2,
+     "n": [
+      "recurrent: a chain as long as the text",
+      "our count: from 20 up to 1,280 operations",
+      "attention: always 7"
+     ]
+    },
+    {
+     "t": "On a real CPU",
+     "c": 1,
+     "n": [
+      "attention is faster up to 1,024 tokens",
+      "at 4,096 it is the slower one"
+     ]
+    },
+    {
+     "t": "How long is the path?",
+     "c": 3,
+     "n": [
+      "attention: one step, always",
+      "recurrent: n − 1 steps"
+     ]
+    },
+    {
+     "t": "Why does it matter?",
+     "c": "bad",
+     "n": [
+      "long paths weaken the learning signal",
+      "after 49 positions: 1.55 × 10⁻⁹",
+      "attention: still 0.297"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-long-texts-and-convolutions": {
+   "centre": "When texts get long",
+   "say": "For very long texts the work of attention explodes, and every way to save it makes the path longer.",
+   "branches": [
+    {
+     "t": "What is the problem?",
+     "c": "bad",
+     "n": [
+      "every word with every word: n²",
+      "long texts make this the largest cost"
+     ]
+    },
+    {
+     "t": "A window of r words",
+     "c": 1,
+     "n": [
+      "work r · n · d, and not n² · d",
+      "the path grows like n ÷ r"
+     ]
+    },
+    {
+     "t": "A trap in the code",
+     "c": 2,
+     "n": [
+      "a mask alone saves nothing",
+      "compute only the scores in the window",
+      "4,096 tokens: 241 times less work"
+     ]
+    },
+    {
+     "t": "Why not convolutions?",
+     "c": 4,
+     "n": [
+      "width 3, 27 tokens: 13 layers",
+      "with growing gaps: 3 layers"
+     ]
+    },
+    {
+     "t": "Who wins?",
+     "c": 3,
+     "n": [
+      "normal sentences: self-attention",
+      "very long texts: its work is the problem"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-5-training": {
+   "centre": "Fill every batch",
+   "say": "The model learned from 4.5 million sentence pairs in 12 hours, in batches that waste almost no place.",
+   "branches": [
+    {
+     "t": "The data",
+     "c": 1,
+     "n": [
+      "4.5 million English and German pairs",
+      "one shared list of about 37,000 pieces"
+     ]
+    },
+    {
+     "t": "A batch",
+     "c": 2,
+     "n": [
+      "about 25,000 tokens on each side",
+      "sort by length, then pack",
+      "our waste fell from 46.0% to 7.7%"
+     ]
+    },
+    {
+     "t": "The empty places",
+     "c": "bad",
+     "n": [
+      "a padding mask keeps them out",
+      "without it, real words change by up to 0.44"
+     ]
+    },
+    {
+     "t": "How long?",
+     "c": 3,
+     "n": [
+      "8 GPUs",
+      "100,000 steps of 0.4 seconds",
+      "about 12 hours"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-adam-and-warm-up": {
+   "centre": "How big a step?",
+   "say": "Adam gives each weight a step of its own size, and the warm-up keeps the first steps small.",
+   "branches": [
+    {
+     "t": "What does Adam do?",
+     "c": 1,
+     "n": [
+      "step = rate × mean gradient ÷ typical size",
+      "large or small gradient: a similar step"
+     ]
+    },
+    {
+     "t": "A short memory",
+     "c": 4,
+     "n": [
+      "β₂ = 0.98 remembers about 50 steps",
+      "back to normal sooner after a jump"
+     ]
+    },
+    {
+     "t": "The learning rate",
+     "c": 2,
+     "n": [
+      "up in a line for 4,000 steps",
+      "then down like 1 ÷ √step",
+      "peak of the base model: 0.000699"
+     ]
+    },
+    {
+     "t": "Why warm up?",
+     "c": 3,
+     "n": [
+      "at the start Adam knows little",
+      "small steps protect the model"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-dropout-and-label-smoothing": {
+   "centre": "Never too sure",
+   "say": "Two small disturbances in training keep the model from leaning on single numbers and from being too certain.",
+   "branches": [
+    {
+     "t": "Dropout",
+     "c": 1,
+     "n": [
+      "10% of the numbers become 0",
+      "the rest grows by 1 ÷ 0.9",
+      "in use: nothing happens"
+     ]
+    },
+    {
+     "t": "Where?",
+     "c": 2,
+     "n": [
+      "on each sub-layer output, before the sum",
+      "on the two input sums",
+      "32 places in the base model"
+     ]
+    },
+    {
+     "t": "Label smoothing",
+     "c": 4,
+     "n": [
+      "10% of the target goes to all words",
+      "5 words: 0.92 and not 1.00"
+     ]
+    },
+    {
+     "t": "What is the trade?",
+     "c": 3,
+     "n": [
+      "worse perplexity",
+      "better BLEU"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-one-training-step": {
+   "centre": "Seven moves",
+   "say": "One training step is always the same seven moves, and one wrong start value can spoil them all.",
+   "branches": [
+    {
+     "t": "The order",
+     "c": 1,
+     "n": [
+      "forward, loss, clear the gradients",
+      "backward, clip",
+      "Adam, next learning rate"
+     ]
+    },
+    {
+     "t": "Our tiny model",
+     "c": 3,
+     "n": [
+      "task: write a list backwards",
+      "1,000 steps in 26 seconds",
+      "491 of 500 test lists right"
+     ]
+    },
+    {
+     "t": "Why not loss 0?",
+     "c": 2,
+     "n": [
+      "label smoothing sets a floor",
+      "13 tokens: 0.537"
+     ]
+    },
+    {
+     "t": "What can break it?",
+     "c": "bad",
+     "n": [
+      "embeddings that start too large",
+      "then only 144 of 500 lists are right"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-6-results-and-impact": {
+   "centre": "The grade and the bill",
+   "say": "For German, both Transformers got better grades than every older system, and the base model also had the lowest bill.",
+   "branches": [
+    {
+     "t": "What does BLEU count?",
+     "c": 1,
+     "n": [
+      "shared groups of 1, 2, 3 and 4 words",
+      "geometric mean × a penalty if too short",
+      "one wrong word of 6: 100 becomes 53.7"
+     ]
+    },
+    {
+     "t": "How good?",
+     "c": 3,
+     "n": [
+      "English to German: big 28.4, base 27.3",
+      "best older group of models: 26.36"
+     ]
+    },
+    {
+     "t": "For what price?",
+     "c": 2,
+     "n": [
+      "cost = time × cards × speed of a card",
+      "base 3.3 × 10¹⁸, big 2.3 × 10¹⁹ operations"
+     ]
+    },
+    {
+     "t": "What needs care?",
+     "c": "bad",
+     "n": [
+      "French: 41.0 in one place, 41.8 in another",
+      "the costs are estimates"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-beam-search-and-averaging": {
+   "centre": "Keep four routes",
+   "say": "A trained model gives only probabilities; averaging and beam search turn them into better sentences.",
+   "branches": [
+    {
+     "t": "Average the copies",
+     "c": 1,
+     "n": [
+      "the last 5 checkpoints, big model: 20",
+      "our test: better than each of the five"
+     ]
+    },
+    {
+     "t": "Greedy",
+     "c": 2,
+     "n": [
+      "always the best next word",
+      "it never goes back"
+     ]
+    },
+    {
+     "t": "Beam search",
+     "c": 3,
+     "n": [
+      "keep the 4 best partial sentences",
+      "it found the better sentence in our test"
+     ]
+    },
+    {
+     "t": "The length penalty",
+     "c": 4,
+     "n": [
+      "each word makes log P lower",
+      "so short ones would win",
+      "divide by ((5 + n) ÷ 6) to the power α"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-what-matters-in-the-design": {
+   "centre": "One change at a time",
+   "say": "The authors changed one part, trained again and looked at the score.",
+   "branches": [
+    {
+     "t": "Heads",
+     "c": 1,
+     "n": [
+      "8 or 16 heads: 25.8",
+      "1 head: 24.9",
+      "32 heads: 25.4"
+     ]
+    },
+    {
+     "t": "Size",
+     "c": 3,
+     "n": [
+      "2 layers: 23.7, 8 layers: 25.5",
+      "the big model: 26.4"
+     ]
+    },
+    {
+     "t": "Safety",
+     "c": 2,
+     "n": [
+      "no dropout: 24.6",
+      "no label smoothing: 25.3"
+     ]
+    },
+    {
+     "t": "Positions",
+     "c": 4,
+     "n": [
+      "learned in place of waves: 25.7",
+      "almost no difference"
+     ]
+    },
+    {
+     "t": "Count the weights",
+     "c": 0,
+     "n": [
+      "from the shapes alone",
+      "ours 63.1 million, the paper 65"
+     ]
+    },
+    {
+     "t": "What needs care?",
+     "c": "bad",
+     "n": [
+      "one score for each row, no spread",
+      "do not trust a gap of 0.1"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-parsing-and-what-came-next": {
+   "centre": "A second door",
+   "say": "The same design also learned grammar trees, and three families of models grew from it.",
+   "branches": [
+    {
+     "t": "The task",
+     "c": 1,
+     "n": [
+      "write the tree as a line of brackets",
+      "the encoder and decoder stay the same"
+     ]
+    },
+    {
+     "t": "How good?",
+     "c": 3,
+     "n": [
+      "only 40,000 sentences: 91.3 F1",
+      "with 17 million more: 92.7"
+     ]
+    },
+    {
+     "t": "Was it the best?",
+     "c": "bad",
+     "n": [
+      "no: Table 4 lists 93.3 and 93.0",
+      "two parsers that learned in other ways"
+     ]
+    },
+    {
+     "t": "What came next?",
+     "c": 4,
+     "n": [
+      "encoder only: BERT",
+      "decoder only: GPT",
+      "other inputs: images"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-inside-the-heads": {
+   "centre": "What does a head see?",
+   "say": "Single heads link distant words, but one picture is a clue and not a proof.",
+   "branches": [
+    {
+     "t": "How to look",
+     "c": 1,
+     "n": [
+      "the weights of one word add up to 1",
+      "queries and keys are enough"
+     ]
+    },
+    {
+     "t": "What we found",
+     "c": 3,
+     "n": [
+      "“making” looks at “difficult”: 0.69",
+      "one head looks only at the word itself"
+     ]
+    },
+    {
+     "t": "What did not repeat?",
+     "c": "bad",
+     "n": [
+      "“its” to “Law”, in layer 5 of our model",
+      "the paper shows it for its own model"
+     ]
+    },
+    {
+     "t": "Who planned it?",
+     "c": 2,
+     "n": [
+      "nobody: it came from the training",
+      "different heads do different things"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/part-7-build-it-from-scratch": {
+   "centre": "The parts",
+   "say": "Each box of the figure becomes one small class, and each class is checked against PyTorch.",
+   "branches": [
+    {
+     "t": "Vectors and places",
+     "c": 1,
+     "n": [
+      "look up a row, × √d",
+      "add the waves of the position"
+     ]
+    },
+    {
+     "t": "Attention",
+     "c": 3,
+     "n": [
+      "Equation 1 in four lines",
+      "equal to the library, to 3 × 10⁻⁷"
+     ]
+    },
+    {
+     "t": "Heads",
+     "c": 4,
+     "n": [
+      "one wide matrix for each role",
+      "cut into heads, mix, merge"
+     ]
+    },
+    {
+     "t": "Masks",
+     "c": 2,
+     "n": [
+      "tables of True and False",
+      "one hides the future, one hides padding"
+     ]
+    },
+    {
+     "t": "A trap",
+     "c": "bad",
+     "n": [
+      "here True means “may look”",
+      "in PyTorch’s padding mask it means “pad”"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-layers-and-the-whole-model": {
+   "centre": "Screw it together",
+   "say": "The parts become layers, the layers become two stacks, and one table serves the whole model.",
+   "branches": [
+    {
+     "t": "Around each block",
+     "c": 1,
+     "n": [
+      "LayerNorm(x + Dropout(the block))",
+      "one line of code"
+     ]
+    },
+    {
+     "t": "The layers",
+     "c": 2,
+     "n": [
+      "encoder layer: two lines",
+      "decoder layer: three lines"
+     ]
+    },
+    {
+     "t": "The checks",
+     "c": 3,
+     "n": [
+      "same weights in PyTorch’s own layer",
+      "equal to about 2 × 10⁻⁶",
+      "a real bug gives differences near 1"
+     ]
+    },
+    {
+     "t": "How many weights?",
+     "c": 4,
+     "n": [
+      "63.1 million in the base model",
+      "the shared table alone: 30%"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-load-a-released-model": {
+   "centre": "Real weights",
+   "say": "With the weights of a released translator, our code writes the same sentences as the library.",
+   "branches": [
+    {
+     "t": "Copy the weights",
+     "c": 1,
+     "n": [
+      "254 of the 259 tensors",
+      "the other 5: shared copies and positions"
+     ]
+    },
+    {
+     "t": "What differs?",
+     "c": 2,
+     "n": [
+      "biases, swish in place of ReLU",
+      "all sines first, then all cosines"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "logits equal to 2.7 × 10⁻⁵",
+      "5 of 5 translations the same",
+      "the wrong “Achtung” too"
+     ]
+    },
+    {
+     "t": "Two ways to write",
+     "c": 4,
+     "n": [
+      "greedy: the best next word",
+      "beam: keeps 4 sentences open"
+     ]
+    }
+   ]
+  },
+  "papers/transformer/tr-train-a-small-transformer": {
+   "centre": "Can it learn?",
+   "say": "Our code learned from nothing to rewrite dates, and its attention shows how it does that.",
+   "branches": [
+    {
+     "t": "The task",
+     "c": 1,
+     "n": [
+      "1965-05-10 becomes 10 May 1965",
+      "930,944 weights"
+     ]
+    },
+    {
+     "t": "One pass for all places",
+     "c": 2,
+     "n": [
+      "decoder input = target moved right by one",
+      "the mask hides what comes next"
+     ]
+    },
+    {
+     "t": "The result",
+     "c": 3,
+     "n": [
+      "249 seconds on a CPU",
+      "all 2,000 new dates right",
+      "loss 0.684, the floor is 0.680"
+     ]
+    },
+    {
+     "t": "Where do heads look?",
+     "c": 4,
+     "n": [
+      "the exact digit to copy: 99.4%",
+      "the month digits: 100%"
+     ]
+    },
+    {
+     "t": "What it did not learn",
+     "c": "bad",
+     "n": [
+      "2150 becomes 1950",
+      "“30 February” is no problem for it"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "papers/transformer": {
+   "centre": "Transformer",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {
+     "t": "Before 2017",
+     "c": 0,
+     "pages": {
+      "papers/transformer/background-the-road-to-the-transformer": "RNN and LSTM: one word at a time",
+      "papers/transformer/tr-encoder-decoder-and-the-bottleneck": "one vector for a whole sentence",
+      "papers/transformer/tr-the-first-attention": "look back at every word",
+      "papers/transformer/tr-the-price-of-one-step-at-a-time": "why training was slow"
+     }
+    },
+    {
+     "t": "The idea",
+     "c": 1,
+     "pages": {
+      "papers/transformer/tr-the-whole-paper-on-one-page": "short on time? start here",
+      "papers/transformer/part-1-the-big-idea": "only attention: the claim",
+      "papers/transformer/tr-one-word-at-a-time": "chain or table",
+      "papers/transformer/tr-teacher-forcing-and-writing": "train at once, write in a row",
+      "papers/transformer/tr-the-models-that-came-closest": "how many layers apart"
+     }
+    },
+    {
+     "t": "The blocks",
+     "c": 4,
+     "pages": {
+      "papers/transformer/part-2-the-architecture": "two stacks of six layers",
+      "papers/transformer/tr-residual-connections-and-layer-norm": "add, then norm",
+      "papers/transformer/tr-feed-forward-and-embeddings": "each token alone, one big table",
+      "papers/transformer/tr-word-order-from-sines": "a clock with 256 hands",
+      "papers/transformer/tr-an-encoder-layer-checked": "our layer against a real one"
+     }
+    },
+    {
+     "t": "Attention",
+     "c": 2,
+     "pages": {
+      "papers/transformer/part-3-attention": "query, key, value",
+      "papers/transformer/tr-why-divide-by-the-square-root": "keep the scores small",
+      "papers/transformer/tr-multi-head-attention": "eight small looks",
+      "papers/transformer/tr-three-uses-of-attention": "who may look where",
+      "papers/transformer/tr-three-silent-attention-bugs": "runs, but wrong",
+      "papers/transformer/part-4-why-self-attention": "the work of a layer",
+      "papers/transformer/tr-waiting-steps-and-paths": "who waits, how far is it",
+      "papers/transformer/tr-long-texts-and-convolutions": "windows and filters"
+     }
+    },
+    {
+     "t": "Training and results",
+     "c": 3,
+     "pages": {
+      "papers/transformer/part-5-training": "data, batches, 12 hours",
+      "papers/transformer/tr-adam-and-warm-up": "how big a step",
+      "papers/transformer/tr-dropout-and-label-smoothing": "never too sure",
+      "papers/transformer/tr-one-training-step": "seven moves",
+      "papers/transformer/part-6-results-and-impact": "the grade and the bill",
+      "papers/transformer/tr-beam-search-and-averaging": "from scores to sentences",
+      "papers/transformer/tr-what-matters-in-the-design": "one change at a time",
+      "papers/transformer/tr-parsing-and-what-came-next": "a second task, and after",
+      "papers/transformer/tr-inside-the-heads": "what a head looks at"
+     }
+    },
+    {
+     "t": "Build it",
+     "c": 0,
+     "pages": {
+      "papers/transformer/part-7-build-it-from-scratch": "the parts in Python",
+      "papers/transformer/tr-layers-and-the-whole-model": "from blocks to the model",
+      "papers/transformer/tr-load-a-released-model": "real weights, same words",
+      "papers/transformer/tr-train-a-small-transformer": "it learns dates"
+     }
+    }
+   ]
+  }
+ }
+}

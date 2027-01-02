@@ -12,7 +12,7 @@
 // Pattern copied from code/training/blogshot.mjs (book-training worktree).
 import fs from 'node:fs'
 import path from 'node:path'
-import { chromium } from '/Users/admin/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs'
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright') // PLAYWRIGHT = path of its index.mjs, if it is not installed here
 
 const PAGE = 'https://transformer-circuits.pub/2021/framework/index.html'
 const OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..', 'public', 'img', 'papers', 'circuits')

@@ -1,0 +1,6 @@
+rows: {'▁cat': 12064, '▁Katze': 23859}
+first token ▁Die: probability 0.4143 without the bias, 0.7684 with it
+length of "▁cat" after the layer norm: 22.63 before the scale and shift, 23.00 after
+swish: Die Katze saß auf der Matte, weil sie müde war.
+ReLU in encoder layer 1: Die Katze saß auf der Matte, weil sie müde war.
+numbers 74,410,496, of them 524,288 in 2 tables of positions; largest difference from the sine and cosine formula 3.1e-05

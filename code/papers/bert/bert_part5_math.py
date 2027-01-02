@@ -39,9 +39,9 @@ for sent, targets in [('she opened the door with her key and walked into the kit
     for p_i, w in zip(probs, targets):
         p = p_i[tok.convert_tokens_to_ids(w)].item()
         top = tok.convert_ids_to_tokens(p_i.topk(3).indices.tolist())
-        rows.append(dict(word=w, p=round(p, 4), nll=round(-math.log(p), 4), top3=top))
+        rows.append(dict(word=w, p=round(p, 4), nll=round(-math.log(p), 4), exact=-math.log(p), top3=top))
         log(f'  {w:8s} p = {p:.4f}   -log p = {-math.log(p):.4f}   (top 3 guesses: {", ".join(top)})')
-    mean_nll = sum(-math.log(r['p']) for r in rows) / len(rows)
+    mean_nll = sum(r['exact'] for r in rows) / len(rows)            # the exact logs, not logs of rounded numbers
     terms_txt = ' + '.join(f"{r['nll']:.4f}" for r in rows)
     log(f'  mean NLL = ({terms_txt}) / 3 = {mean_nll:.4f} nats -> perplexity = exp({mean_nll:.4f}) = {math.exp(mean_nll):.2f}')
     grows = []
@@ -50,9 +50,9 @@ for sent, targets in [('she opened the door with her key and walked into the kit
         ids = gtok(left, return_tensors='pt').input_ids
         with torch.no_grad():
             p = torch.softmax(gpt2(ids).logits[0, -1], -1)[gtok.encode(' ' + w)[0]].item()
-        grows.append(dict(word=w, left=left, p=round(p, 4), nll=round(-math.log(p), 4)))
+        grows.append(dict(word=w, left=left, p=round(p, 4), nll=round(-math.log(p), 4), exact=-math.log(p)))
         log(f'  GPT-2, left side only: "{left} ___"  p({w}) = {p:.4f}   -log p = {-math.log(p):.4f}')
-    g_nll = sum(-math.log(r['p']) for r in grows) / len(grows)
+    g_nll = sum(r['exact'] for r in grows) / len(grows)
     log(f'  GPT-2 mean NLL = {g_nll:.4f} -> perplexity {math.exp(g_nll):.2f}  (same three words, left context only)')
     out['ppl'].append(dict(sentence=sent, masked=masked, bert=rows, bert_mean_nll=round(mean_nll, 4), bert_ppl=round(math.exp(mean_nll), 2),
                            gpt2=grows, gpt2_mean_nll=round(g_nll, 4), gpt2_ppl=round(math.exp(g_nll), 2)))

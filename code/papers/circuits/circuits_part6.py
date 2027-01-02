@@ -67,7 +67,10 @@ for name, m in [('attn-only-1l', m1), ('attn-only-2l', m2)]:
         f'top-1 right: first {a1:.1%}, second {a2:.1%}')
 R['rep']['curves'] = curves
 p1, p2 = R['rep']['attn-only-1l'], R['rep']['attn-only-2l']
-log(f'  probability the 2-layer model gives the right token on the second copy, on average: exp(-{p2["second"]:.2f}) = {float(torch.exp(torch.tensor(-p2["second"]))):.2f}')
+pr = (-loss[:, S + 1:]).exp()                                          # m2 ran last: the probability of every right token
+R['rep']['p_geo'], R['rep']['p_mean'], R['rep']['p_median'] = float(pr.log().mean().exp()), float(pr.mean()), float(pr.median())
+log(f'  probability the 2-layer model gives the right token on the second copy: geometric mean exp(-{p2["second"]:.2f}) = {R["rep"]["p_geo"]:.3f}, '
+    f'plain mean {R["rep"]["p_mean"]:.3f}, median {R["rep"]["p_median"]:.3f}')
 
 # ---------------------------------------------------------------- 3. previous-token and induction scores
 log('\n== 3. WHICH HEADS DO WHAT, MEASURED ON THE REPEATED SEQUENCES')
@@ -75,9 +78,10 @@ _, cache = m2.run_with_cache(toks, names_filter=lambda n: n.endswith('hook_patte
 P0, P1 = cache['blocks.0.attn.hook_pattern'], cache['blocks.1.attn.hook_pattern']   # [N, heads, 101, 101]
 prev = P0.diagonal(-1, -2, -1).mean((0, -1))                          # weight on position i-1, averaged over i and sequences
 prev1 = P1.diagonal(-1, -2, -1).mean((0, -1))
-# induction: destination i in the second copy (i = 51..100) reads source i-49, the token after the earlier copy of token i
-ind = P1.diagonal(-(S - 1), -2, -1)[..., 1:].mean((0, -1))
-ind0 = P0.diagonal(-(S - 1), -2, -1)[..., 1:].mean((0, -1))
+# induction: destination i in the second copy (i = 51..100) reads source i-49, the token after the earlier copy of token i.
+# The diagonal starts at destination 49, so the first two entries (still in the first copy) are left out.
+ind = P1.diagonal(-(S - 1), -2, -1)[..., 2:].mean((0, -1))
+ind0 = P0.diagonal(-(S - 1), -2, -1)[..., 2:].mean((0, -1))
 R['prev0'] = [round(float(v), 3) for v in prev]
 R['prev1'] = [round(float(v), 3) for v in prev1]
 R['ind1'] = [round(float(v), 3) for v in ind]
@@ -93,7 +97,7 @@ IH = int(ind.argmax())
 IH2 = int(ind.argsort(descending=True)[1])
 R['prev_head'], R['ind_head'], R['ind_head2'] = PT, IH, IH2
 log(f'  previous-token head: 0.{PT}; induction head: 1.{IH} (the next best layer-1 head is 1.{IH2} with {float(ind[IH2]):.2f})')
-log(f'  a head that spread its weight evenly over the 51 to 100 earlier tokens would score about {1 / 75:.3f}')
+log(f'  a head that spread its weight evenly over the 52 to 101 tokens it can see would score about {sum(1 / n for n in range(52, 102)) / 50:.3f}')
 
 # ---------------------------------------------------------------- 4. the patterns on a short repeated sequence
 log('\n== 4. THE TWO PATTERNS ON A SHORT REPEATED SEQUENCE ([BOS] + 8 random tokens, twice)')
@@ -112,7 +116,7 @@ log(f'  standing on position {i} ({labels[i]}, second copy): head 0.{PT} gives {
     f'head 1.{IH} gives {float(A_ind[i, i - 7]):.2f} to position {i - 7} ({labels[i - 7]}, the token after the first {labels[i]})')
 log(f'  head 1.{IH} on the first copy (nothing to find): weight on BOS, averaged over positions 2..8: {float(A_ind[2:9, 0].mean()):.2f}')
 log(f'  head 1.{IH} on the second copy: weight on the token after the earlier copy, averaged: '
-    f'{float(torch.stack([A_ind[j, j - 7] for j in range(10, 17)]).mean()):.2f}')
+    f'{float(torch.stack([A_ind[j, j - 7] for j in range(9, 17)]).mean()):.2f}')
 
 # ---------------------------------------------------------------- 5. OV circuits: copying
 log('\n== 5. COPYING: EIGENVALUE POSITIVITY OF THE OV CIRCUIT W_U W_OV W_E (1 = all eigenvalues positive, -1 = all negative)')
@@ -172,6 +176,13 @@ log(f'  with the previous-token head 0.{PT}: ' + ', '.join(f'1.{h} {qk_pos[f"1.{
 others = [qk_pos[f'1.{IH}<-0.{p}'] for p in range(NH) if p != PT]
 log(f'  head 1.{IH} with each other layer-0 head: ' + ', '.join(f'0.{p} {qk_pos[f"1.{IH}<-0.{p}"]:+.2f}' for p in range(NH) if p != PT))
 log(f'  direct term W_E^T W_QK^h W_E (no layer-0 head): ' + ', '.join(f'1.{h} {direct[f"1.{h}"]:+.2f}' for h in range(NH)))
+# the eigenvalues only give a tendency; look at the winners too: for a query token, which "previous token" note scores highest?
+match_top = {}
+for h in range(NH):
+    notes = WE @ m2.W_V[0, PT] @ m2.W_O[0, PT] @ m2.W_K[1, h]           # [vocab, 64]: the key made from the note about each token
+    match_top[f'1.{h}'] = float((((WE[sample] @ m2.W_Q[1, h]) @ notes.T).argmax(-1) == sample).float().mean())
+R['match_top'] = {k: round(v, 3) for k, v in match_top.items()}
+log(f'  share of query tokens 1000..2999 whose best note from 0.{PT} names the same token: ' + ', '.join(f'{k} {v:.2f}' for k, v in match_top.items()))
 log('  the scatter of the paper (layer-1 heads): x = OV positivity, y = K-composition positivity with the previous-token head')
 for h in range(NH):
     log(f'    1.{h}: ({ov_pos[f"1.{h}"]:+.2f}, {qk_pos[f"1.{h}<-0.{PT}"]:+.2f})  induction score {float(ind[h]):.2f}')
@@ -202,11 +213,11 @@ _, cf = m2.run_with_cache(toks[:20])
 q = cf['blocks.1.attn.hook_q'][:, :, IH]                              # [20, 101, 64]
 # the stream that layer 1 reads = embedding + position + the outputs of the 8 layer-0 heads (+ the bias); split the key
 scale = cf['blocks.1.ln1.hook_scale']                                 # [20, 101, 1]: layer norm divides by this
-parts = {'embed+pos': cf['hook_embed'] + cf['hook_pos_embed']}
+parts = {'token': cf['hook_embed'], 'position': cf['hook_pos_embed'].expand_as(cf['hook_embed'])}
 z0 = cf['blocks.0.attn.hook_z']                                       # [20, 101, heads, 64]
 for p in range(NH):
     parts[f'0.{p}'] = z0[:, :, p] @ m2.W_O[0, p]
-parts['bias'] = m2.b_O[0].expand_as(parts['embed+pos'])
+parts['bias'] = m2.b_O[0].expand_as(parts['token'])
 total = sum(parts.values())
 def centre(x):
     return x - x.mean(-1, keepdim=True)
@@ -245,7 +256,7 @@ def run_ablated(L, h):
         out['p'] = pat
     logits = m2.run_with_hooks(toks, fwd_hooks=[(f'blocks.{L}.attn.hook_z', hook), ('blocks.1.attn.hook_pattern', grab)])
     loss = -logits.log_softmax(-1)[:, :-1].gather(-1, toks[:, 1:, None])[..., 0]
-    i_score = float(out['p'][:, IH].diagonal(-(S - 1), -2, -1)[..., 1:].mean())
+    i_score = float(out['p'][:, IH].diagonal(-(S - 1), -2, -1)[..., 2:].mean())
     return float(loss[:, 1:S].mean()), float(loss[:, S + 1:].mean()), i_score
 base_scores = (p2['first'], p2['second'], float(ind[IH]))
 log(f'  no ablation:            loss first {base_scores[0]:.2f}, second {base_scores[1]:.2f}; induction score of 1.{IH} {base_scores[2]:.2f}')
@@ -279,6 +290,8 @@ for name, j, w, nxt, p in rows:
     if name == 'attn-only-2l':
         top = int(A[j].argmax())
         r_h = ct['blocks.1.attn.hook_z'][0, j, IH] @ m2.W_O[1, IH]
+        # the final layer norm centres the vector and divides it by the scale it uses at this position
+        r_h = (r_h - r_h.mean()) / ct['ln_final.hook_scale'][0, j]
         eff = float((r_h @ m2.W_U)[st[0, j + 1]])
         extra = f'; head 1.{IH} reads {words[top]!r} (pos {top}) with {float(A[j, top]):.2f}, adds {eff:+.2f} to the logit of {nxt!r}'
     log(f'  {name}: at {w!r} (pos {j}) the next token {nxt!r} gets probability {p:.2f}{extra}')

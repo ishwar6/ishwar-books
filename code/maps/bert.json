@@ -1,0 +1,1683 @@
+{
+ "pages": {
+  "papers/bert/part-1-the-big-idea": {
+   "centre": "What BERT is",
+   "say": "One model learns language once from plain text, and a small new layer adapts a copy of it to each task.",
+   "branches": [
+    {
+     "t": "What does the name say?",
+     "c": 1,
+     "n": [
+      "encoder: it reads, it does not write",
+      "bidirectional: left and right at once",
+      "deep: 12 or 24 layers"
+     ]
+    },
+    {
+     "t": "How is it trained?",
+     "c": 2,
+     "n": [
+      "pre-train once on plain text: expensive",
+      "fine-tune a copy for each task: cheap"
+     ]
+    },
+    {
+     "t": "What moves in fine-tuning?",
+     "c": 4,
+     "n": [
+      "one small new layer: 2,307 weights",
+      "and all 110 million others as well"
+     ]
+    },
+    {
+     "t": "What is the proof?",
+     "c": 3,
+     "n": [
+      "best on eleven tasks",
+      "GLUE 80.5, which is +7.7 points",
+      "SQuAD v1.1: 93.2 F1"
+     ]
+    },
+    {
+     "t": "What can it not do?",
+     "c": "bad",
+     "n": [
+      "it writes no long text",
+      "many daily jobs only read and decide"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-why-one-direction-is-not-enough": {
+   "centre": "One direction",
+   "say": "A model that reads from left to right never sees the clue that stands to the right of a word.",
+   "branches": [
+    {
+     "t": "What can one reuse?",
+     "c": 0,
+     "n": [
+      "frozen vectors for another model (ELMo)",
+      "or the whole network, trained further (GPT)"
+     ]
+    },
+    {
+     "t": "What does a language model do?",
+     "c": 1,
+     "n": [
+      "chance of a text = product over its words",
+      "each word sees only the words before it",
+      "loss = minus the mean log chance"
+     ]
+    },
+    {
+     "t": "What is the problem?",
+     "c": "bad",
+     "n": [
+      "the clue is often on the right",
+      "“to deposit my paycheck” comes too late"
+     ]
+    },
+    {
+     "t": "What did our test show?",
+     "c": 3,
+     "n": [
+      "GPT-2, left side only: best guess 0.033",
+      "BERT, both sides: “bank” 0.901"
+     ]
+    },
+    {
+     "t": "How unsure is a model?",
+     "c": 4,
+     "n": [
+      "perplexity = e to the mean loss",
+      "4.64 means: like 4.64 equal choices"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-one-mask-apart": {
+   "centre": "One mask apart",
+   "say": "BERT and GPT use the same layers; one table of zeros and minus infinities decides who may look right.",
+   "branches": [
+    {
+     "t": "What is the one difference?",
+     "c": 1,
+     "n": [
+      "softmax(Q · Kᵀ ÷ √d + M) · V",
+      "GPT: M = −∞ for each word to the right",
+      "BERT: M = 0 for every word"
+     ]
+    },
+    {
+     "t": "How much does GPT lose?",
+     "c": "bad",
+     "n": [
+      "128 tokens: 16,384 pairs in BERT",
+      "GPT may use 8,256 of them"
+     ]
+    },
+    {
+     "t": "Is ELMo not two-way too?",
+     "c": 4,
+     "n": [
+      "two one-way readers that never talk",
+      "their vectors are joined at the end: shallow"
+     ]
+    },
+    {
+     "t": "What does deep mean here?",
+     "c": 3,
+     "n": [
+      "both sides mix in every layer",
+      "a later layer builds on mixed vectors"
+     ]
+    },
+    {
+     "t": "Which half is which?",
+     "c": 2,
+     "n": [
+      "encoder: reads everything, like BERT",
+      "decoder: looks left, can write, like GPT"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-fill-in-the-blanks": {
+   "centre": "Fill the blank",
+   "say": "Hide a word and ask for it back: then a model may look at both sides without seeing the answer.",
+   "branches": [
+    {
+     "t": "Why hide a word?",
+     "c": "bad",
+     "n": [
+      "a two-way model would see the next word",
+      "a hidden word cannot give itself away"
+     ]
+    },
+    {
+     "t": "What is the loss?",
+     "c": 1,
+     "n": [
+      "loss = −ln P(hidden word | the rest)",
+      "“bank” at 0.901 costs 0.104",
+      "“smiles” at 0.0008 costs 7.13"
+     ]
+    },
+    {
+     "t": "What is the second task?",
+     "c": 2,
+     "n": [
+      "does text B really follow text A?",
+      "many tasks are about pairs"
+     ]
+    },
+    {
+     "t": "What does the paper promise?",
+     "c": 3,
+     "n": [
+      "depth in both directions matters",
+      "less hand-made machinery for each task",
+      "eleven tasks improve"
+     ]
+    },
+    {
+     "t": "Whom does it answer?",
+     "c": 4,
+     "n": [
+      "ELMo: frozen, shallow",
+      "GPT: fine-tuned, one direction"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-word-and-sentence-vectors": {
+   "centre": "Learned vectors",
+   "say": "Long before BERT, models learned vectors for words and sentences from plain text, without labels.",
+   "branches": [
+    {
+     "t": "What is a word embedding?",
+     "c": 1,
+     "n": [
+      "a table with one row for each word",
+      "learned from the neighbours of the word"
+     ]
+    },
+    {
+     "t": "How does word2vec learn?",
+     "c": 2,
+     "n": [
+      "real neighbour: high dot product",
+      "random word: low dot product",
+      "no score for the whole vocabulary"
+     ]
+    },
+    {
+     "t": "What is the weak point?",
+     "c": "bad",
+     "n": [
+      "“bank” has one vector",
+      "for the river and for the money"
+     ]
+    },
+    {
+     "t": "How about sentences?",
+     "c": 4,
+     "n": [
+      "write the neighbour sentences",
+      "choose the right next sentence",
+      "repair a damaged sentence"
+     ]
+    },
+    {
+     "t": "What returns in BERT?",
+     "c": 3,
+     "n": [
+      "the choice: next sentence prediction",
+      "the repair: the masked word"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-elmo-and-fine-tuning": {
+   "centre": "Vectors in context",
+   "say": "A word gets a new vector in each sentence, and then whole networks are trained further instead of single vectors.",
+   "branches": [
+    {
+     "t": "What did ELMo change?",
+     "c": 1,
+     "n": [
+      "the vector of a word depends on its sentence",
+      "two one-way readers, joined at the end"
+     ]
+    },
+    {
+     "t": "Can we see it in BERT?",
+     "c": 3,
+     "n": [
+      "two river banks: cosine 0.747",
+      "two money banks: 0.786",
+      "river and money: 0.432 to 0.479"
+     ]
+    },
+    {
+     "t": "What is fine-tuning?",
+     "c": 2,
+     "n": [
+      "keep the whole pre-trained network",
+      "train it further, with few new weights"
+     ]
+    },
+    {
+     "t": "What did vision show?",
+     "c": 4,
+     "n": [
+      "pre-train on 1.2 million labelled photos",
+      "then adapt to a small task"
+     ]
+    },
+    {
+     "t": "What is missing for text?",
+     "c": "bad",
+     "n": [
+      "labels are few and expensive",
+      "plain text needs none: 3.3 billion words"
+     ]
+    }
+   ]
+  },
+  "papers/bert/part-2-architecture-and-input": {
+   "centre": "One stack, two sizes",
+   "say": "BERT is the encoder half of the Transformer, with 12 or 24 equal layers between an input and an output.",
+   "branches": [
+    {
+     "t": "What does Figure 1 show?",
+     "c": 0,
+     "n": [
+      "left: pre-training, right: fine-tuning",
+      "the same network in the middle"
+     ]
+    },
+    {
+     "t": "What is a layer?",
+     "c": 1,
+     "n": [
+      "attention: words read each other",
+      "feed-forward: each word is worked on alone"
+     ]
+    },
+    {
+     "t": "How big is BERT-base?",
+     "c": 3,
+     "n": [
+      "12 layers, 768 numbers, 12 heads",
+      "110M parameters, like GPT"
+     ]
+    },
+    {
+     "t": "How big is BERT-large?",
+     "c": 2,
+     "n": [
+      "24 layers, 1,024 numbers, 16 heads",
+      "340M parameters"
+     ]
+    },
+    {
+     "t": "Encoder or decoder?",
+     "c": 4,
+     "n": [
+      "encoder: no square is blocked",
+      "decoder: the right side is blocked"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-inside-one-layer": {
+   "centre": "Inside one layer",
+   "say": "Each layer lets the tokens read each other, then works on each token alone, and all weights can be counted.",
+   "branches": [
+    {
+     "t": "How does attention mix?",
+     "c": 1,
+     "n": [
+      "scores = Q · Kᵀ ÷ √64",
+      "softmax gives weights that add up to 1",
+      "the new vector is the weighted mix"
+     ]
+    },
+    {
+     "t": "Why divide by √64?",
+     "c": "bad",
+     "n": [
+      "without it, one token takes nearly all",
+      "with it, the weights stay spread"
+     ]
+    },
+    {
+     "t": "What does the other half do?",
+     "c": 2,
+     "n": [
+      "768 → 3,072 → 768 numbers",
+      "GELU lets small negatives pass in part"
+     ]
+    },
+    {
+     "t": "What holds it together?",
+     "c": 4,
+     "n": [
+      "add the input again, then LayerNorm",
+      "our hand count equals the real layer"
+     ]
+    },
+    {
+     "t": "Where are the weights?",
+     "c": 3,
+     "n": [
+      "one layer: 12H² + 13H",
+      "base: 109,482,240 in total",
+      "feed-forward: about half of them"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-how-text-becomes-tokens": {
+   "centre": "Text to tokens",
+   "say": "Text is cut into known pieces, and two special tokens mark the start and the ends.",
+   "branches": [
+    {
+     "t": "What is a “sentence”?",
+     "c": 0,
+     "n": [
+      "any span of text, not one sentence",
+      "one text or a pair goes in"
+     ]
+    },
+    {
+     "t": "How does WordPiece cut?",
+     "c": 1,
+     "n": [
+      "always the longest piece that fits",
+      "em ##bed ##ding ##s"
+     ]
+    },
+    {
+     "t": "How large is the list?",
+     "c": 2,
+     "n": [
+      "the paper says 30,000",
+      "the released one has 30,522"
+     ]
+    },
+    {
+     "t": "What is [CLS]?",
+     "c": 3,
+     "n": [
+      "the first token of every input",
+      "its output stands for the whole input"
+     ]
+    },
+    {
+     "t": "What is [SEP]?",
+     "c": 4,
+     "n": [
+      "it ends each text",
+      "a second mark says: text A or text B"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-three-vectors-in-one-out": {
+   "centre": "Three in, one out",
+   "say": "Three learned vectors are added for each token, and at the end one vector per token comes out.",
+   "branches": [
+    {
+     "t": "What is added?",
+     "c": 1,
+     "n": [
+      "token: which piece is it?",
+      "segment: text A or text B?",
+      "position: at which place?"
+     ]
+    },
+    {
+     "t": "What happens next?",
+     "c": 2,
+     "n": [
+      "LayerNorm: mean 0, spread 1",
+      "then a learned scale and shift"
+     ]
+    },
+    {
+     "t": "Where is the wall?",
+     "c": "bad",
+     "n": [
+      "512 rows in the position table",
+      "no vector for token 513"
+     ]
+    },
+    {
+     "t": "What comes out?",
+     "c": 3,
+     "n": [
+      "C, from [CLS]: for the whole input",
+      "T: one vector for each token"
+     ]
+    },
+    {
+     "t": "What is the pooler?",
+     "c": 4,
+     "n": [
+      "one more small layer with tanh",
+      "it was trained with the second task"
+     ]
+    }
+   ]
+  },
+  "papers/bert/part-3-pre-training": {
+   "centre": "Hide and predict",
+   "say": "A deep model that looks both ways can read the answer from its neighbour, so the answer must be taken out.",
+   "branches": [
+    {
+     "t": "What goes wrong?",
+     "c": "bad",
+     "n": [
+      "layer 1: the neighbour reads the word",
+      "layer 2: the word reads the neighbour"
+     ]
+    },
+    {
+     "t": "What did we measure?",
+     "c": 2,
+     "n": [
+      "1 layer, both ways: loss 4.37",
+      "2 layers: 0.90, because it cheats"
+     ]
+    },
+    {
+     "t": "What is the fix?",
+     "c": 3,
+     "n": [
+      "hide 15% of the tokens",
+      "predict only the hidden ones"
+     ]
+    },
+    {
+     "t": "What is the loss?",
+     "c": 1,
+     "n": [
+      "mean of −log P(true word)",
+      "right word at 0.474: loss 0.746"
+     ]
+    },
+    {
+     "t": "Who did it before?",
+     "c": 4,
+     "n": [
+      "the auto-encoder rebuilds all words",
+      "BERT names only the hidden ones"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-80-10-10-rule": {
+   "centre": "80 / 10 / 10",
+   "say": "A chosen word is not always hidden, so the model keeps a good vector for every word.",
+   "branches": [
+    {
+     "t": "What is the problem?",
+     "c": "bad",
+     "n": [
+      "[MASK] never appears in real use",
+      "a model could learn only for [MASK]"
+     ]
+    },
+    {
+     "t": "What is the rule?",
+     "c": 1,
+     "n": [
+      "80%: [MASK]",
+      "10%: a random word",
+      "10%: the word stays"
+     ]
+    },
+    {
+     "t": "Why does it help?",
+     "c": 3,
+     "n": [
+      "every token may be a question",
+      "so every vector must be good"
+     ]
+    },
+    {
+     "t": "How much damage is it?",
+     "c": 2,
+     "n": [
+      "random words: 1.5% of all tokens",
+      "85% are never touched"
+     ]
+    },
+    {
+     "t": "What is the price?",
+     "c": 4,
+     "n": [
+      "only 15% of the tokens teach",
+      "so training takes longer"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-next-sentence-prediction": {
+   "centre": "Does B follow A?",
+   "say": "The second task asks whether one piece of text really came after another, and the vector C must answer.",
+   "branches": [
+    {
+     "t": "How are pairs made?",
+     "c": 1,
+     "n": [
+      "50%: the real next text",
+      "50%: a random text"
+     ]
+    },
+    {
+     "t": "Who decides?",
+     "c": 2,
+     "n": [
+      "C, the output at [CLS]",
+      "two scores, then a softmax"
+     ]
+    },
+    {
+     "t": "How well does it do?",
+     "c": 3,
+     "n": [
+      "paper: 97% to 98%",
+      "our 1,000 simple pairs: 96.4%"
+     ]
+    },
+    {
+     "t": "Is C the meaning?",
+     "c": "bad",
+     "n": [
+      "not without fine-tuning",
+      "“loved” and “hated”: cosine 0.977"
+     ]
+    },
+    {
+     "t": "What is the doubt?",
+     "c": 4,
+     "n": [
+      "random pairs are easy to spot",
+      "later models dropped or changed the task"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-training-run": {
+   "centre": "The training run",
+   "say": "Books and Wikipedia, a million steps, one sum of two losses, and mostly short texts to save work.",
+   "branches": [
+    {
+     "t": "What did it read?",
+     "c": 1,
+     "n": [
+      "books: 800M words",
+      "Wikipedia: 2,500M words",
+      "in order, not in shuffled sentences"
+     ]
+    },
+    {
+     "t": "How long?",
+     "c": 2,
+     "n": [
+      "1,000,000 steps, 256 texts each",
+      "4 days on 16 or 64 TPU chips"
+     ]
+    },
+    {
+     "t": "How does a weight move?",
+     "c": 4,
+     "n": [
+      "Adam: mean ÷ root of the squares",
+      "10,000 steps up, then a slow fall"
+     ]
+    },
+    {
+     "t": "What is minimised?",
+     "c": 3,
+     "n": [
+      "masked word loss + next sentence loss",
+      "one sum, one backward pass"
+     ]
+    },
+    {
+     "t": "Why mostly short texts?",
+     "c": "bad",
+     "n": [
+      "attention grows with the square",
+      "90% at 128 tokens, 10% at 512"
+     ]
+    }
+   ]
+  },
+  "papers/bert/part-4-fine-tuning-and-results": {
+   "centre": "Plug in a task",
+   "say": "Each task becomes one or two texts in a fixed format, plus one small layer on top.",
+   "branches": [
+    {
+     "t": "What goes in?",
+     "c": 1,
+     "n": [
+      "[CLS] text A [SEP] text B [SEP]",
+      "pairs: question + text, claim + proof"
+     ]
+    },
+    {
+     "t": "What is read?",
+     "c": 2,
+     "n": [
+      "one answer per text: C",
+      "one answer per token: every T"
+     ]
+    },
+    {
+     "t": "Why put two texts together?",
+     "c": 4,
+     "n": [
+      "each word of A can read B",
+      "no extra layer is needed for that"
+     ]
+    },
+    {
+     "t": "What is new?",
+     "c": 3,
+     "n": [
+      "one small layer",
+      "for 9 tags: 6,921 weights"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": 0,
+     "n": [
+      "all weights are trained a little",
+      "about 30 minutes for SQuAD on one TPU"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-glue-exam": {
+   "centre": "The GLUE exam",
+   "say": "Nine small tasks test one model, and one new matrix turns the vector C into an answer.",
+   "branches": [
+    {
+     "t": "What is in the exam?",
+     "c": 0,
+     "n": [
+      "nine tasks with single texts or pairs",
+      "one of them, WNLI, was left out"
+     ]
+    },
+    {
+     "t": "What is the new layer?",
+     "c": 1,
+     "n": [
+      "P = softmax(C · Wᵀ)",
+      "one row of W for each label"
+     ]
+    },
+    {
+     "t": "How is it trained?",
+     "c": 2,
+     "n": [
+      "loss = −log P(right label)",
+      "all weights move, not only W"
+     ]
+    },
+    {
+     "t": "Which settings?",
+     "c": 4,
+     "n": [
+      "batch 16 or 32",
+      "learning rate 2e-5 to 5e-5",
+      "2 to 4 epochs"
+     ]
+    },
+    {
+     "t": "What does the code add?",
+     "c": "bad",
+     "n": [
+      "a pooler with tanh before W",
+      "the formula alone gives other numbers"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-reading-the-glue-table": {
+   "centre": "Reading Table 1",
+   "say": "BERT wins every column, but the average mixes different kinds of scores.",
+   "branches": [
+    {
+     "t": "What does the table say?",
+     "c": 3,
+     "n": [
+      "BERT-large 82.1, base 79.6",
+      "GPT 75.1"
+     ]
+    },
+    {
+     "t": "How is the average made?",
+     "c": 1,
+     "n": [
+      "nine numbers, MNLI counts twice",
+      "738.7 ÷ 9 = 82.1"
+     ]
+    },
+    {
+     "t": "Where is the trap?",
+     "c": "bad",
+     "n": [
+      "accuracy, F1 and correlation are mixed",
+      "MNLI once: GPT gets 74.3"
+     ]
+    },
+    {
+     "t": "Does it work at home?",
+     "c": 2,
+     "n": [
+      "SST-2: 92.55%, paper 92.7",
+      "MRPC: 87.0%, paper 86.7"
+     ]
+    },
+    {
+     "t": "How sure is one run?",
+     "c": 4,
+     "n": [
+      "same job twice: 81.9% and 83.3%",
+      "small data: run it many times"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-finding-the-answer-span": {
+   "centre": "Point at the answer",
+   "say": "BERT answers by choosing a first and a last word in the text, with only two new vectors.",
+   "branches": [
+    {
+     "t": "What is new?",
+     "c": 1,
+     "n": [
+      "S: does the answer start here?",
+      "E: does it end here?",
+      "2 vectors, 1,536 numbers"
+     ]
+    },
+    {
+     "t": "How does a span score?",
+     "c": 2,
+     "n": [
+      "S · Tᵢ + E · Tⱼ, with j ≥ i",
+      "the highest score wins"
+     ]
+    },
+    {
+     "t": "How is it marked?",
+     "c": 4,
+     "n": [
+      "EM: exactly the same words",
+      "F1: how many words are shared"
+     ]
+    },
+    {
+     "t": "Can we repeat it?",
+     "c": 3,
+     "n": [
+      "our run: EM 80.79, F1 88.08",
+      "paper: 80.8 and 88.5"
+     ]
+    },
+    {
+     "t": "What is behind 93.2?",
+     "c": "bad",
+     "n": [
+      "seven models together",
+      "and extra training data"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-no-answer-and-multiple-choice": {
+   "centre": "None, or one of four",
+   "say": "“No answer” becomes a span of its own, and four endings become four separate inputs.",
+   "branches": [
+    {
+     "t": "How does it say “none”?",
+     "c": 1,
+     "n": [
+      "the empty span at [CLS]",
+      "score: S · C + E · C"
+     ]
+    },
+    {
+     "t": "When does it answer?",
+     "c": 2,
+     "n": [
+      "best span > no answer + τ",
+      "τ is set on the dev set"
+     ]
+    },
+    {
+     "t": "How well does it go?",
+     "c": 3,
+     "n": [
+      "test F1 83.1, which is +5.1",
+      "humans: 89.5"
+     ]
+    },
+    {
+     "t": "How does it choose endings?",
+     "c": 4,
+     "n": [
+      "read the start with each ending",
+      "one vector w gives 4 scores",
+      "softmax over the 4"
+     ]
+    },
+    {
+     "t": "What is SWAG?",
+     "c": 0,
+     "n": [
+      "what happens next? 4 endings",
+      "BERT 86.3, GPT 78.0"
+     ]
+    }
+   ]
+  },
+  "papers/bert/part-5-ablations": {
+   "centre": "Take it apart",
+   "say": "Remove one part at a time: the direction matters most, and next sentence prediction much less.",
+   "branches": [
+    {
+     "t": "What is an ablation?",
+     "c": 0,
+     "n": [
+      "remove one thing, keep the rest",
+      "then measure the loss"
+     ]
+    },
+    {
+     "t": "Without next sentence?",
+     "c": 2,
+     "n": [
+      "QNLI: −3.5 points",
+      "the other four: −0.1 to −0.6"
+     ]
+    },
+    {
+     "t": "With one direction only?",
+     "c": "bad",
+     "n": [
+      "MRPC: 9.0 more points lost",
+      "SQuAD: 10.1 more points lost"
+     ]
+    },
+    {
+     "t": "Can a late layer repair it?",
+     "c": 4,
+     "n": [
+      "a BiLSTM on top: +7.1 on SQuAD",
+      "nothing on the other tasks"
+     ]
+    },
+    {
+     "t": "What is the result?",
+     "c": 3,
+     "n": [
+      "two directions, in every layer",
+      "SQuAD: 88.5 against 77.8"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-why-not-two-one-way-models": {
+   "centre": "Two readers?",
+   "say": "Two one-way models cost twice as much and never mix their two sides inside.",
+   "branches": [
+    {
+     "t": "What would ELMo do?",
+     "c": 1,
+     "n": [
+      "one model per direction",
+      "join the two at the end"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": "bad",
+     "n": [
+      "twice the parameters",
+      "261 ms against 133 ms in our run"
+     ]
+    },
+    {
+     "t": "What goes wrong for questions?",
+     "c": 2,
+     "n": [
+      "question first, text second",
+      "the right-to-left one reads the text first"
+     ]
+    },
+    {
+     "t": "What can it not build?",
+     "c": 4,
+     "n": [
+      "no layer sees both sides",
+      "argued in the paper, not tested"
+     ]
+    },
+    {
+     "t": "Is GPT a fair rival?",
+     "c": 3,
+     "n": [
+      "four other differences: text, batch …",
+      "one test removes all four",
+      "still 10.7 points on SQuAD"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-does-size-help": {
+   "centre": "Does size help?",
+   "say": "Six sizes of BERT were tested, and each step up improved all three tasks.",
+   "branches": [
+    {
+     "t": "What was tested?",
+     "c": 0,
+     "n": [
+      "3 to 24 layers",
+      "three tasks, mean of 5 restarts"
+     ]
+    },
+    {
+     "t": "What came out?",
+     "c": 3,
+     "n": [
+      "each step up is better on all three",
+      "also with only 3,600 examples"
+     ]
+    },
+    {
+     "t": "How many weights?",
+     "c": 1,
+     "n": [
+      "one layer: 12H² + 13H",
+      "45.7M to 335.1M in total"
+     ]
+    },
+    {
+     "t": "What is perplexity?",
+     "c": 2,
+     "n": [
+      "e to the mean loss",
+      "BERT-base: 3.99"
+     ]
+    },
+    {
+     "t": "Why no overfitting?",
+     "c": 4,
+     "n": [
+      "almost nothing starts at random",
+      "the authors say so, without a test"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-frozen-features": {
+   "centre": "Frozen BERT",
+   "say": "Run BERT once, keep the vectors, and train only a small tagger on them.",
+   "branches": [
+    {
+     "t": "Why freeze it?",
+     "c": 0,
+     "n": [
+      "BERT runs once for each text",
+      "small models train on saved vectors"
+     ]
+    },
+    {
+     "t": "What is the task?",
+     "c": 1,
+     "n": [
+      "tag each word: person, place, …",
+      "only the first piece of a word counts"
+     ]
+    },
+    {
+     "t": "Which layers are best?",
+     "c": 3,
+     "n": [
+      "last four side by side: 96.1",
+      "fine-tuning: 96.4"
+     ]
+    },
+    {
+     "t": "Which are bad?",
+     "c": "bad",
+     "n": [
+      "the input vectors alone: 91.0",
+      "they know nothing of the sentence"
+     ]
+    },
+    {
+     "t": "What about our run?",
+     "c": 2,
+     "n": [
+      "less data, lower numbers",
+      "same best: 91.17, same worst: 82.66"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-longer-training-other-masks": {
+   "centre": "Longer, other masks",
+   "say": "More steps still help at the end, and the exact masking recipe matters only for a frozen model.",
+   "branches": [
+    {
+     "t": "Do more steps help?",
+     "c": 1,
+     "n": [
+      "500,000 to 1,000,000 steps",
+      "MNLI: almost 1.0 point more"
+     ]
+    },
+    {
+     "t": "Is BERT a slow learner?",
+     "c": 2,
+     "n": [
+      "it predicts 15% of the tokens",
+      "it still passes the one-way model early"
+     ]
+    },
+    {
+     "t": "Which masks were tried?",
+     "c": 0,
+     "n": [
+      "six recipes",
+      "three parts: hide, keep, random"
+     ]
+    },
+    {
+     "t": "Fine-tuned?",
+     "c": 3,
+     "n": [
+      "all within 0.8 points",
+      "fine-tuning repairs the vectors"
+     ]
+    },
+    {
+     "t": "Frozen?",
+     "c": "bad",
+     "n": [
+      "always [MASK] is the worst: 94.0",
+      "80 / 10 / 10 gives 94.9"
+     ]
+    }
+   ]
+  },
+  "papers/bert/part-6-impact-and-summary": {
+   "centre": "After BERT",
+   "say": "The same design, trained longer, got better, and smaller copies kept most of the skill.",
+   "branches": [
+    {
+     "t": "What does the paper claim?",
+     "c": 0,
+     "n": [
+      "pre-training works, others showed it",
+      "new: it works deep and both ways"
+     ]
+    },
+    {
+     "t": "What did RoBERTa do?",
+     "c": 1,
+     "n": [
+      "same design, ten times more text",
+      "no next sentence task",
+      "as good as all that came after BERT"
+     ]
+    },
+    {
+     "t": "What did SpanBERT do?",
+     "c": 4,
+     "n": [
+      "hide phrases, not single tokens",
+      "better at finding spans"
+     ]
+    },
+    {
+     "t": "How did ALBERT shrink?",
+     "c": 2,
+     "n": [
+      "all layers share one set of weights",
+      "18M instead of 334M"
+     ]
+    },
+    {
+     "t": "How does a student learn?",
+     "c": 3,
+     "n": [
+      "from the teacher’s whole list",
+      "DistilBERT: 40% smaller, 60% faster"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-todays-encoders": {
+   "centre": "Repairs",
+   "say": "Later models gave the same encoder a better lesson, a sentence vector and a longer view.",
+   "branches": [
+    {
+     "t": "How to lose the [MASK]?",
+     "c": 1,
+     "n": [
+      "XLNet: many random word orders",
+      "ELECTRA: real or replaced?",
+      "so every token teaches"
+     ]
+    },
+    {
+     "t": "What did DeBERTa split?",
+     "c": 4,
+     "n": [
+      "one vector for the content",
+      "one for the place"
+     ]
+    },
+    {
+     "t": "Is raw [CLS] a meaning?",
+     "c": "bad",
+     "n": [
+      "unrelated pair: 0.873",
+      "related pair: 0.851"
+     ]
+    },
+    {
+     "t": "How to compare 10,000 texts?",
+     "c": 3,
+     "n": [
+      "all pairs: about 50 million runs",
+      "one vector each: 10,000 runs"
+     ]
+    },
+    {
+     "t": "Where is it used?",
+     "c": 2,
+     "n": [
+      "sort texts, find names",
+      "search fast, then rerank"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-what-it-cannot-do": {
+   "centre": "Seven limits",
+   "say": "BERT’s limits follow from its position table, its training game and its two-way design.",
+   "branches": [
+    {
+     "t": "How long can a text be?",
+     "c": "bad",
+     "n": [
+      "512 places, then an error",
+      "windows help, but far facts never meet"
+     ]
+    },
+    {
+     "t": "What is wrong with [MASK]?",
+     "c": 2,
+     "n": [
+      "it is in training, never in real use",
+      "only 15% of the tokens teach"
+     ]
+    },
+    {
+     "t": "Why “new town”?",
+     "c": 1,
+     "n": [
+      "two blanks: P(a) · P(b)",
+      "better: P(a) · P(b | a)",
+      "after “new”: “york” 0.979"
+     ]
+    },
+    {
+     "t": "What is it not made for?",
+     "c": 4,
+     "n": [
+      "no sentence vector without tuning",
+      "it does not write text"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": 3,
+     "n": [
+      "large model: 256 chip-days",
+      "fine-tuning: an hour or a few"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-series-in-review": {
+   "centre": "In review",
+   "say": "The whole series in two drawings, its key numbers, its words and six questions.",
+   "branches": [
+    {
+     "t": "What is the idea?",
+     "c": 1,
+     "n": [
+      "hide words, guess from both sides",
+      "one model, many tasks"
+     ]
+    },
+    {
+     "t": "What is it made of?",
+     "c": 2,
+     "n": [
+      "three vectors, added",
+      "12 or 24 encoder layers"
+     ]
+    },
+    {
+     "t": "What did it reach?",
+     "c": 3,
+     "n": [
+      "GLUE 80.5, SQuAD 93.2",
+      "best on eleven tasks"
+     ]
+    },
+    {
+     "t": "What mattered most?",
+     "c": 4,
+     "n": [
+      "the two directions",
+      "size, and longer training"
+     ]
+    },
+    {
+     "t": "Where does it stop?",
+     "c": "bad",
+     "n": [
+      "512 tokens",
+      "blanks that do not know each other"
+     ]
+    }
+   ],
+   "at": "before: The paper and the code"
+  },
+  "papers/bert/background-before-and-after-bert": {
+   "centre": "Before BERT",
+   "say": "Each method fixed the weak point of the one before: counts, then vectors, then memory.",
+   "branches": [
+    {
+     "t": "What is the one question?",
+     "c": 0,
+     "n": [
+      "which word fits here?",
+      "from the left, or from both sides"
+     ]
+    },
+    {
+     "t": "How does counting work?",
+     "c": 1,
+     "n": [
+      "P(b | a) = count(a b) ÷ count(a)",
+      "36.3% of the test pairs were never seen"
+     ]
+    },
+    {
+     "t": "What do vectors add?",
+     "c": 3,
+     "n": [
+      "similar words get similar vectors",
+      "“dog” learns from “cat”"
+     ]
+    },
+    {
+     "t": "What do vectors lack?",
+     "c": "bad",
+     "n": [
+      "one vector for both kinds of “bank”",
+      "no order of the words"
+     ]
+    },
+    {
+     "t": "What does an RNN do?",
+     "c": 2,
+     "n": [
+      "new state from old state and new word",
+      "ten words back: 66,000 times weaker"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-from-attention-to-pre-training": {
+   "centre": "Road to BERT",
+   "say": "Attention replaced memory, and then plain text became the first teacher.",
+   "branches": [
+    {
+     "t": "What was the bottleneck?",
+     "c": "bad",
+     "n": [
+      "a whole sentence in one vector",
+      "long sentences do not fit"
+     ]
+    },
+    {
+     "t": "What is attention?",
+     "c": 1,
+     "n": [
+      "a weighted mix of all input states",
+      "new weights for each output word"
+     ]
+    },
+    {
+     "t": "What is the Transformer?",
+     "c": 2,
+     "n": [
+      "only attention, no RNN",
+      "all words read each other in one step"
+     ]
+    },
+    {
+     "t": "Who read plain text first?",
+     "c": 4,
+     "n": [
+      "ULMFiT, ELMo and GPT, in 2018",
+      "each in one direction at a time"
+     ]
+    },
+    {
+     "t": "What did BERT join?",
+     "c": 3,
+     "n": [
+      "encoder + hidden words",
+      "GLUE: GPT 72.8, BERT 80.5",
+      "each “bank” gets its own vector"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-curve-since-2018": {
+   "centre": "The curve",
+   "say": "Scores rose so fast that two exams were used up, and size became predictable.",
+   "branches": [
+    {
+     "t": "How fast did GLUE fall?",
+     "c": 3,
+     "n": [
+      "70.0 to 90.3 in eighteen months",
+      "human score: 87.1"
+     ]
+    },
+    {
+     "t": "And the harder exam?",
+     "c": 2,
+     "n": [
+      "SuperGLUE: 69.0 to 89.9",
+      "human score: 89.8"
+     ]
+    },
+    {
+     "t": "What does that not mean?",
+     "c": "bad",
+     "n": [
+      "“human” means paid crowd workers",
+      "the test is used up, not solved"
+     ]
+    },
+    {
+     "t": "Which families grew?",
+     "c": 1,
+     "n": [
+      "encoders: RoBERTa, DeBERTa",
+      "encoder-decoders: T5",
+      "decoders: GPT-3"
+     ]
+    },
+    {
+     "t": "What does size bring?",
+     "c": 4,
+     "n": [
+      "loss follows a power law",
+      "10 times larger: loss about 16% lower"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-the-modern-encoders": {
+   "centre": "Modern encoders",
+   "say": "ModernBERT does BERT’s job with newer parts, and a fair test shows that the job still needs an encoder.",
+   "branches": [
+    {
+     "t": "Why still encoders?",
+     "c": 0,
+     "n": [
+      "one pass gives one vector",
+      "search and sorting need no written text"
+     ]
+    },
+    {
+     "t": "What is new inside?",
+     "c": 1,
+     "n": [
+      "22 layers, 8,192 tokens",
+      "turning angles for places, gated layers"
+     ]
+    },
+    {
+     "t": "How is attention saved?",
+     "c": 2,
+     "n": [
+      "one layer in three sees all",
+      "the others see 128 tokens",
+      "37.4% of the work is left"
+     ]
+    },
+    {
+     "t": "Is it better?",
+     "c": 3,
+     "n": [
+      "GLUE, base size: 84.7 to 88.4",
+      "it hides 30%, not 15%"
+     ]
+    },
+    {
+     "t": "Encoder or decoder?",
+     "c": 4,
+     "n": [
+      "same data, same size, other task",
+      "400M encoder beats 1B decoder on MNLI"
+     ]
+    }
+   ]
+  },
+  "papers/bert/bert-blanks-that-write": {
+   "centre": "Blanks that write",
+   "say": "Start with blanks only, fill the surest one, repeat: a fill-in model can write.",
+   "branches": [
+    {
+     "t": "How does it write?",
+     "c": 1,
+     "n": [
+      "all places start as [MASK]",
+      "fill the surest blank, step by step"
+     ]
+    },
+    {
+     "t": "What changes in the loss?",
+     "c": 2,
+     "n": [
+      "hide a random share t",
+      "weight each text with 1/t"
+     ]
+    },
+    {
+     "t": "Why is BERT bad at it?",
+     "c": "bad",
+     "n": [
+      "it trained at 15% only",
+      "loss per blank: 0.209, then 6.069"
+     ]
+    },
+    {
+     "t": "What did plain BERT write?",
+     "c": 3,
+     "n": [
+      "the full stop first, at 0.98",
+      "then a correct sentence"
+     ]
+    },
+    {
+     "t": "How much should one hide?",
+     "c": 4,
+     "n": [
+      "5% helps to classify",
+      "50% helps to search"
+     ]
+    }
+   ],
+   "at": "before: The paper and the code"
+  },
+  "papers/bert/bert-the-whole-paper-on-one-page": {
+   "centre": "BERT in one page",
+   "say": "Hide a word, guess it from both sides, and then reuse the network for many tasks.",
+   "branches": [
+    {
+     "t": "What is the puzzle?",
+     "c": "bad",
+     "n": [
+      "the clue often stands on the right",
+      "left side only: 0.033, both sides: 0.901"
+     ]
+    },
+    {
+     "t": "What goes in?",
+     "c": 1,
+     "n": [
+      "token + segment + position",
+      "[CLS] at the front, [SEP] after each text"
+     ]
+    },
+    {
+     "t": "What does the network do?",
+     "c": 4,
+     "n": [
+      "12 or 24 equal layers",
+      "every word looks at every word"
+     ]
+    },
+    {
+     "t": "How does it learn?",
+     "c": 2,
+     "n": [
+      "name the hidden words (15%)",
+      "does text B follow text A?",
+      "1,000,000 steps, done once"
+     ]
+    },
+    {
+     "t": "How is it used?",
+     "c": 3,
+     "n": [
+      "copy it, add one small layer",
+      "train all weights a little more"
+     ]
+    },
+    {
+     "t": "What is the proof?",
+     "c": 0,
+     "n": [
+      "best on eleven tasks, GLUE 80.5",
+      "the second direction: 10.1 points",
+      "the second exercise: 0.6 points"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "papers/bert": {
+   "centre": "BERT",
+   "say": "One network learns to fill in hidden words from both sides, and then a small new layer adapts it to each task.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {
+     "t": "The idea",
+     "c": 1,
+     "pages": {
+      "papers/bert/bert-the-whole-paper-on-one-page": "short on time? all in one page",
+      "papers/bert/part-1-the-big-idea": "what the name and the abstract say",
+      "papers/bert/bert-why-one-direction-is-not-enough": "the clue is on the right",
+      "papers/bert/bert-one-mask-apart": "BERT, GPT and ELMo side by side",
+      "papers/bert/bert-fill-in-the-blanks": "hide a word, ask for it back",
+      "papers/bert/bert-word-and-sentence-vectors": "the older learned vectors",
+      "papers/bert/bert-elmo-and-fine-tuning": "vectors in context, whole networks"
+     }
+    },
+    {
+     "t": "The model",
+     "c": 4,
+     "pages": {
+      "papers/bert/part-2-architecture-and-input": "one stack, two sizes",
+      "papers/bert/bert-inside-one-layer": "attention and GELU by hand",
+      "papers/bert/bert-how-text-becomes-tokens": "WordPiece, [CLS] and [SEP]",
+      "papers/bert/bert-three-vectors-in-one-out": "token + segment + position"
+     }
+    },
+    {
+     "t": "The training",
+     "c": 2,
+     "pages": {
+      "papers/bert/part-3-pre-training": "why the answer must be hidden",
+      "papers/bert/bert-the-80-10-10-rule": "[MASK], random or unchanged",
+      "papers/bert/bert-next-sentence-prediction": "does B follow A?",
+      "papers/bert/bert-the-training-run": "data, steps and one loss"
+     }
+    },
+    {
+     "t": "The results",
+     "c": 3,
+     "pages": {
+      "papers/bert/part-4-fine-tuning-and-results": "how a task plugs in",
+      "papers/bert/bert-the-glue-exam": "nine tasks, one new matrix",
+      "papers/bert/bert-reading-the-glue-table": "Table 1, and our own runs",
+      "papers/bert/bert-finding-the-answer-span": "point at start and end",
+      "papers/bert/bert-no-answer-and-multiple-choice": "“none”, or one of four"
+     }
+    },
+    {
+     "t": "The tests",
+     "c": "bad",
+     "pages": {
+      "papers/bert/part-5-ablations": "which piece matters most",
+      "papers/bert/bert-why-not-two-one-way-models": "two readers, and a fair rival",
+      "papers/bert/bert-does-size-help": "six sizes, three tasks",
+      "papers/bert/bert-frozen-features": "which layer should you read?",
+      "papers/bert/bert-longer-training-other-masks": "a million steps, six recipes"
+     }
+    },
+    {
+     "t": "After and around it",
+     "c": 0,
+     "pages": {
+      "papers/bert/part-6-impact-and-summary": "better training, smaller models",
+      "papers/bert/bert-todays-encoders": "repairs and sentence vectors",
+      "papers/bert/bert-what-it-cannot-do": "seven limits, measured",
+      "papers/bert/bert-the-series-in-review": "two drawings, six questions",
+      "papers/bert/background-before-and-after-bert": "background: from counts to memory",
+      "papers/bert/bert-from-attention-to-pre-training": "background: attention, then text",
+      "papers/bert/bert-the-curve-since-2018": "background: how fast scores rose",
+      "papers/bert/bert-the-modern-encoders": "background: BERT rebuilt",
+      "papers/bert/bert-blanks-that-write": "background: blanks can write"
+     }
+    }
+   ]
+  }
+ }
+}

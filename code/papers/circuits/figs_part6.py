@@ -113,11 +113,11 @@ F['p6_scatter'] = scatter()
 # ---------------------------------------------------------------- 5. where the key comes from
 def key_parts():
     kp = R['key_parts']
-    items = sorted(((k if k != 'embed+pos' else 'embed + pos', v[0] - v[1]) for k, v in kp.items() if k != 'bias'), key=lambda kv: -kv[1])
+    items = sorted(((k, v[0] - v[1]) for k, v in kp.items() if k != 'bias'), key=lambda kv: -kv[1])
     items = [(('head ' + k) if k[0] == '0' else k, max(0.0, v)) for k, v in items]
     b = hbars(30, 50, items, 500, row_h=26, cls='s1', label_w=110, fmt=lambda v: f'+{v:.2f}', vmax=max(v for _, v in items),
               title=f'How much each part of the stream lifts the score of the right source (head 1.{IH})', hi=f'head 0.{PT}')
-    return svg(800, 50 + 26 * len(items) + 20, f'The lift each part of the stream gives to the attention score of head 1.{IH} at the right source, compared with an average allowed source. Head 0.{PT} gives +{kp[f"0.{PT}"][0] - kp[f"0.{PT}"][1]:.2f}, head 0.0 gives +{kp["0.0"][0] - kp["0.0"][1]:.2f}, the token and position embeddings give +{kp["embed+pos"][0] - kp["embed+pos"][1]:.2f}, and every other head gives less than 0.3.', b)
+    return svg(800, 50 + 26 * len(items) + 20, f'The lift each part of the stream gives to the attention score of head 1.{IH} at the right source, compared with an average allowed source. Head 0.{PT} gives +{kp[f"0.{PT}"][0] - kp[f"0.{PT}"][1]:.2f}, head 0.0 gives +{kp["0.0"][0] - kp["0.0"][1]:.2f}, the token embedding gives +{kp["token"][0] - kp["token"][1]:.2f}, the position embedding gives +{kp["position"][0] - kp["position"][1]:.2f}, and every other head gives less than 0.3.', b)
 
 
 F['p6_key_parts'] = key_parts()

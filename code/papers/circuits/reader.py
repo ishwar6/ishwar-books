@@ -39,10 +39,10 @@ def shots():
 def boxes_in_order():
     """(part slug, screenshot name) for every box of this paper, in the order the articles show them."""
     parts = []
-    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', SLUG, 'part-*.md')):
-        m = re.search(r'^part:\s*(\d+)', open(f).read(), re.M)
+    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', SLUG, '*.md')):
+        m = re.search(r'^part:\s*([\d.]+)', open(f).read(), re.M)
         if m:
-            parts.append((int(m.group(1)), f))
+            parts.append((float(m.group(1)), f))
     out = []
     for _, f in sorted(parts):
         slug = os.path.basename(f)[:-3]

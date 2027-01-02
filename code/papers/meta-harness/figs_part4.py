@@ -15,7 +15,7 @@ F['p4_sat'] = lines_chart(
     760, 300, 'The term-frequency part of BM25 with k1 = 1.5 and b = 0.75, for 1 to 10 hits of one word. '
     'It grows fast at first and then flattens toward 2.5. A short document gets more credit per hit than a long one.',
     list(range(1, 11)),
-    [('short doc (half the average length)', sat['0.5'], 'l1', 's1'),
+    [('short doc (half the average)', sat['0.5'], 'l1', 's1'),
      ('average-length doc', sat['1.0'], 'l2', 's2'),
      ('long doc (twice the average)', sat['2.0'], 'l3', 's3')],
     'times the word occurs in the document (tf)', 'tf part of the score', 0, 2.5, [0, 0.5, 1.0, 1.5, 2.0, 2.5],
@@ -25,7 +25,7 @@ F['p4_sat'] = lines_chart(
 T6 = [('No retriever', 34.1), ('Dense, k=1', 34.4), ('Dense, k=5', 38.1), ('Random few-shot', 32.2),
       ('BM25', 37.5), ('Meta-Harness', 38.8)]
 b = hbars(20, 40, T6, 420, row_h=30, label_w=150, fmt=lambda v: f'{v:.1f}%', vmax=45, hi='Meta-Harness',
-          title='Table 6: average pass@1 over five held-out models')
+          title='Table 6: average pass@1 over the five test models')
 F['p4_table6'] = svg(680, 40 + 30 * len(T6) + 20, 'Bar chart of the average column of Table 6: no retriever 34.1, '
                      'dense k=1 34.4, dense k=5 38.1, random few-shot 32.2, BM25 37.5, Meta-Harness 38.8 percent.', b)
 

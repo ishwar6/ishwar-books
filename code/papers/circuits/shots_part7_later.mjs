@@ -4,7 +4,7 @@
 // usage (from code/papers/circuits): node shots_part7_later.mjs [only-this-file.png]
 import fs from 'node:fs'
 import path from 'node:path'
-import { chromium } from '/Users/admin/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs'
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright') // PLAYWRIGHT = path of its index.mjs, if it is not installed here
 
 const ICL = 'https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html'
 const TOY = 'https://transformer-circuits.pub/2022/toy_model/index.html'

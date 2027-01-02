@@ -1,17 +1,19 @@
 ---
-title: "Build It from Scratch: The Whole Transformer in PyTorch"
-description: "We write the whole Transformer of the paper in readable PyTorch, one small class per block, and check each block against PyTorch's own layers. Then we load a released translation model into our code, get the same translations, and train a small model on a laptop."
+title: "Build It from Scratch: The Parts"
+description: "Word vectors, positions, attention, heads and masks in our own Python, one small class for each box of the figure, and each one checked against PyTorch."
 part: 7
-covers: "§3, §5.3, §5.4, §6.1"
+covers: "§3.2, §3.4, §3.5 in code"
 date: 2026-10-18
 tags: [transformer, pytorch, from-scratch, attention, training, beam-search]
 ---
 
-Parts 1 to 6 explained the Transformer one idea at a time. In this part we write all of it ourselves, in about 300 lines of Python code, and show that it works.
+You can read ten books about bicycles and still not know if you can build one. So take the parts and build it.
 
-The proof has three steps. First, each block gives the same numbers as PyTorch's own version of that block. Second, the weights of a released English to German model, copied into our code, give the same translations as the official library. Third, our code trains a small model on a laptop, and the model learns a task that needs attention.
+These four pages do that with the **Transformer**, a model that turns one sequence of tokens into another, such as English into German. A token is a word or a piece of a word. One half, the encoder, turns the input into vectors. The other half, the decoder, reads those vectors and writes the output one token at a time.
 
-{{FIG:sk7_proof|In short: the three checks of this part.}}
+ We write all of it ourselves, in about 300 lines of Python, and we test it in three steps. First, each block gives the same numbers as PyTorch's own version. Second, the weights of a released translator, copied into our code, give the same translations as the official library. Third, our code learns a task from nothing, on a laptop. This page builds the parts: vectors, positions, [attention](part-3-attention.md) and masks.
+
+{{FIG:sk7_proof|In short: the three checks of our code.}}
 
 ## The package: Figure 1 as code {§3}
 
@@ -34,7 +36,7 @@ The comments in the code give the shape of each tensor. The same letters appear 
 > [!DEFINITION] Tensor and shape
 > A tensor is a table of numbers with any number of axes. Its shape lists the size of each axis. A batch of 2 sentences with 10 tokens each, 512 numbers per token, has the shape (2, 10, 512).
 
-For each block below, you see the lines of the paper, our code, and a check. The check runs the same input through our block and through PyTorch's block with the same weights. Then it prints the largest difference between the two outputs.
+For each block, you see the lines of the paper, our code, and a check. The check runs the same input through our block and through PyTorch's block with the same weights. Then it prints the largest difference between the two outputs.
 
 ## Token embeddings {§3.4}
 
@@ -47,7 +49,7 @@ For each block below, you see the lines of the paper, our code, and a check. The
 >
 > One table does three jobs. It turns each source token into a vector, and it does the same for each target token. At the end, it turns the decoder's output vector back into a score for each token. In code, that is one `nn.Embedding` that three places use.
 >
-> The multiplication by $$\sqrt{d_{\text{model}}}$$ sets the size of the numbers. We start the table with small values, about $$1/\sqrt{d_{\text{model}}}$$, which suit the final layer. The embedding layers then scale them up to about 1, the same size as the position vectors that get added next. [Part 2](part-2-the-architecture.md) explains this choice in detail.
+> The multiplication by $$\sqrt{d_{\text{model}}}$$ sets the size of the numbers. We start the table with small values, about $$1/\sqrt{d_{\text{model}}}$$, which suit the final layer. The embedding layers then scale them up to about 1, the same size as the position vectors that get added next. [The page on the big table](tr-feed-forward-and-embeddings.md) explains this choice in detail.
 
 ```python
 class TokenEmbedding(nn.Module):
@@ -72,7 +74,7 @@ ids (1, 3) -> vectors (1, 3, 512)
 std of a table row: 0.0441   after x sqrt(512) = x 22.63: 0.9599
 ```
 
-The table starts with a standard deviation of 0.0441, which is close to $$1/\sqrt{512} = 0.0442$$. After the scale, the vectors have a standard deviation of 0.96, close to 1. Here the library and our code are the same thing, because `nn.Embedding` is only a lookup table.
+The table starts with a standard deviation of 0.0441, which is close to $$1/\sqrt{512} = 0.0442$$. After the scale, the three vectors have a standard deviation of 0.96, close to 1. (The 0.0441 is for the whole table. The three rows alone have $$0.9599 / 22.63 = 0.0424$$.) Here the library and our code are the same thing, because `nn.Embedding` is only a lookup table.
 
 ## Positional encoding {§3.5}
 
@@ -85,9 +87,9 @@ The table starts with a standard deviation of 0.0441, which is close to $$1/\sqr
 >
 > Attention alone does not know the order of the tokens. If you shuffle the input, each token gets the same output, only shuffled. So the model adds a fixed vector to each token, and the vector is different for each position.
 >
-> Think of a row of clocks that run at different speeds. The first hand turns once every 6.3 positions, and the last hand needs about 61,000 positions for one turn. Read all the hands together and you know the position. The even columns hold the sines and the odd columns hold the cosines. [Part 2](part-2-the-architecture.md) shows why a shift by $$k$$ positions is a rotation of each pair of columns.
+> Think of a row of clocks that run at different speeds. The first hand turns once every 6.3 positions, and the last hand needs about 61,000 positions for one turn. Read all the hands together and you know the position. The even columns hold the sines and the odd columns hold the cosines. [The page on word order](tr-word-order-from-sines.md#why-a-shift-is-a-rotation) shows why a shift by $$k$$ positions is a rotation of each pair of columns.
 
-The code computes the table once. Note the `layout` option. The paper puts the sine and the cosine of each frequency side by side. Marian, the released model we load later, puts all the sines first and all the cosines after them.
+The code computes the table once. Note the `layout` option. The paper puts the sine and the cosine of each frequency side by side. [Marian, the released model that we load next](tr-load-a-released-model.md), puts all the sines first and all the cosines after them.
 
 ```python
 def sinusoid_table(max_len, d_model, layout='interleaved'):
@@ -113,7 +115,7 @@ class PositionalEncoding(nn.Module):
 
     def __init__(self, d_model, max_len=512, layout='interleaved'):
         super().__init__()
-        # A buffer is saved with the model but is not a trained parameter.
+        # A buffer moves with the model but is not trained. persistent=False: not saved, it can be computed again.
         self.register_buffer('pe', sinusoid_table(max_len, d_model, layout), persistent=False)
 
     def forward(self, x):                       # x: (b, n, d_model)
@@ -143,7 +145,7 @@ The first number is $$\sin(1) = 0.8415$$ and the second is $$\cos(1) = 0.5403$$.
 >
 > Each token asks a question (its query) and every token offers a label (its key) and a content (its value). The dot product of a query and a key says how well they match. The softmax turns the match scores of one query into weights that add up to 1. The output is the weighted average of the values.
 >
-> The division by $$\sqrt{d_k}$$ keeps the scores at a size where the softmax still learns. Without it, long vectors give large scores, the softmax puts almost all weight on one key, and the gradients become very small. [Part 3](part-3-attention.md) works through this with numbers.
+> The division by $$\sqrt{d_k}$$ keeps the scores at a size where the softmax still learns. Without it, long vectors give large scores, the softmax puts almost all weight on one key, and the gradients become very small. [Another page](tr-why-divide-by-the-square-root.md) works through this with numbers.
 
 The code follows the equation line by line. One function, four steps:
 
@@ -159,9 +161,9 @@ def scaled_dot_product_attention(Q, K, V, mask=None):
     return output, weights
 ```
 
-The `...` in the shapes means "any axes in front". The same function works for one sentence, for a batch, and for a batch with eight heads. The `@` sign is matrix multiplication, and it works on the last two axes.
+Here `n_q` is the number of queries and `n_k` the number of keys. A query and a key have `d_k` numbers each, and a value has `d_v`. The `...` in the shapes means "any axes in front". The same function works for one sentence, for a batch, and for a batch with eight heads. The `@` sign is matrix multiplication, and it works on the last two axes.
 
-We test it on the example of [Part 3](part-3-attention.md): three queries $$(1, 0)$$, $$(0, 1)$$, $$(1, 1)$$, three keys $$(2, 0)$$, $$(0, 2)$$, $$(1, 1)$$, and three values $$(10, 0)$$, $$(0, 10)$$, $$(5, 5)$$. Then we compare with PyTorch's own function, `torch.nn.functional.scaled_dot_product_attention`, on random tensors of the real size: 2 sentences, 8 heads, 10 tokens, $$d_k = 64$$.
+We test it on [the example that we worked by hand](part-3-attention.md#equation-1-step-by-step). It has three queries $$(1, 0)$$, $$(0, 1)$$, $$(1, 1)$$, three keys $$(2, 0)$$, $$(0, 2)$$, $$(1, 1)$$, and three values $$(10, 0)$$, $$(0, 10)$$, $$(5, 5)$$. Then we compare with PyTorch's own function, `torch.nn.functional.scaled_dot_product_attention`, on random tensors of the real size: 2 sentences, 8 heads, 10 tokens, $$d_k = 64$$.
 
 ```text
 == 3. Scaled dot-product attention (Eq. 1)
@@ -177,7 +179,9 @@ ours vs torch.nn.functional.scaled_dot_product_attention, max abs difference: 3.
 with the causal mask, max abs difference: 3.58e-07
 ```
 
-The first row is the hand calculation of Part 3: weights 0.576, 0.140 and 0.284, output (7.18, 2.82). The third query matches all keys equally, so it gets one third of each value. Against the library, the largest difference is 0.000000358. A 32-bit float holds about seven digits, so this is rounding noise. The library adds the numbers in a different order, nothing more.
+The first row is the hand calculation. For the query $$(1, 0)$$, the dot products with the keys are 2, 0 and 1. Divided by $$\sqrt{2}$$, they are 1.414, 0 and 0.707. Then $$e$$ to these powers gives 4.113, 1 and 2.028, with the sum 7.141. Divide by the sum: the weights are 0.576, 0.140 and 0.284, and the output is (7.18, 2.82).
+
+The third query matches all keys equally, so it gets one third of each value. Against the library, the largest difference is 0.000000358. A 32-bit float holds about seven digits, so this is rounding noise. The library adds the numbers in a different order, nothing more.
 
 ## Multi-head attention {§3.2.2}
 
@@ -190,7 +194,7 @@ The first row is the hand calculation of Part 3: weights 0.576, 0.140 and 0.284,
 >
 > One attention can only form one weighted average per token. Eight heads form eight averages, each with its own projections. One head can follow the previous word while another follows the subject of the verb. Each head works in a narrow space of 64 numbers, so eight heads cost about as much as one wide head.
 >
-> The paper writes eight small matrices $$W^Q_i$$, each 512 by 64. In code we put them side by side in one 512 by 512 matrix. One multiplication then gives all eight projections at once, and we cut the result into eight pieces of 64. The maths is the same; the cut is the only new step.
+> The paper writes eight small matrices $$W^Q_i$$, each 512 by 64. In code we put them side by side in one 512 by 512 matrix. One multiplication then gives all eight projections at once, and we cut the result into eight pieces of 64. The maths is the same; the cut is the only new step. (PyTorch stores each matrix transposed. So in `W_q.weight` the eight heads are eight groups of 64 rows, one below the other.)
 
 Here is our class. The two helper functions, `split_heads` and `merge_heads`, do the cutting and the gluing. They only move numbers around; they do not compute anything.
 
@@ -237,7 +241,7 @@ Follow one token through `split_heads`. Its vector of 512 numbers becomes 8 rows
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_split"></div><figcaption>The long rows of 512 numbers open into eight tables of 64 numbers, one for each head, and close again. The amber row is one token. Press "Split" and "Merge": blocks move, but no number changes.</figcaption></figure>
 
 > [!DEFINITION] Bias
-> A learned vector added after a matrix multiplication: $$xW + b$$. The paper's attention formulas have no bias, but `nn.Linear` has one by default, and most released models keep it. Our class has a `bias` switch for both cases.
+> A learned vector added after a matrix multiplication: $$xW + b$$. The paper's attention formulas have no bias, but `nn.Linear` has one by default. The Marian model that we load later has them, and some newer models leave them out. Our class has a `bias` switch for both cases.
 
 **Method 2, with the library.** PyTorch's `nn.MultiheadAttention` does the same job. It keeps the three input matrices stacked in one tensor of shape (1536, 512) called `in_proj_weight`. We copy our weights into it and run both:
 
@@ -278,7 +282,7 @@ The outputs agree to 0.00000025, and all 8 heads give the same weights to 0.0000
 >
 > **What it means:**
 >
-> During training, the decoder sees the whole correct translation at once. Without a mask, position 3 could read word 4 and copy it, and the model would learn nothing useful. The mask hides every later position, so each position predicts the next word from earlier words only.
+> During training, the decoder sees the whole correct translation at once. Take the target "Die Katze". The decoder reads `<start> Die Katze` and must predict `Die Katze <end>`. At the place of "Die" it must predict "Katze", and "Katze" stands right there in the next place. Without a mask, it could copy the answer and learn nothing useful. The mask hides every later position, so each position predicts the next word from earlier words only.
 >
 > The trick is in the softmax. A score of $$-\infty$$ becomes $$e^{-\infty} = 0$$, so a hidden position gets weight 0. The visible positions share all the weight. The same trick hides padding tokens, which only fill short sentences up to the length of the longest one.
 
@@ -311,9 +315,63 @@ Row $$i$$ of the causal mask is the list of positions that token $$i$$ may read.
 
 Two details in our code differ from the paper's words, and both are deliberate.
 
-First, we write $$-10^9$$, not $$-\infty$$. After the softmax both give exactly 0. But with $$-\infty$$, a row where every position is hidden gives $$0/0$$, and the model outputs "not a number".
+First, we write $$-10^9$$, not $$-\infty$$. If at least one position is visible, both give a weight of exactly 0 in our 32-bit numbers. They differ when every position of a row is hidden. Then $$-\infty$$ gives $$0/0$$, "not a number". And $$-10^9$$ gives equal weights to all the hidden positions, which is wrong too, but silent. So no row may be hidden completely, and in our use none is.
 
-Second, the decoder uses only the causal mask, not a padding mask. Targets are padded on the right, so the causal mask already hides every pad from every real token. Marian, the model we load later, also starts each output with its pad token, so a padding mask would hide that start token.
+Second, the decoder uses only the causal mask, not a padding mask. Targets are padded on the right, so the causal mask already hides every pad from every real token. Marian also starts each output with its pad token, so a padding mask would hide that start token.
+
+> [!TIP] Try it yourself
+> Write the causal mask for 3 tokens, with 1 for "may look". Then hide token 1 as padding for all queries. (Count from 0.) Which cells stay 1?
+>
+> <details><summary>Show the answer</summary>
+>
+> Causal: rows 100, 110 and 111. Without column 1, the rows are 100, 100 and 101.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **One small class for each block of Figure 1,** and only four basic parts of PyTorch.
+> - **Multi-head attention is one wide matrix for each role,** then a cut into heads, attention, and a merge.
+> - **Our attention equals the library's** to about $$3 \times 10^{-7}$$, which is rounding.
+> - **Masks are tables of True and False.** One hides the future, the other hides the padding.
+
+## Check yourself
+
+<details><summary>Why does our code use −10<sup>9</sup> and not minus infinity?</summary>
+
+It avoids 0/0 when a whole row is hidden. But it does not solve that case: all hidden positions then get equal weights. With at least one visible position, both give a weight of 0.
+
+</details>
+
+<details><summary>Why is the table of positions a buffer and not a parameter?</summary>
+
+It is computed from a formula. Training must not change it.
+
+</details>
+
+<details><summary>Does <code>split_heads</code> compute anything?</summary>
+
+No. It only counts the same numbers in another way and moves an axis.
+
+</details>
+
+**Next:** the parts become [layers, and the layers become the model](tr-layers-and-the-whole-model.md).
+
+## The paper and the code
+
+`tx_part7.py` runs every check of this page. The blocks are in `scratch/model.py`.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017) · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts and the package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-layers-and-the-whole-model
+title: "From Blocks to the Whole Model"
+description: "A feed-forward network, one line for Add and Norm, two kinds of layers and a shared table: the rest of the Transformer in code, each piece against PyTorch, and a count of its weights."
+covers: "§3.1, §3.3, §3.4 in code"
+-->
+
+You have a box of parts that each work alone. Will they still work when they are screwed together?
+
+[The parts so far](part-7-build-it-from-scratch.md) are word vectors, positions, attention and masks, all in our own Python. This page adds the small network that follows attention and the rule that joins the blocks. Then it builds an encoder layer, a decoder layer and the whole **Transformer**. After each step, we put the same input and the same weights into PyTorch's version and compare. In the shapes, `b` is the number of sentences, `n` and `t` are the source and target lengths, and every vector has `d_model` = 512 numbers.
 
 ## The feed-forward network {§3.3}
 
@@ -351,7 +409,7 @@ class FeedForward(nn.Module):
 > [!DEFINITION] Swish
 > The function $$\text{swish}(x) = x \cdot \sigma(x)$$, where $$\sigma$$ is the sigmoid. For large positive $$x$$ it is close to $$x$$, and for large negative $$x$$ it is close to 0, like ReLU. Near 0 it is smooth. Marian uses swish in place of ReLU; PyTorch calls it `silu`.
 
-The check for this block comes with the encoder layer below, because PyTorch has no separate feed-forward class.
+The check for this block comes with the encoder layer, because PyTorch has no separate feed-forward class.
 
 ## Residual connection and layer norm {§3.1}
 
@@ -362,9 +420,9 @@ The check for this block comes with the encoder layer below, because PyTorch has
 >
 > **What it means:**
 >
-> The residual connection adds the input of a sub-layer to its output. The sub-layer only has to learn a change to the vector, not a whole new vector. If a layer has nothing useful to add, it can output values near zero and the token passes through unchanged.
+> The residual connection adds the input of a sub-layer to its output. The sub-layer only has to learn a change to the vector, not a whole new vector. If a layer has nothing useful to add, it can output values near zero, and the sum is still the old vector. The layer norm then rescales it.
 >
-> Layer norm then rescales each token vector to mean 0 and standard deviation 1, and applies a learned scale and shift. This keeps the numbers at a steady size through 12 layers. The norm comes after the addition, so this layout is called "post-norm". Many later models moved the norm before the sub-layer ("pre-norm"), because it trains more stably in deep stacks. [Part 2](part-2-the-architecture.md) shows both with numbers.
+> Layer norm then rescales each token vector to mean 0 and standard deviation 1, and applies a learned scale and shift. This keeps the numbers at a steady size through 12 layers. The norm comes after the addition, so this layout is called "post-norm". Many later models moved the norm before the sub-layer ("pre-norm"), because it trains more stably in deep stacks. [The page on Add and Norm](tr-residual-connections-and-layer-norm.md) works through the sum and the norm with numbers.
 
 > [!PAPER] · §5.4
 > [![Section 5.4, residual dropout: dropout is applied to the output of each sub-layer before it is added to the sub-layer input and normalized, and to the sums of the embeddings and the positional encodings, with a rate of 0.1 for the base model](/img/papers/transformer/p7-dropout.png)](/img/papers/transformer/p7-dropout.png)
@@ -433,7 +491,7 @@ lib = nn.TransformerEncoderLayer(512, 8, dim_feedforward=2048, dropout=0.0, acti
 output (2, 10, 512)  max abs difference: 1.91e-06
 ```
 
-The difference is 0.0000019. It is a little larger than for attention alone, because the rounding noise passes through more steps and two layer norms. It is still noise: a real bug, such as a wrong mask or a missing residual, gives differences near 1.
+The difference is 0.0000019. It is a little larger than for attention alone, because the rounding noise passes through more steps and two layer norms. This size fits rounding. A bug such as a missing residual usually gives a much larger difference. But a bug in a setting that the test does not use stays hidden, so we test padding, masks and other lengths too.
 
 ## The decoder layer {§3.1}
 
@@ -446,7 +504,7 @@ The difference is 0.0000019. It is a little larger than for attention alone, bec
 >
 > The decoder layer has three sub-layers. Masked self-attention lets each target position read the earlier target words. Cross-attention lets it read the whole source sentence: its queries come from the decoder, and its keys and values come from the encoder output. The feed-forward network then works on each position.
 >
-> "Offset by one position" is the shift that makes training work. The decoder input is the target sentence moved one step to the right, with a start token in front. So at position $$i$$ the decoder sees the words before $$i$$ and must predict word $$i$$. We meet this shift again in the training loop.
+> "Offset by one position" is the shift that makes training work. The decoder input is the target sentence moved one step to the right, with a start token in front. So at position $$i$$ the decoder sees the words before $$i$$ and must predict word $$i$$. We meet this shift again in [the training loop](tr-train-a-small-transformer.md#the-training-loop-line-by-line).
 
 ```python
 class DecoderLayer(nn.Module):
@@ -524,11 +582,11 @@ The `Decoder` class is the same with `DecoderLayer`. The full model then has thr
 > [!DEFINITION] Logits
 > The raw scores the model gives to every token of the vocabulary, before the softmax. A higher logit means a more likely token. The softmax turns them into probabilities; the loss function does that step itself.
 
-The `generator` is the shared matrix at work. The embedding table $$E$$ has one row per token. Multiplying the decoder output by $$E^\top$$ gives the dot product of the output vector with every token's vector. The token whose vector points the same way gets the highest logit.
+The `generator` is the shared matrix at work. The embedding table $$E$$ has one row per token. Multiplying the decoder output by $$E^\top$$ gives the dot product of the output vector with every token's vector. A token gets a high logit if its vector points the same way as the output vector. The length of its vector and its bias count too.
 
 We keep `encode` and `decode` apart on purpose. When the model writes a sentence, the source is encoded once and the decoder runs once per new token. The split also lets a tool such as ONNX export the encoder and one decoder step as two separate graphs. No `forward` function has a Python `if` that depends on the numbers inside a tensor, so the export records the same steps for every input.
 
-### How many parameters?
+## How many parameters?
 
 Table 3 of the paper says the base model has 65 million parameters and the big model 213 million. We build both configurations from our code with a vocabulary of 37,000 tokens, the size §5.1 gives, and count:
 
@@ -548,16 +606,70 @@ You can check the encoder layer by hand. Attention has four 512 by 512 matrices 
 
 Our counts are 63.1M and 214.2M, against 65M and 213M in the paper. The paper only says "about 37000" tokens, and it does not list exactly what it counted, so we cannot close the last few percent. The order of size matches, and so does the split: in the base model, the shared table alone is 30% of all weights.
 
+> [!TIP] Try it yourself
+> How many weights does one decoder layer have? Use 1,050,624 for an attention block, 2,099,712 for the feed-forward network and 1,024 for a layer norm.
+>
+> <details><summary>Show the answer</summary>
+>
+> Two attention blocks, one network and three norms: $$2{,}101{,}248 + 2{,}099{,}712 + 3{,}072 = 4{,}204{,}032$$. This is the number that our script prints.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Add and Norm is one line of code:** the norm of $$x$$ plus the dropped-out result of the block.
+> - **An encoder layer is two lines, a decoder layer three.** One attention class serves all three uses.
+> - **Our layers equal PyTorch's** to about $$2 \times 10^{-6}$$.
+> - **The base model has 63.1 million weights in our count.** The shared table alone is 30% of them.
+
+## Check yourself
+
+<details><summary>Why are <code>encode</code> and <code>decode</code> separate functions?</summary>
+
+The source is encoded once. The decoder runs again for each new token.
+
+</details>
+
+<details><summary>A wrong mask gives a difference near 1, and rounding near 0.000002. Why is this gap useful?</summary>
+
+It makes most bugs easy to see. But a small difference only speaks for the inputs and settings that we tested.
+
+</details>
+
+<details><summary>What changes between self-attention and cross-attention in the code?</summary>
+
+Only the inputs. In cross-attention, the keys and values come from the encoder output.
+
+</details>
+
+**Next:** the hardest test: [real weights and real sentences](tr-load-a-released-model.md).
+
+## The paper and the code
+
+`tx_part7.py` runs the checks and counts the weights.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §3 · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts and the package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-load-a-released-model
+title: "Real Weights in Our Own Code"
+description: "We copy 254 tensors of a released English-to-German model into our Transformer. Five sentences come out word for word the same, one funny mistake included."
+covers: "§6.1 (decoding), checked against MarianMT"
+-->
+
+A copy of a piano is easy to test. Give it to a pianist, play the same piece on both, and listen.
+
+Our piano is [the Transformer that we wrote ourselves](tr-layers-and-the-whole-model.md), and the piece is a set of trained weights. If one mask, one scale or one transpose is wrong, we should hear it. This page copies the weights of a released translator into our code. Then it writes sentences in two ways: **greedy**, which takes the best next word, and **beam search**, which keeps several sentences open.
+
 ## Loading a released model: Marian
 
 A from-scratch model that only matches single layers could still be wrong as a whole. The strongest test is to load real trained weights and get real translations. We use `Helsinki-NLP/opus-mt-en-de`, an English to German model with the paper's base shape: 6 + 6 layers, $$d_{\text{model}} = 512$$, 8 heads, $$d_{ff} = 2048$$. It was trained with the Marian toolkit; the `transformers` library runs it as `MarianMTModel`.
 
-Marian differs from the paper in four small ways. Each one is a switch in our `Config`, so the same code runs both.
+Marian differs from the paper in four small ways. Our `Config` has a setting for each one, so the same code runs both. (The extra vector is always added. It starts at zero, and the loader fills it.)
 
 | Difference | The paper | Marian | Our switch |
 |---|---|---|---|
 | Biases in $$W^Q, W^K, W^V, W^O$$ | none in the formulas | yes | `bias=True` |
-| Extra vector added to the logits | none | `final_logits_bias` | `final_logits_bias=True` |
+| Extra vector added to the logits | not mentioned | `final_logits_bias` | `final_logits_bias=True` |
 | Feed-forward activation | ReLU | swish | `activation='swish'` |
 | Position table layout | sin, cos, sin, cos, ... | all sines, then all cosines | `pos_layout='sin_then_cos'` |
 
@@ -617,7 +729,7 @@ gap: 524,288 = 2 x 512 x 512, the two fixed position tables that Marian stores a
 
 Of the 259 tensors, 254 are copied. The other five are explained: three are the shared table again, and two are position tables that our code computes. Our table differs from Marian's by at most 0.000034, because the two compute the sines with different float precision. The parameter counts differ by exactly the two position tables.
 
-Now the real test. We send five English sentences through both models. First the encoder output, then the logits for a whole German sentence, then complete translations:
+Now the real test. We send five English sentences through both models and compare three things. First, the encoder output. Second, the logits when both decoders read the same German words, which is called teacher forcing. Third, complete translations that each model writes alone. There, one early difference could change every later word.
 
 ```text
 == 2. Encoder output
@@ -647,7 +759,7 @@ ours  Neuronale Netzwerke lernen aus Beispielen.
 identical: 5 of 5
 ```
 
-After six encoder layers, the outputs agree to 0.0000019, on numbers as large as 9. After six more decoder layers and a projection onto 58,101 tokens, the logits agree to 0.000027. The top token is the same at all 55 real positions, so all five translations are identical, word for word.
+After six encoder layers, the outputs agree to 0.0000019, on numbers as large as 9. After six more decoder layers and a projection onto 58,101 tokens, the logits agree to 0.000027. The top token is the same at all 55 real positions. And when each model writes alone, all five translations are identical, word for word.
 
 "Achtung ist alles, was du brauchst" is a fun error. "Achtung" means attention in the sense of "watch out!". Both models make it, because both are the same model. Our code reproduces the trained network, including its mistakes.
 
@@ -692,12 +804,12 @@ Our loop runs the decoder on the whole prefix at each step. That repeats work: r
 >
 > Beam search keeps the 4 best partial sentences, not only one. At each step it extends each of them by every possible token, scores all the new candidates, and keeps the best 4 again. A choice that looks second best now can win two words later.
 >
-> The score of a sentence is the sum of the log-probabilities of its tokens. Each token adds a negative number, so long sentences always score lower. The length penalty divides the score by $$((5 + |Y|)/6)^{\alpha}$$, where $$|Y|$$ is the length, so that a good long sentence can beat a short one.
+> The score of a sentence is the sum of the log-probabilities of its tokens. Each new token can only lower the sum, so longer sentences tend to score lower. The length penalty divides the score by $$((5 + |Y|)/6)^{\alpha}$$, where $$|Y|$$ is the length, so that a good long sentence can beat a short one.
 
 > [!DEFINITION] Beam search
 > A search that keeps the $$k$$ best partial outputs at every step (the beam). With $$k = 1$$ it is greedy decoding. The paper uses $$k = 4$$.
 
-Our `beam_search` in `model.py` follows that description for one sentence. On two of our sentences:
+Our `beam_search` in `model.py` is a simple version of this for one sentence, with the paper's beam of 4 and α of 0.6. It differs in three details. It writes at most 64 tokens, it counts the start token in the length, and it stops when four sentences are finished. Such choices can change the result. On two of our sentences:
 
 ```text
 == 5. Our beam search (beam 4, length penalty alpha 0.6, as in §6.1)
@@ -709,11 +821,65 @@ beam  Ich habe dieses Buch zweimal gelesen.
 
 For the short sentence, beam search finds the greedy answer again. For the long one, it finds a different sentence: "also gehen wir zum Bahnhof" ("so we go to the station") in place of "so dass wir zum Bahnhof gehen" ("so that we go to the station"). The beam version is closer to the English meaning. One example proves nothing about quality, but it shows that the two searches can disagree.
 
+> [!TIP] Try it yourself
+> The released model starts every output with its padding token. What would go wrong if our decoder also hid padding in the target?
+>
+> <details><summary>Show the answer</summary>
+>
+> It would hide the start token. The first position would have nothing that it may look at, and the later positions would miss the start signal too.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Every tensor has a partner.** We copied 254 of the 259. The other five are the shared table again and the fixed positions.
+> - **The numbers agree:** encoder outputs to $$1.9 \times 10^{-6}$$ and logits to $$2.7 \times 10^{-5}$$.
+> - **All five translations are identical,** with the wrong "Achtung" for "attention" too.
+> - **Greedy and beam search can disagree.** On one of our two test sentences they did.
+
+## Check yourself
+
+<details><summary>Why does this test say more than the tests of single layers?</summary>
+
+It runs all blocks together, with trained weights. An error between the blocks would show.
+
+</details>
+
+<details><summary>What does the test not prove?</summary>
+
+That our code can learn. It checks the forward pass only, and only with these settings and sentences.
+
+</details>
+
+<details><summary>Why do the two parameter counts differ by 524,288?</summary>
+
+Marian stores two tables of positions, $$2 \times 512 \times 512$$ numbers. Our code computes them.
+
+</details>
+
+**Next:** the last proof: [our code learns something from nothing](tr-train-a-small-transformer.md).
+
+## The paper and the code
+
+`tx_part7_marian.py` runs the comparison. The loader is `scratch/load_marian.py`.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §6.1 · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts and the package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-train-a-small-transformer
+title: "Train Your Own Small Transformer"
+description: "In about four minutes on a laptop, our code learns to turn 1965-05-10 into 10 May 1965. We read the loop line by line, watch the loss hit its floor and see where each head looks."
+covers: "§5.3, §5.4 and the appendix, on a small task"
+-->
+
+Show a child a few hundred dates in two forms, `1965-05-10` and `10 May 1965`, and never explain the rule. At some point the child can do it. Now try the same with an empty network.
+
+[Our own Transformer](tr-layers-and-the-whole-model.md) starts with random weights and sees only pairs of dates. To succeed, it must turn two digits into a month name, move the day to the front and drop a zero. This page trains it, tests it on 2,000 dates that it never saw, and then asks where its **attention** looked.
+
 ## Training a small Transformer
 
-Matching a trained model proves that our forward pass is right. It does not prove that our code can learn. For that we train a model from random weights.
+Matching a trained model is strong evidence that our forward pass is right. It does not show that our code can learn. For that we train a model from random weights.
 
-The task must need attention and run on a laptop. We chose dates. The input is an ISO date such as `1965-05-10`, and the output is the same date for people: `10 May 1965`.
+The task must show attention at work and run on a laptop. We chose dates. The input is an ISO date such as `1965-05-10`, and the output is the same date for people: `10 May 1965`.
 
 | Input | Output |
 |---|---|
@@ -722,7 +888,7 @@ The task must need attention and run on a laptop. We chose dates. The input is a
 
 The task is small but not trivial. The day, the month and the year change places, so each output character must find the right input character. The two month digits must become a word. The day loses its leading zero, so outputs have different lengths. There are 73,049 dates from 1900 to 2099; we keep 2,000 aside for testing and never train on them.
 
-{{FIG:sk7_date|In short: why this task needs attention. Each output part must find its place in the input.}}
+{{FIG:sk7_date|In short: why this task is a good test for attention. Each output part must find its place in the input.}}
 
 Both sides use characters as tokens, from one shared vocabulary of 41 tokens. It holds three special tokens (pad, start, end), the digits, the dash, the space and the letters of the month names. The model is the paper's design at a smaller size: $$d_{\text{model}} = 128$$, 4 heads, $$d_{ff} = 512$$, 2 encoder and 2 decoder layers, dropout 0.1. It has 930,944 parameters, and the file is 3.8 MB.
 
@@ -790,7 +956,7 @@ At each position, the label is the next character after the input. The causal ma
 >
 > Without smoothing, the target says "the right token has probability 1, every other token 0". With smoothing, the target moves 10% of the probability away from the right token and spreads it over the vocabulary. The model is never asked to be fully certain.
 >
-> This has a visible effect on the loss: it can never reach 0. The best the model can do is to match the smoothed target exactly, and that target has a fixed amount of uncertainty. Our training curve below hits this floor. [Part 5](part-5-training.md) works through label smoothing with a five-word example.
+> This has a visible effect on the loss: it can never reach 0. The best the model can do is to match the smoothed target exactly, and that target has a fixed amount of uncertainty. Our training curve comes very close to this floor. [Another page](tr-dropout-and-label-smoothing.md#label-smoothing) works through label smoothing with a five-word example.
 
 **The learning rate.** `lrate` is Equation 3 of the paper, word for word. PyTorch's `LambdaLR` multiplies the base rate by the function's value, so we set the base rate to 1.
 
@@ -803,7 +969,7 @@ At each position, the label is the next character after the input. The causal ma
 >
 > The rate climbs in a straight line for the first warm-up steps, then falls slowly, with one over the square root of the step. At the start, the weights are random and Adam's running averages are still poor, so large steps would be risky. The climb gives Adam time to settle.
 >
-> The two parts of the $$\min$$ are equal at the end of the warm-up. Before that the straight line is smaller; after it, the falling curve is smaller. So the peak is $$d_{\text{model}}^{-0.5} \cdot warmup\_steps^{-0.5}$$. [Part 5](part-5-training.md) plots the curve for the paper's settings.
+> The two parts of the $$\min$$ are equal at the end of the warm-up. Before that the straight line is smaller; after it, the falling curve is smaller. So the peak is $$d_{\text{model}}^{-0.5} \cdot warmup\_steps^{-0.5}$$. [Another page](tr-adam-and-warm-up.md#the-warm-up-schedule) plots the curve for the paper's settings.
 
 Our model is small and our run is short, so we use 400 warm-up steps in place of 4,000. With $$d_{\text{model}} = 128$$, the peak is $$128^{-0.5} \times 400^{-0.5} = 0.0884 \times 0.05 = 0.00442$$. The training log shows the rate for the next step, so at step 400 it prints $$128^{-0.5} \times 401^{-0.5}$$:
 
@@ -815,7 +981,9 @@ Our model is small and our run is short, so we use 400 warm-up steps in place of
 
 ## What the small model learned
 
-The run took 249 seconds on a laptop CPU. Every 50 steps the script logs the loss and the share of correct characters. Every 250 steps it also writes out 500 held-out dates with greedy decoding and counts the ones that are exactly right.
+The run took 249 seconds on a laptop CPU. Every 50 steps the script logs the loss and the token accuracy. That is the share of correct next tokens in the current training batch, when the model reads the correct earlier ones. Every 250 steps it also writes out 500 held-out dates alone, with greedy decoding, and counts the ones that are exactly right.
+
+The second test is harder. At step 500, 99.5% of the single tokens are right, but 479 of the 500 whole dates, which is 95.8%.
 
 ```text
 == 2. Training (3,000 steps of 128 dates, CPU)
@@ -845,11 +1013,11 @@ $$
 -\left(0.9024 \ln 0.9024 + 40 \times 0.00244 \ln 0.00244\right) = 0.0926 + 0.5869 = 0.680
 $$
 
-Our final loss is 0.684. The model has matched the smoothed target almost exactly; there is nothing left to learn from this loss.
+(The script uses the unrounded numbers.) Our final loss is 0.684, and the lowest one in the log is 0.6814. So the model has matched the smoothed target almost exactly, and little is left to learn from this loss.
 
-{{FIG:p7_exact|Exact match on 500 held-out dates, checked every 250 steps with greedy decoding. It reaches 1.00 by step 1,000, with two short dips while the learning rate is still high.}}
+{{FIG:p7_exact|Exact match on 500 held-out dates, checked every 250 steps with greedy decoding. It reaches 1.00 by step 1,000, with a few short dips while the learning rate is still high.}}
 
-The exact match is strict: one wrong character makes the whole date wrong. It reaches 0.896 at step 250 and 1.000 at step 1,000. Twice it dips, to 0.954 at step 1,250 and to 0.978 at step 2,750, and then it recovers. The learning rate is still above 0.0016 at the end, so each step still moves the weights a little.
+The exact match is strict: one wrong character makes the whole date wrong. It reaches 0.896 at step 250 and 1.000 at step 1,000. Later it dips to 0.954 at step 1,250 (0.990 at 1,500) and to 0.978 at step 2,750. Each time it recovers. The learning rate is still above 0.0016 at the end, so each step still moves the weights a little.
 
 ### Right outputs, wrong outputs
 
@@ -878,7 +1046,7 @@ early checkpoints, same first three test dates:
   step 1000: '10 May 1965'          '20 June 1915'         '18 March 1977'     
 ```
 
-At step 1 the random model repeats one letter until it hits the length limit. By step 100 it already knows the format, but it writes `19555` for the year 1915. It has learned where the year is, but not yet when to stop copying it. By step 200 these three are right.
+At step 1 the random model writes only the letter `O`, twice up to the length limit. By step 100 it already knows the format, but it writes `19555` for the year 1915. That is two errors: a wrong digit, and one digit too many. By step 200 these three are right.
 
 The most useful failures come from inputs unlike the training data:
 
@@ -895,13 +1063,15 @@ The model never saw a year outside 1900 to 2099, so it forces 2150 and 1850 into
 
 ### Where the model looks
 
-The task needs attention, so attention should show the alignment. After training, each `MultiHeadAttention` keeps its last weights in `last_weights`. We feed the correct output with teacher forcing and read the cross-attention of both decoder layers, for all 4 heads.
+Each output digit has one matching input digit, so attention should show this alignment. After training, each `MultiHeadAttention` keeps its last weights in `last_weights`. We feed the correct output with teacher forcing and read the cross-attention of both decoder layers, for all 4 heads.
 
 {{FIG:p7_attn|Cross-attention in decoder layer 2 for 1965-05-10 to 10 May 1965. Rows are the output characters being predicted, columns are the input characters. Head 2 (left) sends each output digit to the input digit it copies. Head 3 (right) sends the first month letter to the month digit 5.}}
 
 Head 2 of layer 2 draws the alignment of the task. To write the day `10` it looks at the last two digits of the input. To write the year `1965` it looks at the first four, in order. The date has two `1`s, at positions 0 and 8, and the head picks the right one each time. Head 3 does a different job: when the model must write `M`, it looks at the month digit `5`.
 
-The letters `a` and `y` look mostly at a dash. Once the model has written `M` after the month `05`, the spelling `ay` follows without reading the input. The heads park their attention on a fixed landmark when they need nothing.
+The letters after `M` are interesting. In all four heads, `a` looks mostly at a dash. March and May both go on with `a`, so the month digit is not needed yet. For the next letter it matters, because `r` means March and `y` means May. And there head 3 looks at the month digit `5` again, with a weight of 1.000, while the other three heads stay on a dash.
+
+A look at a dash is probably a place to rest when a head needs nothing. But this is our reading. The weights show where a head looks, not what the model needs.
 
 One example could be luck, so we measured it on all 2,000 held-out dates. For each head we count how often its strongest weight lands on the expected place:
 
@@ -920,7 +1090,7 @@ C = other month letters: the strongest look is at a dash or </s>
   decoder layer 2, head 3:  A  70.8%   B 100.0%   C  67.9%
 ```
 
-Layer 2, head 2 looks at the exact digit it copies 99.4% of the time. Layer 2, head 3 finds the month digits for the first month letter 100% of the time. Layer 1, head 3 already does so 91.8% of the time. Most heads of layer 1 do little cross-attention work: they look at landmarks. The heads split the job without being told to. The paper's appendix reports the same kind of division of labour in its full-size model (see [Part 6](part-6-results-and-impact.md)).
+Layer 2, head 2 looks at the exact digit it copies 99.4% of the time. Layer 2, head 3 finds the month digits for the first month letter 100% of the time. Layer 1, head 3 already does so 91.8% of the time. Most heads of layer 1 do little cross-attention work: they look at a dash or the end token. The heads split the job without being told to. The paper's appendix reports the same kind of division of labour in its full-size model (see [Inside the heads](tr-inside-the-heads.md)).
 
 ## Run it yourself
 
@@ -937,7 +1107,7 @@ python tx_part7_marian.py     # our model with Marian's weights against MarianMT
 python tx_part7_toy.py        # outputs, failures and cross-attention of the date model
 ```
 
-Every printed block on this page comes from these scripts, and the logs are saved in `code/papers/transformer/results/`. To try your own date after training:
+Every printed block of these four pages comes from these scripts, and the logs are saved in `code/papers/transformer/results/`. To try your own date, train first (that writes `toy.pt`), then go into the folder with `cd scratch`, start Python and run:
 
 ```python
 import torch
@@ -959,21 +1129,48 @@ Some good next experiments:
 
 ## What this code does not show
 
-Our code is the paper's architecture, but not its full training system. We do not batch sentences by length, average checkpoints, or train for 100,000 steps on 8 GPUs. We never trained a full-size model, so we report no BLEU score of our own. The Marian weights come from a different training setup, with swish, biases and another vocabulary. Matching them proves our forward pass, not the paper's training recipe.
+Our code is the paper's architecture, but not its full training system. We do not batch sentences by length, average checkpoints, or train for 100,000 steps on 8 GPUs. We never trained a full-size model, so we report no BLEU score of our own. The Marian weights come from a different training setup, with swish, biases and another vocabulary. Matching them tests our forward pass, not the paper's training recipe.
 
-The date task is far easier than translation. It has fixed lengths and one correct answer, and the model reaches 100% on held-out dates. A translation model never does that. The task shows that the code learns and that attention finds the alignment, which is all we ask of it.
+The date task is far easier than translation. Its input always has 10 characters, each date has one correct answer, and the model reaches 100% on held-out dates. A translation model never does that. The task shows that the code learns and that attention finds the alignment, which is all we ask of it.
+
+> [!TIP] Try it yourself
+> You train with label smoothing of 0.1 and a vocabulary of 2 tokens. What is the lowest possible loss?
+>
+> <details><summary>Show the answer</summary>
+>
+> The target is $$0.95$$ and $$0.05$$. The floor is $$-(0.95 \ln 0.95 + 0.05 \ln 0.05) = 0.0487 + 0.1498 = 0.199$$.
+>
+> </details>
 
 > [!TAKEAWAYS] Key takeaways
-> - The whole Transformer fits in about 300 lines of PyTorch code, one small class per block of Figure 1. It uses only `nn.Linear`, `nn.Embedding`, `nn.LayerNorm` and `nn.Dropout`.
-> - Multi-head attention is one projection per role, cut into $$h$$ pieces of $$d_k$$ numbers, attention on each piece, and a merge. Our version equals `nn.MultiheadAttention` to $$3 \times 10^{-7}$$.
-> - Our encoder and decoder layers equal PyTorch's `nn.TransformerEncoderLayer` and `nn.TransformerDecoderLayer` (post-norm, ReLU) to about $$2 \times 10^{-6}$$.
-> - From our code, the base configuration has 63.1M parameters and the big one 214.2M, against 65M and 213M in the paper.
-> - With the weights of opus-mt-en-de, our model matches MarianMTModel: encoder outputs to $$1.9 \times 10^{-6}$$, logits to $$2.7 \times 10^{-5}$$, and 5 of 5 identical translations.
-> - Training uses teacher forcing: the target shifted right is the decoder input, and the causal mask lets one pass train every position.
-> - A model of 930,944 parameters learns to turn `1965-05-10` into `10 May 1965` in 4 minutes on a CPU, with 100% on 2,000 held-out dates.
-> - Its loss stops at 0.684, just above the floor of 0.680 that label smoothing sets.
-> - In the trained model, one cross-attention head looks at the exact digit it copies 99.4% of the time. Another finds the month digits 100% of the time.
+> - **Shift the target by one place,** and one pass trains all the positions.
+> - **A model of 930,944 weights learned the task** in 249 seconds on a CPU. It got all 2,000 new dates right.
+> - **The loss stopped at 0.684,** just over the floor of 0.680 that label smoothing sets.
+> - **One head looks at the digit that it copies** 99.4% of the time. Another finds the month digits every time.
+> - **It learned patterns, not a calendar.** It writes "30 February" without complaint.
+
+## Check yourself
+
+<details><summary>The step-100 model writes "19555" for 1915. Which two errors does it make?</summary>
+
+One digit is wrong (5 in place of 1), and there is one digit too many. At step 200 both are gone.
+
+</details>
+
+<details><summary>Why does 2150 become 1950?</summary>
+
+The model never saw a year outside 1900 to 2099. It writes what its training dates look like.
+
+</details>
+
+<details><summary>Why do some heads look at a dash?</summary>
+
+Probably they need nothing from the input at that moment and rest on a fixed place. The weights alone do not prove it.
+
+</details>
+
+**Next:** the whole story in about fifteen minutes: [the paper on one page](tr-the-whole-paper-on-one-page.md).
 
 ## The paper and the code
 
-[Paper (arXiv 1706.03762)](https://arxiv.org/abs/1706.03762) · [Official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [Our scripts and the from-scratch package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts and the package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)

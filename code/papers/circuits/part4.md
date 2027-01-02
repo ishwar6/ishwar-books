@@ -1,25 +1,27 @@
 ---
-title: "One-Layer Models: Skip-Trigrams, Copying and Their Bugs"
-description: "What a one-layer attention-only model really learns, read from its weights: skip-trigrams, copying, heads that only look at position, the bugs of a factored form, and eigenvalues as a test for copying."
+title: "Three Words Make a Rule"
+description: "If Ralph came earlier and the text now says R, say alph. A model with one layer is a giant pile of such cards. We read some of them from the weights, and then watch one at work."
 part: 4
-covers: "Splitting Attention Head terms into Query-Key and Output-Value Circuits, Interpretation as Skip-Trigrams, Summarizing OV/QK Matrices, Do We Fully Understand One-Layer Models?"
+covers: "Splitting Attention Head terms into Query-Key and Output-Value Circuits, Interpretation as Skip-Trigrams"
 date: 2026-10-17
 tags: [interpretability, transformers, skip-trigrams, copying, eigenvalues, circuits]
 ---
 
-A one-layer attention-only model looks like a black box, but the paper shows that it is a very large table of word patterns. We read that table out of the weights of a real model, and find both what it does well and the mistakes it cannot avoid.
+*"My friend Ralph called me today."* A new line starts with a quote mark and the letter "R". What comes next? You say "alph" without a thought. Our one-layer model says so too, with probability 0.83.
+
+Change one word at the start, "Ralph" to "Bob", and the probability falls to 0.02. So the model holds a rule like this: "if *Ralph* came earlier, and I now stand on *R*, say *alph*".
+
+This page finds that rule in the weights. It also counts how many such rules the model holds, and the number is a shock.
 
 ## The two circuits of every head {§Splitting Attention Head terms into Query-Key and Output-Value Circuits}
 
-Part 3 wrote the logits of a one-layer model as a sum of separate terms. One term is the direct path from Part 1: the bigram table $$W_{\mathrm{U}} W_{\mathrm{E}}$$. Then there is one term for each head. Here is the term of head $$h$$, in the paper's notation:
+A **one-layer model** has one layer of attention heads between its first and last step. [Multiply it out](part-3-paths-through-the-model.md), and its scores are a sum of separate terms. One term uses only the present word. Then there is one term for each head. Here is the term of head $$h$$:
 
 $$
 A^h\otimes\big(W_{\mathrm{U}} W_{\mathrm{OV}}^h W_{\mathrm{E}}\big),\qquad A^h=\text{softmax}^*\big(t^\top {W_{\mathrm{E}}}^{\top} W_{\mathrm{QK}}^h W_{\mathrm{E}}\,t\big)
 $$
 
-Read it from the inside. The vector $$t$$ holds the tokens of the text, one one-hot vector per position. The matrix $$A^h$$ is the attention pattern of the head: which position reads which. The bracket on the left is what reading a token does to the logits. So the term says: "read some earlier tokens with weights $$A^h$$, and let each token you read change the logits through one fixed table."
-
-Part 2 met the two tables inside this formula. The paper now names them and makes them the main object of study.
+Read it from the inside. The table $$t$$ holds the tokens of the text, one one-hot vector per position. The matrix $$A^h$$ is the attention pattern of the head: which position reads which. (The star means that no position can read a later one.) The bracket after $$\otimes$$ is what reading a token does to the logits. So the term says: "read some earlier tokens with weights $$A^h$$, and let each token you read change the logits through one fixed table."
 
 > [!PAPER] · Splitting Attention Head terms into Query-Key and Output-Value Circuits
 > [![The paragraph naming the two separable operations of a head: W_E^T W_QK W_E, the query-key circuit, which gives the attention score for every query and key token, and W_U W_OV W_E, the output-value circuit, which describes how a token affects the logits if attended to](/img/papers/circuits/p4-split.png)](/img/papers/circuits/p4-split.png)
@@ -32,9 +34,9 @@ Part 2 met the two tables inside this formula. The paper now names them and make
 >
 > Both cards have a token on each side, one row and one column per token of the vocabulary. Our model has 48,262 tokens, so each card has 48,262 × 48,262 entries.
 >
-> The important word is "separable". The two cards do not talk to each other. One decides where to look, and the other decides what to say about what was seen. The rest of this part shows that this simple fact explains both the strength and the bugs of one-layer models.
+> The important word is "separable". The two cards do not talk to each other. One decides where to look, and the other decides what to say about what was seen. This simple fact explains both the strength and [the bugs](circuits-skip-trigram-bugs.md) of one-layer models.
 
-The paper then adds one sentence that is easy to read past. It is the key to the bugs later in this part.
+The paper then adds one sentence that is easy to read past. It is the key to [the bugs](circuits-skip-trigram-bugs.md) of these tables.
 
 > [!PAPER] · Splitting Attention Head terms into Query-Key and Output-Value Circuits
 > [![The paragraph saying that the attention pattern depends on source and destination, but once the destination has decided how much to attend to a source, the effect on the output is solely a function of that source token](/img/papers/circuits/p4-source-only.png)](/img/papers/circuits/p4-source-only.png)
@@ -45,13 +47,13 @@ The paper then adds one sentence that is easy to read past. It is the key to the
 >
 > Picture a radio station that plays a song when a listener calls. The listener decides whether to call and how loud to turn the volume. But the song is the same for every listener. Only the volume changes.
 >
-> In a head, the destination token is the listener and the source token is the song. The destination only controls one number: the attention weight. What the source then adds to the logits is always the same column of the OV circuit, scaled by that weight. Keep this picture in mind. We come back to it when we look at bugs.
+> In a head, the destination token is the listener and the source token is the song. The destination only controls one number: the attention weight. What the source then adds to the logits is always the same column of the OV circuit, scaled by that weight. Keep this picture in mind.
 
-Part 3 also explains why we may study the two circuits apart: freeze the attention pattern, and the rest of the model is linear. Here we use the two circuits as tables and read them.
+The two circuits really can be studied apart: [freeze the attention pattern](circuits-freeze-the-attention.md), and the rest of the model is linear. Here we use them as tables and read them.
 
 ## Skip-trigrams {§Interpretation as Skip-Trigrams}
 
-Part 1 showed that a model with zero layers can only learn **bigrams**: "after token A, token B is likely". A one-layer model can do more. The paper gives the new pattern a name.
+A model with zero layers can only learn [pairs](circuits-zero-layers-a-table-of-word-pairs.md): "after token A, token B is likely". A one-layer model can do more. The paper gives the new pattern a name.
 
 > [!DEFINITION] Bigram, trigram and skip-trigram
 > A **bigram** is a pair of tokens that follow each other, like "New York". A **trigram** is three tokens in a row. A **skip-trigram** is three tokens where the first one can be anywhere earlier in the text: "[source] ... [destination] [out]". The dots mean "any number of tokens in between". The pattern says: "if the source appeared earlier, and the current token is the destination, then the out token is likely next".
@@ -67,9 +69,9 @@ Part 1 showed that a model with zero layers can only learn **bigrams**: "after t
 >
 > Why "skip"? A normal trigram needs its three tokens side by side. Here the source can be 2 tokens back or 200 tokens back; attention reaches it either way. The skip is the gap between source and destination.
 
-Here is one skip-trigram at work in our model, `attn-only-1l`. The prompt ends with a quote mark and the letter "R". Without a space in front, the name "Ralph" is cut into two tokens, "R" and "alph". We come back to this later in the part.
+Here is one skip-trigram at work in our model, `attn-only-1l`. The prompt ends with a quote mark and the letter "R". Without a space in front, the name "Ralph" is cut into two tokens, "R" and "alph". It happens often with [names after a quote mark](circuits-heads-that-copy.md#copying-words-that-are-split-in-two).
 
-{{FIG:p4_skip|The prompt "My friend Ralph called me today", a new line, a quote mark and "R". Head 0.0 stands on the last token "R" (the destination). Its QK side reads back to " Ralph" (the source) with weight 0.59. Its OV side then raises the logit of the piece "alph" (the out token) by 8.18.}}
+{{FIG:p4_skip|The prompt "My friend Ralph called me today", a new line, a quote mark and "R". Head 0.0 stands on the last token "R" (the destination). Its QK side reads back to " Ralph" (the source) with weight 0.59. In total, the head raises the logit of the piece "alph" (the out token) by 8.18, and 7.67 of this comes through " Ralph".}}
 
 How much does a source push an out token? Use the radio picture: the volume times the song. Write $$a$$ for the source, $$b$$ for the destination and $$c$$ for the out token:
 
@@ -100,14 +102,14 @@ The paper then warns that "readable" does not mean "easy".
 >
 > **What it means:**
 >
-> The yellow box below explains the Chinese room. The paper's point is this: we opened the room, and we found the rule cards. Each card is simple. But there are billions of them, and no one can read billions of cards.
+> The next yellow box explains the Chinese room. The paper's point is this: we opened the room, and we found the rule cards. Each card is simple. But there are billions of them, and no one can read billions of cards.
 >
 > "Fungibility" is a word from economics: one dollar note can replace another. Here it means that two heads can share a job in many ways. If head A handles a pattern, head B may show a zero for it. A zero in one table does not mean the model ignores the pattern.
 >
 > The last warning matters when we rank entries. Each destination gets its own softmax, so a score of 3 may win in one row and lose in another. The top entries of a QK column are hints, not exact rankings.
 
 > [!DEFINITION] Chinese room
-> A thought experiment by the philosopher John Searle (1980). A person who knows no Chinese sits in a room with a huge book of rules. Notes in Chinese come in. The person finds the matching rule, copies out the answer, and passes it back. From outside, the room seems to understand Chinese. Inside, there is only rule lookup.
+> A thought experiment. A person who knows no Chinese sits in a room with a huge book of rules. Notes in Chinese come in. The person finds the matching rule, copies out the answer, and passes it back. From outside, the room seems to understand Chinese. Inside, there is only rule lookup.
 
 How big is the pile for our model? Our script counts it:
 
@@ -119,9 +121,60 @@ How big is the pile for our model? Our script counts it:
 
 The model stores 51.0 million numbers. Written out as cards, the same model is 37.3 billion numbers, more than 700 times as many. Nothing new was added. The cards are a different way to write the same weights, and a much longer one.
 
+> [!TAKEAWAYS]
+> - Each head has two tables. The QK circuit says where to look. The OV circuit says what to do with what was read.
+> - Together they store **skip-trigrams**: "[source] ... [destination] → [out]".
+> - The push on a word is volume times song: attention weight times one entry of the OV table.
+> - In our model, head 0.0 stands on "R", reads " Ralph" with weight 0.59 and raises "alph" by 8.18.
+> - Written out, 51.0 million weights become 37.3 billion numbers. Each is easy to read, and nobody can read them all.
+
+## Check yourself
+
+<details>
+<summary>In "Ralph ... R → alph", which token is the source, which is the destination and which is the out token?</summary>
+
+" Ralph" is the source, "R" is the destination, and "alph" is the out token.
+
+</details>
+
+<details>
+<summary>A table entry of one head is zero. May you say that the model ignores this pattern?</summary>
+
+No. Another head, or the direct path, may already do the job. The paper calls this fungibility.
+
+</details>
+
+<details>
+<summary>Why can you not compare QK scores of two different destinations?</summary>
+
+Each destination has its own softmax. A score of 3 may win in one row and lose in another.
+
+</details>
+
+**Try it yourself.** A head reads a source with weight 0.25. The OV entry for the word "tea" is 12. How much does it push "tea"? What weight would give a push of 6? (3, and 0.5.)
+
+Next: we look at the largest cards in the pile. Most of them say the same thing: [say again what you have read](circuits-heads-that-copy.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Interpretation as Skip-Trigrams" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-heads-that-copy
+title: "Most Heads Copy"
+description: "Words come back. The cheapest trick for a text model is to repeat what it read, but only where it fits. We read this habit from the weights, and meet heads that care only about distance."
+covers: "Copying / Primitive In-Context Learning, Primarily Positional Attention Heads"
+-->
+
+Guess a word that will come later on this page. "Head" is a safe bet, because you have just read it. Words that appeared once tend to come again.
+
+Small models find this out by themselves. In a model with one layer, most attention heads spend most of their strength on one habit: repeat what you have read.
+
+To see it, we need the two tables of a head. The **QK circuit** says which earlier word (the **source**) a head reads when it stands on the present word (the **destination**). The **OV circuit** says which next words (the **out** words) go up when a word is read. Together they make a [rule of three words](part-4-one-layer-models.md).
+
 ## Copying {§Copying / Primitive In-Context Learning}
 
-With the cards in hand, the paper looks at the largest entries. The first thing it finds is copying.
+The paper looks at the largest entries of the two tables. The first thing it finds is copying.
 
 > [!PAPER] · Copying / Primitive In-Context Learning
 > [![The paragraph saying that most heads in one-layer models dedicate an enormous fraction of their capacity to copying: the OV circuit makes an attended token raise its own probability, and the QK circuit only attends back to tokens which could plausibly be next](/img/papers/circuits/p4-copying.png)](/img/papers/circuits/p4-copying.png)
@@ -149,7 +202,7 @@ The paper shows examples as a table. Each row fixes one source token. It lists t
 >
 > The LaTeX row is a nice surprise. In LaTeX, Greek letters are written with a backslash: `\lambda`. When the model stands on a backslash and "lambda" appeared earlier, it predicts "lambda" again. A very specific habit of a typesetting language fell out of a general copying rule.
 
-We can make this table for our own model. For each source token, our script takes one column of each circuit of a head and lists the top entries. As in Part 2, positions and biases are left out.
+We can make this table for our own model. For each source token, our script takes one column of each circuit of a head and lists the top entries. Positions and biases are left out.
 
 ```text
 == 2. SKIP-TRIGRAMS READ FROM THE WEIGHTS: fix a source, top destinations (QK) and top out tokens (OV)
@@ -163,7 +216,7 @@ We can make this table for our own model. For each source token, our script take
 
 Several rows look like the paper's. Head 0.0 reads " perfect" from the destination " looks" and raises " perfect": "a perfect ... looks perfect". It reads " large" and raises "large" and "small", the same pair as in the paper (that row of our output is in the full log). Head 0.6 raises " couldn" and its cousins " hadn", " wasn", " didn". Head 0.7 does not copy the word itself. It reads " Paris" and raises other European cities.
 
-The destination columns are noisier. Some make sense (" they" and " we" before " couldn"), and some are pieces of code. This is the warning of the last box: scores of different destinations are not on one scale.
+The destination columns are noisier. Some make sense (" they" and " we" before " couldn"), and some are pieces of code. There is also a warning from the paper: "QK weights aren't comparable between different query vectors". Each destination has its own softmax.
 
 Does the copying show in the predictions of the whole model? We changed one word of a prompt and measured the probability of the next token:
 
@@ -191,7 +244,7 @@ The "Ralph" example uses a detail of tokenization that the paper explains.
 >
 > For the model this is a puzzle. The token "R" alone tells almost nothing. But if " Ralph" appeared earlier, the rest of the word is easy to guess. The head solves the puzzle with one skip-trigram: "[ Ralph] ... [R] → [alph]".
 >
-> The source and the out token are not the same token here, yet this is still copying. The head copies the rest of a word it has seen. Our head 0.0 does exactly this, with weight 0.59 on " Ralph" and a push of 8.18 on "alph".
+> The source and the out token are not the same token here, yet this is still copying. The head copies the rest of a word it has seen. Our head 0.0 does exactly this, with weight 0.59 on " Ralph" and a total push of 8.18 on "alph".
 
 > [!PAPER] · Copying / Primitive In-Context Learning
 > [![The paper's second table: source indy with destination C and out indy; source Pike with destination P and out ike; source Ralph with destination R and out alph; source Lloyd with destination L and out loyd; source Pixmap with destination P and Q and out ixmap and Canvas](/img/papers/circuits/p4-fig-ralph.png)](/img/papers/circuits/p4-fig-ralph.png)
@@ -202,7 +255,7 @@ The "Ralph" example uses a detail of tokenization that the paper explains.
 >
 > Every row has the same shape. The destination is the first letter of the source, and the out token is the rest of the word. The head has learned to finish a word that it saw earlier in full.
 >
-> Look at the "indy" row: its destinations are "C", "V" and "R". The head may finish "Cindy", but it raises "indy" after any of these letters. This is the first hint of a bug, and we return to it below.
+> Look at the "indy" row: its destinations are "C", "V" and "R". The head may finish "Cindy", but it raises "indy" after any of these letters. This is the first hint of [a bug](circuits-skip-trigram-bugs.md).
 
 ### A very simple kind of in-context learning
 
@@ -217,29 +270,12 @@ The paper sums up the copying patterns in four forms and gives them a bigger nam
 >
 > The prime in $$b'$$ means "a token like $$b$$": another number, another spelling, another city. So the four patterns are: copy the word, copy a cousin of the word, finish a split word, finish it with a cousin.
 >
-> Why call this learning? The model's weights do not change while it reads. Yet its guess after "R" depends on a name that appeared ten tokens earlier. The model uses the text it has seen to predict better. That is the meaning of "in-context".
+> Why call this learning? The model's weights do not change while it reads. Yet its guess after "R" depends on a name that appeared several tokens earlier. The model uses the text it has seen to predict better. That is the meaning of "in-context".
 >
-> "Primitive" is fair. The head copies a token because the token appeared, not because the text before it repeats. Part 6 shows the stronger algorithm, the induction head, which needs two layers.
+> "Primitive" is fair. The head copies a token because the token appeared, not because the text before it repeats. A stronger algorithm, [the induction head](part-6-induction-heads.md), needs two layers.
 
 > [!DEFINITION] In-context learning
 > A model's ability to do better on a text because of what appeared earlier in that same text, with no change to its weights. Copying a name that was mentioned before is the simplest case. Following examples given in a prompt is a richer case.
-
-## Not only copying {§Other Interesting Skip-Trigrams}
-
-Copying is the most common pattern, but not the only one. The paper lists skip-trigrams for Python, HTML, LaTeX, URLs and English. Two of them:
-
-> [!PAPER] · Other Interesting Skip-Trigrams
-> [![Two items of the paper's list: in LaTeX, left ... backslash → right, because every left command needs a matching right command; in English, common phrases like keep ... in → mind, at → bay, under → wraps](/img/papers/circuits/p4-other.png)](/img/papers/circuits/p4-other.png)
->
-> **What it says:** in LaTeX, every `\left` needs a matching `\right`, so the model predicts "left … \ → right". In English, the model learns common phrases, such as "keep … [in → mind / at → bay / under → wraps]".
->
-> **What it means:**
->
-> The LaTeX rule shows how much a skip-trigram can do. The head does not count brackets. It only notices that "left" appeared somewhere earlier and that the current token is a backslash. That is enough to make "right" more likely, and it is right most of the time.
->
-> The "keep" phrases are idioms: "keep in mind", "keep at bay", "keep under wraps". The source " keep" can be several tokens back: "keep *these things* in mind". A plain bigram from "in" cannot know which idiom is coming, but a skip-trigram can. Hold on to these three idioms. They are the paper's main example of a bug.
-
-Our model knows the idioms too. "You need to keep this in" gets " mind" with probability 0.64. "You need to keep the dogs at" gets " bay" with probability 0.32, and " bay" is its first choice.
 
 ## Heads that look at position {§Primarily Positional Attention Heads}
 
@@ -252,7 +288,7 @@ So far each head chose its source by content. Some heads choose by distance.
 >
 > **What it means:**
 >
-> A positional head is like a person who always reads the word just before the current one, whatever it is. Its QK circuit is mostly about positions, not tokens. So the token tables of this part do not describe where it looks.
+> A positional head is like a person who always reads the word just before the current one, whatever it is. Its QK circuit is mostly about positions, not tokens. So the token tables do not describe where it looks.
 >
 > Why would a model want such a head? A head that reads the previous token sees two tokens at once: the previous one and, through the stream, the current one. That lets the model build patterns of two tokens back, like a trigram with no gap.
 
@@ -263,11 +299,11 @@ So far each head chose its source by content. Some heads choose by distance.
 >
 > **What it means:**
 >
-> Look at "couldn". The tokenizer cuts "couldn't" into " couldn", "'" and "t". The next real word comes two tokens after " couldn". A head that reads one or two tokens back can see " couldn" from the "t" and predict " resist": "couldn't resist".
+> Look at "couldn". The tokenizer cuts "couldn't" into two tokens, " couldn" and "'t". So the next real word comes two tokens after " couldn". Standing on "'t", a head that reads one token back sees " couldn" and can predict " resist": "couldn't resist".
 >
-> So a positional head acts like a short-range bigram. It extends the bigram table of Part 1 by a token or two. "coinc" is the same story: "coinc|ides" is two tokens, and the head predicts " with" after them.
+> So a positional head acts like a short-range bigram. It extends the table of word pairs by a token or two. "coinc" is the same story: "coinc|ides" is two tokens, and the head predicts " with" after them.
 
-We can find positional heads in our model without any text. The QK circuit has a part that comes from the position embeddings alone. Our script feeds the head only the position embeddings, with the query at position 200, and reads the attention it gives to each earlier position. We also measured the real pattern on 1,000 tokens of text, the start of Part 1 of this series.
+We can find positional heads in our model without any text. The QK circuit has a part that comes from the position embeddings alone. Our script feeds the head only the position embeddings, with the query at position 200, and reads the attention it gives to each earlier position. We also measured the real pattern on 1,000 tokens of text, an early version of the first page of this series.
 
 ```text
   attention from the position embeddings alone (query at position 200; weight on the same token, 1 back, 2 back):
@@ -289,11 +325,77 @@ What do the positional heads write? Their OV circuits look like the paper's tabl
   OV of head 0.1, source ' couldn'       -> [' thereof', ' resist', ' guessed', ' blame', 'って']
 ```
 
-Head 0.5 reads " corresponding" and raises " to", the same pair as in the paper. It reads " couldn" and raises "t", the next piece of "couldn't". Head 0.1 raises " resist" for " couldn", as in the paper, though its top entry " thereof" is noise.
+Head 0.5 reads " corresponding" and raises " to", the same pair as in the paper. It reads " couldn" and raises "t". With a curly apostrophe, our tokenizer cuts the word into three pieces, and "t" is the last one. Head 0.1 raises " resist" for " couldn", as in the paper, though its top entry " thereof" is noise.
+
+> [!TAKEAWAYS]
+> - Most heads of a one-layer model copy. Their OV circuit raises the word they read, or its cousins.
+> - Their QK circuit is a filter: read only words that could come next here.
+> - Some heads finish split words: after "R" they look for " Ralph" and say "alph".
+> - This is the simplest kind of **in-context learning**: better guesses from the same text, with fixed weights.
+> - A few heads choose mainly by distance. On real text, head 0.5 gives 0.42 of its weight to the present token and the one before.
+
+## Check yourself
+
+<details>
+<summary>Blind copying would be a bad habit. What stops it?</summary>
+
+The QK circuit. A head reads a word only from places after which this word could come.
+
+</details>
+
+<details>
+<summary>Why does a model get better at a text while it reads, when its weights never change?</summary>
+
+Its heads read the earlier words of this text. The rule "repeat what you read" is fixed, but what it repeats depends on the text.
+
+</details>
+
+<details>
+<summary>Why would a model keep a head that only looks one token back?</summary>
+
+Such a head sees the previous token and, through the stream, the present one. Together they say more than the present token alone.
+
+</details>
+
+**Try it yourself.** Take any page of a story and mark each name. How often does a name that appeared once come back? This is the habit that the copying heads live from.
+
+Next: the same two tables that make copying cheap also make [some mistakes unavoidable](circuits-skip-trigram-bugs.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Copying / Primitive In-Context Learning" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-skip-trigram-bugs
+title: "Keep in Bay: Bugs You Can Predict"
+description: "A head that has learned keep in mind and keep at bay must also push keep in bay. We derive the mistake from one fraction, and then measure it in a real head."
+covers: "Other Interesting Skip-Trigrams, Skip-Trigram Bugs"
+-->
+
+*"You need to keep this in ..."* You think: mind. But when one head of our model reads "keep", it pushes "bay" three times as strongly as "mind".
+
+It is not badly trained. It has learned "keep at bay" and "keep in mind", and it cannot store the two without mixing them. The paper saw this from the shape of the equations, before running any text. This page follows the argument and then tests it.
+
+The setting: a one-layer model holds rules of three words, **[source] ... [destination] → [out]**. In "keep ... in → mind", the source is "keep", the destination is "in", and the out word is "mind". A head stores such a rule in [two separate tables](part-4-one-layer-models.md). One says how much the destination reads the source. The other says what reading the source does to the out words.
+
+## Not only copying {§Other Interesting Skip-Trigrams}
+
+Copying is the most common pattern, but not the only one. The paper lists skip-trigrams for Python, HTML, LaTeX, URLs and English. Two of them:
+
+> [!PAPER] · Other Interesting Skip-Trigrams
+> [![Two items of the paper's list: in LaTeX, left ... backslash → right, because every left command needs a matching right command; in English, common phrases like keep ... in → mind, at → bay, under → wraps](/img/papers/circuits/p4-other.png)](/img/papers/circuits/p4-other.png)
+>
+> **What it says:** in LaTeX, every `\left` needs a matching `\right`, so the model predicts "left … \ → right". In English, the model learns common phrases, such as "keep … [in → mind / at → bay / under → wraps]".
+>
+> **What it means:**
+>
+> The LaTeX rule shows how much a skip-trigram can do. The head does not count brackets. It only notices that "left" appeared somewhere earlier and that the current token is a backslash. That is enough to make "right" more likely, and it is right most of the time.
+>
+> The "keep" phrases are idioms: "keep in mind", "keep at bay", "keep under wraps". The source " keep" can be several tokens back: "keep *these things* in mind". A plain bigram from "in" cannot know which idiom is coming, but a skip-trigram can. Hold on to these three idioms. They are the paper's main example of a bug.
+
+Our model knows the idioms too. "You need to keep this in" gets " mind" with probability 0.64. "You need to keep the dogs at" gets " bay" with probability 0.32, and " bay" is its first choice.
 
 ## Skip-trigram bugs {§Skip-Trigram "Bugs"}
-
-Now the most surprising section of the paper. The same structure that makes skip-trigrams cheap also makes some mistakes unavoidable.
 
 > [!PAPER] · Skip-Trigram "Bugs"
 > [![The paragraph explaining that one-layer models represent skip-trigrams in a factored form, like a function f(a, b, c) = f1(a, b) f2(a, c), so a head that raises keep ... in mind and keep ... at bay must also raise keep ... in bay and keep ... at mind](/img/papers/circuits/p4-bugs.png)](/img/papers/circuits/p4-bugs.png)
@@ -308,7 +410,7 @@ Now the most surprising section of the paper. The same structure that makes skip
 >
 > Why accept this? A full table of all three tokens would need $$48{,}262^3$$ entries, about $$10^{14}$$. The factored form needs only two tables of size $$48{,}262^2$$, and they are stored as low-rank products. The model trades some accuracy for an enormous saving.
 
-Let us write the product out. With our formula from the skip-trigram section, the push of source $$a$$ on out token $$c$$ at destination $$b$$ is
+Let us write the product out. Let $$A^h_{b\leftarrow a}$$ be the attention weight from destination $$b$$ to source $$a$$. Let $$M^h_{c,a}$$ be the entry of the OV circuit for out token $$c$$ and source $$a$$. The push on $$c$$ is
 
 $$
 \Delta\,\text{logit}_c(b)=A^h_{b\leftarrow a}\;M^h_{c,a}
@@ -329,6 +431,24 @@ The attention cancels. The ratio between the two pushes depends only on the sour
 The head can change how loud it is, but not which idiom it prefers. If it is tuned for "keep at bay", it also says "bay" after "keep in".
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_volume"></div><figcaption>Two last words, two possible next words. The text needs high towers on one diagonal. One head can only make a whole row louder, so bay stays three times as high as mind in both. Switch between the two pictures.</figcaption></figure>
+
+### Two heads can do what one cannot
+
+Write the pushes as a small table, with one row for each destination and one column for each out word. One head gives
+
+$$
+\begin{matrix}&\text{mind}&\text{bay}\\\text{in}&1.0&3.0\\\text{at}&1.6&4.8\end{matrix}
+$$
+
+The second row is the first row times 1.6. This is always so for one head and one source: each row is the same song at another volume. Such a table has rank 1.
+
+The text needs another kind of table: "mind" high only after "in", and "bay" high only after "at". No row is a multiple of the other, so one head cannot hold it. But two heads can. Let head A read " keep" only from " in", with weight 0.5, and raise only " mind", by 4. Let head B read " keep" only from " at", with weight 0.8, and raise only " bay", by 6. Their pushes add up:
+
+$$
+\begin{matrix}&\text{mind}&\text{bay}\\\text{in}&0.5\times4=2.0&0\\\text{at}&0&0.8\times6=4.8\end{matrix}
+$$
+
+So each exact idiom costs a head. A model has few heads and many idioms, and it prefers the cheap form with the bugs.
 
 > [!PAPER] · Skip-Trigram "Bugs"
 > [![The paper's table of bugs: source Pixmap gives the correct Pixmap and QCanvas but also the bug PCanvas; source Lloyd gives Lloyd and Catherine but also Cloyd and Latherine; source keep gives keep in mind, keep at bay and keep under wraps but also keep in bay, keep at wraps and keep under mind](/img/papers/circuits/p4-fig-bugs.png)](/img/papers/circuits/p4-fig-bugs.png)
@@ -362,15 +482,68 @@ Now the bug. We ran two prompts and measured what head 0.2 adds through the " ke
 
 {{FIG:p4_keep|Head 0.2's push through the source " keep". In "You need to keep this in", it reads keep with weight 0.27 and pushes mind by 1.78 and bay by 5.28. In "You need to keep the dogs at", it reads keep with weight 0.38 and pushes mind by 2.43 and bay by 7.19. The ratio bay / mind is 2.96 in both prompts.}}
 
-This is the factored form, measured. The ratio of the two pushes is 2.96 in both prompts, to two decimals. The destination changed the volume (0.27 or 0.38), but not the song. After "keep this in", head 0.2 raises the wrong idiom: " bay" by 5.28 and " mind" by only 1.78.
+This is the factored form, with real numbers. The ratio of the two pushes is 2.96 in both prompts. It must be equal: " keep" stands at the same place in both, so the head reads the same vector. (The table above gives $$8.89/3.64=2.44$$. It leaves out the position vector, which lowers the push on " mind".)
+
+The destination changed the volume (0.27 or 0.38), but not the song. After "keep this in", the head raises the wrong idiom through " keep": " bay" by 5.28 and " mind" by only 1.78. It reads other tokens too, and in total it gives " bay" 4.76 and " mind" 3.17.
 
 Yet the whole model gets it right: " mind" has probability 0.64 and " bay" only 0.000014. Other paths fix the bug. The bigram table knows that "in mind" is common and "in bay" is rare. Head 0.7 also pushes " mind" by 4.45. This is the "fungibility" warning in action: to judge one head, you must look at the rest of the model too.
 
 The paper calls these bugs an early example of "using interpretability to understand model failures". The mistake was predicted from the shape of the weights, before running any text. Our run adds one detail: the bug is real in the head, but the rest of the model can hide it.
 
-## Making the tables smaller {§Summarizing OV/QK Matrices}
+> [!TAKEAWAYS]
+> - One head stores a rule as a product: $$f(a,b,c)=f_1(a,b)\,f_2(a,c)$$. Nothing in it depends on destination and out word together.
+> - So the ratio of two pushes depends only on the source. The destination sets the volume, not the song.
+> - Through " keep", our head 0.2 pushes " bay" 2.96 times as much as " mind", after "keep this in" and after "keep the dogs at".
+> - Two heads can store two idioms cleanly. One head cannot.
+> - The bug is in the head. In the whole model, other paths hide it: " mind" still gets probability 0.64.
 
-Reading the largest entries works, but it is slow and selective. The paper asks for better summaries.
+## Check yourself
+
+<details>
+<summary>Why does the attention weight cancel in the ratio?</summary>
+
+Both pushes come from the same source and the same destination, so both have the same weight in front.
+
+</details>
+
+<details>
+<summary>The head is wrong after "keep this in", but the model is right. How?</summary>
+
+Other terms add their votes. The direct path knows that "in bay" is rare, and head 0.7 pushes " mind" by 4.45.
+
+</details>
+
+<details>
+<summary>Why does a model accept such bugs?</summary>
+
+A table for all triples would need about $$10^{14}$$ entries. Two tables of pairs are far smaller, and they are right most of the time.
+
+</details>
+
+**Try it yourself.** A head's OV column for " keep" raises " mind" by 2 and " wraps" by 3. After " under" it reads " keep" with weight 0.6. Compute both pushes. Which one wins after " in", if the weight there is 0.1?
+
+(1.2 and 1.8. " wraps" wins again, 0.3 to 0.2.)
+
+Next: reading single entries is slow. Is there [one number that tells you whether a head copies](circuits-eigenvalues-find-copying.md)?
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Skip-Trigram Bugs" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-eigenvalues-find-copying
+title: "One Number That Says This Head Copies"
+description: "A table with 2.33 billion entries, and we want one number from it. Eigenvalues give it: they tell you whether what goes into a head comes back out."
+covers: "Summarizing OV/QK Matrices, Detecting Copying Behavior"
+-->
+
+A head reads " cat" and says " cat" louder. That is copying, and you can see it in one column of its table. But the table has 48,262 columns, and there are eight heads. Nobody will read them all.
+
+So the paper looks for one number for each head that says: "this one copies". It comes from an old idea of linear algebra, the eigenvalue. Here we build it from a table of two words.
+
+The table in question is the **OV circuit** of a head: $$M=W_{\mathrm{U}} W_{\mathrm{OV}} W_{\mathrm{E}}$$. Its column for a word tells you how much each possible next word goes up [when the head reads that word](circuits-qk-and-ov-read-as-words.md).
+
+## Making the tables smaller {§Summarizing OV/QK Matrices}
 
 > [!PAPER] · Summarizing OV/QK Matrices
 > [![The paragraph saying the expanded OV and QK matrices are enormous, with three reasons to expect better summaries: they are extremely low-rank, individual entries hint at cluster structure such as names attended from by and places from from, and copying is widespread](/img/papers/circuits/p4-summarizing.png)](/img/papers/circuits/p4-summarizing.png)
@@ -379,9 +552,9 @@ Reading the largest entries works, but it is slow and selective. The paper asks 
 >
 > **What it means:**
 >
-> The first reason is the strongest. Part 2 showed that each 512 × 512 matrix of a head has rank 64. The 48,262 × 48,262 circuit is that matrix with the embedding and unembedding added on both sides, so its rank is still at most 64. A huge table that is really made of 64 directions should have a short description.
+> The first reason is the strongest. Each 512 × 512 matrix of a head [has rank 64](circuits-two-matrices-are-the-whole-head.md). The 48,262 × 48,262 circuit is that matrix with the embedding and the unembedding on its two sides. So its rank is still at most 64. A huge table that is really made of 64 directions should have a short description.
 >
-> The second reason is about groups. If all names behave alike and all places behave alike, the table has blocks. Part 2 found the same in our head 0.3: on " in", it looked back at places; on " see", at first names.
+> The second reason is about groups. If all names behave alike and all places behave alike, the table has blocks. Our head 0.3 does this: on " in" it [looks back at places](circuits-qk-and-ov-read-as-words.md), and on " see" at names of people.
 
 > [!DEFINITION] Rank
 > The rank of a matrix is the number of independent directions its outputs can take. A 48,262 × 48,262 matrix of rank 64 can only produce outputs that are mixtures of 64 fixed vectors. It can be stored as two thin matrices, 48,262 × 64 and 64 × 48,262.
@@ -427,8 +600,10 @@ Try the vector $$v=(1,1)$$, "both spellings together". Then $$Mv=(2+1,\;1+2)=(3,
 
 Now a head that swaps: reading " cat" raises " cats", and reading " cats" raises " cat". Its matrix is $$\begin{bmatrix}0&1\\1&0\end{bmatrix}$$, with eigenvalues $$+1$$ and $$-1$$. The vector $$(1,1)$$ is kept, but $$(1,-1)$$ is flipped. This head does not copy; it moves between two tokens. A third head, $$\begin{bmatrix}0&-1\\1&0\end{bmatrix}$$, raises token 2 when it reads token 1 and lowers token 1 when it reads token 2. Its eigenvalues are $$+i$$ and $$-i$$, complex, because the matrix turns vectors instead of stretching them.
 
+{{FIG:rk4_eigen|The three small heads. An eigenvector keeps its line. In the copying head, the arrow comes out longer and points the same way: eigenvalue 3. In the swapping head, this arrow comes out backwards: eigenvalue −1. The turning head sends each arrow to another line, so its eigenvalues are complex.}}
+
 > [!DEFINITION] Complex number
-> A number of the form $$x+iy$$, where $$i$$ is a number with $$i^2=-1$$. It can be drawn as a point in a plane: $$x$$ to the right, $$y$$ up. A real number is a point on the horizontal line. The **size** $$|x+iy|$$ is the distance from the centre, $$\sqrt{x^2+y^2}$$.
+> A number $$x+iy$$ with two parts, where $$i$$ is a number with $$i^2=-1$$. It can be drawn as a point in a plane: $$x$$ to the right, $$y$$ up. A real number is a point on the horizontal line. The **size** $$|x+iy|$$ is the distance from the centre, $$\sqrt{x^2+y^2}$$.
 
 ### One number for each head
 
@@ -462,6 +637,57 @@ Here $$P=W_{\mathrm{U}} W_{\mathrm{O}}$$ and $$Q=W_{\mathrm{V}} W_{\mathrm{E}}$$
 
 The 64 large eigenvalues agree to 0.0000000000004, and the other 236 are zero up to rounding. So the 64 × 64 matrix gives the full answer.
 
+> [!TAKEAWAYS]
+> - The OV circuit has the same words on both sides, so we can ask: does a group of words come back out?
+> - A positive eigenvalue means yes: read the group, and the same group goes up. A negative one means it goes down.
+> - The **copy score** is $$\sum\lambda_i/\sum|\lambda_i|$$. It is 1 if all eigenvalues are positive, and about 0 for a random matrix.
+> - The circuit is a product of a tall and a wide matrix. So a 64 × 64 matrix has all of its non-zero eigenvalues.
+> - Copying has many meanings: the same word, a cousin, or a property such as plural. One number cannot show them all.
+
+## Check yourself
+
+<details>
+<summary>What is the copy score of a head with eigenvalues 4, 1 and −5?</summary>
+
+The top is $$4+1-5=0$$, so the score is 0.
+
+</details>
+
+<details>
+<summary>Why do pairs like +i and −i add nothing to the top of the score?</summary>
+
+They cancel. But their sizes count at the bottom, so turning lowers the score.
+
+</details>
+
+<details>
+<summary>Why are at most 64 of the 48,262 eigenvalues not zero?</summary>
+
+The whole circuit passes through the 64 numbers of the head. Its rank is at most 64.
+
+</details>
+
+**Try it yourself.** Take $$M=\begin{bmatrix}3&1\\1&3\end{bmatrix}$$. Multiply it by $$(1,1)$$ and by $$(1,-1)$$. What are the eigenvalues, and what is the copy score? (4 and 2, so the score is 1.)
+
+Next: we compute the score for real heads, and find [where it can fool us](circuits-what-the-copy-score-says.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Detecting Copying Behavior" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-what-the-copy-score-says
+title: "What the Copy Score Says, and Where It Fools You"
+description: "The paper counts ten copying heads out of twelve. We count six out of eight. Then we build a matrix with a perfect score that lowers the very word it reads."
+covers: "Detecting Copying Behavior, Do We Fully Understand One-Layer Models?"
+-->
+
+Here is a small matrix with a perfect copy score of 1. Let it read word 1, and it pushes word 1 **down**. Something is wrong with the score, or with what we think it says.
+
+The score sums up one head in one number. The head's **OV circuit** is a table: read this word, and these words go up. Its **eigenvalues** say whether groups of words come back out with the same sign. The **copy score** is $$\sum\lambda_i/\sum|\lambda_i|$$: 1 if all are positive, near 0 if they are mixed. [Another page](circuits-eigenvalues-find-copying.md) builds it step by step.
+
+First we use the score on real heads. Then we break it. At the end we ask the larger question: do we now understand a one-layer model?
+
 ### What the paper found, and what we find
 
 > [!PAPER] · Detecting Copying Behavior
@@ -475,7 +701,7 @@ The 64 large eigenvalues agree to 0.0000000000004, and the other 236 are zero up
 >
 > The ten circled heads have nearly all their dots on the right. The two heads at the far left have dots everywhere. The random disk at the side is the baseline: no side is preferred. The contrast between the circled heads and the disk is the evidence.
 
-We drew the same picture for our model, with one random head added for comparison:
+We drew the same picture for our model `attn-only-1l`, with one random head added for comparison:
 
 {{FIG:p4_eigs|The 64 non-zero eigenvalues of the OV circuit of each head of attn-only-1l, and of one random head. Dots on the right are positive. Heads 0.0, 0.3, 0.4, 0.6 and 0.7 have nearly all their dots on the right (copy scores +1.00, +1.00, +0.97, +0.91, +0.97); head 0.2 has most (+0.71); heads 0.1 and 0.5 lean left (−0.42, −0.37); the random head is spread evenly (about 0).}}
 
@@ -508,7 +734,9 @@ Here is our model, all eight heads:
 
 Six of our eight heads score above 0.7, and four score 0.97 or more. Twenty random heads of the same shapes all score between −0.035 and +0.070. Training clearly pushed most heads towards copying, as in the paper's model.
 
-The two heads with negative scores, 0.1 and 0.5, are two of the positional heads from earlier. They do not copy: they look one token back and predict what comes next, like "couldn" → "t". This matches the paper's picture, where most heads copy and a few do something else.
+The two heads with negative scores, 0.1 and 0.5, are [positional heads](circuits-heads-that-copy.md#heads-that-look-at-position). They do not copy: they look one token back and predict what comes next, like "couldn" → "t". This matches the paper's picture, where most heads copy and a few do something else.
+
+Heads 0.2 and 0.7 also lean on position, but their copy scores are high. Where a head looks (QK) and what it writes (OV) are two separate questions.
 
 ### Where the score can fool you
 
@@ -544,7 +772,9 @@ Its eigenvalues are 2 and 1, both positive, so its copy score is 1. You can chec
 >
 > The link is a classic fact of linear algebra. The **trace** of a matrix, the sum of its diagonal, always equals the sum of its eigenvalues. So the top of the copy score is just the sum of all "does $$t$$ raise itself?" numbers. The measures look at the same matrix from different sides.
 
-The fact is easy to check. For our copying toy, the diagonal is $$(2,2)$$ with sum 4, and the eigenvalues are 3 and 1, also sum 4. For the pathological toy, $$-1+4=3=2+1$$. For the real heads, the printout above shows the trace of the 64 × 64 matrix. Next to it is the sum of all 48,262 diagonal entries of the full circuit. They agree in every head: for head 0.0, both are 353,117.
+The fact is easy to check. Take $$\begin{bmatrix}2&1\\1&2\end{bmatrix}$$, a small copying head. Its diagonal is $$(2,2)$$ with sum 4, and its eigenvalues are 3 and 1, also sum 4. For the tricky matrix, $$-1+4=3=2+1$$. For the real heads, the printout shows the trace of the 64 × 64 matrix. Next to it is the sum of all 48,262 diagonal entries of the full circuit.
+
+They agree in every head: for head 0.0, both are 353,117.
 
 Our script also computed the other measures:
 
@@ -561,7 +791,7 @@ Our script also computed the other measures:
 
 "Diagonal > 0" is the share of all 48,262 tokens that raise their own logit. "Top-1 self" and "top-5 self" use tokens 1,000 to 2,999. They ask: is the token itself the first, or among the first five, tokens it raises?
 
-Most measures agree, but look at head 0.7. Its copy score is 0.97, and 96% of tokens raise themselves. Yet a token is almost never its own top output: top-1 is 0.00. Earlier we saw why: on " Paris", head 0.7 raises Frankfurt, Amsterdam and Milan, not Paris. It copies the kind of token, "a city", not the token. This is exactly the paper's warning that copying "is actually a more complex concept than it might first appear".
+Most measures agree, but look at head 0.7. Its copy score is 0.97, and 96% of tokens raise themselves. Yet a token is almost never its own top output: top-1 is 0.00. Here is why: on " Paris", head 0.7 raises Frankfurt, Amsterdam and Milan, not Paris. It copies the kind of token, "a city", not the token. This is exactly the paper's warning that copying "is actually a more complex concept than it might first appear".
 
 ## Do we understand one-layer models? {§Do We "Fully Understand" One-Layer Models?}
 
@@ -576,30 +806,51 @@ The paper ends its study of one-layer models with an honest question.
 >
 > Think of a phone book. You understand completely how it works: find the name, read the number. There is no mystery. But you do not know all the numbers in it, and you could not recite them.
 >
-> That is where one-layer models stand after this part. We know the mechanism exactly: look back with the QK table, change the logits with the OV table. We can predict its bugs from that mechanism. But the tables hold 37.3 billion numbers, and no one can keep them in mind.
+> That is where one-layer models stand now. We know the mechanism exactly: look back with the QK table, change the logits with the OV table. We can predict its bugs from that mechanism. But the tables hold 37.3 billion numbers, and no one can keep them in mind.
 >
-> The last sentence lowers the drama on purpose. A regression is a weighted sum of inputs. A one-layer attention model, with the pattern held fixed, is a weighted sum of skip-trigram tables. The surprising things begin with two layers, where heads can work together. That is Part 5.
+> The last sentence lowers the drama on purpose. A regression is a weighted sum of inputs. A one-layer attention model, with the pattern held fixed, is a weighted sum of skip-trigram tables. The surprising things begin with two layers, where heads can work together.
 
 > [!DEFINITION] Generalized linear model
 > A model whose output is a fixed simple function (such as a softmax) of a weighted sum of its inputs. A linear regression and a logistic regression are examples. Its weights can be read one by one: "this input raises the output by this much". The paper's point is that a one-layer attention model is close to this kind of model.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Every head has two tables.** The QK circuit $${W_{\mathrm{E}}}^{\top} W_{\mathrm{QK}}^h W_{\mathrm{E}}$$ says which earlier tokens a destination reads. The OV circuit $$W_{\mathrm{U}} W_{\mathrm{OV}}^h W_{\mathrm{E}}$$ says what reading a token does to the logits. Once a destination has chosen how much to read a source, the effect depends only on the source.
-> - **Together they store skip-trigrams**, "[source] ... [destination] → [out]". In `attn-only-1l`, head 0.0 at "R" reads " Ralph" with weight 0.59 and raises "alph" by 8.18. With "Ralph" earlier, the model gives "alph" 0.83; with "Bob", 0.02.
-> - **The tables are huge.** Our model stores 51.0 million weights, but its expanded QK and OV circuits hold 37.3 billion numbers: readable cards, but far too many to read.
-> - **Most heads copy.** Their OV circuits raise the token they read, or similar tokens; their QK circuits read only tokens that fit next. This is a very primitive in-context learning.
-> - **Some heads are positional.** From positions alone, heads 0.1, 0.5 and 0.7 put 0.88 to 0.94 on the current token and the rest on the previous one. Head 0.5 reads " corresponding" and raises " to", as in the paper.
-> - **The factored form makes bugs.** A head that raises "keep ... in mind" and "keep ... at bay" must also raise "keep ... in bay". Our head 0.2 pushes " bay" 2.96 times more than " mind" after both "keep this in" and "keep the dogs at". Other paths hide the bug in the full model.
-> - **Eigenvalues detect copying.** A positive eigenvalue of an OV circuit means a group of tokens that raises itself. The copy score $$\sum\lambda_i/\sum|\lambda_i|$$ is above 0.7 for six of our eight heads, against −0.035 to +0.070 for random heads. The paper found 10 of 12.
-> - **Copying has many meanings.** Trace = sum of eigenvalues = sum of the diagonal links the measures, but they can disagree. Head 0.7 scores 0.97, yet a token is almost never its own top output: it copies "a city", not "Paris".
-> - **One-layer models are understood like a database:** no mystery in the mechanism, too much content to hold in mind.
+> [!TAKEAWAYS]
+> - In the paper's model, 10 of 12 heads copy. In ours, six of eight score above 0.7. Random heads stay within ±0.07.
+> - Our two heads with negative scores lean on position. But two other such heads, 0.2 and 0.7, score high.
+> - A perfect score means copying **on average**. With eigenvectors at a narrow angle, a single word can still lower itself.
+> - Head 0.7 scores 0.97, but it is almost never the read word that goes up most. It copies "a city", not " Paris".
+> - We understand one-layer models like a phone book: no mystery in how it works, far too much content to remember.
 
-**Next, in Part 5:** a second layer lets heads read what earlier heads wrote. The paper calls this composition and finds three kinds of it: Q-, K- and V-composition. **Part 6** then shows the circuit that composition makes possible, the induction head, the stronger form of in-context learning promised in this part.
+## Check yourself
+
+<details>
+<summary>Why does the sum of the diagonal equal the top of the copy score?</summary>
+
+The sum of the diagonal is the trace, and the trace of a matrix is always the sum of its eigenvalues.
+
+</details>
+
+<details>
+<summary>A head has a score of 0.97, and its top-1 share is 0.00. How can both be true?</summary>
+
+Almost every word raises itself a little, but other words of the same kind go up more. Paris raises Frankfurt more than Paris.
+
+</details>
+
+<details>
+<summary>In what sense is there "no algorithmic mystery" left?</summary>
+
+We know each step: look back with the QK table, change the scores with the OV table. What remains is the huge content of the tables.
+
+</details>
+
+**Try it yourself.** Check the second eigenvector of the tricky matrix $$\begin{bmatrix}-1&6\\-1&4\end{bmatrix}$$. Multiply it by $$(3,1)$$. Which eigenvalue do you get? ($$(-3+6,\,-3+4)=(3,1)$$, so it is 1.)
+
+Next: with a second layer, heads can [read what other heads wrote](part-5-two-layer-models.md).
 
 <details>
 <summary>Run it yourself</summary>
 
-The two scripts behind this part are [`circuits_part4.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part4.py) (every real-model number: the size of the circuits, the skip-trigram tables, the prompts, the positional heads, the "keep" bug, the 64 × 64 trick, the eigenvalues and the other copying measures) and [`circuits_part4_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part4_toy.py) (the hand-sized examples). They use TransformerLens 3.x and `attn-only-1l` on the CPU. The positional measurement reads 1,000 tokens of `part1.md`, so its numbers move a little if that page changes.
+The two scripts behind these five pages are [`circuits_part4.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part4.py) for every real-model number and [`circuits_part4_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part4_toy.py) (the hand-sized examples). They use TransformerLens 3.x and `attn-only-1l` on the CPU. The positional measurement reads 1,000 tokens of a saved text, `results/part4_text.md`.
 
 ```bash
 pip install torch "transformer_lens<4"
@@ -615,4 +866,4 @@ python circuits_part4_toy.py    # writes results/part4_toy.json
 
 ## The paper and the code
 
-[A Mathematical Framework for Transformer Circuits](https://transformer-circuits.pub/2021/framework/index.html) (Transformer Circuits Thread, 2021) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Detecting Copying Behavior" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits) · [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)

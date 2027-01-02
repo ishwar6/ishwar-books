@@ -352,7 +352,7 @@ def cls_attention():
         b += [text(x0 + 34 + 7 * 17, 64 + 14 * 17 + 36, 'patch column 0 to 13', 't-muted', 'middle')]
     b += [text(20, 364, 'Rows are patch rows 0 to 13. Shade = weight divided by the largest weight in that head, so each head', 't-muted'),
           text(20, 381, 'is on its own scale. Hover a cell for the value.', 't-muted')]
-    return svg(760, 392, 'Two 14 by 14 heatmaps of the class token attention weights in layer 1 of the real ViT-B/16 on the cat picture: head 1 puts 0.76 on the class token itself and spreads tiny weights over the patches; head 8 spreads its weight, mostly along the top row of patches.', b)
+    return svg(760, 392, 'Two 14 by 14 heatmaps of the class token attention weights in layer 1 of the real ViT-B/16 on the cat picture: head 1 puts 0.76 on the class token itself and spreads tiny weights over the patches; head 8 spreads its weight over the whole picture, and its four strongest patches are in the top row.', b)
 
 
 F['p2_cls_attention'] = cls_attention()
@@ -375,8 +375,8 @@ def attn_on_grid():
     b.append(text(x, 76, f'  -    {L1["A_best_self"]:.4f}   [class] itself', 't-code'))
     for rank, t in enumerate(L1['best_top'][1:6], 1):
         b.append(text(x, 76 + rank * 18, f'  {rank}    {t["weight"]:.4f}   patch {t["token"] - 1:3d}  (row {t["row"]:2d}, col {t["col"]:2d})', 't-code'))
-    b += lines(x, 200, ['All 197 weights of this row add up to 1, so no single patch', 'can be large: the top patch has 0.015, and the top row of the', 'picture (the red sofa behind the cats) takes most of the weight.', 'In head 1 the same row puts 0.76 on [class] itself and at most', '0.0026 on any patch. Part 5 looks at what later layers attend to.'], 't-tick', 16)
-    return svg(760, 300, 'The 14 by 14 patch grid of the cat picture shaded by the class token attention weights of head 8 in layer 1, with the five strongest patches outlined and numbered; all five sit in the top row of the picture and the largest weight is 0.015.', b)
+    b += lines(x, 200, ['This head spreads its attention widely: the top patch has only', '0.015. The four strongest lie in the top row (the red sofa), but', 'that row holds only about 15% of the weight on patches.', 'In head 1 the same row puts 0.76 on [class] itself and at most', '0.0026 on any patch. Part 5 looks at what later layers attend to.'], 't-tick', 16)
+    return svg(760, 300, 'The 14 by 14 patch grid of the cat picture shaded by the class token attention weights of head 8 in layer 1, with the four strongest patches outlined and numbered; all four sit in the top row of the picture and the largest weight is 0.015.', b)
 
 
 F['p2_attn_on_grid'] = attn_on_grid()
@@ -564,7 +564,7 @@ def tiny_attention():
     b += table(500, 66, v, names, ['v₀', 'v₁', 'v₂'], cw=44, ch=24, label_w=30, fmt='{:.0f}', title='v (value rows)')
     b += table(500, 206, h['SA'], names, ['', '', ''], cw=44, ch=24, label_w=30, fmt='{:.2f}', title='SA(z) = A v')
     b += [text(20, 334, 'row t0 of SA(z) = 0.661·v(t0) + 0.208·v(t1) + 0.066·v(t2) + 0.066·v(t3)', 't-tick'),
-          text(20, 352, f'its first number: 0.661·{v[0][0]:.0f} + 0.208·({v[1][0]:.0f}) + 0.066·({v[2][0]:.0f}) + 0.066·({v[3][0]:.0f}) = {h["SA"][0][0]:.3f}', 't-tick'),
+          text(20, 352, 'its first number: ' + ' + '.join(f'{w:.4f}·' + (f'({x[0]:.0f})' if x[0] < 0 else f'{x[0]:.0f}') for w, x in zip(h['A'][0], v)) + f' = {h["SA"][0][0]:.3f}', 't-tick'),
           text(20, 370, 'Orange cells are negative numbers; the shade shows the size.', 't-muted'),
           arrow(236, 130, 254, 130), arrow(476, 130, 494, 130)]
     return svg(760, 392, 'The tiny worked example of Appendix A for head 1: the four by four scaled scores, the softmax weights whose rows sum to one, the four value rows of three numbers, and the output SA of z as the weighted sum of the value rows.', b)

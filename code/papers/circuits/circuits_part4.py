@@ -103,7 +103,7 @@ for h in range(NH):
     a = s.softmax(-1)
     R['pos_only'][h] = [round(float(a[200 - d]), 3) for d in range(3)]
     log(f'    head 0.{h}: {R["pos_only"][h]}')
-text = open(os.path.join(HERE, 'part1.md')).read()
+text = open(os.path.join(HERE, 'results', 'part4_text.md')).read()   # the first version of Part 1, kept so that the numbers stay the same
 text = text[text.index('---', 4) + 3:]                                # skip the frontmatter
 toks_t = m.to_tokens(text)[:, :1000]
 _, ct = m.run_with_cache(toks_t)

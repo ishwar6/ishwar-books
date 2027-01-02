@@ -21,7 +21,7 @@ The ViT paper ends in the same way. It says what worked, and then it names what 
 >
 > **What it means:**
 >
-> The claim has a condition in it: "when coupled with". The design alone does not win. The design together with a lot of data does. [Part 4](part-4-results.md) showed both sides of that.
+> The claim has a condition in it: "when coupled with". The design alone does not win. The design together with a lot of data does. [The data experiment](vit-how-much-data.md) showed both sides of that.
 >
 > The words "apart from" are careful too. Cutting into patches does use one fact about pictures: near pixels belong together. Some of the fine-tuning does as well, when it stretches the position map in two dimensions.
 
@@ -558,7 +558,7 @@ $$
 | Claim | Number | Read more |
 |---|---|---|
 | It matches or beats the best CNNs | ViT-H/14: 88.55% on ImageNet | [Part 4](part-4-results.md) |
-| It needs data | L/16: 76.53% after 1.3M pictures, 87.12% after 303M | [Part 4](part-4-results.md) |
+| It needs data | L/16: 76.53% after 1.3M pictures, 87.12% after 303M | [Part 4](vit-how-much-data.md) |
 | It is cheaper to pre-train on JFT | about 2 to 4 times less compute than a ResNet for the same mark | [Part 5.1](part-5-scaling-and-inside-vit.md) |
 | Depth and small patches help most | width helps least | [Part 5.2](vit-shape-speed-and-axial-attention.md) |
 | It learns which patches are neighbours | 61.4% without positions, 64.2% with them; the kind hardly matters | [Part 5.3](vit-filters-and-positions.md) |

@@ -1,13 +1,15 @@
 ---
-title: "The Task: Promptable Segmentation"
-description: "What SAM must learn: a valid mask for any prompt. We read §2 and Figure 3 of the paper, and we test ambiguous clicks, extra points, boxes and the paper's training game on the cat photo."
+title: "The Task: A Valid Mask for Any Prompt"
+description: "What may a prompt be, and when is a mask right if the click has two meanings? We turn the word valid into a formula and test it with clicks, a second point and a box on the cat photo."
 part: 2
-covers: "§2, Figure 3"
+covers: "§2 (Task), Figure 3, §3 (Resolving ambiguity)"
 date: 2026-10-17
 tags: [sam, segmentation, prompts, ambiguity, computer-vision]
 ---
 
-GPT-3 learned one task: predict the next word. That one task let it do many others, and the paper's §2 looks for a task with the same power for masks.
+Put your finger on a shirt in a photo and say: "cut this out". One friend cuts out the shirt, and another one cuts out the whole person. Who is right? Both are. A third friend cuts out half the shirt and a piece of the wall, and that is wrong.
+
+A model that learns from such requests needs a rule that says the same. Segment Anything puts the rule into one word: the mask must be **valid**. This page asks **what a prompt can be, and exactly when an answer to it is valid**. Then we test the rule on SAM itself.
 
 ## The idea: a task like "predict the next word" {§2}
 
@@ -17,6 +19,8 @@ GPT-3 learned one task: predict the next word. That one task let it do many othe
 > **What it says:** in NLP, one task, next token prediction, serves for pre-training *and* for new tasks via prompts. The team wants "a task with analogous capabilities".
 >
 > **What it means:**
+>
+> GPT-3 learned one task: predict the next word. That one task let it do many others. The authors look for a task with the same power for masks.
 >
 > Look at the word *and* (the paper prints it in italics). The task of a language model does two jobs. First, it is the training job: read a text and guess the next word, billions of times. Second, it is the way to use the model after training. You write the start of a text, and the model continues it. A question, a translation and a summary are all "continue this text".
 >
@@ -49,7 +53,9 @@ GPT-3 learned one task: predict the next word. That one task let it do many othe
 
 {{FIG:p2_prompt_kinds|Five kinds of prompt for the same object. A point says "here". A negative point says "not here". A box says "inside this frame". A rough mask gives the approximate shape. Text gives a name.}}
 
-The released SAM accepts points, boxes and masks. Text was a separate experiment in §7.5 of the paper, and the released weights do not include a text encoder. In the Hugging Face version of SAM, each kind of prompt has its own input. Our script [`sam_part2.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/sam/sam_part2.py) uses all of them:
+The released SAM accepts points, boxes and masks. Text was [a separate experiment](sam-boxes-and-words.md) in §7.5 of the paper, and the released weights do not include a text encoder. In the Hugging Face version of SAM, each kind of prompt has its own input. Our script [`sam_part2.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/sam/sam_part2.py) uses all of them:
+
+Here are its inputs. A mask prompt is a grid of **logits**, the raw scores of each pixel from an earlier answer:
 
 ```python
 emb = sam.get_image_embeddings(proc(images=image, return_tensors='pt')['pixel_values'])    # once per picture
@@ -58,7 +64,7 @@ emb = sam.get_image_embeddings(proc(images=image, return_tensors='pt')['pixel_va
 p = proc(images=image, input_points=[[[[180, 305], [100, 200]]]], input_labels=[[[1, 0]]], return_tensors='pt')
 # a box: (x0, y0, x1, y1)
 p = proc(images=image, input_boxes=[[[140, 285, 220, 345]]], return_tensors='pt')
-# a mask: the 256 x 256 logits of an earlier answer
+# a mask: prev_logits, the 256 x 256 logits of an earlier answer; the dots stand for the inputs above
 out = sam(image_embeddings=emb, input_points=..., input_labels=..., input_masks=prev_logits.reshape(1, 1, 256, 256),
           multimask_output=True)       # True: 3 masks and 3 scores; False: 1 mask and 1 score
 ```
@@ -78,7 +84,7 @@ out = sam(image_embeddings=emb, input_points=..., input_labels=..., input_masks=
 >
 > Between the lines, this rule also solves a practical problem. For an ambiguous prompt, there is no single correct mask to compare against, and a strict test would punish good answers. So the evaluation in §7 also reports an "oracle" score: of SAM's three masks, it takes the one that best matches the ground truth.
 
-The paper gives the rule in words. We can write it as a formula. Think of a prompt as a finger on the photo, and list all the things that the finger can mean. A mask is valid if it matches at least one item of that list well.
+The paper gives the rule in words. To test it, we choose one way to put it in numbers. Think of a prompt as a finger on the photo, and list all the things that the finger can mean. A mask is valid if it matches at least one item of that list well.
 
 $$
 M \text{ is valid for } P \quad \Longleftrightarrow \quad \max_{O \in \mathcal{O}(P)} \text{IoU}(M, O) \ge \tau
@@ -89,12 +95,12 @@ Read it from left to right:
 - $$M$$ is the mask that the model gives, and $$P$$ is the prompt.
 - $$\Longleftrightarrow$$ means "exactly when".
 - $$\mathcal{O}(P)$$ is the set of objects that the prompt can mean. For a finger on a shirt, $$\mathcal{O}(P) = \{\text{shirt}, \text{person}\}$$.
-- $$\max_{O \in \mathcal{O}(P)} \text{IoU}(M, O)$$ computes the IoU of the mask with each possible object ([Part 1](part-1-the-big-idea.md) explains IoU), and keeps the largest value.
+- $$\max_{O \in \mathcal{O}(P)} \text{IoU}(M, O)$$ computes the IoU of the mask with each possible object and keeps the largest value. ([IoU](sam-one-click-three-masks.md) is the pixels in both, divided by the pixels in at least one.)
 - $$\tau$$ (the Greek letter tau) is a threshold: the lowest IoU that we accept as "a reasonable mask". The paper gives no number. We use $$\tau = 0.5$$ here.
 
 A small example. A mask with IoU 0.20 with the shirt and 0.90 with the person is valid, because the maximum, 0.90, is more than 0.5. It is a good mask of the person. A mask of half the shirt and part of the wall has 0.30 and 0.10. Its maximum is 0.30, so it is not valid.
 
-Now a real click. We clicked once on the head of the right cat, at pixel (400, 325). The click can mean the head or the whole cat. As the reference for the head, we took SAM's best mask for a box around the head. For the cat, we took the Part 1 mask from a box around the whole cat:
+Now a real click. We clicked once on the head of the right cat, at pixel (400, 325). The click can mean the head or the whole cat. As the reference for the head, we took SAM's best mask for a box around the head. For the cat, we took the mask that SAM gives for a box around the whole cat:
 
 ```text
 reference "head": box [350, 262, 475, 362], the best of its 3 masks, 8,633 pixels (predicted IoU 0.904)
@@ -106,7 +112,7 @@ click at (400, 325):
   mask 3 covers 46.9% of the picture; 99.6% of the cat is inside it, and 86,200 of its pixels are not the cat
 ```
 
-<figure><img src="/img/papers/sam/p2-valid.png" alt="Three copies of the photo with the click on the right cat's head. Mask 1 in yellow covers the head, score 0.740. Mask 2 in light blue covers the whole right cat, score 1.006. Mask 3 in dark blue covers the cat and large parts of the blanket and the sofa with many holes, score 0.877" loading="lazy" /><figcaption>One click on the right cat's head. Mask 1 is the head and mask 2 is the whole cat: both are valid. Mask 3 covers the cat and also 86,200 pixels of blanket and sofa, so it matches no sensible meaning of the click.</figcaption></figure>
+<figure><img src="/img/papers/sam/p2-valid.png" alt="Three copies of the photo with the click on the right cat's head. Mask 1 in yellow covers the head, score 0.740. Mask 2 in light blue covers the whole right cat, score 1.006. Mask 3 in dark blue covers the cat and large parts of the blanket and the sofa with many holes, score 0.877" loading="lazy" /><figcaption>One click on the right cat's head. Mask 1 is the head and mask 2 is the whole cat: both are valid. Mask 3 covers the cat and also 86,200 other pixels (blanket, sofa and parts of the other cat), so it matches no sensible meaning of the click.</figcaption></figure>
 
 Apply the formula with $$\tau = 0.5$$:
 
@@ -118,7 +124,7 @@ $$
 \end{aligned}
 $$
 
-Mask 3 contains almost all of the cat, but IoU punishes its 86,200 extra pixels. So "valid" asks for one good mask among the answers, not for three. SAM ranks mask 2 first, so an application that keeps the top mask gets a valid answer here. Its score, 1.006, is a little above 1, because the score is only an *estimate* of the IoU.
+Mask 3 contains almost all of the cat, but IoU punishes its 86,200 extra pixels. So "valid" asks for one good mask among the answers, not for three. SAM ranks mask 2 first, so an application that keeps the top mask gets a valid answer here. Its score, 1.006, is a little above 1. A real IoU cannot be above 1, but the score is only SAM's *estimate*, made without any reference.
 
 ## Figure 3: one point, three valid masks {§Figure 3}
 
@@ -150,9 +156,9 @@ The numbers show the structure of Figure 3. More than 99% of each mask lies insi
 
 {{FIG:p2_nested|The tail click as three nested regions. The area of each circle is in proportion to the number of pixels: 2,347 for the tail, 12,024 for the tail and back leg, 50,290 for the whole cat.}}
 
-The ranking changes from click to click. On the tail, SAM puts the tail first (0.980). On the paw, it puts the whole cat first (0.998). So SAM has learned which level people usually mean for each kind of click.
+The ranking changes from click to click. On the tail, SAM puts the tail first (0.980). On the paw, it puts the whole cat first (0.998). But the score only says how well SAM thinks that a mask fits its thing. It does not know which of the things *you* meant.
 
-### Why three masks, and not one?
+## Why three masks, and not one?
 
 §2 only asks for a valid mask. Why does SAM give three? One paragraph of §3 answers, and it explains why Figure 3 exists.
 
@@ -163,11 +169,13 @@ The ranking changes from click to click. On the tail, SAM puts the tail first (0
 >
 > **What it means:**
 >
-> Imagine a student who sees the same exam question many times. Half of the time the answer key says "tail", and half of the time it says "cat". The safest single answer is a blur: half tail, half cat. That answer is never right. A model with one output is that student, because in training the same kind of click comes with different masks.
+> Imagine a student who sees the same exam question many times. Half of the time the answer key says "tail", and half of the time it says "cat". The safest single answer is a blur: half tail, half cat. A model with one output is that student, because in training the same kind of click comes with different masks.
 >
-> Three outputs remove the problem. Each output can learn one level. Only the output closest to the ground truth gets the penalty, so the other outputs keep their own answers. Part 3 explains this loss.
+> Three outputs remove the problem. Each output can learn one level. Only the output closest to the ground truth gets the penalty, so the other outputs keep their own answers. [How SAM learns](sam-how-sam-learns.md) explains this loss.
 
-The averaging shows clearly in the numbers of one pixel. Take a pixel on the cat's back: it is part of the cat, but not part of the tail. A fraction $$q$$ of the people want the whole cat, so for them the correct answer at this pixel is 1. For the other people it is 0. A single output gives the pixel a probability $$p$$. Its average penalty is the pixel loss of the [Background page](background-the-road-to-sam.md), weighted by how often each answer occurs:
+The averaging shows clearly in the numbers of one pixel. We use a simple loss here, the cross-entropy; [SAM's own loss](sam-how-sam-learns.md) has two other parts, but the idea is the same.
+
+Take a pixel on the cat's back: it is part of the cat, but not part of the tail. A fraction $$q$$ of the people want the whole cat, so for them the correct answer at this pixel is 1. For the other people it is 0. A single output gives the pixel a probability $$p$$. Its average penalty is $$-\ln$$ of the probability of the right answer, weighted by how often each answer occurs:
 
 $$
 L(p) = q \cdot (-\ln p) \;+\; (1 - q) \cdot \big(-\ln (1 - p)\big)
@@ -191,11 +199,11 @@ paw     1 mask:   1,851 pixels, predicted IoU 0.658; IoU with masks 1/2/3: 0.589
 paw     3 masks: low-res pixels with probability 0.25-0.75: 31 / 55 / 325
 ```
 
-For the tail, the single output picks one level and is confident. For the paw, it hedges: 2,746 unsure pixels, against 325 or fewer in each normal mask, and a score of only 0.658. That is the blurred student. In §7.1, people gave a SAM trained with one output clearly lower ratings (Part 5).
+For the tail, the single output picks one level and is confident. For the paw, it hedges: 2,746 unsure pixels, against 325 or fewer in each normal mask, and a score of only 0.658. That looks like the blurred student, though one click is no proof. The team also trained a separate SAM with only one output, and people gave it lower ratings ([what people say](sam-what-people-say.md)).
 
 ## More prompts remove the ambiguity
 
-Ambiguity is a property of the *prompt*, not of the model. Add information, and the ambiguity goes away. We gave the tail click a second point on the body of the left cat. We tried it once as a foreground point and once as a background point:
+Ambiguity is a property of the *prompt*, not of the model. Add information, and there is less of it. We gave the tail click a second point on the body of the left cat. We tried it once as a foreground point and once as a background point:
 
 ```text
 tail (180, 305) + positive (foreground) point at (100, 200): 1 mask, 50,567 pixels, predicted IoU 0.983; IoU with tail mask 1 / 2 / 3: 0.045 / 0.236 / 0.991
@@ -204,7 +212,7 @@ tail (180, 305) + negative (background) point at (100, 200): 1 mask, 2,379 pixel
 
 <figure><img src="/img/papers/sam/p2-second-point.png" alt="Three copies of the left cat. Left: one green dot on the tail. Middle: a second green dot on the body gives a blue mask of the whole cat, 50,567 pixels, score 0.983. Right: a red dot on the body gives a yellow mask of only the tail, 2,379 pixels, score 0.970" loading="lazy" /><figcaption>The same tail click with a second point on the body. A foreground point (green) says "the body is part of it", and SAM gives the whole cat. A background point (red) says "the body is not part of it", and SAM gives only the tail.</figcaption></figure>
 
-The second point picks the level: the whole cat (IoU 0.991 with mask 3 of the first click) or the tail (0.987 with mask 1).
+The second point picks the level: the whole cat (IoU 0.991 with mask 3 of the first click) or the tail (0.987 with mask 1). A little doubt can stay: after "not the body", the tail with the back leg would also fit.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_nested"></div><figcaption>The click on the tail as a rod through three masks, each one larger than the last. Add a second point on the body. As "and here", it leaves the whole cat. As "not here", it leaves the tail.</figcaption></figure>
 
@@ -218,11 +226,58 @@ largest / smallest mask: point 21.4x, box 1.04x; IoU of box masks 1-2 0.986, 1-3
 
 <figure><img src="/img/papers/sam/p2-point-box.png" alt="Two rows of three crops of the left cat's tail. Top row, a point: the tail, the tail with the back leg, and the whole cat. Bottom row, a green box around the tail: three almost identical tail masks of 2,315, 2,347 and 2,402 pixels" loading="lazy" /><figcaption>Top: a point gives three levels, from 2,347 to 50,290 pixels. Bottom: a box around the tail gives three almost identical tail masks. The largest of them is only 1.04 times the smallest.</figcaption></figure>
 
-With a point, the largest mask is 21.4 times the smallest. With a box, it is 1.04 times, and the three masks overlap with an IoU of 0.96 to 0.99. The box already answered the question "how large?". This is why SAM gives one mask for prompts with more than one element.
+With a point, the largest mask is 21.4 times the smallest. With a box, it is 1.04 times, and the three masks overlap with an IoU of 0.96 to 0.99. The box already answered the question "how large?". This is why the paper uses one mask for prompts with more than one element. In the released code, the user can choose.
+
+> [!TAKEAWAYS] Key takeaways
+> - **The task:** return a valid mask for any prompt: points, a box, a rough mask or text. Like next-word prediction, it is both the training job and the way to use the model.
+> - **Valid** means a good mask for at least one sensible meaning. On the head click, the head (IoU 0.739) and the cat (0.996) are valid. A mask with 86,200 extra pixels has a best IoU of 0.401, so it is not.
+> - **One point can give masks at several levels:** our tail click gave 2,347, 12,024 and 50,290 pixels. Each lies more than 99% inside the next.
+> - **One output would learn the average.** The loss of a pixel is smallest at $$p = q$$, so a 50:50 pixel sits exactly on the threshold.
+> - **More hints remove the doubt:** a second point picks the level, and a box tells the size.
+
+## Check yourself
+
+<details>
+<summary>A mask has an IoU of 0.10 with the shirt and 0.62 with the person. Is it valid at τ = 0.5?</summary>
+
+Yes. The largest value counts, and 0.62 is above 0.5. It is a fair mask of the person.
+
+</details>
+
+<details>
+<summary>70% of the people who click here want the cat and 30% want the tail. What probability does a single output learn for a pixel on the back?</summary>
+
+0.7, because the loss is smallest at $$p = q$$. That is the average of the answers, not an answer that anybody gave.
+
+</details>
+
+<details>
+<summary>Why does a box leave almost no doubt, when a point does?</summary>
+
+A box tells how large the object is. Around the tail, the three masks differ by a factor of 1.04, and for the point by a factor of 21.4.
+
+</details>
+
+## Try it yourself
+
+Open the [live demo](/papers/sam/demo), choose the two cats and press Clear. Click on the dark tail of the left cat. Then add one Exclude point on its body, and look at Mask 0, the single mask. Is it only the tail? Try to find a click on the photo where all three masks are the same.
+
+**Next:** [The training game](sam-the-training-game.md) shows how this task teaches a model, one click and one correction at a time.
+
+<!--PAGE
+slug: sam-the-training-game
+title: "The Training Game: Click, Look, Correct"
+description: "A program plays the person: it clicks on an object, looks at the mask and clicks again where it is wrong. We read the rules of the eleven rounds and play them with the real SAM."
+covers: "§2 (Pre-training), Appendix A (Training algorithm)"
+-->
+
+A teacher looks at a drawing of a cat. The tail is missing, so the teacher puts a finger there: "add this". A piece of sofa is coloured in: "remove this". The student draws again, with the old drawing still on the desk.
+
+SAM learns in the same way, but nobody has time to be the teacher for a billion masks. So a program does it. **How do you write a program that behaves like a person who clicks and corrects?** This page reads the rules, turns each one into a small formula, and then plays the game.
 
 ## Pre-training: a game of prompts {§2}
 
-Now the first of the two jobs: how does this task train a model?
+The task of SAM is to give a valid mask for any prompt. That sentence already contains the training method:
 
 > [!PAPER] · §2 · page 4
 > [![The start of the Pre-training paragraph: the task suggests a pre-training algorithm that simulates a sequence of prompts for each sample and compares the masks with the ground truth](/img/papers/sam/p2-pretrain-1.png)](/img/papers/sam/p2-pretrain-1.png)
@@ -231,9 +286,11 @@ Now the first of the two jobs: how does this task train a model?
 >
 > **What it means:**
 >
-> For a language model, the training data writes its own questions: hide the next word, and ask the model for it. Masks can do the same. A program pretends to be a person who wants one object of the dataset. It clicks on it, looks at the model's answer, and clicks again where the answer is wrong. Each answer is compared with the true mask, and the difference trains the model. So the model learns from a short conversation: a first, vague hint, then corrections.
+> For a language model, the training data writes its own questions: hide the next word, and ask the model for it. Masks can do the same. A program pretends to be a person who wants one object of the dataset. It clicks on it, looks at the model's answer, and clicks again where the answer is wrong. Each answer is compared with the true mask, and the difference trains the model. Of three masks, only the one closest to the truth is corrected ([how SAM learns](sam-how-sam-learns.md)).
+>
+> So the model learns from a short conversation: a first, vague hint, then corrections.
 
-[Part 1](part-1-the-big-idea.md) defined the **ground truth**: the correct mask of a training example. Appendix A of the paper gives the exact rules of the game.
+The **ground truth** is the correct mask of a training example. Appendix A of the paper gives the exact rules of the game.
 
 > [!PAPER] · Appendix A · page 17
 > [![The Training algorithm paragraph of Appendix A: the first prompt is a random foreground point or a noisy box, with box noise of 10% of the side length, at most 20 pixels](/img/papers/sam/p2-algo-1.png)](/img/papers/sam/p2-algo-1.png)
@@ -242,37 +299,39 @@ Now the first of the two jobs: how does this task train a model?
 >
 > **What it means:**
 >
-> The first move of the game is a coin toss: a point or a box. A point lands on a random pixel of the object, so it can land on the tail as often as on the body. This is how ambiguity enters the training.
+> The first move of the game is a coin toss: a point or a box. A point lands on a random pixel of the object, so each pixel has the same chance. Large parts get more clicks than small ones, but a click can land on the tail. This is how ambiguity enters the training.
 >
 > A box is never perfect in real life. A person drags it by hand, and a detector makes small errors. So the training box shakes a little around the true box. A large object gets larger shifts, but the shift has a limit.
 
 > [!DEFINITION] Standard deviation and normal noise
 > **Normal noise** is a random number from the bell-shaped normal distribution, centred on 0. The **standard deviation** $$\sigma$$ (sigma) gives its usual size. About two thirds of the values fall between $$-\sigma$$ and $$+\sigma$$, and about 95% between $$-2\sigma$$ and $$+2\sigma$$.
 
-The box noise in symbols, for the left edge $$x_0$$ of a box of width $$w$$:
+The paper does not give a formula for the noise. This is the one of our script, for the left edge $$x_0$$ of a box of width $$w$$:
 
 $$
-\tilde{x}_0 = x_0 + \varepsilon, \qquad \varepsilon \sim \mathcal{N}\big(0,\ (0.1\, w)^2\big), \qquad |\varepsilon| \le 20 \text{ pixels}
+\tilde{x}_0 = x_0 + \varepsilon, \qquad \varepsilon = \max\big(-20,\ \min(20,\ z)\big), \qquad z \sim \mathcal{N}\big(0,\ (0.1\, w)^2\big)
 $$
 
 Read it from left to right:
 
 - $$\tilde{x}_0$$ (say "x-nought tilde") is the noisy left edge, and $$x_0$$ is the true left edge.
-- $$\varepsilon$$ (epsilon) is the random shift. $$\sim \mathcal{N}(0, \sigma^2)$$ means "is drawn from a normal distribution with centre 0 and standard deviation $$\sigma$$". Here $$\sigma = 0.1\,w$$.
-- $$|\varepsilon| \le 20$$ is the limit. The same rule applies to the other three edges, with the height for $$y_0$$ and $$y_1$$.
+- $$\varepsilon$$ (epsilon) is the shift, and $$z$$ is the random number behind it. $$\sim \mathcal{N}(0, \sigma^2)$$ means "is drawn from a normal distribution with centre 0 and standard deviation $$\sigma$$". Here $$\sigma = 0.1\,w$$.
+- $$\max$$ and $$\min$$ cut the shift at 20 pixels to each side. The same rule applies to the other three edges, with the height for $$y_0$$ and $$y_1$$.
 
-A small example: a box 100 pixels wide gets $$\sigma = 10$$. Its left edge usually moves by up to 10 pixels, and rarely by up to 20. Our right cat has a tight box of 291 × 343 pixels, so $$\sigma = 29.1$$ for the x edges and $$34.3$$ for the y edges. Here the 20-pixel limit cuts the larger shifts. (The paper's sentence can also mean a limit on $$\sigma$$ itself. Our script limits each shift.) We test these boxes in the zero-shot section below.
+A small example: a box 100 pixels wide gets $$\sigma = 10$$. Its left edge usually moves by up to 10 pixels, and rarely by up to 20. Our right cat has a tight box of 291 × 343 pixels, so $$\sigma = 29.1$$ for the x edges and $$34.3$$ for the y edges. Here the 20-pixel limit cuts the larger shifts.
+
+(The paper's sentence can also mean a limit on $$\sigma$$ itself. This script limits each shift.) [One model, many jobs](sam-one-model-many-jobs.md) tests such boxes on the photo.
 
 > [!PAPER] · Appendix A · page 17
 > [![The rest of the Training algorithm: later points come from the error region, the previous mask logits go back in as a prompt, and there are 11 iterations in total](/img/papers/sam/p2-algo-2.png)](/img/papers/sam/p2-algo-2.png)
 >
-> **What it says:** each next point comes "uniformly from the error region". The last mask goes back in as "unthresholded mask logits", and with three masks the game keeps "the one with the highest predicted IoU". There are "11 total iterations".
+> **What it says:** each next point comes "uniformly from the error region". The last mask goes back in as "unthresholded mask logits", and with three masks the game goes on with "the one with the highest predicted IoU". There are "11 total iterations".
 >
 > **What it means:**
 >
-> Think of a teacher who corrects a drawing. The teacher puts one finger on a mistake: "add this" where the student missed a piece, "remove this" where the student coloured too much. The student draws again, with the old drawing still on the desk. The old drawing is the mask prompt. It goes back in as raw scores, not 0s and 1s, so "very sure" and "only just yes" stay different.
+> This is the teacher with the drawing. One finger goes on a mistake: "add this" where the student missed a piece, "remove this" where the student coloured too much. The student draws again, with the old drawing still on the desk. The old drawing is the mask prompt. It goes back in as raw scores, not 0s and 1s, so "very sure" and "only just yes" stay different.
 >
-> The 11 rounds are one first prompt, 8 corrections, and 2 rounds with no new point. In those 2 rounds, the model only sees its own last mask, so it learns to clean up its own work.
+> The 11 rounds are one first prompt, 8 corrections, and 2 rounds with no new point. In those 2 rounds, the model gets its last mask and the old clicks, but no new one. So it can learn to clean up its own work.
 
 > [!DEFINITION] False negative and false positive
 > A **false negative** is a pixel of the object that the mask missed. A **false positive** is a pixel outside the object that the mask included. The **error region** is all pixels of both kinds.
@@ -290,15 +349,15 @@ Read it from left to right:
 
 - $$Y$$ is the ground truth mask and $$M$$ is the model's mask.
 - $$Y \setminus M$$ (say "Y without M") is the set of pixels in the truth but not in the mask: the false negatives. $$M \setminus Y$$ is the false positives.
-- $$\cup$$ joins the two sets into the error region $$E$$, and $$|\ldots|$$ counts pixels, as in Part 1.
+- $$\cup$$ joins the two sets into the error region $$E$$, and $$|\ldots|$$ counts pixels.
 
 A small example: the mask missed 30 pixels and added 10 extra pixels. Then $$|E| = 40$$, and the next point is a foreground point with probability $$30 / 40 = 0.75$$. Large errors attract more points, because they hold more pixels.
 
-{{FIG:p2_sim_loop|The training game for one mask. The first prompt goes to SAM. The mask is compared with the ground truth. A point from the error region, plus the last mask logits, makes the next prompt. Only the light decoder runs again in each round.}}
+{{FIG:p2_sim_loop|The training game for one mask. The first prompt goes to SAM. The mask is compared with the ground truth. A point from the error region, plus the last mask logits, makes the next prompt. Only the small parts run again in each round: the prompt encoder and the mask decoder.}}
 
-### We played the game
+## We played the game
 
-We cannot train SAM again, but we can play the same game with the trained model and watch the IoU after each round. We have no hand-drawn mask for our photo, so the target was the whole left cat from Part 1 (49,520 pixels). The first point was the tail click, and all later points came from the error region.
+We cannot train SAM again, but we can play the same game with the trained model and watch the IoU after each round. We have no hand-drawn mask for our photo, so the target was the whole left cat (49,520 pixels). SAM drew that mask after [one click on the ear](sam-one-click-three-masks.md). The first point was the tail click, and all later points came from the error region. In the log, "only the previous mask" means that no point was added; the old points stay.
 
 ```text
 target: the whole left cat (Part 1, ear click, mask 3), 49,520 pixels; its tight box [14, 56, 314, 472]
@@ -314,7 +373,11 @@ target: the whole left cat (Part 1, ear click, mask 3), 49,520 pixels; its tight
 
 <figure><img src="/img/papers/sam/p2-sim-rounds.png" alt="Four crops of the left cat with a yellow outline of the target. Round 1: one green dot on the tail, only the tail is blue, IoU 0.027. Round 2: a second green dot on a front paw, the whole cat is blue, IoU 0.972. Round 3: a red dot near the tail, IoU 0.977. Round 11: nine dots, green and red, IoU 0.981" loading="lazy" /><figcaption>Rounds 1, 2, 3 and 11 of the game. The yellow line is the target, the whole left cat. Green dots are foreground points and red dots are background points. One foreground point in round 2 changes the tail into the whole cat.</figcaption></figure>
 
-Use the formula on round 2. After round 1, the mask is the tail: it missed 48,170 pixels of the cat and added 997 extra pixels. So $$|E| = 49{,}167$$, and the next point is a foreground point with probability $$48{,}170 / 49{,}167 = 0.980$$. It was: a point on the front paw. In round 3, almost all of the error is extra pixels. The probability falls to 0.045, and the game sent a background point.
+Round 1 shows two choices at work. SAM's third mask already fitted the whole cat, but SAM ranked the tail first. So the game went on with the tail.
+
+Now use the formula on round 2. The tail mask missed 48,170 pixels of the cat and added 997 extra pixels. (Our target was drawn by SAM too, and it leaves out a part of the tail. That is why some tail pixels count as extra.)
+
+So $$|E| = 49{,}167$$, and the next point is a foreground point with probability $$48{,}170 / 49{,}167 = 0.980$$. It was: a point on the front paw. In round 3, almost all of the error is extra pixels. The probability falls to 0.045, and the game sent a background point.
 
 After round 2, the IoU stays near 0.98. The error that remains is a thin band of about 1,100 pixels along the edge of the fur. A point in that band adds little. The paper saw the same effect: "diminishing returns after 8 iteratively sampled points".
 
@@ -328,7 +391,69 @@ We also played 20 games with random first prompts, as the paper does: 7 started 
 
 {{FIG:p2_sim_curve|The IoU with the target after each round. The run from the tail click jumps from 0.027 to 0.972 in round 2. The mean of 20 games ends at 0.979 with the mask prompt and at 0.967 without it.}}
 
-A random first prompt on the whole cat is rarely ambiguous, so the mean starts high, at 0.974. The mask prompt keeps the answer steady. Without it, each new point on the fuzzy edge can push the mask the wrong way. The mean then ends at 0.967 instead of 0.979. Our target came from SAM itself, so this game cannot show how close SAM gets to a human mask. Part 5 does that.
+With a random first prompt on the whole cat, the mean starts high, at 0.974. The mask prompt keeps the answer steady. Without it, each new point on the fuzzy edge can push the mask the wrong way. The mean then ends at 0.967 instead of 0.979. Our target came from SAM itself, so this game cannot show how close SAM gets to a human mask. [The zero-shot experiments](part-5-zero-shot-experiments.md) do that.
+
+> [!TAKEAWAYS] Key takeaways
+> - **The game has 11 rounds:** one first prompt, 8 corrections and 2 rounds with no new point.
+> - **The first prompt** is a random point of the mask or a noisy box, with equal chance. The noise is 10% of the side, at most 20 pixels.
+> - **Each correction** is a random pixel of the error region. It is a foreground point with probability missed / (missed + extra).
+> - **The old mask goes back in as logits,** so the model still knows where it was sure and where it was not.
+> - **In our game** one point took the IoU from 0.027 to 0.972. Over 20 games, the mask prompt ended at 0.979, and without it the mean was 0.967.
+
+## Check yourself
+
+<details>
+<summary>A mask missed 12 pixels and has 36 extra ones. How likely is the next point a background point?</summary>
+
+The error region has 48 pixels, and 36 of them are extra. So the chance of a background point is $$36 / 48 = 0.75$$.
+
+</details>
+
+<details>
+<summary>A box is 300 pixels wide. What is σ for its left edge, and how often does the limit of 20 pixels matter?</summary>
+
+$$\sigma = 0.1 \times 300 = 30$$ pixels. About a third of the shifts lie beyond $$\pm 30$$, so more than a third lie beyond 20. The exact share is about half, 50%, and our script cuts them to 20.
+
+</details>
+
+<details>
+<summary>Why are there two rounds without a new point?</summary>
+
+The model then gets its last mask and the old clicks, but no new hint. It can learn to clean up its own work.
+
+</details>
+
+## Try it yourself
+
+Play one round by hand. Draw the letter T on squared paper as the truth. Ask a friend to copy it from memory on a second sheet. Count the missed and the extra squares, and compute the chance that the next click is a foreground click. Then pick one wrong square at random and see if it matches.
+
+**Next:** [One model, many jobs](sam-one-model-many-jobs.md) uses the trained model for work that it never practised.
+
+<details>
+<summary>Run it yourself</summary>
+
+The script [`code/papers/sam/sam_part2.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/sam/sam_part2.py) runs SAM ViT-H on the cat photo. It makes the three masks of each click, checks which masks are valid, and tries one output, a second point and a box. It plays the training game of Appendix A and tests noisy boxes. Every number goes to `results/part2.json`.
+
+```bash
+pip install torch transformers datasets pillow
+python sam_part1.py        # the second script uses two masks that the first one saves
+python sam_part2.py        # downloads facebook/sam-vit-huge (2.6 GB) if it is not cached
+```
+
+<figure><img src="/img/papers/sam/part2-run.png" alt="Terminal output of sam_part2.py: the three masks of the tail, paw and remote clicks, the validity check of the head click, the single-output test, the second point, the point and box on the tail, the 11 rounds of the training game and the noisy boxes" loading="lazy" /><figcaption>The first 60 lines of the output of sam_part2.py, as it ran for this article.</figcaption></figure>
+
+</details>
+
+<!--PAGE
+slug: sam-one-model-many-jobs
+title: "One Model, Many Jobs"
+description: "A power socket does not know the lamp. SAM does not know the job: any program that can make a point or a box can use it. We shake a detector box until SAM fails, and see which jobs need a partner."
+covers: "§2 (Zero-shot transfer, Related tasks, Discussion)"
+-->
+
+A power socket does not know what you will plug in. A lamp, a radio, a machine that nobody has invented yet: each works, because each has the right plug.
+
+SAM has such a socket. Its plug is the **prompt**: a point, a box or a rough mask that says which object you want. A person can send it, and so can a program. **Which jobs can SAM then do that nobody trained it for, and where does it stop?**
 
 ## Promptable is not the same as interactive {§2}
 
@@ -341,13 +466,13 @@ A random first prompt on the whole cat is rarely ambiguous, so the mean starts h
 >
 > **Interactive segmentation** is the older field of click-and-correct tools, such as the "select object" tool in a photo editor. A person clicks, looks and clicks again until the mask is right. The first answer can be poor, because the person is there to fix it.
 >
-> Promptable segmentation removes that safety net: the first answer must already be valid. Why so strict? In the last stage of the data engine (Part 4), a program puts a grid of points on each picture and keeps SAM's answers. Nobody clicks again, so a bad first answer goes straight into the dataset.
+> Promptable segmentation removes that safety net: the first answer must already be valid. Why so strict? In the last stage of the data engine ([the data engine](part-4-data-engine-and-sa-1b.md)), a program puts a grid of points on each picture and keeps SAM's answers. Nobody clicks again. Filters remove many bad answers, but the good ones must already be there.
 
-Our game shows both views. As an interactive tool, SAM was poor in round 1 (IoU 0.027) and good from round 2 (0.972). As a promptable model, SAM was right in every round. The tail was a valid answer to a click on the tail, and SAM was sure of it (0.980).
+We played this click-and-correct game with SAM ([the training game](sam-the-training-game.md)), and it shows both views. The goal was the whole left cat, and the first click was on its tail. As an interactive tool, SAM was poor in round 1 (IoU 0.027) and good from round 2 (0.972). As a promptable model, SAM was right in every round. The tail was a valid answer to a click on the tail, and SAM was sure of it (0.980).
 
 ## Zero-shot transfer: the prompt is the connection {§2}
 
-Now the second job of the task: use the model for new jobs.
+The task of SAM has two jobs. The first is training. The second is to be the handle for new work.
 
 > [!PAPER] · §2 · page 4
 > [![The Zero-shot transfer paragraph: downstream tasks are solved by engineering prompts, for example a cat detector box as the prompt for cat instance segmentation](/img/papers/sam/p2-zeroshot.png)](/img/papers/sam/p2-zeroshot.png)
@@ -356,14 +481,14 @@ Now the second job of the task: use the model for new jobs.
 >
 > **What it means:**
 >
-> Think of a standard power socket. The maker of a lamp does not need to know the power station, because both follow the socket. For SAM, the prompt is the socket. Any program that can make points or boxes can use SAM.
+> This is the power socket. The maker of a lamp does not need to know the power station, because both follow the socket. For SAM, the prompt is the socket. Any program that can make points or boxes can use SAM.
 >
-> The cat example shows the recipe. A detector knows how to *find* cats, but it only gives boxes. SAM knows how to *cut out* a thing, but not how to find it. Connect the two, and you get a mask for each cat, although neither model had training for "cat masks". The [Background page](background-the-road-to-sam.md) does this with YOLO and SAM on our photo. Part 5 shows the five tasks of §7.
+> The cat example shows the recipe. A detector knows how to *find* cats, but it only gives boxes. SAM knows how to *cut out* a thing, but not how to find it. Connect the two, and you get a mask for each cat, with no more training of SAM. This is **zero-shot transfer**: a trained model does a new job, and its weights stay as they are. [Prompts meet masks](sam-prompts-meet-masks.md) does this with the boxes of YOLO and SAM on our photo.
 
 > [!DEFINITION] Inference time
 > The time when you use a trained model, after training has ended. At inference time, the weights do not change. "Test time" means the same.
 
-A detector's box is never perfect. This is where the noisy boxes of the training game pay off. We took the tight box of the right cat and shook it 30 times with the training noise, and 30 times each with larger noise. We compared each answer with the mask of the tight box:
+A detector's box is never perfect. SAM saw noisy boxes in training, and here they pay off. We took the tight box of the right cat and shook it 30 times with our version of the training noise. Then we did 30 more with each of three larger noises. We compared each answer with the mask of the tight box. ("Corner shift" in the log is the mean change of one edge of the box.)
 
 ```text
 tight box of the Part 1 cat mask: [348, 26, 639, 369] (width 291, height 343); its mask: 58,087 px, score 0.991, IoU with the Part 1 mask 0.998
@@ -373,11 +498,11 @@ tight box of the Part 1 cat mask: [348, 26, 639, 369] (width 291, height 343); i
   noise sd 40% of the side, no limit                    mean corner shift 100.7 px: mean IoU 0.225, worst 0.000, 3/30 above 0.9
 ```
 
-{{FIG:p2_box_noise|Noisy boxes around the right cat. With the noise of training, the masks hardly change (mean IoU 0.995). With larger noise, the boxes cut off parts of the cat or become very loose, and the mean IoU falls to 0.889, 0.514 and 0.225.}}
+{{FIG:p2_box_noise|Noisy boxes around the right cat. With noise as in training, the masks hardly change (mean IoU 0.995). With larger noise, the boxes cut off parts of the cat or become very loose, and the mean IoU falls to 0.889, 0.514 and 0.225.}}
 
-With the training noise, the corners moved 15.6 pixels on average, and all 30 masks stayed above IoU 0.9 (mean 0.995). SAM ignores a small error in the box, and a detector box needs exactly that. With larger noise, the boxes cut off the head or the legs, or become much too loose. Then the box no longer says "this cat".
+With the training noise, each edge moved 15.6 pixels on average, and all 30 masks stayed above IoU 0.9 (mean 0.995). SAM ignores a small error in the box, and a detector box needs exactly that. With larger noise, the boxes cut off the head or the legs, or become much too loose. Then the box no longer says "this cat".
 
-The worst box without the limit, (377, 5, 692, 324), cuts off the cat's head. Its mask has no pixel of the cat (IoU 0.000), and SAM's score is low, 0.474. But a loose box with 20% noise gave a wrong 2,035-pixel mask with a score of 0.824. The training made SAM robust to the errors that it saw, not to all errors.
+The worst box without the limit, (377, 5, 692, 324), cuts off the cat's head. Its mask has almost no pixel of the cat (the IoU rounds to 0.000), and SAM's score is low, 0.474. But a loose box with 20% noise gave a wrong 2,035-pixel mask with a score of 0.824. So SAM handles small errors of the box well, and large errors badly. That fits its training with small noise, but one photo cannot prove the reason.
 
 ## Related tasks: many, but not all {§2}
 
@@ -390,7 +515,7 @@ The worst box without the limit, (377, 5, 692, 324), cuts off the cat's head. It
 >
 > Each name in this list was a separate research field, with its own datasets, models and scores. The list is a quiet claim: one promptable model can stand in for many of these specialist models.
 
-The table gives each task in one line, and the prompt that can turn it into a job for SAM. Part 1 defined semantic and instance segmentation.
+The table gives each task in one line, and the prompt that can turn it into a job for SAM. Semantic segmentation gives each pixel a class name. Instance segmentation gives each object its own mask.
 
 | Task | What it gives | How SAM can do it |
 |---|---|---|
@@ -431,9 +556,9 @@ The table gives each task in one line, and the prompt that can turn it into a jo
 >
 > **What it means:**
 >
-> Think of a building brick with a standard stud on top. The maker of the brick does not know what you will build, but every brick has the same connection. A foundation model with a prompt is such a brick. CLIP is the example from Part 1. The first DALL·E made many candidate pictures for a text, and CLIP ranked them by how well they matched it.
+> Think of a building brick with a standard stud on top. The maker of the brick does not know what you will build, but every brick has the same connection. A foundation model with a prompt is such a brick. CLIP, which matches pictures with texts, is the example of the paper. The first DALL·E made many candidate pictures for a text, and CLIP ranked them by how well they matched it.
 >
-> The last sentence makes a fine point. An interactive tool is designed for a person who reads the screen. A promptable model can also take its prompts from a program, millions of times, with nobody watching. The data engine of Part 4 and the experiments of Part 5 are such programs.
+> The last sentence makes a fine point. An interactive tool is designed for a person who reads the screen. A promptable model can also take its prompts from a program, millions of times, with nobody watching. [The data engine](part-4-data-engine-and-sa-1b.md) and [the experiments](part-5-zero-shot-experiments.md) are such programs.
 
 > [!DEFINITION] Composition
 > Building a system from separate models, where the output of one model becomes the input of the next. For SAM, a detector's boxes or a grid of points become SAM's prompts, and SAM's masks become the output of the system.
@@ -441,32 +566,41 @@ The table gives each task in one line, and the prompt that can turn it into a jo
 {{FIG:p2_composition|Two examples of composition. CLIP is one block in the DALL·E image generator: it ranks the candidate pictures. SAM is one block in a cat instance segmenter: a cat detector gives the boxes, and SAM gives one mask for each box.}}
 
 > [!TAKEAWAYS] Key takeaways
-> - **The task:** return a valid mask for any prompt: points, a box, a rough mask or text. Like next-word prediction, the one task is both the training job and the way to use the model.
-> - **Valid** means a good mask for at least one sensible meaning of the prompt. On the head click, the head (IoU 0.739) and the cat (0.996) are valid. A mask with 86,200 pixels of blanket has a best IoU of 0.401, so it is not.
-> - **Figure 3:** one point gives three nested masks: whole, part and subpart. Our tail click gave 2,347, 12,024 and 50,290 pixels, each more than 99% inside the next.
-> - **Why three outputs:** one output learns the average answer. For one pixel, the loss is smallest at $$p = q$$, so a 50:50 pixel sits on the threshold.
-> - **More prompts remove ambiguity:** a second point picks the level, and a box tells the size.
-> - **Pre-training is a game** of 11 rounds: a first point or noisy box, 8 points from the error region, and 2 empty rounds. The last mask logits go back in. In our game, one point took the IoU from 0.027 to 0.972.
-> - **Promptable, not only interactive:** every answer must be valid, because programs also send the prompts.
-> - **Zero-shot transfer by composition:** a detector's boxes make SAM an instance segmenter. With the training box noise, our masks kept a mean IoU of 0.995. Tasks that need class names need a partner model.
+> - **Promptable, not only interactive:** the first answer must already be valid, because programs also send prompts and nobody corrects them.
+> - **The prompt is the connection.** The boxes of a cat detector turn SAM into a tool that cuts out every cat.
+> - **Small errors in a box do no harm.** With the noise of training, the mean IoU stayed at 0.995. With four times as much noise and no limit, it fell to 0.225.
+> - **Many jobs, not all.** Jobs that need class names, such as semantic segmentation, need a partner that knows names.
 
-**Next, in Part 3:** §3 of the paper, the model. Part 3 opens the image encoder, the prompt encoder and the mask decoder, and explains the training loss with the minimum over the three masks.
+## Check yourself
 
 <details>
-<summary>Run it yourself</summary>
+<summary>SAM gave the tail (IoU 0.027 with the cat) in round 1. Was that a failure?</summary>
 
-The script [`code/papers/sam/sam_part2.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/sam/sam_part2.py) runs SAM ViT-H on the cat photo. It makes the three masks of each click, checks which masks are valid, and tries one output, a second point and a box. It plays the training game of Appendix A and tests noisy boxes. Every number goes to `results/part2.json`.
-
-```bash
-pip install torch transformers datasets pillow
-python sam_part1.py        # Part 2 uses two masks that Part 1 saves
-python sam_part2.py        # downloads facebook/sam-vit-huge (2.6 GB) if it is not cached
-```
-
-<figure><img src="/img/papers/sam/part2-run.png" alt="Terminal output of sam_part2.py: the three masks of the tail, paw and remote clicks, the validity check of the head click, the single-output test, the second point, the point and box on the tail, the 11 rounds of the training game and the noisy boxes" loading="lazy" /><figcaption>The first 60 lines of the output of sam_part2.py, as it ran for this article.</figcaption></figure>
+As an interactive tool, yes: the person wanted the cat. As a promptable model, no: the tail is a valid answer to a click on the tail.
 
 </details>
+
+<details>
+<summary>What do you need to count all the apples on a tree with SAM?</summary>
+
+A partner that finds apples and gives a box for each one, or a grid of points and a way to tell apples from leaves. SAM alone gives masks with no names.
+
+</details>
+
+<details>
+<summary>A loose box got a wrong mask with a score of 0.824. What does that teach you about the score?</summary>
+
+The score is a guess of the model. Outside the kind of errors that it saw in training, a wrong mask can still get a high score.
+
+</details>
+
+## Try it yourself
+
+Think of a job with pictures in your own work or hobby. Write three lines. Who makes the prompt: a person, a grid or a detector? What does SAM return? What is still missing? If the last line says "a name", you need a partner model.
+
+**Next:** [The model](part-3-the-model.md) opens SAM and starts with its largest block, the image encoder.
 
 ## The paper and the code
 
 [Segment Anything](https://arxiv.org/abs/2304.02643) (ICCV 2023) · [code and weights](https://github.com/facebookresearch/segment-anything) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/sam)
+

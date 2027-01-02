@@ -62,7 +62,7 @@ per GPU and per token: 18,432 bytes of KV cache instead of 36,864 (FP16); the sa
 data sent by each all-reduce: 11 x 768 numbers; 2 all-reduces per layer, 24 per pass
 
 == 8. Kernels of §5.1 in PyTorch, on the laptop GPU (FP16, one layer's key cache: blocks x 16 x 12 x 64)
-block write of 256 new tokens: one copy per token 62.15 ms (256 launches), one scatter 0.155 ms (1 launch); same cache: True; 401x
-copy-on-write of 128 scattered blocks: one copy per block 1.10 ms, one batched copy 0.405 ms; same result: True; 2.7x
+block write of 256 new tokens: one copy per token 0.79 ms (256 launches), one scatter 0.113 ms (1 launch); same cache: True; 7x
+copy-on-write of 128 scattered blocks: one copy per block 0.66 ms, one batched copy 0.254 ms; same result: True; 2.6x
 
 timings on a shared laptop are noisy; each is the fastest of several runs

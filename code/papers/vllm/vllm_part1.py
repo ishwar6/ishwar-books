@@ -73,6 +73,9 @@ def cache_bytes(cache):
     return sum(t.numel() * t.element_size() for layer in cache.layers for t in (layer.keys, layer.values))
 
 
+small_cache_bytes = cache_bytes(cache)                     # kept for the saved results: `cache` is reused in step 5
+
+
 n = ids.shape[1]
 k0 = cache.layers[0].keys
 log(f'OPT-125M: {small["num_hidden_layers"]} layers, hidden size {small["hidden_size"]}; prompt of {n} tokens')
@@ -269,7 +272,7 @@ save('part1', {
     'opt13b': {'layers': big['num_hidden_layers'], 'hidden': big['hidden_size'], 'bytes_per_token': per_tok_13b,
                'bytes_per_request': per_req_13b},
     'opt125m': {'layers': small['num_hidden_layers'], 'hidden': small['hidden_size'], 'prompt_tokens': n,
-                'cache_bytes': cache_bytes(cache), 'formula_bytes': kv_bytes_per_token(small) * n},
+                'cache_bytes': small_cache_bytes, 'formula_bytes': kv_bytes_per_token(small) * n},
     'fig1': {'weights_gb': w_bytes / 1e9, 'kv_tokens_12gb': kv_room / per_tok_13b, 'max_requests': kv_room / per_req_13b},
     'gen': {'n_new': N_NEW, 'no_cache_s': t_nc, 'cache_s': t_c, 'no_cache_long_s': t_nc_l, 'cache_long_s': t_c_l},
     'phases': {'tokens': P, 'prompt_ms': t_prompt * 1000, 'one_by_one_ms': t_seq * 1000},

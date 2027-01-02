@@ -64,7 +64,7 @@ class Scheduler:
         while self.waiting and not out.preempted:
             g = self.waiting[0]
             lengths = [len(s.token_ids) for s in g.unfinished()]
-            if not g.first_step and g.params.n > 1:   # samples not forked yet: count them for a non-sharing manager
+            if g.first_step is None and g.params.n > 1:   # samples not forked yet: count them for a non-sharing manager
                 lengths += lengths[:1] * (g.params.n - 1)
             if (num_seqs + len(lengths) > self.max_num_seqs or sum(lengths) > budget
                     or not self.bm.can_allocate(lengths)):

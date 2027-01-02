@@ -1,0 +1,260 @@
+{
+ "pages": {
+  "papers/meta-harness/background-what-a-harness-is": {
+   "centre": "Harness",
+   "say": "A harness is the code around a frozen model: it decides what the model sees, and that alone can move the score a lot.",
+   "branches": [
+    {"t":"What is a harness?","c":1,"n":["one call: answer y ~ p(· | prompt), and nothing more","build the prompt from the task and a state","call the model, then update the state","the model never changes, only what it reads"]},
+    {"t":"How much can it change?","c":3,"n":["my run: 0.5B model, 60 bank questions, 6 intents","no examples 41.7%, six fixed 51.7%, six similar 83.3%","only 2 more tokens: the right context, not more context"]},
+    {"t":"How do you find similar cases?","c":4,"n":["TF-IDF: a rare word gets a large weight","cosine: two texts are close if they point the same way","worked example: 1 ÷ 1.966 = 0.509"]},
+    {"t":"How sure is the score?","c":"bad","n":["60 questions: one question is 1.7 points","so 47 or 50 right is a small lead"]}
+   ]
+  },
+  "papers/meta-harness/harness-the-agent-loop": {
+   "centre": "Written by hand",
+   "say": "People write harnesses too: a loop that runs tools, frameworks that give the parts, and memories that grow.",
+   "branches": [
+    {"t":"What is an agent?","c":2,"n":["a loop: thought, action, observation (ReAct)","the model only writes a request; the harness runs the tool","my run: one looser parsing rule, 0 of 3 to 3 of 3"]},
+    {"t":"What does a framework give?","c":1,"n":["ready parts: memory, tools, agents that talk","but a person still chooses how to join them"]},
+    {"t":"What is ACE?","c":4,"n":["a harness made by people","notes grow as a playbook, one small edit at a time"]},
+    {"t":"What can go wrong?","c":"bad","n":["the model writes the right request in a wrong form","a strict rule then drops a good answer"]}
+   ]
+  },
+  "papers/meta-harness/harness-optimizers-before": {
+   "centre": "Who came before",
+   "say": "Older methods improve a prompt or a program step by step, but they see only a small part of what happened.",
+   "branches": [
+    {"t":"Who improved prompts?","c":4,"n":["OPRO: sees old prompts and their scores","TextGrad: written criticism of the latest version","GEPA: reads traces, one candidate at a time"]},
+    {"t":"Who improved code before?","c":2,"n":["AlphaEvolve: one function, one clean score","TTT-Discover picks by reward + bonus for rarely tried","Best-of-N: independent tries, the control test"]},
+    {"t":"What did they all miss?","c":"bad","n":["a harness has memory: one bad early choice hurts later","one score cannot show where the damage started","they saw 2,000 to 26,000 tokens per evaluation","Meta-Harness: up to 10,000,000, so it must search"]},
+    {"t":"How do they pick what to change?","c":1,"n":["GEPA keeps a candidate that is best somewhere","PUCT: reward + a bonus for the rarely tried"]}
+   ]
+  },
+  "papers/meta-harness/part-1-the-big-idea": {
+   "centre": "The big idea",
+   "say": "A coding agent reads the code, scores and full traces of every earlier harness, and writes a better one; the model stays frozen.",
+   "branches": [
+    {"t":"What can the harness change?","c":1,"n":["what is stored, retrieved and shown","one model, two agents: a 6× gap in the paper"]},
+    {"t":"What is the new idea?","c":2,"n":["a folder per old harness: code, score, traces","a coding agent searches it and writes the next one"]},
+    {"t":"What did it win?","c":3,"n":["text: +7.7 points over ACE, 4× less context","math: +4.7 points on average over five models","terminal tasks, Haiku 4.5: 37.6%, first place"]},
+    {"t":"How to read Figure 1?","c":"bad","n":["the axis starts at 20 percent and ends at 40 tries","a search score is not a test score"]}
+   ]
+  },
+  "papers/meta-harness/harness-same-model-different-score": {
+   "centre": "Same model",
+   "say": "One frozen model goes from 0% to 76.7% when only the code around it changes.",
+   "branches": [
+    {"t":"What did the paper see?","c":1,"n":["same model, two coding agents: 12% and 2%","that is 6 tasks against 1, of 50"]},
+    {"t":"What did we measure?","c":3,"n":["60 cases, 22 diseases, one 1.5B model","bare question 0%, list of labels 43.3%","softer answer reader 51.7%","5 similar cases 76.7%"]},
+    {"t":"What does it cost to read?","c":4,"n":["368.0 tokens against 145.4: 2.53 times more","better examples also cost more context"]},
+    {"t":"What does it not prove?","c":"bad","n":["one small model and one small test","one case is 1.7 points"]}
+   ]
+  },
+  "papers/meta-harness/harness-feedback-as-files": {
+   "centre": "Full records",
+   "say": "Full records are far longer than a score, and they hold the cause of a failure. So the agent searches them as files.",
+   "branches": [
+    {"t":"What was wrong with older optimizers?","c":"bad","n":["they forget old tries, or see one score or a summary","at most 100 to 30,000 tokens per step","a wrong label stored at case 12 can fail at case 80"]},
+    {"t":"Why are traces worth it?","c":4,"n":["my run: traces are 1,173 times longer than the score","they showed 5 right answers that the reader rejected","fixing that reader: 26 to 31 right"]},
+    {"t":"How do you read so much?","c":2,"n":["do not paste it: put it in a folder","search with grep and cat","about 82 files per round (median)"]},
+    {"t":"What is the limit?","c":"bad","n":["a record this long does not fit into a prompt","so the agent must choose what to open"]}
+   ]
+  },
+  "papers/meta-harness/part-2-the-method": {
+   "centre": "Search loop",
+   "say": "An agent reads a folder with every earlier attempt, writes new harness code, a fixed program scores it, and the folder grows.",
+   "branches": [
+    {"t":"What is the goal?","c":1,"n":["H* = the harness with the best average reward","average over tasks and over random runs","the model M is fixed; only the harness H changes","0.9 and 0.5 give 0.70; 0.7 and 0.8 give 0.75 and win"]},
+    {"t":"What if there are two goals?","c":4,"n":["for example accuracy and context cost","A beats B: no worse on both, better on one","keep all that nobody beats: the Pareto frontier"]},
+    {"t":"What is one round?","c":2,"n":["the agent reads any files it wants","it writes k new harnesses, each one Python file","a cheap check drops broken files in seconds","score on the search set, store code, scores and traces"]},
+    {"t":"How do you keep it honest?","c":"bad","n":["the agent never sees the test set","only the final frontier runs on the test set"]}
+   ]
+  },
+  "papers/meta-harness/harness-algorithm-1-in-python": {
+   "centre": "The loop as code",
+   "say": "The loop is short code; a small run shows what it stores, what the agent reads, and why the test set comes last.",
+   "branches": [
+    {"t":"What does the loop do?","c":2,"n":["read, propose, check, score, store","no rule for which parent to change"]},
+    {"t":"What does the agent read?","c":4,"n":["a median of 82 files, from 69 to 99","41% code, 40% traces, 6% scores"]},
+    {"t":"What did our small run show?","c":3,"n":["0.500 on hard search reviews, far higher on the test","the two best differ by one review of 48: 0.021"]},
+    {"t":"What makes it work in practice?","c":1,"n":["a skill text says what to deliver, not how to think","a small search set that is hard for the baseline","scoring stays outside the agent"]}
+   ]
+  },
+  "papers/meta-harness/harness-why-search-in-code": {
+   "centre": "Why code?",
+   "say": "A harness is code, so the agent can change any part of it. The store is far larger than a prompt, so it must search.",
+   "branches": [
+    {"t":"How much can it see?","c":1,"n":["10,000,000 tokens against 26,000: 385 times","that is 2.59 steps of ten"]},
+    {"t":"Why not only prompts?","c":2,"n":["code can store, search and call twice","small edits in code can change many cases"]},
+    {"t":"What is left out on purpose?","c":0,"n":["no fixed rule for the next parent","no summary: nothing is thrown away"]},
+    {"t":"What does it need?","c":"bad","n":["an agent that can search files and write code","a store with clear names and clean files"]}
+   ]
+  },
+  "papers/meta-harness/part-3-text-classification": {
+   "centre": "Sorting texts",
+   "say": "On three text tasks the search found better ways to choose examples: more accurate than the best hand-made one, with less text.",
+   "branches": [
+    {"t":"What is the task?","c":1,"n":["labeled examples arrive one by one into a memory","then a frozen 120B model labels new texts","the harness picks what to store and what to show"]},
+    {"t":"What did it win?","c":3,"n":["average 48.6%, ACE 40.9%, no examples 27.4%","extra context: 11.4K tokens, ACE 50.8K","nine new datasets: 73.1%, ACE 70.2%","not on every dataset: best on 6 of 9"]},
+    {"t":"What is the trade-off?","c":4,"n":["more context can give more accuracy","Draft Verification: 40.1% with 5.4K","Label-Primed: 48.6% with 45.5K"]},
+    {"t":"Where does it not win?","c":"bad","n":["not best on every dataset: 6 of 9","USPTO: 14.0 against 16.0"]}
+   ]
+  },
+  "papers/meta-harness/harness-against-other-optimizers": {
+   "centre": "A fair race",
+   "say": "With the same number of tries, full traces give the largest gain, and the lead holds on new data.",
+   "branches": [
+    {"t":"What must the proposer see?","c":4,"n":["code + scores: best 41.3","code + scores + summaries: best 38.7","with full traces: median 50.0, best 56.7","a summary drops the detail that explains the failure"]},
+    {"t":"How did the others do?","c":1,"n":["TTT-Discover 45.6%, Best-of-N 44.2%","OpenEvolve 43.3%, GEPA 40.2%"]},
+    {"t":"Does the lead hold on new data?","c":"bad","n":["a dot below the diagonal did worse on the test","many found harnesses lie close together"]},
+    {"t":"What was kept equal?","c":4,"n":["the same start and the same number of tries","every try is scored on the same search set"]}
+   ]
+  },
+  "papers/meta-harness/harness-two-found-harnesses": {
+   "centre": "Two it found",
+   "say": "One makes two short calls and checks its own guess; the other makes one long call with an example for each label.",
+   "branches": [
+    {"t":"How does Draft Verification work?","c":2,"n":["call 1: 5 similar cases give a draft label","call 2: 5 cases with that label, 5 with other labels","keep or change the draft; the cheapest good harness"]},
+    {"t":"What is in Label-Primed Query?","c":2,"n":["one long call, the most accurate harness","all labels, then the closest example for each label","then pairs that look alike but have different labels"]},
+    {"t":"What makes a word count?","c":1,"n":["rare words weigh more: in 20 texts 4.578","common words weigh less: in 728 texts 1.031"]},
+    {"t":"What is different in cost?","c":4,"n":["two calls: 5.4 thousand characters","one call: 45.5 thousand characters"]}
+   ]
+  },
+  "papers/meta-harness/harness-the-found-harnesses-tested": {
+   "centre": "Tested small",
+   "say": "On a small model the found harnesses beat no examples by far, but a simple vote of similar cases does at least as well.",
+   "branches": [
+    {"t":"Did it hold on a small model?","c":"bad","n":["my run, 1.5B model: 40.6% without examples","Draft Verification 86.8%, Label-Primed 79.7%","but 5 nearest cases voting, no model: 89.6%","the second call never fixed a draft: 210 of 212 kept"]},
+    {"t":"What did the second call do?","c":2,"n":["it kept the draft 210 times of 212","a small model rarely changes its mind"]},
+    {"t":"How sure are we?","c":4,"n":["212 cases: the standard error is about 2.8 points","7.1 points is probably a real gap, 0.5 is not"]},
+    {"t":"What can we conclude?","c":3,"n":["similar solved cases carry most of the gain","a large model may use the second call better"]}
+   ]
+  },
+  "papers/meta-harness/part-4-math-and-terminalbench": {
+   "centre": "Maths look-up",
+   "say": "Solved problems help with new ones only if the right ones are shown.",
+   "branches": [
+    {"t":"Why look up solved problems?","c":1,"n":["the model can copy a method, not an answer","535,356 solved problems, near copies of tests removed","random examples hurt: 34.1% falls to 32.2%"]},
+    {"t":"How are near copies found?","c":4,"n":["shared words ÷ all words: 4 ÷ 6 = 0.67","above 0.8 the problem is thrown out"]},
+    {"t":"Did it help?","c":3,"n":["200 new olympiad-level problems, 5 models","none 34.1%, BM25 37.5%, found harness 38.8%"]},
+    {"t":"How large was the search?","c":2,"n":["40 iterations, 109 candidates","§4.2 says 250 search problems, Appendix D says 88"]}
+   ]
+  },
+  "papers/meta-harness/harness-bm25": {
+   "centre": "BM25",
+   "say": "BM25 scores a text by the words it shares with the question: rare words count more, and repeats help less and less.",
+   "branches": [
+    {"t":"How much is a word worth?","c":1,"n":["idf = ln((N − n + 0.5) ÷ (n + 0.5))","in one of 5 texts: 1.0986, in two: 0.3365"]},
+    {"t":"What about repeats?","c":2,"n":["each new hit adds less","the limit is 2.5 with the usual setting"]},
+    {"t":"What about long texts?","c":4,"n":["a long text has more chance hits","so its hits count a little less"]},
+    {"t":"A worked example","c":3,"n":["“remainder” once: 1.0145","“prime” three times: 0.5044"]}
+   ]
+  },
+  "papers/meta-harness/harness-the-discovered-retriever": {
+   "centre": "Four recipes",
+   "say": "The found code sends each problem to one of four recipes, by keywords.",
+   "branches": [
+    {"t":"What did the search find for maths?","c":2,"n":["keywords send a problem to one of four recipes","counting: no repeats, harder first; number theory: named methods","geometry: 1 hard example + 2 raw matches","the rest: 1 example if it clearly wins, more if several are close"]},
+    {"t":"Did it help our small model?","c":"bad","n":["13 of 24 right, no look-up 14 of 24","one problem is 4.2 points: too few to decide"]},
+    {"t":"Why four recipes?","c":1,"n":["different fields need different examples","the search joined the best parts of earlier tries"]},
+    {"t":"What is odd in the code?","c":4,"n":["keywords miss many problems","the rules can be read and checked by a person"]}
+   ]
+  },
+  "papers/meta-harness/harness-terminalbench-2": {
+   "centre": "Look around first",
+   "say": "One command before the first turn saves the agent its first steps; the loop itself stays as it was.",
+   "branches": [
+    {"t":"What did it find for the terminal?","c":3,"n":["one command looks around before the first turn","folder, files, languages and memory go into the prompt","about 80 lines; it only adds, so little can break","Opus 4.6: 76.4% (was 74.7%), Haiku 4.5: 37.6%"]},
+    {"t":"What is the weak point?","c":"bad","n":["the same 89 tasks for the search and the final score","so 76.4% is a search score, not a test score","gains came on only 7 of 89 tasks"]},
+    {"t":"What does the checklist cost?","c":4,"n":["the checklist starts again after each command: step 8","without that rule: step 5, but the score was lower"]},
+    {"t":"Why did it work?","c":2,"n":["it only adds text before the first turn","the working loop is not touched"]}
+   ]
+  },
+  "papers/meta-harness/part-5-limits-and-what-came-after": {
+   "centre": "Luck",
+   "say": "On average, the best of many tries looks better than it is; fresh tasks remove that luck.",
+   "branches": [
+    {"t":"Why is the winner too high?","c":"bad","n":["40 equal harnesses, 100 examples: 10.7 points of luck","P(best ≥ k) = 1 − F(k − 1)ᴺ","more candidates: worse; more examples: better"]},
+    {"t":"How big is the noise?","c":4,"n":["standard error = √(p(1 − p) ÷ n)","64.4% on 89 tasks: 5.08 points, one task is 1.12","so a drop of 1.1 points proves nothing"]},
+    {"t":"Where can you trust the paper?","c":3,"n":["texts and maths: tested on data the search never saw","terminal: searched and scored on the same 89 tasks","bad rules in code can be seen, but someone must read"]},
+    {"t":"What did our search show?","c":4,"n":["the winner lost 3.3 points on new reviews","the order of the harnesses held: 0.912"]}
+   ]
+  },
+  "papers/meta-harness/harness-inside-a-search-run": {
+   "centre": "Inside a run",
+   "say": "Six failed tries, one good idea: the log of a search shows how the agent reasons, and how noisy its scores are.",
+   "branches": [
+    {"t":"What does a run cost?","c":2,"n":["60 harnesses, each on the whole search set","a proposer that reads a lot"]},
+    {"t":"What did the agent notice?","c":3,"n":["two tries shared the same new prompt","without the prompt: 63.3, baseline 64.4"]},
+    {"t":"What can the log not prove?","c":"bad","n":["one task is 1.12 points, the error is 5.08","so small drops may be luck"]},
+    {"t":"What does it all rest on?","c":4,"n":["one strong proposer","others are left for future work"]}
+   ]
+  },
+  "papers/meta-harness/harness-what-came-after": {
+   "centre": "What came after",
+   "say": "Later papers repair different parts of the loop: the edit, the gate, the comparison, the exam, the weights.",
+   "branches": [
+    {"t":"How do you choose edits?","c":1,"n":["AHE: every edit must predict what it fixes and breaks","Self-Harness: one split must improve, none may get worse","RHI: compare only with the last harness, one run a step"]},
+    {"t":"Did the gains survive a fair test?","c":"bad","n":["AHE (explorer off): 45 tasks to search, 10 to choose, 34 to test","unseen terminal tasks: 63.2% before and after","long games did gain"]},
+    {"t":"Can the model learn it?","c":4,"n":["Harness-Zero trains the gains into the weights","23.3% to 44.3% with a minimal harness"]},
+    {"t":"What did Meta-Harness leave open?","c":2,"n":["it needs one strong proposer","each step is heavy","one benchmark had no unseen tasks"]}
+   ]
+  },
+  "papers/meta-harness/part-6-build-it-from-scratch": {
+   "centre": "Small loop",
+   "say": "The loop is short Python. It must check, score and record honestly; the ideas come from the proposer.",
+   "branches": [
+    {"t":"What are the pieces?","c":1,"n":["a harness = one file with update() and predict()","a check throws out broken files in milliseconds","an evaluator saves every prompt and reply","one folder per candidate; the test set stays outside"]},
+    {"t":"What was the task?","c":0,"n":["10 kinds of bank question, frozen 0.5B model","60 examples in memory, 50 to search, 100 to test"]},
+    {"t":"Why check first?","c":"bad","n":["a check takes at most 2.3 milliseconds","an evaluation takes at least 37 seconds"]},
+    {"t":"What does the loop choose?","c":2,"n":["nothing: the proposer picks what to read","it only stores, checks and scores"]}
+   ]
+  },
+  "papers/meta-harness/harness-the-scripted-search": {
+   "centre": "Fixed rules",
+   "say": "Simple rules climb from 42.0% to 58.0%, but the best search score is not the best test score.",
+   "branches": [
+    {"t":"What did fixed rules find?","c":3,"n":["8 similar examples: 54.0%, 8 random ones: 42.0%","all 60 examples: only 26.0%","a second checking call: 56.0%"]},
+    {"t":"Did the winner hold on the test?","c":"bad","n":["the winner: 58% on search, 50% on test","the one behind it: 56% on search, 55% on test","58 or 56 is one message of 50: it can be luck"]},
+    {"t":"What did the traces show?","c":4,"n":["one edit changed the code but not a single prompt","a second call repaired a wrong first answer"]},
+    {"t":"What is the frontier?","c":2,"n":["keep all that nobody beats on score and length","two equal candidates both stay"]}
+   ]
+  },
+  "papers/meta-harness/harness-a-small-model-as-proposer": {
+   "centre": "Small proposer",
+   "say": "A small model can run the loop, but half of its proposals fail, and its best one holds a bug.",
+   "branches": [
+    {"t":"Can a 1.5B model propose?","c":2,"n":["10 proposals: 2 crashed, 3 copies, 5 ran","best: 48.0% on search, 46.0% on test","its gain came from a bug: one example ten times"]},
+    {"t":"What did the loop do right?","c":3,"n":["it threw out crashes and copies","it kept the scores honest"]},
+    {"t":"What does it not show?","c":"bad","n":["it does not test the paper's claim","that needs a strong agent that can search files"]},
+    {"t":"How was it different from the paper?","c":1,"n":["it reads what fits into one prompt","it cannot run or test its own edits"]}
+   ]
+  },
+  "papers/meta-harness/harness-the-whole-paper-on-one-page": {
+   "centre": "The whole paper",
+   "say": "An agent that sees the full record of every earlier try can write better code around a model that never changes.",
+   "branches": [
+    {"t":"What is the problem?","c":"bad","n":["the code around a model decides what it sees","our test: 0% to 76.7% with one frozen model","people improve this code by hand"]},
+    {"t":"What is the idea?","c":2,"n":["keep code, scores and full traces in a folder","an agent reads it and writes the next harness","score it, store it, repeat"]},
+    {"t":"Why full traces?","c":4,"n":["scores only: best 41.3%","with full traces: best 56.7%"]},
+    {"t":"What did it win?","c":3,"n":["text +7.7 points, math +4.7","terminal tasks +1.7 and +2.1"]},
+    {"t":"What to be careful about?","c":"bad","n":["the best of 40 equal tries looks 10.7 points too good","terminal: searched and scored on the same 89 tasks"]}
+   ]
+  }
+ },
+ "series": {
+  "papers/meta-harness": {
+   "centre": "Meta-Harness",
+   "say": "A coding agent can search every earlier attempt in full and writes better code around a model that never changes. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "branches": [
+    {"t":"Start here","c":0,"pages":{"papers/meta-harness/harness-the-whole-paper-on-one-page":"the whole paper in one sitting","papers/meta-harness/background-what-a-harness-is":"the code around a model","papers/meta-harness/harness-the-agent-loop":"loops, frameworks and memory made by people","papers/meta-harness/harness-optimizers-before":"how prompts and programs were improved before"}},
+    {"t":"The idea","c":1,"pages":{"papers/meta-harness/part-1-the-big-idea":"an agent writes the harness","papers/meta-harness/harness-same-model-different-score":"how much the code around a model matters","papers/meta-harness/harness-feedback-as-files":"why it needs the full record","papers/meta-harness/part-2-the-method":"the goal and the loop","papers/meta-harness/harness-algorithm-1-in-python":"the loop as running code","papers/meta-harness/harness-why-search-in-code":"why code and a folder"}},
+    {"t":"Sorting texts","c":3,"pages":{"papers/meta-harness/part-3-text-classification":"better examples, less text","papers/meta-harness/harness-against-other-optimizers":"a fair race, and what traces add","papers/meta-harness/harness-two-found-harnesses":"two found programs, step by step","papers/meta-harness/harness-the-found-harnesses-tested":"do they help a small model?"}},
+    {"t":"Maths and terminal","c":2,"pages":{"papers/meta-harness/part-4-math-and-terminalbench":"which solved problems help","papers/meta-harness/harness-bm25":"how a word search scores a text","papers/meta-harness/harness-the-discovered-retriever":"four recipes for four kinds of problem","papers/meta-harness/harness-terminalbench-2":"look around first"}},
+    {"t":"The limits","c":"bad","pages":{"papers/meta-harness/part-5-limits-and-what-came-after":"luck in the best score","papers/meta-harness/harness-inside-a-search-run":"the log of a real search","papers/meta-harness/harness-what-came-after":"five later papers"}},
+    {"t":"Build it","c":4,"pages":{"papers/meta-harness/part-6-build-it-from-scratch":"files, checks and a folder","papers/meta-harness/harness-the-scripted-search":"fixed rules search, and get lucky","papers/meta-harness/harness-a-small-model-as-proposer":"a small model writes the code"}}
+   ]
+  }
+ }
+}

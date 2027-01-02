@@ -4,7 +4,7 @@ IDEA: (none given)
 
 Files it asked for: '002_few_shot_all/traces.jsonl'
 Files read: ['002_few_shot_all/traces.jsonl']; also shown: 001_few_shot_8/harness.py
-Self-check attempts: ['ImportError: cannot import name \'log\' from \'hlib\' (/Users/admin/Desktop/ishwar-books/code/papers/meta-harness/scratch/hlib.py) | File "/var/folders/9d/nfsy2j656v107w7r9bpvf7440000gn/T/tmpjzd0kbtu.py", line 2, in <module>', 'ImportError: cannot import name \'log\' from \'hlib\' (/Users/admin/Desktop/ishwar-books/code/papers/meta-harness/scratch/hlib.py) | File "/var/folders/9d/nfsy2j656v107w7r9bpvf7440000gn/T/tmpt9pa4wck.py", line 2, in <module>']
+Self-check attempts: ['ImportError: cannot import name \'log\' from \'hlib\' (.../scratch/hlib.py) | File ".../tmpjzd0kbtu.py", line 2, in <module>', 'ImportError: cannot import name \'log\' from \'hlib\' (.../scratch/hlib.py) | File ".../tmpt9pa4wck.py", line 2, in <module>']
 
 ## Full reply
 

@@ -1,13 +1,15 @@
 ---
-title: "The Data Engine and SA-1B"
-description: "How SAM first helped people draw masks, and then drew 1.1 billion masks by itself. We rebuild its automatic step on two photos and check each filter."
+title: "The Data Engine: Three Stages to a Billion Masks"
+description: "First SAM helps people, then people help SAM, then SAM works alone. We follow the three stages, count what each one cost, and see why a person could not have done the last one."
 part: 4
-covers: "§4, §5, §6, Figures 2, 5, 6, 7, Tables 1, 2, 6, Appendix B, Appendix C"
+covers: "§4, Appendix B (Automatic mask generation model)"
 date: 2026-10-17
 tags: [sam, segmentation, datasets, data-engine, computer-vision]
 ---
 
-SAM learned from 1.1 billion masks, and SAM drew almost all of them itself. This part shows how a model can make its own training data, how the team checked that data, and what the data contains. We also rebuild the machine that drew the masks, with the released model, on two photos.
+A new cook starts in a kitchen. In the first weeks, the chef cooks and the new cook hands over the knives. Later, the new cook makes the easy dishes, and the chef only the hard ones. One day, the chef goes home, and the kitchen still works.
+
+The makers of Segment Anything needed a billion masks, and a mask is the exact outline of one object in a photo. No website has them. So they let their own model, SAM, grow up like that cook. **How do you get from a model that helps a little to a model that labels eleven million photos alone?**
 
 ## Why a data engine {§4}
 
@@ -18,14 +20,14 @@ SAM learned from 1.1 billion masks, and SAM drew almost all of them itself. This
 >
 > **What it means:**
 >
-> Language models learn from text that people already wrote, and the web has trillions of words of it. Nobody puts masks on the web. A photo on a website has no outline of each object. So the team had to make the masks.
+> Language models learn from text that people already wrote, and the web has trillions of words of it. Masks are rare there. A photo on a website has no outline of each object. So the team had to make the masks.
 >
 > Drawing masks by hand is slow, so the team used the model to help. At first, the model helps a person. Later, the person helps the model. At the end, the model works alone. Each stage makes more masks, and the masks train a better model for the next stage.
 
 > [!DEFINITION] Data engine
-> A loop that makes training data with the help of the model that the data trains. The model proposes masks, people accept or correct them, the corrected masks train a better model, and the better model proposes better masks. Part 1 called this "model-in-the-loop" annotation.
+> A loop that makes training data with the help of the model that the data trains. The model proposes masks, people accept or correct them, the corrected masks train a better model, and the better model proposes better masks. The paper also calls this "model-in-the-loop" annotation.
 
-Part 1 gave the three stages in short. The picture below collects every number that Section 4 gives for them.
+The picture collects every number that Section 4 gives for the three stages.
 
 {{FIG:p4_engine|The three stages of the data engine with the numbers of Section 4. People drew the masks of stages 1 and 2 with SAM's help: 10.2 million masks. SAM alone drew the 1.1 billion masks of stage 3.}}
 
@@ -38,7 +40,7 @@ Part 1 gave the three stages in short. The picture below collects every number t
 >
 > **What it means:**
 >
-> This is the click game of Part 2, with a person in place of the simulator. The person clicks on an object, SAM draws a mask at once, and the person adds a point to fix it. Where SAM cannot get an edge right, the brush and the eraser change single pixels.
+> This is a game of clicks: a person points, and the model answers. The person clicks on an object, SAM draws a mask at once, and the person adds a point to fix it. Where SAM cannot get an edge right, the brush and the eraser change single pixels.
 >
 > "No semantic constraints" is the key choice. Most datasets give the annotator a list of classes, for example the 80 object types of COCO, and only objects of those classes get masks. Here, any object counts, even one with no name in a list. The team did not even save the names. So SA-1B has masks with no labels at all: only "this is one thing".
 >
@@ -54,9 +56,9 @@ Part 1 gave the three stages in short. The picture below collects every number t
 >
 > **What it means:**
 >
-> Here the loop turns. Each retrain makes SAM better, and a better SAM needs fewer correction clicks. So the same annotator draws a mask in 14 seconds in place of 34. The model grew too: it started as the smallest encoder, ViT-B, and ended as ViT-H, the model of Part 3.
+> Here the loop turns. Each retrain makes SAM better, and a better SAM needs fewer correction clicks. So the same annotator draws a mask in 14 seconds in place of 34. The model grew too: it started as the smallest encoder, ViT-B, and ended as ViT-H, the largest one.
 >
-> The comparison with boxes is striking. A **bounding box** (Part 2) is the cheapest label in computer vision. A mask that costs only twice as much as a box makes masks affordable at scale.
+> The comparison with boxes is striking. A **bounding box**, the smallest frame around an object, is a cheap and common label in computer vision. A mask that costs only twice as much as a box makes masks affordable at scale.
 
 Our script did the divisions:
 
@@ -84,7 +86,7 @@ The paper gives only the ratios; the 91 and 7 seconds are our arithmetic from th
 > Why did the time go up to 34 seconds? The remaining objects are the hard ones. The number of masks per picture rose to 72, so each picture now had many more labelled objects.
 
 > [!DEFINITION] Object detector
-> A model that finds objects in a picture and draws a bounding box around each one, usually with a class name and a confidence score. YOLO and Faster R-CNN (the Background page) are detectors. With one generic class, "object", a detector finds things of any kind.
+> A model that finds objects in a picture and draws a bounding box around each one, usually with a class name and a confidence score. YOLO ([the road to SAM](background-the-road-to-sam.md)) is a detector. So is Faster R-CNN, the one that the team used. With one generic class, "object", a detector finds things of any kind.
 
 ```text
 stage 2: 5.9M new masks / 180k images = 32.8 new masks per image (72 per image with the automatic ones)
@@ -100,20 +102,20 @@ stages 1 + 2: 10.2M masks; retrains: 6 + 5 = 11
 >
 > **What it means:**
 >
-> The two reasons fit together. Ten million masks made SAM good. The three outputs of Part 3 made SAM safe to use with no person. A click on a cat's ear gives the ear, the head and the cat, so no meaning is lost.
+> The two reasons fit together. Ten million masks made SAM good. The three outputs made SAM safe to use with no person. A click on a button can give the button, the shirt and the person, so fewer meanings are lost.
 >
 > A "regular grid" is a net of points at equal distances. The program clicks once on each point of the net, as a very patient annotator who clicks everywhere. On a picture of 640 × 480 pixels, the 32 × 32 points are 20 pixels apart across and 15 pixels apart down.
 
-We did the same on the cat photo of the earlier parts, with the released ViT-H. Each grid point is one prompt, and each prompt gives three masks:
+We did the same on our cat photo, with the released ViT-H. Each grid point is one prompt, and each prompt gives three masks:
 
-<figure><img src="/img/papers/sam/p4-grid.png" alt="Four copies of the cat photo. The first has a net of 1,024 small green dots over the whole photo, with one red dot on the head of the left cat. The other three show the three masks of that point: the head and a front leg with a ragged edge (rejected), the cat without its tail, and the whole cat" loading="lazy" /><figcaption>The 32 × 32 grid on the cat photo, and the three masks of one grid point (red dot). Each mask carries two numbers, the predicted IoU and the stability; the filters below use them.</figcaption></figure>
+<figure><img src="/img/papers/sam/p4-grid.png" alt="Four copies of the cat photo. The first has a net of 1,024 small green dots over the whole photo, with one red dot on the head of the left cat. The other three show the three masks of that point: the head and a front leg with a ragged edge (rejected), the cat without its tail, and the whole cat" loading="lazy" /><figcaption>The 32 × 32 grid on the cat photo, and the three masks of one grid point (red dot). Each mask carries two numbers, the predicted IoU and the stability. The filters use them.</figcaption></figure>
 
 ```text
 grid: 32 x 32 = 1024 points; first point at (10.0, 7.5) px, spacing 20.0 px across and 15.0 px down
 candidates: 1024 points x 3 masks = 3072
 ```
 
-So one photo gives 3,072 **candidate** masks. Most are poor or are copies of each other. The next lines of the paper say how SAM keeps the good ones.
+So the full photo gives 3,072 **candidate** masks. (The paper also runs on 20 zoomed crops, which brings the count to 9,216.) Most are poor or are copies of each other. The next lines of the paper say how SAM keeps the good ones.
 
 > [!PAPER] · §4 · page 6
 > [![The end of the Fully automatic paragraph: confident masks by the IoU prediction, stable masks by thresholding the probability map at 0.5 minus and plus delta, non-maximal suppression to filter duplicates, zoomed-in crops, and 1.1B masks in total](/img/papers/sam/p4-auto-2.png)](/img/papers/sam/p4-auto-2.png)
@@ -122,11 +124,77 @@ So one photo gives 3,072 **candidate** masks. Most are poor or are copies of eac
 >
 > **What it means:**
 >
-> Three questions sort the 3,072 candidates. Is SAM sure about this mask? Does the mask keep its shape if we cut it a little differently? Is it a copy of a mask that we already have? Each question is one filter.
+> Three questions sort the 3,072 candidates. Is SAM sure about this mask? Does the mask keep its shape if we cut it a little differently? Is it a copy of a mask that we already have? Each question is one filter. The [next page](sam-which-masks-to-keep.md) works them out.
 >
 > The crops answer a fourth problem. A 32 × 32 net has holes 20 pixels wide on our photo, and much wider holes on a large SA-1B picture. A small object can fall between the points. Zooming into parts of the picture makes the net finer.
 
-Appendix B gives the exact rules. We take them one at a time and apply each to our candidates.
+[Which masks to keep](sam-which-masks-to-keep.md) takes these rules one at a time and applies each to our candidates.
+
+## The model that drew the masks {§B}
+
+The SAM that you can download did not draw SA-1B. A sister model did:
+
+> [!PAPER] · §B · page 18
+> [![The Automatic mask generation model paragraph: a special version of SAM, trained on manual and semi-automatic data only, for 177,656 iterations, with point and mask prompts only, and a mask decoder of 3 layers](/img/papers/sam/p4-b-model.png)](/img/papers/sam/p4-b-model.png)
+>
+> **What it says:** the team "trained a special version of SAM" for this stage. It "was trained on manual and semi-automatic data only", for "177656 iterations instead of 90k", with "only point and mask prompts (no boxes)", and "the mask decoder used 3 layers instead of 2".
+>
+> **What it means:**
+>
+> The order matters. The masks of SA-1B could not come from a model trained on SA-1B, because SA-1B did not exist yet. So the generator learned from the 10.2 million masks of stages 1 and 2. The released SAM was then trained on SA-1B, the output of the generator.
+>
+> The other changes trade speed for quality. A third decoder layer costs time at each prompt, but this model worked offline. It never needed to answer a user in 50 ms. And because the grid uses only points, the model did not need to learn boxes.
+>
+> Two more changes are in the same paragraph. The training used "large-scale jitter": each picture is made larger or smaller at random, so an object comes in many sizes. And it took only 4 points for each mask, where the normal training takes 9. That made the training faster, and it did no harm when the model gets one point, as it does from the grid.
+
+> [!TAKEAWAYS] Key takeaways
+> - **The web has no masks, so the team built a data engine.** The model helps to make the data, and the data makes the model better.
+> - **Stage 1:** people click with SAM's help. 4.3M masks, from 34 down to 14 seconds for each mask, 6 retrains.
+> - **Stage 2:** SAM fills in the sure masks, and people add the hard objects. 5.9M masks, 5 retrains.
+> - **Stage 3:** SAM alone, with a grid of 32 × 32 points. 1.1B masks on 11M pictures.
+> - **A special SAM drew SA-1B.** It learned only from stages 1 and 2, because SA-1B did not exist yet.
+
+## Check yourself
+
+<details>
+<summary>The time for each mask went from 34 to 14 seconds in stage 1, and back to 34 in stage 2. Is that a step back?</summary>
+
+No. In stage 2, SAM had already done the easy masks. The people worked only on the hard, small and hidden objects.
+
+</details>
+
+<details>
+<summary>Why could stage 3 work only with a model that gives three masks?</summary>
+
+A grid point can lie on a button, a shirt and a person at the same time. With three answers, the common meanings fit, and nobody has to choose.
+
+</details>
+
+<details>
+<summary>How many years of work are 1.1 billion masks at 14 seconds each, without a pause?</summary>
+
+$$1.1 \times 10^9 \times 14$$ seconds are 4.28 million hours, so 488 years.
+
+</details>
+
+## Try it yourself
+
+Take a photo and put a sheet with a 5 × 5 net of dots on it, or imagine one. For each dot, write down the smallest thing and the largest thing under it. How many different things do your 25 dots find, and which small things fall between the dots?
+
+**Next:** [Which masks to keep](sam-which-masks-to-keep.md) takes the 3,072 raw masks of one photo and throws away all but 23.
+
+<!--PAGE
+slug: sam-which-masks-to-keep
+title: "Which Masks to Keep: From 3,072 to 23"
+description: "A program clicks 1,024 times on one photo and gets 3,072 masks. Most are copies or guesses. We rebuild the filters of the paper, work the stability score by hand and match the library mask for mask."
+covers: "§4 (Fully automatic), Appendix B"
+-->
+
+A mask marks the pixels of one object. Click on a cat's paw, and SAM may outline the paw, the leg or the whole cat. So it gives three masks for each click.
+
+In the automatic stage, a program clicks on a net of 32 × 32 points over a photo. That makes $$1{,}024 \times 3 = 3{,}072$$ masks, and many of them show the same thing. **Which of the 3,072 masks are good, which are copies, and how can a program know that with no person to ask?**
+
+Three numbers decide: how sure SAM is, how stable the mask is, and how much it overlaps a better one.
 
 ## Appendix B: the three filters {§B}
 
@@ -137,16 +205,18 @@ Appendix B gives the exact rules. We take them one at a time and apply each to o
 >
 > **What it means:**
 >
-> The paper writes the thresholds as percentages: 88.0 means 0.88, and 95.0 means 0.95. Each filter uses a number that SAM already computes. The predicted IoU is the score of the IoU head of Part 3. The stability comes from the mask logits. The size is a count of pixels.
+> The paper writes the thresholds as percentages: 88.0 means 0.88, and 95.0 means 0.95. Each filter uses a number that SAM already computes. The predicted IoU is the score that SAM gives to each of its masks. The stability comes from the mask logits. The size is a count of pixels.
 >
 > The last sentence is honest about where the numbers come from. Nothing in theory says "0.88". The team tried values, showed the results to annotators, and kept the values that gave many good masks.
 
 > [!DEFINITION] Threshold (cut-off)
-> A fixed value that turns a number into a yes or a no. "Predicted IoU above 0.88" keeps a mask with 0.91 and removes a mask with 0.85. An **IoU threshold** is a threshold on an IoU value. [Part 1](/papers/sam/part-1-the-big-idea/) defined IoU: the overlap of two masks divided by their union.
+> A fixed value that turns a number into a yes or a no. "Predicted IoU above 0.88" keeps a mask with 0.91 and removes a mask with 0.85. An **IoU threshold** is a threshold on an IoU value. [IoU](sam-one-click-three-masks.md) is the overlap of two masks divided by their union.
 
 ### Filter 1: is SAM confident?
 
-The IoU head of Part 3 predicts how well each mask fits the object it covers. A score of 0.95 means "I think this mask overlaps the true object with an IoU of about 0.95". Filter 1 keeps only masks with a predicted IoU above 0.88. On the cat photo:
+A small part of SAM, the [IoU head](sam-how-sam-learns.md), predicts how well each mask fits the object it covers. A real IoU is the number of shared pixels, divided by the number of pixels in either mask. It lies between 0 and 1.
+
+The head must guess it, with no correct mask to look at. A score of 0.95 means "I think the IoU with the true object is about 0.95". Because it is a guess, it can come out a little above 1. Filter 1 keeps only masks with a predicted IoU above 0.88. On the cat photo:
 
 ```text
   predicted IoU > 0.88:                     2507  (removed 565)
@@ -162,7 +232,7 @@ These masks are not nonsense, but they are not clear objects either. The first o
 
 The second filter asks a different question. Think of a drawing made with a soft pencil. If you trace it with a thin pen, then with a thick marker, a clear drawing gives almost the same shape twice. A fuzzy drawing gives two very different shapes. The stability score measures this.
 
-SAM's mask is really a map of logits, one number for each pixel (Part 2 defined logits). The mask is the set of pixels with a logit above 0. Now cut the same map at +1 and at −1. The pixels above +1 form a smaller mask; the pixels above −1 form a larger mask. Every pixel above +1 is also above −1, so the small mask sits inside the large one.
+SAM's mask is really a map of logits, one number for each pixel (a logit is the raw score before it becomes a probability). The mask is the set of pixels with a logit above 0. Now cut the same map at +1 and at −1. The pixels above +1 form a smaller mask; the pixels above −1 form a larger mask. Every pixel above +1 is also above −1, so the small mask sits inside the large one.
 
 $$
 S = \text{IoU}\big(M_{+1}, M_{-1}\big) = \frac{|M_{+1} \cap M_{-1}|}{|M_{+1} \cup M_{-1}|} = \frac{|M_{+1}|}{|M_{-1}|}, \qquad M_{c} = \{\, \text{pixels } i : \ell_i > c \,\}
@@ -176,7 +246,7 @@ Read it from right to left:
 - Because $$M_{+1}$$ is inside $$M_{-1}$$, their intersection is $$M_{+1}$$ and their union is $$M_{-1}$$. So the IoU is a plain ratio of two counts.
 - $$S$$ is near 1 when few pixels have a logit between −1 and +1. Those pixels are the unsure ones.
 
-Section 4 describes the same rule with probabilities: cut "at 0.5 − δ and 0.5 + δ". A logit of +1 is a probability of 0.731, and a logit of −1 is 0.269. So the two descriptions agree with $$\delta = 0.231$$:
+Section 4 describes the same rule with probabilities: cut "at 0.5 − δ and 0.5 + δ". A logit $$z$$ becomes a probability with $$p = 1 / (1 + e^{-z})$$. For $$z = 1$$, this is $$1 / (1 + 0.368) = 0.731$$. For $$z = -1$$, it is $$1 / (1 + 2.718) = 0.269$$. Both are 0.231 away from 0.5, so the two descriptions agree with $$\delta = 0.231$$:
 
 ```text
   logit +1 = probability 0.731;  logit -1 = probability 0.269  -> in the words of Section 4: 0.5 - delta and 0.5 + delta with delta = 0.231
@@ -195,7 +265,7 @@ The mask itself has 5 pixels. But 4 of the 7 pixels near the mask sit between �
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_cut"></div><figcaption>The pink sheet is the cut-off, and the bars that stand above it are the mask. Move it from 0 to +1 and to −1. This mask changes from 3 to 7 pixels, so it is not stable. A good mask hardly changes.</figcaption></figure>
 
-Now the real thing. Here are the three masks of the grid point on the head of the left cat, the red dot in the grid picture.
+Now the real thing. Here are the three masks of one grid point on the head of the left cat.
 
 ```text
 the three masks of grid point 205 at (270, 98):
@@ -245,7 +315,7 @@ Sometimes a point on a plain background gives a mask of the whole picture. Such 
 
 ## Appendix B: duplicates and crops {§B}
 
-2,127 masks pass the three filters, but the photo shows only a few dozen objects. Many grid points sit on the same object, so they give the same mask again and again. The blanket under the cats is one region, but 563 grid points lie on it:
+2,127 masks pass the three filters, but the photo shows only a few dozen objects. Many grid points sit on the same object, so they give the same mask again and again. The blanket under the cats is one region. But masks from 563 grid points have almost the same box as the blanket:
 
 ```text
 duplicates: candidates (after the filters) whose box overlaps a final mask by more than 0.7
@@ -269,7 +339,7 @@ duplicates: candidates (after the filters) whose box overlaps a final mask by mo
 
 **Non-maximum suppression** is a greedy rule from object detection. Sort all masks by score, from the best down. Take the best mask and keep it. Delete every other mask whose box overlaps it with an IoU above 0.7. Then take the best mask that is left, and repeat until no mask is left.
 
-Think of a class photo where each student was photographed many times. You sort the photos by quality. You keep the best photo of the first face, and you throw away all other photos of that face. Then you go to the best photo that is left, which shows a new face.
+Think of 3,072 holiday photos that show the same few faces. You sort them by quality. You keep the best photo of the first face, and you throw away all other photos of that face. Then you go to the best photo that is left, which shows a new face.
 
 Here is our version, in a few lines. It gives the same result as the NMS of `torchvision`; the script checks this on every crop.
 
@@ -301,14 +371,16 @@ NMS example: duplicate with box IoU 0.889, predicted IoU 1.015 (kept mask: 1.017
 NMS example: duplicate with box IoU 0.755, predicted IoU 1.001 (kept mask: 1.017), mask IoU 0.740
 ```
 
-The right-hand example shows the price of the shortcut. Its mask covers the sofa too, so the masks overlap only by 0.740. But its box is almost the same as the box of the blanket, so NMS treats it as a copy. The scores of 1.015 and 1.017 are above 1; Part 3 explained that the IoU head can overshoot a little when it is very sure.
+The right-hand copy covers a part of the sofa too, so its mask overlaps the kept mask by only 0.740. Its box overlaps by 0.755. Both numbers are above 0.7, so here the boxes and the masks give the same answer. That is not always so: two crossed skis have almost the same box and share few pixels.
+
+The scores of 1.015 and 1.017 are above 1. The IoU head is a plain network with no limit, so it can overshoot a little when it is very sure.
 
 > [!DEFINITION] NMS (non-maximum suppression)
 > A rule that removes duplicate predictions. Sort the predictions by score. Keep the best one, and remove every prediction that overlaps it by more than a threshold (here, a box IoU of 0.7). Repeat with the best prediction that is left.
 
 ### Zoomed-in crops
 
-On the car photo, the crops add many small masks. We resized the photo to 1500 × 1000 pixels, the size of the released SA-1B pictures (shortest side 1500). The paper cut its crops from the original high-resolution pictures; we cut ours from the resized photo.
+On the car photo, the crops add many small masks. We resized the photo to 1500 × 1000 pixels. That is smaller than the released SA-1B pictures, whose *shortest* side is 1500. The paper cut its crops from the original high-resolution pictures; we cut ours from the resized photo.
 
 ```text
 crops: 21 = 1 full picture + 4 (2 x 2) + 16 (4 x 4); sizes 921 x 671 and 503 x 378 px; points 32 x 32, 16 x 16 and 8 x 8
@@ -322,7 +394,7 @@ Why does a crop help? SAM always reads a picture at 1024 pixels on its long side
 scale that SAM applies: full car photo 1024 / 1500 = 0.68; a 4 x 4 crop 1024 / 503 = 2.04 -> an object looks 3.0x larger in the crop
 ```
 
-A hubcap looks three times larger in a small crop than in the full photo. The 8 × 8 points of the crop also sit closer together on it.
+A hubcap looks three times larger in a small crop than in the full photo. The crop also adds new places to click. Its own net of 8 × 8 points is wider, though. It has a point every 63 × 47 pixels of the photo, and the net of the full picture has one every 47 × 31.
 
 The crops bring one new problem. An object cut by the edge of a crop gives a half mask. So a mask that touches an inner edge of its crop (an edge that is not also an edge of the picture) is removed. When the same object appears in several crops, NMS across crops keeps the mask from the most zoomed-in crop.
 
@@ -352,7 +424,7 @@ The crops raise the count from 70 to 101 masks. 78 of the 101 come from crops, a
 > [!DEFINITION] Connected component
 > A group of mask pixels that touch each other (here, also at the corners). A mask with two separate islands has two connected components. A hole is a connected component of the pixels outside the mask that does not touch the edge of the picture.
 
-On the cat photo, the clean-up changed 7 masks and removed 3. A last NMS then prefers the masks that did not change:
+On the cat photo, 30 masks reach the clean-up. It changes 7 of them and removes 3, which leaves 27. A last NMS prefers the masks that did not change, and it removes 4 more. So 23 are left:
 
 ```text
   pieces and holes under 100 px: 7 masks changed, 3 removed; NMS again: 23 final masks
@@ -371,20 +443,56 @@ pipeline: 30 masks;  ours before the clean-up: 30 masks (after it: 23)
 each of our masks against its best match in the pipeline output: IoU >= 0.99 for 30 of 30, lowest 1.000;  pipeline masks with a match >= 0.99 in ours: 30 of 30
 ```
 
-The two lists are the same, mask for mask. So the steps above are the whole stage.
+The two lists are the same, mask for mask. This checks the filters and NMS on the full picture. It does not check our crops, the 95% filter or the clean-up.
 
-What can our run not show? It used the released SAM ViT-H. The masks of SA-1B came from a special model, which the paper describes next and which was not released. Our two photos are also far from the variety of 11 million pictures.
+What can our run not show? It used the released SAM ViT-H. The masks of SA-1B came from [a special model](part-4-data-engine-and-sa-1b.md), which was not released. Our two photos are also far from the variety of 11 million pictures.
 
-> [!PAPER] · §B · page 18
-> [![The Automatic mask generation model paragraph: a special version of SAM, trained on manual and semi-automatic data only, for 177,656 iterations, with point and mask prompts only, and a mask decoder of 3 layers](/img/papers/sam/p4-b-model.png)](/img/papers/sam/p4-b-model.png)
->
-> **What it says:** the team "trained a special version of SAM" for this stage. It "was trained on manual and semi-automatic data only", for "177656 iterations instead of 90k", with "only point and mask prompts (no boxes)", and "the mask decoder used 3 layers instead of 2".
->
-> **What it means:**
->
-> The order matters. The masks of SA-1B could not come from a model trained on SA-1B, because SA-1B did not exist yet. So the generator learned from the 10.2 million masks of stages 1 and 2. The released SAM was then trained on SA-1B, the output of the generator.
->
-> The other changes trade speed for quality. A third decoder layer costs time at each prompt, but this model ran once for each picture, offline. It never needed to answer a user in 50 ms. And because the grid uses only points, the model did not need to learn boxes.
+> [!TAKEAWAYS] Key takeaways
+> - **Three filters:** predicted IoU above 0.88, stability at least 0.95, and less than 95% of the picture.
+> - **Stability is an IoU of two cut-offs.** Cut the same map at logit +1 and at −1. A sharp mask hardly changes. One of ours had a predicted IoU of 0.916 and a stability of 0.024.
+> - **NMS removes the copies.** On the cat photo, 2,127 masks pass the filters and 30 stay. The blanket alone has copies from 563 grid points.
+> - **Crops find small things.** On the car photo, 20 crops raise the count from 70 to 101 masks.
+> - **Our version equals the library** on the full cat photo, before the clean-up: all 30 masks match.
+
+## Check yourself
+
+<details>
+<summary>A mask has 9,700 pixels above +1 and 10,000 above −1. Does it pass filter 2?</summary>
+
+Yes. The stability is $$9{,}700 / 10{,}000 = 0.97$$, which is at least 0.95.
+
+</details>
+
+<details>
+<summary>Why do we need both filter 1 and filter 2?</summary>
+
+They see different faults. SAM can be confident about an object and unsure about its edge, or draw a sharp edge around nothing useful.
+
+</details>
+
+<details>
+<summary>Two different objects have almost the same box. What does box NMS do, and is it right?</summary>
+
+It removes the one with the lower score. That is wrong here, and it is the price for comparing four numbers and not thousands of pixels.
+
+</details>
+
+## Try it yourself
+
+Run NMS by hand. Mask A has the score 0.98, B has 0.95 and C has 0.93. The box IoUs are A-B 0.75, A-C 0.60 and B-C 0.80. Which masks stay at a threshold of 0.7? (A and C. B goes first, so it can no longer remove C.)
+
+**Next:** [SA-1B, the dataset](sam-sa-1b-the-dataset.md) looks at what came out when this machine ran on eleven million photos.
+
+<!--PAGE
+slug: sam-sa-1b-the-dataset
+title: "SA-1B: Is a Billion Machine-Made Masks Any Good?"
+description: "No person drew a single released mask. We read how the team checked them, what the pictures look like, and how you compare the size and the shape of masks between datasets."
+covers: "§5, Figures 2, 5 and 6"
+-->
+
+A student writes a textbook, and the next class learns from it. If the student believed that whales are fish, the whole class will believe it too.
+
+SA-1B has this risk. It is the dataset of the Segment Anything project: 11 million photos with 1.1 billion masks, and a model drew all of them. **How do you check masks that no person drew, and what do you compare them with?** The answer needs a small experiment with professionals and two simple measures of size and shape.
 
 ## The dataset: SA-1B {§5}
 
@@ -395,11 +503,11 @@ What can our run not show? It used the released SAM ViT-H. The masks of SA-1B ca
 >
 > **What it means:**
 >
-> Each adjective of the first sentence is a promise, and the next paragraphs check them one by one. "Licensed" means that the team bought the right to use the photos. Many datasets were scraped from the web with no such right. "Privacy protecting" means that faces and number plates are blurred.
+> Each adjective of the first sentence is a promise, and the next paragraphs check them one by one. "Licensed" means that the team has the right to use the photos. Many datasets were collected from the web with no such right. "Privacy protecting" means that faces and number plates are blurred.
 >
-> We did not download SA-1B for this part. It is very large, and you must accept its licence to get it. Every number about SA-1B below comes from the paper.
+> We did not download SA-1B, because it is very large. Every number about SA-1B on this page comes from the paper.
 
-Figure 2 shows what the masks look like. Part 1 showed the whole figure; here are its busiest rows:
+Figure 2 shows what the masks look like. Here are its busiest rows ([the whole figure is here](sam-data-that-did-not-exist.md)):
 
 > [!PAPER] · Figure 2 · page 3
 > [![The bottom rows of Figure 2: photos with 300 to 400, 400 to 500 and more than 500 masks, such as a market stall, fruit boxes, a café from above, a shop shelf, a mosaic and a pile of fruit, each covered with coloured masks](/img/papers/sam/p4-figure2.png)](/img/papers/sam/p4-figure2.png)
@@ -408,7 +516,7 @@ Figure 2 shows what the masks look like. Part 1 showed the whole figure; here ar
 >
 > **What it means:**
 >
-> These are the pictures where the crops pay off: shelves of tins, boxes of fruit, a mosaic of small stones. Each tin and each fruit gets its own mask. A person would never label 500 objects in one picture. A program that clicks 3,072 times and keeps the good answers does it without effort.
+> These are the pictures where the crops pay off: shelves of tins, boxes of fruit, a mosaic of small stones. A mask can be one tin, a part of it or a whole shelf. To draw 500 masks by hand would take a person many hours. A program that clicks thousands of times and keeps the good answers needs no person. The figure does not tell us how many objects SAM missed.
 
 > [!PAPER] · §5 · page 6
 > [![The Images paragraph of Section 5: 3300×4950 pixels on average, released with the shortest side at 1500 pixels, much larger than COCO images of about 480×640, faces and licence plates blurred](/img/papers/sam/p4-images.png)](/img/papers/sam/p4-images.png)
@@ -433,15 +541,19 @@ grid spacing on an average SA-1B picture: 103 x 155 px; in the 1024 frame that S
 >
 > **What it means:**
 >
-> The 99.1% is easy to check: 10.2 million masks came from people, out of 1,129 million. The surprise is the last sentence. The team threw away the 10.2 million masks that people drew, the most careful masks of the project. The released dataset is all machine-made.
+> The 99.1% is easy to check.
 >
-> Why? Section 7 of the paper tests it. SAM trained on the automatic masks alone is almost as good as SAM trained on all masks (Part 5 shows the numbers). One kind of mask also keeps the dataset simple and uniform.
+> Stages 1 and 2, with people, gave 10.2 million masks. Stage 3 gave about 1,129 million. So the automatic share is $$1{,}129 / (1{,}129 + 10.2) = 99.1\%$$. 
+>
+> The last sentence is the surprise. The 10.2 million earlier masks trained the model that made the others, but they are not in the release. The released dataset is all machine-made.
+>
+> Why? Section 7 of the paper tests it. SAM trained on the automatic masks alone is almost as good as SAM trained on all masks ([what matters most](sam-what-matters-most.md) shows the numbers). One kind of mask also keeps the dataset simple and uniform.
 
 ```text
 stage 3: 1.1B masks / 11M images = 100 masks per image; share made fully automatically: (1129M - 10.2M) / 1129M = 99.1%
 ```
 
-### Are the automatic masks good? {§5}
+## Are the automatic masks good? {§5}
 
 > [!PAPER] · §5 · page 6
 > [![The Mask quality paragraph: 500 images with about 50k masks corrected by professional annotators; 94% of pairs have more than 90% IoU and 97% more than 75% IoU; inter-annotator consistency is 85-91% IoU](/img/papers/sam/p4-quality.png)](/img/papers/sam/p4-quality.png)
@@ -452,12 +564,12 @@ stage 3: 1.1B masks / 11M images = 100 masks per image; share made fully automat
 >
 > The test is simple. Give SAM's mask to a professional and say "fix it". If the professional changes almost nothing, the mask was good. The IoU between the mask before and after the fix measures how much changed.
 >
-> For 94% of the masks, the fix changed less than 10% of the union. Now the comparison. When two professionals draw the same object from scratch, their masks agree at an IoU of only 85% to 91%. So SAM's masks differ from a corrected version less than two people differ from each other.
+> For 94% of the masks, the fix changed less than 10% of the union. Now the comparison. In earlier studies, two people who label the same object agree at an IoU of about 85% to 91%. So the automatic masks look good. But be careful: to correct a mask is not the same task as to draw a new one. The numbers do not prove that SAM agrees better than two people do.
 >
 > There is a catch that the paper does not hide. The annotators started from SAM's mask, and a person who edits a mask tends to keep what is already there. That is why Section 7 adds a second check, human ratings of masks from different sources.
 
 > [!DEFINITION] Inter-annotator consistency
-> How much two annotators agree when they label the same thing on their own. For masks, it is the IoU between two people's masks of one object. It sets a ceiling: a model cannot be judged more precisely than people agree with each other.
+> How much two annotators agree when they label the same thing on their own. For masks, it is the IoU between two people's masks of one object. It is a useful yardstick: if people differ by 10%, a model that differs by 10% is not clearly wrong.
 
 ```text
 mask quality study: 500 images, ~50k masks -> ~100 masks per image; 94% of ~50k = ~47,000 pairs above 0.90 IoU
@@ -465,7 +577,7 @@ mask quality study: 500 images, ~50k masks -> ~100 masks per image; 94% of ~50k 
 
 We cannot repeat this study. It needs professional annotators and the SA-1B pictures.
 
-### Mask properties: where, how many, how big, what shape {§5}
+## Mask properties: where, how many, how big, what shape {§5}
 
 > [!PAPER] · Figure 5 · page 6
 > [![Figure 5: five heat maps of mask centre positions, for SA-1B, LVIS v1, COCO, ADE20K and Open Images; SA-1B and ADE20K spread more toward the corners, COCO and Open Images are concentrated at the centre](/img/papers/sam/p4-figure5.png)](/img/papers/sam/p4-figure5.png)
@@ -497,7 +609,7 @@ $$
 s = \sqrt{\frac{\text{mask area}}{\text{picture area}}}
 $$
 
-The square root turns an area into a length. A mask that fills a quarter of the picture has $$s = \sqrt{0.25} = 0.5$$: its side is about half the side of the picture. A mask of 1% of the picture has $$s = 0.1$$.
+The square root turns an area into a length. A mask that fills a quarter of the picture has $$s = \sqrt{0.25} = 0.5$$. In a square picture, a square mask of that size has half the side length. A long, thin mask with the same area gets the same $$s$$. A mask of 1% of the picture has $$s = 0.1$$.
 
 The **concavity** of a mask is
 
@@ -515,7 +627,7 @@ tiny example: a 4 x 4 square with a 2 x 2 bite: area 12, convex hull area 14, co
 > A shape is **convex** when the straight line between any two of its points stays inside the shape: a disc, a square, an egg. A shape is **concave** when some of those lines leave the shape: a crescent, the letter L, a cat with its legs out. The **convex hull** is the smallest convex shape that contains the shape.
 
 > [!DEFINITION] Stratified sampling
-> Sampling in groups. Split the masks into bins by size, and draw the same share from each bin. Large masks tend to have more complex outlines, so a dataset with more large masks would look more concave. Stratified sampling removes this effect before the comparison.
+> Sampling in groups. Split the masks into bins by size. Then sample from each dataset so that all samples have the same mix of sizes. The paper says that concavity depends on the mask size. With the same mix of sizes, a difference in concavity is not just a difference in size.
 
 The legend of Figure 6 gives the size of each dataset. Our script did the divisions:
 
@@ -524,7 +636,7 @@ dataset sizes (Figure 6 legend): masks per image: SA-1B 103, Open Images 2.7, AD
   SA-1B / Open Images: images 11x, masks 418x, masks per image 38x; SA-1B / ADE20K masks per image 4.1x (the paper: 3.5x, from exact counts)
 ```
 
-With the rounded numbers of the legend, we get 38 times and 4.1 times, where the paper says 36 and 3.5. The paper computed its ratios from exact counts that the legend does not print, so the small gap is rounding.
+With the rounded numbers of the legend, we get 38 times and 4.1 times, where the paper says 36 and 3.5. The paper does not explain the gap, and rounding alone is too small to explain the 4.1. So take the ratios as "about 40 times" and "about 4 times".
 
 We can compute the same three properties on our own output. This is a tiny sample, two photos and 130 masks, with crops on both. It is not SA-1B:
 
@@ -538,7 +650,54 @@ both photos: 130 masks, 65.0 per photo (SA-1B: 1.1B / 11M = 100 per image); rela
 
 {{FIG:p4_sizes|Our 130 final masks from two photos. Left: most masks are small, with a relative size under 0.1, as in the SA-1B curve of Figure 6. Right: most masks are almost convex, with a concavity under 0.1.}}
 
-The pattern is the same as in Figure 6: many small masks, and most of them close to convex. Most masks on the car are windows, wheels, hubcaps and marks on the road. The few concave masks are the cats with their legs out and the blanket around them. Two photos cannot show a distribution of masks per picture; for that, you need thousands of pictures.
+Most of our masks are small: 103 of the 130 have a relative size under 0.1. That fits Figure 6, but two photos are too few for a real comparison. Most masks on the car are windows, wheels, hubcaps and marks on the road. The few concave masks are the cats with their legs out and the blanket around them. Two photos cannot show a distribution of masks per picture; for that, you need thousands of pictures.
+
+> [!TAKEAWAYS] Key takeaways
+> - **SA-1B is 11M licensed photos and 1.1B masks,** and every released mask is automatic. The masks that people drew were left out.
+> - **The check:** professionals corrected about 50k masks. 94% of the pairs keep an IoU above 90%. Two people agree only at 85% to 91%.
+> - **Small and everywhere.** SA-1B has more small masks than the others, and its masks reach further into the corners.
+> - **Two measures:** relative size is the root of an area share, and concavity is the empty space inside a rubber band.
+> - **Our 130 masks from two photos** show the same pattern: most are small and nearly convex.
+
+## Check yourself
+
+<details>
+<summary>A mask fills 4% of a picture. What is its relative size?</summary>
+
+$$\sqrt{0.04} = 0.2$$. A square mask of that size in a square picture has one fifth of its side length.
+
+</details>
+
+<details>
+<summary>A 3 × 3 square has lost one corner pixel, and its hull then has an area of 8.5. What is the concavity?</summary>
+
+The area is 8, so $$c = 1 - 8 / 8.5 = 0.059$$. It is almost convex.
+
+</details>
+
+<details>
+<summary>Why is "94% above 90% IoU" perhaps a little too kind?</summary>
+
+The professionals started from the mask of SAM. A person who edits a mask tends to keep what is already there.
+
+</details>
+
+## Try it yourself
+
+Draw the letter C on squared paper and stretch a rubber band around it, or draw the band. Count the squares in the letter and in the band, and compute the concavity. Then do the same for the letter O, filled. Which letter would a lazy model find easier to draw?
+
+**Next:** [Fair to whom?](sam-fairness.md) asks where the photos come from and whether SAM works equally well for different people.
+
+<!--PAGE
+slug: sam-fairness
+title: "Fair to Whom? Where SA-1B Comes From and Who It Serves"
+description: "Almost half of the photos in COCO come from North America. We read the tables of the paper on countries, incomes and people, learn to read a confidence interval, and find one real gap."
+covers: "§6, Tables 1, 2 and 6, Figure 7, Appendix C, Appendix F"
+-->
+
+A model learned to recognise kitchens from photos of large kitchens with a dishwasher. Then somebody shows it a room with one gas ring and a bucket. It has never seen such a kitchen, and nobody told its makers.
+
+The team behind Segment Anything asked two questions about their own work. **Where in the world do the 11 million photos of the dataset SA-1B come from? And does the model SAM cut out every person equally well?** To answer the second one, you must know when a difference between two numbers is real.
 
 ## Responsible AI {§6}
 
@@ -549,11 +708,11 @@ The pattern is the same as in Figure 6: many small masks, and most of them close
 >
 > **What it means:**
 >
-> The two questions of Part 1 come back with numbers. Where do the pictures come from? Does SAM work equally well for different people? A model trained mostly on pictures from rich countries may be weaker on streets, homes and objects from other places.
+> The two questions now get numbers. Where do the pictures come from? Does SAM work equally well for different people? A model trained mostly on pictures from rich countries may be weaker on streets, homes and objects from other places.
 >
 > A "protected attribute" is a property such as gender, age or skin colour, which must not decide how well a system works for a person.
 
-### Where the pictures come from {§6}
+## Where the pictures come from {§6}
 
 > [!PAPER] · Figure 7 · page 7
 > [![Figure 7: a world map coloured by image count per country, and a bar chart of the 50 countries with the most SA-1B images; Russia, Thailand and the USA lead](/img/papers/sam/p4-figure7.png)](/img/papers/sam/p4-figure7.png)
@@ -562,7 +721,7 @@ The pattern is the same as in Figure 6: many small masks, and most of them close
 >
 > **What it means:**
 >
-> On the bar chart, the first three bars are Russia, Thailand and the USA: Europe, Asia and North America. The bars fall fast after the first few countries, and the map shows grey and light countries in Africa and Central Asia. "More than 1000 images" is a low bar for a dataset of 11 million, but it is more than earlier datasets had.
+> On the bar chart, the first three bars are Russia, Thailand and the USA: Europe, Asia and North America. The bars fall fast after the first few countries, and the map shows grey and light countries in Africa and Central Asia. "More than 1000 images" is a low bar for a dataset of 11 million.
 
 The pictures have no GPS tags, so how does the team know the country? Appendix C explains:
 
@@ -584,9 +743,9 @@ The pictures have no GPS tags, so how does the team know the country? Appendix C
 >
 > **What it means:**
 >
-> Read the last three columns of the table. In COCO and Open Images, almost half of all pictures come from North America: 48.3% and 42.8%. In SA-1B, North America has 7.7%, and Asia and Oceania have 36.2%. So SA-1B is far less centred on one region.
+> Read the last three columns of the table. In COCO and Open Images, almost half of all pictures come from North America: 48.3% and 42.8%. In SA-1B, North America has 7.7%, and Asia and Oceania have 36.2%. So the weight moves away from North America. But SA-1B has a centre of its own: Europe gives 49.8% of its pictures.
 >
-> But look at the bottom row. Low income countries give 0.9% of the pictures in SA-1B. That is better than 0.4% and 0.5%, but still tiny. The paper says this plainly: "all datasets underrepresent Africa as well as low income countries".
+> But look at the bottom row. "Income" is the World Bank group of the *country*, not the income of the people in the photo. Low income countries give 0.9% of the pictures in SA-1B. That is better than 0.4% and 0.5%, but still tiny. The paper says this plainly: "all datasets underrepresent Africa as well as low income countries".
 >
 > The 28 million masks of Africa are the size argument. A small share of a huge dataset is still large: 28 million masks are 10 times all the masks of Open Images.
 
@@ -608,7 +767,9 @@ Table 1: masks per image in each group = #masks / #images
 
 From the rounded table, Africa gives 93.3 masks per image, just under the paper's 94; the exact counts are not printed. The point stands: the engine draws about as many masks on a picture from Lagos as on a picture from Paris. It treats every picture the same way, because no person decides what to label.
 
-### Does SAM work equally well for different people? {§6}
+The other two columns are estimates as well. COCO and Open Images do not store places either, so the team asked the photo site Flickr. It knew the place for only 24% of the COCO training pictures and for 18% of those of Open Images. The paper warns that this sample "may not fully match the full dataset distribution".
+
+## Does SAM work equally well for different people? {§6}
 
 > [!PAPER] · §6 · page 8
 > [![The Fairness in segmenting people paragraph: performance discrepancy across perceived gender presentation, age group and skin tone, with MIAP and a proprietary dataset, 1 and 3 random points; SAM performs similarly across groups; no significant difference by Fitzpatrick skin type; biases may arise in larger systems; a bias for clothing](/img/papers/sam/p4-fairness.png)](/img/papers/sam/p4-fairness.png)
@@ -617,7 +778,9 @@ From the rounded table, Africa gives 93.3 masks per image, just under the paper'
 >
 > **What it means:**
 >
-> The test is the click game again. Take a photo with a person and the person's true mask. Click one random point (or three) on the person, and compute the IoU of SAM's mask with the true mask. Average the IoU over all people of one group, and compare the groups.
+> The photos are not from SA-1B. The tests for gender presentation and age use labels of people in Open Images. The test for skin tone uses a private dataset with six types, from 1 (lightest) to 6 (darkest).
+>
+> The test is a click game. Take a photo with a person and the person's true mask. Click one random point on the person, and compute the IoU of SAM's mask with the true mask. For the test with three points, each new click goes to a place where SAM's last mask was wrong. Average the IoU over all people of one group, and compare the groups.
 >
 > The word "perceived" matters. Nobody asked the people in the photos about their gender, age or skin type. Annotators judged from the picture. So the groups describe how a person looks, not who the person is.
 
@@ -625,7 +788,7 @@ From the rounded table, Africa gives 93.3 masks per image, just under the paper'
 > The average of the IoU over many masks. Each prediction gets its IoU with the true mask, and the mIoU is the mean of these numbers. Table 2 gives it in percent: 54.4 means an average IoU of 0.544.
 
 > [!DEFINITION] Confidence interval
-> A range around a measured average that shows how sure the measurement is. Take a 95% interval of 54.4 ± 1.7. With the same test on a new sample of people, the average would usually fall between 52.7 and 56.1. If the intervals of two groups overlap, the test cannot tell the groups apart.
+> A range around a measured average that shows how sure the measurement is. Take a 95% interval of 54.4 ± 1.7. It runs from 52.7 to 56.1. If you repeat the study many times, about 95% of such intervals hold the true average. Two intervals that do not touch are a strong sign of a real difference. If they overlap a little, the groups can still differ: you must then compute the interval of the *difference*.
 
 > [!PAPER] · Table 2 · page 8
 > [![Table 2: mIoU at 1 point and 3 points with 95% confidence intervals, for perceived gender presentation, perceived age group and perceived skin tone 1 to 6; all intervals overlap within each group except older versus middle](/img/papers/sam/p4-table2.png)](/img/papers/sam/p4-table2.png)
@@ -648,7 +811,7 @@ Tables 2 and 6: 95% confidence intervals (mean +- half-width), 1 point
   clothing older     [78.1, 85.7]  middle    [77.4, 79.0]  -> overlap
 ```
 
-The clothing rows come from Appendix C, and they show the one real bias:
+The clothing rows come from Appendix C, and they show a clear gap:
 
 > [!PAPER] · §C · page 19
 > [![Table 6: SAM's mIoU segmenting clothing by perceived gender presentation and age group; the intervals for gender are disjoint, with masculine higher](/img/papers/sam/p4-table6.png)](/img/papers/sam/p4-table6.png)
@@ -659,9 +822,9 @@ The clothing rows come from Appendix C, and they show the one real bias:
 >
 > **What it means:**
 >
-> With one click, clothing on masculine-presenting people gets 81.0, and on feminine-presenting people 76.3. The intervals do not touch, so this is a real difference, not noise. The paper does not explain the cause. One guess is that clothing styles differ, for example in layers and in the borders between garments, which make one click more ambiguous.
+> With one click, clothing on masculine-presenting people gets 81.0, and on feminine-presenting people 76.3. The intervals do not touch, so this is very unlikely to be noise. The paper does not explain the cause. One guess is that clothing styles differ, for example in layers and in the borders between garments, which make one click more ambiguous.
 >
-> The difference shrinks with more information. With three clicks, it is 92.3 against 90.7. In an interactive tool, a user adds clicks until the mask is right, so the gap matters less. In an automatic system that uses one click, it matters more. That is the warning of Section 6 about "larger systems".
+> The difference shrinks with more information. With three clicks, it is 92.3 against 90.7. The paper says that the gap "closes", but the intervals still do not touch: 91.9 to 92.7 against 90.2 to 91.2. In an interactive tool, a user adds clicks until the mask is right, so the gap matters less. In an automatic system that uses one click, it matters more. That is the warning of Section 6 about "larger systems".
 
 {{FIG:p4_fairness|Mean IoU with one point and its 95% confidence interval, from Tables 2 and 6. For people, only older and middle age do not overlap. For clothing, feminine (76.3 ± 1.1) and masculine (81.0 ± 1.2) do not overlap: the one bias that the paper reports.}}
 
@@ -674,16 +837,40 @@ Our run cannot test fairness: it would need photos of many people with true mask
 Appendix F closes the paper's account of the data with three standard documents. They are a dataset card for SA-1B, an annotation card for stages 1 and 2, and a model card for SAM. They answer fixed questions, such as who made the data, what it contains and what it should not be used for. Two answers matter here. The released masks have "no categories or text", and the masks that people drew in stages 1 and 2 "will not be released".
 
 > [!TAKEAWAYS] Key takeaways
-> - **The web has no masks, so the team built a data engine.** Stage 1: people with SAM's help, 4.3M masks, 34 to 14 seconds per mask, 6 retrains. Stage 2: SAM pre-fills, people add the hard objects, 5.9M masks, 5 retrains. Stage 3: SAM alone, 1.1B masks.
-> - **The automatic stage is a grid, three filters and NMS.** 32 × 32 points give 3,072 candidate masks. Keep predicted IoU above 0.88, stability at least 0.95 and size under 95% of the picture, then remove duplicates with box NMS at 0.7.
-> - **Stability is an IoU of two cut-offs.** The mask cut at logit +1 divided by the mask cut at −1. It catches unsure masks that the IoU head trusts: one of ours had a predicted IoU of 0.916 and a stability of 0.024.
-> - **NMS removes most candidates.** On the cat photo, 2,127 masks pass the filters, and NMS leaves 30, because 563 grid points land on the blanket alone. The clean-up of pieces and holes leaves 23.
-> - **Zoomed-in crops add small objects.** On the car photo, 20 crops raise the count from 70 to 101 masks, and 78 of the 101 come from crops.
-> - **Our hand-made generator equals the library's.** All 30 masks of the transformers pipeline match ours with an IoU of 1.000.
-> - **SA-1B is 11M licensed photos and 1.1B masks, 99.1% automatic.** People's masks were left out. After a professional correction, 94% of the automatic masks keep an IoU above 0.90 with their corrected version. Two people agree only at 0.85 to 0.91.
-> - **Fairer, not fair.** North America gives 48.3% of COCO's pictures and 42.8% of Open Images', but 7.7% of SA-1B's. Low income countries still give only 0.9%. SAM segments people of all groups alike, but with one click it segments clothing on masculine-presenting people better (81.0 against 76.3).
+> - **Fairer, not fair.** North America gives 48.3% of the COCO pictures and 7.7% of the SA-1B pictures. Low income countries still give only 0.9%.
+> - **The places are estimates,** from captions for SA-1B and from Flickr for a part of the other two sets.
+> - **The groups get similar numbers of masks:** on average, 94 to 108 for each picture. Single pictures differ much more.
+> - **People:** for one click, the intervals of all groups overlap, except older against middle-aged people (62.9 against 54.5).
+> - **Clothing shows one real gap:** 81.0 for people who look masculine against 76.3 for people who look feminine. With three clicks, it shrinks to 1.6 points.
 
-**Next, in Part 5:** the zero-shot experiments. SAM against other models on 23 datasets, with one click, and on edges, object proposals, instance masks and text.
+## Check yourself
+
+<details>
+<summary>Group A scores 70 ± 3 and group B 75 ± 3. Can this test tell the two apart?</summary>
+
+Maybe. The ranges are 67 to 73 and 72 to 78, and they overlap a little. But the interval of the *difference* is $$5 \pm \sqrt{3^2 + 3^2} = 5 \pm 4.2$$, if the two samples are independent. It runs from 0.8 to 9.2 and does not hold 0. So there is a sign of a difference.
+
+</details>
+
+<details>
+<summary>Africa gives only 2.8% of the pictures. Why does the paper still call its 28 million masks a lot?</summary>
+
+SA-1B is so large that a small share is still large. 28 million masks are about 10 times all the masks of Open Images.
+
+</details>
+
+<details>
+<summary>Why does the gap for clothing matter more in an automatic system?</summary>
+
+A person adds clicks until the mask is right, and with three clicks the gap is small. A system with one click per object keeps the full gap.
+
+</details>
+
+## Try it yourself
+
+Compute the masks per picture for North America from Table 1 (80 million masks on 0.83 million pictures). Then look at the last ten photos that you took. In how many could a stranger guess the country? This is what a caption had to do for SA-1B.
+
+**Next:** [The zero-shot experiments](part-5-zero-shot-experiments.md) test SAM on 23 datasets that it never saw.
 
 <details>
 <summary>Run it yourself</summary>
@@ -704,3 +891,4 @@ python sam_part4.py        # uses facebook/sam-vit-huge
 ## The paper and the code
 
 [Segment Anything](https://arxiv.org/abs/2304.02643) (ICCV 2023) · [code and weights](https://github.com/facebookresearch/segment-anything) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/sam)
+

@@ -1,0 +1,5 @@
+beta2 = 0.98: the largest step is 1.568 learning rates, at step 212
+beta2 = 0.999: the largest step is 2.786 learning rates, at step 213
+padding per batch, given order [12, 8, 4, 6] = 30; sorted [12, 1, 3] = 16
+small start: loss 0.598, right 491 / 500; 154 of the lists occurred in training (153 right), 346 did not (338 right, 97.7%)
+the same start, embeddings x 8: loss 1.297, right 50 / 500; 154 of the lists occurred in training (39 right), 346 did not (11 right, 3.2%)

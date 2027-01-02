@@ -34,9 +34,10 @@ def jobs():
 def boxes_in_order():
     """(part slug, [screenshot names]) for every box of this paper, in the order the articles show them."""
     parts = []
-    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'transformer', 'part-*.md')):
-        n = int(re.search(r'^part:\s*(\d+)', open(f).read(), re.M).group(1))
-        parts.append((n, f))
+    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'transformer', '*.md')):
+        n = re.search(r'^part:\s*([\d.]+)', open(f).read(), re.M)      # 3.2 = part 3, second page; other pages have no part
+        if n:
+            parts.append((float(n.group(1)), f))
     out = []
     for _, f in sorted(parts):
         slug = os.path.basename(f)[:-3]

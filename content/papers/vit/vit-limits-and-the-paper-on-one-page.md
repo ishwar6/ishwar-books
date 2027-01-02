@@ -104,7 +104,7 @@ $$
 | Claim | Number | Read more |
 |---|---|---|
 | It matches or beats the best CNNs | ViT-H/14: 88.55% on ImageNet | [Part 4](part-4-results.md) |
-| It needs data | L/16: 76.53% after 1.3M pictures, 87.12% after 303M | [Part 4](part-4-results.md) |
+| It needs data | L/16: 76.53% after 1.3M pictures, 87.12% after 303M | [Part 4](vit-how-much-data.md) |
 | It is cheaper to pre-train on JFT | about 2 to 4 times less compute than a ResNet for the same mark | [Part 5.1](part-5-scaling-and-inside-vit.md) |
 | Depth and small patches help most | width helps least | [Part 5.2](vit-shape-speed-and-axial-attention.md) |
 | It learns which patches are neighbours | 61.4% without positions, 64.2% with them; the kind hardly matters | [Part 5.3](vit-filters-and-positions.md) |

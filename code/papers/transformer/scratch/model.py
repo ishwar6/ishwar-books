@@ -91,7 +91,7 @@ class PositionalEncoding(nn.Module):
 
     def __init__(self, d_model, max_len=512, layout='interleaved'):
         super().__init__()
-        # A buffer is saved with the model but is not a trained parameter.
+        # A buffer moves with the model but is not trained. persistent=False: not saved, it can be computed again.
         self.register_buffer('pe', sinusoid_table(max_len, d_model, layout), persistent=False)
 
     def forward(self, x):                       # x: (b, n, d_model)

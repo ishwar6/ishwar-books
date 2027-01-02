@@ -1,15 +1,15 @@
 ---
-title: "Fine-tuning and Results: GLUE, SQuAD and SWAG"
-description: "Sections 3.2 and 4 of the BERT paper, line by line: how one pre-trained model becomes a classifier, a question answerer and a multiple-choice solver by adding a tiny output layer, and what the results tables really say. With a real fine-tune of BERT-base on SST-2 and MRPC, and our own span search scored on the full SQuAD dev sets."
+title: "One Model, Many Tasks: Fine-tuning"
+description: "Section 3.2 of the BERT paper: every task becomes one or two texts in a fixed format and one small new layer. Why packing two texts together gives attention between them, the four task shapes of Figure 4, and why fine-tuning is cheap."
 part: 4
-covers: "§3.2, §4, A.3, A.5, B.1"
+covers: "§3.2, Appendix A.5, Figure 4"
 date: 2026-10-04
-tags: [bert, fine-tuning, glue, squad]
+tags: [bert, nlp, transformers]
 ---
 
-Part 3 built a pre-trained BERT: a model that has read 3.3 billion words and learned to fill in blanks and to tell whether two sentences belong together. Nobody has asked it to do anything useful yet.
+On Monday you need a model that says whether two questions mean the same. On Tuesday you need one that finds the answer in a manual. On Wednesday, one that marks names in contracts. Before BERT, these were three projects with three designs.
 
-This part is about the second step of the recipe: **fine-tuning**. We read Section 3.2 (how fine-tuning works), then Section 4 (the experiments on eleven tasks), and the appendix sections that go with them (A.3, A.5 and B.1). Along the way we fine-tune BERT ourselves on an Apple M5 Pro (64 GB) and check every formula in code.
+With BERT they are three short trainings of one model. It has read 3.3 billion words and learned to fill in blanks, but nobody has asked it to do anything useful yet. This page reads Section 3.2 of the paper. How do you plug a task into it, and why does one format fit them all?
 
 ## One model, many tasks {§3.2}
 
@@ -20,14 +20,14 @@ This part is about the second step of the recipe: **fine-tuning**. We read Secti
 >
 > **What it means:**
 >
-> Think of a kitchen machine with attachments that you can swap. The motor stays the same; only the attachment at the front changes. BERT is the motor. From task to task, nothing inside BERT changes. Only what goes in and what comes out changes.
+> Think of a kitchen machine with attachments that you can swap. The motor stays the same; only the attachment at the front changes. BERT is the motor. From task to task, the design of BERT stays the same, and so do the weights it starts from. Only what goes in and what comes out is swapped. Training then adjusts the weights a little for each task.
 >
 > The key sentence is the last one. Put a question and a passage into one sequence, `[CLS] question [SEP] passage [SEP]`, and let every token attend to every other token. A question word can now look at passage words, and a passage word can look at question words, in all 12 layers.
 >
 > That *is* cross attention, in both directions, for free. So BERT needs no special layer to match the two texts, and one architecture fits many tasks.
 
 > [!DEFINITION] Cross attention
-> Attention where the words of one text look at the words of another text. In older question-answering systems, the question was read by one network, the passage by another, and a separate cross-attention layer let them look at each other.
+> Attention where the words of one text look at the words of another text. In older question-answering systems, one network read the question and another read the passage. A separate cross-attention layer let them look at each other.
 
 > [!DEFINITION] Concatenated
 > Joined end to end. Two texts concatenated into one sequence sit side by side, separated by a `[SEP]` token.
@@ -52,14 +52,14 @@ This part is about the second step of the recipe: **fine-tuning**. We read Secti
 > Training every weight of the whole system together, from the input tokens to the final answer, with one loss. Nothing is frozen.
 
 > [!DEFINITION] Degenerate
-> A mathematician's word for "a trivial special case". A text-∅ pair is a pair whose second half is empty (∅ is the symbol for the empty set).
+> A trivial special case. A text-∅ pair is a pair whose second half is empty (∅ is the symbol for the empty set).
 
 {{FIG:p4_inputs|The input side of every task. Pre-training taught BERT the format [CLS] A [SEP] B [SEP]. A paraphrase task puts its two sentences there; entailment puts the premise and the hypothesis; question answering puts the question and the passage; a single-text task leaves B empty.}}
 
 The output side has only two cases:
 
 - **Sentence-level tasks** (one answer per input, like "positive" or "entailment") read the final vector of `[CLS]`, called $$C$$, and add one small classification layer.
-- **Token-level tasks** (one answer per token, like named-entity tags or the start and end of an answer) read the final vector of every token, $$T_1, T_2, \dots$$, and add one small layer that is applied to each token.
+- **Token-level tasks** need one answer per token, such as a name tag or the start and end of an answer. They read the final vector of every token, $$T_1, T_2, \dots$$. One small layer is applied to each token.
 
 ### Why packing two texts into one sequence is enough
 
@@ -74,7 +74,7 @@ Section 3.2 also makes a claim that is easy to read past: "encoding a concatenat
 >
 > Think of the words of two sentences written along two edges of a sheet of paper. Each cell of the grid says how much one word of sentence 1 relates to one word of sentence 2. That grid is the **Attend** step, and the rest of the model is built on it.
 >
-> In this older model, the grid is a separate step that people designed by hand. In BERT, the same grid is already one block of the self-attention table, when both sentences sit in one sequence. The figure below shows this: BERT gets the grid for free.
+> In this older model, the grid is a separate step that people designed by hand. In BERT, the same grid is already one block of the self-attention table, when both sentences sit in one sequence. BERT gets the grid for free.
 
 > [!PAPER] Seo et al. (2017), Bidirectional Attention Flow for Machine Comprehension · Figure 1
 > [![Figure 1 of the BiDAF paper: separate character, word and contextual embedding layers for the context and the query, an attention flow layer with Query2Context and Context2Query attention, a modeling layer of LSTMs and an output layer for the start and end](/img/papers/bert/p4-x-bidaf-fig1.png)](/img/papers/bert/p4-x-bidaf-fig1.png)
@@ -85,10 +85,7 @@ Section 3.2 also makes a claim that is easy to read past: "encoding a concatenat
 >
 > Count the layers in the figure: character embeddings, word embeddings, contextual LSTMs, the attention flow layer, modeling LSTMs and an output layer. People designed each one for reading comprehension. It is a custom machine for one product.
 >
-> This is the "heavily-engineered task-specific architecture" of Part 1's contribution 2. BERT replaces all of it with one general encoder and two new vectors. The attention in both directions, which BiDAF builds with care, comes from BERT's self-attention for free.
-
-> [!DEFINITION] Cross-attention
-> Attention where the queries come from one text and the keys and values from another, for example question words looking at passage words. Its table of weights is a rectangle: rows for one text, columns for the other.
+> This is what the introduction of the paper calls a heavily engineered architecture for one task. BERT replaces all of it with one general encoder and two new vectors. The attention in both directions, which BiDAF builds with care, comes from BERT's self-attention for free.
 
 {{FIG:p4_pack_vs_cross|Left: BERT's packed input "[CLS] who sat ? [SEP] a cat sat . [SEP]" has one square attention table. The blue blocks are attention within each text; the orange blocks are attention between them, in both directions. Right: an older pair model's separate cross-attention, which is just one of BERT's orange blocks.}}
 
@@ -135,7 +132,7 @@ How to read each panel:
 - **(a) Sentence pair classification.** Two sentences go in; the red arrow comes out of $$C$$ only. Tasks: MNLI, QQP, QNLI, STS-B, MRPC, RTE, and SWAG.
 - **(b) Single sentence classification.** One sentence; the arrow comes out of $$C$$. Tasks: SST-2, CoLA.
 - **(c) Question answering.** Question and paragraph; the arrows come out of the *paragraph* tokens, marking where the answer starts and ends. Task: SQuAD v1.1.
-- **(d) Single sentence tagging.** One sentence; an arrow comes out of *every* token with a tag such as `B-PER` (beginning of a person's name) or `O` (outside any name). Task: CoNLL-2003 NER, which Part 5 covers.
+- **(d) Single sentence tagging.** One sentence; an arrow comes out of *every* token with a tag such as `B-PER` (beginning of a person's name) or `O` (outside any name). Task: CoNLL-2003 NER, which comes with the [frozen features](bert-frozen-features.md).
 
 ## Fine-tuning is cheap {§3.2}
 
@@ -149,41 +146,64 @@ How to read each panel:
 >
 > Think of a medical degree and a short course. The degree takes years and costs a lot, but a doctor who has one learns a new procedure in a day. Pre-training is the degree; fine-tuning is the short course.
 >
-> The numbers show the gap. Pre-training took 4 days on 16 to 64 TPU chips (Part 3). Fine-tuning takes at most an hour on one Cloud TPU, and the SQuAD model of footnote 7 takes about 30 minutes.
+> The numbers show the gap. Pre-training took [4 days on 16 to 64 TPU chips](bert-the-training-run.md). Fine-tuning takes at most an hour on one Cloud TPU, and the SQuAD model of footnote 7 takes about 30 minutes.
 >
 > That gap is what made BERT practical for everyone. One team pays for pre-training once, and everyone else fine-tunes. The condition is "starting from the exact same pre-trained model": the expensive weights are shared.
 
 > [!DEFINITION] TPU and GPU
 > Chips built to do the big matrix multiplications of neural networks very fast. A **GPU** (graphics processing unit) started life drawing video-game graphics. A **TPU** (tensor processing unit) is Google's own chip, rented through Google Cloud.
 
-We will test the "few hours on a GPU" claim ourselves later in this part, on the M5 Pro.
+> [!TIP] Try it yourself
+> You add a layer for names: 9 possible tags for each token, with one bias for each tag. How many new weights is that on BERT-base? What share of 109.5 million is it?
 
-## The fine-tuning settings {§A.3}
+<details><summary>The answer</summary>
 
-Which settings did the authors use for fine-tuning? Appendix A.3 answers.
+$$9 \times 768 + 9 = 6{,}921$$ weights. That is $$6{,}921 / 109{,}500{,}000 = 0.0063\%$$. The same small layer is used at every token.
 
-> [!PAPER] · §A.3
-> [![Appendix A.3: for fine-tuning, most hyperparameters are the same as in pre-training, except the batch size, learning rate and number of training epochs. Dropout is kept at 0.1. Batch size 16 or 32](/img/papers/bert/p4-a3.png)](/img/papers/bert/p4-a3.png)
-> [![Appendix A.3 continued: learning rate 5e-5, 3e-5 or 2e-5; number of epochs 2, 3 or 4. Large data sets with 100k+ labeled examples were far less sensitive to the choice than small data sets; it is reasonable to run an exhaustive search and pick the best model on the development set](/img/papers/bert/p4-a3b.png)](/img/papers/bert/p4-a3b.png)
->
-> **What it says:** everything is as in pre-training "with the exception of the batch size, learning rate, and number of training epochs". Dropout stays at 0.1. Good values: batch size 16 or 32; learning rate 5e-5, 3e-5 or 2e-5; 2, 3 or 4 epochs. Big datasets (100k+ examples) "were far less sensitive to hyperparameter choice than small data sets", and since fine-tuning is fast, you can simply try all combinations.
->
-> **What it means:**
->
-> Fine-tuning changes only three settings; everything else stays as in pre-training. The good values form a small grid: 2 batch sizes × 3 learning rates × 3 epoch counts = 18 runs per task. With runs that take minutes, you can try them all.
->
-> The learning rates are tiny compared with pre-training (1e-4, Part 3). That is on purpose. The pre-trained weights are already good, and fine-tuning should adjust them a little, not overwrite them.
->
-> This small grid is the recipe almost everyone used for BERT fine-tuning for years. The remark about small datasets matters too: with few examples, the result depends much more on the settings. Our MRPC runs later in this part show this.
+</details>
 
-> [!DEFINITION] Hyperparameter
-> A setting you choose before training, as opposed to a weight the model learns. Batch size, learning rate and number of epochs are hyperparameters.
+> [!TAKEAWAYS] Key takeaways
+> - **Fine-tuning swaps the inputs and the outputs.** Every task fills the format `[CLS]` A `[SEP]` B `[SEP]`. Slot B may stay empty.
+> - One answer for the whole input is read from $$C$$. One answer for each token is read from the $$T_i$$.
+> - Two texts in one sequence get **attention in both directions** for free. Older models had a special layer for it.
+> - All weights train, but only a tiny layer starts from random numbers. So fine-tuning takes at most one hour on a Cloud TPU, and pre-training took 4 days.
 
-> [!DEFINITION] Batch, learning rate and epoch
-> A **batch** is the group of examples the model looks at before each weight update (here 16 or 32). The **learning rate** is how big each update step is; 2e-5 means 0.00002. An **epoch** is one full pass over the training data.
+## Check yourself
 
-> [!DEFINITION] Development (dev) set and test set
-> Labelled examples kept out of training. You use the **dev set** to make choices, like which learning rate is best. The **test set** is used once, at the end, to report the final score. For GLUE and SQuAD the test answers are hidden on an evaluation server.
+<details><summary>What does "degenerate text pair" mean?</summary>
+
+A pair whose second text is empty. So a task with one text, such as sentiment, fits the same format.
+
+</details>
+
+<details><summary>In Figure 4, what changes from panel to panel?</summary>
+
+How many texts go in, and which output vectors are read. The blue box, BERT itself, is the same.
+
+</details>
+
+<details><summary>Where is the attention between two texts inside BERT?</summary>
+
+In the blocks of the attention table where the row is from one text and the column from the other. They exist in every layer.
+
+</details>
+
+Next: [nine language exams in one](bert-the-glue-exam.md), and the small matrix that answers them.
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [Decomposable attention](https://arxiv.org/abs/1606.01933) · [BiDAF](https://arxiv.org/abs/1611.01603) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-the-glue-exam
+title: "The GLUE Exam and the Layer That Takes It"
+description: "The nine GLUE tasks with examples, the fine-tuning settings, and the one new matrix W: its loss by hand, on a toy vector, on a real model and checked in code."
+covers: "§4, §4.1, Appendices A.3 and B.1"
+-->
+
+"A gorgeous, witty film." Positive or negative? "How do I learn Python?" and "What is the best way to learn Python?": the same question or not? Such small tests, nine of them, form an exam for language models. It is called GLUE.
+
+BERT takes all of them with one body and one small new matrix for each test. This page meets the nine tests, lists the settings, and follows the new matrix $$W$$ from the formula to real numbers. What does it compute, and how large is it?
 
 ## Section 4: the experiments {§4}
 
@@ -196,7 +216,7 @@ Which settings did the authors use for fine-tuning? Appendix A.3 answers.
 >
 > Eleven tasks sounds like a lot, so count them. The eight GLUE tasks of Table 1 make eight. SQuAD v1.1, SQuAD v2.0 and SWAG make three more.
 >
-> Between them, the tasks use three of the four shapes of Figure 4: pairs of texts, single texts and question answering. The fourth shape, tagging every word, comes in Section 5.3 (Part 5).
+> Between them, the tasks use three of the four shapes of Figure 4: pairs of texts, single texts and question answering. The fourth shape, tagging every word, comes in Section 5.3, with the [frozen features](bert-frozen-features.md).
 
 > [!DEFINITION] GLUE
 > The General Language Understanding Evaluation benchmark (Wang et al., 2018): nine English tasks about single sentences or pairs of sentences, with one public leaderboard. A model's GLUE score is the average over the tasks.
@@ -233,7 +253,7 @@ Before the results, let us meet the tasks. Appendix B.1 describes each one.
 >
 > **What it means:**
 >
-> You cannot read Table 1 without knowing what each column measures. A score of 70 means very different things on a task with two answers and on a task with three. The table below gives each task in one line, with a made-up example.
+> You cannot read Table 1 without knowing what each column measures. A score of 70 means very different things on a task with two answers and on a task with three. Our table gives each task in one line, with a made-up example.
 >
 > The WNLI note is honest and a little strange. In 2018, no submitted system beat the score of always giving the most common label, 65.1. So the paper leaves WNLI out of its average, and for the server it always gave the majority class.
 
@@ -289,12 +309,12 @@ $$
 where:
 
 - $$C$$ is the final vector of the `[CLS]` token, a row of $$H = 768$$ numbers (for BERT-base);
-- $$W$$ is the new weight matrix with $$K$$ rows (one per label) and $$H$$ columns, and $$W^\top$$ is it flipped, so $$C\,W^\top$$ gives one number per label;
+- $$W$$ is the new weight matrix with $$K$$ rows (one per label) and $$H$$ columns. $$W^\top$$ is the same matrix flipped, so $$C\,W^\top$$ gives one number per label;
 - $$\text{logits}_k$$ is the score of label $$k$$, the dot product of $$C$$ with row $$k$$ of $$W$$;
 - the fraction is the softmax, which turns the $$K$$ scores into probabilities that add up to 1;
 - $$y$$ is the correct label, and the loss is minus the log of its probability.
 
-The paper's "$$\log(\text{softmax}(CW^T))$$" is the log-probability of the right label; training maximises it, which is the same as minimising the loss above. (Real implementations also add a bias of $$K$$ numbers to the logits; the paper leaves it out of the formula.)
+The paper's "$$\log(\text{softmax}(CW^T))$$" is the log-probability of the right label; training maximises it, which is the same as minimising the loss. (Real implementations also add a bias of $$K$$ numbers to the logits; the paper leaves it out of the formula.)
 
 **A toy example you can check by hand**, with $$H = 4$$ and $$K = 3$$:
 
@@ -312,7 +332,7 @@ Softmax: $$e^{1.50} = 4.482$$, $$e^{-1.80} = 0.165$$, $$e^{-0.65} = 0.522$$, whi
 
 {{FIG:p4_glue_shapes|The classification head, shape by shape, with the toy numbers: C (1 × H) times Wᵀ (H × K) gives K logits; softmax gives K probabilities. In BERT-base, H = 768.}}
 
-The same arithmetic on a real fine-tuned model, a public BERT-base fine-tuned on SST-2 (`textattack/bert-base-uncased-SST-2`), where label 1 means positive:
+The same arithmetic on a real fine-tuned model, a public BERT-base fine-tuned on SST-2 (`textattack/bert-base-uncased-SST-2`), where label 1 means positive. (Here $$C$$ is the `[CLS]` vector after one small extra layer, the **pooler**, which is explained below.)
 
 ```text
 "a gorgeous, witty, seductive movie."  gold label 1
@@ -324,11 +344,12 @@ The same arithmetic on a real fine-tuned model, a public BERT-base fine-tuned on
 ```
 
 After fine-tuning, the gap between the two logits is large (8.45 and 7.38), so the model is very sure, and right, on both.
+
 {{FIG:p4_cls_head|The sentence-level head. All tokens go through BERT; only the final [CLS] vector C is read. One new matrix W turns it into K scores, and softmax turns the scores into probabilities. The probabilities drawn are an illustration.}}
 
 ### Checking the formula in code
 
-How many new weights is that? For a 3-label task, $$W$$ has $$3 \times 768 = 2{,}304$$ numbers, plus 3 for the bias: 2,307. I built the classifier by hand and compared it with the Hugging Face `BertForSequenceClassification` on the same weights:
+How many new weights is that? For a 3-label task, $$W$$ has $$3 \times 768 = 2{,}304$$ numbers, plus 3 for the bias: 2,307. We built the classifier by hand and compared it with the Hugging Face `BertForSequenceClassification` on the same weights:
 
 ```python
 from transformers import AutoTokenizer, BertForSequenceClassification
@@ -341,7 +362,7 @@ label = torch.tensor([0])
 
 out = model(**enc, labels=label, output_hidden_states=True)
 C = out.hidden_states[-1][:, 0]                       # final vector of [CLS], shape (1, 768)
-pooled = torch.tanh(model.bert.pooler.dense(C))       # the "pooler" (see below)
+pooled = torch.tanh(model.bert.pooler.dense(C))       # the "pooler", a small extra layer
 W, b = model.classifier.weight, model.classifier.bias # W: (3, 768)
 logits = pooled @ W.T + b                             # C W^T (+ bias)
 loss = -torch.log_softmax(logits, -1)[0, label]       # -log softmax(C W^T)[y]
@@ -362,13 +383,105 @@ new parameters for this task: 2,307 out of 109,484,547 (0.0021%)
 
 The hand-written loss and the library's loss agree to all six printed decimals. The probabilities are meaningless here, because $$W$$ is still random: fine-tuning has not started.
 
-{{FIG:p4_new_weights|How many new weights each task adds: 1,538 for a two-label GLUE task, 2,307 for MNLI's three labels, 1,538 for SQuAD's S and E, and 769 for SWAG's single vector. All 109.5 million weights of BERT-base are updated during fine-tuning as well.}}
+{{FIG:p4_new_weights|How many new weights each task adds: 1,538 for a two-label GLUE task, 2,307 for MNLI's three labels, 1,538 for SQuAD's S and E, and 769 for SWAG's single vector. Each count includes the bias numbers of the released code. All 109.5 million weights of BERT-base are updated during fine-tuning as well.}}
 
 > [!WARNING] One honest detail: the pooler
-> The paper says the classifier reads $$C$$, the final `[CLS]` vector. The code Google released (and Hugging Face, which copies it) first passes $$C$$ through a **pooler**: one more dense layer with a tanh, which was trained during pre-training together with next sentence prediction. The classifier reads that pooled vector. The output above shows that the raw $$C$$ would give different logits. The idea is unchanged (one vector per sequence, one new matrix $$W$$), but if you implement the formula literally you will not match the released models.
+> The paper says the classifier reads $$C$$, the final `[CLS]` vector. The released code first passes $$C$$ through a **pooler**: one more dense layer with a tanh. It was trained in pre-training, together with next sentence prediction. The classifier reads that pooled vector. Our output shows that the raw $$C$$ would give different logits. The idea is the same, but the formula alone does not give the numbers of the released models.
 
 > [!DEFINITION] tanh
 > A smooth function that squashes any number into the range from -1 to 1. "Dense layer + tanh" means: multiply by a matrix, add a bias, then squash every number.
+
+## The fine-tuning settings {§A.3}
+
+With which settings is such a layer trained? Appendix A.3 answers.
+
+> [!PAPER] · §A.3
+> [![Appendix A.3: for fine-tuning, most hyperparameters are the same as in pre-training, except the batch size, learning rate and number of training epochs. Dropout is kept at 0.1. Batch size 16 or 32](/img/papers/bert/p4-a3.png)](/img/papers/bert/p4-a3.png)
+> [![Appendix A.3 continued: learning rate 5e-5, 3e-5 or 2e-5; number of epochs 2, 3 or 4. Large data sets with 100k+ labeled examples were far less sensitive to the choice than small data sets; it is reasonable to run an exhaustive search and pick the best model on the development set](/img/papers/bert/p4-a3b.png)](/img/papers/bert/p4-a3b.png)
+>
+> **What it says:** everything is as in pre-training "with the exception of the batch size, learning rate, and number of training epochs". Dropout stays at 0.1. Good values: batch size 16 or 32; learning rate 5e-5, 3e-5 or 2e-5; 2, 3 or 4 epochs. Big datasets (100k+ examples) "were far less sensitive to hyperparameter choice than small data sets", and since fine-tuning is fast, you can simply try all combinations.
+>
+> **What it means:**
+>
+> Fine-tuning changes only three settings; everything else stays as in pre-training. The good values form a small grid: 2 batch sizes × 3 learning rates × 3 epoch counts = 18 runs per task. With runs that take minutes, you can try them all.
+>
+> The learning rates are 2 to 5 times smaller than in pre-training (1e-4). That is on purpose. The pre-trained weights are already good, and fine-tuning should adjust them a little, not overwrite them.
+>
+> This small grid is the recipe almost everyone used for BERT fine-tuning for years. The remark about small datasets matters too: with few examples, the result depends much more on the settings. [Our MRPC runs](bert-reading-the-glue-table.md) show this.
+
+> [!DEFINITION] Hyperparameter
+> A setting you choose before training, as opposed to a weight the model learns. Batch size, learning rate and number of epochs are hyperparameters.
+
+> [!DEFINITION] Batch, learning rate and epoch
+> A **batch** is the group of examples the model looks at before each weight update (here 16 or 32). The **learning rate** is how big each update step is; 2e-5 means 0.00002. An **epoch** is one full pass over the training data.
+
+> [!DEFINITION] Development (dev) set and test set
+> Labelled examples kept out of training. You use the **dev set** to make choices, like which learning rate is best. The **test set** is used once, at the end, to report the final score. For GLUE and SQuAD the test answers are hidden on an evaluation server.
+
+> [!TIP] Try it yourself
+> A classifier gives the scores $$(2, 0, -1)$$ for entailment, neutral and contradiction. The right label is neutral. What are its probability and the loss?
+
+<details><summary>The answer</summary>
+
+The exponentials are $$7.389$$, $$1$$ and $$0.368$$, with the sum $$8.757$$. Neutral gets $$1 / 8.757 = 0.114$$, and the loss is $$-\ln 0.114 = 2.170$$. The model was fairly sure of the wrong label, so it pays.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **GLUE** is nine small tests: single sentences, pairs that may mean the same, and pairs where one may follow from the other.
+> - The new layer is one matrix $$W$$ with one row for each label. The score of a label is the dot product of $$C$$ with its row.
+> - For three labels this is **2,307** new numbers, 0.0021% of the model. Our hand computation gives the same loss as the library, 1.004374.
+> - The released code reads $$C$$ through the **pooler**. The formula of the paper leaves this out.
+> - Settings: batch 16 or 32, learning rate 2e-5 to 5e-5, and 2 to 4 epochs. That makes 18 combinations.
+
+## Check yourself
+
+<details><summary>Why does the paper leave out the WNLI test?</summary>
+
+No system could beat the score of always giving the most common label, 65.1%. So a comparison on this test would say little.
+
+</details>
+
+<details><summary>The learning rate of fine-tuning is smaller than in pre-training. Why?</summary>
+
+The weights are already good. Large steps would overwrite what they know.
+
+</details>
+
+<details><summary>What happens to the score of a label if its row of <em>W</em> points the same way as <em>C</em>?</summary>
+
+The dot product is large, so the label gets a high probability. Training turns the rows that way.
+
+</details>
+
+The exam is ready. Next: [how did BERT score, and can we repeat it?](bert-reading-the-glue-table.md)
+
+<details>
+<summary>Run it yourself</summary>
+
+```bash
+pip install torch transformers datasets
+python bert_part4_heads.py            # the GLUE and SWAG layers checked by hand, on a CPU in seconds
+```
+
+<figure><img src="/img/papers/bert/part4-heads-run.png" alt="Terminal output of bert_part4_heads.py: the GLUE classifier logits and loss computed by hand match the library, and the SWAG scores match" loading="lazy" /><figcaption>The real output of bert_part4_heads.py.</figcaption></figure>
+
+</details>
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [GLUE](https://arxiv.org/abs/1804.07461) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-reading-the-glue-table
+title: "Reading the GLUE Table, and Trying It Ourselves"
+description: "Table 1 of the BERT paper column by column, how its average is made, where the 4.5 and 7.0 points come from, and our own fine-tuning of BERT-base on SST-2 and MRPC."
+covers: "§4.1, Table 1"
+-->
+
+82.1, 79.6, 75.1. These three averages made BERT famous. But a table of forty-five numbers can mislead a reader. Which of them are percentages? What exactly is averaged? Is the jump because of a new idea, or only to a larger model?
+
+This page reads Table 1 slowly. Then we take the released model and follow the recipe on two of the tasks. Do we land near the printed numbers?
 
 ## Table 1: the GLUE results {§4.1}
 
@@ -382,7 +495,7 @@ The hand-written loss and the library's loss agree to all six printed decimals. 
 >
 > Think of an exam where you can hand in your answers as often as you like and see your mark each time. Sooner or later, you pass by luck. One submission per model means the test numbers were not tuned by many tries against the hidden labels.
 >
-> The second sentence makes the GPT row a fair comparison: same size, different mask (Part 1). So the gap between BERT-base and GPT does not come from size. It comes mostly from reading in both directions and from the pre-training tasks, which Part 5 tests.
+> The second sentence makes the GPT row a fair comparison: same size, different mask. So the gap between BERT-base and GPT does not come from size. Other differences are left: both directions, the new training tasks, and more text, because GPT was trained on the books only. There are smaller ones too, such as larger batches. [The ablation studies](part-5-ablations.md) test the direction alone.
 
 > [!PAPER] · §4.1, Table 1
 > [![Table 1: GLUE test results. Columns MNLI matched and mismatched, QQP, QNLI, SST-2, CoLA, STS-B, MRPC, RTE and Average, with training set sizes below each name. Rows: Pre-OpenAI SOTA 74.0 average, BiLSTM+ELMo+Attn 71.0, OpenAI GPT 75.1, BERT-base 79.6, BERT-large 82.1](/img/papers/bert/p4-table1.png)](/img/papers/bert/p4-table1.png)
@@ -398,9 +511,9 @@ The hand-written loss and the library's loss agree to all six printed decimals. 
 How to read it, column by column:
 
 - **The small numbers under the names** are training-set sizes: MNLI has 392k examples, RTE only 2.5k. Keep these in mind: they explain where the biggest gains are.
-- **MNLI-(m/mm)** has two numbers: accuracy on the "matched" test set (the same genres of text as the training data) and the "mismatched" set (different genres). BERT-large: 86.7/85.9.
+- **MNLI-(m/mm)** has two numbers: the accuracy on the "matched" and on the "mismatched" test set. Matched texts have the same genres as the training data, mismatched texts have others. BERT-large: 86.7/85.9.
 - **QQP, MRPC**: F1 scores. **STS-B**: Spearman correlation. **The rest**: accuracy.
-- **Average**: the plain average of the columns, which the caption says is "slightly different than the official GLUE score" because WNLI is left out.
+- **Average**: the mean of the nine printed numbers. The caption says it is "slightly different than the official GLUE score" because WNLI is left out.
 
 > [!DEFINITION] F1 for classification
 > A score that balances two kinds of mistakes. **Precision**: of the pairs the model called "same meaning", how many really were? **Recall**: of the pairs that really were, how many did it find? F1 is their harmonic mean: $$F_1 = 2PR/(P+R)$$. It is used when one label is much more common than the other, where plain accuracy can look good by always guessing the common label.
@@ -409,13 +522,13 @@ How to read it, column by column:
 > A number from -1 to 1 that says how well two rankings agree. STS-B asks for a similarity score; Spearman compares the order of the model's scores with the order of the human scores. 1 means the same order exactly.
 
 > [!NOTE] A small inaccuracy in the caption
-> The caption says accuracy is reported for "the other tasks", which would include CoLA. The GLUE benchmark itself scores CoLA with the **Matthews correlation** (a balanced score from -1 to 1), as listed in Table 1 of the GLUE paper (Wang et al.). The CoLA column (52.1 and 60.5 for BERT) is most likely that Matthews correlation, as reported by the GLUE server, not an accuracy.
+> The caption says accuracy is reported for "the other tasks", which would include CoLA. But GLUE scores CoLA with the **Matthews correlation**, a balanced score from -1 to 1 (Table 1 of the GLUE paper). So the CoLA column, 52.1 and 60.5 for BERT, is most likely that correlation and not an accuracy.
 
 And the rows:
 
 - **Pre-OpenAI SOTA**: the best published result on each task before OpenAI GPT, each from a different specialised system.
 - **BiLSTM+ELMo+Attn**: the GLUE paper's own baseline, a recurrent network using ELMo features.
-- **OpenAI GPT**: the left-to-right Transformer from Part 1, fine-tuned the same way.
+- **OpenAI GPT**: the left-to-right Transformer, fine-tuned the same way.
 - **BERT-base and BERT-large**: one model each, one task at a time ("single-model, single task").
 
 > [!PAPER] · §4.1
@@ -430,7 +543,7 @@ And the rows:
 >
 > The two averages check out against the table: $$79.6 - 75.1 = 4.5$$ and $$82.1 - 75.1 = 7.0$$, where 75.1 is OpenAI GPT's average, the best earlier row. Note these are **points**, though the paper writes "%".
 >
-> The leaderboard number 80.5 is the "GLUE score 80.5%" from the abstract (Part 1). Its "7.7 point" improvement is $$80.5 - 72.8 = 7.7$$, against GPT's 72.8.
+> The leaderboard number 80.5 is the "GLUE score 80.5%" from the abstract. Its "7.7 point" improvement is $$80.5 - 72.8 = 7.7$$, against GPT's 72.8.
 
 > [!DEFINITION] Random restart
 > Running the same fine-tuning again with a different random seed: a different shuffle of the training data and a different random starting $$W$$. Small datasets can give very different results from run to run; restarting several times and keeping the best dev score hides the bad runs.
@@ -442,18 +555,22 @@ And the rows:
 >
 > **What it means:**
 >
-> Look at the small tasks in Table 1. CoLA (8.5k examples) goes from 52.1 to 60.5, and RTE (2.5k) goes from 66.4 to 70.1.
+> Look at the small tasks in Table 1. CoLA (8.5k examples) goes from 52.1 to 60.5, and RTE (2.5k) goes from 66.4 to 70.1. But the pattern is not clean. MRPC (3.5k) gains only 0.4 points and STS-B (5.7k) only 0.7, the two smallest gains in the table.
 >
-> Why would a bigger model help most when labels are scarce? One reading: a bigger model learns more in pre-training, so fine-tuning has less left to learn from the labels. With 2,500 examples, that head start counts a lot. Part 5 looks at model size in detail.
+> Why would a bigger model help most when labels are scarce? One reading: a bigger model learns more in pre-training, so fine-tuning has less left to learn from the labels. With 2,500 examples, that head start counts a lot. [Does size help?](bert-does-size-help.md) looks at it in detail.
+
+**The average, done by hand.** For BERT-large the nine numbers are 86.7, 85.9, 72.1, 92.7, 94.9, 60.5, 86.5, 89.3 and 70.1. They add up to 738.7, and $$738.7 / 9 = 82.1$$. So MNLI counts twice, once for each of its two numbers. The same sum gives 79.6 for BERT-base and 75.1 for GPT.
+
+Such an average mixes accuracies, F1 scores and correlations. It is good for a ranking, but it is not a percentage of anything.
 
 ## Our own fine-tune: SST-2 and MRPC {§4.1}
 
-Reading a results table is one thing. Let us run the recipe. I fine-tuned the released `bert-base-uncased` on two GLUE tasks with the paper's settings, on the GPU of the M5 Pro:
+Reading a results table is one thing. Let us run the recipe. We fine-tuned the released `bert-base-uncased` on two GLUE tasks with the paper's settings, on the GPU of the M5 Pro:
 
 - **SST-2** (sentiment, 67,349 training sentences, 872 dev sentences);
 - **MRPC** (paraphrase, 3,668 training pairs, 408 dev pairs).
 
-The settings: batch size 32, 3 epochs, learning rate 2e-5 for SST-2 (one value from the paper's grid; I did not search), Adam with weight decay 0.01, the learning rate rising linearly over the first 10% of steps and then falling linearly to zero (as in Google's released `run_classifier.py`), dropout 0.1, one fixed seed. The classifier reads the pooled `[CLS]` vector, like the released code.
+The settings are batch size 32, 3 epochs, dropout 0.1, Adam with weight decay 0.01, and one fixed seed. For SST-2 the learning rate is 2e-5, one value from the paper's grid, without a search. It rises linearly over the first 10% of the steps and then falls linearly to zero, as in the released `run_classifier.py`. The classifier reads the pooled `[CLS]` vector, like the released code.
 
 ```python
 model = BertForSequenceClassification.from_pretrained("bert-base-uncased", num_labels=2).to("mps")
@@ -469,10 +586,10 @@ for ids, tt, am, y in batches(train):                          # every weight is
 ```
 
 > [!DEFINITION] Warmup
-> Starting training with a very small learning rate and raising it step by step. Big early steps on a fresh random $$W$$ can damage the pre-trained weights below it; warmup avoids that.
+> Starting training with a very small learning rate and raising it step by step. Big early steps on a fresh random $$W$$ can damage the pre-trained weights under it. Warmup avoids that.
 
 > [!DEFINITION] Weight decay
-> A small pull of every weight towards zero at each step, which keeps weights from growing without need. 0.01 is the value from pre-training (Part 3).
+> A small pull of every weight towards zero at each step, which keeps weights from growing without need. 0.01 is also the value from pre-training.
 
 Here is the SST-2 run, the first and last lines of the real log ([`bert_part4_finetune.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_part4_finetune.py)):
 
@@ -488,15 +605,17 @@ step  6315/6315  epoch 3  train loss 0.0487  dev accuracy 0.9255  dev F1 0.9279 
 FINAL sst2 dev accuracy 0.9255 (807/872), dev F1 0.9279, training time 48.3 minutes
 ```
 
-{{FIG:p4_curve|Our SST-2 run. Dev accuracy (blue) climbs above 0.9 within the first few hundred steps; training loss (orange) keeps falling for all three epochs.}}
+{{FIG:p4_curve|Our SST-2 run. Dev accuracy (blue) is above 0.9 by step 840, before the middle of the first epoch; training loss (orange) keeps falling for all three epochs.}}
 
-**SST-2: 92.55% dev accuracy** (807 of 872 sentences right), after 6,315 steps. Before fine-tuning, with a random $$W$$, the same model scored 49.1%: a coin flip. The paper reports **92.7** for BERT-base on the SST-2 **dev** set (Table 5, in Part 5) and 93.5 on the hidden **test** set (Table 1). Our single run, with one learning rate and no search, lands at 92.55. (During training, dev accuracy touched 93.5% at step 2,520; I report the model at the end of the 3 epochs, which is what a fixed number of epochs means, not the best checkpoint: picking the best checkpoint by its dev score would flatter the dev score.)
+**SST-2: 92.55% dev accuracy** (807 of 872 sentences right), after 6,315 steps. Before fine-tuning, with a random $$W$$, the same model scored 49.1%: a coin flip. The paper reports **92.7** for BERT-base on the SST-2 **dev** set (Table 5) and 93.5 on the hidden **test** set (Table 1). Our single run, with one learning rate and no search, lands at 92.55.
+
+During training, dev accuracy touched 93.5% at step 2,520. We report the model at the end of the 3 epochs. To pick the best moment by its dev score would flatter the dev score.
 
 Note how fast it learns: dev accuracy was already 85.4% after the first 210 steps, which is about 10% of one epoch. Almost all of the knowledge was already in the pre-trained weights; fine-tuning only has to connect it to the two labels.
 
-The run took **48 minutes** of wall time on the M5 Pro, including 31 evaluations on the dev set, with other work running alongside for most of it, so treat the time as an upper bound. That matches the paper's "a few hours on a GPU" comfortably.
+The run took **48 minutes** on the M5 Pro, including 31 evaluations on the dev set. Other work ran at the same time, so treat this as an upper bound. That matches the paper's "a few hours on a GPU" comfortably.
 
-**MRPC** is the opposite kind of task: only 3,668 training pairs. Here I did what the paper did for GLUE and ran all four learning rates from its grid, one run each, keeping everything else fixed:
+**MRPC** is the opposite kind of task: only 3,668 training pairs. Here we did what the paper did for GLUE and ran all four learning rates from its grid, one run each, keeping everything else fixed:
 
 | Learning rate | MRPC dev accuracy | F1 | Time |
 |---|---|---|---|
@@ -509,9 +628,77 @@ The run took **48 minutes** of wall time on the M5 Pro, including 31 evaluations
 
 The best learning rate here is **5e-5**, with **87.0%** dev accuracy (355/408) and F1 90.9. The paper reports **86.7** dev accuracy for BERT-base on MRPC (Table 5). Three honest remarks:
 
-- The same job is not even exactly repeatable. Before the grid, I had run the 2e-5 job once with the same seed and got **81.9%** (334/408), against 83.3% in the grid. GPU arithmetic on the Apple GPU is not bit-for-bit repeatable, and on 408 dev examples one changed answer moves accuracy by 0.25 points. This is the instability the paper mentions, and why it reports "average Dev Set accuracy from 5 random restarts" in its model-size study (Part 5).
+- The same job is not even exactly repeatable. Before the grid, we had run the 2e-5 job once with the same seed and got **81.9%** (334/408), against 83.3% in the grid. Arithmetic on the Apple GPU is not bit-for-bit repeatable, and on 408 dev examples one changed answer moves accuracy by 0.25 points. The paper saw a related problem: with another random start, BERT-large was "sometimes unstable on small datasets". Its model-size study reports an average over 5 random restarts.
 - The spread between learning rates is large for such a small dataset, which is exactly what Appendix A.3 warns about ("large data sets ... were far less sensitive to hyperparameter choice than small data sets").
 - MRPC is lopsided: 68% of its pairs are paraphrases (the GLUE paper notes this), so always answering "yes" already scores about 68% on dev. Before fine-tuning, our random head answered "no" every time and scored 31.6%, the exact mirror image. This is why GLUE reports F1 next to accuracy for MRPC.
+
+> [!TIP] Try it yourself
+> Compute the average of the GPT row in the way of the paper: 82.1, 81.4, 70.3, 87.4, 91.3, 45.4, 80.0, 82.3, 56.0. Then count MNLI only once, with the mean of its two numbers. What changes?
+
+<details><summary>The answer</summary>
+
+The nine numbers add up to $$676.2$$, and $$676.2 / 9 = 75.1$$. With MNLI once, $$(82.1 + 81.4)/2 = 81.75$$, and the eight numbers add up to $$594.45$$. The average is $$74.3$$. The way of averaging alone moves the number by 0.8 points.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - BERT-base averages **79.6** and BERT-large **82.1** on Table 1. GPT has 75.1. These are points, not percent.
+> - BERT-base has the size of GPT, so its 4.5 points do not come from size. They can come from both directions, the new training tasks, more text, or smaller differences in the training.
+> - The two largest gains of the large model are on small tasks: CoLA (+8.4) and RTE (+3.7). But two other small tasks, MRPC and STS-B, hardly gain.
+> - Our own runs: **92.55%** on SST-2 (paper: 92.7) in 48 minutes, and **87.0%** on MRPC (paper: 86.7).
+> - On small data, the same job gave 81.9% and 83.3%. One number from one run says little.
+
+## Check yourself
+
+<details><summary>Why did the authors send only one submission for each model?</summary>
+
+The test labels are secret, but the server shows a score. With many tries, one could tune on the test by luck. One try keeps the score honest.
+
+</details>
+
+<details><summary>Our MRPC score is above the number in the paper. Did we do better?</summary>
+
+No. We chose the best of four learning rates, and one answer more or less is 0.25 points. The two results agree within the noise.
+
+</details>
+
+<details><summary>Why is CoLA's 60.5 so much lower than the others?</summary>
+
+It is most likely a Matthews correlation, where 0 means guessing and 1 is perfect. It must not be read like an accuracy.
+
+</details>
+
+A label for a whole text is the easy shape. Next: [how does BERT point at an answer?](bert-finding-the-answer-span.md)
+
+<details>
+<summary>Run it yourself</summary>
+
+```bash
+pip install torch transformers datasets
+python bert_part4_finetune.py sst2        # fine-tune BERT-base on SST-2, a GPU helps
+python bert_part4_finetune.py mrpc 5e-5   # MRPC with one learning rate; try the others too
+```
+
+<figure><img src="/img/papers/bert/part4-sst2-run.png" alt="Terminal output of the SST-2 fine-tuning run: dev accuracy every few hundred steps and the final result" loading="lazy" /><figcaption>The real log of the SST-2 fine-tuning run (bert_part4_finetune.py sst2).</figcaption></figure>
+
+<figure><img src="/img/papers/bert/part4-mrpc-run.png" alt="Terminal output of the MRPC fine-tuning run with learning rate 5e-5" loading="lazy" /><figcaption>The real log of the best MRPC run (bert_part4_finetune.py mrpc 5e-5).</figcaption></figure>
+
+</details>
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [GLUE](https://arxiv.org/abs/1804.07461) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-finding-the-answer-span
+title: "Finding the Answer Span: SQuAD v1.1"
+description: "How BERT answers a question by pointing at a start and an end: two new vectors, the span score on a toy table, a public model on 10,570 questions, EM and F1 by hand, and Table 2."
+covers: "§4.2, Table 2"
+-->
+
+Question: "What does BERT stand for?" Take a marker and mark the answer in the abstract of the paper. You wrote nothing. You chose a first word and a last word.
+
+This is the whole task of SQuAD v1.1, and for BERT it needs only two new vectors. How do two dot products for each word become an answer? And how do you mark an answer that is only half right?
 
 ## SQuAD v1.1: finding the answer in a paragraph {§4.2}
 
@@ -526,7 +713,7 @@ What a SQuAD example looks like, from the dataset's own paper:
 >
 > Each answer is a piece of the passage, like a phrase marked with a highlighter. The model never has to *write* anything.
 >
-> It only has to point at a start word and an end word. That is why two vectors are enough, as the next box shows.
+> It only has to point at a start word and an end word. That is why two vectors are enough.
 
 > [!PAPER] · §4.2
 > [![Section 4.2: the Stanford Question Answering Dataset, SQuAD v1.1, is a collection of 100k crowd-sourced question and answer pairs. Given a question and a passage from](/img/papers/bert/p4-squad-intro.png)](/img/papers/bert/p4-squad-intro.png)
@@ -540,7 +727,7 @@ What a SQuAD example looks like, from the dataset's own paper:
 >
 > A softmax over the paragraph turns the dot products into probabilities. The best pair of start and end, with the end not before the start, is the answer.
 >
-> So a whole question-answering system comes from two vectors of 768 numbers each, 1,536 new weights in total. Everything else is the pre-trained BERT.
+> So a whole question-answering system comes from two vectors of 768 numbers each, 1,536 new weights in total. (The released code adds 2 bias numbers.) Everything else is the pre-trained BERT.
 
 > [!DEFINITION] Span
 > A continuous stretch of tokens inside a text, given by where it starts and where it ends. SQuAD answers are always spans of the passage, like "Bidirectional Encoder Representations from Transformers".
@@ -566,7 +753,7 @@ $$
 \text{score}(i, j) = S \cdot T_i + E \cdot T_j \qquad \text{with } j \ge i
 $$
 
-where $$i$$ is the start token and $$j$$ the end token. The condition $$j \ge i$$ just says an answer cannot end before it starts. Adding the two dot products is the same as multiplying the two probabilities (the softmax bottoms are the same for every span), so this picks the most likely start-and-end pair.
+where $$i$$ is the start token and $$j$$ the end token. The condition $$j \ge i$$ just says an answer cannot end before it starts. Adding the two dot products ranks the spans like multiplying the two probabilities, because the softmax bottoms are the same for every span. So this picks the most likely pair of start and end.
 
 **A toy example.** A passage of four tokens, with these dot products:
 
@@ -574,11 +761,11 @@ $$
 S \cdot T = (0.5,\ 1.0,\ 3.0,\ 0.2), \qquad E \cdot T = (2.8,\ 0.1,\ 1.0,\ 1.5)
 $$
 
-Every cell of the table below is $$S \cdot T_i + E \cdot T_j$$. The largest number in the whole table is 5.8, at $$i = 2, j = 0$$: but that span ends before it starts. Among the cells with $$j \ge i$$ (on or above the diagonal), the best is 4.5, at $$i = 2, j = 3$$. The softmaxes give $$P^{\text{start}}_2 = 0.782$$ and $$P^{\text{end}}_3 = 0.181$$, so if (2, 3) is the true span, the training loss is $$-\log 0.782 - \log 0.181 = 0.245 + 1.709 = 1.954$$.
+Every cell of the table is $$S \cdot T_i + E \cdot T_j$$. The largest number in the whole table is 5.8, at $$i = 2, j = 0$$: but that span ends before it starts. Among the cells with $$j \ge i$$ (on the diagonal or to the right of it), the best is 4.5, at $$i = 2, j = 3$$. The softmaxes give $$P^{\text{start}}_2 = 0.782$$ and $$P^{\text{end}}_3 = 0.181$$, so if (2, 3) is the true span, the training loss is $$-\log 0.782 - \log 0.181 = 0.245 + 1.709 = 1.954$$.
 
 {{FIG:p4_span_grid|The toy span table. Rows are start positions i, columns end positions j, each cell is S·Tᵢ + E·Tⱼ. Cells below the diagonal (end before start) are not allowed; the highest of those, 5.8, is ignored. The best allowed span is (2, 3) with 4.5.}}
 
-<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_span"></div><figcaption>The toy table as towers. First look for the highest of all: it ends before it starts. Then press "Legal spans": six towers fall, and the best answer that is left runs from token 2 to token 3.</figcaption></figure>
+{{SCENE:pp_bt_span|The toy table as towers. First look for the highest of all: it ends before it starts. Then press "Legal spans": six towers fall, and the best answer that is left runs from token 2 to token 3.}}
 
 The training loss for one example whose true answer starts at token $$s$$ and ends at token $$e$$:
 
@@ -590,7 +777,7 @@ That is the paper's "sum of the log-likelihoods of the correct start and end pos
 
 ### Running it
 
-I did **not** fine-tune a SQuAD model myself. I used a public BERT-base checkpoint that someone else fine-tuned on SQuAD v1.1, [`csarron/bert-base-uncased-squad-v1`](https://huggingface.co/csarron/bert-base-uncased-squad-v1), and wrote the span search myself. First, a check that the model really is the paper's design: its output layer is a $$2 \times 768$$ matrix, row 0 is $$S$$ and row 1 is $$E$$. Computing $$S \cdot T_i$$ by hand from the hidden states reproduces the model's start scores:
+We did **not** fine-tune a SQuAD model ourselves. We used a public BERT-base that someone else fine-tuned on SQuAD v1.1, [`csarron/bert-base-uncased-squad-v1`](https://huggingface.co/csarron/bert-base-uncased-squad-v1). The span search is ours. First we check that the model has the paper's design. Its output layer is a $$2 \times 768$$ matrix: row 0 is $$S$$ and row 1 is $$E$$. Computing $$S \cdot T_i$$ by hand from the hidden states reproduces the model's start scores:
 
 ```python
 W = model.qa_outputs.weight          # (2, 768): row 0 = S, row 1 = E
@@ -608,7 +795,7 @@ def best_span(start, end, passage_tokens, max_len=30):
     return best
 ```
 
-(The real script only tries the 20 best starts and 20 best ends, like Google's released `run_squad.py`, which is much faster and finds the same answer in practice.) I used the paper's own abstract as the passage. The real output:
+(The real script tries only the 20 best starts and the 20 best ends, like the released `run_squad.py`. That is much faster.) We used the paper's own abstract as the passage. The real output:
 
 ```text
 SQuAD v1.1 model: the output layer is (2, 768) -> row 0 is the start vector S, row 1 the end vector E (H = 768)
@@ -639,13 +826,13 @@ Q: What does BERT learn from?
 
 Three things to notice:
 
-- **The formula is exactly the model.** $$S \cdot T_i$$ computed by hand matches the model's start scores to about $$10^{-5}$$ (rounding noise of the GPU). The checkpoint also has a bias number added to every start score; adding the same number to every token does not change a softmax, and the output shows the probabilities differ by less than $$10^{-6}$$.
-- **"bid" is a word piece.** The tokenizer cut "Bidirectional" into pieces (Part 2), and the answer starts at the first piece.
-- **It can be wrong.** For "What does BERT learn from?", the model answered "Transformers". The right answer, "unlabeled text", is in the passage, but the phrase "Representations **from** Transformers" fooled it. Fine-tuned models match patterns; they do not reason like a reader.
+- **The formula is exactly the model.** $$S \cdot T_i$$ computed by hand matches the model's start scores to about $$10^{-5}$$ (rounding noise of the GPU). The checkpoint also adds one bias number to every start score. The same number for every token does not change a softmax. In the output, the probabilities differ by less than $$10^{-6}$$.
+- **"bid" is a word piece.** The tokenizer cut "Bidirectional" into [pieces](bert-how-text-becomes-tokens.md), and the answer starts at the first piece.
+- **It can be wrong.** For "What does BERT learn from?", the model answered "Transformers". The right answer, "unlabeled text", is in the passage, but the phrase "Representations **from** Transformers" probably fooled it.
 
 ### Scoring on the full SQuAD v1.1 dev set
 
-One passage proves nothing about quality. So I ran the same checkpoint, with my own span search, on **all** questions of the SQuAD v1.1 dev set, using the official answer normalisation (lower case, no punctuation, no "a/an/the").
+One passage proves nothing about quality. So we ran the same checkpoint, with our own span search, on **all** questions of the SQuAD v1.1 dev set. The answers are cleaned in the official way: lower case, no punctuation, no "a/an/the".
 
 > [!DEFINITION] Exact match (EM) and F1 for SQuAD
 > **EM** is 1 if the predicted answer is exactly one of the human answers (after normalisation), else 0. **F1** gives partial credit: it counts the words the prediction shares with a human answer, and combines precision and recall. Both are averaged over all questions and shown out of 100.
@@ -669,7 +856,7 @@ For the first: $$F_1 = 2 \times 1 \times 0.6 / (1 + 0.6) = 0.75$$.
 
 {{FIG:p4_f1|Two predictions scored against the gold answer, word by word. Shared words are highlighted. Missing two of five gold words gives F1 0.75; one shared word out of three predicted and two gold gives F1 0.4. Exact match is 0 for both.}}
 
-Long passages do not fit in 384 tokens, so each one is cut into overlapping windows with a stride of 128 tokens (the settings of the released code), and the best span over all windows wins.
+Some passages do not fit in 384 tokens. Each of them is cut into windows of 384 tokens, and neighbouring windows share 128 tokens. (In the released code, each window starts 128 tokens after the one before.) The best span over all windows wins.
 
 ```text
 SQuAD v1.1 dev: 10570 questions (10753 windows of 384 tokens, stride 128): EM 80.79, F1 88.08  (9.3 min)
@@ -678,9 +865,11 @@ SQuAD v1.1 dev: 10570 questions (10753 windows of 384 tokens, stride 128): EM 80
    a miss: Q "How many times have the Panthers been in the Super Bowl?" predicted "eight", gold "2"
 ```
 
-On all **10,570** dev questions, this checkpoint with my decoding scores **EM 80.79** and **F1 88.08**. Table 2 (next) lists **80.8 EM and 88.5 F1** for the authors' own BERT-base on the same dev set. So a BERT-base fine-tuned by someone else, decoded by my 60 lines of span search, lands within half a point of the paper. (The checkpoint's model page reports EM 80.91 and F1 88.23 with its own evaluation code; the small gap is down to decoding details such as how many candidate spans are tried.)
+On all **10,570** dev questions, this checkpoint with our decoding scores **EM 80.79** and **F1 88.08**. Table 2 lists **80.8 EM and 88.5 F1** for the authors' own BERT-base on the same dev set. So a BERT-base fine-tuned by someone else, decoded by our 60 lines of span search, lands within half a point of the paper. (The checkpoint's model page reports EM 80.91 and F1 88.23 with its own code. Small details of the span search can explain such a gap.)
 
-The misses are instructive. "What was the theme of Super Bowl 50?" appears twice because the dev set really contains two copies of that question (two separate entries with slightly different gold answers); both times the model picked a long span about the purpose of the game instead of "golden anniversary". And for "How many times have the Panthers been in the Super Bowl?" it answered "eight" where the answer is "2": a number from the right paragraph, attached to the wrong fact.
+The misses are instructive. "What was the theme of Super Bowl 50?" appears twice, because the dev set has two copies of that question. Both times the model picked a long span about the purpose of the game instead of "golden anniversary".
+
+"How many times have the Panthers been in the Super Bowl?" got the answer "eight", but "2" is right. The number comes from the right paragraph and belongs to the wrong fact.
 
 ### Table 2 {§4.2}
 
@@ -696,7 +885,7 @@ Two footnotes qualify Table 2:
 >
 > Both footnotes are honesty notes. A leaderboard is a moving target: teams keep improving their systems after their paper comes out. So the QANet row is not the system of the QANet paper.
 >
-> The second note is about extra data. The "+TriviaQA" rows trained on more question-answer data than systems that used only SQuAD, so they are not directly comparable with them. The box after the table shows how much the extra data adds.
+> The second note is about extra data. The "+TriviaQA" rows trained on more question-answer data than systems that used only SQuAD, so they are not directly comparable with them. The paper says how much the extra data adds.
 
 > [!PAPER] · §4.2, Table 2
 > [![Table 2: SQuAD 1.1 results. Top leaderboard systems on Dec 10th 2018: Human test EM 82.3 F1 91.2, #1 ensemble nlnet 86.0 and 91.7. Published: BiDAF+ELMo, R.M. Reader. Ours: BERT-base single dev EM 80.8 F1 88.5; BERT-large single 84.1 and 90.9; BERT-large ensemble 85.8 and 91.8; BERT-large single plus TriviaQA dev 84.2 and 91.1, test 85.1 and 91.8; BERT-large ensemble plus TriviaQA dev 86.2 and 92.2, test 87.4 and 93.2. The ensemble is 7 systems with different pre-training checkpoints and fine-tuning seeds](/img/papers/bert/p4-table2.png)](/img/papers/bert/p4-table2.png)
@@ -707,7 +896,7 @@ Two footnotes qualify Table 2:
 >
 > The headline is 93.2 test F1, the abstract's SQuAD number. It is above the human F1 of 91.2 in the same table.
 >
-> That number comes from the strongest setting: an ensemble of 7 models with extra TriviaQA data. A single BERT-base, with no extras, reaches 88.5 dev F1. The yellow box below explains ensembles.
+> That number comes from the strongest setting: an ensemble of 7 models with extra TriviaQA data. A single BERT-base, with no extras, reaches 88.5 dev F1. 
 
 > [!DEFINITION] Ensemble
 > Several models trained separately whose answers are combined. Here, "7x systems which use different pre-training checkpoints and fine-tuning seeds". Ensembles are usually a point or two better than any single member, and cost 7 times as much to run.
@@ -725,6 +914,71 @@ Two footnotes qualify Table 2:
 > The arithmetic: the ensemble's 93.2 test F1 minus the top leaderboard ensemble's 91.7 gives the "+1.5". And the single model with TriviaQA (91.8 test F1) beats that top *ensemble* (91.7). That is the sentence "our single BERT model outperforms the top ensemble system in terms of F1 score".
 >
 > But the extra data is a small boost, not the reason for the win. Without it, BERT loses only 0.1 to 0.4 F1. BERT-large alone, without TriviaQA, already reaches 90.9 dev F1.
+
+> [!TIP] Try it yourself
+> The model answers "in central London" and the human answer is "London". Compute the precision, the recall, F1 and EM.
+
+<details><summary>The answer</summary>
+
+One shared word. Precision is $$1/3$$, recall is $$1/1 = 1$$. So $$F_1 = 2 \times 0.333 \times 1 / 1.333 = 0.5$$. EM is 0, because the two texts are not the same.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - The new weights are two vectors, $$S$$ and $$E$$: 1,536 numbers. $$S \cdot T_i$$ says how well token $$i$$ starts an answer, and $$E \cdot T_j$$ how well token $$j$$ ends it.
+> - The answer is the span with the highest $$S \cdot T_i + E \cdot T_j$$ among the spans with $$j \ge i$$.
+> - **EM** asks for the exact answer. **F1** gives credit for shared words.
+> - A public BERT-base with our span search gets **EM 80.79 and F1 88.08** on 10,570 questions. The paper has 80.8 and 88.5.
+> - The famous **93.2** needs seven BERT-large models together and extra training data.
+
+## Check yourself
+
+<details><summary>Why can the model never answer with a word that is not in the passage?</summary>
+
+It gives scores only to the tokens of the passage. The answer is always a piece of it.
+
+</details>
+
+<details><summary>In the toy table, 5.8 is the largest number. Why is it not chosen?</summary>
+
+It belongs to a start at token 2 and an end at token 0. An answer cannot end before it starts.
+
+</details>
+
+<details><summary>What does TriviaQA change?</summary>
+
+Little. Without this extra training, BERT loses only 0.1 to 0.4 F1.
+
+</details>
+
+In SQuAD v1.1 there is always an answer. In life there often is none. Next: [when should BERT stay silent?](bert-no-answer-and-multiple-choice.md)
+
+<details>
+<summary>Run it yourself</summary>
+
+```bash
+pip install torch transformers datasets
+python bert_part4_squad.py            # the span search, both SQuAD dev sets, with public models
+```
+
+<figure><img src="/img/papers/bert/part4-squad-run.png" alt="Terminal output of bert_part4_squad.py: the span search on the abstract, SQuAD v1.1 dev EM and F1, the SQuAD 2.0 null scores and the threshold search" loading="lazy" /><figcaption>The real output of bert_part4_squad.py.</figcaption></figure>
+
+</details>
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [SQuAD](https://arxiv.org/abs/1606.05250) · [the public SQuAD model](https://huggingface.co/csarron/bert-base-uncased-squad-v1) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)
+
+<!--PAGE
+slug: bert-no-answer-and-multiple-choice
+title: "No Answer, and Multiple Choice: SQuAD v2.0 and SWAG"
+description: "How BERT says that a text holds no answer, with a threshold tuned on 11,873 questions, and how one vector picks the best of four endings. Tables 3 and 4 of the paper."
+covers: "§4.3, §4.4, Tables 3 and 4"
+-->
+
+You ask a passage about BERT: "Who won the football world cup in 2018?" A model that must always mark some words will mark nonsense. A useful model says: it is not in here.
+
+This page reads the last two experiments of Section 4. The first teaches BERT to give no answer, without a single new weight. The second gives it four endings of a story and asks for the best one. In both, we ask: what is compared with what?
 
 ## SQuAD v2.0: when there is no answer {§4.3}
 
@@ -751,7 +1005,9 @@ Two footnotes qualify Table 2:
 >
 > Not a single new weight is needed. The same $$S$$ and $$E$$ learn to point at `[CLS]` when there is nothing to find. At prediction time, the best real span must beat the `[CLS]` option by more than a margin $$\tau$$.
 >
-> The margin works like a dial. A larger $$\tau$$ makes the model more careful, and the paper sets it on the dev set for the best F1. The rule is written out below.
+> The margin works like a dial. A larger $$\tau$$ makes the model more careful, and the paper sets it on the dev set for the best F1. 
+
+A reminder from SQuAD v1.1: $$T_i$$ is BERT's final vector for token $$i$$, and $$S$$ and $$E$$ are two learned vectors. $$S \cdot T_i$$ scores token $$i$$ as the start of the answer, and $$E \cdot T_j$$ scores token $$j$$ as its end. In training, the softmax over the positions now includes the `[CLS]` token.
 
 The decision rule, written out:
 
@@ -761,14 +1017,14 @@ $$
 
 where:
 
-- $$s_{\text{null}} = S \cdot C + E \cdot C$$ is the score of the "span" that starts and ends at `[CLS]` (recall that $$C$$ is the final vector of `[CLS]`);
+- $$s_{\text{null}} = S \cdot C + E \cdot C$$ is the score of the "span" that starts and ends at `[CLS]` ($$C$$ is the final vector of `[CLS]`);
 - $$\hat{s}_{i,j}$$ is the score of the best real span inside the passage, with $$j \ge i$$;
 - $$\tau$$ (the Greek letter tau) is a **threshold**: a number you choose. A larger $$\tau$$ makes the model more careful (it answers less often).
 
 > [!DEFINITION] Threshold
 > A cut-off value. The model answers only if the best span beats the no-answer option by more than $$\tau$$. The paper tries values of $$\tau$$ on the dev set and keeps the one with the best F1.
 
-Again I used a public checkpoint, [`deepset/bert-base-uncased-squad2`](https://huggingface.co/deepset/bert-base-uncased-squad2) (BERT-base fine-tuned on SQuAD 2.0 by its authors, not by me), and computed both scores myself for two answerable and two unanswerable questions about the same abstract:
+We used a public checkpoint, [`deepset/bert-base-uncased-squad2`](https://huggingface.co/deepset/bert-base-uncased-squad2), which others fine-tuned on SQuAD 2.0. The passage is the abstract of the BERT paper. We computed both scores for two questions that it answers and two that it does not:
 
 ```python
 s_null = start[0] + end[0]                 # S.C + E.C: [CLS] is token 0
@@ -787,7 +1043,7 @@ SQuAD 2.0 Q: How many layers does BERT have?
    s_null = S.C + E.C = 13.19;  best span "all" scores 16.16;  difference +2.97
 ```
 
-The rule with real numbers, from a public BERT-base fine-tuned on SQuAD 2.0 (`deepset/bert-base-uncased-squad2`), on our BERT-abstract passage, with $$\tau = 4.00$$ chosen on the dev set (next section):
+Now the full rule, with the two parts of each score and with $$\tau = 4.00$$:
 
 ```text
 Q: What does BERT stand for?
@@ -806,17 +1062,20 @@ Q: How many layers does BERT have?
 ```
 
 The last question shows what $$\tau$$ is for. The abstract does not say how many layers BERT has, and the best span ("all") is nonsense. With $$\tau = 0$$ the model would answer it; with $$\tau = 4$$ it correctly declines.
+
 {{FIG:p4_null|Best span score minus the no-answer score for four questions. Positive bars: a span wins and the model answers. Negative bars: the [CLS] option wins and the model says there is no answer. This uses a threshold of 0.}}
 
 Read the differences:
 
 - For the two answerable questions, the best span beats the no-answer score easily (+13.07 and +11.24).
 - For the football question, nothing in the passage fits: the best span ("BERT") scores only 1.22, while `[CLS]` scores 21.13. The model says "no answer", which is right.
-- The last question is the interesting one. "How many layers does BERT have?" sounds like it should be answerable, but the abstract never says. With $$\tau = 0$$ the model answers "**all**" (from "in all layers"), because that span beats $$s_{\text{null}}$$ by +2.97. That is a confident wrong answer, and exactly the kind of mistake the threshold $$\tau$$ exists to reduce: with $$\tau$$ above 2.97, the model would abstain.
+- The last question is the interesting one. "How many layers does BERT have?" sounds like it should be answerable, but the abstract never says. With $$\tau = 0$$ the model answers "**all**" (from "in all layers"), because that span beats $$s_{\text{null}}$$ by +2.97. That is a wrong answer, and the kind of mistake that the threshold $$\tau$$ exists to reduce. With $$\tau$$ over 2.97, the model gives no answer.
 
 ### Choosing τ on the dev set
 
-The paper picks $$\tau$$ "on the dev set to maximize F1". I did exactly that on the full SQuAD 2.0 dev set: for every question, store $$\hat{s}_{i,j} - s_{\text{null}}$$, then try thresholds from -6 to +6 in steps of 0.25.
+Two scores appear here. **EM** is the share of questions answered exactly right. **F1** also gives credit for shared words. For a question without an answer, both are 100 if the model says "no answer" and 0 if not.
+
+The paper picks $$\tau$$ "on the dev set to maximize F1". We did that on the full SQuAD 2.0 dev set. For every question, we stored $$\hat{s}_{i,j} - s_{\text{null}}$$. Then we tried thresholds from -6 to +6 in steps of 0.25.
 
 ```text
 SQuAD v2.0 dev: 11873 questions, 5945 have no answer
@@ -826,9 +1085,9 @@ SQuAD v2.0 dev: 11873 questions, 5945 have no answer
 
 {{FIG:p4_tau|SQuAD 2.0 dev F1 as the threshold changes. Too low and the model answers questions that have no answer; too high and it refuses questions it could answer. The best tau sits in between.}}
 
-Of the 11,873 dev questions, 5,945 have no answer. With $$\tau = 0$$, the checkpoint gets F1 78.47. The best threshold on this dev set is $$\tau = +4.00$$, which gives **F1 78.98** (EM 76.22) and makes the model answer 52.1% of the questions. The paper only reports BERT-large on SQuAD 2.0 (81.9 dev F1 in Table 3), so there is no BERT-base number to compare with directly; the checkpoint's model page reports 78.62 F1 with its own evaluation code.
+Of the 11,873 dev questions, 5,945 have no answer. With $$\tau = 0$$, the checkpoint gets F1 78.47. The best threshold on this dev set is $$\tau = +4.00$$, which gives **F1 78.98** (EM 76.22) and makes the model answer 52.1% of the questions. The paper reports only BERT-large on SQuAD 2.0 (81.9 dev F1 in Table 3), so we have no BERT-base number to compare with. The checkpoint's model page reports 78.62 F1 with its own code.
 
-One caution, which applies to the paper too: choosing $$\tau$$ on the dev set and then reporting the dev score flatters the dev score a little. That is why the paper's headline number is the **test** score, computed by the SQuAD organisers on hidden answers with the $$\tau$$ chosen on dev.
+One caution, also for the paper: if you choose $$\tau$$ on the dev set, the dev score looks a little too good. So the number that counts is the **test** score. The SQuAD organisers compute it on hidden answers, with the $$\tau$$ from the dev set.
 
 ### Table 3 {§4.3}
 
@@ -879,15 +1138,16 @@ $$
 s_k = C_k \cdot w, \qquad P(\text{choice } k) = \frac{e^{s_k}}{\sum_{m=1}^{4} e^{s_m}}
 $$
 
-where $$C_k$$ is the `[CLS]` vector when BERT reads "sentence + ending $$k$$", $$w$$ is the one new vector (768 numbers), and the softmax runs across the four choices. Unlike GLUE, the softmax is not over labels of one input, but over four separate inputs.
+Here $$C_k$$ is the `[CLS]` vector when BERT reads "sentence + ending $$k$$". $$w$$ is the one new vector (768 numbers), and the softmax runs across the four choices. Unlike GLUE, the softmax is not over labels of one input, but over four separate inputs.
 
-A toy example with $$H = 4$$: four `[CLS]` vectors and one learned vector $$w = (2, -1, 0.5, 1)$$:
+A toy example with $$H = 4$$: four `[CLS]` vectors and one learned vector $$w = (2, -1, 0.5, 1)$$. The four are $$C_1 = (0.9, 0.2, -0.1, 0.4)$$, $$C_2 = (-0.3, 0.8, 0.5, -0.6)$$, $$C_3 = (0.1, -0.7, 0.9, 0)$$ and $$C_4 = (0.4, 0.1, -0.2, -0.9)$$.
 
 $$
 s_1 = (2)(0.9) + (-1)(0.2) + (0.5)(-0.1) + (1)(0.4) = 1.95, \quad s_2 = -1.75, \quad s_3 = 1.35, \quad s_4 = -0.30
 $$
 
 Softmax over the four scores gives $$(0.596,\ 0.015,\ 0.327,\ 0.063)$$. If ending 1 is right, the loss is $$-\log 0.596 = 0.518$$.
+
 {{FIG:p4_swag|SWAG. Each ending is paired with the sentence and read by BERT on its own. One learned vector w turns each [CLS] vector into a score, and a softmax across the four scores picks the ending.}}
 
 The head in code, checked against `BertForMultipleChoice` (untrained, so the probabilities mean nothing yet; the point is the shapes and the arithmetic):
@@ -918,72 +1178,47 @@ softmax over the 4 choices (untrained w): [0.198, 0.326, 0.202, 0.273]
 > The striking row is the human one. A human expert scored 85.0 and a single BERT-large scored 86.3, so on this test one model matched an expert human. The human score comes from only 100 samples, so read it as a rough mark.
 
 > [!DEFINITION] ESIM and GloVe
-> **ESIM** is a 2017 network designed specially for sentence-pair inference. **GloVe** is a classic set of fixed word vectors from 2014. "ESIM+ELMo" is ESIM with ELMo's contextual vectors as input features: exactly the feature-based approach from Part 1.
+> **ESIM** is a 2017 network designed specially for sentence-pair inference. **GloVe** is a classic set of fixed word vectors from 2014. "ESIM+ELMo" is ESIM with ELMo's contextual vectors as input features: the feature-based approach.
 
-A careful reading note: SWAG was released in 2018 and built to be hard for the models of its day (its authors filtered out endings that their own models found easy, a method they call Adversarial Filtering). Within months, a fine-tuned BERT came close to human scores on it. This pattern (a benchmark is published, a bigger pre-trained model nearly solves it) repeated many times after BERT.
+SWAG was built in 2018 to be hard for the models of its day. Within months, a fine-tuned BERT came close to human scores on it. This happened to many benchmarks after BERT: a test is published, and a larger pre-trained model nearly solves it.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Fine-tuning = swap the inputs and outputs.** Every task fills the same `[CLS] A [SEP] B [SEP]` format and reads either the `[CLS]` vector (sentence-level) or every token's vector (token-level). Self-attention over the pair gives cross attention in both directions for free.
-> - **Tiny new layers.** GLUE adds $$W \in \mathbb{R}^{K \times H}$$ (2,307 numbers for 3 labels, about 0.002% of BERT-base); SQuAD adds two vectors $$S$$ and $$E$$; SWAG adds one vector. Everything else starts pre-trained and all of it is trained.
-> - **Cheap.** Batch 16 or 32, learning rate 2e-5 to 5e-5, 2 to 4 epochs. The paper says every result replicates in at most an hour on a Cloud TPU. Our own BERT-base runs on the M5 Pro: **92.55%** SST-2 dev accuracy in 48 minutes (paper: 92.7), and **87.0%** on MRPC dev with the best of the four learning rates (paper: 86.7).
-> - **GLUE:** BERT-base averages 79.6 and BERT-large 82.1 on Table 1, against 75.1 for GPT (+4.5 and +7.0 points); 80.5 on the official leaderboard against 72.8.
-> - **SQuAD v1.1:** answer = the span maximising $$S \cdot T_i + E \cdot T_j$$ with $$j \ge i$$. Best BERT: 93.2 test F1. A public BERT-base checkpoint, decoded with our own span search, scored **EM 80.79 / F1 88.08** on the SQuAD v1.1 dev set (paper's BERT-base: 80.8 / 88.5).
-> - **SQuAD v2.0:** no new weights; "no answer" is the span at `[CLS]`, and a dev-tuned threshold $$\tau$$ decides. BERT-large: 83.1 test F1, +5.1 over the previous best.
-> - **SWAG:** four sequences, one score each, softmax across them: 86.3 test accuracy.
-> - **Honest details:** the released models feed a pooled `[CLS]` vector (dense + tanh) to the classifier, not the raw $$C$$ of the formula; and GLUE scores CoLA with the Matthews correlation, not accuracy.
+> [!TIP] Try it yourself
+> For a question, the no-answer score is $$s_{\text{null}} = 6.0$$ and the best span has the score $$9.0$$. What does the model do with $$\tau = 2$$, and with $$\tau = 4$$?
 
-**Next, in Part 5:** the ablation studies. Is next sentence prediction really needed? How much of the gain is reading both ways? Do bigger models keep helping? And can BERT be used without fine-tuning at all, as a feature extractor?
+<details><summary>The answer</summary>
 
-<details>
-<summary>Run it yourself</summary>
-
-Three scripts produce every number in this part, in [`code/papers/bert/`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/):
-
-```bash
-pip install torch transformers datasets
-python bert_part4_heads.py            # the GLUE and SWAG heads checked by hand (CPU, seconds)
-python bert_part4_finetune.py sst2    # fine-tune BERT-base on SST-2 (GPU recommended)
-python bert_part4_finetune.py mrpc 2e-5   # MRPC with one learning rate; try 5e-5, 4e-5, 3e-5 too
-python bert_part4_squad.py            # span search, SQuAD v1.1 and v2.0 dev sets (public checkpoints)
-```
-
-<figure><img src="/img/papers/bert/part4-heads-run.png" alt="Terminal output of bert_part4_heads.py: the GLUE classifier logits and loss computed by hand match the library, and the SWAG scores match" loading="lazy" /><figcaption>The real output of bert_part4_heads.py.</figcaption></figure>
-
-<figure><img src="/img/papers/bert/part4-sst2-run.png" alt="Terminal output of the SST-2 fine-tuning run: dev accuracy every few hundred steps and the final result" loading="lazy" /><figcaption>The real log of the SST-2 fine-tuning run (bert_part4_finetune.py sst2).</figcaption></figure>
-
-<figure><img src="/img/papers/bert/part4-mrpc-run.png" alt="Terminal output of the MRPC fine-tuning run with learning rate 5e-5" loading="lazy" /><figcaption>The real log of the best MRPC run (bert_part4_finetune.py mrpc 5e-5).</figcaption></figure>
-
-<figure><img src="/img/papers/bert/part4-squad-run.png" alt="Terminal output of bert_part4_squad.py: the span search on the abstract, SQuAD v1.1 dev EM and F1, the SQuAD 2.0 null scores and the threshold search" loading="lazy" /><figcaption>The real output of bert_part4_squad.py.</figcaption></figure>
+With $$\tau = 2$$: $$9.0 > 8.0$$, so it answers. With $$\tau = 4$$: $$9.0 > 10.0$$ is false, so it says "no answer". The same model is bold or careful, and only one number has changed.
 
 </details>
 
-## References
+> [!TAKEAWAYS] Key takeaways
+> - In SQuAD v2.0, "no answer" is the span at `[CLS]`. Its score is $$S \cdot C + E \cdot C$$.
+> - BERT answers only if the best span beats that score by more than $$\tau$$. On our dev run, $$\tau = 4.00$$ raised F1 from 78.47 to **78.98**.
+> - BERT-large gets **83.1** test F1, 5.1 points over the best earlier system. Humans get 89.5.
+> - For **SWAG**, BERT reads four texts, one for each ending. One new vector scores them, and a softmax compares them. BERT-large gets **86.3%**.
 
-**The BERT paper**
+## Check yourself
 
-1. J. Devlin, M.-W. Chang, K. Lee, K. Toutanova. [*BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding*](https://arxiv.org/abs/1810.04805). NAACL 2019 ([ACL Anthology](https://aclanthology.org/N19-1423/)).
-2. Google Research. [BERT code](https://github.com/google-research/bert) (`run_classifier.py`, `run_squad.py`, `modeling.py`).
+<details><summary>Why does a model with <em>τ</em> = 0 answer "all" to "How many layers does BERT have?"</summary>
 
-**Papers the BERT paper cites in this part**
+The best span has 16.16 and the no-answer score is 13.19. Nothing asks for a clear win. With $$\tau = 4$$ it must reach 17.19, and it stays silent.
 
-3. A. Wang, A. Singh, J. Michael, F. Hill, O. Levy, S. R. Bowman. [*GLUE: A Multi-Task Benchmark and Analysis Platform for Natural Language Understanding*](https://arxiv.org/abs/1804.07461). BlackboxNLP workshop at EMNLP 2018.
-4. A. Williams, N. Nangia, S. R. Bowman. [*A Broad-Coverage Challenge Corpus for Sentence Understanding through Inference*](https://arxiv.org/abs/1704.05426) (MultiNLI). NAACL 2018.
-5. R. Socher et al. [*Recursive Deep Models for Semantic Compositionality Over a Sentiment Treebank*](https://aclanthology.org/D13-1170/) (SST-2). EMNLP 2013.
-6. A. Warstadt, A. Singh, S. R. Bowman. [*Neural Network Acceptability Judgments*](https://arxiv.org/abs/1805.12471) (CoLA). TACL 2019.
-7. D. Cer, M. Diab, E. Agirre, I. Lopez-Gazpio, L. Specia. [*SemEval-2017 Task 1: Semantic Textual Similarity Multilingual and Crosslingual Focused Evaluation*](https://arxiv.org/abs/1708.00055) (STS-B). SemEval 2017.
-8. W. B. Dolan, C. Brockett. [*Automatically Constructing a Corpus of Sentential Paraphrases*](https://aclanthology.org/I05-5002/) (MRPC). IWP 2005.
-9. L. Bentivogli, B. Magnini, I. Dagan, H. T. Dang, D. Giampiccolo. *The Fifth PASCAL Recognizing Textual Entailment Challenge* (RTE). TAC 2009.
-10. H. J. Levesque, E. Davis, L. Morgenstern. *The Winograd Schema Challenge* (WNLI). KR 2012 (cited as an AAAI spring symposium paper, 2011).
-11. P. Rajpurkar, J. Zhang, K. Lopyrev, P. Liang. [*SQuAD: 100,000+ Questions for Machine Comprehension of Text*](https://arxiv.org/abs/1606.05250). EMNLP 2016.
-12. P. Rajpurkar, R. Jia, P. Liang. [*Know What You Don't Know: Unanswerable Questions for SQuAD*](https://arxiv.org/abs/1806.03822) (SQuAD 2.0). ACL 2018.
-13. M. Joshi, E. Choi, D. S. Weld, L. Zettlemoyer. [*TriviaQA: A Large Scale Distantly Supervised Challenge Dataset for Reading Comprehension*](https://arxiv.org/abs/1705.03551). ACL 2017.
-14. R. Zellers, Y. Bisk, R. Schwartz, Y. Choi. [*SWAG: A Large-Scale Adversarial Dataset for Grounded Commonsense Inference*](https://arxiv.org/abs/1808.05326). EMNLP 2018.
-15. A. P. Parikh, O. Täckström, D. Das, J. Uszkoreit. [*A Decomposable Attention Model for Natural Language Inference*](https://arxiv.org/abs/1606.01933). EMNLP 2016.
-16. M. Seo, A. Kembhavi, A. Farhadi, H. Hajishirzi. [*Bidirectional Attention Flow for Machine Comprehension*](https://arxiv.org/abs/1611.01603) (BiDAF). ICLR 2017.
-17. A. W. Yu et al. [*QANet: Combining Local Convolution with Global Self-Attention for Reading Comprehension*](https://arxiv.org/abs/1804.09541). ICLR 2018.
-18. A. Radford, K. Narasimhan, T. Salimans, I. Sutskever. [*Improving Language Understanding by Generative Pre-Training*](https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf) (OpenAI GPT). OpenAI, 2018.
+</details>
 
-**Other sources used in this part**
+<details><summary>Why does choosing <em>τ</em> on the dev set make the dev score look better?</summary>
 
-19. Public checkpoints: [csarron/bert-base-uncased-squad-v1](https://huggingface.co/csarron/bert-base-uncased-squad-v1), [deepset/bert-base-uncased-squad2](https://huggingface.co/deepset/bert-base-uncased-squad2) and [textattack/bert-base-uncased-SST-2](https://huggingface.co/textattack/bert-base-uncased-SST-2).
-20. Code for this part: [`bert_part4_heads.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_part4_heads.py), [`bert_part4_finetune.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_part4_finetune.py), [`bert_part4_squad.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_part4_squad.py), [`bert_part4_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/bert/bert_part4_math.py).
+The same questions are used to choose and to report. The fair number comes from questions that were not used for the choice.
+
+</details>
+
+<details><summary>How does the softmax of SWAG differ from that of GLUE?</summary>
+
+In GLUE it runs over the labels of one input. In SWAG it runs over four inputs, each with its own $$C$$.
+
+</details>
+
+BERT wins nearly everywhere. Next we take it apart: [which piece makes the difference?](part-5-ablations.md)
+
+## The paper and the code
+
+[The BERT paper](https://arxiv.org/abs/1810.04805) · [SQuAD 2.0](https://arxiv.org/abs/1806.03822) · [SWAG](https://arxiv.org/abs/1808.05326) · [the public SQuAD 2.0 model](https://huggingface.co/deepset/bert-base-uncased-squad2) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/bert)

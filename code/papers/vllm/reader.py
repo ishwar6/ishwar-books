@@ -10,8 +10,8 @@ The PDF then gets, drawn into the page itself:
   - the same yellow highlights as the screenshots,
   - a number in the margin and a thin bar along the excerpt, so the reader can match the paper to the box.
 Writes public/papers/pdf/vllm.pdf (images down-sampled, so it loads fast) and public/papers/pdf/vllm.json.
-Usage: python reader.py"""
-import glob, importlib, json, os, re
+Usage: python reader.py        (python reader.py move: only the page of each box changes)"""
+import glob, importlib, json, os, re, sys
 import pymupdf as fitz
 from paper_shots import SAM as PAPER, pdf, shot
 
@@ -34,9 +34,10 @@ def jobs():
 def boxes_in_order():
     """(part slug, [screenshot names]) for every box of this paper, in the order the articles show them."""
     parts = []
-    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'vllm', 'part-*.md')):
-        n = int(re.search(r'^part:\s*(\d+)', open(f).read(), re.M).group(1))
-        parts.append((n, f))
+    for f in glob.glob(os.path.join(ROOT, 'content', 'papers', 'vllm', '*.md')):
+        n = re.search(r'^part:\s*(\d+)(?:\.(\d+))?', open(f).read(), re.M)   # "part: 3.2" is the second page of Part 3
+        if n:
+            parts.append(((int(n.group(1)), int(n.group(2) or 1)), f))
     out = []
     for _, f in sorted(parts):
         slug = os.path.basename(f)[:-3]
@@ -114,5 +115,15 @@ def main():
           f'{os.path.getsize(dest) / 1e6:.1f} MB; not found in the shot lists: {missing or "none"}')
 
 
+def move():
+    """Only point each box at the page that holds it now. The PDF, the numbers and the view settings stay."""
+    f = os.path.join(OUT, 'vllm.json')
+    d, home = json.load(open(f)), {n: slug for slug, names in boxes_in_order() for n in names}
+    for b in d['boxes']:
+        b['part'] = home[b['id']]
+    json.dump(d, open(f, 'w'), separators=(',', ':'))
+    print(f'{len(d["boxes"])} boxes on {len({b["part"] for b in d["boxes"]})} pages')
+
+
 if __name__ == '__main__':
-    main()
+    move() if 'move' in sys.argv[1:] else main()

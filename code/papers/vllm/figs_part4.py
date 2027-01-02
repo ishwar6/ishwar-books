@@ -186,7 +186,7 @@ def beam_tree():
     b.append(text(170, 50, 'step 1: 2 beams', 't-tick t-strong', 'middle'))
     b.append(text(420, 50, 'step 2: 6 candidates, keep the best 2', 't-tick t-strong', 'middle'))
     parents = (('a', -0.5, 110, ((-0.2, True), (-2.0, False), (-3.0, False))),
-               ('b', -1.0, 236, ((-0.1, True), (-0.3, False), (-4.0, False))))
+               ('b', -1.0, 236, ((-0.1, True), (-2.6, False), (-4.0, False))))
     for p, ps, py, kids in parents:
         b.append(arrow(110, 190, 128, py + 17))
         b += token(130, py, 100, f'"{p}"  {ps:+.1f}'.replace('-', '−'), 'box-on', 34)

@@ -1,0 +1,1608 @@
+{
+ "pages": {
+  "papers/vllm/background-the-kv-cache-and-paging": {
+   "centre": "The KV cache",
+   "say": "A model keeps the keys and values of all earlier tokens, because they never change.",
+   "branches": [
+    {
+     "t": "What does one step do?",
+     "c": 1,
+     "n": [
+      "new token's query meets all earlier keys",
+      "weight = softmax(q · k ÷ √d)",
+      "output = sum of weight × value"
+     ]
+    },
+    {
+     "t": "A tiny example",
+     "c": 0,
+     "n": [
+      "weights 0.401, 0.198, 0.401",
+      "output (0.802, 0.599)"
+     ]
+    },
+    {
+     "t": "Why can we keep them?",
+     "c": 3,
+     "n": [
+      "a token never reads later tokens",
+      "so its key and value never change",
+      "OPT-125M: moved by at most 0.0000074"
+     ]
+    },
+    {
+     "t": "How big is the cache?",
+     "c": 2,
+     "n": [
+      "bytes = 2 × hidden size × layers × 2",
+      "OPT-13B: 800 KB a token",
+      "2,048 tokens: 1.68 GB"
+     ]
+    },
+    {
+     "t": "What is the trouble?",
+     "c": "bad",
+     "n": [
+      "it grows at each step",
+      "nobody knows where it ends"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-paging": {
+   "centre": "Paging",
+   "say": "Cut memory into equal pages, keep a table, and no free space is useless.",
+   "branches": [
+    {
+     "t": "Why is one long piece bad?",
+     "c": "bad",
+     "n": [
+      "16 slots free, 12 wanted: refused",
+      "external: gaps that are too small",
+      "internal: given but never filled"
+     ]
+    },
+    {
+     "t": "How does paging work?",
+     "c": 1,
+     "n": [
+      "equal pages, each can sit anywhere",
+      "page = address ÷ page size",
+      "a page table gives the real place"
+     ]
+    },
+    {
+     "t": "When is a page given?",
+     "c": 4,
+     "n": [
+      "on the first touch",
+      "at most one page is partly empty",
+      "two tables can share one page"
+     ]
+    },
+    {
+     "t": "How much does it help?",
+     "c": 3,
+     "n": [
+      "long trace, one piece each: 81.6% full",
+      "small blocks: 91.9% full"
+     ]
+    },
+    {
+     "t": "What does vLLM take?",
+     "c": 2,
+     "n": [
+      "page = block, byte = token",
+      "program = request",
+      "one block table for each request"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-1-the-big-idea": {
+   "centre": "vLLM",
+   "say": "A GPU that serves many chats runs out of memory before it runs out of speed.",
+   "branches": [
+    {
+     "t": "How does a server work?",
+     "c": 1,
+     "n": [
+      "one pass for all running requests",
+      "each step gives each request one token",
+      "requests join and leave after a step"
+     ]
+    },
+    {
+     "t": "What fills the GPU?",
+     "c": 2,
+     "n": [
+      "40 GB card: 26 GB are weights",
+      "a bit over 30% is left for caches",
+      "each request keeps its own KV cache"
+     ]
+    },
+    {
+     "t": "What is the chain?",
+     "c": "bad",
+     "n": [
+      "memory sets the batch size",
+      "the batch size sets the throughput",
+      "old systems: full at about 8 requests"
+     ]
+    },
+    {
+     "t": "What does vLLM claim?",
+     "c": 3,
+     "n": [
+      "2 to 4 times the throughput",
+      "at the same latency, with the same model",
+      "full at about 38 requests"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-how-large-is-the-cache": {
+   "centre": "Cache size",
+   "say": "The cache makes writing fast, and it costs 800 KB a token on a 13B model.",
+   "branches": [
+    {
+     "t": "Why is writing slow?",
+     "c": "bad",
+     "n": [
+      "one token at a time",
+      "each step reads all the weights",
+      "400 tokens one by one: 169 times slower"
+     ]
+    },
+    {
+     "t": "What does the cache buy?",
+     "c": 3,
+     "n": [
+      "old keys and values are kept",
+      "2.3 times faster in our long test",
+      "the tokens stay the same"
+     ]
+    },
+    {
+     "t": "What does it cost?",
+     "c": 2,
+     "n": [
+      "2 × hidden size × layers × 2 bytes",
+      "OPT-13B: 800 KB a token",
+      "formula right to the byte"
+     ]
+    },
+    {
+     "t": "How many fit?",
+     "c": 4,
+     "n": [
+      "12 GB = 14,648 tokens",
+      "booking 2,048 each: 7 requests"
+     ]
+    },
+    {
+     "t": "What does a batch buy?",
+     "c": 1,
+     "n": [
+      "64 requests: 2.2 times the time",
+      "29 times the tokens per second"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-where-the-memory-is-wasted": {
+   "centre": "The waste",
+   "say": "Old servers booked for the longest answer, and most of the memory stayed empty.",
+   "branches": [
+    {
+     "t": "Why book so much?",
+     "c": 0,
+     "n": [
+      "keys must lie side by side",
+      "a piece cannot grow in place",
+      "nobody knows the answer length"
+     ]
+    },
+    {
+     "t": "Three wastes",
+     "c": "bad",
+     "n": [
+      "reserved: for later tokens",
+      "internal: never filled",
+      "external: gaps between pieces"
+     ]
+    },
+    {
+     "t": "The paper measured",
+     "c": 2,
+     "n": [
+      "Orca: 20.4% to 38.2% real tokens",
+      "vLLM: 96.3%"
+     ]
+    },
+    {
+     "t": "We counted again",
+     "c": 1,
+     "n": [
+      "2,000 Alpaca requests",
+      "2,048 slots each: 3.6% in use",
+      "blocks of 16: 90.7% in use"
+     ]
+    },
+    {
+     "t": "And no sharing",
+     "c": 4,
+     "n": [
+      "three answers, three copies of the prompt",
+      "one piece belongs to one sequence"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-pages-for-the-kv-cache": {
+   "centre": "The fix",
+   "say": "Small blocks of one size, given when needed, and a table that finds them.",
+   "branches": [
+    {
+     "t": "What is PagedAttention?",
+     "c": 1,
+     "n": [
+      "cut the cache into small blocks",
+      "place them anywhere",
+      "a block table says where"
+     ]
+    },
+    {
+     "t": "Why does it help?",
+     "c": 3,
+     "n": [
+      "on demand: nothing booked ahead",
+      "small: little left empty",
+      "equal size: no useless gaps"
+     ]
+    },
+    {
+     "t": "What more is possible?",
+     "c": 4,
+     "n": [
+      "two tables name one block",
+      "copy it only when somebody writes"
+     ]
+    },
+    {
+     "t": "What is vLLM?",
+     "c": 2,
+     "n": [
+      "scheduler: who runs",
+      "cache manager: who has which block",
+      "workers: the GPUs"
+     ]
+    },
+    {
+     "t": "Does the claim fit?",
+     "c": 0,
+     "n": [
+      "2 to 4 times the throughput",
+      "2.5 to 4.7 times more memory in use"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-2-why-memory-is-the-bottleneck": {
+   "centre": "What to keep",
+   "say": "Each new word needs the keys and values of every word before it.",
+   "branches": [
+    {
+     "t": "How is a text scored?",
+     "c": 1,
+     "n": [
+      "a product of next-token chances",
+      "0.1 × 0.02 × 0.3 = 0.0006",
+      "one factor for each token"
+     ]
+    },
+    {
+     "t": "Where do tokens meet?",
+     "c": 2,
+     "n": [
+      "only in attention (Eq. 2 and 3)",
+      "query, key and value in every layer",
+      "all tokens up to this one"
+     ]
+    },
+    {
+     "t": "Can a key be reused?",
+     "c": "bad",
+     "n": [
+      "same word, other place: other key",
+      "same word, other text: other key",
+      "only a common start is the same"
+     ]
+    },
+    {
+     "t": "What does the server know?",
+     "c": 4,
+     "n": [
+      "the prompt length when it arrives",
+      "never the answer length"
+     ]
+    },
+    {
+     "t": "What did we test?",
+     "c": 3,
+     "n": [
+      "8 passes and 1 pass: same factors",
+      "layer 0 keys ignore the context"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-reading-is-fast-writing-is-slow": {
+   "centre": "Read and write",
+   "say": "A prompt goes through in one pass, an answer needs one pass for each token.",
+   "branches": [
+    {
+     "t": "Two phases",
+     "c": 1,
+     "n": [
+      "prompt phase: all tokens at once",
+      "generation: one token a pass"
+     ]
+    },
+    {
+     "t": "Why is one token wasteful?",
+     "c": "bad",
+     "n": [
+      "every weight is read from memory",
+      "then used for one single vector",
+      "about 1% of the speed is used"
+     ]
+    },
+    {
+     "t": "How to measure it?",
+     "c": 4,
+     "n": [
+      "intensity = arithmetic ÷ bytes read",
+      "for a matrix it is about n",
+      "n = tokens in the pass"
+     ]
+    },
+    {
+     "t": "Our laptop",
+     "c": 2,
+     "n": [
+      "1 token: 0.196 ms",
+      "64 tokens: 0.233 ms"
+     ]
+    },
+    {
+     "t": "What is the cure?",
+     "c": 3,
+     "n": [
+      "many requests share each pass",
+      "each of them brings one token"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-batching": {
+   "centre": "Batching",
+   "say": "Let requests in and out after every step, and the batch stays full.",
+   "branches": [
+    {
+     "t": "Why batch?",
+     "c": 1,
+     "n": [
+      "weights are read once for all",
+      "the cost is shared"
+     ]
+    },
+    {
+     "t": "The old way",
+     "c": "bad",
+     "n": [
+      "wait until the longest answer ends",
+      "61.3% of slot-steps were padding",
+      "mean wait: 927 steps"
+     ]
+    },
+    {
+     "t": "The better way (Orca)",
+     "c": 3,
+     "n": [
+      "choose again after every step",
+      "no padding",
+      "mean wait: 0.2 steps"
+     ]
+    },
+    {
+     "t": "What limits it now?",
+     "c": 2,
+     "n": [
+      "each request keeps its cache",
+      "a new one must fit into memory"
+     ]
+    },
+    {
+     "t": "Two meanings of memory-bound",
+     "c": 4,
+     "n": [
+      "a step waits for data",
+      "the batch is limited by room"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-three-memory-challenges": {
+   "centre": "Three hard facts",
+   "say": "The cache is large, its shared parts are copied, and its final size is unknown.",
+   "branches": [
+    {
+     "t": "1. It is large",
+     "c": "bad",
+     "n": [
+      "OPT-13B: 800 KB a token",
+      "a full request: 1.68 GB",
+      "80 GB card: 32 full requests"
+     ]
+    },
+    {
+     "t": "And it gets worse",
+     "c": 0,
+     "n": [
+      "a new GPU: twice the speed",
+      "its memory: the same size"
+     ]
+    },
+    {
+     "t": "2. It could be shared",
+     "c": 3,
+     "n": [
+      "4 samples kept 4 copies of the prompt",
+      "22% of the cache in our run",
+      "beams share, and it changes each step"
+     ]
+    },
+    {
+     "t": "3. The end is unknown",
+     "c": 2,
+     "n": [
+      "one question, 20 answers",
+      "from 2 to 200 tokens"
+     ]
+    },
+    {
+     "t": "What can a server do?",
+     "c": 4,
+     "n": [
+      "delete a cache and compute it again",
+      "or move it to CPU memory"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-three-kinds-of-waste": {
+   "centre": "Figure 3",
+   "say": "Of 2,560 booked slots, only 16 will ever hold a token.",
+   "branches": [
+    {
+     "t": "How did they store it?",
+     "c": 0,
+     "n": [
+      "one contiguous tensor a request",
+      "booked for the longest answer"
+     ]
+    },
+    {
+     "t": "Reserved",
+     "c": 1,
+     "n": [
+      "for tokens that come later",
+      "blocked, but not lost"
+     ]
+    },
+    {
+     "t": "Internal",
+     "c": "bad",
+     "n": [
+      "inside a piece, never filled",
+      "request A: 2,037 slots",
+      "known only at the end"
+     ]
+    },
+    {
+     "t": "External",
+     "c": 2,
+     "n": [
+      "gaps between pieces",
+      "no request can use them"
+     ]
+    },
+    {
+     "t": "Why not tidy up?",
+     "c": 4,
+     "n": [
+      "moving 12 GB took 90 ms here",
+      "the gaps come back",
+      "still nothing can be shared"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-3-pagedattention": {
+   "centre": "Blocks in vLLM",
+   "say": "With blocks, four requests fit where three fitted before.",
+   "branches": [
+    {
+     "t": "Why not one long row?",
+     "c": "bad",
+     "n": [
+      "24 slots, pieces of 8",
+      "three requests fit",
+      "10 slots booked but empty"
+     ]
+    },
+    {
+     "t": "With blocks of 4",
+     "c": 3,
+     "n": [
+      "all four requests fit",
+      "given one at a time",
+      "anywhere in memory"
+     ]
+    },
+    {
+     "t": "Who does what?",
+     "c": 1,
+     "n": [
+      "scheduler: who runs",
+      "manager: keeps the tables",
+      "workers: compute"
+     ]
+    },
+    {
+     "t": "What is in the way?",
+     "c": 2,
+     "n": [
+      "old kernel: start + t × size",
+      "works only side by side"
+     ]
+    },
+    {
+     "t": "What is new?",
+     "c": 4,
+     "n": [
+      "the kernel gets the block table",
+      "and follows it"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-attention-block-by-block": {
+   "centre": "Equation 4",
+   "say": "A sum can be grouped by block, so attention gives the same answer.",
+   "branches": [
+    {
+     "t": "What is each block for?",
+     "c": 1,
+     "n": [
+      "its scores q · k ÷ √d",
+      "the sum of its exponentials"
+     ]
+    },
+    {
+     "t": "What joins the blocks?",
+     "c": 2,
+     "n": [
+      "one shared denominator",
+      "the block sums are added once"
+     ]
+    },
+    {
+     "t": "The mistake to avoid",
+     "c": "bad",
+     "n": [
+      "a softmax inside one block",
+      "“Four” would get 0.948, not 0.731"
+     ]
+    },
+    {
+     "t": "A tiny example",
+     "c": 0,
+     "n": [
+      "weights 0.401, 0.198, 0.401",
+      "output (0.802, 0.599)"
+     ]
+    },
+    {
+     "t": "Is it the same?",
+     "c": 3,
+     "n": [
+      "12 layers: at most 7.7 × 10⁻⁷ apart",
+      "blocks of 1, 4, 16: same 48 tokens"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-the-block-table": {
+   "centre": "Block table",
+   "say": "A short list says where each block of a request is and how full it is.",
+   "branches": [
+    {
+     "t": "Two kinds of block",
+     "c": 1,
+     "n": [
+      "logical: as the request sees it",
+      "physical: a place in GPU memory"
+     ]
+    },
+    {
+     "t": "How to find token 9",
+     "c": 2,
+     "n": [
+      "9 = 2 × 4 + 1",
+      "table: logical 2 is physical 3",
+      "slot 3 × 4 + 1 = 13"
+     ]
+    },
+    {
+     "t": "When to take a block",
+     "c": 3,
+     "n": [
+      "only when the last one is full",
+      "“fathers” fills a slot",
+      "“brought” needs a new block"
+     ]
+    },
+    {
+     "t": "Our replay of Figure 6",
+     "c": 4,
+     "n": [
+      "physical blocks 7, 1 and 3",
+      "the same table, row for row"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-many-requests-in-one-pool": {
+   "centre": "One pool",
+   "say": "Blocks of many requests lie mixed, and a free block fits anyone.",
+   "branches": [
+    {
+     "t": "One step for all",
+     "c": 1,
+     "n": [
+      "tokens of all requests in one list",
+      "attention follows each table"
+     ]
+    },
+    {
+     "t": "When a request ends",
+     "c": 3,
+     "n": [
+      "its blocks go to the free list",
+      "the next request takes them",
+      "nothing has to move"
+     ]
+    },
+    {
+     "t": "How much is wasted?",
+     "c": 2,
+     "n": [
+      "waste = B × ⌈L ÷ B⌉ − L",
+      "at most B − 1 slots",
+      "blocks of 16: at most 15"
+     ]
+    },
+    {
+     "t": "On 2,000 requests",
+     "c": 4,
+     "n": [
+      "blocks of 16: 91.1% in use",
+      "pieces of 2,048: 3.7% in use"
+     ]
+    },
+    {
+     "t": "How large a block?",
+     "c": "bad",
+     "n": [
+      "small: many slow reads",
+      "large: a half-empty end",
+      "the paper takes 16"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-4-sharing-scheduling-and-many-gpus": {
+   "centre": "Shared blocks",
+   "say": "Many answers use one copy of the question, and a counter keeps it safe.",
+   "branches": [
+    {
+     "t": "How to share?",
+     "c": 1,
+     "n": [
+      "two tables name the same block",
+      "fork copies only the table"
+     ]
+    },
+    {
+     "t": "The counter",
+     "c": 2,
+     "n": [
+      "how many tables point here",
+      "0: free the block",
+      "1: write in place"
+     ]
+    },
+    {
+     "t": "Copy-on-write",
+     "c": 4,
+     "n": [
+      "count above 1: copy, then write",
+      "only one block is copied",
+      "full blocks are never copied"
+     ]
+    },
+    {
+     "t": "Our run",
+     "c": 3,
+     "n": [
+      "4 samples, 3 copies",
+      "96 tokens equal the library's"
+     ]
+    },
+    {
+     "t": "When does it save little?",
+     "c": "bad",
+     "n": [
+      "a short prompt",
+      "29 blocks in place of 32"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-beam-search-and-shared-prefixes": {
+   "centre": "Beams and prefixes",
+   "say": "A beam is a fork, and a shared prefix is a fork that waits for users.",
+   "branches": [
+    {
+     "t": "What is beam search?",
+     "c": 1,
+     "n": [
+      "keep the k best drafts",
+      "score = sum of log-probabilities",
+      "tiny example: aa −0.7, ba −1.1"
+     ]
+    },
+    {
+     "t": "What happens in memory?",
+     "c": 2,
+     "n": [
+      "fork the winners",
+      "free the losers",
+      "append one token"
+     ]
+    },
+    {
+     "t": "What does it save?",
+     "c": 3,
+     "n": [
+      "14 blocks in place of 32",
+      "88 slots copied, not 1,029"
+     ]
+    },
+    {
+     "t": "A shared prefix",
+     "c": 4,
+     "n": [
+      "41 tokens, computed once",
+      "then 3 tokens, not 44"
+     ]
+    },
+    {
+     "t": "Mixed requests",
+     "c": 0,
+     "n": [
+      "the kernel sees only block numbers",
+      "all kinds fit in one batch"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-when-memory-runs-out": {
+   "centre": "Memory is full",
+   "say": "The newest request leaves with all its blocks and comes back later.",
+   "branches": [
+    {
+     "t": "Who must stop?",
+     "c": 1,
+     "n": [
+      "first come, first served",
+      "the latest request stops first"
+     ]
+    },
+    {
+     "t": "Why all its blocks?",
+     "c": "bad",
+     "n": [
+      "each step reads every block",
+      "a part is of no use"
+     ]
+    },
+    {
+     "t": "Way back 1: swap",
+     "c": 2,
+     "n": [
+      "copy to CPU memory and back",
+      "time = bytes ÷ speed + copies × start",
+      "small blocks are slow"
+     ]
+    },
+    {
+     "t": "Way back 2: compute",
+     "c": 4,
+     "n": [
+      "prompt and answer in one pass",
+      "9.45 ms for any block size",
+      "142 times less than the first time"
+     ]
+    },
+    {
+     "t": "Our simulation",
+     "c": 3,
+     "n": [
+      "200 requests, 356 stops",
+      "all got every token"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-one-model-on-many-gpus": {
+   "centre": "Many GPUs",
+   "say": "Each GPU takes some heads of every layer, and one table serves them all.",
+   "branches": [
+    {
+     "t": "Why many GPUs?",
+     "c": "bad",
+     "n": [
+      "OPT-66B: 132 GB of weights",
+      "one A100 is not enough"
+     ]
+    },
+    {
+     "t": "How to cut?",
+     "c": 1,
+     "n": [
+      "every layer, not the list of layers",
+      "by attention heads"
+     ]
+    },
+    {
+     "t": "How to join?",
+     "c": 2,
+     "n": [
+      "output = h₀W₀ + h₁W₁",
+      "an all-reduce adds the parts",
+      "3 + 8 = 11"
+     ]
+    },
+    {
+     "t": "Is it exact?",
+     "c": 3,
+     "n": [
+      "yes: a sum is only split",
+      "real layer: 4.2 × 10⁻⁷ apart"
+     ]
+    },
+    {
+     "t": "Who keeps the table?",
+     "c": 4,
+     "n": [
+      "one manager for all GPUs",
+      "same tokens, same block numbers",
+      "each GPU stores only its heads"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-kernels-and-three-calls": {
+   "centre": "Fast blocks",
+   "say": "Join many tiny GPU jobs into one, and hide the blocks behind three calls.",
+   "branches": [
+    {
+     "t": "What is slow?",
+     "c": "bad",
+     "n": [
+      "each launch has a fixed cost",
+      "one small write for each token"
+     ]
+    },
+    {
+     "t": "Three fused kernels",
+     "c": 1,
+     "n": [
+      "reshape and write blocks",
+      "read blocks inside attention",
+      "copy many blocks at once"
+     ]
+    },
+    {
+     "t": "Our test",
+     "c": 3,
+     "n": [
+      "256 writes joined: 7 times faster",
+      "128 copies joined: 2.6 times"
+     ]
+    },
+    {
+     "t": "fork",
+     "c": 2,
+     "n": [
+      "a new sequence",
+      "points at the same blocks"
+     ]
+    },
+    {
+     "t": "append and free",
+     "c": 4,
+     "n": [
+      "append: store one token",
+      "free: give the blocks back"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-5-the-experiments": {
+   "centre": "How to test",
+   "say": "Send requests faster and faster, and watch how long users wait.",
+   "branches": [
+    {
+     "t": "What is fixed?",
+     "c": 1,
+     "n": [
+      "the requests: real lengths",
+      "the arrival times: random"
+     ]
+    },
+    {
+     "t": "What changes?",
+     "c": 2,
+     "n": [
+      "only the server",
+      "then the request rate"
+     ]
+    },
+    {
+     "t": "The servers",
+     "c": 0,
+     "n": [
+      "OPT-13B on one A100",
+      "15.7K slots for the cache",
+      "7 requests that book 2,048"
+     ]
+    },
+    {
+     "t": "The requests",
+     "c": 4,
+     "n": [
+      "ShareGPT: long chats",
+      "Alpaca: short tasks"
+     ]
+    },
+    {
+     "t": "The one number",
+     "c": 3,
+     "n": [
+      "normalized latency",
+      "mean of (finish − arrive) ÷ tokens",
+      "6 s for 100 tokens: 0.06"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-baselines-and-simulator": {
+   "centre": "The rivals",
+   "say": "The systems differ in how much memory they book for an answer they cannot foresee.",
+   "branches": [
+    {
+     "t": "FasterTransformer",
+     "c": 0,
+     "n": [
+      "very fast GPU code",
+      "the batch waits for the longest answer"
+     ]
+    },
+    {
+     "t": "Orca, three versions",
+     "c": 2,
+     "n": [
+      "Max books 2,048 slots",
+      "Pow2 books up to twice the answer",
+      "Oracle knows the length"
+     ]
+    },
+    {
+     "t": "A request of 44 tokens",
+     "c": "bad",
+     "n": [
+      "Max: 2,048 slots",
+      "Pow2 and Oracle: 64",
+      "vLLM: 48 at the end"
+     ]
+    },
+    {
+     "t": "Our simulator",
+     "c": 1,
+     "n": [
+      "real lengths, 15,728 slots",
+      "memory counted exactly",
+      "clock from a laptop"
+     ]
+    },
+    {
+     "t": "What to trust",
+     "c": 3,
+     "n": [
+      "how many requests fit",
+      "not the seconds: fit off by 29%"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-latency-against-load": {
+   "centre": "The main plot",
+   "say": "Most lines are flat, then bend up like a wall; the place of the bend is the result.",
+   "branches": [
+    {
+     "t": "How to read it?",
+     "c": 1,
+     "n": [
+      "right: more requests per second",
+      "up: slower for each user",
+      "flat, bend, wall"
+     ]
+    },
+    {
+     "t": "Why so sharp?",
+     "c": 2,
+     "n": [
+      "mean time = 1 ÷ (μ − λ)",
+      "half load: 12 seconds",
+      "99% load: 10 minutes"
+     ]
+    },
+    {
+     "t": "In the paper",
+     "c": 3,
+     "n": [
+      "Orca (Oracle) bends near 1.1",
+      "vLLM bends near 1.9"
+     ]
+    },
+    {
+     "t": "In our simulation",
+     "c": 4,
+     "n": [
+      "same order of the systems",
+      "1.4 times Orca (Oracle)",
+      "2.0 times Orca (Max)"
+     ]
+    },
+    {
+     "t": "Take care",
+     "c": "bad",
+     "n": [
+      "height past the bend means little",
+      "it grows with the test length"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-why-it-is-faster": {
+   "centre": "More at once",
+   "say": "The arithmetic is the same; more requests fit into each step.",
+   "branches": [
+    {
+     "t": "The paper counted",
+     "c": 3,
+     "n": [
+      "vLLM: 30.42 requests at once",
+      "Orca (Oracle): 13.62",
+      "Orca (Max): 7.00"
+     ]
+    },
+    {
+     "t": "Why exactly 7?",
+     "c": 0,
+     "n": [
+      "15.7K slots ÷ 2,048",
+      "the same for every dataset"
+     ]
+    },
+    {
+     "t": "A formula for it",
+     "c": 1,
+     "n": [
+      "slots ÷ slots of a running request",
+      "long answers count more"
+     ]
+    },
+    {
+     "t": "Our count",
+     "c": 2,
+     "n": [
+      "37.54 against 14.91",
+      "and 7.00 for Orca (Max)"
+     ]
+    },
+    {
+     "t": "Where the gain ends",
+     "c": "bad",
+     "n": [
+      "2.4 times the tokens a step",
+      "only 1.3 times a second here",
+      "when arithmetic is the limit"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-sharing-measured": {
+   "centre": "What sharing saves",
+   "say": "The longer the shared part, the more memory and time it saves.",
+   "branches": [
+    {
+     "t": "Several samples",
+     "c": 1,
+     "n": [
+      "only full prompt blocks stay shared",
+      "Alpaca: 6.1% to 9.8%",
+      "ShareGPT: 16.2% to 30.5%"
+     ]
+    },
+    {
+     "t": "Beam search",
+     "c": 2,
+     "n": [
+      "also shares parts of answers",
+      "Alpaca: 37.6% to 55.2%",
+      "ShareGPT: 44.3% to 66.3%"
+     ]
+    },
+    {
+     "t": "A shared prefix",
+     "c": 3,
+     "n": [
+      "80 tokens: 1.67 times",
+      "341 tokens: 3.58 times"
+     ]
+    },
+    {
+     "t": "A chat",
+     "c": 4,
+     "n": [
+      "Orca always gets 2,048 slots",
+      "vLLM: 2 times the rate"
+     ]
+    },
+    {
+     "t": "Our check",
+     "c": 0,
+     "n": [
+      "block manager and formula",
+      "equal to every digit"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-ablations-and-limits": {
+   "centre": "Price and limits",
+   "say": "Blocks cost some speed in attention, and they help only when memory is the limit.",
+   "branches": [
+    {
+     "t": "What does the table cost?",
+     "c": "bad",
+     "n": [
+      "attention: 20% to 26% slower",
+      "other layers: nothing"
+     ]
+    },
+    {
+     "t": "How large a block?",
+     "c": 1,
+     "n": [
+      "small: slow to read",
+      "large: wasted and less shared",
+      "the paper takes 16"
+     ]
+    },
+    {
+     "t": "Swap or compute?",
+     "c": 2,
+     "n": [
+      "swap: slow with small blocks",
+      "compute: same for every size",
+      "our laptop: compute always won"
+     ]
+    },
+    {
+     "t": "Where is it wrong?",
+     "c": 4,
+     "n": [
+      "training: shapes are fixed",
+      "networks limited by arithmetic"
+     ]
+    },
+    {
+     "t": "Read with care",
+     "c": 0,
+     "n": [
+      "8 and 22 times: weak rivals",
+      "best Orca: 1.7 to 2.7 times",
+      "Orca was rebuilt by the authors"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/part-6-build-it-from-scratch": {
+   "centre": "A small vLLM",
+   "say": "One tensor cut into blocks, and attention written as a loop over them.",
+   "branches": [
+    {
+     "t": "Seven files",
+     "c": 0,
+     "n": [
+      "501 lines of Python",
+      "each is a box of Figure 4"
+     ]
+    },
+    {
+     "t": "The cache",
+     "c": 1,
+     "n": [
+      "one tensor, booked once",
+      "a block is a row number",
+      "72 KB a token in FP32"
+     ]
+    },
+    {
+     "t": "Equation 4 as a loop",
+     "c": 2,
+     "n": [
+      "scores for each block",
+      "one sum for all blocks",
+      "values for each block"
+     ]
+    },
+    {
+     "t": "Is it right?",
+     "c": 3,
+     "n": [
+      "PyTorch: 4.2 × 10⁻⁷ apart",
+      "blocks moved: exactly 0"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-block-tables-in-code": {
+   "centre": "Block tables",
+   "say": "A stack of free numbers, a counter and a table are the whole memory manager.",
+   "branches": [
+    {
+     "t": "The allocator",
+     "c": 1,
+     "n": [
+      "take a block: pop a number",
+      "give it back: push it",
+      "a counter for each block"
+     ]
+    },
+    {
+     "t": "The table",
+     "c": 2,
+     "n": [
+      "slot = table[p // B] × B + p mod B",
+      "p = 8: 5 × 4 + 0 = 20"
+     ]
+    },
+    {
+     "t": "Growing",
+     "c": 3,
+     "n": [
+      "last block has room: use it",
+      "last block full: take a new one"
+     ]
+    },
+    {
+     "t": "Our replay",
+     "c": 4,
+     "n": [
+      "two requests, 9 blocks",
+      "step 1: no new block",
+      "step 2: one new block each"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-many-requests-one-pass": {
+   "centre": "One pass for all",
+   "say": "All tokens go through the model in one list, and the tables keep requests apart.",
+   "branches": [
+    {
+     "t": "What goes in?",
+     "c": 1,
+     "n": [
+      "one list of tokens",
+      "position, slot and table for each"
+     ]
+    },
+    {
+     "t": "Who looks at whom?",
+     "c": 2,
+     "n": [
+      "most layers: each token alone",
+      "attention: only its own request"
+     ]
+    },
+    {
+     "t": "Is it right?",
+     "c": 3,
+     "n": [
+      "8 prompts together",
+      "384 of 384 tokens identical"
+     ]
+    },
+    {
+     "t": "Two samples",
+     "c": 4,
+     "n": [
+      "fork: copy the table",
+      "first writer: copy block 1 to 2",
+      "second writer: in place"
+     ]
+    },
+    {
+     "t": "What it saves",
+     "c": 0,
+     "n": [
+      "4 samples, short prompts",
+      "11.2% of the blocks"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-scheduler-and-engine": {
+   "centre": "The engine",
+   "say": "Plan, copy, compute, sample, tidy up, and stop the newest when memory is full.",
+   "branches": [
+    {
+     "t": "The plan",
+     "c": 1,
+     "n": [
+      "running requests first",
+      "then new ones, in order",
+      "while their blocks fit"
+     ]
+    },
+    {
+     "t": "No free block",
+     "c": "bad",
+     "n": [
+      "stop the newest request",
+      "free all its blocks"
+     ]
+    },
+    {
+     "t": "Coming back",
+     "c": 2,
+     "n": [
+      "prompt and answer: one prompt",
+      "54 ms in one pass",
+      "1,490 ms token by token"
+     ]
+    },
+    {
+     "t": "The test",
+     "c": 3,
+     "n": [
+      "6 requests, 192 slots",
+      "7 stops, same outputs"
+     ]
+    },
+    {
+     "t": "One step",
+     "c": 4,
+     "n": [
+      "schedule, copy, run",
+      "sample, tidy up"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-the-engine-at-work": {
+   "centre": "Two ways",
+   "say": "Same model, same memory, same requests: blocks finish 3.4 times faster.",
+   "branches": [
+    {
+     "t": "The test",
+     "c": 0,
+     "n": [
+      "64 real requests",
+      "2,048 slots for both"
+     ]
+    },
+    {
+     "t": "One piece each",
+     "c": "bad",
+     "n": [
+      "512 slots a request",
+      "4 at once, 494 steps",
+      "76 tokens per second"
+     ]
+    },
+    {
+     "t": "Blocks of 16",
+     "c": 3,
+     "n": [
+      "up to 63 at once, 128 steps",
+      "259 tokens per second"
+     ]
+    },
+    {
+     "t": "Why?",
+     "c": 1,
+     "n": [
+      "slots with a token: 87.3%",
+      "one piece each: 10.2%"
+     ]
+    },
+    {
+     "t": "What is left out",
+     "c": 4,
+     "n": [
+      "swapping and beam search",
+      "many GPUs, fused GPU code"
+     ]
+    }
+   ]
+  },
+  "papers/vllm/vllm-the-whole-paper-on-one-page": {
+   "centre": "The whole vLLM paper",
+   "say": "Memory limits a chat server, and small blocks with a table fill it with real work.",
+   "at": "before: Check yourself",
+   "title": "This page on one map",
+   "branches": [
+    {
+     "t": "What is the problem?",
+     "c": "bad",
+     "n": [
+      "each request keeps growing notes",
+      "800 KB a token on OPT-13B",
+      "old servers used 20.4% to 38.2%"
+     ]
+    },
+    {
+     "t": "What is the idea?",
+     "c": 1,
+     "n": [
+      "blocks of one size, anywhere",
+      "a table for each request",
+      "a new block only when needed"
+     ]
+    },
+    {
+     "t": "Why is the answer the same?",
+     "c": 2,
+     "n": [
+      "attention is a sum",
+      "group it by block",
+      "one shared bottom for all blocks"
+     ]
+    },
+    {
+     "t": "What can be shared?",
+     "c": 4,
+     "n": [
+      "a question with many answers",
+      "count the users of a block",
+      "copy it only to write"
+     ]
+    },
+    {
+     "t": "When memory is full?",
+     "c": 0,
+     "n": [
+      "the newest request leaves",
+      "swap, or compute again"
+     ]
+    },
+    {
+     "t": "What came out?",
+     "c": 3,
+     "n": [
+      "96.3% of the memory in use",
+      "30.42 requests at once, not 13.62",
+      "2 to 4 times the requests"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "papers/vllm": {
+   "centre": "vLLM",
+   "say": "The vLLM series in one line for each page. Tap a line to open its page.",
+   "at": "before: How to read the boxes",
+   "title": "The series on one map",
+   "branches": [
+    {
+     "t": "Start here",
+     "c": 0,
+     "pages": {
+      "papers/vllm/vllm-the-whole-paper-on-one-page": "the whole paper in one sitting",
+      "papers/vllm/background-the-kv-cache-and-paging": "what a model keeps while it writes",
+      "papers/vllm/vllm-paging": "how a computer hands out memory",
+      "papers/vllm/part-1-the-big-idea": "memory limits a chat server",
+      "papers/vllm/vllm-how-large-is-the-cache": "800 KB for one token",
+      "papers/vllm/vllm-where-the-memory-is-wasted": "booked, but empty",
+      "papers/vllm/vllm-pages-for-the-kv-cache": "small blocks and a table"
+     }
+    },
+    {
+     "t": "Why memory?",
+     "c": "bad",
+     "pages": {
+      "papers/vllm/part-2-why-memory-is-the-bottleneck": "what one more word needs",
+      "papers/vllm/vllm-reading-is-fast-writing-is-slow": "one token leaves the GPU idle",
+      "papers/vllm/vllm-batching": "in and out after every step",
+      "papers/vllm/vllm-three-memory-challenges": "large, shared, unknown",
+      "papers/vllm/vllm-three-kinds-of-waste": "Figure 3, slot by slot"
+     }
+    },
+    {
+     "t": "PagedAttention",
+     "c": 1,
+     "pages": {
+      "papers/vllm/part-3-pagedattention": "four requests where three fitted",
+      "papers/vllm/vllm-attention-block-by-block": "Equation 4, same answer",
+      "papers/vllm/vllm-the-block-table": "how a request grows",
+      "papers/vllm/vllm-many-requests-in-one-pool": "free blocks fit anyone"
+     }
+    },
+    {
+     "t": "Share, stop, split",
+     "c": 4,
+     "pages": {
+      "papers/vllm/part-4-sharing-scheduling-and-many-gpus": "many answers, one prompt",
+      "papers/vllm/vllm-beam-search-and-shared-prefixes": "forks at every step",
+      "papers/vllm/vllm-when-memory-runs-out": "swap, or compute again",
+      "papers/vllm/vllm-one-model-on-many-gpus": "one table for all GPUs",
+      "papers/vllm/vllm-kernels-and-three-calls": "fork, append, free"
+     }
+    },
+    {
+     "t": "Does it work?",
+     "c": 3,
+     "pages": {
+      "papers/vllm/part-5-the-experiments": "how to test a server",
+      "papers/vllm/vllm-baselines-and-simulator": "who books how much",
+      "papers/vllm/vllm-latency-against-load": "flat, then a wall",
+      "papers/vllm/vllm-why-it-is-faster": "more requests at once",
+      "papers/vllm/vllm-sharing-measured": "from 6% to 66% saved",
+      "papers/vllm/vllm-ablations-and-limits": "the price, and when not to"
+     }
+    },
+    {
+     "t": "Build it",
+     "c": 2,
+     "pages": {
+      "papers/vllm/part-6-build-it-from-scratch": "a cache in blocks",
+      "papers/vllm/vllm-block-tables-in-code": "the bookkeeper",
+      "papers/vllm/vllm-many-requests-one-pass": "one list for all tokens",
+      "papers/vllm/vllm-scheduler-and-engine": "who runs, who waits",
+      "papers/vllm/vllm-the-engine-at-work": "64 requests, two ways"
+     }
+    }
+   ]
+  }
+ }
+}

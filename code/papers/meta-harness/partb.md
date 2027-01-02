@@ -1,17 +1,15 @@
 ---
 title: "What a Harness Is"
 label: Background
-description: "The code around a language model decides what it remembers, looks up and sees. This page shows that code, the agent loop, and the earlier methods that tried to improve prompts and programs automatically. With a small model on a real banking task."
-covers: "ReAct (2022), OPRO (2023), DSPy (2023), TextGrad (2024), GEPA (2025), AlphaEvolve (2025), ACE (2025), TTT-Discover (2026); Meta-Harness §2, §3, §4.1, Table 1, Appendix E"
+description: "The code around a language model decides what it remembers, looks up and sees. Three small harnesses around one frozen model show how much that code can move a score."
+covers: "Meta-Harness §2, §3; TF-IDF retrieval and few-shot prompts on Banking77"
 date: 2026-10-18
 tags: [meta-harness, harness, agents, react, prompt-optimization, dspy, history]
 ---
 
-A language model is a function: text goes in, text comes out. But nobody ships a bare function. Code around the model decides which text goes in, what to keep from the answer, and when to call the model again. The Meta-Harness paper calls that code the **harness**, and it tries to write it automatically.
+A bank gets this message: "How long will it take to activate my new card?" You ask a small language model what the customer wants. It invents a label that is not on your list. You may not change the model. What can you still change?
 
-This page is the background the paper assumes. First, what a harness is, with a small one that you can run. Then the agent loop. Then the earlier methods that improved prompts and programs with a language model, because Meta-Harness is built against them.
-
-{{FIG:pb_timeline|From 2022 to 2026. ReAct (2022) and ACE (2025) are harnesses that people designed. OPRO, DSPy, TextGrad, GEPA, AlphaEvolve and TTT-Discover search for better prompts or programs. Meta-Harness (2026) searches over the whole harness program.}}
+You can change the code around it: which examples it sees, what is kept from the last call, and when it is called again. The Meta-Harness paper calls that code the **harness**, and its method tries to write it automatically. This page asks what a harness is, and how much one can change a score. We build three and measure them.
 
 ## One model call
 
@@ -19,7 +17,7 @@ This page is the background the paper assumes. First, what a harness is, with a 
 > A neural network that reads a sequence of tokens and gives the probability of each possible next token. A **token** is a short piece of text, often a word or part of a word. A large language model (LLM) writes an answer by picking one token, adding it to the text, and repeating.
 
 > [!DEFINITION] Prompt
-> All the text that the model reads before it writes. It can hold instructions, examples, earlier messages and documents. The model sees nothing else: whatever is not in the prompt does not exist for it.
+> All the text that the model reads before it writes. It can hold instructions, examples, earlier messages and documents. The model combines it with what it learned in training. It knows nothing about earlier calls, private files or tool results, unless they are in the prompt.
 
 One call to a model is one line of maths. The model $$M$$ reads a prompt and gives a probability for each possible answer $$y$$:
 
@@ -30,7 +28,7 @@ $$
 Read it as "the answer $$y$$ is drawn from the model's distribution, given the prompt". The sign $$\sim$$ means "is a sample from". If you always take the most likely token, the call is deterministic: the same prompt gives the same answer.
 
 > [!DEFINITION] Frozen model
-> A model whose weights do not change. Every method on this page, and Meta-Harness itself, keeps the model frozen. It changes only what the model reads.
+> A model whose weights do not change. Meta-Harness keeps the model that does the task frozen. It changes only the code that decides what this model reads, and when.
 
 Look at what this line does not contain. There is no memory of the last call, no list of examples, no search, no calculator. If you want any of them, you must write code that puts them into the prompt. That code is the harness.
 
@@ -60,7 +58,13 @@ y_t \sim p_M(\,\cdot \mid \text{prompt}_t), \qquad
 s_{t+1} = \text{update}(s_t, x, y_t)
 $$
 
-The model appears in the middle line only, and it is the same in every harness. The functions $$\text{build}$$ and $$\text{update}$$ are the harness. A harness that answers in one call has one step. An agent that uses tools runs many steps on one task.
+The model appears in the middle line only, and it is the same in every harness. The functions $$\text{build}$$ and $$\text{update}$$ are the harness. The small $$t$$ counts the steps. The last line moves the time forward: the new state $$s_{t+1}$$ is made from the old state, the input and the answer.
+
+A tiny example. An agent must answer "What is 3 times 47.85?" with a calculator. At step 1 the state is an empty list, so the prompt is only the question. The model asks for the calculator. The update runs it and stores the result, 143.55, so $$s_2$$ holds one line. At step 2 the question is the same, but the prompt now shows that line too, and the model can answer.
+
+In a stream of labelled examples, a new text $$x_t$$ and its true label arrive at each step. Then the update stores this pair, and a later question can use it.
+
+A harness that answers in one call has one step. An agent that uses tools runs many steps on one task.
 
 {{FIG:pb_harness|Top: one model call. Bottom: a harness wraps the same model. It keeps a memory, retrieves examples, builds the prompt, calls the model, and then updates its memory or calls a tool and loops again.}}
 
@@ -78,9 +82,9 @@ The model appears in the middle line only, and it is the same in every harness. 
 > [!DEFINITION] Retrieval-augmented generation (RAG)
 > A harness that first searches a store of documents for the pieces most similar to the question. It puts them into the prompt before the model answers. The model does not change; its prompt gets better evidence.
 
-### A harness in code: three ways to fill the prompt
+## A harness in code: three ways to fill the prompt
 
-Now we build three harnesses around one frozen model and measure them. The task is **intent classification**: read a customer's message to a bank and name what the customer wants. We use six card intents from **Banking77**, a public dataset of real bank questions with 77 intents. The Meta-Harness paper uses the full Banking77 as one of its nine unseen test tasks (Part 3).
+Now we build three harnesses around one frozen model and measure them. The task is **intent classification**: read a customer's message to a bank and name what the customer wants. We use six card intents from **Banking77**, a public dataset of real bank questions with 77 intents. The six are `activate_my_card`, `card_arrival`, `card_delivery_estimate`, `card_not_working`, `declined_card_payment` and `lost_or_stolen_card`. The Meta-Harness paper uses the full Banking77 as one of its [nine unseen test tasks](part-3-text-classification.md).
 
 > [!DEFINITION] Zero-shot and few-shot
 > A **zero-shot** prompt gives the model only the instruction and the question. A **few-shot** prompt also shows some solved examples, so the model can copy the pattern. The examples sit in the prompt; the model's weights do not change.
@@ -93,7 +97,7 @@ The three harnesses differ only in which solved examples they put in the prompt:
 
 The memory is the 771 labelled training questions of these six intents. The test set is 60 other questions, 10 for each intent.
 
-**How "most similar" is measured.** We use **TF-IDF**, an old and robust way to compare texts by their words. Each text becomes a vector with one number per word. A word gets a large number when it occurs in this text but in few other texts.
+**How "most similar" is measured.** We use **TF-IDF**, a simple way to compare texts by their words. Each text becomes a vector with one number per word. A word gets a large number when it occurs in this text but in few other texts.
 
 > [!DEFINITION] TF-IDF
 > Term frequency times inverse document frequency. The term frequency is how many times a word occurs in a text. The inverse document frequency is large for rare words and small for common words. Their product gives each word a weight, so "activate" counts for more than "my".
@@ -104,9 +108,15 @@ v_w = \text{count}(w) \cdot \text{idf}(w), \qquad
 \text{sim}(a, b) = \frac{v_a \cdot v_b}{\lVert v_a \rVert \, \lVert v_b \rVert}
 $$
 
-Read it from the left. $$n$$ is the number of texts in the memory, and $$\text{df}(w)$$ is how many of them contain the word $$w$$. The weight $$v_w$$ is the count of $$w$$ in one text times its idf. The similarity is the **cosine** of the angle between two weight vectors: 1 for the same direction, 0 for no shared words.
+Read it from the left. $$n$$ is the number of texts in the memory, and $$\text{df}(w)$$ is how many of them contain the word $$w$$. The weight $$v_w$$ is the count of $$w$$ in one text times its idf. All weights of one text, in a fixed order of the words, form a list. Such a list is a **vector**.
 
-A tiny example. Take a memory of $$n = 3$$ texts, where "card" occurs in all 3 and "activate" in only 1. Then $$\text{idf}(\text{card}) = \ln(4/4) + 1 = 1$$, and $$\text{idf}(\text{activate}) = \ln(4/2) + 1 = 1.693$$. A shared "activate" now pulls two texts together almost twice as much as a shared "card".
+To compare two texts, multiply the weights of each word and add the products. Then divide by the lengths of both vectors, so that a long text gets no advantage. This is the **cosine** of the angle between them: 1 for the same direction, 0 for no shared words.
+
+Why this shape? A word that is in every text tells you nothing, so its weight should be small. A word in few texts should count more, so $$\text{df}(w)$$ stands under the line. The logarithm keeps very rare words from ruling the whole sum. The two 1s in the fraction avoid a division by zero. The last $$+1$$ keeps a small weight for a word that occurs in every text.
+
+A tiny example. Take a memory of $$n = 3$$ texts, where "card" occurs in all 3 and "activate" in only 1. Then $$\text{idf}(\text{card}) = \ln(4/4) + 1 = 1$$, and $$\text{idf}(\text{activate}) = \ln(4/2) + 1 = 1.693$$. So "activate" weighs 1.693 and "card" weighs 1.
+
+Now compare the texts "activate card" and "card". Their vectors are $$(1.693, 1)$$ and $$(0, 1)$$. The dot product is $$1.693 \times 0 + 1 \times 1 = 1$$. The lengths are $$\sqrt{1.693^2 + 1^2} = 1.966$$ and 1. The similarity is $$1 / 1.966 = 0.509$$. The texts share a word, but the missing "activate" costs them half.
 
 Our **Method 1** is TF-IDF from scratch, in about twenty lines of Python:
 
@@ -203,7 +213,7 @@ HARNESSES = {
 
 The strings are identical, character for character. So the "chat format" is not magic: it is a template of plain text with markers. Note the three harnesses in the dictionary. Each one is a single small function that returns the examples for a question. Everything else, the model included, is shared.
 
-**The result.** We run each harness on the 60 test questions with two sizes of Qwen2.5, greedy decoding, on the laptop's GPU:
+**The result.** We run each harness on the 60 test questions with two sizes of Qwen2.5, on the laptop's GPU. They have about 0.5 and 1.5 billion weights. **Greedy decoding** always takes the most likely next token. An answer without an allowed label is `invalid` and counts as wrong.
 
 ```text
 == 4. Three harnesses around the same frozen model (greedy decoding, mps)
@@ -217,9 +227,9 @@ The strings are identical, character for character. So the "chat format" is not 
 
 {{FIG:pb_ours|Accuracy of three harnesses around the same frozen model on 60 Banking77 questions of six card intents. The prompt lengths are on the right. Only the examples in the prompt change.}}
 
-Read the 0.5B model's rows first. With the same weights, accuracy goes from 41.7% (zero-shot) to 51.7% (fixed examples) to 83.3% (retrieved examples). The retrieval prompt is only 2 tokens longer than the few-shot prompt on average. It is not more context that helps; it is the right context.
+Read the 0.5B model's rows first. With the same weights, accuracy goes from 41.7% (zero-shot) to 51.7% (fixed examples) to 83.3% (retrieved examples). The retrieval prompt is only 2 tokens longer than the few-shot prompt on average. So the gain does not come from a longer prompt; the choice of the examples matters.
 
-The 1.5B model gains less, from 73.3% to 78.3%. It already knows more about banks, so the examples add less. On these 60 questions the small model with a good harness beats the larger model with any of our harnesses. With only 60 questions, one question is 1.7 points, so the gap between 83.3% and 78.3% is three questions. Do not read more into it than that.
+The 1.5B model gains less, from 73.3% to 78.3%. It starts higher, so there is less to gain. This test does not show why. On these 60 questions the small model with a good harness beats the larger model with any of our harnesses. With only 60 questions, one question is 1.7 points, so the gap between 83.3% and 78.3% is three questions. Do not read more into it than that.
 
 Which questions change? The script compares zero-shot and retrieval on the 1.5B model, question by question:
 
@@ -234,18 +244,54 @@ Which questions change? The script compares zero-shot and retrieval on the 1.5B 
      labels of the 6 retrieved questions: ['card_arrival', 'card_arrival', 'card_arrival', 'card_arrival', 'card_arrival', 'card_arrival']
 ```
 
-The net gain is three questions, 47 against 44, but the change is larger: retrieval fixes 8 questions and breaks 5 others. In both examples above, the zero-shot model confused "card_arrival" (where is my card?) with "card_delivery_estimate" (how long does delivery take?). Six retrieved neighbours, all labelled card_arrival, settled it.
+The net gain is three questions, 47 against 44, but the change is larger: retrieval fixes 8 questions and breaks 5 others. In both examples, the zero-shot model confused "card_arrival" (where is my card?) with "card_delivery_estimate" (how long does delivery take?). Six retrieved neighbours, all labelled card_arrival, settled it.
 
-This is what a **trace** gives you. A score says "78.3%". A trace says which questions moved, what the model wrote, and which examples it saw. That is the information a person, or an agent, needs to improve a harness.
+This is what a **trace** gives you. A score says "78.3%". A trace says which questions moved and what the model wrote. Our small file keeps the question, both labels, the raw answer and the length of the prompt. The paper keeps the full prompts too, so its traces also show which examples the model saw. That is the information a person, or an agent, needs to improve a harness.
 
 > [!DEFINITION] Trace
 > The full record of one rollout: every prompt that the harness built, every model output, every tool call and its result, and the final score. Our script writes one line of JSON per question to `results/partb_traces.jsonl`. The paper calls these **execution traces**.
 
 What our run cannot show: the paper's text classifier is GPT-OSS-120B, about 80 times larger than our 1.5B model. Its tasks have up to 215 labels. Our six labels and 60 questions only show the mechanism: the same frozen model, a different harness, a different score.
 
+> [!TAKEAWAYS] Key takeaways
+> - **A model call is one line:** $$y \sim p_M(\cdot \mid \text{prompt})$$. Memory, retrieval, examples, tools and loops are all harness.
+> - **The paper's definition:** a harness is "a stateful program that wraps a language model and determines what context the model sees at each step". The model stays frozen.
+> - **The harness alone moves the score.** With the same Qwen2.5-0.5B weights, our test went from 41.7% (zero-shot) to 51.7% (fixed examples) to 83.3% (retrieved examples).
+> - **The right context matters more than more context.** The retrieval prompt was only 2 tokens longer than the few-shot prompt.
+> - **A trace says what a score cannot:** which questions moved, and what the model saw.
+
+## Check yourself
+
+<details><summary>A harness gives every question the same six examples. Is it stateful? And what does retrieval change?</summary>
+
+Its examples never change, so it has nothing useful to update. Retrieval picks other examples for each question. Our retrieval memory is fixed too; it becomes a changing state only when the harness adds new pairs to it.
+
+</details>
+
+<details><summary>Retrieval fixed 8 questions on the 1.5B model. Why did the score rise by only 3?</summary>
+
+It also broke 5 questions that were right before. The net change is $$8 - 5 = 3$$, from 44 to 47 of 60.
+
+</details>
+
+**Try it yourself.** Take a memory of 3 texts in which "freeze" occurs in 2. What is its idf? (Answer: $$\ln(4/3) + 1 = 1.288$$, between "card" with 1 and "activate" with 1.693.)
+
+Next: what happens when the model may [ask for a tool and be called again](harness-the-agent-loop.md)?
+
+<!--PAGE
+slug: harness-the-agent-loop
+title: "Harnesses That People Write: Loops, Frameworks, Memory"
+description: "A model asks for a calculator, and the harness must understand the request. The ReAct loop in code, what a framework such as DSPy adds, and ACE, a harness that learns while it runs."
+covers: "ReAct (2022), DSPy (2023), ACE (2025); Meta-Harness §4.1, Appendix E"
+-->
+
+Ask a small model for the total of five bills, and it may write a wrong sum with full confidence. Give it a calculator, and it still has to ask for it in words that the code understands. The code around the model, its **harness**, decides whether the calculator ever runs.
+
+This page shows three things that people build by hand: a loop with tools, a framework, and a memory that grows. The question is always the same: what does the person still have to decide?
+
 ## The agent loop: ReAct
 
-Our classifier calls the model once per question. Many harnesses call it many times. The best-known pattern is **ReAct**.
+A simple classifier calls the model once per question. Many harnesses call it many times. A well-known pattern is **ReAct**.
 
 > [!PAPER] Yao et al. (2023), ReAct · Abstract
 > [![The ReAct abstract: language models generate reasoning traces and actions in an interleaved manner, and actions gather information from external sources](/img/papers/meta-harness/pb-react-abstract.png)](/img/papers/meta-harness/pb-react-abstract.png)
@@ -254,7 +300,7 @@ Our classifier calls the model once per question. Many harnesses call it many ti
 >
 > **What it means:**
 >
-> Think of a cook who reads a recipe, thinks "I have no salt", opens the cupboard, sees soy sauce, and changes the plan. Thinking and acting alternate, and each action brings back new facts. ReAct asks a model to work the same way. It writes a thought, then an action such as "search Wikipedia for X". The harness runs the action and pastes the result back into the prompt.
+> Thinking and acting alternate, and each action brings back new facts. The model writes a thought, then an action such as "search Wikipedia for X". The harness runs the action and pastes the result back into the prompt.
 >
 > The model never touches the outside world itself. It only writes text that asks for an action. The harness reads that text, runs the real tool, and writes the result. So every ReAct agent is a harness with a loop in it.
 
@@ -276,9 +322,13 @@ Our classifier calls the model once per question. Many harnesses call it many ti
 
 {{FIG:pb_react|The ReAct loop. The model writes a thought and an action. The harness runs the tool and adds the observation to the context. The loop repeats until the model writes a final answer.}}
 
-### A tool loop in code
+## A tool loop in code
 
-We give the 1.5B model a calculator and three questions about bank amounts. The tool is a small, safe evaluator of arithmetic. **Method 1** is our own ReAct loop with the text format of the paper: Thought, Action, Observation.
+We give a 1.5-billion-parameter model, Qwen2.5-1.5B-Instruct, a calculator and three questions about bank amounts. The tool is a small, safe evaluator of arithmetic. 
+
+We ask the model to write its request as `Action: calculator[47.85 * 3 + 118.4 * 2]`. The **parser** is the code that finds this request in the text. The strict parser wants exactly this form, and the loose one also accepts `Action: 47.85 * 3 + 118.4 * 2`. If no request is found, a small helper takes the last number in the text as the answer. It is called `first_number` in our script, although it returns the last one.
+
+**Method 1** is our own ReAct loop with the text format of the paper: Thought, Action, Observation.
 
 ```python
 STRICT = r'Action:\s*calculator\[(.+?)\]'                       # only the exact format we asked for
@@ -363,15 +413,15 @@ def native_tools(model, question, max_steps=4):
 
 Read the first raw turn of each question. The model did not follow our format: it wrote `Action: 47.85 + ...` with no `calculator[...]`, and then it wrote its own "Observation" with a wrong total. With the strict parser, the harness finds no action and falls back to the last number in the text, so all three answers are wrong. The model alone is wrong too.
 
-Now change one line of the harness: a looser parser that also accepts `Action: 1 + 2`. The same model, with the same prompt, gets all three right, because the harness runs the arithmetic and throws away the model's invented observation. The native tool format gets all three right as well. Both our loop and the library format send equivalent expressions to the same calculator.
+Now change one line of the harness: a looser parser that also accepts `Action: 1 + 2`. The same model, with the same prompt, gets all three right, because the harness runs the arithmetic and throws away the model's invented observation. The native tool format gets all three right as well: we accept an error below 0.01, so its 24.51 passes for the exact 24.505. Both our loop and the library format send equivalent expressions to the same calculator.
 
-<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_tool"></div><figcaption>The prompt as a growing pile, for the question about five bills. With the strict parser nobody runs the sum, and the model believes its own number. With the looser one, the calculator puts the real result, 380.35, on the pile. The model is the same.</figcaption></figure>
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_tool"></div><figcaption>The prompt as a growing pile, for the question about five bills. With the strict parser nobody runs the sum. The harness returns 118.4, the last number of a request that it did not understand. With the looser one, the calculator puts the real result, 380.35, on the pile. The model is the same.</figcaption></figure>
 
-This is the paper's whole subject in one example. Nothing in the model changed. One parsing rule in the harness moved this test from 0 of 3 to 3 of 3. Real harnesses have hundreds of such rules, for memory, retrieval, formatting, retries and stopping. Each one is a place where a harness can win or lose.
+This is the Meta-Harness paper's whole subject in one example. Nothing in the model changed. One parsing rule in the harness moved this test from 0 of 3 to 3 of 3. Real harnesses have hundreds of such rules, for memory, retrieval, formatting, retries and stopping. Each one is a place where a harness can win or lose.
 
-## Frameworks: DSPy {Appendix E}
+## Frameworks: DSPy {§Appendix E}
 
-If harnesses matter so much, people want better tools to write them.
+If harnesses matter so much, people want better tools to write them. A **framework** is a library of ready parts for that job.
 
 > [!PAPER] · Appendix E
 > [![Prompt orchestration frameworks such as LMQL, LangChain and DSPy still need manual design of retrieval policies, memory updates and orchestration logic](/img/papers/meta-harness/pb-frameworks.png)](/img/papers/meta-harness/pb-frameworks.png)
@@ -380,7 +430,7 @@ If harnesses matter so much, people want better tools to write them.
 >
 > **What it means:**
 >
-> A framework is like a good kitchen. It has labelled drawers for prompts, a standard way to chain two model calls, and a place to plug in a search tool. But the kitchen does not cook. You still decide what to retrieve, what to remember and in which order to call things.
+> A framework gives you ready code: a store for prompts, a standard way to chain model calls, and a place for a search tool. You still decide what to retrieve, what to remember and in which order to call things.
 >
 > The paper puts itself one level above the frameworks. It does not give you better drawers. It tries to write the recipe: the actual code of the retrieval rule, the memory rule and the loop.
 
@@ -391,16 +441,81 @@ If harnesses matter so much, people want better tools to write them.
 >
 > **What it means:**
 >
-> Our `user_text` function above is a hard-coded template: we chose "Labels:", "Examples:" and the order by hand. DSPy asks you to write only the shape of each step, such as "question in, label out". Its compiler then fills in the instructions and picks the examples that raise a score on your data.
+> Our `user_text` function in [What a Harness Is](background-what-a-harness-is.md) is a hard-coded template: we chose the words "Examples:" and "Question:" and their order by hand. DSPy asks you to write only the shape of each step, such as "question in, label out". Its compiler then fills in the instructions and picks the examples that raise a score on your data.
 >
-> This is the first form of automatic optimization on this page. The **metric** is a function that scores an output, such as "1 if the label is right". The compiler searches over prompts and examples, but the program's structure stays the one you wrote. Meta-Harness also changes that structure.
+> This is a first form of automatic optimization. The **metric** is a function that scores an output, such as "1 if the label is right". The compiler mostly searches over prompts and examples. It can also fine-tune the model, or run several copies of the program and join their answers. But you still write the modules and how they connect. Meta-Harness may change that structure too.
 
 > [!DEFINITION] Metric and search set
 > A **metric** is a function that gives a number to an output: accuracy, pass rate, a reward. An optimizer improves a harness by trying candidates on a set of tasks and keeping the ones with better metrics. The Meta-Harness paper calls that set the **search set**, and keeps a separate **test set** that the optimizer never sees.
 
+## A harness that learns while it runs: ACE {§4.1}
+
+The strongest hand-built harness in the paper's text-classification test is ACE. It is not an optimizer of code. It is a harness whose memory improves as it sees more examples.
+
+{{FIG:rkb_ace|ACE in one drawing. The Generator answers a task, the Reflector writes a lesson from the run, and the Curator adds the lesson to the playbook as one new item. The next prompt holds the longer playbook.}}
+
+> [!PAPER] Zhang et al. (2025), ACE · Abstract
+> [![The ACE abstract: context adaptation, brevity bias and context collapse; ACE treats contexts as evolving playbooks built through generation, reflection and curation](/img/papers/meta-harness/pb-ace-abstract.png)](/img/papers/meta-harness/pb-ace-abstract.png)
+>
+> **What it says:** LLM applications "rely on context adaptation". Earlier methods suffer from "brevity bias" and from "context collapse, where iterative rewriting erodes details over time". ACE "treats contexts as evolving playbooks", through "generation, reflection, and curation".
+>
+> **What it means:**
+>
+> **Context adaptation** is improving the prompt instead of the weights, which is what a harness does. The two failures are easy to picture. Brevity bias: ask a model to summarise its lessons, and it drops the details that mattered. Context collapse: rewrite the same notes many times, and they slowly lose content, like a photocopy of a photocopy.
+>
+> ACE avoids both with three roles. A **Generator** answers tasks. A **Reflector** reads the runs and writes lessons. A **Curator** adds those lessons to a playbook as small separate items, and never rewrites the whole playbook at once. The playbook goes into the prompt of later tasks.
+
+> [!PAPER] · §4.1
+> [![The paper's main hand-designed baselines: ACE uses reflective memory curation; MCE maintains and evolves a library of natural-language skills](/img/papers/meta-harness/pb-ace-mh.png)](/img/papers/meta-harness/pb-ace-mh.png)
+>
+> **What it says:** The main baselines are ACE, "which uses reflective memory curation to build context over time", and Meta Context Engineering (MCE), "which maintains and evolves a library of natural-language skills for context construction".
+>
+> **What it means:**
+>
+> These are the opponents that Meta-Harness must beat, and both are smart harnesses written by people. Both change their memory as they see more labelled examples. That is why the paper calls the task **online** classification. The examples come one at a time, and the harness may learn from each one before the next.
+>
+> Our own [retrieval harness](background-what-a-harness-is.md#a-harness-in-code-three-ways-to-fill-the-prompt) is a very small relative. Its memory is a fixed list, and its only rule is "show the six most similar". ACE and MCE add reflection and curation on top. [The text classification page](part-3-text-classification.md) has their scores.
+
+> [!TAKEAWAYS] Key takeaways
+> - **ReAct is a harness with a loop:** the model writes a thought and an action; the harness runs the tool and adds the observation.
+> - **One parsing rule** changed 0 of 3 right answers into 3 of 3 in our run. The model and the prompt were the same.
+> - **Frameworks such as DSPy** organise a harness and tune its prompts for a metric. People still design the retrieval, the memory and the control logic.
+> - **ACE** grows a playbook of small lessons. It adds items and does not rewrite the whole text, so details survive.
+
+## Check yourself
+
+<details><summary>Who writes the line "Observation: 380.35", and why does it matter?</summary>
+
+The harness. The model wrote a wrong observation of its own, 360.4. The loop cuts the model's text at "Observation:" and puts the calculator's result there.
+
+</details>
+
+<details><summary>Why does ACE add items, and not ask a model to rewrite the whole playbook?</summary>
+
+Each rewrite can lose details. After many rewrites little is left. The ACE paper calls this context collapse.
+
+</details>
+
+**Try it yourself.** Our loose parser accepts `Action: 1 + 2`. Write down one sentence a model could write that this parser would miss. Then decide: would you change the parser, or the prompt? Both are changes to the harness.
+
+Next: if a person can improve a harness by reading such runs, [can a language model do it](harness-optimizers-before.md)?
+
+<!--PAGE
+slug: harness-optimizers-before
+title: "Optimizers Before Meta-Harness, and What They See"
+description: "OPRO reads scores, TextGrad reads criticism, GEPA reads traces, AlphaEvolve changes code. Six methods that let a language model improve prompts and programs, compared by one question: what does the optimizer see?"
+covers: "OPRO (2023), TextGrad (2024), GEPA (2025), AlphaEvolve (2025), TTT-Discover (2026); Meta-Harness §4.1, Table 1, Appendix E"
+-->
+
+Your prompt scores 75%. You ask a language model to write a better one. What do you show it: only the score, the wrong answers, or every line of every run?
+
+Several methods answer this question in different ways. They all use a language model as an **optimizer**: it writes a candidate, a program scores the candidate, and the model writes the next one. This page walks through them in order, because Meta-Harness is built against them. For small experiments we reuse the three harnesses from [What a Harness Is](background-what-a-harness-is.md). They label 60 bank questions with zero-shot, few-shot and retrieval prompts.
+
+{{FIG:pb_timeline|From 2022 to 2026. ReAct (2022) and ACE (2025) are harnesses that people designed. OPRO, DSPy, TextGrad, GEPA, AlphaEvolve and TTT-Discover search for better prompts or programs. Meta-Harness (2026) searches over the whole harness program.}}
+
 ## Optimizers that rewrite text
 
-The next family uses a language model as the optimizer. A model writes a candidate prompt, a program scores it, and the model sees the score and writes the next candidate. The methods differ in one thing: what the optimizer sees before it writes. Keep that question in mind, because it is the question of the Meta-Harness paper.
+The first three methods improve text, such as a prompt.
 
 ### OPRO: a list of past tries and their scores
 
@@ -413,7 +528,7 @@ The next family uses a language model as the optimizer. A model writes a candida
 >
 > Imagine a student who must guess a number and hears only "warmer" or "colder". After a few guesses, a list of guesses and answers is enough to aim better. OPRO gives a language model such a list: earlier prompts and their accuracies. The model sees which prompts scored well and writes a new one in their style.
 >
-> No gradient is computed, and the optimizer never sees a single wrong answer. It sees only pairs of (prompt, score).
+> No gradient is computed. The optimizer sees the best 20 prompts with their scores, and three random training examples. It does not see which answers were wrong, or why.
 
 > [!PAPER] Yang et al. (2023), OPRO · §2.2
 > [![OPRO's optimization trajectory: past solutions and their scores sorted in ascending order inside the meta-prompt](/img/papers/meta-harness/pb-opro-trajectory.png)](/img/papers/meta-harness/pb-opro-trajectory.png)
@@ -422,9 +537,9 @@ The next family uses a language model as the optimizer. A model writes a candida
 >
 > **What it means:**
 >
-> The **meta-prompt** is the prompt for the optimizer model, not for the task model. Sorting from worst to best puts the best tries last, nearest to where the model starts writing. Language models pay most attention to the end of the prompt, so the best pattern is the freshest one.
+> The **meta-prompt** is the prompt for the optimizer model, not for the task model. Sorting from worst to best puts the best tries last, nearest to where the model starts writing. The order also shows a direction: further down means better.
 >
-> Here is such a meta-prompt, built from our own three harnesses. Each "instruction" is a short description of one harness, and the number is its real accuracy on the 1.5B model:
+> Here is such a meta-prompt, built from our own three harnesses. Each "instruction" is a short description of one harness, and the number is its real accuracy on the 1.5B model. We left out the training examples. We also reuse our test scores here, only to show the format; a real search must use a separate search set:
 
 ```text
 == 3. An OPRO-style meta-prompt built from our three harnesses (sorted from low to high score)
@@ -459,7 +574,11 @@ An optimizer model would now write a fourth instruction. Look at what it cannot 
 >
 > $$\theta_{\text{new}} = \theta - \frac{\partial \mathcal{L}}{\partial \theta} \qquad \text{versus} \qquad x_{\text{new}} = \text{LLM}\!\left(x, \text{criticism of } x\right)$$
 >
-> On the left, $$\theta$$ is a vector of numbers and the step is subtraction. On the right, $$x$$ is text, and the step is a model call. TextGrad can also pass criticisms back through a chain of calls, the way backpropagation passes gradients through layers. But each step sees only the current version of $$x$$ and its newest criticism: Table 1 of the paper lists its history as "Last".
+> On the left, $$\theta$$ is a vector of numbers and the step is subtraction. On the right, $$x$$ is text, and the step is a model call. TextGrad can also pass criticisms back through a chain of calls, the way backpropagation passes gradients through layers. The simple form on the left leaves out the step size, a small number that multiplies the gradient. The minus sign means "go against the slope, so that the error falls".
+>
+> A tiny example. Let $$\theta = 2$$ with gradient 0.5: the new value is 1.5. Let $$x$$ be "Name the fee." with the criticism "the answer forgot the currency". The new $$x$$ could be "Name the fee and its currency."
+>
+> The basic step sees only the current version of $$x$$ and its newest criticism, so Table 1 of the paper lists its history as "Last". TextGrad can also join several criticisms, or show older versions.
 
 ### GEPA: reflect on traces, keep a Pareto front
 
@@ -472,7 +591,7 @@ An optimizer model would now write a fourth instruction. Look at what it cannot 
 >
 > GEPA moves closer to what a person does. It does not look only at scores. It reads the actual runs, the trajectories, and writes a diagnosis such as "the model skipped the second search because the prompt did not ask for it". Then it rewrites the prompt to fix that.
 >
-> The second idea is the **Pareto frontier**. GEPA does not keep only the single best prompt. It keeps every prompt that is the best on at least one task example. A prompt with a low average may still be the only one that solves a hard example, and its lesson may be worth keeping.
+> The second idea is the **Pareto frontier**. GEPA does not keep only the single best prompt. It keeps the prompts that are best on at least one task example, and drops those that another prompt beats or equals everywhere. A prompt with a low average may still be the only one that solves a hard example, and its lesson may be worth keeping.
 
 > [!DEFINITION] Pareto frontier
 > Candidate B **dominates** candidate A if B is at least as good as A everywhere and better somewhere. The Pareto frontier is the set of candidates that no other candidate dominates. "Everywhere" can mean every task example (as in GEPA) or every goal, such as accuracy and prompt length (as in Meta-Harness).
@@ -519,7 +638,9 @@ m1, m2 = gepa_pool(score), pareto_front(score)
 
 The two methods agree: all three harnesses stay. Retrieval has the best average, but zero-shot is the only one that is right on 2 questions, and few-shot on 2 others. For example, only zero-shot labels "I ordered a card but it has not arrived. Help please!" correctly. A method that keeps only the best average would throw those lessons away.
 
-GEPA would now mix the lessons of the kept prompts into new candidates. Our run only shows the selection step. The idea to remember is the frontier: a set of different good answers, not a single winner.
+The two methods agree here, but not always. Let three prompts score $$(1, 0)$$, $$(0, 1)$$ and $$(0.6, 0.6)$$ on two questions. Nobody beats the third one, but it is never the best. So GEPA's pool leaves it out.
+
+GEPA would now draw one of the kept prompts by chance. A prompt that leads on more examples is drawn more often. Then it reads traces and rewrites one part of that prompt. Our run only shows the selection step. The idea to remember is the frontier: a set of different good answers, not a single winner.
 
 > [!PAPER] · Appendix E
 > [![Meta-Harness on GEPA: the closest text optimizer in feedback richness, but it works on one candidate at a time, while Meta-Harness lets the agent decide what to examine](/img/papers/meta-harness/pb-gepa-mh.png)](/img/papers/meta-harness/pb-gepa-mh.png)
@@ -530,9 +651,9 @@ GEPA would now mix the lessons of the kept prompts into new candidates. Our run 
 >
 > GEPA already reads traces, so the difference is subtle. GEPA reflects on one candidate's runs, in a format that someone fixed in advance. The authors argue that a harness needs comparisons across candidates: why retrieval rule A works for one kind of question and rule B for another.
 >
-> In our own run, that would mean reading the traces of all three harnesses side by side, question by question. Our script did exactly that, by hand, in section 4b above. Meta-Harness gives that job to an agent, with no fixed format for what to read.
+> In our own run, that would mean reading the traces of all three harnesses side by side, question by question. Our script did that for two of them when it listed [which questions changed](background-what-a-harness-is.md#a-harness-in-code-three-ways-to-fill-the-prompt). Meta-Harness gives that job to an agent, with no fixed format for what to read.
 
-## Optimizers that rewrite code: AlphaEvolve and OpenEvolve {Appendix E}
+## Optimizers that rewrite code: AlphaEvolve and OpenEvolve {§Appendix E}
 
 > [!DEFINITION] Evolutionary search
 > A search that keeps a population of candidates. It makes new ones by small random changes (**mutations**) or by mixing two (**crossover**), scores them, and keeps the better ones. In **tournament selection**, a few candidates are drawn at random and the best of them becomes the parent of the next one.
@@ -546,7 +667,7 @@ GEPA would now mix the lessons of the kept prompts into new candidates. Our run 
 >
 > Here the candidate is code, not a prompt. A language model plays the role of mutation: it reads a program and writes a changed version. An **evaluator** runs the program and returns a score, such as the speed of a kernel or the size of a mathematical construction. Good programs become parents of new ones.
 >
-> The setting matters. The program is one function, and the score is one clean number that a computer checks. **OpenEvolve** is an open-source version of the same loop, and the paper uses it as a direct competitor.
+> The setting matters. Meta-Harness describes this work as the search for a single function without memory. AlphaEvolve itself is wider: it can change several functions, use several scores, and put results of the run into the prompt. But a computer must be able to check the scores. **OpenEvolve** is an open-source version of the same loop, and the paper uses it as a direct competitor.
 
 > [!PAPER] · Appendix E
 > [![Meta-Harness on AlphaEvolve and OpenEvolve: a program database with scalar scores, fixed mutations on tournament-selected parents, for a single stateless function; harnesses are stateful programs](/img/papers/meta-harness/pb-alphaevolve-mh.png)](/img/papers/meta-harness/pb-alphaevolve-mh.png)
@@ -559,32 +680,6 @@ GEPA would now mix the lessons of the kept prompts into new candidates. Our run 
 >
 > A harness is different because it is **stateful**. Suppose a classification harness stores every labelled example in memory. A bad storage rule on example 3 does no harm on example 3, but it poisons the retrieval for example 300. One final score cannot say where the damage started. The trace can.
 
-## A harness that learns while it runs: ACE {§4.1}
-
-The strongest hand-built harness in the paper's text-classification test is ACE. It is not an optimizer of code. It is a harness whose memory improves as it sees more examples.
-
-> [!PAPER] Zhang et al. (2025), ACE · Abstract
-> [![The ACE abstract: context adaptation, brevity bias and context collapse; ACE treats contexts as evolving playbooks built through generation, reflection and curation](/img/papers/meta-harness/pb-ace-abstract.png)](/img/papers/meta-harness/pb-ace-abstract.png)
->
-> **What it says:** LLM applications "rely on context adaptation". Earlier methods suffer from "brevity bias" and from "context collapse, where iterative rewriting erodes details over time". ACE "treats contexts as evolving playbooks", through "generation, reflection, and curation".
->
-> **What it means:**
->
-> **Context adaptation** is improving the prompt instead of the weights, which is what every harness on this page does. The two failures are easy to picture. Brevity bias: ask a model to summarise its lessons, and it drops the details that mattered. Context collapse: rewrite the same notes many times, and they slowly lose content, like a photocopy of a photocopy.
->
-> ACE avoids both with three roles. A **Generator** answers tasks. A **Reflector** reads the runs and writes lessons. A **Curator** adds those lessons to a playbook as small separate items, and never rewrites the whole playbook at once. The playbook goes into the prompt of later tasks.
-
-> [!PAPER] · §4.1
-> [![The paper's main hand-designed baselines: ACE uses reflective memory curation; MCE maintains and evolves a library of natural-language skills](/img/papers/meta-harness/pb-ace-mh.png)](/img/papers/meta-harness/pb-ace-mh.png)
->
-> **What it says:** The main baselines are ACE, "which uses reflective memory curation to build context over time", and Meta Context Engineering (MCE), "which maintains and evolves a library of natural-language skills for context construction".
->
-> **What it means:**
->
-> These are the opponents that Meta-Harness must beat, and both are smart harnesses written by people. Both change their memory as they see more labelled examples. That is why the paper calls the task **online** classification. The examples come one at a time, and the harness may learn from each one before the next.
->
-> Our retrieval harness is a very small member of this family. Its memory is a fixed list, and its only rule is "show the six most similar". ACE and MCE add reflection and curation on top. Part 3 shows the scores.
-
 ## Training during the search: TTT-Discover
 
 > [!PAPER] Yuksekgonul et al. (2026), TTT-Discover · Abstract
@@ -594,22 +689,26 @@ The strongest hand-built harness in the paper's text-classification test is ACE.
 >
 > **What it means:**
 >
-> Every other method on this page keeps the optimizer model frozen. TTT-Discover lets the optimizer model learn from its own tries on one problem, with **reinforcement learning**. Tries with a high reward make similar tries more likely. Its goal is one excellent solution to this one problem, not a model that is good on average.
+> The other methods here keep the optimizer model frozen. TTT-Discover lets the optimizer model learn from its own tries on one problem, with **reinforcement learning**. Tries with a high reward make similar tries more likely. Its goal is one excellent solution to this one problem, not a model that is good on average.
 >
-> The Meta-Harness paper does not use the training part. It uses only TTT-Discover's rule for choosing which earlier solution to build on next, shown below.
+> The Meta-Harness paper does not use the training part. It uses only TTT-Discover's rule for choosing which earlier solution to build on next, the PUCT rule.
 
 > [!PAPER] Yuksekgonul et al. (2026), TTT-Discover · §3.2
 > [![The PUCT rule of TTT-Discover: each state s is scored by Q(s) plus c times P(s) times the square root of 1 plus T, divided by 1 plus n(s)](/img/papers/meta-harness/pb-ttt-puct.png)](/img/papers/meta-harness/pb-ttt-puct.png)
 >
-> **What it says:** Each earlier solution $$s$$ is scored by $$Q(s) + c \cdot P(s) \cdot \sqrt{1 + T} / (1 + n(s))$$. $$Q(s)$$ is the best reward reached from $$s$$, $$P(s)$$ grows with $$s$$'s rank by reward, $$n(s)$$ counts how often $$s$$ was expanded, $$T$$ is the total number of expansions, and $$c$$ is the exploration coefficient.
+> **What it says:** Each earlier solution $$s$$ is scored by $$Q(s) + c \cdot P(s) \cdot \sqrt{1 + T} / (1 + n(s))$$. $$Q(s)$$ is the best reward reached from $$s$$, $$P(s)$$ grows with $$s$$'s rank by reward, $$n(s)$$ counts how often $$s$$ or its descendants were expanded, $$T$$ is the total number of expansions, and $$c$$ is the exploration coefficient.
 >
 > **What it means:**
 >
-> This is the old tension between exploiting and exploring. A restaurant you love is a safe choice. A restaurant you tried once and liked might be even better, but you know less about it. The score adds a bonus for "known to be good" and a bonus for "not tried much yet".
+> This is the tension between exploiting and exploring. A restaurant you love is a safe choice. A restaurant you tried once and liked might be even better, but you know less about it. The score adds a bonus for "known to be good" and a bonus for "not tried much yet".
 >
 > Read the formula in two parts. $$Q(s)$$ is the exploit part: the best result so far from this solution. The second part is the explore bonus. It is large when $$n(s)$$ is small compared with $$T$$, so a solution that was rarely built on gets a push. $$P(s)$$ scales the bonus, so a solution with a high rank gets more of it.
+>
+> The 1 under the line avoids a division by zero for a solution that was never expanded. The 1 in the root keeps a bonus alive when $$T = 0$$.
 
-Here is the rule in four lines of Python, on three made-up solutions after 8 expansions:
+Two details of the real rule are left out of our example. The $$P(s)$$ of all solutions add up to 1. And the bonus is multiplied by the difference between the best and the worst reward. We use three simple weights instead.
+
+Here is the rule in Python, on three made-up solutions after 8 expansions:
 
 ```python
 def puct(Q, P, n, T, c=1.0):
@@ -638,9 +737,9 @@ So PUCT does not always build on the best solution so far. It spreads the search
 >
 > **Best-of-N** is the control: write N independent candidates from the same start, score all, keep the best. It has no memory of earlier tries at all. If a clever search cannot beat Best-of-N, the cleverness does not help.
 >
-> The comparison is fair in one important way: all methods use the same proposer model and the same budget of harness evaluations. Only the search procedure and what the proposer sees change. Part 3 gives the results.
+> The comparison is fair in one important way: all methods use the same proposer model and the same budget of harness evaluations. Only the search procedure and what the proposer sees change. The results are on [Against Other Optimizers](harness-against-other-optimizers.md).
 
-## What each optimizer sees {Table 1}
+## What each optimizer sees {§Table 1}
 
 > [!PAPER] · Table 1
 > [![Table 1: each text optimizer's history, log content and context per iteration, from OPRO's past solution and score pairs at 0.002 million tokens to Meta-Harness's full logs at 10 million](/img/papers/meta-harness/pb-table1.png)](/img/papers/meta-harness/pb-table1.png)
@@ -649,26 +748,37 @@ So PUCT does not always build on the best solution so far. It spreads the search
 >
 > **What it means:**
 >
-> This table is the bridge from this page to the paper.
+> Read the History column. "Window" keeps a limited number of items. "Last" keeps only the current candidate. "Summary" keeps a written summary. "Full" keeps everything. Every earlier method in the table drops a part of the information before the optimizer sees it.
 >
-> Read the History column. "Window" keeps a few recent items. "Last" keeps only the current candidate. "Summary" keeps a written summary. "Full" keeps everything. Every method before Meta-Harness throws most of the information away before the optimizer sees it.
+> The last column says how much information one evaluation produces. MTok means a million tokens. For OPRO it is 0.002 MTok, or 2,000 tokens. For Meta-Harness it is 10 MTok, or 10,000,000 tokens: hundreds of times the largest earlier value, 26,000 tokens for TTT-Discover. 
 >
-> The last column says how much information one evaluation produces. MTok means a million tokens. For OPRO it is 0.002 MTok, or 2,000 tokens. For Meta-Harness it is 10 MTok, or 10,000,000 tokens: hundreds of times the largest earlier value, 26,000 tokens for TTT-Discover. Ten million tokens do not fit in any context window, so the paper's proposer cannot read them as one prompt. It must search them, like the retrieval harness searched its memory.
+> These numbers say how much one evaluation produces, not how much the optimizer really reads. Ten million tokens are far more than the paper's proposer, Opus 4.6, can read as one prompt. It must search them, as a retrieval harness searches its memory.
 
-{{FIG:pb_feedback|Table 1 as bars on a log scale. One evaluation gives an earlier optimizer 2,000 to 26,000 tokens of context. In the Meta-Harness settings, one evaluation gives up to 10,000,000 tokens, and the proposer reads it through a filesystem.}}
-
-Now you have the pieces the paper starts from. A harness is the code around a frozen model: memory, retrieval, prompt building and tool loops. It can move a score by a lot, as our 0.5B run showed. Earlier optimizers improved prompts or single functions, but each one saw a narrow view: scores, the last candidate, or a summary. [Part 1](part-1-the-big-idea.md) opens the paper with its central claim, and [Part 2](part-2-the-method.md) shows how Meta-Harness gives the optimizer the full view.
+{{FIG:pb_feedback|Table 1 as bars on a log scale. In the earlier papers, one evaluation produces 2,000 to 26,000 tokens of context. In the Meta-Harness settings it produces up to 10,000,000 tokens, and the proposer reads it through a filesystem.}}
 
 > [!TAKEAWAYS] Key takeaways
-> - **A model call is one line:** $$y \sim p_M(\cdot \mid \text{prompt})$$. Everything else, memory, retrieval, examples, tools and loops, is the harness.
-> - **The paper's definition:** a harness is "a stateful program that wraps a language model and determines what context the model sees at each step". The model stays frozen.
-> - **The harness alone moves the score.** With the same Qwen2.5-0.5B weights, our six-intent Banking77 test went from 41.7% (zero-shot) to 51.7% (fixed examples) to 83.3% (retrieved examples).
-> - **ReAct is a harness with a loop:** the model writes a thought and an action, the harness runs the tool and adds the observation. In our run, one parsing rule changed 0 of 3 right answers into 3 of 3.
-> - **Frameworks such as DSPy organise harnesses** and tune prompts for a metric, but people still design the retrieval, memory and control logic.
-> - **Text optimizers use an LLM as the optimizer.** OPRO sees (prompt, score) pairs; TextGrad sees criticism of the current prompt; GEPA reflects on one candidate's traces and keeps a Pareto front.
-> - **Code optimizers such as AlphaEvolve and OpenEvolve** evolve single stateless functions with one clean score. Harnesses are stateful, so one early choice can hurt many later steps.
-> - **ACE and MCE are the strongest hand-built baselines;** TTT-Discover's PUCT rule balances "best so far" against "rarely tried".
-> - **Table 1:** earlier optimizers see 2,000 to 26,000 tokens per evaluation. Meta-Harness settings produce up to 10,000,000, so its proposer must search its history, not read it all.
+> - **OPRO** sees pairs of prompt and score. **TextGrad** sees criticism of the current prompt. **GEPA** reflects on one candidate's traces and keeps a Pareto front.
+> - **AlphaEvolve and OpenEvolve** evolve code, and the paper says they suit a single stateless function with one clean score. Harnesses are stateful, so one early choice can hurt many later steps.
+> - **TTT-Discover's PUCT rule** balances "best so far" against "rarely tried". It reads rewards, ranks and counts, never a trace.
+> - **Table 1:** one evaluation gives earlier optimizers 2,000 to 26,000 tokens. The paper's settings give up to 10,000,000, so the proposer must search its history.
+
+## Check yourself
+
+<details><summary>Zero-shot has the lowest average of our three harnesses. Why does the Pareto front keep it?</summary>
+
+It is the only one that is right on 2 of the 60 questions. So no other harness is at least as good on every question, and nothing dominates it.
+
+</details>
+
+<details><summary>In the PUCT example, B wins with a lower reward than A. Why?</summary>
+
+A was built on 7 times, so its bonus is only 0.225. B was built on once, so its bonus is 0.75. The sums are 1.125 and 1.55.
+
+</details>
+
+**Try it yourself.** Expand B two more times without a better reward, so that $$n = 3$$ and $$T = 10$$. Its score becomes $$0.80 + 0.5 \times \sqrt{11} / 4 = 1.215$$. Compute A again with $$T = 10$$. (Answer: $$0.90 + 0.6 \times \sqrt{11} / 8 = 1.149$$, so B still wins, but only just.)
+
+Next: [Part 1](part-1-the-big-idea.md) opens the paper and its central claim.
 
 ## The paper and the code
 

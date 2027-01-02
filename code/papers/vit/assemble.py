@@ -1,14 +1,14 @@
 """Turn code/papers/vit/partN.md into a site page: replace {{FIG:key|caption}} with the generated SVG figures
-and write content/papers/vit/<slug>.md.  Usage: python assemble.py 1 [2 ...]   (no argument: every part that exists)
+and write content/papers/vit/<slug>.md.  Usage: python assemble.py 1 [2 ...]   (no argument: every source that exists; s = summary.md)
 Also refuses em dashes, unreplaced placeholders, missing images and a few words that must never appear.
-Parts 5 and 6 hold several small pages each (see pages_of) and may use {{SCENE:key|caption}}. Their sentences are checked
-too: at most 25 words, at most 6 sentences in a paragraph. --strict refuses to write a page that breaks this."""
+Each part holds several small pages (see pages_of) and may use {{SCENE:key|caption}}. The sentences are checked too: at most 25 words, at most 6 sentences in a paragraph. --strict refuses to write a page that breaks this."""
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
-OUT = os.path.join(ROOT, 'content', 'papers', 'vit')
+OUT = os.environ.get('VIT_OUT') or os.path.join(ROOT, 'content', 'papers', 'vit')     # VIT_OUT: try it in another folder first
 SLUGS = {
+    's': 'vit-the-whole-paper-on-one-page',
     '1': 'part-1-the-big-idea',
     '2': 'part-2-the-model',
     '3': 'part-3-fine-tuning-and-setup',
@@ -16,9 +16,10 @@ SLUGS = {
     '5': 'part-5-scaling-and-inside-vit',
     '6': 'part-6-impact-and-summary',
 }
+SOURCES = {'s': 'summary.md'}   # every other source is part<key>.md
+source = lambda key: SOURCES.get(key, f'part{key}.md')
 EM_DASH = chr(0x2014)   # never allowed in the site's text
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara']
-SMALL = ('5', '6')      # the parts made of small pages
 
 # ASD-STE100 limits: 20 words for a procedural sentence, 25 for a descriptive one; 6 sentences in a paragraph.
 MAX_WORDS, MAX_SENTENCES = 25, 6
@@ -110,6 +111,7 @@ def ste_report(md, part):
 
 
 MARK = re.compile(r'^<!--PAGE\n(.*?)\n-->\n', re.S | re.M)
+BARE = re.compile(r'.{0,50}\bParts? [1-6]\b(?! has )(?:\.\d)?.{0,20}')      # a pointer to another part must be a link
 HEAD = re.compile(r'^#{2,4} (.+)$', re.M)
 
 
@@ -143,7 +145,7 @@ def homes():
     """(first slug of a source, anchor) -> the page that holds the heading now."""
     home = {}
     for part, first in SLUGS.items():
-        src = os.path.join(HERE, f'part{part}.md')
+        src = os.path.join(HERE, source(part))
         if os.path.exists(src):
             for slug, _, body in pages_of(part, open(src).read())[1]:
                 for h in HEAD.findall(re.sub(r'```.*?```', '', body, flags=re.S)):
@@ -158,7 +160,8 @@ def write_pages(part, s):
     for k, (slug, head, body) in enumerate(pages, 1):
         def link(m):
             first, a = (m[1] or SLUGS[part] + '.md')[:-3], m[2]
-            to = home.get((first, a), first if m[1] else slug)
+            to = home.get((first, a)) or next((v for (_, h), v in home.items() if h == a), None)    # a section can move to another part
+            assert to, f'part {part}: no heading for #{a}'
             return f'](#{a})' if to == slug else f']({to}.md#{a})'
         body = re.sub(r'\]\(((?:part-|vit-)[\w-]+\.md)?#([\w-]+)\)', link, body)
         f = front
@@ -170,22 +173,22 @@ def write_pages(part, s):
         open(os.path.join(OUT, slug + '.md'), 'w').write(f'---\n{f}---\n{body}')
         plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', re.sub(r'```[\s\S]*?```', '', body))
         words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())   # as readingMinutes in scripts/build-content.mjs
-        note = '' if words <= 3300 else '   TOO LONG: over 15 minutes, split it'
+        limit = 4000 if part == 's' else 3300                      # the summary may take up to 20 minutes
+        note = '' if words <= limit else '   TOO LONG, split it'
         print(f'part {part}: wrote {slug}.md, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
 
 
 def build(part, strict=False):
-    src = os.path.join(HERE, f'part{part}.md')
-    figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
-    F = json.load(open(figs)) if os.path.exists(figs) else {}
-    sk = os.path.join(HERE, 'results', f'sketches_{part}.json')   # the hand-drawn pictures, from sketches_N.mjs
-    if os.path.exists(sk):
-        F.update(json.load(open(sk)))
+    src = os.path.join(HERE, source(part))
+    F = {}                                                        # every drawing: a section can move to another part
+    for name in sorted(os.listdir(os.path.join(HERE, 'results'))):
+        if re.fullmatch(r'(figs_part|sketches_)\w\.json', name):     # charts, and the hand-drawn pictures of sketches_N.mjs
+            F.update(json.load(open(os.path.join(HERE, 'results', name))))
     s = open(src).read()
-    problems = ste_report(MARK.sub('\n', s), part) if part in SMALL else 0
-    used = set()
+    problems = ste_report(MARK.sub('\n', s), part)
+    for t in BARE.findall(re.sub(r'\[[^\]]*\]\([^)]*\)', '', re.sub(r'```.*?```', '', s.split('---\n', 2)[2], flags=re.S))):
+        print(f'part {part}: a pointer without a link: ...{t}'); problems += 1
     def rep(m):
-        used.add(m.group(1))
         cls = 'fig sketch' if m.group(1).startswith('rk') else 'fig'
         return f'<figure class="{cls}">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
     s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, s)
@@ -194,22 +197,22 @@ def build(part, strict=False):
     assert EM_DASH not in s, 'em dash found'
     for w in BANNED:
         assert w not in s, f'banned word: {w!r}'
-    unused = sorted(set(F) - used)
-    if unused:
-        print(f'part {part}: WARNING unused figures: {", ".join(unused)}')
     for img in re.findall(r'\]\((/img/[^)]+)\)|src="(/img/[^"]+)"', s):
         p = next(x for x in img if x)
         assert os.path.exists(os.path.join(ROOT, 'public', p.lstrip('/'))), f'missing image {p}'
     if strict and problems:
         raise SystemExit(f'part {part}: fix the sentences first')
     os.makedirs(OUT, exist_ok=True)
-    if part in SMALL:
-        return write_pages(part, s)
-    open(os.path.join(OUT, SLUGS[part] + '.md'), 'w').write(s)
-    print(f'part {part}: wrote {SLUGS[part]}.md, {len(s.split())} words, {len(used)} figures')
+    write_pages(part, s)
 
 
 if __name__ == '__main__':
-    parts = [x for x in sys.argv[1:] if x[0] != '-'] or [p for p in SLUGS if os.path.exists(os.path.join(HERE, f'part{p}.md'))]
+    parts = [x for x in sys.argv[1:] if x[0] != '-'] or [p for p in SLUGS if os.path.exists(os.path.join(HERE, source(p)))]
     for p in parts:
         build(p, strict='--strict' in sys.argv)
+    text = ''.join(open(os.path.join(HERE, source(p))).read() for p in SLUGS if os.path.exists(os.path.join(HERE, source(p))))
+    for n in sorted(os.listdir(os.path.join(HERE, 'results'))):
+        if re.fullmatch(r'(figs_part|sketches_)\w\.json', n):
+            for key in json.load(open(os.path.join(HERE, 'results', n))):
+                if '{{FIG:' + key + '|' not in text:
+                    print(f'WARNING: unused figure {key}')

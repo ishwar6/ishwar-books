@@ -356,7 +356,7 @@ export default function Sharing() {
         Some requests ask for several answers to one prompt. With blocks, the answers point at the prompt&apos;s blocks instead of copying them.
         A block is copied only when someone would write into a shared one.
       </p></>}
-      more={<>Read more: <More to={`${P4}#many-answers-from-one-prompt`}>Part 4, many answers from one prompt</More>, <More to={`${P6}#parallel-sampling-and-copy-on-write`}>Part 6, copy-on-write in code</More> and <More to={`${P5}#parallel-sampling-and-beam-search`}>Part 5, the savings</More>.</>}>
+      more={<>Read more: <More to={`${P4}#many-answers-from-one-prompt`}>Part 4, many answers from one prompt</More>, <More to={`/papers/vllm/vllm-many-requests-one-pass#parallel-sampling-and-copy-on-write`}>Part 6, copy-on-write in code</More> and <More to={`/papers/vllm/vllm-sharing-measured#parallel-sampling-and-beam-search`}>Part 5, the savings</More>.</>}>
       <Bar>
         <Field label="Case">
           <Seg label="Sharing case" value={mode} onChange={setMode} options={[

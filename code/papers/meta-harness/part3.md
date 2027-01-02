@@ -1,13 +1,15 @@
 ---
-title: "Text Classification: What the Search Found"
-description: "The first test of Meta-Harness: a model sorts short texts into classes, and the search writes the code that picks its examples. We read the tables, the accuracy and context trade-off, and the two discovered harnesses, then rebuild both around a small local model."
+title: "Text Classification: the Task, the Score and the Cost"
+description: "The first test of Meta-Harness: a model sorts short texts into classes, and the search writes the code that picks its examples. What Table 2, the Pareto frontier and nine new datasets show."
 part: 3
-covers: "§4.1, Tables 2 to 5, Figures 3 to 7, Table 9, Appendix B.1"
+covers: "§4.1, Tables 2, 5 and 9, Figure 3"
 date: 2026-10-18
 tags: [meta-harness, harness-engineering, text-classification, retrieval, llm, pareto]
 ---
 
-A patient writes "I have a burning sensation in my stomach, and it is worse when I lie down". Which disease is it? A language model can guess, but its guess depends a lot on which solved cases you show it first. Section 4.1 lets Meta-Harness write the code that picks those cases. Each piece below shows the exact lines of the paper, then explains them. At the end, we rebuild the two harnesses it found and run them on a laptop.
+A patient writes "I have a burning sensation in my stomach, and it is worse when I lie down". Which disease is it? A language model can guess, but its guess depends a lot on the solved cases that you show it first. Show too few, and it misses the pattern. Show too many, and the prompt is long and the model may lose the thread.
+
+The code that picks those cases is a **harness**: the program around a model that decides what the model sees. Section 4.1 of the paper lets Meta-Harness write it. This page asks: how good is the harness that it found, and what does it cost in context?
 
 ## The task: online text classification {§4.1}
 
@@ -18,11 +20,11 @@ A patient writes "I have a burning sensation in my stomach, and it is worse when
 >
 > **What it means:**
 >
-> Think of a new nurse at a clinic. Each day a few patients arrive, and a senior doctor tells her the right diagnosis for each one. She keeps a notebook of these cases. Later she must name the disease for new patients alone, and she may look in her notebook. That is the task here. The model is the nurse, and the harness is her way of using the notebook.
+> Think of a new nurse at a clinic. Each day a few patients arrive, and a senior doctor gives the right diagnosis for each one. The nurse keeps a notebook of these cases. Later the nurse must name the disease for new patients alone, and may look in the notebook. That is the task here. The model is the nurse, and the harness is the way of using the notebook.
 >
 > The model itself never changes. GPT-OSS-120B is an open-weight model with about 120 billion parameters, and its weights stay frozen. Only the harness changes. It decides what goes into the notebook, which cases come out for a new patient, and how the prompt puts them together.
 >
-> The two kinds of rivals answer two different questions. The human-designed harnesses ask "is the search better than the best people?". The program-search methods ask "is this search better than other searches?". The sections below take them one at a time.
+> The two kinds of rivals answer two different questions. The human-designed harnesses ask "is the search better than the best people?". The program-search methods ask "is this search better than other searches?". This page takes the first question; [the next one](harness-against-other-optimizers.md) takes the second.
 
 > [!DEFINITION] Text classification
 > A task where a model reads a piece of text and picks one name from a fixed list. Each name is a **class**, and the right class of a text is its **label**. Sorting e-mails into "spam" and "not spam" is text classification with two classes.
@@ -43,7 +45,7 @@ A patient writes "I have a burning sensation in my stomach, and it is worse when
 >
 > The search does not start from nothing. Its first population is four known harnesses, so the proposer can read their code and their failures before it writes anything new. Then it runs 20 rounds, and each round proposes two harnesses: 40 new candidates in total. [Part 2](part-2-the-method.md) shows this loop as Algorithm 1.
 >
-> We use the middle dataset, Symptom2Disease, for our own runs below. It is public on Hugging Face, it has short texts, and its 22 classes fit in one prompt for a small model.
+> We use the middle dataset, Symptom2Disease, for [our own runs](harness-the-found-harnesses-tested.md). It is public on Hugging Face, it has short texts, and its 22 classes fit in one prompt for a small model.
 
 > [!DEFINITION] Search set and test set
 > The **search set** is the data that scores each candidate during the search; the proposer sees these scores and traces. The **test set** is kept apart and is used only once, at the end, to report results. A harness that is good only on the search set has **overfit** to it.
@@ -58,11 +60,11 @@ A patient writes "I have a burning sensation in my stomach, and it is worse when
 >
 > **What it means:**
 >
-> The two hand-built rivals are strong systems from 2025. ACE (Agentic Context Engineering) keeps a "playbook" of lessons: after each example, the model reflects on what went right or wrong and edits the playbook. MCE (Meta Context Engineering) keeps a library of written skills and improves that library over time. Both put a lot of text in front of the model. The [Background](background-what-a-harness-is.md) page says more about them.
+> The two hand-built rivals are strong recent systems. ACE (Agentic Context Engineering) keeps a "playbook" of lessons: after each example, the model reflects on what went right or wrong and edits the playbook. MCE (Meta Context Engineering) keeps a library of written skills and improves that library over time. Both put a lot of text in front of the model. [Harnesses That People Write](harness-the-agent-loop.md) says more about ACE.
 >
 > The headline is two numbers together. The best found harness is 7.7 points more accurate than ACE, and it shows the model less than a quarter of ACE's extra text. A better score that costs more text would be a weaker claim; this one costs less.
 >
-> The footnote matters when you read the tables. "Meta-Harness" in a table row is not the search; it is the one harness file that the search picked. In this part, that file is the one Appendix B.1 calls "Label-Primed Query".
+> The footnote matters when you read the tables. "Meta-Harness" in a table row is not the search; it is the one harness file that the search picked. Here, that file is the one Appendix B.1 calls "Label-Primed Query".
 
 > [!DEFINITION] Zero-shot and few-shot
 > A **zero-shot** prompt gives the model the task and the input, and no solved examples. A **few-shot** prompt also gives some solved examples (input and right label). "Few-shot (8)" means 8 examples in the prompt.
@@ -79,13 +81,13 @@ A patient writes "I have a burning sensation in my stomach, and it is worse when
 >
 > Read the table one row at a time, from top to bottom. Each row adds more help to the same frozen model. Zero-shot gets 27.4% on average. Few-shot with all examples gets 40.8%, at 12.3 thousand extra tokens. ACE gets 40.9%, but needs 50.8 thousand. Meta-Harness gets 48.6% at 11.4 thousand: more accuracy than any row, and less context than Few-Shot (all).
 >
-> Now read the columns. On Symptom2Disease, accuracy goes from 63.2% (zero-shot) to 86.8%. On LawBench, it goes from 7.0% to 45.0%, more than six times higher. USPTO stays hard for everyone: the best row is ACE at 16.0%, and Meta-Harness gets 14.0%. The found harness does not win every column; it wins the average.
+> Now read the columns. On Symptom2Disease, accuracy goes from 63.2% (zero-shot) to 86.8%. On LawBench, it goes from 7.0% to 45.0%, more than six times higher ($$45.0 / 7.0 = 6.4$$). USPTO stays hard for everyone: the best row is ACE at 16.0%, and Meta-Harness gets 14.0%. The found harness does not win every column; it wins the average.
 >
 > One detail is easy to miss. The model is the same in every row. So all of these differences come from the code around the model, which is the paper's whole claim in one table.
 
 ## Two goals at once: the Pareto frontier {§4.1, Figure 3}
 
-Before Figure 3, we need one idea from economics. It answers the question "which of these options is best?" when there are two goals that pull in different directions.
+Before Figure 3, we need one idea. It answers the question "which of these options is best?" when two goals pull in different directions.
 
 > [!DEFINITION] Pareto frontier
 > Option A **dominates** option B if A is at least as good as B on every goal, and better on at least one. The **Pareto frontier** is the set of options that no other option dominates. For a harness, the goals are high accuracy and little context.
@@ -100,7 +102,7 @@ A small example makes it concrete. Take four harnesses, each written as (extra c
 >
 > **What it means:**
 >
-> In the plot, up is better and left is cheaper. The red stars are found harnesses on the frontier, joined by a dashed line. The purple dots are few-shot prompts with more and more examples. At every amount of context, a red star sits above the purple line: for the same cost, the found harnesses are more accurate.
+> In the plot, up is better and left is cheaper. The red stars are found harnesses on the frontier, joined by a dashed line. The purple dots are few-shot prompts with more and more examples. The red curve runs above the purple points: for a similar cost, the found harnesses are more accurate.
 >
 > Look at the right edge. MCE and ACE sit at about 115 thousand and 200 thousand characters, past a break in the axis. They are both more expensive and less accurate than the top red stars, so they are dominated.
 >
@@ -115,9 +117,64 @@ A small example makes it concrete. Take four harnesses, each written as (extra c
 >
 > These are the red stars of Figure 3, with names. Read down the "Avg" column and the "Ctx" column together: both go up on every row. That is what a frontier looks like as a table. Each step buys some accuracy with more context.
 >
-> The units changed. Table 2 counts tokens, and Table 9 counts characters. Label-Primed Query has 45.5 thousand characters here and 11.4 thousand tokens in Table 2. That is about four characters per token, the usual rate for English text, so the two tables agree.
+> The units changed. Table 2 counts tokens, and Table 9 counts characters. Label-Primed Query has 45.5 thousand characters here and 11.4 thousand tokens in Table 2. That is $$45.5 / 11.4 = 3.99$$ characters per token, close to the usual rate for English text, so the two tables agree.
 >
-> The names are worth reading too. "Contrastive", "Cluster Coverage", "Cascade Retrieval" and "Error-Annotated" are all ways to choose which past examples go into the prompt. The search did not find one trick; it found a family of retrieval rules, and the frontier shows their prices.
+> The names are worth reading too. "Contrastive", "Cluster Coverage", "Cascade Retrieval" and "Error-Annotated" sound like ways to choose which past examples go into the prompt. The paper explains only two of the eight, so for the others we have just the name. The frontier shows what each one costs in context.
+
+## New datasets: Table 5 {§4.1, Table 5}
+
+> [!PAPER] · §4.1, Table 5
+> [![The out-of-distribution paragraph, with entirely new datasets unseen during search, 73.1%, ACE 70.2%, beyond 32 hurts performance in 7/9 tasks and 6/9 datasets highlighted](/img/papers/meta-harness/p3-ood.png)](/img/papers/meta-harness/p3-ood.png)
+> [![Table 5: accuracy of zero-shot, few-shot with 8, 32 and all examples, ACE and Meta-Harness on nine new datasets, SciCite, FiNER, Amazon, FPB, GoEmotions, Banking77, AG News, SciTail and TweetEval Hate, with averages 67.0, 68.9, 69.6, 68.2, 70.2 and 73.1](/img/papers/meta-harness/p3-table5.png)](/img/papers/meta-harness/p3-table5.png)
+>
+> **What it says:** the selected harness is run on nine "entirely new datasets unseen during search". It gets the best average accuracy "(73.1%)", ahead of "ACE (70.2%)". More few-shot examples "beyond 32 hurts performance in 7/9 tasks". Meta-Harness is best on "6/9 datasets". It "outperforms the next best method by 2.9 points".
+>
+> **What it means:**
+>
+> This is the overfitting test. The harness was chosen on three datasets. If it only learned tricks for chemistry, law and symptoms, it would fail on bank questions or tweets. It does not fail: it wins on average. It is alone at the top on five of the nine datasets and ties on a sixth (SciTail, 91.3%). It does this with 7.3 thousand extra tokens, less than ACE's 11.7 thousand.
+>
+> The few-shot rows hide a useful lesson. Few-shot (32) has an average of 69.6%, and Few-shot (all) drops to 68.2%. More examples in the prompt is not always better: past some point, extra text can hurt. A likely reason is that it distracts the model. A good harness must choose examples, not only add them.
+>
+> The gains are not even. On SciCite, accuracy goes from 40.7% (ACE) to 53.3%. On three datasets another method is better: ACE on FiNER (74.0% against 67.0%) and on FPB (96.7% against 94.0%). Few-shot (32) is better on Banking77 (86.0% against 82.7%). A general strategy helps on average; it does not win every dataset.
+
+> [!DEFINITION] Out-of-distribution (OOD)
+> Data that differs from the data a system was built or tuned on: a new topic, a new style or a new set of classes. A method that does well out of distribution has learned something general, not a trick for one dataset.
+
+> [!TAKEAWAYS] Key takeaways
+> - **The task:** labeled examples arrive one at a time, a harness stores them, and a frozen model labels new texts. Only the harness changes.
+> - **The score:** the selected harness gets 48.6% on average over three datasets, 7.7 points above ACE.
+> - **The cost:** 11.4 thousand context tokens against 50.8 thousand for ACE.
+> - **With two goals there is no single best harness.** The Pareto frontier drops a harness only if another is at least as good on both accuracy and context, and better on one.
+> - **On nine new datasets** it gets 73.1% on average, against 70.2% for ACE. It is best on six of the nine, counting one tie, not on all.
+
+## Check yourself
+
+<details><summary>Meta-Harness loses to ACE on USPTO (14.0 against 16.0). Is the claim of the paper wrong?</summary>
+
+No. The claim is about the average over the three datasets, and there it wins by 7.7 points. It does mean that the harness is not the best one for every kind of text.
+
+</details>
+
+<details><summary>Why test the chosen harness on nine more datasets?</summary>
+
+The search chose it on three datasets. It could have learned tricks that work only there. New datasets show whether its way of using examples is general.
+
+</details>
+
+**Try it yourself.** Add a harness E = (4,000, 45%) to the small example with A, B, C and D. Which points are on the frontier now? (Answer: A, B and E. E is as accurate as D with less context, so it dominates D.)
+
+Next: could [another optimizer](harness-against-other-optimizers.md) have found a harness this good?
+
+<!--PAGE
+slug: harness-against-other-optimizers
+title: "Against Other Optimizers: Is It the Traces?"
+description: "Four rivals get the same proposer and the same budget. Then the paper takes the traces away, and the search gets much worse. And a first look at overfitting: search score against test score."
+covers: "§4.1, Tables 3 and 4, Figures 4 and 7"
+-->
+
+Give the same strong model 40 tries to write a better harness, the code around a language model. In one case it sees only the code and the score of each try. In another case it may open every prompt and every answer. Does the second one find better code?
+
+The paper tests this in two ways. First it races Meta-Harness against other optimizers. Then it removes one source of information at a time. The task is the same each time: [label short texts](part-3-text-classification.md) with a frozen model.
 
 ## Against other optimizers {§4.1, Table 4, Figure 4}
 
@@ -130,7 +187,7 @@ A small example makes it concrete. Take four harnesses, each written as (extra c
 >
 > This is a race with the same car and the same fuel. Every method uses the same strong model to write harnesses. Every method gets the same number of evaluations, because running a harness on the data is the slow and expensive step. Only the loop around the proposer changes: what it sees, and which earlier harness it starts from.
 >
-> Best-of-N is the control. It asks the proposer N times, each time from the same starting harness, and keeps the best. If a clever search cannot beat this, the search adds nothing. OpenEvolve keeps a database of programs and asks the model to mutate good ones. TTT-Discover uses a rule called PUCT to choose which earlier candidate to build on next.
+> Best-of-N is the control. It asks the proposer N times, each time from the same starting harness, and keeps the best. If a clever search cannot beat this, the search adds nothing. OpenEvolve keeps a database of programs and asks the model to mutate good ones. TTT-Discover uses a rule called PUCT to choose which earlier candidate to build on next. GEPA, the fourth rival in the results, improves a text by letting a model reflect on the traces of a few runs.
 
 > [!DEFINITION] Evolutionary search
 > A search that keeps a population of candidates, picks good ones as parents, and makes children by changing them (mutation) or mixing them. In OpenEvolve and AlphaEvolve, a language model writes the changes to a parent program.
@@ -146,13 +203,17 @@ A small example makes it concrete. Take four harnesses, each written as (extra c
 >
 > **What it means:**
 >
-> Figure 4 is a race chart. The x axis counts harness evaluations, from 0 to 40. Each dot is one candidate's search-set accuracy. Each line is the best score found so far, so a line can only go up or stay flat. All lines start near 33%, where the starting harnesses score.
+> Figure 4 is a race chart. The x axis counts harness evaluations, from 0 to 40. Each dot is one candidate's search-set accuracy. Each line is the best score found so far, so a line can only go up or stay flat. All lines start near 33%, close to the zero-shot score.
 >
-> The red line climbs fast. By about the fourth evaluation it is near where OpenEvolve and TTT-Discover end after 40, which is the "0.1×" claim. It keeps climbing to 56.7%, while the best rival, TTT-Discover, ends at 45.6%. Best-of-N, the control with no search at all, ends at 44.2%, above OpenEvolve (43.3%) and GEPA (40.2%). That says something uncomfortable about the older methods: in this setting their structure helped little over asking many times.
+> The red line climbs fast. The paper says that it reaches the final level of OpenEvolve and TTT-Discover within 4 of the 40 evaluations. That is the "0.1×" claim: $$4 / 40 = 0.1$$. In the plot, the line passes that level at about the fifth.
+>
+> The introduction of the paper says "60 proposals" for the same comparison; the figure and §4.1 show 40. The red line keeps climbing to 56.7%, while the best rival, TTT-Discover, ends at 45.6%. These are search-set scores; the 48.6% of the selected harness is a test-set score.
+>
+> Best-of-N, the control with no search at all, ends at 44.2%, above OpenEvolve (43.3%) and GEPA (40.2%). That says something uncomfortable about the older methods: in this setting, their best result was hardly better than asking many times. Their typical candidate can be better: the median is 39.1% for OpenEvolve and 34.0% for Best-of-N.
 >
 > The last sentence of the paragraph is a prediction, not a result. Text classification has the shortest traces of the three domains. If the gap is already this large here, the authors expect it to grow on tasks with longer traces.
 
-Table 4 sits beside the ACE paragraph, in the first screenshot of the Table 2 section. It gives the same race as numbers, on the search set: the median and best harness of each optimizer. Meta-Harness has a median of 50.0 and a best of 56.7. The best rival is TTT-Discover with a best of 45.6, and GEPA is lowest with 40.2.
+Table 4 of the paper gives the same race as numbers, on the search set: the median and best harness of each optimizer. Meta-Harness has a median of 50.0 and a best of 56.7. The best rival is TTT-Discover with a best of 45.6, and GEPA is lowest with 40.2.
 
 > [!DEFINITION] Median
 > The middle value when you sort a list. For the scores 30, 34, 50, 52 and 57, the median is 50. Half of the candidates are better and half are worse. So the median shows a typical candidate, not only the lucky best one.
@@ -171,10 +232,10 @@ Table 4 sits beside the ACE paragraph, in the first screenshot of the Table 2 se
 >
 > The result is not close. Scores only gives a median of 34.6 and a best of 41.3. Scores plus summaries gives 34.9 and 38.7, so the summaries did not help, and the best even went down. The full interface gives 50.0 and 56.7. A typical full-access candidate beats the luckiest candidate of the other two.
 >
-> Why would a summary hurt? A summary is a guess, made in advance, about which details matter. In harness search, the useful detail is often small: one wrong label that keeps coming back, or one retrieved example from the wrong class. A summary writer does not know which detail the proposer will need, so it drops the very thing that would explain the failure.
+> Why would a summary not help? A summary is a guess, made in advance, about which details matter. In harness search, the useful detail is often small: one wrong label that keeps coming back, or one retrieved example from the wrong class. A summary writer does not know which detail the proposer will need, so it can drop the very thing that would explain the failure.
 
 > [!DEFINITION] Ablation
-> An experiment that removes one part of a system and measures the change. If the score drops a lot, that part mattered. The name comes from medicine, where ablation means removing tissue.
+> An experiment that removes one part of a system and measures the change. If the score drops a lot, that part mattered.
 
 > [!DEFINITION] Execution trace
 > The full record of a harness run. For each example, it holds the exact prompt, the model's raw answer, the parsed label, the right label and the retrieved examples. Meta-Harness stores one trace per evaluated harness in its filesystem.
@@ -188,26 +249,63 @@ Table 4 sits beside the ACE paragraph, in the first screenshot of the Table 2 se
 >
 > The last column is a second view of the same story. A candidate that cannot beat zero-shot is worse than doing nothing clever at all. With traces, 39 runs beat zero-shot; without them, only 26 and 23. Traces make the proposer fail less often, not only win bigger.
 >
-> Look at which boxes are ticked. Every row has the code of the earlier harnesses. So the gain does not come from seeing the code; it comes from seeing what the code did on each example. That is the core design choice of the paper, and this table is its most direct test.
+> Look at which boxes are ticked. Every row has the code of the earlier harnesses. So seeing the code is not enough; the gain comes with seeing what the code did on each example. That is the core design choice of the paper, and this table is its most direct test.
 
-## New datasets: Table 5 {§4.1, Table 5}
+## Search set against test set: Figure 7 {§Appendix B.1, Figure 7}
 
-> [!PAPER] · §4.1, Table 5
-> [![The out-of-distribution paragraph, with entirely new datasets unseen during search, 73.1%, ACE 70.2%, beyond 32 hurts performance in 7/9 tasks and 6/9 datasets highlighted](/img/papers/meta-harness/p3-ood.png)](/img/papers/meta-harness/p3-ood.png)
-> [![Table 5: accuracy of zero-shot, few-shot with 8, 32 and all examples, ACE and Meta-Harness on nine new datasets, SciCite, FiNER, Amazon, FPB, GoEmotions, Banking77, AG News, SciTail and TweetEval Hate, with averages 67.0, 68.9, 69.6, 68.2, 70.2 and 73.1](/img/papers/meta-harness/p3-table5.png)](/img/papers/meta-harness/p3-table5.png)
+> [!PAPER] · Figure 7
+> [![Figure 7: three scatter plots, LawBench, Symptom2Disease and USPTO, of test accuracy against search-set accuracy, with pink dots for discovered strategies, labeled baselines and a dashed diagonal y = x](/img/papers/meta-harness/p3-figure7.png)](/img/papers/meta-harness/p3-figure7.png)
 >
-> **What it says:** the selected harness is run on nine "entirely new datasets unseen during search". It gets the best average accuracy "(73.1%)", ahead of "ACE (70.2%)". More few-shot examples "beyond 32 hurts performance in 7/9 tasks". Meta-Harness is best on "6/9 datasets". It "outperforms the next best method by 2.9 points".
+> **What it says:** "Search-set vs. test accuracy per dataset for discovered text-classification strategies. Each pink dot is a discovered strategy; baselines are labeled. The dashed diagonal is y=x."
 >
 > **What it means:**
 >
-> This is the overfitting test. The harness was chosen on three datasets. If it only learned tricks for chemistry, law and symptoms, it would fail on bank questions or tweets. It does not fail: it wins on average and on six of nine datasets, with 7.3 thousand extra tokens, less than ACE's 11.7 thousand.
+> Each dot is one harness, placed by two scores: search-set accuracy across, test accuracy up. A dot on the diagonal scores the same on both. A dot far below the diagonal did well on the search set but not on new data: that is the picture of overfitting.
 >
-> The few-shot rows hide a useful lesson. Few-shot (32) has an average of 69.6%, and Few-shot (all) drops to 68.2%. More examples in the prompt is not always better: past some point, the extra text distracts the model. A good harness must choose examples, not only add them.
+> In the middle panel, Symptom2Disease, most pink dots sit above the diagonal. Most found harnesses score between about 75 and 90 on the search set and between about 85 and 90 on the test set. They did not lose accuracy on new data. In LawBench, the dots spread more widely on both sides of the line. In USPTO, the harnesses with the best search scores, about 20 to 30, get only about 15 to 19 on the test.
 >
-> The gains are not even. On SciCite, accuracy goes from 40.7% (ACE) to 53.3%. On FiNER, ACE is better (74.0% against 67.0%), and on Banking77, few-shot (32) is better. A general strategy helps on average; it does not win every dataset.
+> The trend matters as much as the place. In LawBench, the cloud of dots climbs along the diagonal: a better search score mostly means a better test score. That is what makes search possible at all. If the two scores did not move together, picking by search score would be picking at random. [Does the Search Fool Itself?](part-5-limits-and-what-came-after.md) looks at overfitting in code space.
 
-> [!DEFINITION] Out-of-distribution (OOD)
-> Data that differs from the data a system was built or tuned on: a new topic, a new style or a new set of classes. A method that does well out of distribution has learned something general, not a trick for one dataset.
+{{FIG:p3_search_test|Our five harnesses: search accuracy (100 held-out training examples) across, test accuracy (212 test examples) up. The dashed line is y = x.}}
+
+We can draw the same picture for [five harnesses that we ran ourselves](harness-the-found-harnesses-tested.md) on Symptom2Disease with a small model.
+
+They sit on or near the diagonal. Each scores about the same, or a little better, on the test split than on the search split. The order is also the same on both splits: 5-NN vote, then draft-verification, label-primed query, zero-shot and few-shot. That is the property a search needs, because the search set then gives a fair preview of the test set. We did not search, so we could not overfit; in a real search, the gap between the two scores is the first thing to watch.
+
+> [!TAKEAWAYS] Key takeaways
+> - **The race is fair in one way:** same proposer, same number of evaluations. Only the search loop and what the proposer sees change.
+> - **Meta-Harness ends at 56.7%** on the search set. The best rival, TTT-Discover, ends at 45.6%, and plain Best-of-N at 44.2%.
+> - **Traces are the key input.** With only scores or summaries, the best candidate (41.3, 38.7) is worse than the median candidate with full access (50.0).
+> - **A search score is useful only if it moves with the test score.** Figure 7 shows this most clearly on LawBench. On USPTO, the best search scores shrink on the test.
+
+## Check yourself
+
+<details><summary>Why is Best-of-N the right control for a clever search?</summary>
+
+It spends the same number of evaluations with no memory of earlier tries. If a search cannot beat it, the search rule adds nothing. Here OpenEvolve (43.3%) and GEPA (40.2%) end below it.
+
+</details>
+
+<details><summary>All three rows of Table 3 see the code of earlier harnesses. What does only the full row see?</summary>
+
+The execution traces: for each example, the prompt, the answer and the right label.
+
+</details>
+
+**Try it yourself.** In Table 3, compare the median with full access (50.0) to the median with scores only (34.6). The gain is 15.4 points. Now compare the best ones, 56.7 and 41.3. What do the two gains tell you together? (Answer: both are 15.4 points, so the typical candidate improves as much as the luckiest one.)
+
+Next: what do [the found harnesses](harness-two-found-harnesses.md) look like inside?
+
+<!--PAGE
+slug: harness-two-found-harnesses
+title: "Two Harnesses That the Search Found"
+description: "One harness guesses first and then looks for evidence against its guess. The other shows every label and pairs of near twins. Both built in Python, with TF-IDF retrieval from scratch."
+covers: "§4.1, Appendix B.1, Figures 5 and 6"
+-->
+
+A careful doctor has a first guess: acid reflux. Before writing it down, the doctor asks for two piles of old cases. One pile really was acid reflux. The other pile looked the same but was something else. Only then comes the answer.
+
+No person told the search to work like this. Meta-Harness, which lets an agent write the code around a language model, found it. This page opens two harnesses that it found for [labeling texts](part-3-text-classification.md), and builds both. The question is: what does each one put in front of the model, and why?
 
 ## The two harnesses it found {§Appendix B.1}
 
@@ -222,12 +320,12 @@ Table 4 sits beside the ACE paragraph, in the first screenshot of the Table 2 se
 >
 > "Control flow" is a programmer's word for the order of steps and the decisions between them: which call comes first, what the second call depends on. The paper's point is that the search changed the program, not only the words of the prompt. A prompt optimizer can rewrite text; it cannot add a second model call that depends on the first answer.
 
-### Retrieval: finding the closest solved cases
+## Retrieval: finding the closest solved cases
 
 Both harnesses need one tool: given a new description, find the most similar descriptions in the memory. The paper's Label-Primed Query uses TF-IDF for this, so we use TF-IDF in both.
 
 > [!DEFINITION] TF-IDF
-> A way to turn a text into a list of numbers, one per word of the vocabulary. **TF** (term frequency) counts how often a word appears in the text. **IDF** (inverse document frequency) is large for words that few texts use and small for words that many texts use. Each count is multiplied by the word's IDF, so rare, telling words weigh more than "and" or "the".
+> A way to turn a text into a list of numbers, one per word. Each number is how often the word occurs in the text, times a weight that is large for rare words. [What a Harness Is](background-what-a-harness-is.md#a-harness-in-code-three-ways-to-fill-the-prompt) explains the formula step by step.
 
 > [!DEFINITION] Cosine similarity
 > A score for how much two lists of numbers point in the same direction: 1 for the same direction, 0 for nothing in common. For TF-IDF vectors of length 1, it is the dot product: multiply the two lists number by number and add.
@@ -238,20 +336,11 @@ $$
 \text{idf}(w) = \ln\frac{1 + n}{1 + \text{df}(w)} + 1
 $$
 
-Read it from left to right. $$n$$ is the number of texts in the memory. $$\text{df}(w)$$, the document frequency, is the number of texts that contain the word $$w$$. The fraction is large when few texts contain the word. The logarithm $$\ln$$ shrinks large ratios, and the $$+1$$ terms stop a division by zero and keep every weight above zero. This is the exact form that scikit-learn uses by default.
+Here $$n$$ is the number of texts in the memory, and $$\text{df}(w)$$ is the number of texts that contain the word $$w$$. The fraction is large when few texts contain the word. The logarithm $$\ln$$ shrinks large ratios, and the $$+1$$ terms avoid a division by zero and keep every weight above zero.
 
-A tiny example: with $$n = 751$$ texts, a word in 1 text gets $$\ln(752 / 2) + 1 = 6.93$$. A word in all 751 texts gets $$\ln(752 / 752) + 1 = 1$$. Our real memory gives these values:
+A tiny example: with $$n = 751$$ texts, a word in 1 text gets $$\ln(752 / 2) + 1 = 6.93$$. A word in all 751 texts gets $$\ln(752 / 752) + 1 = 1$$. Our real memory has 751 solved cases of Symptom2Disease.
 
-```text
-vocabulary: ours 988 words, scikit-learn 988 words
-largest difference between the two matrices: 1.11e-16
-  word 'and'        in 728 of 751 texts, idf = 1.031
-  word 'stomach'    in  69 of 751 texts, idf = 3.374
-  word 'burning'    in  25 of 751 texts, idf = 4.365
-  word 'heartburn'  in  20 of 751 texts, idf = 4.578
-```
-
-"and" is in most texts and gets a weight near 1. "heartburn" is in few texts and gets a weight about four times larger. So two descriptions that share "heartburn" count as much more similar than two that share "and".
+There "and" is in 728 texts and gets a weight of 1.031. "heartburn" is in 20 texts and gets 4.578, more than four times as much. So two descriptions that share "heartburn" count as much more similar than two that share "and".
 
 **Method 1, from scratch.** The functions below build the vocabulary, count document frequencies, compute the IDF, and make one unit-length row per text. `Memory.top` returns the indices of the `k` most similar memory texts; its `keep` argument lets a harness ask for "the closest texts with this label" or "with any other label".
 
@@ -337,7 +426,7 @@ query: "I have a burning sensation in my stomach that comes and goes. It's worse
 
 The two matrices agree to $$10^{-16}$$, the size of a rounding error, and all 212 test queries get the same top 5. The last lines show the retrieval for our first test description. Its two nearest cases are peptic ulcer, the right answer. The next three are acid reflux (gastroesophageal reflux disease), which has very similar symptoms. A majority vote of the five would pick the wrong disease, three to two. Keep this example in mind.
 
-### Draft Verification
+## Draft Verification
 
 > [!PAPER] · Figure 5, Appendix B.1
 > [![Figure 5: a flowchart. Query plus memory goes to Retrieve top-5 similar examples, then Draft call initial label D. D goes to Retrieve confirmers equal to D and challengers not equal to D, then Verification call keep or revise D, then Final label](/img/papers/meta-harness/p3-figure5.png)](/img/papers/meta-harness/p3-figure5.png)
@@ -351,11 +440,15 @@ The two matrices agree to $$10^{-16}$$, the size of a rounding error, and all 21
 >
 > The clever part is the second search. A normal few-shot harness retrieves once, using only the patient's text. Here the second retrieval also uses the draft. The challengers are the cases that are most likely to prove the draft wrong. The model gets exactly the evidence it needs to catch its own mistake.
 >
-> It is cheap because both prompts are short: 5 examples, then 10. In Table 9 it is the cheapest frontier point, at 5.4 thousand characters. The cold-start rule is a sign of real code. With fewer than 5 examples in memory, the program cannot fill the second prompt, so it uses a plain few-shot prompt.
+> It is cheap because both prompts are short: 5 examples, then 10. In Table 9 it is the cheapest frontier point, at 5.4 thousand characters. The cold-start rule is a sign of real code. With fewer than 5 examples in memory, the program cannot fill even the first prompt, so it uses a plain few-shot prompt.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_draft"></div><figcaption>Solved cases as dots, with similar ones close together. The first call reads the 5 nearest and writes a draft. The second call searches again with the draft in hand: 5 cases for it and 5 against it. Switch between the two calls.</figcaption></figure>
 
-The authors' public repository ([stanford-iris-lab/meta-harness](https://github.com/stanford-iris-lab/meta-harness), folder `reference_examples/text_classification`) has the task, the data and the baseline harnesses. Every harness there is a class with two methods: `predict(input)` makes a label before the right answer is known, and `learn_from_batch(batch_results)` updates the memory afterwards. The two discovered files, `draft_verification.py` and `label_primed_query_anchored.py`, are not in it. So our version follows the description above and Figure 5, and our prompts and exact retrieval are our own reading. `call` is the model call: it takes a prompt and returns a parsed label.
+The authors' public repository ([stanford-iris-lab/meta-harness](https://github.com/stanford-iris-lab/meta-harness), folder `reference_examples/text_classification`) has the task, the data and some baseline harnesses. Every harness there is a class with two methods: `predict(input)` makes a label before the right answer is known, and `learn_from_batch(batch_results)` updates the memory afterwards. The two discovered files, `draft_verification.py` and `label_primed_query_anchored.py`, are not in it.
+
+So our version follows the description above and Figure 5, and our prompts and exact retrieval are our own reading. `call` is the model call: it takes a prompt and returns a parsed label.
+
+Four small helpers are in the full script. `TOKEN` is the pattern that splits a text into words, and `label_list` joins the valid labels with commas. `ASK` is the sentence that asks for the label only, and `few_shot` is the plain few-shot harness.
 
 ```python
 def shots(mem, idx):
@@ -414,7 +507,7 @@ Keep the first guess or change it. Answer with the disease name only.
 ----- model answer: 'gastroesophageal reflux disease'
 ```
 
-### Label-Primed Query
+## Label-Primed Query
 
 > [!PAPER] · Figure 6, Appendix B.1
 > [![Figure 6: a flowchart. Query plus memory goes to Label primer all valid labels and to TF-IDF retrieval query-anchored pairing. Retrieval feeds a Coverage block best example per label and Contrastive pairs similar examples different labels. All three go into Assemble one prompt, then Final label](/img/papers/meta-harness/p3-figure6.png)](/img/papers/meta-harness/p3-figure6.png)
@@ -424,7 +517,7 @@ Keep the first guess or change it. Answer with the disease name only.
 >
 > **What it means:**
 >
-> Think of a student before a multiple-choice exam. First she reads all the possible answers: that is the label primer. Then she looks at one solved question for every answer, chosen to be close to her own question: that is the coverage block. Last, she studies pairs of questions that look almost the same but have different answers: those are the contrastive pairs. The pairs teach her where the line between two answers is.
+> Think of a student before a multiple-choice exam. First they read all the possible answers: that is the label primer. Then they look at one solved question for every answer, close to the new one: that is the coverage block. Last, they study pairs of questions that look almost the same but have different answers: those are the contrastive pairs. The pairs show where the line between two answers is.
 >
 > Each block targets a different failure. Without the primer, the model may answer with a name that is not on the list. Without coverage, a rare class never shows up in the prompt, so the model forgets it exists. Without pairs, the model sees many similar cases but never the small detail that separates two close classes.
 >
@@ -496,6 +589,42 @@ Classify the description as one of the valid labels. Answer with the disease nam
 ----- model answer: 'gastroesophageal reflux disease'
 ```
 
+> [!TAKEAWAYS] Key takeaways
+> - **Both harnesses use one memory of solved cases.** They differ in the control flow: which calls come, in which order, and what each one depends on.
+> - **Draft Verification** makes a first guess from 5 close cases. Then it fetches 5 cases that agree with the guess and 5 that do not.
+> - **Label-Primed Query** makes one call with three blocks: all labels, one close example for each label, and pairs of close cases with different labels.
+> - **TF-IDF finds the close cases.** Our version from scratch matches scikit-learn to $$10^{-16}$$.
+> - **A prompt optimizer could not find the first one,** because a second call that depends on the first answer is a change of the program.
+
+## Check yourself
+
+<details><summary>What does the second retrieval of Draft Verification depend on, and why does that help?</summary>
+
+On the new text and on the draft label. So the challengers are the closest cases with another label, which is the evidence most likely to show that the draft is wrong.
+
+</details>
+
+<details><summary>Why does Label-Primed Query show one example for every label, even for unlikely ones?</summary>
+
+Without that, a rare label never shows up among the examples, and the model may not think of it.
+
+</details>
+
+**Try it yourself.** The five nearest cases of our test patient are ulcer, ulcer, reflux, reflux, reflux, and the right answer is ulcer. What does a simple vote say? What would a vote say that counts the similarities 0.673, 0.566, 0.561, 0.505 and 0.498? (Answer: both say reflux, 3 to 2 and 1.564 to 1.239. Retrieval alone is not enough here.)
+
+Next: [how well do they work](harness-the-found-harnesses-tested.md) with a model that is 80 times smaller?
+
+<!--PAGE
+slug: harness-the-found-harnesses-tested
+title: "The Found Harnesses on a Small Model"
+description: "We run both discovered harnesses on 212 medical descriptions with a 1.5B model. They score about twice as high as zero-shot, but a vote with no model at all does at least as well, and the verification step does nothing."
+covers: "Our own run, compared with §4.1 and Table 9"
+-->
+
+A design that helps a large model may do nothing for a small one. The paper found its two harnesses with GPT-OSS-120B. We have a model with 1.5 billion parameters, about 80 times fewer.
+
+[The two harnesses](harness-two-found-harnesses.md) decide which solved cases the model sees. **Draft Verification** asks twice: a guess, then a check against cases for and against it. **Label-Primed Query** asks once, with a close example for every label. This page asks what is left of their gains on a laptop.
+
 ## Our run: the two harnesses on a small model
 
 Now we run everything. The task model is Qwen2.5-1.5B-Instruct, an open model with 1.5 billion parameters, on the laptop's Apple GPU. It stays frozen, as in the paper. The data is Symptom2Disease from Hugging Face (`gretelai/symptom_to_diagnosis`):
@@ -510,11 +639,11 @@ labels: allergy, arthritis, bronchial asthma, cervical spondylosis, chicken pox,
 example: "I have a burning sensation in my stomach that comes and goes. It's worse when I eat and when I lie down. I also have heartburn and indigestion." -> peptic ulcer disease
 ```
 
-The memory is the notebook: 751 solved cases that every harness may read. We fill it before the test, which is where the paper's online memory ends up after the last labeled example arrives. The search split is 100 more training cases that play the role of the search set. The test split is never used to choose anything. We do not run a search here (that is [Part 6](part-6-build-it-from-scratch.md)); we only compare fixed harnesses on both splits.
+The memory is a list of 751 solved cases that every harness may read. We fill it before the test, which is where the paper's online memory ends up after the last labeled example arrives. The search split is 100 more training cases that play the role of the search set. The test split is never used to choose anything. We do not run a search here (that is [Part 6](part-6-build-it-from-scratch.md)); we only compare fixed harnesses on both splits.
 
-All our harnesses give the model the list of 22 diseases, even zero-shot. A model that does not know the names cannot match them. Even with the list, zero-shot gives 20 answers that match no label (see the results). Because every harness has the list, it is not counted as extra context.
+All our harnesses give the model the list of 22 diseases, even zero-shot. A model that does not know the names cannot match them. Even with the list, zero-shot gives 20 answers that match no label. Because every harness has the list, it is not counted as extra context.
 
-### One model call, two ways
+## One model call, two ways
 
 > [!DEFINITION] Greedy decoding
 > The model gives a score to every possible next token. Greedy decoding takes the highest-scoring token, adds it to the text, and repeats. It has no randomness, so the same prompt always gives the same answer.
@@ -591,13 +720,13 @@ ours: 'psoriasis'                                generate: 'psoriasis'
 same text: 5 of 5, same label after parse(): 5 of 5
 ```
 
-The first block is a surprise: with the library's defaults, two of five answers differ, "reflux disease" against "Reflux Disease". Both methods are greedy, so where does the difference come from? `model.generate` reads Qwen's `generation_config.json`, and that file sets `repetition_penalty` to 1.1. The penalty lowers the score of every token that is already in the text. "reflux disease" in lower case is already in the prompt, so the library pushed the model towards capital letters.
+The first block is a surprise: with the library's defaults, two of five answers differ, "reflux disease" against "Reflux Disease". Both methods are greedy, so where does the difference come from? `model.generate` reads Qwen's `generation_config.json`, and that file sets `repetition_penalty` to 1.1. The penalty lowers the score of every token that is already in the text. "reflux disease" in lower case is already in the prompt, so the penalty pushes the model towards capital letters.
 
 With the penalty set to 1.0, both methods give the same text on all five prompts. The lesson is useful for any harness: a library call can carry settings that you never wrote. Note also that the model answers "Gastroesophageal reflux disease (GERD)", which is not exactly a label. `parse` maps it to "gastroesophageal reflux disease"; an answer that matches no label counts as wrong.
 
-### The results
+## The results
 
-`run` (in the script) sends every example of a split through a harness. It stores the raw answers and the parsed label, and counts the characters of every prompt. "Extra chars" is the prompt length minus the zero-shot prompt length for the same description, as in the paper's Ctx column. The last row uses no model at all: it takes the most common label among the 5 nearest memory examples.
+`run` (in the script) sends every example of a split through a harness. It stores the raw answers and the parsed label, and counts the characters of every prompt. "Extra chars" is the length of all prompts for one description, minus the length of one zero-shot prompt, as in the paper's Ctx column. The last row uses no model at all: it takes the most common label among the 5 nearest memory examples.
 
 ```text
 model: Qwen/Qwen2.5-1.5B-Instruct, greedy decoding, device mps
@@ -611,11 +740,13 @@ check with scikit-learn accuracy_score (label-primed query, test): 79.7%
 one standard error of a test accuracy near 80% on 212 examples: about 2.8 points
 ```
 
-Read the test column first. Zero-shot gets 40.6%, and 20 of its 212 answers match no label at all. Few-shot with 8 random examples gets 40.1%, no better. Eight random examples show at most 8 of the 22 diseases, and they are rarely close to the patient. The two discovered designs more than double the score: 86.8% for draft-verification and 79.7% for label-primed query. Both retrieve close cases from the memory, and that is the step that matters here.
+Read the test column first. Zero-shot gets 40.6%, and 20 of its 212 answers match no label at all. Few-shot with 8 random examples gets 40.1%, no better. Eight random examples show at most 8 of the 22 diseases, and they are rarely close to the patient. The two discovered designs score about twice as high: 86.8% for draft-verification and 79.7% for label-primed query. Both retrieve close cases from the memory, and that is the step that matters here.
 
-How large is the noise? With 212 test examples, one standard error is about 2.8 points. So the 7.1-point gap between draft-verification and label-primed query is larger than the noise. The 0.5-point gap between zero-shot and few-shot is not.
+How large is the noise? With 212 test examples, one standard error is about 2.8 points. Both harnesses answer the same cases, so we can compare them case by case. Draft-verification is right and label-primed query wrong on 25 cases; the reverse happens on 10. Pure chance gives a split this uneven about 1.7% of the time, so the 7.1-point gap is probably real. The 0.5-point gap between zero-shot and few-shot is one case, so it says nothing.
 
-The last row is the honest surprise. A vote of the 5 nearest cases, with no model at all, gets 89.6% on test and 90.0% on search. It beats every harness that calls the model. On this dataset, the words of a description almost give away the disease, so close cases nearly always share its label. Our reading is that the small model mostly copies its retrieved neighbours, and sometimes copies them badly. The paper does not report a no-model retrieval baseline, so we cannot say whether the same holds for GPT-OSS-120B.
+The last row is the honest surprise. A vote of the 5 nearest cases, with no model at all, gets 89.6% on test and 90.0% on search. It is the highest score in the table. Its lead over label-primed query is clear: 29 cases against 8. Its lead over draft-verification is not: 13 cases against 7, which chance gives about 26% of the time.
+
+On this dataset, the words of a description almost give away the disease, so close cases nearly always share its label. Our reading is that the small model mostly copies its retrieved neighbours, and sometimes copies them badly. The paper does not report a no-model retrieval baseline, so we cannot say whether the same holds for GPT-OSS-120B.
 
 The ranking of the two discovered harnesses is the opposite of the paper's. In Table 9, Label-Primed Query is the better of the two on Symptom2Disease (86.8 against 85.4). Our guess, which we did not test: a 1.5B model cannot use a prompt of 30 examples as well as a 120B model can. Our 86.8% for draft-verification equals the paper's Label-Primed Query number only by chance: the model, the split and the harness are all different.
 
@@ -649,7 +780,7 @@ bronchial asthma                 10        90%           70%
 
 {{FIG:p3_per_label|Test accuracy for each disease, zero-shot (grey) against label-primed query (teal), sorted by the gain. Our run, Qwen2.5-1.5B-Instruct, 212 test examples, about 10 per disease.}}
 
-### What the verification call changed
+## What the verification call changed
 
 ```text
 search: draft accuracy 85.0%, final 84.0%; kept 99 of 100, changed 1: fixed 0, broke 1
@@ -660,9 +791,11 @@ broke: "I've been scratching myself a lot lately, and my skin is covered in rash
 
 The verification call almost never changes anything. On the test split it kept the draft 210 times of 212. Both changes went from a right answer to a wrong one, so the draft alone (87.7%) is better than the final answer (86.8%). The search split shows the same: one change, from right to wrong.
 
-The prompt above shows why this is a model problem, not a retrieval problem. The challengers are exactly the right evidence: the closest cases with another label are peptic ulcer cases, and peptic ulcer is the right answer. A model that can weigh evidence would switch. Our 1.5B model repeats its first answer. Draft-verification is a design for a model that can check its own work. A small model does not get that benefit, but still pays for a second call.
+One prompt shows why this looks like a model problem, not a retrieval problem. For the patient with the burning stomach, the draft was acid reflux, which is wrong.
 
-### Our Pareto frontier, two ways
+The challengers are exactly the right evidence: the closest cases with another label are peptic ulcer cases, and peptic ulcer is the right answer. A model that weighs the evidence well could switch. Our 1.5B model repeats its first answer. Draft-verification is a design for a model that can check its own work. A small model does not get that benefit, but still pays for a second call.
+
+## Our Pareto frontier, two ways
 
 **Method 1** sorts the harnesses by context, cheapest first, and keeps a harness only if it is more accurate than every cheaper one. **Method 2** is the definition itself: drop a harness if another one is at least as good on both goals and better on one. Both must give the same frontier.
 
@@ -699,46 +832,39 @@ Both methods give the same frontier: zero-shot and draft-verification. Draft-ver
 
 [![Terminal output of mh_part3.py: the evaluation table of the five harnesses on the search and test splits](/img/papers/meta-harness/part3_eval-run.png)](/img/papers/meta-harness/part3_eval-run.png)
 
-### What a small model cannot show
+## What a small model cannot show
 
 Our run checks the two harness designs, not the paper's claims. Several things are out of its reach:
 
 - **The model.** Qwen2.5-1.5B is about 80 times smaller than GPT-OSS-120B. The verification step needs a model that can change its mind on evidence, and ours does not.
 - **The data.** We use one of the three datasets, from a public copy on Hugging Face. The authors' repository ships its own split, which we did not use. LawBench and USPTO are much harder and have 180 to 215 classes.
 - **The search.** We wrote both harnesses by hand from the paper's description. No proposer read traces, so Table 3 (traces against summaries) and Table 4 (other optimizers) cannot be tested here. [Part 6](part-6-build-it-from-scratch.md) builds a small search loop.
-- **The online memory.** Our memory is full before the test. The paper's harnesses can also learn from their own mistakes as examples arrive; ours only store and retrieve.
-- **The noise.** 212 test examples give a standard error of about 2.8 points, so gaps smaller than about 5 points can be chance.
-
-## Search set against test set: Figure 7 {§Appendix B.1, Figure 7}
-
-> [!PAPER] · Figure 7
-> [![Figure 7: three scatter plots, LawBench, Symptom2Disease and USPTO, of test accuracy against search-set accuracy, with pink dots for discovered strategies, labeled baselines and a dashed diagonal y = x](/img/papers/meta-harness/p3-figure7.png)](/img/papers/meta-harness/p3-figure7.png)
->
-> **What it says:** "Search-set vs. test accuracy per dataset for discovered text-classification strategies. Each pink dot is a discovered strategy; baselines are labeled. The dashed diagonal is y=x."
->
-> **What it means:**
->
-> Each dot is one harness, placed by two scores: search-set accuracy across, test accuracy up. A dot on the diagonal scores the same on both. A dot far below the diagonal did well on the search set but not on new data: that is the picture of overfitting.
->
-> In the middle panel, Symptom2Disease, most pink dots sit above the diagonal. Most found harnesses score between about 75 and 90 on the search set and between about 85 and 90 on the test set. They did not lose accuracy on new data. In LawBench and USPTO, the dots spread more widely on both sides of the line.
->
-> The trend matters as much as the place. In LawBench, the cloud of dots climbs along the diagonal: a better search score mostly means a better test score. That is what makes search possible at all. If the two scores did not move together, picking by search score would be picking at random. [Part 5](part-5-limits-and-what-came-after.md) returns to this figure and to overfitting in code space.
-
-{{FIG:p3_search_test|Our five harnesses: search accuracy (100 held-out training examples) across, test accuracy (212 test examples) up. The dashed line is y = x.}}
-
-Our five harnesses sit on or near the diagonal. Each scores about the same, or a little better, on the test split than on the search split. The order is also the same on both splits: 5-NN vote, then draft-verification, label-primed query, zero-shot and few-shot. That is the property a search needs, because the search set then gives a fair preview of the test set. We did not search, so we could not overfit; in a real search, the gap between the two scores is the first thing to watch.
+- **The online memory.** Our memory is full before the test. In the paper, the memory grows as examples arrive, so a harness must also work when it holds few. We did not test a small memory.
+- **The noise.** 212 test examples give a standard error of about 2.8 points, so small gaps can be chance. Comparing two harnesses case by case is the sharper test.
 
 > [!TAKEAWAYS] Key takeaways
-> - In online text classification, labeled examples arrive one at a time, a harness stores them, and a frozen model labels new texts. Meta-Harness changes only the harness.
-> - The selected harness gets 48.6% average test accuracy on three datasets, 7.7 points above ACE, with 11.4 thousand context tokens against ACE's 50.8 thousand.
-> - With two goals, there is no single best harness. The Pareto frontier is the set of harnesses that no other harness beats on both accuracy and context.
-> - With the same proposer and budget, Meta-Harness reaches the final search score of OpenEvolve and TTT-Discover in about 4 evaluations. It ends more than 10 points above them.
-> - Raw execution traces are the key input: with only scores or summaries, the best candidate (41.3, 38.7) is worse than the median full-access candidate (50.0).
-> - On nine new datasets, the selected harness gets 73.1% on average against 70.2% for ACE. More than 32 few-shot examples hurt on 7 of 9.
-> - The search found a family of retrieval harnesses. Draft Verification checks a first guess against confirmers and challengers; Label-Primed Query shows all labels, one close example per label, and contrastive pairs.
-> - Our TF-IDF from scratch matches scikit-learn to $$10^{-16}$$, and our greedy loop matches `model.generate` once Qwen's default repetition penalty is turned off.
-> - On Symptom2Disease with Qwen2.5-1.5B, draft-verification gets 86.8% and label-primed query 79.7%, against 40.6% for zero-shot. A 5-nearest-neighbour vote with no model gets 89.6%.
-> - A small model does not use the verification step: it kept its draft on 210 of 212 test cases. The designs are general; how much they help depends on the model.
+> - **Retrieved cases help a lot.** Draft Verification gets 86.8% and Label-Primed Query 79.7% on 212 test cases, against 40.6% for zero-shot.
+> - **A simple baseline is at least as good.** A vote of the 5 nearest cases, with no model, gets 89.6%. Always test the cheap thing first.
+> - **The verification step did not help here:** it kept the draft in 210 of 212 cases, and both changes were wrong.
+> - **Library defaults are part of the harness.** Our greedy loop matched `model.generate` only after we turned off a repetition penalty of 1.1.
+
+## Check yourself
+
+<details><summary>Draft Verification scores 86.8%. How much of that comes from its second call?</summary>
+
+Nothing. The draft alone is right in 87.7% of the cases. The second call changed 2 answers, and both were right before.
+
+</details>
+
+<details><summary>The gap between the two found harnesses is 7.1 points. Why do we trust it more than the gap of 0.5 points between zero-shot and few-shot?</summary>
+
+Case by case, the first gap is a split of 25 against 10, which chance alone rarely gives. The second gap is one case of 212.
+
+</details>
+
+**Try it yourself.** Compute the standard error for an accuracy of 80% on 212 cases: $$\sqrt{0.8 \times 0.2 / 212} = 0.0275$$. How many cases do you need to halve it? (Answer: four times as many, 848.)
+
+Next: [Part 4](part-4-math-and-terminalbench.md) gives the search a harder job, olympiad mathematics.
 
 ## The paper and the code
 

@@ -3,7 +3,8 @@
   B. two features in one dimension (an antipodal pair), x' = ReLU(W^T W x + b), with and without the ReLU;
   C. the composition-score bug: trace and eigenvalues do not change when a product is turned around, the Frobenius norm does;
   D. one sparse-autoencoder feature by hand: encode, decode, and the two parts of the loss;
-  E. the in-context learning score of three made-up windows."""
+  E. the in-context learning score of three made-up windows;
+  F. two edges of an attribution graph, and a check that they add up to what the target feature really reads."""
 import math
 import numpy as np
 from common import Log, save
@@ -66,4 +67,18 @@ l50, l500 = np.array([5.0, 4.0, 6.0]), np.array([4.5, 3.2, 5.8])
 R['E'] = dict(l50=L(l50), l500=L(l500), m50=float(l50.mean()), m500=float(l500.mean()), score=float(l500.mean() - l50.mean()))
 log(f'  loss at token 50: {L(l50)} (mean {l50.mean():.2f}); at token 500: {L(l500)} (mean {l500.mean():.2f})')
 log(f'  score = {l500.mean():.2f} - {l50.mean():.2f} = {l500.mean() - l50.mean():+.2f} nats')
+
+# ---------------------------------------------------------------- F
+log('\n== F. TWO EDGES OF AN ATTRIBUTION GRAPH BY HAND (2 dimensions, attention pattern frozen)')
+OV = np.array([[0.0, 1.0], [1.0, 0.0]])          # the head swaps the two numbers
+A52 = 0.5                                         # place 5 reads place 2 with weight 0.5
+d_s, a_s = np.array([1.0, 0.0]), 2.0              # source feature at place 2: direction it writes, activation
+d_u, a_u = np.array([0.2, 0.1]), 3.0              # second source, at place 5 itself
+e_t, b_t = np.array([0.0, 1.0]), -0.2             # target feature at place 5: direction it reads, bias
+w_s, w_u = float(e_t @ (A52 * OV) @ d_s), float(e_t @ d_u)
+stream5 = a_u * d_u + A52 * OV @ (a_s * d_s)      # what really stands at place 5
+run = float(e_t @ stream5) + b_t
+R['F'] = dict(w_s=w_s, w_u=w_u, edge_s=a_s * w_s, edge_u=a_u * w_u, total=a_s * w_s + a_u * w_u + b_t, stream=L(stream5), run=run)
+log(f'  edge through the head: 2 x {w_s:.1f} = {a_s * w_s:.1f}; edge through the stream: 3 x {w_u:.1f} = {a_u * w_u:.1f}; bias {b_t}')
+log(f'  sum of edges and bias = {R["F"]["total"]:.1f}; normal run: stream at place 5 = {L(stream5)}, read-out {run:.1f}')
 save('part7_toy', R)

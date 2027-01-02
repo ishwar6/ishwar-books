@@ -1,14 +1,15 @@
-"""Turn code/papers/transformer/partN.md into a site page: replace {{FIG:key|caption}} with the generated SVG figures
-and write content/papers/transformer/<slug>.md.  Usage: python assemble.py 1 [2 ...]   (no argument: every part that exists)
+"""Turn code/papers/transformer/partN.md into site pages: replace {{FIG:key|caption}} with the generated SVG figures
+and write content/papers/transformer/<slug>.md. One source holds several small pages (see pages_of); {{SCENE:key|caption}} is a 3D scene.  Usage: python assemble.py 1 [2 ...]   (no argument: every part that exists)
 Also refuses em dashes, unreplaced placeholders, missing images and a few words that must never appear,
 and runs an ASD-STE100 (Simplified Technical English) check on our own prose (see ste_report).
 Add --strict to refuse to write a part that has STE problems."""
-import json, os, re, sys
+import glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
-OUT = os.path.join(ROOT, 'content', 'papers', 'transformer')
+OUT = os.environ.get('TR_OUT') or os.path.join(ROOT, 'content', 'papers', 'transformer')     # TR_OUT: try it in another folder first
 SLUGS = {
+    's': 'tr-the-whole-paper-on-one-page',
     'b': 'background-the-road-to-the-transformer',
     '1': 'part-1-the-big-idea',
     '2': 'part-2-the-architecture',
@@ -18,6 +19,10 @@ SLUGS = {
     '6': 'part-6-results-and-impact',
     '7': 'part-7-build-it-from-scratch',
 }
+SOURCES = {'s': 'summary.md'}
+MAX_PAGE = {'s': 4000}      # words on a page; every other page has at most 3,300 (15 minutes)
+MARK = re.compile(r'^<!--PAGE\n(.*?)\n-->\n', re.S | re.M)
+HEAD = re.compile(r'^#{2,4} (.+)$', re.M)
 EM_DASH = chr(0x2014)   # never allowed in the site's text
 BANNED = ['Alammar', 'ChatGPT', 'Miro ', 'lecture', 'YouTube', 'Vizuara', 'Claude']
 
@@ -31,6 +36,10 @@ STE_WORDS = {
     'whilst': 'while', 'hence': 'thus / so', 'ensure': 'make sure', 'in addition': 'also',
     'it is possible to': 'you can', 'a number of': 'some / many', 'due to': 'because of',
 }
+
+
+def source(part):
+    return os.path.join(HERE, SOURCES.get(part, f'part{part}.md'))
 
 
 def prose_blocks(md):
@@ -110,28 +119,95 @@ def ste_report(md, part):
     return len(long_s) + len(long_p) + len(words)
 
 
+def anchor(h):
+    h = re.sub(r'\s*\{§[^}]*\}\s*$', '', h).strip().lower()
+    return re.sub(r'\s', '-', re.sub(r'[^\w\- ]', '', h))
+
+
+def pages_of(part, s):
+    """One source holds one or more pages. A new page starts at a marker:
+        <!--PAGE
+        slug: tr-short-name
+        title: "..."
+        description: "..."
+        covers: "§2.2.1, Equation 3"
+        -->
+    The first page keeps the old slug (a live address). Returns the frontmatter and [(slug, head, body)]."""
+    _, front, rest = s.split('---\n', 2)
+    bits = MARK.split(rest)
+    out = [(SLUGS[part], {}, bits[0])]
+    for k in range(1, len(bits), 2):
+        head = dict(l.split(': ', 1) for l in bits[k].strip().splitlines())
+        assert {'slug', 'title', 'description', 'covers'} <= set(head), f'part {part}: a PAGE marker needs slug, title, description and covers'
+        slug = head.pop('slug').strip()
+        assert slug.startswith('tr-'), f'part {part}: a new slug starts with tr-'
+        out.append((slug, head, bits[k + 1]))
+    return front, out
+
+
+def homes():
+    """(first slug of a source, anchor) -> the page that holds the heading now."""
+    home = {}
+    for part, first in SLUGS.items():
+        src = source(part)
+        if os.path.exists(src):
+            for slug, _, body in pages_of(part, open(src).read())[1]:
+                for h in HEAD.findall(re.sub(r'```.*?```', '', body, flags=re.S)):
+                    home.setdefault((first, anchor(h)), slug)
+    return home
+
+
+def write_pages(part, s):
+    """Write each page. Part 2 with three pages becomes Part 2.1, 2.2 and 2.3, so "Part 2" in the text stays true."""
+    front, pages = pages_of(part, s)
+    home, many = homes(), len(pages) > 1
+    for k, (slug, head, body) in enumerate(pages, 1):
+        def link(m):
+            first, a = (m[1] or SLUGS[part] + '.md')[:-3], m[2]
+            to = home.get((first, a), first if m[1] else slug)
+            return f'](#{a})' if to == slug else f']({to}.md#{a})'
+        body = re.sub(r'\]\(((?:part-|background-|tr-)[\w-]+\.md)?#([\w-]+)\)', link, body)
+        f = front
+        for key, v in head.items():
+            assert re.search(rf'^{key}: ', f, flags=re.M), f'part {part}: unknown frontmatter key {key}'
+            f = re.sub(rf'^{key}: .*$', lambda _: f'{key}: {v}', f, flags=re.M)
+        if many and part == 'b':
+            f = re.sub(r'^label: .*$', f'label: "Background {k}"\norder: {k}', f, flags=re.M)
+        elif many:
+            f = re.sub(r'^part: .*$', f'part: {part}.{k}', f, flags=re.M)
+        open(os.path.join(OUT, slug + '.md'), 'w').write(f'---\n{f}---\n{body}')
+        plain = re.sub(r'<figure[\s\S]*?</figure>|<svg[\s\S]*?</svg>', '', re.sub(r'```[\s\S]*?```', '', body))
+        words = len(re.sub(r'</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>', ' ', plain).split())   # as readingMinutes in scripts/build-content.mjs
+        limit = MAX_PAGE.get(part, 3300)
+        note = '' if words <= limit else f'   TOO LONG: over {limit} words'
+        print(f'part {part}: wrote {slug}.md, {words} words, about {round(words / 220)} min, {body.count("<figure")} figures{note}')
+
+
 def build(part, strict=False):
-    src = os.path.join(HERE, f'part{part}.md')
+    src = source(part)
     figs = os.path.join(HERE, 'results', f'figs_part{part}.json')
     F = json.load(open(figs)) if os.path.exists(figs) else {}
     sk = os.path.join(HERE, 'results', 'figs_sketch.json')       # the hand-drawn summaries, from sketches.mjs
     if os.path.exists(sk):
         F.update({k: v for k, v in json.load(open(sk)).items() if k.startswith(f'sk{part}_')})
+    for f in sorted(glob.glob(os.path.join(HERE, 'results', 'sketches_*.json')) + (glob.glob(os.path.join(HERE, 'results', 'figs_*.json')) if part == 's' else [])):
+        F.update({k: v for k, v in json.load(open(f)).items() if part == 's' or k.startswith(f'sk{part}_')})   # the summary reuses pictures of every part
     s = open(src).read()
-    problems = ste_report(s, part)
+    problems = ste_report(MARK.sub('\n', s), part)
     used = set()
 
     def rep(m):
         used.add(m.group(1))
-        cls = 'fig sketch' if m.group(1).startswith('sk') else 'fig'
+        cls = 'fig sketch' if m.group(1).startswith(('sk', 'trs')) else 'fig'
         return f'<figure class="{cls}">{F[m.group(1)]}<figcaption>{m.group(2)}</figcaption></figure>'
     s = re.sub(r'\{\{FIG:(\w+)\|([^}]*)\}\}', rep, s)
+    s = re.sub(r'\{\{SCENE:(\w+)\|([^}]*)\}\}', lambda m: f'<figure class="scene3d"><div class="scene3d-box" data-scene="{m[1]}"></div><figcaption>{m[2]}</figcaption></figure>', s)
     assert '{{' not in s, 'unreplaced figure placeholder'
     assert EM_DASH not in s, 'em dash found'
     for w in BANNED:
         assert w not in s, f'banned word: {w!r}'
     unused = sorted(set(F) - used)
-    if unused:
+    if unused and part != 's':
         print(f'part {part}: WARNING unused figures: {", ".join(unused)}')
     for img in re.findall(r'\]\((/img/[^)]+)\)|src="(/img/[^"]+)"', s):
         p = next(x for x in img if x)
@@ -139,12 +215,11 @@ def build(part, strict=False):
     if strict and problems:
         raise SystemExit(f'part {part}: fix the STE problems first')
     os.makedirs(OUT, exist_ok=True)
-    open(os.path.join(OUT, SLUGS[part] + '.md'), 'w').write(s)
-    print(f'part {part}: wrote {SLUGS[part]}.md, {len(s.split())} words, {len(used)} figures')
+    write_pages(part, s)
 
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
-    parts = args or [p for p in SLUGS if os.path.exists(os.path.join(HERE, f'part{p}.md'))]
+    parts = args or [p for p in SLUGS if os.path.exists(source(p))]
     for p in parts:
         build(p, strict='--strict' in sys.argv)

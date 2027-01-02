@@ -1,18 +1,15 @@
 ---
-title: "The KV Cache and Paging"
+title: "The KV Cache: What a Model Keeps While It Writes"
 label: Background
-description: "The two ideas the paper joins: the cache of keys and values that a language model keeps while it writes, and the pages an operating system uses to hand out memory. With small runs you can check."
-covers: "Vaswani et al. (2017) §3.1 and §3.2; virtual memory, paging and memory allocators"
+description: "A language model writes one token at a time, and each time it looks back at all the text so far. We work attention by hand, see why old keys and values never change, and count what it costs to keep them."
+covers: "Vaswani et al. (2017) §3.1 and §3.2; attention, the causal mask and the KV cache"
 date: 2026-10-19
-tags: [vllm, kv-cache, attention, virtual-memory, paging, background]
+tags: [vllm, kv-cache, attention, background]
 ---
 
-The vLLM paper takes an idea from operating systems and puts it inside a language model. To follow it, you need both halves. One half is how a model remembers the text it has already read: the KV cache. The other half is how a computer hands out memory to programs that grow and shrink: paging.
+A chatbot has written 299 tokens of an answer and now needs token 300. To choose it, the model looks back at the question and at all 299 tokens. Does it compute all 299 again, each time? It does not. It keeps notes on each of them, the **KV cache**, and the new token only looks into these notes.
 
-This page builds both from the ground up, with small runs that you can check by hand. If you know one half already, skip to the other.
-
-> [!DEFINITION] Definition boxes
-> A yellow box like this explains one technical word, the first time that the word occurs. If you know the word, skip the box.
+The vLLM paper is about where to store these notes. This page shows what they are, why they can be kept, and how large they get. [The second background page](vllm-paging.md) shows how a computer hands out memory.
 
 ## A model writes one token at a time
 
@@ -35,7 +32,7 @@ The point for this paper is in the shape of the formula. Every factor looks back
 
 The part of the model that looks back at earlier tokens is **attention**. The Transformer paper of 2017 describes it in two sentences.
 
-> [!PAPER] Vaswani et al. (2017), Attention Is All You Need · §3.2 · page 3
+> [!PAPER] Vaswani et al. (2017), Attention Is All You Need · §3.2 · pages 3 to 4
 > [![The definition of attention, with mapping a query and a set of key-value pairs to an output and weighted sum highlighted](/img/papers/vllm/pb-attn-def.png)](/img/papers/vllm/pb-attn-def.png)
 > [![The continuation on the next page, with of the values, compatibility function of the query with the corresponding key highlighted](/img/papers/vllm/pb-attn-def-2.png)](/img/papers/vllm/pb-attn-def-2.png)
 >
@@ -54,11 +51,11 @@ The part of the model that looks back at earlier tokens is **attention**. The Tr
 >
 > **What it means:**
 >
-> The match between a query and a key is a **dot product**: multiply the two vectors number by number and add the results. Vectors that point the same way give a large number. Dividing by $$\sqrt{d_k}$$, the square root of the vector length, keeps these numbers in a sensible range for long vectors. The **softmax** then turns the scores into weights that are positive and add up to 1.
+> The match between a query and a key is a **dot product**: multiply the two vectors number by number and add the results. Vectors that point the same way give a large number. Dividing by $$\sqrt{d_k}$$, the square root of how many numbers a key has, keeps these numbers in a sensible range for long vectors. The **softmax** then turns the scores into weights that are positive and add up to 1.
 >
-> The equation packs many queries into a matrix $$Q$$, so a whole text is computed in one go during training. When a model writes, it has one new token, so $$Q$$ is a single row. That single row is all the new work. The keys and values it is compared with all belong to tokens that came earlier.
+> The equation packs many queries into a matrix $$Q$$, so a whole text is computed in one go during training. When a model writes, it has one new token, so $$Q$$ is a single row. That single row asks the question. The keys and values of the earlier tokens are already there.
 
-For one new token with query $$q$$, and earlier tokens with keys $$k_j$$ and values $$v_j$$, the equation reads:
+Take one new token with query $$q$$. All tokens so far, the new one included, have keys $$k_j$$ and values $$v_j$$. We write $$d$$ for $$d_k$$. The equation then reads:
 
 $$
 o = \sum_{j} a_j v_j, \qquad a_j = \frac{\exp(q \cdot k_j / \sqrt{d})}{\sum_t \exp(q \cdot k_t / \sqrt{d})}
@@ -66,7 +63,7 @@ $$
 
 Read it right to left. Take the dot product of the query with key $$j$$, divide by $$\sqrt{d}$$, and raise $$e$$ to that power. Divide by the same thing summed over all tokens $$t$$: that is the softmax, and it gives the weight $$a_j$$. The output $$o$$ is the sum of the values, each times its weight.
 
-Now a tiny example that you can do on paper. The vectors have length $$d = 2$$, so we divide by $$\sqrt{2} \approx 1.414$$. The query is $$q = [1, 0]$$. There are three earlier tokens:
+Now a tiny example that you can do on paper. The vectors have length $$d = 2$$, so we divide by $$\sqrt{2} \approx 1.414$$. The query is $$q = [1, 0]$$. There are three tokens so far. The third is the new one, because a token also looks at itself:
 
 | token | key | value | $$q \cdot k / \sqrt{2}$$ |
 |---|---|---|---|
@@ -114,7 +111,7 @@ output, Method 2   : [0.802, 0.599] agree: True
 >
 > A model that writes text must not peek at the future. When it computes token 5, tokens 6 and 7 do not exist yet. So during training, every token is blocked from reading the tokens after it. The scores for later tokens are set to minus infinity, and the softmax turns them into weights of exactly zero. This is the **causal mask**.
 >
-> The mask has a consequence that the Transformer paper does not spell out, and the vLLM paper depends on it. Token 3 never reads token 4. So when token 4 arrives, nothing about token 3 changes: not its key, not its value. Once the keys and values of a token are computed, they stay the same for the rest of the text. They can be stored and reused. That store is the **KV cache**.
+> The mask has a consequence that the Transformer paper does not spell out, and the vLLM paper depends on it. Token 3 never reads token 4. So when token 4 arrives, nothing about token 3 changes: not its key, not its value. Once the key and the value of a token are computed, they stay the same for the rest of the text. They can be stored and reused. That store is the **KV cache**.
 
 {{FIG:pb_mask|The causal mask. Each row reads only the columns up to itself. A new token adds a row at the bottom and never changes the rows above it.}}
 
@@ -131,7 +128,7 @@ The largest change is 0.0000074, against values as large as 6.5. That is roundin
 
 ### The new token needs only its own query
 
-So each step of writing needs three things: the query of the new token, and the keys and values of all tokens so far. Only the query is new work. We check this inside OPT-125M. We run the model on all tokens but the last, which fills the cache. Then we feed the last token alone and record what the first attention layer receives and returns.
+So each step of writing needs three things: the query of the new token, and the keys and values of all tokens so far. Only the new token's own query, key and value are new work. We check this inside OPT-125M. We run the model on all tokens but the last, which fills the cache. Then we feed the last token alone and record what the first attention layer receives and returns.
 
 Method 1 rebuilds that layer by hand. It computes the query of the new token, reads every key and value from the cache, and applies the attention equation. Method 2 is the library's own output for the same layer:
 
@@ -166,9 +163,61 @@ $$
 \text{bytes per token} = 2 \times d_{\text{model}} \times L \times 2
 $$
 
-The first 2 counts the key and the value. $$d_{\text{model}}$$ is the hidden size, $$L$$ the number of layers, and the last 2 is bytes per number. For OPT-125M: 2 × 768 × 12 × 2 = 36,864 bytes, about 36 KB per token. For OPT-13B, the paper's main model: 2 × 5,120 × 40 × 2 = 819,200 bytes, which is 800 KB per token. A single answer of 2,048 tokens then needs 1.68 GB. [Part 1](part-1-the-big-idea.md) checks this formula against the real tensors.
+The first 2 counts the key and the value. $$d_{\text{model}}$$ is the hidden size, $$L$$ the number of layers, and the last 2 is bytes per number. For OPT-125M: 2 × 768 × 12 × 2 = 36,864 bytes, about 36 KB per token. For OPT-13B, the paper's main model: 2 × 5,120 × 40 × 2 = 819,200 bytes, which is 800 KB per token. A request of 2,048 tokens, question and answer together, then needs 1.68 GB. [How Large Is the KV Cache?](vllm-how-large-is-the-cache.md) checks this formula against the real tensors.
 
-So the cache is large, it grows by one token per step, and nobody knows its final size until the answer ends. That is a memory problem, and computers have faced it before.
+So the cache is large, it grows by one token per step, and nobody knows its final size until the answer ends. That is a memory problem.
+
+> [!TIP] Try it yourself
+> Take the same three tokens, but the query $$q = [0, 1]$$. What are the three weights, and what is the output?
+
+<details><summary>The answer</summary>
+
+The scores are 0, 0.707 and 0.707, so the exponentials are 1, 2.03 and 2.03, with the sum 5.06. The weights are 0.198, 0.401 and 0.401. The output is 0.198 × [1, 0] + 0.401 × [0, 1] + 0.401 × [1, 1] = [0.599, 0.802]. Now tokens 2 and 3 match.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **A model writes one token at a time,** and each step looks back at every earlier token through attention.
+> - **Attention** compares the query of the new token with every key, turns the scores into weights with a softmax, and blends the values. In our tiny example the output is [0.802, 0.599].
+> - **The causal mask** stops a token from reading later tokens, so old keys and values never change. In OPT-125M they moved by at most 0.0000074, which is rounding.
+> - **The KV cache** keeps them. Each step then computes one new query, one new key and one new value in each layer.
+> - **The cost** is 2 × hidden size × layers × 2 bytes per token: about 36 KB for OPT-125M and 800 KB for OPT-13B.
+
+## Check yourself
+
+<details><summary>Why can the key of token 3 be kept when token 4 arrives?</summary>
+
+Token 3 never reads token 4. Everything that went into its key was already there, so the key stays the same.
+
+</details>
+
+<details><summary>What does the newest token compute itself, and what does it read?</summary>
+
+It computes its own query, key and value. It reads the keys and values of all earlier tokens from the cache.
+
+</details>
+
+<details><summary>Why does a model with more layers need a larger cache per token?</summary>
+
+Every layer has its own keys and values for each token. Twice the layers means twice the numbers to keep.
+
+</details>
+
+Where should these growing notes live in memory? [Paging: How a Computer Hands Out Memory](vllm-paging.md) shows the answer of operating systems.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-paging
+title: "Paging: How a Computer Hands Out Memory"
+description: "Programs grow and shrink, and nobody knows how far. Operating systems solved this with small pages and a table. We see free memory that nobody can use, look up an address by hand, and watch pages arrive on demand."
+covers: "Memory allocators, fragmentation, virtual memory, paging and copy-on-write"
+-->
+Sixteen seats are free in a cinema, and a group of twelve is sent away. The free seats are in two gaps, and the group wants to sit in one row. Computer memory has the same problem: space that is free, but cut into pieces.
+
+How can a computer hand out memory so that free space is never useless? Operating systems have a good answer, and the vLLM paper brings it into a language model. There, the growing thing is the **KV cache**: the keys and values that the model keeps for each token of a request. [The first background page](background-the-kv-cache-and-paging.md) explains them.
 
 ## How a computer hands out memory
 
@@ -204,7 +253,7 @@ the same memory in blocks of 2 slots, any block anywhere:
 
 {{FIG:pb_frag|Our 32-slot run. After B and D leave, 16 slots are free in two gaps of 6 and 10. A request for 12 slots in one piece is refused. If memory is handed out in small blocks that can sit anywhere, the same request fits.}}
 
-Sixteen slots are free, and a request for 12 is refused, because no single gap holds 12. This is **external fragmentation**: free memory that exists but is cut into pieces too small to use. The fix in the last line is the fix of this whole page. If a request may take small blocks from anywhere, every free block is useful.
+Sixteen slots are free, and a request for 12 is refused, because no single gap holds 12. This is **external fragmentation**: free memory that exists but is cut into pieces too small to use. The last line of the output shows the fix. If a request may take small blocks from anywhere, every free block is useful.
 
 The same effect shows over a long run. We replay 5,000 requests of 20 to 400 slots in a memory of 4,096 slots, with old requests finishing at random:
 
@@ -214,7 +263,7 @@ trace of 5000 requests in 4096 slots, sizes 20 to 400; a request that does not f
   blocks of 16:         memory holding data 91.9% on average; 2473 refused; slots not holding data at a refusal: 305 on average
 ```
 
-This trace sends far more work than the memory can hold, so both designs refuse about half of the requests. The difference is in how full the memory is while they work. Contiguous runs keep 81.6% of the memory holding data; blocks keep 91.9%. In the contiguous design, 2,456 of the 2,468 refusals happened while enough slots were free in total, just not in one piece. Blocks waste only the unused end of each request's last block.
+This trace sends far more work than the memory can hold, so both designs refuse about half of the requests. The difference is in how full the memory is while they work. Contiguous runs keep 81.6% of the memory holding data; blocks keep 91.9%. That does not mean fewer refusals here: 2,473 against 2,468, because the two designs let in different requests. In the contiguous design, 2,456 of the 2,468 refusals happened while enough slots were free in total, just not in one piece. Blocks waste only the unused end of each request's last block.
 
 > [!DEFINITION] Internal and external fragmentation
 > **Internal fragmentation** is memory given to a request that the request never fills. **External fragmentation** is free memory between taken runs, split into gaps too small to use.
@@ -235,7 +284,7 @@ A request just above a power of two wastes almost half of its chunk: 513 slots g
 
 ## Paging: the operating system's answer
 
-Operating systems met this problem in the 1960s, with programs instead of requests. Their answer is **paging**, and every laptop and phone uses it today.
+Operating systems have the same problem, with programs instead of requests. Their answer is **paging**, and every laptop and phone uses it.
 
 Memory is cut into **pages** of one fixed size. A program does not get one long run of real memory. It gets a list of pages, and each page can sit anywhere. The program still sees one unbroken row of addresses, its **virtual** memory. A table, the **page table**, records where each of its pages really is.
 
@@ -259,7 +308,6 @@ def translate_div(v):
     page, offset = v // P, v % P
     return page, offset, page_table[page] * P + offset
 
-
 def translate_bits(v):
     """Method 2: what the hardware does. 4096 = 2^12, so shift by 12 bits and keep the low 12 bits."""
     page, offset = v >> 12, v & 0xFFF
@@ -279,7 +327,7 @@ Look at addresses 4,095 and 4,096. They sit next to each other for the program, 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_pages"></div><figcaption>An address takes the line of its page to a frame and keeps its place inside it. Send 4,095 and then 4,096: two neighbours for the program, two far places in real memory.</figcaption></figure>
 
 > [!DEFINITION] Virtual memory and page table
-> **Virtual memory** is the address space a program sees: one unbroken row, starting at 0. The **page table** maps each virtual page to a real **frame** of physical memory. The processor reads the table on every memory access, with a small cache of recent lookups to keep it fast.
+> **Virtual memory** is the address space a program sees: one unbroken row, starting at 0. The **page table** maps each virtual page to a real **frame** of physical memory. The processor keeps its recent lookups in a small cache, so most of the time it need not read the table.
 
 ### Pages on demand
 
@@ -287,14 +335,14 @@ Paging gives a second gift. A page does not need real memory until the program u
 
 ```text
 == 5b. Pages on demand: map 1 GB, then touch 256 MB of it
-resident memory before:   1022.7 MB
-after mapping 1 GB:       1022.7 MB   (+0.0 MB)
-after touching 256 MB:    1278.7 MB   (+256.0 MB, 16384 pages written)
+resident memory before:   1023.5 MB
+after mapping 1 GB:       1023.5 MB   (+0.0 MB)
+after touching 256 MB:    1279.5 MB   (+256.0 MB, 16384 pages written)
 ```
 
-Asking for 1 GB cost nothing. Touching 16,384 pages of 16 KB cost exactly 256 MB. The **resident memory** is the real memory a program holds, and it grew only where pages were used. A program that books a lot but uses little costs only what it uses.
+Asking for 1 GB took no real memory. Touching 16,384 pages of 16 KB cost exactly 256 MB. The **resident memory** is the real memory a program holds, and it grew only where pages were used. A program that books a lot but uses little costs only what it uses.
 
-The waste of paging is small and has a clear bound. A program's last page may be partly empty, so it wastes less than one page:
+The waste of paging is small and has a clear bound. Only the last page of a piece of memory can be partly empty, so the piece wastes less than one page:
 
 ```text
 == 5c. The waste of paging is the unused end of the last page
@@ -325,27 +373,57 @@ The vLLM paper's move is to treat the KV cache the way an operating system treat
 |---|---|
 | a process (a running program) | a request |
 | a byte | a token's keys and values |
-| a page of 4 KB or 16 KB | a block of a fixed number of tokens (16 by default) |
+| a page of 4 KB or 16 KB | a block of a fixed number of tokens (16 in the paper's experiments) |
 | the page table | the block table of each request |
 | a page given when first touched | a block given when the last one is full |
 | copy-on-write when a process forks | copy-on-write when several answers share one prompt |
 
-One thing does not carry over for free. A program reads memory through the processor, which follows the page table in hardware. Attention reads keys and values in a GPU kernel, which expected them in one contiguous tensor. So the paper had to write a new attention kernel that follows the block table: **PagedAttention**. [Part 1](part-1-the-big-idea.md) starts the paper there.
+An example: a block holds 16 tokens, and token 35 is wanted. 35 = 2 × 16 + 3, so it is in block 2 of its request, at place 3. If the block table sends block 2 to block 7 of the GPU, the keys are at place 3 of block 7. It is the calculation from above, with tokens for bytes.
+
+One thing does not carry over for free. A program reads memory through the processor, which follows the page table in hardware. Attention reads keys and values in a GPU kernel, which expected them in one contiguous tensor. So the paper had to write a new attention kernel that follows the block table: **PagedAttention**. [Part 1](part-1-the-big-idea.md) starts the paper, and [Part 3](part-3-pagedattention.md) opens that kernel.
+
+> [!TIP] Try it yourself
+> Use the page table of the picture: pages 0 to 3 are in frames 5, 2, 7 and 0, with 4,096 bytes each. Where is the virtual address 13,000?
+
+<details><summary>The answer</summary>
+
+13,000 divided by 4,096 is 3, remainder 712. So it is in page 3 at offset 712. Page 3 is in frame 0. The physical address is 0 × 4,096 + 712 = 712.
+
+</details>
 
 > [!TAKEAWAYS] Key takeaways
-> - **A model writes one token at a time,** and each step looks back at every earlier token through attention.
-> - **Attention** compares the new token's query with every earlier key, turns the scores into weights with a softmax, and blends the values. In our tiny example: weights 0.401, 0.198 and 0.401, output [0.802, 0.599].
-> - **The causal mask** stops tokens from reading later tokens, so earlier keys and values never change. In OPT-125M they changed by at most 0.0000074 when 9 tokens were added.
-> - **The KV cache** stores them, so each step computes only the new query. Our hand-built layer matched the library to 0.00000006.
-> - **The cache costs** 2 × hidden size × layers × 2 bytes per token: 36 KB for OPT-125M, 800 KB for OPT-13B.
-> - **Contiguous allocation fragments memory.** In 32 slots, 16 were free but a request for 12 was refused. Over a long trace, blocks kept 91.9% of memory holding data against 81.6%.
-> - **Paging** cuts memory into equal pages and places them anywhere, on demand. It wastes less than one page per program, and pages can be shared with copy-on-write.
-> - **vLLM** applies paging to the KV cache: blocks for pages, tokens for bytes, requests for processes.
+> - **One long piece for each request leaves gaps.** In our 32 slots, 16 were free, but a request for 12 was refused.
+> - **Small blocks that can sit anywhere** make every free block useful. Over a long trace, they kept 91.9% of the memory holding data, against 81.6%.
+> - **Paging** cuts memory into pages of one size. A table says where each page is. One division and one look at the table find any byte.
+> - **Pages come on demand,** so only the last page of a piece of memory is partly empty. Two tables can also share one page, with a copy only when somebody writes.
+> - **vLLM** does this with the KV cache: blocks for pages, tokens for bytes, requests for programs.
+
+## Check yourself
+
+<details><summary>What is the difference between internal and external fragmentation?</summary>
+
+Internal: memory was given to a request, and the request never fills it. External: the memory is free, but the gaps are too small to use.
+
+</details>
+
+<details><summary>Why does paging have no external fragmentation?</summary>
+
+All pages have the same size. Any free frame fits any page, so no free frame is useless.
+
+</details>
+
+<details><summary>What happens when two programs share a page and one of them writes?</summary>
+
+The system copies this one page first. The writer changes its copy, and the other program keeps the original.
+
+</details>
+
+Now both halves are ready. [The Big Idea](part-1-the-big-idea.md) opens the paper and shows why a server needs them together.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script behind this page is [`code/papers/vllm/vllm_partb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_partb.py). It runs the tiny attention example, tests the cached keys of OPT-125M, rebuilds one attention layer from the cache, and replays the allocator traces. It also translates addresses and maps 1 GB of memory to watch pages arrive. Every number is saved in `results/partb.json`. It runs on a CPU in under a minute.
+The script behind both background pages is [`code/papers/vllm/vllm_partb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_partb.py). It runs the tiny attention example, tests the cached keys of OPT-125M, rebuilds one attention layer from the cache, and replays the allocator traces. It also translates addresses and maps 1 GB of memory to watch pages arrive. The numbers are saved in `results/partb.json`, and the full output is in `results/partb_stdout.txt`. It runs on a CPU in under a minute.
 
 ```bash
 pip install torch transformers psutil
@@ -358,4 +436,4 @@ python vllm_partb.py   # downloads facebook/opt-125m (about 250 MB)
 
 ## The paper and the code
 
-[Attention Is All You Need on arXiv](https://arxiv.org/abs/1706.03762) · [vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)

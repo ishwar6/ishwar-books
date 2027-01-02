@@ -296,7 +296,7 @@ export default function Paged() {
         vLLM cuts the KV cache into small <Tip tip={T.block}>blocks</Tip>. Each request gets a <Tip tip={T.table}>block table</Tip> that says where each of
         its blocks sits, as an operating system maps pages. Step through two requests, then check that attention over scattered blocks gives the same answer.
       </p></>}
-      more={<>Read more: <More to={`${P3}#decoding-step-by-step-figure-6`}>Part 3, decoding step by step</More>, <More to={`${P3}#eq-4-attention-block-by-block`}>Part 3, Eq. 4</More> and <More to={`${P6}#pagedattention-eq-4`}>Part 6, Eq. 4 in code</More>.</>}>
+      more={<>Read more: <More to={`/papers/vllm/vllm-the-block-table#decoding-step-by-step-figure-6`}>Part 3, decoding step by step</More>, <More to={`/papers/vllm/vllm-attention-block-by-block#eq-4-attention-block-by-block`}>Part 3, Eq. 4</More> and <More to={`${P6}#pagedattention-eq-4`}>Part 6, Eq. 4 in code</More>.</>}>
       <BlockTables />
       <BlockSizeChart />
       <Sub>Attention, block by block</Sub>

@@ -169,7 +169,7 @@ export default function Scheduler() {
         Requests arrive, wait in a queue, run together one token per <Tip tip={T.iteration}>step</Tip>, and leave. The batch changes at every step
         (<Tip tip={T.continuous}>continuous batching</Tip>). Press Play, then add a request, fork one, or take blocks away and watch who gets paused.
       </p></>}
-      more={<>Read more: <More to={`${P4}#when-memory-runs-out`}>Part 4, when memory runs out</More> and <More to={`${P6}#scheduling-and-preemption`}>Part 6, scheduling and preemption in code</More>.</>}>
+      more={<>Read more: <More to={`/papers/vllm/vllm-when-memory-runs-out#when-memory-runs-out`}>Part 4, when memory runs out</More> and <More to={`/papers/vllm/vllm-scheduler-and-engine#scheduling-and-preemption`}>Part 6, scheduling and preemption in code</More>.</>}>
       <Bar>
         <div className="vllm-demo-row">
           <Field label="Requests"><Seg label="Workload" value={wk} onChange={(v) => { fresh(); setWk(v); setBlocks(WORKLOADS[v].blocks) }}
@@ -374,7 +374,7 @@ function SwapChart() {
   ]
   const p = pick ? series.find((s) => s.name === pick[0])!.points[pick[1]] : null
   return (
-    <Fig n={16} caption={<>Figure 19 of the paper, rebuilt in <More to={`${P5}#recompute-or-swap`}>Part 5</More> on our laptop. We move the {fmt(R.swap.kv_mb, 1)} MB cache of a
+    <Fig n={16} caption={<>Figure 19 of the paper, rebuilt in <More to={`/papers/vllm/vllm-ablations-and-limits#recompute-or-swap`}>Part 5</More> on our laptop. We move the {fmt(R.swap.kv_mb, 1)} MB cache of a
       1,024-token prompt of OPT-125M out of the GPU and back, block by block. One prefill that rebuilds it takes {fmt(R.swap.recompute_ms, 1)} ms. Each copy has a fixed
       start-up cost, so small blocks make swapping slow. Both axes are logarithmic.</>}>
       <LineChart aria="Time to swap a cache out and in, and to recompute it, against the block size" series={series} logX logY yMin={10} yMax={20000}

@@ -78,8 +78,17 @@ export class BlockManager {
     if (t.numTokens % this.blockSize === 0) return true
     return this.allocator.refCount[t.blocks[t.blocks.length - 1]] > 1
   }
+  /** Are there enough free blocks for the next token of each of these sequences? k owners of one shared block need k - 1 copies. */
   canAppend(ids: SeqId[]) {
-    return ids.reduce<number>((s, id) => s + (this.needsBlock(id) ? 1 : 0), 0) <= this.allocator.numFree
+    let need = 0
+    const writers = new Map<number, number>() // a last block -> how many of these sequences write into it
+    for (const id of ids) {
+      const t = this.tables.get(id)!
+      if (t.numTokens % this.blockSize === 0) need += 1
+      else { const last = t.blocks[t.blocks.length - 1]; writers.set(last, (writers.get(last) ?? 0) + 1) }
+    }
+    for (const [b, k] of writers) need += Math.min(k, this.allocator.refCount[b] - 1)
+    return need <= this.allocator.numFree
   }
   /** Prompt phase: book only the blocks the prompt fills. Returns the prompt's slots. */
   allocate(id: SeqId, numTokens: number) {
@@ -282,7 +291,7 @@ export class Scheduler {
     while (this.waiting.length && !out.preempted.length && !this.swapped.length) {
       const g = this.waiting[0]
       const lengths = g.unfinished().map((s) => s.tokens)
-      if (!g.firstStep && g.n > 1) for (let k = 0; k < g.n - 1; k++) lengths.push(lengths[0]) // samples not forked yet
+      if (g.firstStep === null && g.n > 1) for (let k = 0; k < g.n - 1; k++) lengths.push(lengths[0]) // samples not forked yet
       if (numSeqs + lengths.length > this.maxNumSeqs || lengths.reduce((a, x) => a + x, 0) > budget || !this.bm.canAllocate(lengths)) break
       this.waiting.shift()
       budget -= g.unfinished().reduce((a, s) => a + s.tokens, 0)

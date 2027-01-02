@@ -9,7 +9,7 @@
   "layers": 12,
   "hidden": 768,
   "prompt_tokens": 17,
-  "cache_bytes": 301989888,
+  "cache_bytes": 626688,
   "formula_bytes": 626688
  },
  "fig1": {

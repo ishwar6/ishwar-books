@@ -51,7 +51,7 @@ def feedback_sizes():
             ('our run: full traces', fb['traces'], 's2'),
             ('paper: prior optimizers, top of range', 30000, 's3'),
             ('paper: one evaluation, up to', 10_000_000, 's1')]
-    x0, lw, bw, rh, y0 = 20, 270, 360, 34, 56
+    x0, lw, bw, rh, y0 = 20, 270, 340, 34, 56
     lo, hi = 0, 7                       # 10^0 .. 10^7 tokens
     b = [text(x0, 26, 'How much feedback the optimizer can read (tokens, log scale)', 't-title')]
     for p in range(lo, hi + 1):

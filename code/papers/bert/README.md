@@ -1,6 +1,6 @@
 # BERT, explained (code)
 
-Code and results for the six-part breakdown of *BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding*
+Code and results for the lessons on *BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding*
 (Devlin, Chang, Lee, Toutanova; arXiv:1810.04805) at https://ishwarj.com/papers/bert/
 
 Every number in the articles that does not come from the paper comes from one of these scripts, and the exact output is saved in `results/`.
@@ -24,7 +24,10 @@ Every number in the articles that does not come from the paper comes from one of
 | `paper_shots.py`, `shots_part*.py` | download the paper, highlight phrases and crop excerpts into `public/img/papers/bert/` |
 | `reader.py` | builds the side-by-side reader (/papers/bert/read): our annotated copy of the paper and the map from each box to its place in the PDF, in `public/papers/pdf/` |
 | `figlib.py`, `bertfig.py`, `figs_part*.py` | draw the SVG figures from the results (theme-aware CSS classes, no hard-coded colours) |
-| `assemble.py` | turns `partN.md` into `content/papers/bert/<slug>.md`, inserting the figures; checks for missing images |
+| `assemble.py` | cuts `partN.md`, `partb.md` (background) and `summary.md` into the short pages of `content/papers/bert/` (a `<!--PAGE ...-->` line starts a page) and puts the figures in; `--strict` refuses long sentences and long paragraphs |
+| `sketches_1.mjs`, `sketches_b.mjs`, `sketches_s.mjs` | the hand-drawn figures, made with `code/papers/sketch.mjs` |
+| `test_part1.py` ... `test_part6.py`, `test_partb.py`, `test_summary.py` | work out the equations and examples of the pages again and compare the numbers with the paper and with `results/` (`testlib.py` is shared) |
+| `paper_numbers.py` | lists the numbers printed in the paper, for the tests |
 | `check_md.mjs` | renders a page's maths with KaTeX and reports errors (run from the repo root) |
 | `results/` | the JSON and text output every number in the articles comes from |
 
@@ -32,12 +35,13 @@ Every number in the articles that does not come from the paper comes from one of
 pip install torch transformers datasets pymupdf
 python bert_part1.py            # and the other bert_part*.py scripts
 python shots_part1.py           # paper excerpts (needs pymupdf)
-python figs_part1.py && python assemble.py 1
+python figs_part1.py && python assemble.py 1 --strict
+python test_part1.py
 ```
 
 ## The side-by-side reader
 
-https://ishwarj.com/papers/bert/read shows the paper on the left and the six parts on the right, and the two panes scroll in step.
+https://ishwarj.com/papers/bert/read shows the paper on the left and the pages of the series on the right, and the two panes scroll in step.
 `python reader.py` builds its two files:
 
 - `public/papers/pdf/bert.pdf`: the paper with the yellow highlights of the screenshots drawn in, a teal bar and a numbered dot
@@ -45,7 +49,7 @@ https://ishwarj.com/papers/bert/read shows the paper on the left and the six par
 - `public/papers/pdf/bert.json`: the page sizes and, for each box, its number, its first screenshot (the id), its part and
   one region (page, crop, highlights) per screenshot.
 
-It reads every unnamed box (title starting with "·") of `content/papers/bert/part-*.md` in article order, finds each
+It reads every unnamed box (title starting with "·") of `content/papers/bert/*.md` that has a part number, in reading order, finds each
 screenshot in the `shots_part*.py` job lists and asks `paper_shots.shot(dry=True)` where it is, without rendering anything.
 A box with two or three screenshots (a passage over a page or column break, or a passage and its footnote) gets one region
 per screenshot. Boxes from other papers (named boxes) are skipped. Run it after `assemble.py`, whenever a box is added or

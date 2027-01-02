@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { loadMarian, loadAttention, type Marian as M, type Attn } from './data'
 import { AttnGrid, Seg, TokenWeights, TopBars, tokText } from './views'
-import { P1, P2, P3, P6, DEMO_CODE } from './links'
+import { P1, P2, DEMO_CODE, S } from './links'
 import { fix } from './txMath'
 
 type Kind = 'enc' | 'cross' | 'dec'
@@ -99,9 +99,9 @@ export default function Marian() {
         <Seg small label="Head" value={head} onChange={setHead} options={[...Array.from({ length: H }, (_, h) => ({ v: h, label: String(h + 1) })), { v: -1, label: 'mean' }]} />
       </div>
       <p className="transformer-demo-note">
-        {kind === 'enc' && <>Encoder self-attention: each English token (a row) looks at all English tokens. This is where “it” can gather information from “cat” or “street” before any German is written. Read <Link to={`${P3}#the-three-uses-of-attention`}>Part 3, the three uses</Link>.</>}
-        {kind === 'cross' && <>Cross-attention: each German position (a row) looks at the English tokens. Read across a row to see which English words the model used for the next German word. Read <Link to={`${P3}#the-three-uses-of-attention`}>Part 3, the three uses</Link>.</>}
-        {kind === 'dec' && <>Decoder self-attention: each German position looks at the German written before it. The mask hides the future, so the upper triangle is empty. Read <Link to={`${P3}#the-mask-no-looking-ahead`}>Part 3, the mask</Link>.</>}
+        {kind === 'enc' && <>Encoder self-attention: each English token (a row) looks at all English tokens. This is where “it” can gather information from “cat” or “street” before any German is written. Read <Link to={`${S}tr-three-uses-of-attention#the-three-uses-of-attention`}>Part 3, the three uses</Link>.</>}
+        {kind === 'cross' && <>Cross-attention: each German position (a row) looks at the English tokens. Read across a row to see which English words the model used for the next German word. Read <Link to={`${S}tr-three-uses-of-attention#the-three-uses-of-attention`}>Part 3, the three uses</Link>.</>}
+        {kind === 'dec' && <>Decoder self-attention: each German position looks at the German written before it. The mask hides the future, so the upper triangle is empty. Read <Link to={`${S}tr-three-uses-of-attention#the-mask-no-looking-ahead`}>Part 3, the mask</Link>.</>}
         {kind !== 'enc' && <> A row is labelled with the token the decoder has just read; it chooses the next token. Row “&lt;pad&gt;” is the start signal of this model.</>}
       </p>
 
@@ -147,7 +147,7 @@ export default function Marian() {
               )}
               <p className="transformer-demo-note">
                 Each head has its own job, and many look at the end token &lt;/s&gt; or the full stop when they have nothing to do.
-                The paper's appendix shows the same kind of pictures for layer 5 (<Link to={`${P6}#inside-the-heads-the-appendix`}>Part 6</Link>); pick
+                The paper's appendix shows the same kind of pictures for layer 5 (<Link to={`${S}tr-inside-the-heads#inside-the-heads-the-appendix`}>Part 6</Link>); pick
                 the “making” or the “Law” sentence and layer 5 to compare. <Link to={`${P2}#the-decoder-stack`}>Part 2</Link> shows where each attention sits in the stacks.
               </p>
             </div>

@@ -1,0 +1,15 @@
+"""Checks each equation and number of the four pages of Part 1. Usage: python test_part1.py"""
+from testlib import Page, ceil, kv
+p = Page('1'); says = p.says; r = p.r; p.outputs()
+assert 13 * 2 == 26 and 26 / 40 == .65; says('26 GB (65%)'); assert (80 - 26) / 1.5 == 36; says('54 / 1.5 = 36 requests')
+assert kv(5120, 40) == 819200; says('800 KB'); n = 12e9 / 819200; assert int(n) == 14648 and int(n // 2048) == 7; says('14,648', 'only 7 fit')
+assert kv(4096, 32) == 524288 == 512 * 1024 and round(524288 * 1000 / 1e9, 2) == .52; says('= 524,288 bytes, which is 512 KB', '524,288,000 bytes, about 0.52 GB')
+g = r['gen']; assert round(g['no_cache_long_s'] / g['cache_long_s'], 1) == 2.3; says('2.3 times')
+h = r['phases']; assert round(h['one_by_one_ms'] / h['prompt_ms']) == 169; says('169 times')
+b = r['batch']; assert round(b['64']['step_ms'] / b['1']['step_ms'], 1) == 2.2 and round(b['64']['tokens_per_s'] / b['1']['tokens_per_s']) == 29; says('64 requests took 2.2 times as long as one, and gave 29 times the throughput')
+f = r['fig2']; assert [round(f[k]['tokens'], 1) for k in ('max (2048)', 'pow2', 'oracle', 'paged (16)')] == [3.6, 41.2, 56.8, 90.7]; says('3.6%', '56.8%', '90.7%')
+assert round(f['paged (16)']['fit_12gb'], 1) == 181.5; says('181.5 requests', '80.7 slots')
+says('20.4% to 38.2%', '96.3%', '36.6%'); assert round(96.3 / 38.2, 1) == 2.5 and round(96.3 / 20.4, 1) == 4.7; says('2.5 to 4.7 times')
+assert ceil(50, 16) * 16 == 64 and ceil(20, 16) * 16 == 32; says('50 tokens need 4 blocks, so 64 slots', '20 + 32 = 52')
+assert 32 - 14 == 18 and (ceil(5, 4) + ceil(9, 4)) * 4 - 14 == 6; says('18 empty', '20 slots are held and 6 are empty'); says('ceiling at about 38')
+p.known(.52, 181, 300, 4096, 524288, 524288000); p.done()

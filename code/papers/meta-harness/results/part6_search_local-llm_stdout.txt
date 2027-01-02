@@ -5,7 +5,7 @@ task model Qwen/Qwen2.5-0.5B-Instruct on mps; 10 labels; memory 60, search 50, t
   + 001_few_shot_8                               search acc  42.0%   ctx  1139 chars   calls 1.0   (68.2s)
   + 002_few_shot_all                             search acc  26.0%   ctx  5803 chars   calls 1.0   (79.1s)
 == iteration 1: 2 proposals (413s to propose)
-  x 003_llm_t1_0                                 rejected: ImportError: cannot import name 'log' from 'hlib' (/Users/admin/Desktop/ishwar-books/code/
+  x 003_llm_t1_0                                 rejected: ImportError: cannot import name 'log' from 'hlib' (.../scratch/hlib.py)
   + 004_llm_t1_1                                 search acc  48.0%   ctx  1848 chars   calls 1.0   (40.7s)
 == iteration 2: 2 proposals (237s to propose)
   + 005_llm_t2_0                                 search acc  36.0%   ctx  1870 chars   calls 1.0   (36.9s)

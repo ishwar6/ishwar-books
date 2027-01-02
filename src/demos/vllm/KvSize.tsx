@@ -67,7 +67,7 @@ export default function KvSize() {
         Every <Tip tip={T.token}>token</Tip> a model reads leaves a <Tip tip={T.kvpair}>key and a value</Tip> in each layer. Together they
         are the <Tip tip={T.kv}>KV cache</Tip>. Pick a model and a GPU, and see how much memory one token takes, and how few long requests fit.
       </p></>}
-      more={<>Read more: <More to={`${P1}#how-large-the-kv-cache-is`}>Part 1, how large the KV cache is</More> and <More to={`${BG}#how-large-the-cache-gets`}>the Background page</More>.</>}>
+      more={<>Read more: <More to={`/papers/vllm/vllm-how-large-is-the-cache#how-large-the-kv-cache-is`}>Part 1, how large the KV cache is</More> and <More to={`${BG}#how-large-the-cache-gets`}>the Background page</More>.</>}>
       <Bar>
         <Field label="Model and GPU">
           <Seg label="Model and GPU" value={id} onChange={(v) => { setId(v); setLen(Math.min(len, SETUPS.find((x) => x.id === v)!.maxLen)) }}

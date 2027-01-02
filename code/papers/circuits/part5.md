@@ -1,15 +1,21 @@
 ---
-title: "Two-Layer Models: How Heads Compose"
-description: "With a second layer, one head can read what an earlier head wrote. We follow the paper's three kinds of composition, expand the logits and the attention scores into paths, and measure which paths matter in a real two-layer model."
+title: "What a Second Layer Adds"
+description: "One clerk writes a note, the next clerk reads it and acts. With a second layer, attention heads can do the same in three ways. We multiply out the whole model and count its 81 paths."
 part: 5
-covers: "Two-Layer Attention-Only Transformers, Three Kinds of Composition, Path Expansion of Logits and of Attention Scores, Analyzing a Two-Layer Model, Term Importance Analysis, Virtual Attention Heads"
+covers: "Two-Layer Attention-Only Transformers, Three Kinds of Composition, Path Expansion of Logits"
 date: 2026-10-17
 tags: [interpretability, transformers, attention, composition, virtual-heads, circuits]
 ---
 
-A one-layer model can only look up tables of token pairs and skip-trigrams. Give it a second layer, and a head can read what another head wrote a moment before. That small change is where the paper's most interesting results begin.
+Two clerks share a desk. The first one writes notes on a board: "parcel 4 came after parcel 3". The second reads the board before doing their own job. Now the second clerk can answer a question that no single parcel answers: "what came after parcel 3?"
+
+A transformer with one layer is a room full of first clerks. Nobody reads anybody's notes. Add a second layer, and the heads can work together. The paper's most interesting results begin here.
+
+How can one head use the work of another? There are three ways. This page shows them, and then writes the whole two-layer model as a sum of paths.
 
 The real model here is `attn-only-2l`: two layers of attention, eight heads per layer, and nothing else. We run it on 3,072 tokens of ordinary English text from WikiText.
+
+A warning about numbers: the paper's formulas call the two layers 1 and 2. Our code, and head names such as 1.6, call the same layers 0 and 1. So head 1.6 sits in the second layer.
 
 ## Why depth matters {§Two-Layer Attention-Only Transformers}
 
@@ -22,7 +28,7 @@ The real model here is `attn-only-2l`: two layers of attention, eight heads per 
 >
 > Think of two clerks at one desk. The first clerk writes notes on a shared board. The second clerk reads the board before doing their own job. The second clerk can now do things that neither clerk could do alone, because the first one prepared the ground.
 >
-> In a one-layer model, every head reads only the token embeddings. Part 4 showed what that gives: a bigram table and a set of skip-trigrams, such as "keep … in mind". A skip-trigram is a rule of the form "if token A appears earlier and the current token is B, raise C". All of it is a fixed table that you can read from the weights.
+> In a one-layer model, every head reads only the token embeddings. [That gives](part-4-one-layer-models.md) a bigram table and a set of skip-trigrams, such as "keep … in mind". A skip-trigram is a rule of the form "if token A appears earlier and the current token is B, raise C". All of it is a fixed table that you can read from the weights.
 >
 > In a two-layer model, a head in the second layer reads a stream that the first layer has already changed. So what it sees is no longer a plain token. It can be "the token that came after the word I saw before". Rules about such derived facts are what turn a table into a small algorithm.
 
@@ -42,7 +48,7 @@ Every head reads the stream through three matrices and writes back through one. 
 >
 > Picture the stream as a wide whiteboard and each head as a person who only reads a narrow strip of it. A strip is narrow, and the board is wide. Two people can work all day on different strips and never see each other's writing.
 >
-> So composition is not automatic. A later head only composes with an earlier head if its strip overlaps the strip that the earlier head writes. Training decides whether that happens. In our model $$d_\text{head}/d_\text{model}=64/512=0.125$$, which is near the top of the paper's range.
+> So composition is not automatic. A later head only composes with an earlier head if its strip overlaps the strip that the earlier head writes. Training decides whether that happens. In our model $$d_\text{head}/d_\text{model}=64/512=0.125$$, which is a little above the paper's range.
 
 > [!PAPER] · Three Kinds of Composition
 > [![The list of the three kinds of composition, Q-, K- and V-Composition, each where W_Q, W_K or W_V reads in a subspace affected by a previous head, and the paragraph saying that Q- and K-Composition affect the attention pattern while V-Composition affects what is moved](/img/papers/circuits/p5-three-kinds.png)](/img/papers/circuits/p5-three-kinds.png)
@@ -51,7 +57,7 @@ Every head reads the stream through three matrices and writes back through one. 
 >
 > **What it means:**
 >
-> Recall from Part 2 that a head does two jobs. Its QK circuit decides **where** to look, and its OV circuit decides **what** to carry. Q- and K-composition change the "where" job. V-composition changes the "what" job.
+> A head does two jobs. Its QK circuit decides **where** to look, and its OV circuit decides **what** to carry. Q- and K-composition change the "where" job. V-composition changes the "what" job.
 >
 > Think of a post office. In Q-composition, a note on the parcel changes which address the clerk looks for. In K-composition, a note on each house changes which house matches. In V-composition, the clerk carries a parcel that another clerk already carried once.
 >
@@ -70,7 +76,7 @@ Every head reads the stream through three matrices and writes back through one. 
 >
 > Think of a river with two weirs. Water can flow straight past both weirs, or it can be diverted at the first, at the second, or at both. Every drop at the sea took one of these four routes. Count the drops on each route, and you know where the water came from.
 >
-> The model works the same way. Each layer either lets the stream pass or adds a head's output. The path expansion lists every route from the input tokens to the logits, so each route can be studied alone. Part 3 did this for one layer; now there are two.
+> The model works the same way. Each layer either lets the stream pass or adds a head's output. The path expansion lists every route from the input tokens to the logits, so each route can be studied alone. We did this [for one layer](part-3-paths-through-the-model.md). Now there are two.
 
 Here is the paper's whole equation, with its picture of each term:
 
@@ -87,7 +93,7 @@ Here is the paper's whole equation, with its picture of each term:
 
 ### The derivation
 
-The expansion is the same algebra as $$(1+a)(1+b)=1+a+b+ab$$, with matrices. Write $$H_1$$ for the heads of the first layer and $$H_2$$ for the second. From Part 2, one head is $$A^h\otimes W_{\mathrm{OV}}^h$$: its attention pattern $$A^h$$ mixes tokens, and $$W_{\mathrm{OV}}^h=W_{\mathrm{O}}^hW_{\mathrm{V}}^h$$ acts inside each token. A layer adds its heads to the stream, so a layer is $$\text{Id}+\sum_h A^h\otimes W_{\mathrm{OV}}^h$$.
+The expansion is the same algebra as $$(1+a)(1+b)=1+a+b+ab$$, with matrices. Write $$H_1$$ for the heads of the first layer and $$H_2$$ for the second. One head is $$A^h\otimes W_{\mathrm{OV}}^h$$. [Its attention pattern](circuits-a-head-moves-information.md) $$A^h$$ mixes tokens, and $$W_{\mathrm{OV}}^h=W_{\mathrm{O}}^hW_{\mathrm{V}}^h$$ acts inside each token. A layer adds its heads to the stream, so a layer is $$\text{Id}+\sum_h A^h\otimes W_{\mathrm{OV}}^h$$.
 
 So the whole model is:
 
@@ -100,7 +106,7 @@ T={}&(\text{Id}\otimes W_{\mathrm{U}})\\
 \end{aligned}
 $$
 
-Multiply the two middle brackets out. You get four groups: $$\text{Id}\cdot\text{Id}$$, layer-2 heads times $$\text{Id}$$, $$\text{Id}$$ times layer-1 heads, and layer-2 heads times layer-1 heads. The mixed-product rule from Part 2, $$(A\otimes B)(C\otimes D)=(AC)\otimes(BD)$$, turns each product of two heads into one term:
+Multiply the two middle brackets out. You get four groups: $$\text{Id}\cdot\text{Id}$$, layer-2 heads times $$\text{Id}$$, $$\text{Id}$$ times layer-1 heads, and layer-2 heads times layer-1 heads. The mixed-product rule, $$(A\otimes B)(C\otimes D)=(AC)\otimes(BD)$$, turns each product of two heads into one term:
 
 $$
 \begin{aligned}
@@ -120,7 +126,7 @@ T={}&\text{Id}\otimes W_{\mathrm{U}}W_{\mathrm{E}}\\
 \end{aligned}
 $$
 
-Read it group by group. The first line is the **direct path**: embed a token and unembed it at once, which is the bigram table of Part 1. The second line has one term per head, in either layer, that reads the embeddings directly. These are the same skip-trigram terms as in the one-layer model. The last two lines hold one term for every pair of a layer-2 head and a layer-1 head. In each, the layer-1 head moves information, and then the layer-2 head moves the result again.
+Read it group by group. The first line is the **direct path**: embed a token and unembed it at once, which is [the table of word pairs](circuits-zero-layers-a-table-of-word-pairs.md). The second line has one term per head, in either layer, that reads the embeddings directly. These are the same skip-trigram terms as in the one-layer model. The last two lines hold one term for every pair of a layer-2 head and a layer-1 head. In each, the layer-1 head moves information, and then the layer-2 head moves the result again.
 
 > [!DEFINITION] Order of a term
 > The number of heads a path goes through. The direct path has order 0. A single-head term has order 1. A virtual-head term, through one head in each layer, has order 2.
@@ -147,6 +153,8 @@ full = direct + sum(o0) + sum(o1_single) + sum(all virt)                # then c
 
 The 81 terms rebuild every logit to within 0.00005, on logits that run from -18.2 to 25.8. So the expansion is not an approximation. It is the model, written another way.
 
+Here each path starts from the token plus its position vector, and the biases go with the direct path. Another page [lists these parts separately](circuits-freeze-the-attention.md).
+
 > [!PAPER] · Path Expansion of Logits
 > [![The paragraph saying that the direct path term and individual head terms are identical to the one-layer model, the virtual attention head term corresponds to V-Composition, and virtual heads tend to not play a significant role in small two-layer models](/img/papers/circuits/p5-logit-terms.png)](/img/papers/circuits/p5-logit-terms.png)
 >
@@ -154,11 +162,60 @@ The 81 terms rebuild every logit to within 0.00005, on logits that run from -18.
 >
 > **What it means:**
 >
-> This is a strong and useful claim. If it holds, the logits of a two-layer model look almost like those of a one-layer model. They are a bigram table plus a list of skip-trigram heads. Everything that Part 4 learned to read would still apply.
+> This is a strong and useful claim. If it holds, the logits of a two-layer model look almost like those of a one-layer model. They are a bigram table plus a list of skip-trigram heads. Everything that we can read in one-layer models would still apply. We [test the claim](circuits-which-terms-matter.md) on our model.
 >
-> But notice what the logit equation hides. Each $$A^h$$ of a layer-2 head is treated as given. Where does that pattern come from? It comes from the second layer's QK circuit, and that is where Q- and K-composition live. The next section opens it.
+> But notice what the logit equation hides. Each $$A^h$$ of a layer-2 head is treated as given. Where does that pattern come from? It comes from the second layer's QK circuit, and that is where Q- and K-composition live.
 
-We test the claim about virtual heads later, in the term importance section. Our model gives a more mixed answer than the paper's.
+> [!TAKEAWAYS]
+> - With a second layer, a head can read what an earlier head wrote. This is **composition**.
+> - Q- and K-composition change **where** a head looks. V-composition changes **what** it carries.
+> - The logits are a sum of paths: the direct path, one path for each head, and one for each pair of heads.
+> - In our model that is $$1+16+64=81$$ paths. They rebuild every logit to within 0.00005.
+> - The logit equation takes the patterns of the second layer as given. Q- and K-composition hide inside them.
+
+## Check yourself
+
+<details>
+<summary>A later head's key matrix reads what an earlier head wrote. Which kind of composition is this?</summary>
+
+K-composition. It changes where the later head looks.
+
+</details>
+
+<details>
+<summary>Two heads sit in different layers. Do they always compose?</summary>
+
+No. Each head reads and writes only a small part of the stream. If the parts do not overlap, the later head does not see the earlier one's note.
+
+</details>
+
+<details>
+<summary>In the toy, what would be missing if we forgot the virtual head?</summary>
+
+The path through both heads, $$(1,1,2)$$. The sum would be $$(3.5,5.5,10)$$ and not $$(4.5,6.5,12)$$.
+
+</details>
+
+**Try it yourself.** In the toy, set $$w_1=1$$ and keep $$w_2=2$$. Compute the four paths for token 3, and check them against the normal run. (Direct 3, head 1 gives 2, head 2 gives 6, both give 4. The sum is 15. The normal run gives $$x_1=5$$ and $$x_2=5+2\times5=15$$.)
+
+Next: where do the second layer's patterns come from? We [multiply out the attention scores](circuits-attention-scores-as-paths.md) too.
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Path Expansion of Logits" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-attention-scores-as-paths
+title: "A Score Is a Sum of Four Meetings"
+description: "Two places in a text hold the same word, yet a head wants to read only one of them. With one layer that is impossible. With two, the score has four parts, and one of them makes the difference."
+covers: "Path Expansion of Attention Scores QK Circuit"
+-->
+
+"The cat saw a cat." Two places hold the same word. A head of the first layer must like both of them equally, because it sees only the word (we leave position out here). A head of the second layer can prefer the cat that came after "a".
+
+How? The second head does not read plain words. It reads a stream in which the first layer has already left notes. This page multiplies out one attention score and finds the part that makes this possible.
+
+A reminder of the terms. An **attention score** says how much one place (the destination) wants to read another (the source). The destination brings a **query**, the source brings a **key**. The matrix $$W_{\mathrm{QK}}$$ [joins the two](circuits-two-matrices-are-the-whole-head.md): $$s_{ij}=x_i^{\top}W_{\mathrm{QK}}\,x_j$$.
 
 ## The attention scores as a sum of paths {§Path Expansion of Attention Scores QK Circuit}
 
@@ -169,9 +226,9 @@ We test the claim about virtual heads later, in the term importance section. Our
 >
 > **What it means:**
 >
-> A first-layer head scores pairs of plain tokens. Its question is fixed: "standing on token B, how much do I like token A?" That is the table of Part 2.
+> A first-layer head scores pairs of plain tokens. Its question is fixed: "standing on token B, how much do I like token A?" That is the QK circuit of a one-layer model.
 >
-> A second-layer head scores pairs of streams that layer 1 has already changed. So its question can be about more than the token itself. For example, it can look for an earlier position whose stream says "the token before me was B". That is a kind of question no one-layer head can ask. Part 6 shows that this is exactly how induction heads work.
+> A second-layer head scores pairs of streams that layer 1 has already changed. So its question can be about more than the token itself. For example, it can look for an earlier position whose stream says "the token before me was B". That is a kind of question no one-layer head can ask. [Induction heads](part-6-induction-heads.md) work exactly like this.
 
 > [!PAPER] · Path Expansion of Attention Scores QK Circuit
 > [![The paragraph saying that by the second layer the QK circuit acts on x_1, the residual stream after first layer attention heads, written as a product with the first layer on both the key side and the query side, then expanded with the path expansion trick](/img/papers/circuits/p5-qk-second.png)](/img/papers/circuits/p5-qk-second.png)
@@ -186,13 +243,15 @@ We test the claim about virtual heads later, in the term importance section. Our
 
 ### The derivation
 
+A warning about numbers: the paper's formulas call the two layers 1 and 2. Our code, and head names such as 1.6, call the same layers 0 and 1. So head 1.6 sits in the second layer.
+
 Write the stream at position $$i$$ before layer 2 as a sum of paths. It is the embedding, plus what each layer-1 head $$h$$ moved into position $$i$$:
 
 $$
 x_{1,i}=W_{\mathrm{E}}t_i+\sum_{h\in H_1}\sum_{i'}A^h_{ii'}\,W_{\mathrm{OV}}^hW_{\mathrm{E}}t_{i'}
 $$
 
-Here $$t_i$$ is the one-hot vector of token $$i$$, as in Part 2. The score of a layer-2 head $$h$$ for destination $$i$$ and source $$j$$ is $$s_{ij}=x_{1,i}^{\top}W_{\mathrm{QK}}^hx_{1,j}$$. Put the sum in on both sides. Each side has a "direct" part and a "moved by a head" part, so the product has four groups. Write $$d_i=W_{\mathrm{E}}t_i$$ for the direct part and $$m_i$$ for the part that layer-1 heads moved in:
+Here $$t_i$$ is the one-hot vector of token $$i$$, and $$W_{\mathrm{E}}t_i$$ is its embedding. The matrix $$A^h$$ is the pattern of head $$h$$. The score of a layer-2 head $$h$$ for destination $$i$$ and source $$j$$ is $$s_{ij}=x_{1,i}^{\top}W_{\mathrm{QK}}^hx_{1,j}$$. Put the sum in on both sides. Each side has a "direct" part and a "moved by a head" part, so the product has four groups. Write $$d_i=W_{\mathrm{E}}t_i$$ for the direct part and $$m_i$$ for the part that layer-1 heads moved in:
 
 $$
 \begin{aligned}
@@ -204,6 +263,19 @@ $$
 The first term is the **no composition** group: both sides are plain embeddings, as in a one-layer model. The second is the **Q-composition** group: a layer-1 head prepared the **query**: it changes what the destination is looking for. The third is the **K-composition** group: a layer-1 head prepared the **key**, which changes what each source offers. In the last group, layer 1 prepared both.
 
 **A toy example.** Let the query be $$q=q_d+q_h$$ with a direct part $$q_d=(1,0)$$ and a moved part $$q_h=(0,1)$$. Let the key be $$k=k_d+k_h$$ with $$k_d=(2,1)$$ and $$k_h=(1,3)$$. The four terms are $$q_d\cdot k_d=2$$, $$q_h\cdot k_d=1$$, $$q_d\cdot k_h=1$$ and $$q_h\cdot k_h=3$$. They add up to 7, and indeed $$(1,1)\cdot(3,4)=7$$.
+
+**The two cats.** Now the example from the top of the page. The destination looks for "a cat that came after *a*". Both sources hold the same word, so their direct keys give the same score, say 1.
+
+A head of the first layer has left a note at each cat, which says what word came just before it. At the first cat, the note says "after *The*". At the second, it says "after *a*", and that is what the destination wants. Say that the K-composition part gives 0 for the first cat and 3 for the second:
+
+| source | direct part | note from layer 1 | score | weight |
+|---|---|---|---|---|
+| cat after "The" | 1 | 0 | 1 | 0.047 |
+| cat after "a" | 1 | 3 | 4 | 0.953 |
+
+The softmax of $$(1,4)$$ gives the weights: $$e^{4}/(e^{1}+e^{4})=0.953$$. Same word, very different weights. No single table of word pairs can do this.
+
+**How many parts are there?** Each side of the score has $$1+8$$ routes in our model: the plain word, or one of eight first-layer heads. So one score of a second-layer head has $$9\times9=81$$ parts: 1 without composition, 8 with Q, 8 with K, and 64 with both.
 
 > [!PAPER] · Path Expansion of Attention Scores QK Circuit
 > [![The paragraph explaining that the expansion must be written as a 6-dimensional tensor, a (4,2)-tensor, with terms of the form A_q tensor A_k tensor W, where A_q moves query-side information between tokens and A_k moves key-side information](/img/papers/circuits/p5-qk-tensor.png)](/img/papers/circuits/p5-qk-tensor.png)
@@ -238,9 +310,60 @@ The first term is the **no composition** group: both sides are plain embeddings,
 
 {{FIG:p5_qk_terms|For each layer-1 head, how much its attention pattern changes when the K-composition terms are removed (orange) and when the Q-composition terms are removed (blue), on 3,072 tokens of WikiText. Head 1.6 changes by 0.75 without its K terms and only 0.20 without its Q terms.}}
 
-Head 1.6 stands out. Remove its K-composition terms, and its pattern changes by 0.75, which means it now looks almost somewhere else. Remove its Q-composition terms, and it changes by only 0.20. So this head mostly relies on keys that layer 1 prepared. Part 6 shows that head 1.6 is an induction head. On repeated random tokens its induction score is 0.71, and no other head is above 0.04.
+Head 1.6 stands out. Remove its K-composition terms, and its pattern changes by 0.75, which means it now looks almost somewhere else. Remove its Q-composition terms, and it changes by only 0.20. So this head mostly relies on keys that the first layer (layer 0) prepared. Head 1.6 is [an induction head](part-6-induction-heads.md). On repeated random tokens its induction score is 0.72, and no other head is above 0.04.
 
-Heads 1.0 to 1.5 change a lot without either kind of term, between 0.44 and 0.81. So almost every layer-1 head uses Q- or K-composition in some way. This measure cannot say whether that use is useful for the predictions, only that the pattern depends on it.
+Heads 1.0 to 1.5 change a lot when we remove only the K terms (0.44 to 0.58). They also change a lot when we remove only the Q terms (0.59 to 0.81). So almost every layer-1 head uses Q- or K-composition in some way. This measure cannot say whether that use is useful for the predictions, only that the pattern depends on it.
+
+> [!TAKEAWAYS]
+> - A score is a meeting of two streams. In the second layer, each stream is a sum: the word plus the notes from the first layer.
+> - Multiply out, and you get four groups: no composition, Q, K, and both.
+> - Each term needs two patterns, one for each side. That is why the paper writes $$A_q\otimes A_k\otimes W$$.
+> - Without its K terms, the pattern of head 1.6 changes by 0.75. Without its Q terms, by only 0.20.
+> - So head 1.6 chooses its source by notes that the first layer left there.
+
+## Check yourself
+
+<details>
+<summary>Why does a logit term need one pattern, but a score term two?</summary>
+
+A logit belongs to one position. A score belongs to two, the destination and the source, and the first layer may have moved information into both.
+
+</details>
+
+<details>
+<summary>What does a factor “Id” on the key side mean?</summary>
+
+No first-layer head prepared the key. The source shows its plain word.
+
+</details>
+
+<details>
+<summary>A test removes all K terms of a head, and its pattern changes by 0.75. Does this prove that the head is useful?</summary>
+
+No. It proves that the pattern depends on these terms. Whether that helps the predictions is another question.
+
+</details>
+
+**Try it yourself.** Use $$q_d=(1,0)$$, $$q_h=(0,2)$$, $$k_d=(1,1)$$ and $$k_h=(0,1)$$. Compute the four parts and check their sum against $$(q_d+q_h)\cdot(k_d+k_h)$$. (1, 2, 0 and 2, in the order none, Q, K, both. The sum is 5.)
+
+Next: can we see which heads work together without running any text? We can [measure it from the weights](circuits-which-heads-talk.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Path Expansion of Attention Scores QK Circuit" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-which-heads-talk
+title: "Which Heads Talk to Each Other?"
+description: "Sixty-four pairs of heads, and one clear line between two of them. We measure it from the weights alone, and then follow a bug that made the famous diagram look too clean."
+covers: "Analyzing a Two-Layer Model, Correction: Attention Head Composition Diagram"
+-->
+
+Our model has eight heads in the first layer and eight in the second. That makes 64 pairs. In which pairs does the second head really read what the first one wrote?
+
+You could run a lot of text and look. The paper does something better: it multiplies two weight matrices and takes the size of the product. One number for each pair, and no text at all. But the paper's own diagram of these numbers had a bug, found after it was published. The story of that bug teaches as much as the diagram.
+
+Three facts to start with. A head writes into the stream through $$W_{\mathrm{OV}}$$. A later head uses $$W_{\mathrm{QK}}$$ to decide where to look: its query side and its key side can both pick up an earlier head's note. These are **Q-composition** and **K-composition**. If the later head carries the note onward, that is [V-composition](part-5-two-layer-models.md).
 
 ## Measuring composition from the weights {§Analyzing a Two-Layer Model}
 
@@ -255,7 +378,7 @@ The paper then reverse-engineers one two-layer model. It starts with a map of wh
 >
 > Of all the routes the expansions allow, the paper finds that its model uses very few. One first-layer head does a simple job: at each position, it copies in information about the token just before. Some second-layer heads then use that copied information in their keys.
 >
-> Why would a key want to know the previous token? Because then a source position can advertise "the token before me was B". A destination standing on B can find it. Part 6 builds the full mechanism; here we only need the fact that the composition is K-composition, with one head.
+> Why would a key want to know the previous token? Because then a source position can advertise "the token before me was B". A destination standing on B can find it. The [full mechanism](circuits-how-two-heads-do-it.md) has its own page.
 
 > [!DEFINITION] Previous-token head
 > A head whose attention pattern puts most of its weight on the position just before the current one. It copies information about the previous token into the current position's stream.
@@ -269,7 +392,7 @@ The paper then reverse-engineers one two-layer model. It starts with a map of wh
 >
 > This picture is a wiring diagram drawn from the weights alone, without any text. It says that, out of 144 possible pairs for each kind, only a few pairs of heads talk to each other.
 >
-> The paper marks this diagram with a correction. It was computed with a bug, which we come back to below. Its main message about K-composition survived the fix.
+> The paper marks this diagram with a correction. It was computed with a bug, and we come to that soon. Its main message about K-composition survived the fix.
 
 > [!PAPER] · Analyzing a Two-Layer Model
 > [![The paragraph defining the composition measure as the Frobenius norm of the product of the relevant matrices divided by the norms of the individual matrices, with formulas for Q-, K- and V-Composition, and saying that the expected amount for random matrices is subtracted and that only significant K-composition with one layer 0 head is found](/img/papers/circuits/p5-comp-measure.png)](/img/papers/circuits/p5-comp-measure.png)
@@ -295,9 +418,13 @@ $$
 
 Read it left to right. On top is the size of the combined map "head $$h_1$$ writes, then head $$h_2$$ reads the result as a key". Below are the sizes of the two maps on their own. The ratio can never be more than 1, because the norm of a product is at most the product of the norms.
 
-**A toy example.** First the norm. For the matrix $$\begin{bmatrix}1&2\\2&0\end{bmatrix}$$, the norm is $$\sqrt{1+4+4+0}=3$$. Now take a stream of three numbers. Head 1 reads dimension 1 and writes it, doubled, into dimension 3. So its $$W_{\mathrm{OV}}$$ has a single entry 2, in row 3 and column 1. Head 2's query reads dimension 1 and its key reads dimension 3: $$W_{\mathrm{QK}}$$ has a single 1, in row 1 and column 3.
+**A toy example.** First the norm. For the matrix $$\begin{bmatrix}1&2\\2&0\end{bmatrix}$$, the norm is $$\sqrt{1+4+4+0}=3$$.
 
-The product $$W_{\mathrm{QK}}W_{\mathrm{OV}}$$ has a single entry 2, so its norm is 2. The norms of the two factors are 1 and 2. The K-composition score is $$2/(1\cdot2)=1$$: perfect alignment. The Q-composition score uses $$W_{\mathrm{QK}}^{\top}$$, whose query side reads dimension 3. The product is zero, so the score is 0. A third head whose key reads dimension 2 also scores 0, because head 1 never writes there.
+Now take a stream of three numbers. Head 1 reads dimension 1 and writes it, doubled, into dimension 3. So its $$W_{\mathrm{OV}}$$ has a single entry 2, in row 3 and column 1. Head 2's query reads dimension 1 and its key reads dimension 3: $$W_{\mathrm{QK}}$$ has a single 1, in row 1 and column 3.
+
+The product $$W_{\mathrm{QK}}W_{\mathrm{OV}}$$ has a single entry 2, so its norm is 2. The norms of the two factors are 1 and 2. The K-composition score is $$2/(1\cdot2)=1$$: perfect alignment.
+
+The Q-composition score uses $$W_{\mathrm{QK}}^{\top}$$, which puts the query side first. The query reads dimension 1, and head 1 writes only into dimension 3. The product is zero, so the score is 0. A third head whose key reads dimension 2 also scores 0, because head 1 never writes there.
 
 **On the real model.** Our script computes all three scores for all 64 pairs of heads. For the random baseline, it averages the score of 200 pairs of random 512 × 512 matrices of rank 64:
 
@@ -312,11 +439,15 @@ The product $$W_{\mathrm{QK}}W_{\mathrm{OV}}$$ has a single entry 2, so its norm
 
 {{FIG:p5_comp_maps|Q-, K- and V-composition scores between every layer-0 head (columns) and every layer-1 head (rows) of attn-only-2l, minus the random baseline of 0.044. The brightest cell is in the K-composition map: head 1.6 reading head 0.3, with a score of 0.124. The column of head 0.4 is a little above the baseline in the Q and K maps.}}
 
-The picture repeats the paper's story on a different model. Most scores sit near the random baseline of 0.044. Only one pair stands clearly above it: head 1.6 reading head 0.3, with K-composition 0.124. Head 0.3 is the head that attends most to the previous token, with a mean weight of 0.49. Head 1.6 is the induction head we met above. So the weights alone point to a previous-token head feeding the keys of an induction head.
+The picture repeats the paper's story on a different model. Most scores sit near the random baseline of 0.044. Only one pair stands clearly above it: head 1.6 reading head 0.3, with K-composition 0.124. Head 0.3 is the head that attends most to the previous token, with a mean weight of 0.49. Head 1.6 is the model's induction head. So the weights alone point to a previous-token head feeding the keys of an induction head.
 
-There is a second, weaker signal in the maps: the column of head 0.4. Averaged over the eight layer-1 heads, its Q-composition is 0.069 and its K-composition 0.068. Every other layer-0 head stays at or below 0.046. No single cell of that column passes our threshold, but the whole column sits above the baseline.
+Is 0.124 small? Not for real heads. The toy heads use one direction each, and real heads use 64. Two heads that share all 64 directions, with equal strength in each, score only $$1/\sqrt{64}=0.125$$.
 
-The functional test of the previous section agrees. Remove the K term of head 0.4 alone, and the patterns of six layer-1 heads change by 0.35 to 0.46. Head 0.4 puts 65% of its weight on the start token, so much of what it writes is the same at every position. Many layer-1 heads seem to use that vector to tune their scores. Our tests show that they depend on it, not what they use it for.
+There is a second, weaker signal in the maps: the column of head 0.4. Averaged over the eight layer-1 heads, its Q-composition is 0.069 and its K-composition 0.068. Every other layer-0 head stays at or below 0.046. No single cell of that column passes our threshold (the baseline plus 0.05), but the whole column sits above the baseline.
+
+A [test on real text](circuits-attention-scores-as-paths.md) agrees. The full output of our script also removes one head at a time. Without the K term of head 0.4, the patterns of six layer-1 heads change by 0.35 to 0.46. Head 0.4 puts 65% of its weight on the start token, so much of what it writes is the same at every position. Many layer-1 heads seem to use that vector to tune their scores. Our tests show that they depend on it, not what they use it for.
+
+For head 1.6, the same test names two helpers. Its pattern changes by 0.36 without the K term of head 0.0, and by 0.32 without that of head 0.3. So the weight score shows the strongest match, but not everything that the head uses.
 
 ```text
   Q-composition, mean over the 8 layer-1 heads, per layer-0 head: 0.0 0.029, 0.1 0.041, 0.2 0.040, 0.3 0.029, 0.4 0.069, 0.5 0.046, 0.6 0.040, 0.7 0.044
@@ -330,7 +461,7 @@ The functional test of the previous section agrees. Remove the K term of head 0.
 >
 > **What it means:**
 >
-> This is good news for the reader of a model. If most heads do not compose, they are one-layer heads that happen to sit in layer 2. Part 4's tools read them as they are.
+> This is good news for the reader of a model. If most heads do not compose, they are one-layer heads that happen to sit in layer 2. The tools for [one-layer models](part-4-one-layer-models.md) read them as they are.
 
 ## The correction {§Correction: Attention Head Composition Diagram}
 
@@ -345,18 +476,128 @@ After publication, the authors found a bug that affected the composition diagram
 >
 > The paper explains the bug in its correction notes. To save time, the library used a shortcut that is valid for traces and eigenvalues. It applied a similar shortcut to the Frobenius norm, where it is not valid. So the diagram did not measure the composition score as defined. It measured something narrower, which happens to respond very strongly to induction-head composition.
 >
-> That is why the original diagram looked so clean. It filtered out most other kinds of composition. Our scores above use the correct formula: we multiply the full matrices and take the norm of the product.
+> That is why the original diagram looked so clean. It filtered out most other kinds of composition. Our own scores use the correct formula: we multiply the full matrices and take the norm of the product.
+
+The bug is worth a closer look, because the trap is easy to fall into.
+
+> [!PAPER] · Comments & Replications
+> [![The correction note: a bug in an underlying library affected one diagram; there is more attention head composition going on in the two-layer model than it seemed; the library accidentally applied a trace-like identity to the Frobenius norm](/img/papers/circuits/p7-correction.png)](/img/papers/circuits/p7-correction.png)
+>
+> **What it says:** a bug in their library "only affected one diagram". Still, "there is more attention head composition going on in that model than it seemed". They had "accidentally applied an analogous identity to accelerate computing the Frobenius norm".
+>
+> **What it means:**
+>
+> Some quantities do not change when you turn a product of matrices around: $$\text{Tr}(XY)=\text{Tr}(YX)$$, and $$XY$$ and $$YX$$ have the same nonzero eigenvalues. The size of a matrix, its Frobenius norm, is not one of them. The library treated it as if it were.
+>
+> The composition scores are ratios of Frobenius norms. So the old diagram measured a slightly different thing. The note says the K-composition with the previous-token head is still the main effect. The correction adds that two induction heads also lean on a head that looks at the last several tokens.
+
+A tiny example shows the trap. Take a 2 × 3 matrix $$X$$ and a 3 × 2 matrix $$Y$$:
+
+$$
+X=\begin{bmatrix}1&2&0\\0&1&1\end{bmatrix},\qquad Y=\begin{bmatrix}1&0\\0&1\\1&1\end{bmatrix}
+$$
+
+The Frobenius norm is the square root of the sum of all squared entries, $$\lVert M\rVert_F=\sqrt{\sum_{ij}M_{ij}^2}$$. The script `circuits_part7_toy.py` computes both orders:
+
+```text
+  X Y = [[1.0, 2.0], [1.0, 2.0]] (2 x 2); Y X = [[1.0, 2.0, 0.0], [0.0, 1.0, 1.0], [1.0, 3.0, 1.0]] (3 x 3)
+  trace: 3 and 3; eigenvalues: [3.0, 0.0] and [3.0, 0.0, 0.0]
+  Frobenius norm: |X Y| = sqrt(10) = 3.162; |Y X| = sqrt(18) = 4.243  -> different
+```
+
+The trace and the nonzero eigenvalue agree, 3 and 3. The norms do not: 3.162 against 4.243. You can check $$XY$$ by hand: each row is $$(1, 2)$$, so the squares add up to $$1+4+1+4=10$$.
+
+In the paper's case, the score needed the size of $$W_{\mathrm{Q}}^{\top}W_{\mathrm{K}}W_{\mathrm{O}}W_{\mathrm{V}}$$. The first two matrices belong to the later head, and the last two to the earlier one. The library moved a factor from one end to the other.
+
+What did the wrong number measure, then? The paper answers this too.
 
 > [!PAPER] · Correction: Attention Head Composition Diagram
-> [![The original and the corrected composition plots, both with the baseline subtracted. In the corrected plot, the K-composition from the previous-token head to the induction heads remains, and many more faint lines appear in all three panels](/img/papers/circuits/p5-fig-corr-new.png)](/img/papers/circuits/p5-fig-corr-new.png)
+> [![The paragraph explaining the effect of the bug: what was accidentally computed measures the extent to which the induction head's query is built from the same subspace that the previous token head moved data into, which strongly highlights induction-head composition and filters out other kinds](/img/papers/circuits/p6-correction.png)](/img/papers/circuits/p6-correction.png)
+>
+> **What it says:** a library bug changed the order of a matrix product inside the composition score. It measured "the extent to which the induction head's query is built from the same subspace that the previous token head moved data into". So it responded very strongly to induction composition and filtered out other kinds.
+>
+> **What it means:**
+>
+> Some quantities do not care about the order of a product, such as the trace and the eigenvalues. The Frobenius norm of the composition score does care. The library swapped the order anyway, so it computed a different number.
+>
+> By luck, the wrong number is a fine detector of induction. It asks whether the query reads the same subspace that the previous-token head writes to, which is the recipe of [an induction head](circuits-how-two-heads-do-it.md). So the old diagram showed the induction circuit very clearly, and hid most other composition.
+
+Here are the two plots, side by side:
+
+> [!PAPER] · Correction: Attention Head Composition Diagram
+> [![The original and the corrected composition plots, both with the baseline subtracted. In the corrected plot, the K-composition from the previous-token head to the induction heads remains, and many more faint lines appear in the Q and K panels](/img/papers/circuits/p5-fig-corr-new.png)](/img/papers/circuits/p5-fig-corr-new.png)
 >
 > **What it says:** the original plot and the corrected plot, side by side. The K-composition with the previous-token head "remains unchanged". There is more composition than before: two induction heads also rely on a head "which attends to the last several tokens".
 >
 > **What it means:**
 >
-> Compare the two K-composition panels. The thick lines from the red previous-token head are still there. Around them, many faint lines appear in every panel. The corrected world is less tidy: heads compose more than the first figure showed.
+> Compare the two K-composition panels. The thick lines from the red previous-token head are still there. Many faint lines are new in the Q and K panels, while the V panel stays almost empty. The K panel also has new strong lines, from one other first-layer head to two induction heads. (The figure warns that the line widths of the two plots cannot be compared directly.)
 >
-> Our own model agrees with both halves of this. By the weight score, one pair stands out. By the functional test of the previous section, almost every layer-1 head depends on Q- or K-composition to some degree.
+> The corrected world is less tidy: heads compose more than the first figure showed.
+>
+> Our own model agrees with both halves of this. By the weight score, one pair stands out. By the test on real text, almost every layer-1 head depends on Q- or K-composition to some degree.
+
+> [!PAPER] · Correction: Attention Head Composition Diagram
+> [![The paragraph on the effect: the importance of K-composition with the previous token head remains unchanged; two of the induction heads also rely on a head which attends to the last several tokens](/img/papers/circuits/p6-correction-effect.png)](/img/papers/circuits/p6-correction-effect.png)
+>
+> **What it says:** "the importance of K-composition with the previous token head remains unchanged". The main addition is that "two of the induction heads also rely on a head which attends to the last several tokens".
+>
+> **What it means:**
+>
+> Real induction heads often use more than the smallest circuit, and [the paper says so](circuits-how-two-heads-do-it.md) where it explains them. A head that looks at the last several tokens gives a wider note, such as "the two tokens before me". Matching on more context makes fewer false matches.
+>
+> Our model shows the same pattern. Head 0.0 is a weaker and wider previous-token head, with 0.19 of its weight one token back. It has the second-largest K-composition score into head 1.6 (0.081). Another page [removes it](circuits-prove-it-from-the-weights.md) and measures the damage. Our scores use the corrected order of the product.
+
+> [!TAKEAWAYS]
+> - The composition score is the size of a product of two matrices, divided by the two sizes. It lies between 0 and 1.
+> - Random matrices of our shapes score 0.044. Only one pair stands out: head 1.6 reads head 0.3 through its key, with 0.124.
+> - Head 0.3 looks at the previous token. Head 1.6 is an **induction head**.
+> - The paper's first diagram turned a product around inside a norm. The trace allows this; the Frobenius norm does not.
+> - The corrected diagram keeps the main line, but shows more Q- and K-composition.
+
+## Check yourself
+
+<details>
+<summary>Why divide by the two norms?</summary>
+
+A head with large weights would look well connected only because its numbers are large. The division leaves only the match between what is written and what is read.
+
+</details>
+
+<details>
+<summary>Why subtract a random baseline?</summary>
+
+Two random matrices of this shape also overlap a little. Only a score well above 0.044 tells you something.
+
+</details>
+
+<details>
+<summary>How could the wrong diagram look so convincing?</summary>
+
+By luck, the wrong number responds very strongly to one kind of composition, the one behind induction heads, and hides most others.
+
+</details>
+
+**Try it yourself.** Let $$X=(1,1)$$ be a row and $$Y=(1,1)^\top$$ a column. Compute $$XY$$ and $$YX$$, their traces and their Frobenius norms. ($$XY=2$$, and $$YX$$ is a 2 × 2 matrix of ones. Both traces are 2, and both norms are 2. Now try $$Y=(1,0)^\top$$: the traces are both 1, but the norms are 1 and 1.414.)
+
+Next: many paths are possible. [Which of them matter](circuits-which-terms-matter.md) for the predictions?
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Analyzing a Two-Layer Model" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-which-terms-matter
+title: "Which Paths Do the Work?"
+description: "Eighty-one paths, and we switch them on in three steps to see what each group is worth. Then we find out why our virtual heads look four times as important as the paper says."
+covers: "Term Importance Analysis, Virtual Attention Heads"
+-->
+
+A two-layer model with 24 heads has 169 paths from the words to the predictions. Must you understand all of them? The paper hopes not: 144 of them go through two heads, and it would like to skip those. But is that allowed?
+
+This page shows the test that the paper invented, and our run of it. Our model gives another answer at first. Then we find the reason, and it is a dull one.
+
+The background: a model of attention layers [is a sum of paths](part-5-two-layer-models.md). The **direct path** uses only the present word. A **single-head path** goes through one head. A **virtual head** is a path through two heads, one after the other.
 
 ## Which terms matter {§Term Importance Analysis}
 
@@ -426,7 +667,7 @@ Here $$\mathcal{L}_{\le n}$$ is the loss when all terms up to order $$n$$ are ke
 
 The broad shape is the same: the single-head terms do most of the work, with 4.04 of the 5.85 nats. The full sum gives 4.93 nats, exactly the model's own loss, which is one more check on the expansion.
 
-Two numbers differ from the paper. The direct path helps less, only 0.68 nats. One reason is our method: the final layer-norm scale is frozen at the full model's value. A partial sum is smaller than the full stream, so its logits come out flatter. The paper does not say how it handled layer norm here.
+Two numbers differ from the paper. The direct path helps less, only 0.68 nats. Is it because we froze the final layer-norm scale? No: with a scale of its own, the direct path helps even less, 0.23 nats. The two models differ in their training and in their number of heads, and we did not test which of these matters.
 
 The second difference matters more. In our model the virtual heads give 1.13 nats, not 0.3. That is nearly four times the paper's number, from fewer virtual heads (64 instead of 144). So the claim "virtual heads do not matter" does not carry over to this model as it stands. The next measurements show where this comes from.
 
@@ -438,9 +679,13 @@ The second difference matters more. In our model the virtual heads give 1.13 nat
 
 Removing one virtual head at a time, the largest is 1.7 ∘ 0.7: without it, the loss rises by 0.72. All five largest run through head 1.7. Now split every layer-0 head's output into two parts: what it copied from the start token, and what it copied from real tokens. The virtual heads that start from the start token give 0.90 nats. The virtual heads that start from real tokens give only 0.07.
 
-{{FIG:p5_virtual_split|Adding all 64 virtual heads to the direct path and single heads lowers the loss by 1.13 nats. The part that a layer-0 head copied from the start token gives 0.90 nats. The part copied from real tokens gives only 0.07 nats.}}
+The two parts do not add up to 1.13. The loss is not a simple sum, and each part helps more when the other is there. Add the start-token part first, and the real tokens then give $$1.13-0.90=0.23$$ nats.
 
-So the large number has a plain cause. Many layer-0 heads park their attention on the start token: head 0.7 puts 60% of its weight there. The start token is the same in every sequence, so such a head writes a nearly fixed vector. Head 1.7 then moves that vector again. This acts like a learned bias delivered through two heads, not like a rule about the text. Virtual heads that carry real token information give 0.07 nats, which is close to the paper's small number.
+{{FIG:p5_virtual_split|Adding all 64 virtual heads to the direct path and single heads lowers the loss by 1.13 nats. The part that a layer-0 head copied from the start token gives 0.90 nats. The part copied from real tokens gives only 0.07 nats when it is added alone.}}
+
+So the large number has a plain cause. Many layer-0 heads park their attention on the start token: head 0.7 puts 60% of its weight there. The start token is the same in every sequence, so such a head writes a nearly fixed vector. Head 1.7 then moves that vector again. This acts like a learned bias delivered through two heads, not like a rule about the text.
+
+Virtual heads that carry real token information give 0.07 nats when added alone, and 0.23 when added after the start-token part. Both are small, like the paper's 0.3.
 
 > [!PAPER] · Term Importance Analysis
 > [![The conclusion that for two-layer attention-only models we shouldn't prioritize the second order virtual attention heads but focus on the direct path and individual head terms, and the emphasis that this says nothing about Q- and K-Composition](/img/papers/circuits/p5-term-conclude.png)](/img/papers/circuits/p5-term-conclude.png)
@@ -503,7 +748,7 @@ Is $$A^{h_2}A^{h_1}$$ really an attention pattern? Each row of $$A^{h_1}$$ adds 
 >
 > **What it means:**
 >
-> If a model already has a previous-token head, it does not need a separate "two back" head. A second previous-token head reading the first one gives "two back" for free. The figure below shows this with two tiny patterns.
+> If a model already has a previous-token head, it does not need a separate "two back" head. A second previous-token head reading the first one gives "two back" for free. The figure shows this with two tiny patterns.
 
 {{FIG:p5_virtual_toy|Two previous-token patterns on four tokens, and their product. In each of the first two, every token reads the one before it (token 1 reads itself). In the product, token 3 reads token 1 and token 4 reads token 2: the virtual head looks two tokens back. Every row still adds up to 1.}}
 
@@ -516,7 +761,7 @@ In our model the guess is only partly true. Head 0.0 itself puts 0.23 of its wei
   most two-back: 1.4 o 0.0: pattern [0.35, 0.03, 0.09, 0.12]; rows add up to 1 (max |sum - 1| 7.2e-07); future entries 0; V-composition score 0.015; removing it: loss +0.021
 ```
 
-Each pattern list gives the mean weight on the start token, on the token itself, one back and two back. The most important virtual head, 1.7 ∘ 0.7, puts 0.76 on the start token and almost nothing anywhere else. That is the start-token path we found above, now seen as a single virtual head.
+Each pattern list gives the mean weight on the start token, on the token itself, one back and two back. The most important virtual head, 1.7 ∘ 0.7, puts 0.76 on the start token and almost nothing anywhere else. That is the start-token path again, now seen as a single virtual head.
 
 > [!PAPER] · Virtual Attention Heads
 > [![The paragraph saying there are a lot of virtual attention heads: normal heads grow linearly in the number of layers, virtual heads of two heads quadratically, of three cubically; normal attention heads are large, with one pattern and d_head dimensions, which is unwieldy for small tasks](/img/papers/circuits/p5-virtual-many.png)](/img/papers/circuits/p5-virtual-many.png)
@@ -529,23 +774,44 @@ Each pattern list gives the mean weight on the start token, on the token itself,
 >
 > A normal head is a big tool: a full attention pattern and 64 dimensions to copy. Many jobs need far less, such as carrying one bit like "past tense". A virtual head can do such a job with a small part of two existing heads. That is why the paper expects virtual heads to matter more in larger models, even though they matter little in its small one.
 
-The paper's next section takes up the one kind of composition that really matters in its two-layer model: the K-composition behind induction heads. That is Part 6.
+> [!TAKEAWAYS]
+> - Switch on the paths by their number of heads, and measure the loss each time.
+> - In the paper: direct path 1.8 nats, single heads 5.2, virtual heads 0.3. In ours: 0.68, 4.04 and 1.13.
+> - Our virtual heads mostly move the start token: 0.90 nats through it, and only 0.07 to 0.23 through real words.
+> - A virtual head acts like one head, with pattern $$A^{h_2}A^{h_1}$$ and its own OV matrix.
+> - The test keeps the attention patterns fixed, so it says nothing about Q- and K-composition.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Composition is what a second layer adds.** A later head can read what an earlier head wrote. Without it, a two-layer model is just a one-layer model with more heads.
-> - **There are three kinds.** Q- and K-composition change where a head looks, through its query or its key. V-composition changes what it carries, and creates virtual heads.
-> - **The logits are a sum of paths:** the direct path, one term per head, and one virtual head $$(A^{h_2}A^{h_1})\otimes(W_{\mathrm{U}}W_{\mathrm{OV}}^{h_2}W_{\mathrm{OV}}^{h_1}W_{\mathrm{E}})$$ per pair. On `attn-only-2l`, the 81 terms rebuilt the logits to within 0.00005.
-> - **A second-layer score is a sum of four groups:** no composition, Q-composition, K-composition and both. Removing the K terms changed the pattern of induction head 1.6 by 0.75, and removing the Q terms by only 0.20.
-> - **Composition can be scored from the weights** as a ratio of Frobenius norms. In our model, one pair stands out: K-composition 0.124 from previous-token head 0.3 to head 1.6, against a random baseline of 0.044.
-> - **The paper's composition diagram had a bug.** The corrected plot keeps the main K-composition but shows more composition overall.
-> - **Single heads do most of the work.** The paper: direct path 1.8, single heads 5.2, virtual heads 0.3 nats. Our model: 0.68, 4.04 and 1.13 nats, with the layer-1 heads giving 3.78 of the 4.04.
-> - **Our virtual heads mostly move the start token.** They give 0.90 nats through the start token and only 0.07 through real tokens. For real text, the paper's conclusion holds.
-> - **A virtual head is a real head in disguise,** with pattern $$A^{h_2}A^{h_1}$$ and OV matrix $$W_{\mathrm{OV}}^{h_2}W_{\mathrm{OV}}^{h_1}$$. Their number grows with the square of the number of layers.
+## Check yourself
+
+<details>
+<summary>Why are 144 weak paths still worth a test?</summary>
+
+Many small effects can add up. Each virtual head may be worth almost nothing, and all of them together may still matter.
+
+</details>
+
+<details>
+<summary>In our model the virtual heads gave 1.13 nats. Why does the paper's advice still hold?</summary>
+
+Most of this is a nearly fixed vector, copied from the start token. Paths that carry real words through two heads give only 0.07 to 0.23 nats.
+
+</details>
+
+<details>
+<summary>Two heads each look one token back. What does the virtual head of the two do?</summary>
+
+It looks two tokens back.
+
+</details>
+
+**Try it yourself.** How many virtual heads (pairs of heads in different layers) does a model with 3 layers of 4 heads have? (There are 3 pairs of layers and $$4\times4=16$$ pairs of heads in each, so 48.)
+
+Next: one pair of heads in our model does something no single head can do. Meet [the induction head](part-6-induction-heads.md).
 
 <details>
 <summary>Run it yourself</summary>
 
-The two scripts behind this part are [`circuits_part5.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part5.py) (the path expansions, term importance, composition scores and virtual heads on `attn-only-2l`) and [`circuits_part5_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part5_toy.py) (the hand-sized examples). The first one uses the WikiText-2 test set from Hugging Face and runs on the CPU in a few minutes.
+The two scripts behind these four pages are [`circuits_part5.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part5.py) (all measurements on `attn-only-2l`) and [`circuits_part5_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part5_toy.py) (the hand-sized examples). The first one uses the WikiText-2 test set from Hugging Face and runs on the CPU in a few minutes.
 
 ```bash
 pip install torch datasets "transformer_lens<4"
@@ -561,4 +827,4 @@ python circuits_part5_toy.py    # writes results/part5_toy.json
 
 ## The paper and the code
 
-[The paper](https://transformer-circuits.pub/2021/framework/index.html) · [our scripts](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Term Importance Analysis" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits) · [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)

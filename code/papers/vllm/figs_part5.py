@@ -423,7 +423,7 @@ def fig_memory():
             b.append(box(x0 + used * U, y, (S - used) * U, 30, 'box-ghost', 1))
             b.append(text(x0 + w, y + 48, f'{S - used:,} slots left, too small for a chunk', 't-tick', 'end'))
         b.append(text(x0, y + 48 if name != 'Orca (Max)' else y + 48, f'{n:.2f} requests at once' if n != int(n) else f'{full} requests at once', 't-tick t-strong'))
-    b += [box(20, H - 26, 14, 12, 's1', 2), text(40, H - 15, f'held by an average running request ({per:.0f} slots = 15,728 / {R["batch"]["ShareGPT"]["vLLM"]["sim"]:.2f})', 't-tick'),
+    b += [box(20, H - 26, 14, 12, 's1', 2), text(40, H - 15, f'average running request in vLLM ({per:.0f} slots = 15,728 / {R["batch"]["ShareGPT"]["vLLM"]["sim"]:.2f})', 't-tick'),
           box(440, H - 26, 14, 12, 'waste', 2), text(460, H - 15, 'booked but empty, or holes', 't-tick')]
     return svg(W, H, 'Three bars for the same memory. Orca Max cuts it into 7 chunks of 2,048 slots, each mostly empty, '
                'with a leftover piece too small to use. Orca Oracle fits about 15 requests. vLLM fits about 37, '

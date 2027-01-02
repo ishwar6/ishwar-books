@@ -143,7 +143,7 @@
       "group": "attention",
       "route": "writings/attention-position-before-rope",
       "also": [
-        "papers/transformer/part-2-the-architecture",
+        "papers/transformer/tr-word-order-from-sines",
         "writings/attention-rope",
         "writings/attention-longer-than-trained",
         "writings/attention-maths-position"
@@ -190,7 +190,7 @@
       "id": "cls-token",
       "label": "The [CLS] / [class] token",
       "group": "pretrain",
-      "route": "papers/bert/part-2-architecture-and-input#cls-sep-and-the-two-segments",
+      "route": "papers/bert/bert-how-text-becomes-tokens#cls-sep-and-the-two-segments",
       "needs": [
         "bert"
       ],
@@ -215,14 +215,14 @@
       "id": "patches",
       "label": "Images as patches",
       "group": "vision",
-      "route": "papers/vit/part-1-the-big-idea#the-fewest-possible-modifications",
+      "route": "papers/vit/vit-one-picture#the-fewest-possible-modifications",
       "blurb": "A 224×224 picture becomes 196 patches of 768 numbers each: the image's tokens."
     },
     {
       "id": "inductive-bias",
       "label": "Inductive bias versus data",
       "group": "vision",
-      "route": "papers/vit/part-1-the-big-idea#mid-sized-data-and-the-inductive-bias-explanation",
+      "route": "papers/vit/vit-inductive-bias#mid-sized-data-and-the-inductive-bias-explanation",
       "needs": [
         "cnn",
         "vit"
@@ -233,7 +233,7 @@
       "id": "cnn",
       "label": "Convolutional networks (ResNet)",
       "group": "vision",
-      "route": "papers/vit/part-1-the-big-idea#in-vision-convolutions-still-ruled",
+      "route": "papers/vit/vit-why-patches-not-pixels#in-vision-convolutions-still-ruled",
       "blurb": "The design that ruled computer vision from 2012 to 2020: small filters slid across the picture, with residual shortcuts."
     },
     {
@@ -852,7 +852,7 @@
       "id": "residual-stream",
       "label": "Residual stream",
       "group": "interp",
-      "route": "papers/transformer-circuits/part-1-the-residual-stream#the-residual-stream-as-a-communication-channel",
+      "route": "papers/transformer-circuits/circuits-the-stream-is-a-sum#the-residual-stream-as-a-communication-channel",
       "needs": [
         "transformer"
       ],
@@ -865,7 +865,7 @@
       "id": "virtual-weights",
       "label": "Virtual weights",
       "group": "interp",
-      "route": "papers/transformer-circuits/part-1-the-residual-stream#virtual-weights",
+      "route": "papers/transformer-circuits/circuits-virtual-weights-and-bandwidth#virtual-weights",
       "needs": [
         "residual-stream"
       ],
@@ -875,7 +875,7 @@
       "id": "zero-layer",
       "label": "Zero-layer model (bigrams)",
       "group": "interp",
-      "route": "papers/transformer-circuits/part-1-the-residual-stream#the-zero-layer-transformer",
+      "route": "papers/transformer-circuits/circuits-zero-layers-a-table-of-word-pairs#the-zero-layer-transformer",
       "needs": [
         "residual-stream"
       ],
@@ -895,7 +895,7 @@
       "id": "qk-ov",
       "label": "QK and OV circuits",
       "group": "interp",
-      "route": "papers/transformer-circuits/part-2-one-attention-head#from-weights-to-tokens-the-qk-and-ov-circuits",
+      "route": "papers/transformer-circuits/circuits-qk-and-ov-read-as-words#from-weights-to-tokens-the-qk-and-ov-circuits",
       "needs": [
         "heads-additive"
       ],

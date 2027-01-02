@@ -1,22 +1,24 @@
 ---
-title: "Results, Variations and Impact"
-description: "What the Transformer scored, what it cost to train, which parts of it matter, and how it did on a second task. We write BLEU, beam search, checkpoint averaging and the size count in Python, and check each one against a library."
+title: "Results: How Well and at What Price?"
+description: "The BLEU score by hand and in code, the table that made the Transformer famous, and how the authors estimated the cost of training."
 part: 6
-covers: "§6.1, Table 2, §6.2, Table 3, §6.3, Table 4, §7, Figures 3 to 5"
+covers: "§6.1, Table 2"
 date: 2026-10-18
 tags: [transformer, attention, machine-translation, bleu, nlp]
 ---
 
-The first five parts built the Transformer and trained it. This part asks two questions: how well does it work, and what does it cost?
+A new translator claims to be the best in town, and cheaper too. You would want to see two things: graded translations, and the bill.
+
+The paper shows both in one table. This page asks how well the **Transformer** translates and what its training cost. First you need the grade itself, a number called BLEU, because it is easy to misread. We work it out by hand for one sentence, write it in code, and then read the table with care.
 
 ## Translation results {§6.1}
 
-The paper measures translation quality with one number, BLEU. Every result below uses it, so we start there.
+The paper measures translation quality with one number, BLEU. Both result tables for translation use it, so we start there.
 
 > [!DEFINITION] BLEU
-> A score from 0 to 100 that compares a machine translation with a human translation of the same sentence. It counts how many short word sequences (of 1, 2, 3 and 4 words) of the machine output also appear in the human one. A higher score means more overlap. A difference of 1 BLEU point is a clear gain in translation research.
+> A score from 0 to 100 that compares a machine translation with a human translation of the same sentence. It counts how many short word sequences (of 1, 2, 3 and 4 words) of the machine output also appear in the human one. A higher score means more overlap. It is not a direct measure of good language: a correct translation with other words gets a low score.
 
-Think of BLEU as a teacher who grades a translation with a highlighter. The teacher has the human translation beside the student's text. She marks every single word that also appears in the human text. Then she marks every pair of words, every group of three and every group of four. Long matches are hard to get by luck, so they show that the word order is right too.
+Think of BLEU as a teacher who grades a translation with a highlighter. The human translation lies beside the student's text. The teacher marks every single word that also appears in the human text. Then come the pairs of words, the groups of three and the groups of four. Long matches are hard to get by luck, so they show that the word order is right too.
 
 $$
 \text{BLEU} = \text{BP} \cdot \exp\!\left( \sum_{n=1}^{4} \tfrac{1}{4} \log p_n \right), \qquad \text{BP} = \min\!\left(1,\; e^{\,1 - r/c}\right)
@@ -24,8 +26,8 @@ $$
 
 Read it from left to right:
 
-- $$p_n$$ is the **precision** for groups of $$n$$ words: the fraction of the output's $$n$$-word groups that also appear in the human translation.
-- The sum of $$\tfrac{1}{4} \log p_n$$ inside $$\exp$$ is the geometric mean of the four precisions. If any one of them is very low, the score falls.
+- $$p_n$$ is the **precision** for groups of $$n$$ words: the fraction of the output's $$n$$-word groups that also appear in the human translation. Each group counts at most as often as it stands there.
+- The sum of $$\tfrac{1}{4} \log p_n$$ is the mean of the four logarithms. With $$\exp$$ around it, we get the **geometric mean** of the four precisions: their product, to the power $$1/4$$. If any one of them is very low, the score falls.
 - $$\text{BP}$$ is the **brevity penalty**. $$c$$ is the length of the output and $$r$$ the length of the human translation. An output that is too short loses points, because a short output can reach high precision by saying almost nothing.
 - The result is multiplied by 100 for the tables.
 
@@ -38,11 +40,11 @@ A tiny example. The human text is "the cat sat on the mat" and the machine write
 | 3 | 4 | 2 ("the cat sat", "cat sat on") | 2/4 = 0.500 |
 | 4 | 3 | 1 ("the cat sat on") | 1/3 = 0.333 |
 
-Both texts have 6 words, so $$\text{BP} = 1$$. The geometric mean is $$(0.833 \times 0.600 \times 0.500 \times 0.333)^{1/4} = 0.0833^{1/4} = 0.537$$. The score is 53.7. One wrong word took away almost half of the points, because it broke three of the longer groups. Real scores are computed over a whole test set of about 3,000 sentences, not one sentence.
+Both texts have 6 words, so $$\text{BP} = 1$$. The geometric mean is $$(5/6 \times 3/5 \times 2/4 \times 1/3)^{1/4} = 0.0833^{1/4} = 0.537$$. The score is 53.7. One wrong word took away almost half of the points, because it also broke two pairs, two groups of three and two groups of four. Real scores are computed over a whole test set of about 3,000 sentences, not one sentence.
 
 ### BLEU in code
 
-**Method 1: from scratch.** BLEU needs four small functions. The first counts word groups. The second compares one output with its reference. The third turns the counts into a score, and the fourth does it for a whole test set.
+**Method 1: from scratch.** BLEU needs four small functions. The first counts word groups. The second compares one output with its reference. The third turns the counts into a score, and the fourth does it for a whole test set. The excerpts on this page use names from the top of [`tx_part6_code.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part6_code.py), which holds the imports.
 
 ```python
 def ngrams(words, n):
@@ -100,9 +102,11 @@ unclipped: "the" counted 6 times; clipped: min(6, 2) = 2
 two sentences: sentence BLEU 53.73 and 41.11 (mean 47.42); corpus BLEU ours 46.27, sacrebleu 46.27
 ```
 
-Our 53.73 is the 53.7 of the table above, and sacreBLEU agrees on every line. The third output shows the brevity penalty at work. "the cat sat on" has perfect precisions, but it has 4 words where the reference has 6. So $$\text{BP} = e^{1 - 6/4} = 0.607$$, and the score is 60.65, not 100. The fourth output gets only 2 matches out of 6 words after clipping, and no matching pairs, so its score is 0.
+Our 53.73 is the 53.7 that we computed by hand, and sacreBLEU agrees on every line. The third output shows the brevity penalty at work. "the cat sat on" has perfect precisions, but it has 4 words where the reference has 6. So $$\text{BP} = e^{1 - 6/4} = 0.607$$, and the score is 60.65, not 100. The fourth output gets only 2 matches out of 6 words after clipping, and no matching pairs, so its score is 0.
 
-Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empty precisions by default, so the hopeless fourth output gets 9.65 instead of 0. We turned that smoothing off for the comparison. Second, corpus BLEU is not the mean of the sentence scores. It adds up the matches and totals of all sentences, then computes one score: 46.27 for our two sentences, not their mean of 47.42. The scores in the paper's tables are corpus scores of this kind.
+Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empty precisions by default, so the hopeless fourth output gets 9.65 instead of 0. We turned that smoothing off for the comparison. Second, corpus BLEU is not the mean of the sentence scores. It adds up the matches and totals of all sentences, then computes one score.
+
+Our second sentence was "a dog ran in the big park today", against "the dog ran in the park today". Its counts are 6/8, 4/7, 2/6 and 1/5. Added to the counts of the cat, that gives 11/14, 7/12, 4/10 and 2/8. The score is 46.27, and not the mean of the two sentence scores, 47.42. The scores in the paper's tables are corpus scores of this kind.
 
 > [!PAPER] · Table 2
 > [![Table 2 of the paper: BLEU scores on English-to-German and English-to-French newstest2014 and the training cost in FLOPs of ByteNet, Deep-Att + PosUnk, GNMT + RL, ConvS2S, MoE, three ensembles, and the two Transformer models. The Transformer base and big rows are highlighted](/img/papers/transformer/p6-table2.png)](/img/papers/transformer/p6-table2.png)
@@ -111,7 +115,7 @@ Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empt
 >
 > **What it means:**
 >
-> The table has two halves. On the left is quality: BLEU on two test sets. On the right is the price: the number of computer operations that training needed. A good model is high on the left and low on the right. Before this paper, models paid for each BLEU point with more compute.
+> The table has two halves. On the left is quality: BLEU on two test sets. On the right is the price: the number of computer operations that training needed. A good model is high on the left and low on the right. The older rows show no simple rule: ConvS2S was better than GNMT and also cheaper, but the best scores came from groups of models.
 >
 > Read the bottom two rows. The big Transformer gets 28.4 on English-to-German. The best older entry is an **ensemble** of ConvS2S models at 26.36, and it needed $$7.7 \cdot 10^{19}$$ operations. The big Transformer needed $$2.3 \cdot 10^{19}$$, about 3.3 times less, and it is one model, not several.
 >
@@ -140,11 +144,11 @@ Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empt
 >
 > **What it means:**
 >
-> English-to-French has more training data: 36 million sentence pairs against 4.5 million for German (Part 5). So all scores are higher, and the race is closer. Here the big Transformer beats every single model, but the ConvS2S ensemble (41.29) stays close.
+> English-to-French has more training data: [36 million sentence pairs against 4.5 million for German](part-5-training.md#the-data). All scores are higher here, and the race is closer. (More data may be one reason. Two language pairs also differ in other ways.) Here the big Transformer beats every single model, but the ConvS2S ensemble (41.29) stays close.
 >
-> Look at the numbers with care. The text says 41.0 and Table 2 says 41.8 for the same model. This version of the paper prints both numbers. We cannot tell from the paper which one is the final result, so we quote both. The cost claim holds with either: MoE, the best single model before, needed $$1.2 \cdot 10^{20}$$ operations, and $$2.3 \cdot 10^{19} / 1.2 \cdot 10^{20} = 0.19$$, less than a quarter.
+> Look at the numbers with care. The text says 41.0 and Table 2 says 41.8 for the same model. This version of the paper prints both numbers. We cannot tell from the paper which one is the final result, so we quote both. The cost claim holds with either: MoE, the best single model before, needed $$1.2 \cdot 10^{20}$$ operations, and $$(2.3 \cdot 10^{19}) / (1.2 \cdot 10^{20}) = 0.19$$, less than a quarter.
 >
-> The last sentence changes one setting: dropout 0.1 in place of 0.3 for French. With more data, the model needs less protection against memorising it.
+> The last sentence changes one setting: dropout 0.1 in place of 0.3 for French. The paper gives no reason. A fair guess: with more data, the model needs less protection against memorising it.
 
 ### How the training cost was counted
 
@@ -157,7 +161,7 @@ Two details matter for real use. First, sacreBLEU's `sentence_bleu` smooths empt
 >
 > This is the bill of a taxi: minutes times the price per minute. The authors do not count the operations of the network. They count the time that the cards were busy and multiply by the speed of a card. For older models in the table, they use the same rule with the speed of the card that each model used.
 >
-> So the cost column is an estimate with the same method for every row, not an exact count. It assumes that every card works at its full speed all the time, which is never quite true. The method is fair for comparison, because it makes the same error for every model.
+> So the cost column is an estimate with the same method for every row, not an exact count. It assumes that every card works at its full speed all the time, which is never quite true. One design may use a card better than another, so the error is not the same for each row. Read the column as a rough comparison: a factor of 3 means something, 10% does not.
 
 > [!DEFINITION] FLOP and TFLOPS
 > A FLOP is one floating-point operation: one addition or one multiplication of two decimal numbers. TFLOPS means $$10^{12}$$ such operations each second, the speed of a processor.
@@ -166,7 +170,7 @@ $$
 \text{FLOPs} = t \times n_{\text{GPU}} \times s
 $$
 
-Here $$t$$ is the training time in seconds, $$n_{\text{GPU}}$$ the number of cards, and $$s$$ the speed of one card in operations per second. Part 5 gave the times: 12 hours for the base model and 3.5 days for the big model, both on 8 P100 cards. Our script does the multiplication:
+Here $$t$$ is the training time in seconds, $$n_{\text{GPU}}$$ the number of cards, and $$s$$ the speed of one card in operations per second. [Section 5.2 of the paper](part-5-training.md#eight-gpus-twelve-hours) gives the times. They are 12 hours for the base model and 3.5 days for the big model, both on 8 P100 cards. Our script does the multiplication:
 
 ```text
 base :  12.0 h x 3600 s x 8 GPUs x 9.5e12 FLOP/s = 3.28e+18 FLOPs
@@ -175,7 +179,62 @@ big  :  84.0 h x 3600 s x 8 GPUs x 9.5e12 FLOP/s = 2.30e+19 FLOPs
 
 Both numbers match Table 2: $$3.3 \cdot 10^{18}$$ and $$2.3 \cdot 10^{19}$$. The big model costs 7 times as much as the base model: 3 times the steps, and each step more than twice as slow.
 
-### Averaged checkpoints and beam search
+> [!TIP] Try it yourself
+> The human text is "the dog runs fast" and the machine writes "the dog runs". Compute the four precisions and the brevity penalty. What is the score?
+>
+> <details><summary>Show the answer</summary>
+>
+> The precisions for 1, 2 and 3 words are all 1. There is no group of 4 words in the output, so the fourth precision is not defined. Our function returns 0 in this case. This is one reason why BLEU is made for a whole test set. The brevity penalty alone is $$e^{1 - 4/3} = 0.717$$.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **BLEU counts shared groups of words.** It is the geometric mean of four precisions, times a penalty for short outputs. One wrong word cut our example from 100 to 53.7.
+> - **Better and cheaper at once.** The big model got 28.4 from English to German. The best older ensemble got 26.36, at more than three times the cost.
+> - **The base model (27.3) also beat them all,** with $$3.3 \cdot 10^{18}$$ operations.
+> - **The cost is time × cards × speed.** It is an estimate, made in the same way for every row.
+> - **From English to French, the paper prints both 41.0 and 41.8.** We cannot tell which one is final.
+
+## Check yourself
+
+<details><summary>Why does BLEU clip the counts?</summary>
+
+Without it, an output that repeats "the" six times would match six times. With it, "the" counts only as often as in the human text.
+
+</details>
+
+<details><summary>Is the BLEU of a test set the mean of the sentence scores?</summary>
+
+No. The matches of all sentences are added first, and then one score is computed.
+
+</details>
+
+<details><summary>The big model costs 7 times as much as the base model. Where does the 7 come from?</summary>
+
+84 hours against 12, on the same 8 cards.
+
+</details>
+
+**Next:** a trained model does not write a sentence by itself, so [how do we choose the words](tr-beam-search-and-averaging.md)?
+
+## The paper and the code
+
+`tx_part6.py` computes the cost. `tx_part6_code.py` holds BLEU and the comparison with sacreBLEU.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017), §6.1 and Table 2 · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-beam-search-and-averaging
+title: "From Scores to Sentences: Averaging and Beam Search"
+description: "The best next word is not always the start of the best sentence. Checkpoint averaging, greedy decoding and beam search, in code and equal to the library."
+covers: "§6.1 (checkpoint averaging, beam search, length penalty)"
+-->
+
+You walk through a city and always take the street that looks best at the corner. You may end at a wall. A friend keeps four routes in mind and drops a route only when four others look better.
+
+A trained **Transformer** gives a probability for each possible next word, and nothing more. Somebody must turn these numbers into a sentence. This page shows the two habits of the paper. It averages the last saved copies of the network. And it writes with a **beam**, the four routes of your friend.
+
+## Averaged checkpoints and beam search
 
 > [!PAPER] · §6.1
 > [![The paragraph on checkpoint averaging and decoding, with averaging the last 5 checkpoints, beam size of 4, length penalty alpha = 0.6 and input length + 50 highlighted](/img/papers/transformer/p6-averaging.png)](/img/papers/transformer/p6-averaging.png)
@@ -184,18 +243,22 @@ Both numbers match Table 2: $$3.3 \cdot 10^{18}$$ and $$2.3 \cdot 10^{19}$$. The
 >
 > **What it means:**
 >
-> A **checkpoint** is a copy of all the weights, saved during training. Near the end of training, the weights still move a little from step to step. They are like the needle of a scale that shakes around the true weight. Average five readings of the needle and you get closer to the true value. Here the "readings" are five copies of the network, saved over the last 50 minutes, and the average is taken weight by weight.
+> A **checkpoint** is a copy of all the weights, saved during training. Near the end of training, the weights still move a little from step to step. They are like the needle of a scale that shakes around the true weight. Average five readings of the needle and you get closer to the true value. Here the "readings" are five copies of the network, saved 10 minutes apart, and the average is taken weight by weight.
 >
 > A tiny example: one weight has the values 0.50, 0.54, 0.46, 0.52 and 0.48 in the five checkpoints. The averaged model uses 0.50. This costs nothing at test time: the result is still one network of the same size. The big models average the last 20 checkpoints.
 >
-> The second half of the paragraph is about how the trained model writes a sentence. The next definition explains beam search; the length penalty follows below.
+> The second half of the paragraph is about how the trained model writes a sentence. The next definition explains beam search, and the length penalty comes after it.
 
 > [!DEFINITION] Beam search
 > A way to pick the output sentence one token at a time. **Greedy** decoding keeps only the single best word at each step. Beam search with a beam size of 4 keeps the 4 best partial sentences at each step. It extends each of them and again keeps the best 4. At the end it returns the best complete sentence.
 
-{{FIG:sk6_beam|In short: greedy decoding keeps one sentence, and beam search keeps the best few. The example comes from our own run later on this page.}}
+{{FIG:sk6_beam|In short: greedy decoding keeps one sentence, and beam search keeps the best few. The example comes from our own run on this page.}}
 
-Beam search compares sentences by their log probability: the sum of the logs of the probability of each word. Each word adds a negative number, so a long sentence always has a lower score than a short one. Without a fix, beam search prefers short translations. The length penalty from the GNMT paper divides the score by a factor that grows with the length $$|Y|$$:
+Beam search compares sentences by their log probability: the sum of the logs of the probability of each word. Logs are easier to handle than products of many small numbers, and the order stays the same.
+
+Why keep more than one? Say the first word can be A with probability 0.6 or B with 0.4. After A, the best next word has 0.5, and after B it has 0.9. Greedy takes A and gets $$0.6 \times 0.5 = 0.30$$. A beam of two also keeps B and finds $$0.4 \times 0.9 = 0.36$$.
+
+There is one trap. Each new word adds a negative number (or zero), so the score of a sentence falls as it grows. Without a fix, beam search tends to prefer short translations. The length penalty from the GNMT paper divides the score by a factor that grows with the length $$|Y|$$:
 
 $$
 \text{score}(Y) = \frac{\log P(Y \mid X)}{\text{lp}(Y)}, \qquad \text{lp}(Y) = \frac{(5 + |Y|)^{\alpha}}{(5 + 1)^{\alpha}}
@@ -203,7 +266,9 @@ $$
 
 Here $$X$$ is the source sentence, $$Y$$ a candidate translation, and $$\alpha$$ sets the strength of the penalty. With $$\alpha = 0$$ there is no correction. A tiny example with $$\alpha = 0.6$$: a short candidate of 4 tokens has $$\log P = -2.0$$, and a long one of 8 tokens has $$\log P = -2.4$$. The factors are $$(9/6)^{0.6} = 1.275$$ and $$(13/6)^{0.6} = 1.590$$. The scores become $$-2.0 / 1.275 = -1.568$$ and $$-2.4 / 1.590 = -1.509$$. The long candidate now wins, although its raw log probability was lower.
 
-We ran a released translator with these settings. Helsinki-NLP/opus-mt-en-de is a Marian model with the paper's base shapes: 6 + 6 layers, $$d_{\text{model}} = 512$$, 8 heads, $$d_{ff} = 2048$$ and sinusoidal positions. It was trained on other data with another vocabulary, so it is not the paper's model.
+We ran a released translator with 4 beams and $$\alpha = 0.6$$. (The library's length formula is a little different. The code section shows both.)
+
+Helsinki-NLP/opus-mt-en-de is a Marian model with the paper's base shapes: 6 + 6 layers, $$d_{\text{model}} = 512$$, 8 heads, $$d_{ff} = 2048$$ and sinusoidal positions. It was trained on other data with another vocabulary, so it is not the paper's model.
 
 ```text
 layers 6+6, d_model 512, heads 8, d_ff 2048, vocabulary 58101, parameters 74.4 M
@@ -249,13 +314,13 @@ validation loss of their average: 0.7449
 average by hand vs AveragedModel: max abs difference 1.2e-07
 ```
 
-The first line is the needle of the scale from the box above. One weight jumps between −0.45 and −0.38, and the average sits in the middle. The validation loss is measured on new data that the network never trained on. Every single checkpoint scores between 0.80 and 0.92, and their average scores 0.7449, better than all five. The noise of the last steps pushes each checkpoint a little off in a random direction, and the average cancels much of it. The library's running mean agrees with ours to 0.00000012, which is rounding.
+The first line is the needle of the scale. One weight jumps between −0.45 and −0.38, and the average sits in the middle. The validation loss is measured on new data that the network never trained on. Every single checkpoint scores between 0.80 and 0.92, and their average scores 0.7449, better than all five. The noise of the last steps pushes each checkpoint a little off in a random direction, and the average cancels much of it. The library's running mean agrees with ours to 0.00000012, which is rounding.
 
-One condition hides in this trick. The five checkpoints must be close to each other, in the same valley of the loss. Averaging two networks trained from different random starts usually gives a poor network, because their hidden units can be in a different order. The paper averages checkpoints only 10 minutes apart, so the condition holds.
+One condition hides in this trick. The five checkpoints must be close to each other, in the same valley of the loss. Averaging two networks trained from different random starts usually gives a poor network, because their hidden units can be in a different order. The paper averages checkpoints that are only 10 minutes apart, from one run, so they are probably close.
 
 ### Greedy decoding in code
 
-`model.generate` hides the decoding loop. Here we write it ourselves around the released Marian model. We use the model only for one thing: given the source and the tokens so far, give the log probability of every possible next token.
+`model.generate` hides the decoding loop. Here we write it ourselves around the released Marian model. The excerpts on this page use names from the top of [`tx_part6_code.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part6_code.py), which holds the imports and loads the model. `START` begins a translation, `EOS` ends it, and `PAD` fills empty places. We use the model only for one thing: given the source and the tokens so far, give the log probability of every possible next token.
 
 ```python
 @torch.no_grad()
@@ -348,9 +413,11 @@ def beam_search(text, k=4, alpha=0.6, lp=lp_hf, extra=50):
 
 Walk through one step. `total` is a table with one row per open sentence and one column per token: 4 × 58,101 scores. `flatten().topk(2 * k)` takes the best 8 of all of them at once, so two candidates may come from the same sentence. `divmod(idx, V)` turns a position in the flat list back into (sentence, token). We take 8 and not 4 because some of the best may be end tokens. Those leave the beam, and we still want 4 open sentences for the next step.
 
-The stop rule needs care. A finished sentence can still lose to an open one that ends later with a better score. So the search stops only when 4 sentences are finished, and the best open sentence cannot beat the worst finished one. The open sentence is scored as if it ended now. This is the library's rule, and we copied it to get the same output.
+The stop rule needs care. A finished sentence can still lose to an open one that ends later with a better score. So the search stops only when 4 sentences are finished, and the best open sentence cannot beat the worst finished one. The open sentence is scored as if it ended now.
 
-There are two length penalties in the code. The paper uses GNMT's $$((5 + n)/6)^{\alpha}$$, the formula above. Hugging Face's `length_penalty=0.6` uses $$n^{\alpha}$$ instead, where $$n$$ counts the new tokens including the end token. Both grow with the length, so both work against short outputs, but they give different numbers.
+That is a shortcut, not a guarantee: a longer sentence is divided by a larger number, so its score could still rise. This is the library's default rule, and we copied it to get the same output. Our short version also expects that at least one sentence ends before the limit.
+
+There are two length penalties in the code. The paper uses GNMT's $$((5 + n)/6)^{\alpha}$$, our formula with the length $$|Y| = n$$. Hugging Face's `length_penalty=0.6` uses $$n^{\alpha}$$ instead, where $$n$$ counts the new tokens including the end token. Both grow with the length, so both work against short outputs, but they give different numbers.
 
 **Method 2: with the library.** `model.generate(**x, num_beams=4, length_penalty=0.6, max_new_tokens=n + 50)`. We compared the tokens and the final score, then ran our search again with the paper's penalty:
 
@@ -367,7 +434,65 @@ length 4, log P -2.0: GNMT factor 1.275 -> -1.568;  library factor 2.297 -> -0.8
 length 8, log P -2.4: GNMT factor 1.590 -> -1.509;  library factor 3.482 -> -0.689
 ```
 
-Our beam search gives the library's tokens and the library's score to four decimals. On the second sentence, it finds "immer noch", the better German that greedy decoding missed. The paper's penalty picks the same translations here, with other score values. The last two lines redo the worked example above with both penalties. Both prefer the longer candidate, and the library's factor grows faster.
+Our beam search gives the library's tokens and the library's score to four decimals. On the second sentence, it finds "immer noch", the better German that greedy decoding missed. The paper's penalty picks the same translations here, with other score values. The last two lines redo the worked example with both penalties. Both prefer the longer candidate, and the library's factor grows faster.
+
+> [!TIP] Try it yourself
+> Two finished sentences: A has 3 tokens and $$\log P = -1.5$$, and B has 7 tokens and $$\log P = -1.9$$. Which one wins with the paper's penalty and $$\alpha = 0.6$$?
+>
+> <details><summary>Show the answer</summary>
+>
+> A: $$(8/6)^{0.6} = 1.188$$, so the score is $$-1.262$$. B: $$(12/6)^{0.6} = 1.516$$, so the score is $$-1.254$$. B wins by a little.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Average the last checkpoints.** In our small test, the mean of five was better than each of the five.
+> - **Greedy decoding never goes back.** It wrote "noch" where a German reader expects "immer noch".
+> - **Beam search keeps the 4 best partial sentences.** It found the better sentence, and our code gives the tokens of the library.
+> - **A length penalty helps long sentences,** because each word makes the log probability lower.
+
+## Check yourself
+
+<details><summary>Why does the average of five networks work at all?</summary>
+
+The five copies come from the same run, a few steps apart. They are close to each other, so much of the noise cancels and the knowledge stays.
+
+</details>
+
+<details><summary>Why does our code keep the best 8 extensions and not 4?</summary>
+
+Some of them may end with the end token and leave the beam. We still want 4 open sentences.
+
+</details>
+
+<details><summary>With a beam of 1, what is beam search?</summary>
+
+Greedy decoding.
+
+</details>
+
+**Next:** which of the many settings mattered? The authors [changed them one by one](tr-what-matters-in-the-design.md).
+
+## The paper and the code
+
+`tx_part6_code.py` holds all four functions.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §6.1 · [GNMT, for the length penalty](https://arxiv.org/abs/1609.08144) · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-what-matters-in-the-design
+title: "What Matters in the Design: One Change at a Time"
+description: "One head or thirty-two, two layers or eight, with dropout or without. Table 3 of the paper, and a count of every weight from the shapes alone."
+covers: "§6.2, Table 3"
+-->
+
+A cook wants to know which ingredient makes the soup good. There is only one honest way: leave one out, cook again, taste.
+
+The authors did this with the **Transformer**. They changed one part of the base model at a time, trained it again and wrote down the score. Some parts need two or three settings that change together. This page reads that table. It also shows that you can compute the last column, the number of weights, with a pencil.
+
+You need a few letters to read it. $$N$$ is the number of layers in each half. $$d_{\text{model}}$$ is the length of a word vector, and $$d_{ff}$$ is the wide middle of the feed-forward network. $$h$$ is the number of **attention heads**, the parallel attention steps in a layer. Each head has queries and keys of $$d_k$$ numbers and values of $$d_v$$ numbers.
+
+**Dropout** sets some numbers to 0 in training, and **label smoothing** makes the target a little unsure ([both here](tr-dropout-and-label-smoothing.md)). **BLEU** is [the score for a translation](part-6-results-and-impact.md), and higher is better.
 
 ## Model variations {§6.2}
 
@@ -383,26 +508,85 @@ Section 6.2 is an **ablation study**: change one part of the base model, train i
 >
 > **What it means:**
 >
-> Read the table like a list of recipes that differ from a base recipe. The first row is the base model with all its settings. Each later row writes only the setting that changed; an empty cell means "same as base". So row (C) with "2" under $$N$$ is the base model with 2 layers in place of 6.
+> Read the table like a list of recipes that differ from a base recipe. The first row is the base model with all its settings. Each later row writes only the settings that changed; an empty cell means "same as base". So row (C) with "2" under $$N$$ is the base model with 2 layers in place of 6.
 >
-> The scores come from a different test set than Table 2: newstest2013, the **development set**. Researchers use it to pick settings, and they keep the 2014 set for the final result. This is why the base model has 25.8 here and 27.3 in Table 2. Also, there is no checkpoint averaging in this table.
+> The scores come from a different test set than [the main results in Table 2](part-6-results-and-impact.md): newstest2013, the **development set**. Researchers use it to pick settings, and they keep the 2014 set for the final result. This is why the base model has 25.8 here and 27.3 in Table 2. Also, there is no checkpoint averaging in this table.
 >
 > The two quality columns are perplexity (lower is better) and BLEU (higher is better). The last column is the size of each model in millions of weights.
 
 > [!DEFINITION] Perplexity (PPL)
 > A measure of how unsure a language model is about the next token. It is $$e$$ to the power of the average loss. A perplexity of 4.92 means that the model is as unsure as if it had to choose among about 4.92 equally likely tokens. Lower is better.
 
-The base model has a perplexity of 4.92, so its average loss is $$\ln 4.92 = 1.59$$ per token. The big model has 4.33, a loss of $$\ln 4.33 = 1.47$$. The perplexity is per **wordpiece**, the sub-word units of Part 5, so it cannot be compared with numbers per whole word.
+The base model has a perplexity of 4.92, so its average loss is $$\ln 4.92 = 1.59$$ per token. The big model has 4.33, a loss of $$\ln 4.33 = 1.47$$. The perplexity is per **wordpiece**, [the sub-word units of the paper](part-5-training.md#the-data), so it cannot be compared with numbers per whole word.
 
-### Counting the parameters by hand
+## More heads, or bigger heads? {§6.2}
 
-The last column of Table 3 follows from the shapes alone. Each encoder layer has one attention block (four matrices: $$W^Q$$, $$W^K$$, $$W^V$$ and $$W^O$$), one feed-forward network (two matrices) and two layer norms. Each decoder layer has two attention blocks. The embedding matrix is shared by the encoder input, the decoder input and the output layer (Part 2). We count each matrix with its bias, and use the shared vocabulary of 37,000 tokens from Part 5:
+> [!PAPER] · §6.2
+> [![The rows (A) paragraph of Section 6.2, with single-head and quality also drops off with too many heads highlighted](/img/papers/transformer/p6-rows-a.png)](/img/papers/transformer/p6-rows-a.png)
+>
+> **What it says:** rows (A) change the number of heads and the size of each head, "keeping the amount of computation constant". "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads."
+>
+> **What it means:**
+>
+> Think of a budget of 512 numbers for each token. You can give it to 1 head of 512, 8 heads of 64, or 32 heads of 16. The product $$h \times d_k$$ stays 512, so the work and the weights stay the same. Our count shows it: all rows (A) have 63.1 million weights, and the paper leaves the column empty for them.
+>
+> The result is a sweet spot. One head gets 24.9 BLEU, eight and sixteen heads get 25.8, and thirty-two heads drop back to 25.4. One head can look at only one mix of places at a time, and [several heads can look at several](tr-multi-head-attention.md). But with 32 heads, each head has only 16 numbers for its queries and keys. That may be too few to compare tokens well. The table alone cannot prove the reason.
+
+> [!PAPER] · §6.2
+> [![The paragraph about rows B to E of Table 3, with reducing the attention key size d_k hurts model quality, bigger models are better, dropout is very helpful and nearly identical highlighted](/img/papers/transformer/p6-rows-bcde.png)](/img/papers/transformer/p6-rows-bcde.png)
+>
+> **What it says:** "reducing the attention key size $$d_k$$ hurts model quality". In rows (C) and (D), "bigger models are better, and dropout is very helpful in avoiding over-fitting". Learned positional embeddings give "nearly identical results to the base model".
+>
+> **What it means:**
+>
+> Rows (B) confirm the lesson of rows (A) from another side. With keys of 16 numbers, BLEU falls to 25.1. The authors read this as a hint that the dot product is a weak judge of "how well do these two tokens match", and that a better match function may help. Later work mostly kept the dot product and made the models bigger.
+>
+> Rows (C) show a pattern that later work built on: more weights, better scores. Two layers give 23.7 BLEU; $$d_{\text{model}} = 1024$$ gives 26.0; a wider feed-forward network gives 26.2. Rows (D) show the cost of removing regularisation: with no dropout, BLEU falls from 25.8 to 24.6.
+>
+> Row (E) is the most surprising. [The sinusoids](tr-word-order-from-sines.md) can be replaced by position vectors that the model learns, and nothing changes: 25.7 against 25.8. The authors kept the sinusoids because they may work for sentences longer than any seen in training. BERT and GPT later chose the learned version.
+
+The most useful rows in one table, all from Table 3 of the paper:
+
+| row | what changed | perplexity | BLEU |
+|---|---|---:|---:|
+| base | nothing | 4.92 | 25.8 |
+| (A) | 1 head | 5.29 | 24.9 |
+| (A) | 4 heads | 5.00 | 25.5 |
+| (A) | 16 heads | 4.91 | 25.8 |
+| (A) | 32 heads | 5.01 | 25.4 |
+| (B) | keys of 16 numbers | 5.16 | 25.1 |
+| (B) | keys of 32 numbers | 5.01 | 25.4 |
+| (C) | 2 layers | 6.11 | 23.7 |
+| (C) | 4 layers | 5.19 | 25.3 |
+| (C) | 8 layers | 4.88 | 25.5 |
+| (D) | no dropout | 5.77 | 24.6 |
+| (D) | dropout 0.2 | 4.95 | 25.5 |
+| (D) | no label smoothing | 4.67 | 25.3 |
+| (D) | label smoothing 0.2 | 5.47 | 25.7 |
+| (E) | learned positions | 4.92 | 25.7 |
+| big | wider, 300,000 steps | 4.33 | 26.4 |
+
+Three things are easy to miss. Eight layers did not beat six in BLEU, although their perplexity is lower. So "bigger is better" is a trend, not a rule for every row.
+
+Label smoothing shows the trade that §5.4 describes. Without it, the perplexity is better (4.67), but BLEU is worse (25.3).
+
+And most gaps are small. The paper gives one score for each row and no spread between runs. So do not read much into a difference of 0.1 or 0.2.
+
+{{FIG:sk6_rows|In short: what one change does to the BLEU score of the base model on the development set. The bars start at 23.}}
+
+## Counting the parameters by hand
+
+The last column of Table 3 follows from the shapes alone. Each encoder layer has one attention block (four matrices: $$W^Q$$, $$W^K$$, $$W^V$$ and $$W^O$$), one feed-forward network (two matrices) and two layer norms. Each decoder layer has two attention blocks. The embedding matrix is [shared by the encoder input, the decoder input and the output layer](tr-feed-forward-and-embeddings.md#embeddings-and-the-shared-matrix). We count each matrix with its bias, and use the paper's shared vocabulary of about 37,000 tokens:
 
 $$
 \underbrace{4 \cdot 512^2}_{\text{attention}} + \underbrace{2 \cdot 512 \cdot 2048}_{\text{feed-forward}} = 1{,}048{,}576 + 2{,}097{,}152 = 3{,}145{,}728
 $$
 
-That is the main part of one encoder layer, without the small biases. Our script adds up all the pieces for each row:
+That is the main part of one encoder layer.
+
+Now go on to the total. With the biases and the two norms, the layer has 3,152,384 weights. A decoder layer has one more attention block and one more norm: 4,204,032. Six of each make 44,138,496. The shared table adds $$37{,}000 \times 512 = 18{,}944{,}000$$. Together that is 63,082,496, or 63.1 million.
+
+Our script adds up all the pieces for each row:
 
 ```text
 row                             ours (M) paper (M)
@@ -419,9 +603,9 @@ big                                214.2       213
 base split: encoder 18.9 M, decoder 25.2 M, shared embedding 18.9 M
 ```
 
-Our counts are within about 2 million of the paper's for the base rows, and within 1.2 million for the big model. The paper does not give the exact vocabulary size or how it counted, so a small gap is expected. The shape of the numbers matches well: each change of a row moves our count by the same amount as the paper's.
+Our counts are 1 to 4 million below the paper's numbers, except for the big model, where we are 1.2 million over it. The paper does not give the exact vocabulary size or how it counted, so a small gap is expected. The pattern matches well: from row to row, our count and the paper's move by similar amounts.
 
-The split is worth a look. The shared embedding alone is 18.9 million weights, as much as the whole encoder stack. The released Marian model has 74.4 million weights mostly for this reason: its vocabulary of 58,101 tokens adds $$21{,}101 \times 512 = 10.8$$ million weights to the embedding.
+The split is worth a look. The shared embedding alone is 18.9 million weights, as much as the whole encoder stack. The released Marian model has 74.4 million weights mostly for this reason. Its vocabulary of 58,101 tokens adds $$21{,}101 \times 512 = 10{,}803{,}712$$, or 10.8 million, weights to the embedding.
 
 ### The count in code
 
@@ -480,31 +664,59 @@ Our function and PyTorch agree to the last weight on every row they can both bui
 
 The last two lines test the function on a real network. With Marian's vocabulary, it gives 73,886,208 weights. Marian itself holds 524,288 more, exactly $$2 \times 512 \times 512$$. Marian stores its sine-wave positions as two tables of 512 positions × 512 numbers, one for the encoder and one for the decoder. The paper computes those values with a formula, so our function does not count them. Everything else matches to the last weight.
 
-### More heads, or bigger heads? {§6.2}
+> [!TIP] Try it yourself
+> Count the weights of one encoder layer with $$d_{\text{model}} = 256$$ and $$d_{ff} = 1024$$, without biases and layer norms.
+>
+> <details><summary>Show the answer</summary>
+>
+> Attention: $$4 \times 256^2 = 262{,}144$$. Feed-forward: $$2 \times 256 \times 1024 = 524{,}288$$. Together: 786,432. That is a quarter of the base layer.
+>
+> </details>
 
-> [!PAPER] · §6.2
-> [![The rows (A) paragraph of Section 6.2, with single-head and quality also drops off with too many heads highlighted](/img/papers/transformer/p6-rows-a.png)](/img/papers/transformer/p6-rows-a.png)
->
-> **What it says:** rows (A) change the number of heads and the size of each head, "keeping the amount of computation constant". "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads."
->
-> **What it means:**
->
-> Think of a budget of 512 numbers for each token. You can give it to 1 head of 512, 8 heads of 64, or 32 heads of 16. The product $$h \times d_k$$ stays 512, so the work and the weights stay the same. Our count shows it: all rows (A) have 63.1 million weights, and the paper leaves the column empty for them.
->
-> The result is a sweet spot. One head gets 24.9 BLEU, eight and sixteen heads get 25.8, and thirty-two heads drop back to 25.4. One head can look at only one mix of places at a time; Part 3 showed why several heads help. But with 32 heads, each head has only 16 numbers for its queries and keys, and that is too few to compare tokens well.
+> [!TAKEAWAYS] Key takeaways
+> - **Eight or sixteen heads did best.** One head lost 0.9 BLEU, and thirty-two heads lost 0.4, for the same number of weights.
+> - **Small keys hurt, and more layers helped up to six.** Two layers gave only 23.7.
+> - **Dropout matters:** without it, 24.6 in place of 25.8. Learned positions changed almost nothing.
+> - **The number of weights follows from the shapes.** We count 63.1 million for the base model, and the paper says 65.
 
-> [!PAPER] · §6.2
-> [![The paragraph about rows B to E of Table 3, with reducing the attention key size d_k hurts model quality, bigger models are better, dropout is very helpful and nearly identical highlighted](/img/papers/transformer/p6-rows-bcde.png)](/img/papers/transformer/p6-rows-bcde.png)
->
-> **What it says:** "reducing the attention key size $$d_k$$ hurts model quality". In rows (C) and (D), "bigger models are better, and dropout is very helpful in avoiding over-fitting". Learned positional embeddings give "nearly identical results to the base model".
->
-> **What it means:**
->
-> Rows (B) confirm the lesson of rows (A) from another side. With keys of 16 numbers, BLEU falls to 25.1. The authors read this as a hint that the dot product is a weak judge of "how well do these two tokens match", and that a better match function may help. Later work mostly kept the dot product and made the models bigger.
->
-> Rows (C) show the rule that later defined the field: more weights, better scores. Two layers give 23.7 BLEU; $$d_{\text{model}} = 1024$$ gives 26.0; a wider feed-forward network gives 26.2. Rows (D) show the cost of removing regularisation: with no dropout, BLEU falls from 25.8 to 24.6.
->
-> Row (E) is the most surprising. The sinusoids of Part 2 can be replaced by position vectors that the model learns, and nothing changes: 25.7 against 25.8. The authors kept the sinusoids because they may work for sentences longer than any seen in training. BERT and GPT later chose the learned version.
+## Check yourself
+
+<details><summary>Why do all the rows (A) have the same number of weights?</summary>
+
+The product of heads and numbers per head stays 512, so the matrices keep their size.
+
+</details>
+
+<details><summary>Why does the base model have 25.8 here and 27.3 in Table 2?</summary>
+
+It is another test set, newstest2013, and this table uses no checkpoint averaging.
+
+</details>
+
+<details><summary>What does an ablation not tell you?</summary>
+
+How changes work together, and why a score moves. It shows only that it moved.
+
+</details>
+
+**Next:** does the design work for something that is not a translation? [Grammar trees](tr-parsing-and-what-came-next.md).
+
+## The paper and the code
+
+`tx_part6.py` and `tx_part6_code.py` count the weights in two ways.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §6.2 and Table 3 · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-parsing-and-what-came-next
+title: "A Second Task, the Conclusion and What Came Next"
+description: "The same network writes grammar trees as if they were a foreign language. Then the paper ends with a plan, and we look at what became of it."
+covers: "§6.3, Table 4, §7"
+-->
+
+A key that opens one door may be a lucky fit. If it opens a second door, in another house, you start to think that it is a good key.
+
+The first door was translation. For the second one, the authors chose grammar. The model reads a sentence and must write its tree: which words belong together, and what each group is. This page reads that test, then the conclusion of the paper, and then what other people built from it. The model is a **Transformer**, with an encoder that reads and a decoder that writes.
 
 ## A second task: parsing {§6.3}
 
@@ -524,7 +736,7 @@ Translation is the task the Transformer was designed for. To show that the desig
 >
 > This is harder than it looks, for two reasons. First, the output must be well formed: every opened bracket must close, in the right order. One missing bracket breaks the whole tree. Second, the output is much longer than the input. Our three words became 12 symbols if you count each bracket, label and word. The decoder must keep track of deep nesting over long distances.
 >
-> The data is also small. 40,000 sentences is about 1% of the German translation data. Earlier RNN translation models had failed in this small-data setting.
+> The data is also small. 40,000 sentences is about 1% of the German translation data. Earlier RNN translation models had stayed behind the best parsers in this small-data setting.
 
 > [!DEFINITION] F1 score
 > One number that combines two: **precision** (what fraction of the predicted phrases are correct) and **recall** (what fraction of the true phrases were found). F1 is their harmonic mean, $$F_1 = 2PR / (P + R)$$. It is high only when both are high.
@@ -538,9 +750,13 @@ A tiny example. The true tree of a sentence has 10 phrases. A parser predicts 8 
 >
 > **What it means:**
 >
+> WSJ is the Wall Street Journal, a newspaper. People drew the trees for about 40,000 of its sentences. A predicted phrase counts as correct if it has the right words and the right name. "cat" alone is not correct when the tree says "The cat".
+>
 > The table has three groups, by training data. In the first group, with only the 40,000 WSJ sentences, the Transformer gets 91.3. Only one parser there scores higher: Dyer et al. with 91.7, a model built for parsing. The RNN translation model of Vinyals and Kaiser gets 88.3 on the same data, 3 points lower.
 >
-> In the second group, with millions of extra sentences, the Transformer gets 92.7, the best of its group. Two parsers in the last rows score higher. They use other kinds of training: several tasks at once, or a model that generates trees with a grammar.
+> In the second group, the training also used millions of sentences whose trees came from other parsers. This is called **semi-supervised**. Here the Transformer gets 92.7, the best of its group. Two parsers in the last rows score higher. One learned several tasks at once (Luong et al., 93.0). The other is a model that generates sentence and tree together (Dyer et al., 93.3).
+>
+> Here the text and the table do not agree. The text of §6.3 names only one better model, the Recurrent Neural Network Grammar. That is the parser of Dyer and colleagues. But Table 4 also lists the 93.0 of Luong et al.
 
 > [!PAPER] · §6.3
 > [![The result paragraphs of Section 6.3, with despite the lack of task-specific tuning and even when training only on the WSJ training set of 40K sentences highlighted](/img/papers/transformer/p6-parsing-result.png)](/img/papers/transformer/p6-parsing-result.png)
@@ -549,9 +765,11 @@ A tiny example. The true tree of a sentence has 10 phrases. A parser predicts 8 
 >
 > **What it means:**
 >
-> The key phrase is "lack of task-specific tuning". The authors tried only a few settings: dropout, learning rate and beam size. Everything else stayed as in the English-to-German base model. A network designed for translation, moved almost unchanged to a new task, came close to the best special-purpose parsers.
+> The key phrase is "lack of task-specific tuning". The authors tried only a few settings: dropout, learning rate and beam size. They write that all other parameters stayed as in the English-to-German base model.
 >
-> This is the first sign in the paper of the idea that would define the next years: one architecture for many tasks. The authors do not say it in these words. But a model that translates and parses with the same parts is a general tool, not a translation trick.
+> Some numbers do differ. The parser has 4 layers and vectors of 1,024 numbers, in place of 6 and 512. The vocabulary has 16,000 tokens in the small setting and 32,000 in the large one. The output may be 300 tokens longer than the input, because trees are long. The beam has 21 sentences, and the length penalty is $$\alpha = 0.3$$. A network designed for translation, moved almost unchanged to a new task, came close to the best special-purpose parsers.
+>
+> This is an early sign of an idea that became important in the next years: one architecture for many tasks. The authors do not say it in these words. But a model that translates and parses with the same parts is a general tool, not a translation trick.
 
 ## The conclusion {§7}
 
@@ -562,13 +780,86 @@ A tiny example. The true tree of a sentence has 10 phrases. A parser predicts 8 
 >
 > **What it means:**
 >
-> The first paragraph repeats the claim of the title: no recurrence, only attention. The second gives the evidence in two words: faster and better. Parts 4 and 5 showed why it is faster. Every position of a sentence is computed at the same time, so the graphics cards stay busy.
+> The first paragraph repeats the claim of the title: no recurrence, only attention. The second gives the evidence in two words: faster and better. [The missing chain of waiting steps](tr-waiting-steps-and-paths.md) explains why it is faster. Every position of a sentence is computed at the same time, so the graphics cards stay busy.
 >
-> The third paragraph is a plan, and almost every item came true. "Images" became the Vision Transformer. "Local, restricted attention" became the windowed attention of later image models. "Audio" became speech models that are Transformers. "Less sequential generation" is the one item that stayed hard: the decoder still writes one token at a time, as in Part 3.
+> The third paragraph is a plan, and later work took up most of it. "Images" became the Vision Transformer. "Local, restricted attention" became the windowed attention of later image models. "Audio" became speech models that are Transformers. "Less sequential generation" is the one item that stayed hard: most decoders still [write one token at a time](tr-teacher-forcing-and-writing.md).
+
+## The series in one page
+
+Here is the whole story in a few lines. [The older models](background-the-road-to-the-transformer.md) read a sentence one word at a time, and attention was only a helper. [Part 1](part-1-the-big-idea.md) gave the idea: drop the recurrence and keep only attention.
+
+Part 2 built [the stacks](part-2-the-architecture.md), [the feed-forward networks and embeddings](tr-feed-forward-and-embeddings.md) and [the positions](tr-word-order-from-sines.md). Part 3 opened [the attention equation](part-3-attention.md) and [its heads](tr-multi-head-attention.md). Part 4 counted [the work](part-4-why-self-attention.md), [the waiting and the path](tr-waiting-steps-and-paths.md).
+
+[Part 5](part-5-training.md) trained the model in 12 hours. [Part 6](part-6-results-and-impact.md) measured the scores and the cost.
+
+{{FIG:sk6_family|In short: three families of models that grew from this paper.}}
+
+### What came after
+
+The effect went far beyond translation. Some later models kept only one half, and some changed the input:
+
+- **Encoder only.** BERT (2018) kept only the encoder stack and trained it to fill in hidden words. It became the standard model for understanding text. The [BERT series](/papers/bert/) explains it.
+- **Decoder only.** GPT (2018) kept only the decoder stack with its causal mask, without the attention to an encoder, and trained it to predict the next token. Most of today's large language models have this form. They still use the same kinds of blocks: attention, feed-forward network, residual connections and layer norm.
+- **Other inputs.** The Vision Transformer (2020) cut images into patches, treated each patch as a word and read them with an encoder. Images were on the list of §7. The [ViT series](/papers/vit/) explains it. The [SAM series](/papers/sam/) shows a large image model built on it, with the "local, restricted attention" of §7 in the form of windows.
+- **Bigger.** Rows (C) of Table 3 said "bigger models are better". Later work turned that remark into a rule: scale the weights, the data and the compute together, and the loss falls in a predictable way.
+
+The base model of this paper has 65 million weights. Its block design is still at the core of today's large language models, which are many times bigger.
+
+> [!TIP] Try it yourself
+> A parser predicts 12 phrases, and 9 of them are right. The true tree has 15. Compute precision, recall and F1.
+>
+> <details><summary>Show the answer</summary>
+>
+> $$P = 9/12 = 0.75$$ and $$R = 9/15 = 0.60$$. $$F_1 = 2 \times 0.75 \times 0.60 / 1.35 = 0.667$$, or 66.7.
+>
+> </details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **A tree can be written as a line of brackets.** So the same encoder and decoder can learn it.
+> - **With only 40,000 sentences** the model got 91.3 F1, and 92.7 with about 17 million extra ones.
+> - **It was not the best of all.** Table 4 lists 93.3 and 93.0 for two other parsers.
+> - **What came next:** models with only the encoder, models with only the decoder, and the same blocks for other inputs, such as images.
+
+## Check yourself
+
+<details><summary>Why is parsing hard for a model that writes one token after the other?</summary>
+
+Every bracket must close in the right order, and the output is much longer than the input.
+
+</details>
+
+<details><summary>What does "semi-supervised" mean here?</summary>
+
+The training also used about 17 million sentences whose trees came from other parsers, not from people.
+
+</details>
+
+<details><summary>Which plan of the conclusion is still hard?</summary>
+
+Writing less sequentially. Most decoders still write one token at a time.
+
+</details>
+
+**Next:** the appendix of the paper shows pictures of [what single heads look at](tr-inside-the-heads.md).
+
+## The paper and the code
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), §6.3, Table 4 and §7 · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+
+<!--PAGE
+slug: tr-inside-the-heads
+title: "Inside the Heads: What Do They Look At?"
+description: "One head links 'making' to 'more difficult' across five words. The three pictures of the appendix, and the same test on a released model, where one of them does not repeat."
+covers: "Appendix, Figures 3, 4 and 5"
+-->
+
+Watch the eyes of someone who reads, and you learn what the reader looks for. At the word "its", the eyes jump back a few words. Whose?
+
+A **head** is one of the eight small attention steps inside a layer of the Transformer. For every word it writes down how much it looks at every other word, and these numbers add up to 1. So we can watch its eyes. The appendix of the paper shows three such pictures. We look at them, and then we watch the heads of a released model on the same sentences.
 
 ## Inside the heads: the appendix {§Appendix}
 
-The appendix has no text, only three figures. Each shows the attention of one head in layer 5 of the 6 encoder layers. They answer a question that the numbers cannot: what do the heads actually look at?
+The appendix has no text, only three figures. All come from layer 5 of the 6 encoder layers, and each shows several heads or compares two. They answer a question that the numbers cannot: what do the heads actually look at?
 
 > [!PAPER] · Figure 3
 > [![Figure 3 of the paper: the sentence It is in this spirit that a majority of American governments have passed new laws since 2009 making the registration or voting process more difficult, written twice. Coloured lines go from the word making to more and difficult. The caption says that many heads attend to a distant dependency of the verb making, completing the phrase making more difficult](/img/papers/transformer/p6-figure3.png)](/img/papers/transformer/p6-figure3.png)
@@ -577,7 +868,7 @@ The appendix has no text, only three figures. Each shows the attention of one he
 >
 > **What it means:**
 >
-> Read the figure as two copies of the same sentence, one above the other. A line goes from a word on top to a word below when the top word looks at the bottom word. The thicker the line, the larger the attention weight. All the thick lines from "making" end on "more" and "difficult".
+> Read the figure as two copies of the same sentence, one over the other. A line goes from a word in the top copy to a word in the bottom copy when the first looks at the second. The thicker the line, the larger the attention weight. All the thick lines from "making" end on "more" and "difficult".
 >
 > The point is the grammar. "Making ... more difficult" is one phrase, cut apart by five words. To translate "making", the model must know what is being made, and how. An RNN would have to carry "making" through seven steps to meet "difficult". Here, one head connects the two words in one step, at any distance.
 
@@ -595,13 +886,13 @@ We gave the same sentence to the released Marian model and printed where "making
   head 8: </s> 0.36, . 0.22, ▁making 0.07   | weight on tokens 5 or more away: 0.77
 ```
 
-{{FIG:p6_making|Attention from the word "making" in the 8 heads of encoder layer 5 of the released Marian model. Darker cells mean more weight. Head 3 puts 0.71 on "difficult" and 0.29 on "more"; head 6 puts 0.69 on "difficult". Head 7 looks only at "making" itself.}}
+{{FIG:p6_making|Attention from the word "making" in the 8 heads of encoder layer 5 of the released Marian model. Darker cells mean more weight. Head 3 puts 0.71 on "difficult" and 0.29 on "more"; head 6 puts 0.69 on "difficult". Head 7 puts 0.99 on "making" itself.}}
 
 The result is close to Figure 3. Head 3 puts all its weight on "difficult" (0.71) and "more" (0.29), six and seven tokens away. Head 6 does almost the same. This is a different model, trained by other people on other data, and it found the same link. Other heads do other things. Head 7 looks only at the word itself, and heads 2 and 8 spread their weight or rest on the end token.
 
 ### The heatmaps in code
 
-Where do these numbers come from? The library returns them if you ask with `output_attentions=True`. But they are only the softmax of Part 3, and we can compute them ourselves from the model's own weights.
+Where do these numbers come from? The library returns them if you ask with `output_attentions=True`. But they are only [the softmax of the attention equation](part-3-attention.md), and we can compute them ourselves from the model's own weights.
 
 **Method 1: from scratch.** We take the vectors that enter encoder layer 5 and apply the layer's query and key matrices. Then we split them into 8 heads and compute $$\text{softmax}(QK^\top / \sqrt{d_k})$$ for each head.
 
@@ -660,7 +951,7 @@ def text_heatmap(rows, labels):
 columns: 27 tokens; "making" is column 18, "more" is 24, "difficult" is 25
 ```
 
-Read it like the figure. Head 7's "@" sits in column 18: "making" looks at itself with weight 0.99. Heads 3 and 6 have their dark marks in columns 24 and 25, "more" and "difficult". Head 8 puts its marks at the right edge, on the full stop and the end token. The SVG figure above is the same table, drawn with more shades and the words as labels.
+Read it like the figure. Head 7's "@" sits in column 18: "making" looks at itself with weight 0.99. Heads 3 and 6 have their dark marks in columns 24 and 25, "more" and "difficult". Head 8 puts its marks at the right edge, on the full stop and the end token. The heatmap of "making" is the same table, drawn with more shades and the words as labels.
 
 > [!PAPER] · Figure 4
 > [![Figure 4 of the paper: the sentence The Law will never be perfect, but its application should be just, this is what we are missing, in my opinion. Top: all the attention lines of head 5. Bottom: the attention of the word its alone in heads 5 and 6, with sharp lines to Law and application](/img/papers/transformer/p6-figure4.png)](/img/papers/transformer/p6-figure4.png)
@@ -685,9 +976,11 @@ Read it like the figure. Head 7's "@" sits in column 18: "making" looks at itsel
   head 8: </s> 0.34, ▁but 0.14, , 0.07   | weight on tokens 5 or more away: 0.50
 ```
 
-{{FIG:p6_its|Attention from the word "its" in the 8 heads of encoder layer 5 of the released Marian model. Head 3 puts 0.88 on "application". No head of this layer puts much weight on "Law": the largest is 0.02, in head 1.}}
+{{FIG:p6_its|Attention from the word "its" in the 8 heads of encoder layer 5 of the released Marian model. Head 3 puts 0.88 on "application". No head of this layer puts much weight on "Law": the largest is 0.036, in head 4.}}
 
-Here our model does not repeat the paper. Head 3 puts 0.88 on "application", the word that "its" owns, as one head of the paper does. But no head in this layer puts much weight on "Law": the largest value is 0.02. The Marian model still translates "its" as "seine", the correct form, so it must find the link somewhere. It may do so in another layer, or in the decoder. We looked at one layer of one model, so the comparison shows what is possible, not a rule.
+Here our model does not repeat the paper. Head 3 puts 0.88 on "application", the word that "its" owns, as one head of the paper does. But no head in this layer puts much weight on "Law": the largest value is 0.036, in head 4. Marian still translates "its" as "seine", the correct form, in a shorter version of this sentence.
+
+We do not know how. The link may be in another layer or in the decoder. We looked at one layer of one model, so the comparison shows what is possible, not a rule.
 
 > [!PAPER] · Figure 5
 > [![Figure 5 of the paper: the same Law sentence twice, with the full attention of two different heads of layer 5, one drawn in green and one in red. The patterns of the two heads differ](/img/papers/transformer/p6-figure5.png)](/img/papers/transformer/p6-figure5.png)
@@ -698,44 +991,52 @@ Here our model does not repeat the paper. Head 3 puts 0.88 on "application", the
 >
 > Compare the two pictures. In the red head, most words send one strong line to a word close by, often the next word or the one before. It works like a reader who checks the neighbours of each word. In the green head, many lines cross the sentence and gather on a few words, such as "missing" and "application". That head collects information from far away.
 >
-> No one told the heads to split the work in this way. The training only asked for good translations. The division of labour came from the training itself, as Part 3 suggested when it explained why multi-head attention helps. Our Marian heads show the same variety. One head looks only at the word itself, one jumps six or seven words ahead, and one rests on the end token.
+> No one told the heads to split the work in this way. The training only asked for good translations. The division of labour came from the training itself. Our Marian heads show the same variety. One head looks almost only at the word itself, one jumps six or seven words ahead, and one rests on the end token.
 
 > [!DEFINITION] Anaphora
 > A word that points back to an earlier word for its meaning, like "its", "she" or "this". The earlier word is the **antecedent**. In "The Law ... its application", "its" is the anaphor and "Law" is the antecedent.
 
-## The series in one page, and what came after
+<figure><img src="/img/papers/transformer/part6-run.png" alt="Terminal output of tx_part6.py: the training cost in FLOPs, the parameter counts of the Table 3 rows, the Marian translation with greedy and beam search, and the attention of the words making and its in encoder layer 5" loading="lazy" /><figcaption>The output of tx_part6.py, as it ran for this article.</figcaption></figure>
 
-This series read the paper from its title to its appendix. The [Background](background-the-road-to-the-transformer.md) showed the problem: RNNs read a sentence one word at a time, and attention was only a helper. [Part 1](part-1-the-big-idea.md) gave the idea: drop the recurrence and keep only attention.
-
-[Part 2](part-2-the-architecture.md) built the stacks, the feed-forward networks, the embeddings and the sine-wave positions. [Part 3](part-3-attention.md) opened the attention equation and its heads. [Part 4](part-4-why-self-attention.md) showed why attention wins: few sequential steps and short paths between any two words. [Part 5](part-5-training.md) trained the model in 12 hours. This part showed the scores, the cost and the ablations.
-
-{{FIG:sk6_family|In short: three families of models that grew from this paper.}}
-
-The impact came fast and went far beyond translation:
-
-- **Encoder only.** BERT (2018) kept only the encoder stack and trained it to fill in hidden words. It became the standard model for understanding text. The [BERT series](/papers/bert/) explains it.
-- **Decoder only.** GPT (2018) kept only the decoder stack with its causal mask, and trained it to predict the next token. Its descendants are today's large language models. They still use the same block: attention, feed-forward network, residual connections and layer norm.
-- **Other inputs.** The Vision Transformer (2020) cut images into patches and treated each patch as a word, as §7 had planned. The [ViT series](/papers/vit/) explains it. The [SAM series](/papers/sam/) shows a large image model built on it, with the "local, restricted attention" of §7 in the form of windows.
-- **Bigger.** Rows (C) of Table 3 said "bigger models are better". Later work turned that remark into a rule: scale the weights, the data and the compute together, and the scores improve in a predictable way.
-
-The base model of this paper has 65 million weights. Its block design is still at the core of the largest models in use today.
+> [!TIP] Try it yourself
+> Head 6 gives "making" the weights 0.69 on "difficult", 0.12 on "more" and 0.04 on the end token. How much is left for all the other 24 tokens?
+>
+> <details><summary>Show the answer</summary>
+>
+> $$1 - 0.69 - 0.12 - 0.04 = 0.15$$.
+>
+> </details>
 
 > [!TAKEAWAYS] Key takeaways
-> - **BLEU counts shared word groups.** It is the geometric mean of the precisions of 1- to 4-word groups, times a penalty for short outputs. In our toy example, one wrong word cut the score from 100 to 53.7. Our BLEU in Python gives sacreBLEU's numbers.
-> - **Better and cheaper at once.** The big model got 28.4 BLEU on English-to-German, more than 2 points above every earlier result, ensembles included. The base model (27.3) beat them all at $$3.3 \cdot 10^{18}$$ operations.
-> - **The cost is time × cards × speed.** 12 hours × 8 cards × 9.5 TFLOPS gives $$3.28 \cdot 10^{18}$$; 3.5 days gives $$2.30 \cdot 10^{19}$$. Both match Table 2.
-> - **English-to-French: 41.0 or 41.8.** The text and Table 2 disagree. Either way, the cost is less than a quarter of the best earlier single model.
-> - **Decoding settings matter.** The last 5 or 20 checkpoints are averaged, and beam search uses 4 beams and a length penalty with $$\alpha = 0.6$$. Our own beam search gives the same tokens as `model.generate`, and it fixed a greedy "noch" into "immer noch".
-> - **Eight heads is a sweet spot.** With the same budget of 512 numbers, 1 head loses 0.9 BLEU and 32 heads lose 0.4. Keys that are too small hurt.
-> - **Bigger is better, dropout helps, and learned positions work as well as sinusoids.** 2 layers give 23.7 BLEU; no dropout gives 24.6; learned positions give 25.7 against 25.8.
-> - **The size follows from the shapes.** Our count from the shapes gives 63.1 million weights for the base model (paper: 65) and 214.2 million for the big model (paper: 213).
-> - **One design, a second task.** With little tuning, a 4-layer Transformer parsed English at 91.3 F1 from 40,000 sentences, close to parsers built for the task.
-> - **Heads specialise.** In a released Marian model, one head links "making" to "more difficult" with all its weight, as in Figure 3. The "its" to "Law" link of Figure 4 did not show in the same layer.
+> - **Heads can link distant words in one step.** In the paper and in our model, heads connect "making" with "more difficult".
+> - **Different heads do different things.** One looks almost only at the word itself, one at a word six or seven places away.
+> - **Not everything repeats.** In our model, no head of layer 5 links "its" clearly with "Law".
+> - **An attention map is a clue,** not a proof of how the model decides.
 
-The code of the sections "in code" is in [`tx_part6_code.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/transformer/tx_part6_code.py), and its full output is in `results/part6_code_stdout.txt`. [Part 7](part-7-build-it-from-scratch.md) builds the whole Transformer from scratch.
+## Check yourself
 
-<figure><img src="/img/papers/transformer/part6-run.png" alt="Terminal output of tx_part6.py: the training cost in FLOPs, the parameter counts of the Table 3 rows, the Marian translation with greedy and beam search, and the attention of the words making and its in encoder layer 5" loading="lazy" /><figcaption>The output of tx_part6.py, as it ran for this article.</figcaption></figure>
+<details><summary>Why do we not need the values <i>V</i> for these pictures?</summary>
+
+The weights come from queries and keys only. The values are mixed afterwards.
+
+</details>
+
+<details><summary>Our model writes the correct "seine", but no head in layer 5 finds "Law". Is that a contradiction?</summary>
+
+No. Another layer or the decoder may make the link. Or the model chose the right form for another reason. We looked at one layer.
+
+</details>
+
+<details><summary>Who decided which head does what?</summary>
+
+Nobody. It came out of the training.
+
+</details>
+
+**Next:** you have seen every part, so now [build the whole model](part-7-build-it-from-scratch.md).
 
 ## The paper and the code
 
-[Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017) · [official code (tensor2tensor)](https://github.com/tensorflow/tensor2tensor) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)
+`tx_part6.py` prints the weights. `tx_part6_code.py` computes them by hand.
+
+[Attention Is All You Need](https://arxiv.org/abs/1706.03762), Appendix · [the released model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/transformer)

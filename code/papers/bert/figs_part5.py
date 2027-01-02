@@ -387,7 +387,7 @@ def ppl():
           text(633, 128, f'ppl = e^{r["bert_mean_nll"]:.4f} = {r["bert_ppl"]:.2f}', 't-big', 'middle'),
           text(633, 152, 'about as unsure as a pick', 't-muted', 'middle'), text(633, 168, f'among {r["bert_ppl"]:.1f} equal words', 't-muted', 'middle')]
     b.append(text(14, 210, f'Same three words for GPT-2, which sees only the left side: perplexity {r["gpt2_ppl"]:.2f}. "key" alone gets p = {r["gpt2"][1]["p"]:.4f}.', 't-tick'))
-    return svg(760, 224, 'Perplexity of bert-base-uncased on one sentence with three masked words. The model gives the true words probabilities 0.9586, 0.1324 and 0.1823; their minus logs average 1.2554; e to that power is a perplexity of 3.51.', b)
+    return svg(760, 224, 'Perplexity of bert-base-uncased on one sentence with three masked words. The model gives the true words probabilities 0.9586, 0.1324 and 0.1823; their minus logs average 1.2556; e to that power is a perplexity of 3.51.', b)
 
 
 F['p5_ppl'] = ppl()

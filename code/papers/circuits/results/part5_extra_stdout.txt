@@ -1,0 +1,8 @@
+== 7b. TERM IMPORTANCE AGAIN: THE FINAL SCALE FROZEN, OR COMPUTED FROM THE PARTIAL SUM (3,072 tokens of WikiText)
+  direct path                        loss 10.106 with the frozen scale, 10.556 with its own scale
+  + single heads                     loss 6.064 with the frozen scale, 6.098 with its own scale
+  + virtual heads, real words only   loss 5.989 with the frozen scale, 6.016 with its own scale
+  + virtual heads, start token only  loss 5.164 with the frozen scale, 5.159 with its own scale
+  + all virtual heads                loss 4.931 with the frozen scale, 4.931 with its own scale
+  an even guess: 10.78; the direct path gains 0.68 with the frozen scale, 0.23 with its own
+  virtual heads through real words: 0.07 nats when added first, 0.23 nats when added after the start-token part

@@ -1,0 +1,7 @@
+== E. HEAD 0.3 ON THE LAST " green" OF THREE PROMPTS
+  'I like green tea, so I drink green': weight on ' tea' 0.37; the model gives " tea" 0.897
+    score of " tea" in the head's output 2.62; divided by the final layer-norm scale 0.493: +5.32 to the logit
+  'Some tea is good, so I drink green': weight on ' tea' 0.38; the model gives " tea" 0.917
+    score of " tea" in the head's output 2.63; divided by the final layer-norm scale 0.476: +5.53 to the logit
+  'I like green apples and tea, so I drink green': weight on ' apples' 0.13, ' tea' 0.30; the model gives " tea" 0.818
+    score of " tea" in the head's output 2.43; divided by the final layer-norm scale 0.488: +4.99 to the logit

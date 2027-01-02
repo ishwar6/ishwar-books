@@ -154,7 +154,7 @@ A ResNet would need about 153 exaFLOPs, and the ViT needed 55. That is 2.8 times
 Two of our three ratios lie inside "2 to 4". ViT-L/32 comes out higher, at 6.0. The paper does not say how it read its range, and a different way to draw the line gives a different ratio. In all three the ViT is cheaper. The three best ViTs score above every ResNet in the table, so for them there is no ratio at all.
 
 > [!WARNING] What this study does not show
-> It counts pre-training on 303 million pictures. With less data the result changes: [Part 4](part-4-results.md) showed that ResNets win on small sets. Also, FLOPs are not seconds. And each point is one training run, so small gaps between two models can be luck.
+> It counts pre-training on 303 million pictures. With less data the result changes: [the data experiment](vit-how-much-data.md) showed that ResNets win on small sets. Also, FLOPs are not seconds. And each point is one training run, so small gaps between two models can be luck.
 
 ## Why does a ResNet help only small ViTs?
 

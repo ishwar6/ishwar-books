@@ -184,7 +184,7 @@ rnd = torch.randint(1000, 10000, (8, 50), generator=g)
 rep = torch.cat([torch.full((8, 1), m.tokenizer.bos_token_id), rnd, rnd], 1)
 _, rc = m.run_with_cache(rep)
 pr = rc['blocks.1.attn.hook_pattern']                                    # [8, H, 101, 101]
-ind = [float(pr[:, h].diagonal(-49, -2, -1)[:, 1:].mean()) for h in range(NH)]
+ind = [float(pr[:, h].diagonal(-49, -2, -1)[:, 2:].mean()) for h in range(NH)]
 R['induction_score'] = ind
 log('  layer-1 heads, induction score on repeated random tokens (Part 6): ' + ', '.join(f'1.{h} {v:.2f}' for h, v in enumerate(ind)))
 

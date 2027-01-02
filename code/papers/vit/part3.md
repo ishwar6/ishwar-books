@@ -1,13 +1,15 @@
 ---
-title: "Fine-tuning, Higher Resolution and the Setup"
-description: "How a pre-trained ViT is adapted to a new task, why it is fine-tuned on bigger pictures, and the full training recipe behind every result. We swap the head, stretch the position embeddings, fine-tune on ten classes and solve the few-shot metric by hand."
+title: "Adapting ViT to a New Task"
+description: "Section 3.2 by hand: a new head that starts at zero, larger pictures, and a table of positions that must be stretched like a map. Tested on the released ViT-B/16."
 part: 3
-covers: "§3.2, §4 (opening), §4.1, Tables 1, 3 and 4, Appendix B.1 and B.1.1"
+covers: "§3.2, Appendix B.1.1 (the head)"
 date: 2026-10-17
 tags: [vit, vision-transformer, fine-tuning, transfer-learning, computer-vision]
 ---
 
-[Part 2](part-2-the-model.md) built ViT from pixels to a class label. A model is only half of a paper, though. The other half is how it is trained, adapted and measured, and that half decides every number in the results.
+A Vision Transformer (ViT) has learned to name 21,843 kinds of things in 14 million pictures. You need it for ten. Your pictures are also larger than the ones it was trained on. What can you keep, what must go, and what has to be stretched?
+
+The paper answers in one short section. Two things change: the last layer, and the table that tells the model where each patch stands. We do both here on a real model and measure what happens.
 
 ## Fine-tuning: a new head for a new task {§3.2}
 
@@ -24,13 +26,13 @@ tags: [vit, vision-transformer, fine-tuning, transfer-learning, computer-vision]
 >
 > The word "zero-initialized" looks like a detail, but it has a clean effect that we can measure. At the first step every class gets the same score, and the body of the network receives no gradient at all. We check this below.
 
-> [!DEFINITION] Downstream task
-> The task you actually care about, after pre-training: classifying pets, flowers or medical scans. "Downstream" because it comes after the big pre-training run, and usually has far fewer labelled pictures. [Part 1](part-1-the-big-idea.md) defines pre-training and fine-tuning.
+> [!DEFINITION] Fine-tuning and downstream task
+> **Pre-training** is the long first training on a very large set of pictures. **Fine-tuning** is a short second training on the task you care about. That task is called **downstream**, because it comes after.
 
 > [!DEFINITION] Zero initialisation
 > Starting a layer with every weight and bias equal to 0, instead of small random numbers. A zero layer outputs 0 for every input, so at the start it says nothing and adds no noise.
 
-The released ViT-B/16 checkpoint pre-trained on ImageNet-21k shows the old head. It ends in a "pre-logits" layer, a $$768 \times 768$$ matrix with a tanh (Part 2 met it as the library's "pooler"). The 21,843-class layer on top of it was not released. Appendix B.1.1 says what is removed:
+The released ViT-B/16 that was pre-trained on ImageNet-21k still has part of its old head. It is a "pre-logits" layer, a matrix of 768 × 768 followed by a tanh curve. The layer for the 21,843 classes on top of it was not released. Appendix B.1.1 says what is removed:
 
 > [!PAPER] · Appendix B.1.1
 > [![Appendix B.1.1: when transferring ViT models to another dataset, we remove the whole head (two linear layers) and replace it by a single, zero-initialized linear layer outputting the number of classes required by the target dataset. We found this to be a little more robust than simply re-initializing the very last layer](/img/papers/vit/p3-b11-head.png)](/img/papers/vit/p3-b11-head.png)
@@ -39,11 +41,11 @@ The released ViT-B/16 checkpoint pre-trained on ImageNet-21k shows the old head.
 >
 > **What it means:**
 >
-> The pre-training head has two layers: the pre-logits layer and the class layer. A common habit is to keep the first and replace only the second. The paper removes both, so the new task reads the [class] token's representation directly, as Equation 4 of Part 2 defines it.
+> The pre-training head has two layers: the pre-logits layer and the class layer. A common habit is to keep the first and replace only the second. The paper removes both, so the new task reads the [class] token's representation directly, as [Equation 4](vit-one-encoder-layer.md) defines it.
 >
 > "A little more robust" is an honest phrase. The authors do not claim it is much better, only that it worked a little more reliably. One way to read it: the pre-logits layer was shaped to serve 21,843 classes. For a new task, it is one more layer that must unlearn that shape.
 
-`vit_part3_finetune.py` loads the ImageNet-21k checkpoint into a 10-class classifier, sets the new head to zero and runs one batch of 32 Imagenette pictures through it. (Imagenette is a small public set of 10 ImageNet classes, described in the fine-tuning run below.)
+We load this model into a classifier for 10 classes, set the new head to zero, and send in one batch of 32 pictures. They come from Imagenette, a small public set with 10 easy ImageNet classes.
 
 ```python
 model = ViTForImageClassification.from_pretrained('google/vit-base-patch16-224-in21k', num_labels=10)
@@ -65,15 +67,24 @@ loss = F.cross_entropy(model(pixel_values=x).logits, y); loss.backward()
   for comparison, a random head (normal, std 0.02): loss 2.3175, gradient reaching the body: norm 0.561, logits of picture 1 range -0.13 to 0.13
 ```
 
-The loss of the first step is exactly $$\ln 10$$, because ten equal scores give each class a probability of 0.1. The more surprising line is the last one: the body gets a gradient of exactly 0. The chain rule explains it. The gradient that flows back into the [class] token is the head's weight matrix times the error of each class:
+The first loss is exactly $$\ln 10$$. Ten equal scores give each class a probability of 0.1, and the loss is minus the logarithm of the probability of the right class: $$-\ln 0.1 = 2.3026$$.
+
+The last lines are the surprise. The body gets a gradient of exactly 0. A **gradient** says how each weight should change to lower the loss. To see why it is 0, write the scores as $$\mathbf{s} = W\mathbf{y}$$. Here $$\mathbf{y}$$ holds the 768 numbers that stand for the picture. $$W$$ is the new head, written here with one row for each of the 10 classes.
+
+1. For a softmax with this loss, the gradient for the scores is $$\mathbf{p} - \mathbf{t}$$. $$\mathbf{p}$$ holds the ten probabilities. $$\mathbf{t}$$ is 1 for the right class and 0 for the others ("one-hot"). So the gradient is negative for the right class, and a training step raises its score.
+2. A small change of $$\mathbf{y}$$ changes the scores through $$W$$. So the gradient travels back through $$W$$:
 
 $$
-\frac{\partial \mathcal{L}}{\partial \mathbf{y}} = W_{\text{head}}^\top\,(\mathbf{p} - \mathbf{t}) = \mathbf{0} \quad \text{when } W_{\text{head}} = \mathbf{0}
+\frac{\partial \mathcal{L}}{\partial \mathbf{y}} = W^\top(\mathbf{p} - \mathbf{t}) = \mathbf{0} \quad \text{when } W = \mathbf{0}
 $$
 
-Here $$\mathbf{y}$$ is the image representation (768 numbers) and $$W_{\text{head}}$$ the new $$10 \times 768$$ head. $$\mathbf{p}$$ holds the 10 predicted probabilities, and $$\mathbf{t}$$ is the one-hot target (1 for the right class, 0 for the rest). The head itself does get a gradient, $$(\mathbf{p} - \mathbf{t})\,\mathbf{y}^\top$$ averaged over the batch, because $$\mathbf{y}$$ is not zero. So step 1 changes only the head. From step 2 on, the head is no longer zero and the body starts to move.
+3. The head itself gets the gradient $$(\mathbf{p} - \mathbf{t})\,\mathbf{y}^\top$$. That is not zero, because $$\mathbf{y}$$ is not zero.
 
-A random head does the opposite. Its scores are noise (−0.13 to 0.13 here), and its loss starts above $$\ln 10$$, at 2.3175. That noise sends a gradient of size 0.561 into all 85.8 million pre-trained numbers on the very first step. The zero head lets the pre-trained body wait until the head has learned something sensible.
+With two classes and $$\mathbf{y} = (2, 1)$$: both probabilities are 0.5. If class 1 is right, $$\mathbf{p} - \mathbf{t} = (-0.5, 0.5)$$. The head gets the gradient rows $$(-1, -0.5)$$ and $$(1, 0.5)$$. The body gets zeros.
+
+So step 1 changes only the head. From step 2 on, the head is no longer zero and the body starts to move.
+
+A random head does the opposite. Its scores are noise, and its loss starts at 2.3175, above $$\ln 10$$. That noise sends a gradient of size 0.561 into all 85.8 million trained weights in the first step. The zero head lets the body wait until the head has learned something.
 
 {{FIG:p3_head_swap|The head swap. Left: the ImageNet-21k checkpoint ends in a pre-logits layer (768 × 768, tanh) and a 21,843-class layer. Both are removed. Right: one new 768 × 10 layer of zeros reads the [class] representation. At step 0 all ten scores are 0, the loss is ln 10 = 2.3026, the head gets a gradient and the body gets none.}}
 
@@ -90,18 +101,15 @@ A random head does the opposite. Its scores are noise (−0.13 to 0.13 here), an
 >
 > Keep the patch at 16 × 16 pixels and the picture at 384, and you get $$384/16 = 24$$ patches per side, so 576 patches instead of 196. The weights of the encoder do not care: the same matrices act on every token, however many there are. Only one part of the model has a fixed size, the table of position embeddings. It has 197 rows, and the longer sequence needs 577.
 
-> [!DEFINITION] Resolution
-> The size of the picture in pixels, here width × height: 224 × 224 or 384 × 384. More pixels show smaller details, and for ViT they also mean more patches, so more tokens and more compute.
-
-The arithmetic, with the symbols of Part 2 ($$N = HW/P^2$$):
+The arithmetic for patches of side $$P = 16$$, with $$N = HW/P^2$$:
 
 $$
 N_{224} = \frac{224 \times 224}{16^2} = 14 \times 14 = 196, \qquad N_{384} = \frac{384 \times 384}{16^2} = 24 \times 24 = 576
 $$
 
-So the sequence grows from 197 to 577 tokens, about 2.9 times longer. Attention compares every pair of tokens, so its pairs grow from 38,809 to 332,929, about 8.6 times. The whole forward pass of ViT-B/16 grows from about 34.9 to 110.3 billion operations. That is our estimate from the shapes, printed in the Model variants section below.
+With the extra [class] token, the list grows from 197 to 577 tokens, about 2.9 times. Attention compares every pair, so its pairs grow from 38,809 to 332,929, about 8.6 times. The whole work for one picture grows from about 34.9 to 110.3 billion operations. That is our count from the shapes.
 
-The paper cites two sources for "often beneficial". One is BiT, the ResNet baseline we meet below. The other is a paper about exactly this effect:
+Why is a larger size "often beneficial"? One of the two papers that ViT cites for this looks exactly at this effect:
 
 > [!PAPER] Touvron et al. (2019), Fixing the train-test resolution discrepancy · Abstract
 > [![The abstract of Touvron et al. (2019): data-augmentation is key; existing augmentations induce a significant discrepancy between the size of the objects seen by the classifier at train and test time: in fact, a lower train resolution improves the classification at test time. We propose a simple strategy that employs different train and test resolutions, relying on a computationally cheap fine-tuning of the network at the test resolution. A ResNet-50 trained on 128 by 128 images reaches 77.1% top-1 accuracy on ImageNet, and 79.8% when trained at 224 by 224](/img/papers/vit/p3-ext-touvron.png)](/img/papers/vit/p3-ext-touvron.png)
@@ -113,6 +121,8 @@ The paper cites two sources for "often beneficial". One is BiT, the ResNet basel
 > During training, pictures are randomly cropped and zoomed, so objects look larger than in the plain test pictures. Testing at a higher resolution makes test objects larger too, so the two match again. A short fine-tuning at the test resolution then repairs the rest.
 >
 > This is the habit ViT follows: train long at a small size, fine-tune briefly at a larger one. For a CNN the change is easy, because a convolution slides over any size of grid. For ViT one piece does not stretch by itself, and the next sentence of the paper fixes it.
+
+## Stretching the table of positions
 
 > [!PAPER] · §3.2
 > [![The end of Section 3.2: we therefore perform 2D interpolation of the pre-trained position embeddings, according to their location in the original image. Note that this resolution adjustment and patch extraction are the only points at which an inductive bias about the 2D structure of the images is manually injected into the Vision Transformer](/img/papers/vit/p3-interpolation.png)](/img/papers/vit/p3-interpolation.png)
@@ -128,7 +138,7 @@ The paper cites two sources for "often beneficial". One is BiT, the ResNet basel
 > [!DEFINITION] Interpolation
 > Filling in values between known values. If a thermometer reads 10° at noon and 14° at 2 pm, linear interpolation guesses 12° at 1 pm. **Bilinear** interpolation does the same on a grid: first along the rows, then along the columns. **Bicubic** uses 4 × 4 neighbours and a smoother curve.
 
-**A tiny example first.** The official code resizes the grid with `scipy.ndimage.zoom(..., order=1)`, which is linear interpolation in each direction with the corner values kept. On a 2 × 2 grid of single numbers, resized to 3 × 3 ([`vit_part3_posemb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_posemb.py)):
+**A tiny example first.** The official code stretches the grid with linear interpolation in each direction, and keeps the corners. Here a 2×2 grid becomes 3×3 ([`vit_part3_posemb.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_posemb.py)):
 
 ```text
 == 1. resize a 2x2 grid to 3x3 the way the official code does (scipy.ndimage.zoom, order=1 = linear) ==
@@ -143,15 +153,22 @@ Check it by hand. The four corners keep their values 0, 1, 2 and 3. The new top-
 
 {{FIG:p3_interp_tiny|Bilinear interpolation on the smallest grid. Left: a 2×2 grid of values 0, 1, 2, 3. Right: the same grid stretched to 3×3. The corners keep their values; each new cell is the average of the old cells around its place (0.5, 1, 1.5, 2, 2.5).}}
 
-**The formula.** For one new grid row $$i$$ out of $$n_{\text{new}}$$, the place on the old grid of $$n_{\text{old}}$$ rows is
+**The formula.** The old grid has $$n_{\text{old}}$$ rows and the new one $$n_{\text{new}}$$, both counted from 0. First and last row must stay first and last. So row $$n_{\text{new}} - 1$$ must land on $$n_{\text{old}} - 1$$, and the rows between are spread evenly:
 
 $$
 y = i \cdot \frac{n_{\text{old}} - 1}{n_{\text{new}} - 1}, \qquad \text{row}_{\text{new}}(i) = (1 - \delta)\,\text{row}_{\text{old}}(\lfloor y \rfloor) + \delta\,\text{row}_{\text{old}}(\lfloor y \rfloor + 1), \quad \delta = y - \lfloor y \rfloor
 $$
 
-where $$\lfloor y \rfloor$$ is $$y$$ rounded down, and $$\delta$$ is how far the new row sits past that old row. The same rule then runs along the columns. Each "row" here is a whole vector of 768 numbers, so the mix is done number by number. For ViT-B/16 at 384, $$n_{\text{old}} = 14$$ and $$n_{\text{new}} = 24$$. New row 5 sits at $$5 \times 13/23 = 2.8261$$, so it takes 0.1739 of old row 2 and 0.8261 of old row 3.
+| Sign | Meaning |
+|---|---|
+| $$i$$ | a row of the new grid |
+| $$y$$ | its place on the old grid, usually between two rows |
+| $$\lfloor y \rfloor$$ | $$y$$ rounded down: the old row just before it |
+| $$\delta$$ | how far the place lies past that row, from 0 to 1 |
 
-**The real table.** We wrote this rule as a plain loop and ran it on the 14 × 14 × 768 position grid of `google/vit-base-patch16-224`. Then we compared it with SciPy and with the library:
+The same rule then runs along the columns. Each "value" here is a whole vector of 768 numbers, mixed number by number. For ViT-B/16 at 384 pixels, new row 5 sits at $$5 \times 13/23 = 2.8261$$. So it takes 0.1739 of old row 2 and 0.8261 of old row 3.
+
+**The real table.** We wrote this rule as a plain loop and compared it with SciPy and with the library:
 
 ```text
 == 2. the position table of google/vit-base-patch16-224 ==
@@ -164,13 +181,15 @@ where $$\lfloor y \rfloor$$ is $$y$$ rounded down, and $$\delta$$ is how far the
   corner row (0,0) kept by bilinear: max |difference| 0.0e+00
 ```
 
-Our loop equals SciPy's resize to $$2 \times 10^{-15}$$, which is the rounding of 64-bit numbers. The Hugging Face library does something slightly different: it uses bicubic interpolation, not bilinear. The two tables differ by 0.0131 on average, against an average size of 0.0784 for the numbers themselves. So the official and the library versions are close but not the same.
+Our loop agrees with SciPy to $$2 \times 10^{-15}$$, which is rounding. The Hugging Face library does something slightly different: it uses bicubic interpolation. The two tables differ by 0.0131 on average, while the numbers themselves have an average size of 0.0784. They are close, but not the same.
 
-To see what the stretch keeps, take one position row and compare it, by cosine similarity, with every other row. In the 14 × 14 grid, row (3, 10) is most like its four neighbours (0.79 to 0.81) and unlike the far corner (−0.29). After the stretch, the same place on the 24 × 24 grid shows the same pattern, only smoother. Its neighbours are now closer (0.92 to 0.95), because they are made from the same old rows.
+What does the stretch keep? Take the position vector of row 3, column 10, and compare it with all others by their **cosine**. That is 1 for the same direction and 0 for unrelated ones. In the old grid it is most like its four neighbours (0.79 to 0.81) and unlike the far corner (−0.29). After the stretch, the same place shows the same pattern, only smoother (0.92 to 0.95).
 
-{{FIG:p3_posemb_sim|Cosine similarity of one position row with all others, before and after the 2D interpolation. Left: the 14×14 grid of google/vit-base-patch16-224, row (3, 10), bright near itself and dark far away. Right: the 24×24 grid after the bilinear stretch, the same place (5, 18): the same map, stretched. Part 5 reads these maps in full.}}
+{{FIG:p3_posemb_sim|Cosine similarity of one position row with all others, before and after the 2D interpolation. Left: the 14×14 grid of google/vit-base-patch16-224, row (3, 10), bright near itself and dark far away. Right: the 24×24 grid after the bilinear stretch, the same place (5, 18): the same map, stretched.}}
 
-**Does it work?** We ran the ImageNet-fine-tuned ViT-B/16 on the 3,925 validation pictures of Imagenette. We used 224 and 384 pixels, and five versions of the position table. There is no training here at all; only the position table changes.
+## Does it work?
+
+We ran the ViT-B/16 that was fine-tuned on ImageNet on 3,925 pictures of Imagenette. We tried 224 and 384 pixels, and several ways to fill the table. Nothing is trained here.
 
 ```text
 == 4. accuracy on the Imagenette validation set: 3925 pictures (160 px on the short side), device mps ==
@@ -182,17 +201,67 @@ To see what the stretch keeps, take one position row and compare it, by cosine s
   384, no position rows at all (zeros)           accuracy 52.64% (of 10)   13.99% (of 1000)   [297 s]
 ```
 
-The two 2D stretches keep the model working at 384. Over all 1,000 ImageNet classes, accuracy is 84.76% with the official bilinear table and 84.97% with the library's bicubic one, against 83.13% at 224. Read at only the 10 Imagenette classes, all three are almost perfect (99.54% to 99.69%).
+Scored over all 1,000 ImageNet classes, the two stretched maps keep the model working at 384 pixels: 84.76% and 84.97%, against 83.13% at 224.
 
-The wrong stretch is a disaster. Stretching the 196 rows as one list of 576 drops the accuracy to 48.38%. A 1D stretch treats the last patch of one grid row and the first patch of the next as neighbours. So most new rows land in the wrong place. With no position rows at all the model falls to 13.99%; [Part 2](part-2-the-model.md) showed why, since attention alone sees only a bag of patches.
+The wrong stretch is a disaster. Stretch the 196 rows as one list, and the accuracy falls to 48.38%. A list treats the last patch of one row and the first patch of the next as neighbours. So most new vectors land in the wrong place. With no positions at all, the model falls to 13.99%, because attention alone [cannot see order](vit-attention-by-hand.md).
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_vt_stretch"></div><figcaption>One smooth hill on the 14 × 14 grid of positions, and two ways to make it 24 × 24. As a map, the hill stays a hill. As a list, its rows slip against each other and the hill is torn. The accuracy of the real model falls with it.</figcaption></figure>
 
-Two honest limits. This model was never fine-tuned at 384, and the paper always fine-tunes after the stretch. Our numbers show only that the stretched table is a good start. And Imagenette stores its pictures at 160 pixels, so at 384 they are only upscaled, with no new detail. The small gain at 384 cannot come from detail. It fits the explanation of Touvron et al. that objects simply look bigger.
-
-The times in brackets include waiting for another job on the same GPU, so they say nothing about speed.
-
 {{FIG:p3_res_acc|Accuracy of the released ViT-B/16 (ImageNet fine-tuned) on the 3,925 Imagenette validation pictures, scored over all 1,000 ImageNet classes, with five versions of the position table and no training. The 2D stretches keep the model working at 384; a 1D stretch of the list or no position rows at all break it.}}
+
+Three limits. Most of these pictures come from ImageNet's training set, so this model has seen them before. Compare the five ways with each other, and do not read them as scores on new pictures.
+
+The paper always fine-tunes after the stretch, and we did not. So our numbers show only that the stretched table is a good start. Also, Imagenette stores its pictures at 160 pixels, so 384 pixels add no new detail. The small gain cannot come from detail. It fits the explanation of Touvron et al. that objects simply look larger.
+
+(The times in brackets include waiting for another job on the same chip. They say nothing about speed.)
+
+> [!TAKEAWAYS]
+> - Fine-tuning removes the whole old head and adds one new layer of $$D \times K$$ zeros.
+> - With a zero head, the first loss is exactly $$\ln K$$, and the body gets no gradient in the first step.
+> - Fine-tuning at 384 pixels with the same patch size gives 577 tokens in place of 197.
+> - The table of positions is stretched as a 2D map. As a list it breaks: 48.38% against 84.76% in our test.
+> - The patch cut and this stretch are the only places where the 2D structure of a picture is put in by hand.
+
+## Check yourself
+
+<details><summary>Why do the weights of the encoder not care about the number of tokens?</summary>
+
+Each matrix works on one token at a time, and attention makes a table of any size. Only the table of positions has one row per token, so only it must change.
+
+</details>
+
+<details><summary>After step 1, why does the body start to learn?</summary>
+
+The first step changed the head, so $$W$$ is no longer zero. Then $$W^\top(\mathbf{p} - \mathbf{t})$$ is not zero either, and the gradient reaches the body.
+
+</details>
+
+**Try it yourself.** Stretch a row of three values, 0, 4 and 6, to five values.
+
+<details><summary>Answer</summary>
+
+New place $$i$$ sits at $$i \cdot 2/4$$: 0, 0.5, 1, 1.5 and 2. The values are 0, 2, 4, 5 and 6.
+
+</details>
+
+Next: on [which pictures is ViT trained, and who are its rivals](vit-datasets-and-rivals.md)?
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [Touvron et al. on picture size](https://arxiv.org/abs/1906.06423) · [the model from ImageNet-21k](https://huggingface.co/google/vit-base-patch16-224-in21k) · [vit_part3_posemb.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_posemb.py)
+
+<figure><img src="/img/papers/vit/part3_posemb-run.png" alt="Terminal output of vit_part3_posemb.py: the 2 by 2 to 3 by 3 example, the 14 by 14 to 24 by 24 stretch checked against SciPy and the library, the similarity numbers and the accuracy of five position tables on Imagenette" loading="lazy" /><figcaption>The real output of vit_part3_posemb.py.</figcaption></figure>
+
+<!--PAGE
+slug: vit-datasets-and-rivals
+title: "The Pictures and the Rivals"
+description: "Section 4.1: three training sets from 1.3 million to 303 million pictures, the tests that follow, and the two convolutional rivals. With Batch Norm, Group Norm and Weight Standardization worked by hand."
+covers: "§4 (opening), §4.1 (Datasets, baselines)"
+-->
+
+You have built a new kind of engine. To show that it is good, you need three things: fuel, a race track and a strong opponent. A weak opponent would prove nothing.
+
+For the Vision Transformer (ViT), the fuel is pictures, up to 303 million of them. The tracks are public tests such as ImageNet. The opponents are the best convolutional networks (CNNs) of 2020. This page introduces all three, and shows one small change that makes a CNN a stronger opponent. The main opponent is a **ResNet**, a deep CNN in which each block adds its input back to its output.
 
 ## The experiments: three model families {§4}
 
@@ -203,12 +272,12 @@ The times in brackets include waiting for another job on the same GPU, so they s
 >
 > **What it means:**
 >
-> This paragraph is the table of contents of the results. Three model families, three dataset sizes, many tasks, and the cost of each run. [Part 4](part-4-results.md) reads the results, and Part 5 reads the cost study and self-supervision.
+> This paragraph is the table of contents of the results. Three model families, three dataset sizes, many tasks, and the cost of each run. [ViT Against the Best](part-4-results.md) starts with the results. [The scaling study](part-5-scaling-and-inside-vit.md) reads the cost.
 >
 > "Representation learning" is the frame for everything. The real product of pre-training is not the head, which is thrown away. It is the body, which turns any picture into a useful vector. Every test that follows asks how good that vector is for a new task.
 
 > [!DEFINITION] Representation
-> The vector a model produces for an input, before any task-specific head: for ViT, the 768 numbers of $$\mathbf{y}$$ (Equation 4). A good representation puts pictures of the same kind close together, so that a simple head can separate the classes.
+> The vector that a model makes from a picture, before any head for a special task. In ViT-B it has 768 numbers. In a good representation, pictures of the same kind lie close together, so a simple head can separate the classes.
 
 ## Datasets {§4.1}
 
@@ -219,12 +288,9 @@ The times in brackets include waiting for another job on the same GPU, so they s
 >
 > **What it means:**
 >
-> Each step up is 10 to 20 times bigger in pictures: 1.3 million, 14 million, 303 million. That ladder is the paper's main experiment. Train the same model on each rung and see when ViT starts to beat ResNets ([Part 1](part-1-the-big-idea.md) defines the three sets).
+> Each step up is about 11 and then 22 times bigger in pictures: 1.3 million, 14 million, 303 million. That ladder is the paper's main experiment. Train the same model on each rung and see when ViT starts to beat ResNets (see [How Much Data?](vit-how-much-data.md)).
 >
 > De-duplication is a quiet but important step. A collection of 303 million pictures can easily hold copies of test pictures of CIFAR or Pets. A model that saw the test picture in pre-training would get an unfair head start. So near-copies of every downstream test picture are removed from the pre-training data first.
-
-> [!DEFINITION] De-duplication
-> Removing near-copies of the test pictures from the training data, so that a test measures what the model learned, not what it memorised. The method follows the BiT paper (Kolesnikov et al., 2020).
 
 {{FIG:p3_datasets|The three pre-training datasets of the paper on a log scale, with our fine-tuning set for comparison. ImageNet: 1.3M pictures, 1k classes. ImageNet-21k: 14M, 21k classes. JFT-300M: 303M, 18k classes. Imagenette, which we use: 9,469 training pictures, 10 classes, 31,999 times fewer than JFT.}}
 
@@ -237,13 +303,13 @@ The times in brackets include waiting for another job on the same GPU, so they s
 >
 > These are the downstream tasks of Table 2. There is a big one (ImageNet), two with tiny 32 × 32 pictures (CIFAR) and two fine-grained ones (pet breeds and flower species). Together they test whether one pre-trained body helps on very different problems.
 >
-> Copying the pre-processing of BiT matters for a fair fight. BiT is the ResNet baseline, so both families see the same crops and the same picture sizes.
+> Copying the pre-processing of BiT matters for a fair fight. BiT is the ResNet baseline, so the pictures are prepared in the same way for both families.
 
 > [!DEFINITION] ImageNet ReaL
 > "Reassessed Labels" (Beyer et al., 2020): new labels for the ImageNet validation pictures, collected again by people. Some original labels were wrong or too narrow (a picture with a dog and a ball has one label). ReaL allows several correct labels, so it rewards models that are right and were marked wrong.
 
-> [!DEFINITION] CIFAR-10, Oxford-IIIT Pets, Oxford Flowers-102
-> Three standard benchmarks. CIFAR-10 has small pictures of 32 × 32 pixels in 10 classes; CIFAR-100 ([Part 1](part-1-the-big-idea.md)) has the same pictures sorted into 100 classes. Pets has 37 breeds of cats and dogs, and Flowers-102 has 102 flower species. Both are small, fine-grained sets.
+> [!DEFINITION] CIFAR-10 and CIFAR-100, Pets, Flowers-102
+> **CIFAR-10** and **CIFAR-100** have tiny pictures of 32×32 pixels in 10 and 100 classes. **Oxford-IIIT Pets** has 37 breeds of cats and dogs. **Oxford Flowers-102** has 102 kinds of flowers. The last two are small and need a sharp eye.
 
 > [!PAPER] · §4.1
 > [![Section 4.1 continued: we also evaluate on the 19-task VTAB classification suite (Zhai et al., 2019b). VTAB evaluates low-data transfer to diverse tasks, using 1 000 training examples per task. The tasks are divided into three groups: Natural, tasks like the above, Pets, CIFAR, etc.; Specialized, medical and satellite imagery; and Structured, tasks that require geometric understanding like localization](/img/papers/vit/p3-vtab.png)](/img/papers/vit/p3-vtab.png)
@@ -252,63 +318,9 @@ The times in brackets include waiting for another job on the same GPU, so they s
 >
 > **What it means:**
 >
-> VTAB ([Part 1](part-1-the-big-idea.md)) is the hard exam. Each task gives only 1,000 labelled pictures. Some tasks look nothing like photos: a microscope slide, a satellite tile, or a rendered scene that asks how far away an object is.
+> VTAB, the Visual Task Adaptation Benchmark, is the hard exam. Each task gives only 1,000 labelled pictures. Some tasks look nothing like photos: a microscope slide, a satellite tile, or a rendered scene that asks how far away an object is.
 >
-> The three groups matter because a model can be good at one and poor at another. Natural tasks reward knowing objects. Structured tasks reward knowing where things are and how many there are, which a classifier of photos never practised. Figure 2 in Part 4 breaks the score down by group.
-
-## Model variants and the "/16" in the name {§4.1}
-
-> [!PAPER] · §4.1, Model Variants
-> [![The Model Variants paragraph: we base ViT configurations on those used for BERT, as summarized in Table 1. The Base and Large models are directly adopted from BERT and we add the larger Huge model. We use brief notation to indicate the model size and the input patch size: for instance, ViT-L/16 means the Large variant with 16 by 16 input patch size. Note that the Transformer's sequence length is inversely proportional to the square of the patch size, thus models with smaller patch size are computationally more expensive](/img/papers/vit/p3-variants.png)](/img/papers/vit/p3-variants.png)
-> [![Table 1, details of Vision Transformer model variants: ViT-Base 12 layers, hidden size 768, MLP size 3072, 12 heads, 86M parameters; ViT-Large 24, 1024, 4096, 16, 307M; ViT-Huge 32, 1280, 5120, 16, 632M](/img/papers/vit/p3-table1.png)](/img/papers/vit/p3-table1.png)
->
-> **What it says:** "Base" and "Large" are "directly adopted from BERT", and the paper adds "the larger 'Huge' model". "ViT-L/16 means the 'Large' variant with 16×16 input patch size." "The Transformer's sequence length is inversely proportional to the square of the patch size, thus models with smaller patch size are computationally more expensive."
->
-> **What it means:**
->
-> A ViT name has two parts. The letter is the size of the Transformer (Table 1: Base, Large, Huge). The number is the side of a patch in pixels. ViT-B/32 and ViT-B/16 are the same network, fed differently cut pictures.
->
-> "Inversely proportional to the square" is the key to reading every result table. Halve the patch side, and each side of the picture holds twice as many patches, so there are four times as many patches. The weights barely change, but the work grows about four times. A smaller patch is a more expensive model, not a bigger one.
-
-[Part 2](part-2-the-model.md) counted the parameters of each size from a formula. Here we add the patch size and the resolution. `vit_part3_setup.py` computes the sequence length and an estimate of the forward compute from the shapes, and counts the numbers in each released weight file:
-
-```text
-== 1. Table 1 and the patch-size notation: ViT-<size>/<patch> ==
-  N = (resolution / patch)^2 patches, plus 1 [class] token; attention compares every pair: (N+1)^2 pairs per head
-  ViT-B/32 at 224: grid  7x7  N =   49  sequence   50  pairs per head     2,500  forward compute about    8.6 GFLOPs
-  ViT-B/32 at 384: grid 12x12 N =  144  sequence  145  pairs per head    21,025  forward compute about   25.4 GFLOPs
-  ViT-B/16 at 224: grid 14x14 N =  196  sequence  197  pairs per head    38,809  forward compute about   34.9 GFLOPs
-  ViT-B/16 at 384: grid 24x24 N =  576  sequence  577  pairs per head   332,929  forward compute about  110.3 GFLOPs
-  ViT-L/32 at 224: grid  7x7  N =   49  sequence   50  pairs per head     2,500  forward compute about   30.4 GFLOPs
-  ViT-L/32 at 384: grid 12x12 N =  144  sequence  145  pairs per head    21,025  forward compute about   89.6 GFLOPs
-  ViT-L/16 at 224: grid 14x14 N =  196  sequence  197  pairs per head    38,809  forward compute about  122.8 GFLOPs
-  ViT-L/16 at 384: grid 24x24 N =  576  sequence  577  pairs per head   332,929  forward compute about  381.2 GFLOPs
-  ViT-H/14 at 224: grid 16x16 N =  256  sequence  257  pairs per head    66,049  forward compute about  334.2 GFLOPs
-  ViT-H/14 at 384: grid 27x27 N =  729  sequence  730  pairs per head   532,900  forward compute about 1005.9 GFLOPs
-  ViT-B/16 vs ViT-B/32 at 224: 196 vs 49 patches = x4 (patch side halved, so (1/2)^-2 = 4); compute x4.06
-  Table 2 fine-tuning resolution: ViT-L/16 at 512: grid 32x32, N = 1024, sequence 1025
-  Table 2 fine-tuning resolution: ViT-H/14 at 518: grid 37x37, N = 1369, sequence 1370
-
--- parameters of the released checkpoints, read from the weight files (no head, no pre-logits layer) --
-  ViT-B/32 (vit-base-patch32-224-in21k, weight file): backbone  87,455,232  =   87.5M   pre-logits layer   590,592   Table 1: 86M
-  ViT-B/16 (vit-base-patch16-224-in21k, weight file): backbone  85,798,656  =   85.8M   pre-logits layer   590,592   Table 1: 86M
-  ViT-L/32 (vit-large-patch32-224-in21k, weight file): backbone 305,510,400  =  305.5M   pre-logits layer 1,049,600   Table 1: 307M
-  ViT-L/16 (vit-large-patch16-224, weight file): backbone 303,301,632  =  303.3M   pre-logits layer         0   Table 1: 307M
-  ViT-H/14 (vit-huge-patch14-224-in21k, weight file): backbone 630,764,800  =  630.8M   pre-logits layer 1,639,680   Table 1: 632M
-  ViT-B/32 minus ViT-B/16: 1,656,576 parameters (1.9% more), because E grows from 768x768 to 3072x768 (+1,769,472) and the position table shrinks from 197 to 50 rows (-112,896)
-  ViT-L/32 with its pre-logits layer: 306.6M; ViT-L/16 has 303.3M without one
-```
-
-Three things stand out. First, ViT-B/16 needs 4.06 times the compute of ViT-B/32 at 224 pixels, almost exactly the factor 4 of the paper's sentence. The extra 0.06 comes from attention, whose cost grows with the square of the sequence.
-
-Second, ViT-B/32 has 1.9% *more* parameters than ViT-B/16, not fewer: its patch embedding is $$3{,}072 \times 768$$ instead of $$768 \times 768$$. Parameters and compute are separate dials.
-
-Third, the 307M of ViT-Large in Table 1 is close to ViT-L/32 with its pre-logits layer (306.6M). ViT-L/16 has 303.3M without one; its only cached file is the ImageNet fine-tuned one, which has no pre-logits layer. Part 2 already flagged this gap. The table may count a different version; we cannot tell which.
-
-{{FIG:p3_seq_len|Patch size and resolution set the work, not the size of the model. For each variant, the bar is the forward compute of one picture in billions of operations (our estimate from the shapes) at 224 and at 384 pixels, with the sequence length written beside it. ViT-B/16 costs about 4 times ViT-B/32; going from 224 to 384 costs about 3 times more again.}}
-
-> [!DEFINITION] FLOPs
-> Floating-point operations: the count of additions and multiplications a model performs. One multiply-add counts as 2. "GFLOPs" means billions. Our estimate counts the large matrix products of each layer: $$2 \times (12ND^2 + 2N^2D)$$ for $$N$$ tokens of width $$D$$ with an MLP of $$4D$$.
+> The three groups matter because a model can be good at one and poor at another. Natural tasks reward knowing objects. Structured tasks reward knowing where things are and how many there are, which a classifier of photos never practised. [Figure 2 of the paper](vit-vtab-nineteen-tasks.md) breaks the score down by group.
 
 ## The CNN baselines: ResNet (BiT) and Noisy Student {§4.1}
 
@@ -319,20 +331,17 @@ Third, the 307M of ViT-Large in Table 1 is close to ViT-L/32 with its pre-logits
 >
 > **What it means:**
 >
-> A fair race needs a strong opponent. A plain ResNet ([Part 1](part-1-the-big-idea.md)) is not the best CNN for transfer. So the paper uses the version that the BiT paper tuned for exactly this job: pre-train big, fine-tune small.
+> A fair race needs a strong opponent. A plain ResNet is not the best CNN for transfer. So the paper uses the version that the BiT paper tuned for exactly this job: pre-train big, fine-tune small.
 >
 > The two changes are both about normalisation, the step that keeps numbers inside a network in a sane range. The standard version, Batch Norm, depends on the other pictures in the batch. The BiT version depends only on the picture itself. The tiny example below shows the difference.
 
-> [!DEFINITION] Batch Normalization (BN)
-> A layer that, for each channel, subtracts the mean and divides by the spread computed over all pictures in the current batch and all pixels. During training, a picture's output depends on which other pictures share its batch. At test time it uses running averages saved during training.
+> [!DEFINITION] Batch Norm and Group Norm
+> Both subtract a mean and divide by a spread. In training, **Batch Norm** takes them for each channel, over all places in all pictures of the batch. So the output of one picture depends on the others. Later it uses stored averages. **Group Norm** takes them inside one picture, over a group of channels.
 
-> [!DEFINITION] Group Normalization (GN)
-> The same idea, but the mean and spread are computed inside one picture, over a group of channels. A picture's output never depends on the batch, so small batches and fine-tuning do not upset it.
+> [!DEFINITION] Weight Standardization
+> Normalise the weights, not the picture. Before a filter is used, its weights are moved to mean 0 and scaled to spread 1. The paper calls this "standardized convolutions".
 
-> [!DEFINITION] Weight Standardization (WS)
-> Normalising the weights instead of the activations: before a convolution uses a filter, its weights are shifted to mean 0 and scaled to spread 1. The paper calls it "standardized convolutions". It works well together with Group Norm.
-
-The difference fits on a few numbers. Picture A has 4 channels of 2 pixels each. We normalise it once together with one partner picture and once with another:
+The common formula is $$(x - \mu)/\sigma$$: the value minus the mean $$\mu$$, divided by the spread $$\sigma$$. The methods differ only in *which* numbers go into $$\mu$$ and $$\sigma$$. Here is picture A with 4 channels of 2 pixels each. We normalise it twice, each time with another partner:
 
 ```text
 == 3. Batch Norm vs Group Norm on a tiny batch (4 channels, 2 pixels per channel, 2 groups) ==
@@ -345,11 +354,15 @@ The difference fits on a few numbers. Picture A has 4 channels of 2 pixels each.
   filter 1 = [0.2, -0.1, 0.5, 0.0] -> [ 0.218, -1.091,  1.528, -0.655]   (every filter now has mean 0 and std 1 before the convolution uses it)
 ```
 
-With Batch Norm, the same picture A gives $$[-1.260, -0.700]$$ in one batch and $$[0.632, 1.265]$$ in another. Its output depends on a stranger. With Group Norm, channels 1 and 2 of A form a group with values $$1, 3, 2, 2$$: mean 2, spread $$\sqrt{(1 + 1 + 0 + 0)/4} = 0.707$$. So channel 1 becomes $$(1 - 2)/0.707 = -1.414$$ and $$(3 - 2)/0.707 = 1.414$$, whatever the batch. The released `microsoft/resnet-50` that Part 1 ran is a standard ResNet with 53 Batch Norm layers; ResNet (BiT) swaps each of them for Group Norm.
+With Batch Norm, the same picture gives $$[-1.260, -0.700]$$ with one partner and $$[0.632, 1.265]$$ with another. Its output depends on a stranger.
+
+You can check the first number. Channel 1 of picture A is $$(1, 3)$$, and the first partner has $$(9, 9)$$. The mean of the four values is 5.5 and their variance is 12.75. So 1 becomes $$(1 - 5.5)/\sqrt{12.75} = -1.260$$. The second partner has $$(-5, -3)$$, with mean −1 and variance 10, so 1 becomes $$2/\sqrt{10} = 0.632$$.
+
+With Group Norm, channels 1 and 2 of A form a group with the values 1, 3, 2 and 2. The mean is 2. The spread is $$\sqrt{(1 + 1 + 0 + 0)/4} = 0.707$$. So channel 1 becomes $$(1 - 2)/0.707 = -1.414$$ and $$(3 - 2)/0.707 = 1.414$$, with any partner.
 
 {{FIG:p3_bn_gn|Which numbers are averaged. A batch of two pictures, each with four channels. Batch Norm (left) takes the mean of one channel across both pictures, so picture A's result depends on picture B. Group Norm (right) takes the mean of a group of channels inside one picture. The numbers are the tiny example: A's first channel becomes −1.260, −0.700 or 0.632, 1.265 with Batch Norm, and always −1.414, 1.414 with Group Norm.}}
 
-The BiT paper gives the reason in its own words:
+The paper on Big Transfer gives the reason:
 
 > [!PAPER] Kolesnikov et al. (2020), Big Transfer (BiT) · §2.1
 > [![The BiT paper, Section 2.1: the second component is Group Normalization (GN) and Weight Standardization (WS). Batch Normalization (BN) is used in most state-of-the-art vision models to stabilize training. However, we find that BN is detrimental to Big Transfer for two reasons. First, when training large models with small per-device batches, BN performs poorly or incurs inter-device synchronization cost. Second, due to the requirement to update running statistics, BN is detrimental for transfer. GN, when combined with WS, has been shown to improve performance on small-batch training](/img/papers/vit/p3-ext-bit-gnws.png)](/img/papers/vit/p3-ext-bit-gnws.png)
@@ -360,12 +373,12 @@ The BiT paper gives the reason in its own words:
 >
 > A big model trained on many chips sees only a few pictures per chip. Batch Norm then either averages over too few pictures, or must stop and share its averages across chips, which is slow.
 >
-> The second reason is about fine-tuning. Batch Norm carries running averages from pre-training, and a new task with different pictures makes them wrong. Group Norm has no running averages to go stale. ViT has the same property: its LayerNorm (Part 2) also works inside one token at a time.
+> The second reason is about fine-tuning. Batch Norm carries running averages from pre-training, and a new task with different pictures makes them wrong. Group Norm has no running averages to go stale. ViT has the same property: its LayerNorm also works inside one token at a time.
 
 > [!DEFINITION] BiT (Big Transfer)
 > A recipe from the same Google team (Kolesnikov et al., 2020). Large ResNets with Group Norm and Weight Standardization are pre-trained on ImageNet-21k (BiT-M) or JFT-300M (BiT-L), then fine-tuned with one fixed rule. BiT-L is the main opponent in Table 2. The paper names ResNets by depth and width: R152x4 is 152 layers, four times wider than usual.
 
-The second opponent appears in Section 4.2 ([Part 4](part-4-results.md)): Noisy Student, which the paper calls the state of the art on ImageNet at the time. It is a different kind of CNN trained in a different way:
+The second rival is Noisy Student. At the time, it held the record on ImageNet:
 
 > [!PAPER] Xie et al. (2020), Self-training with Noisy Student · Abstract
 > [![The abstract of Noisy Student: we present Noisy Student Training, a semi-supervised learning approach that works well even when labeled data is abundant; it achieves 88.4% top-1 accuracy on ImageNet. We first train an EfficientNet model on labeled images and use it as a teacher to generate pseudo labels for 300M unlabeled images. We then train a larger EfficientNet as a student model on the combination of labeled and pseudo labeled images, and iterate. During the learning of the student, we inject noise such as dropout, stochastic depth, and data augmentation via RandAugment](/img/papers/vit/p3-ext-noisy.png)](/img/papers/vit/p3-ext-noisy.png)
@@ -374,42 +387,67 @@ The second opponent appears in Section 4.2 ([Part 4](part-4-results.md)): Noisy 
 >
 > **What it means:**
 >
-> Noisy Student uses the same 300 million JFT pictures as ViT, but without their labels. A teacher model labels them itself, and a bigger student learns from those guesses while being made to work under noise. Repeat a few times, and the student passes the teacher.
+> Noisy Student starts from the same JFT collection as ViT, but ignores the labels. From it, it picks 81 million pictures that suit the ImageNet classes. A teacher model labels them itself, and a bigger student learns from those guesses while being made to work under noise. Repeat a few times, and the student passes the teacher.
 >
-> So the two opponents of ViT are both strong in different ways. BiT is the fair comparison: same team, same data, same transfer recipe, only the architecture differs. Noisy Student is the record to beat on ImageNet, with a very different method.
+> So the two opponents of ViT are both strong in different ways. BiT is the closer comparison: several of the same authors, the same JFT pictures and the same plan of pre-training and fine-tuning. But its training settings differ, with SGD in place of Adam, for example. [The scaling study](part-5-scaling-and-inside-vit.md) compares the designs under one recipe. Noisy Student is the record to beat on ImageNet, with a very different method.
 
 > [!DEFINITION] Semi-supervised learning and pseudo labels
-> Training with a few labelled pictures and many unlabelled ones. A **pseudo label** is a label that a trained model guesses for an unlabelled picture and that is then used as if it were true.
+> Training with some labelled pictures and many without labels. A **pseudo label** is the guess of a trained model for such a picture. It is then used as if it were true.
 
 > [!DEFINITION] EfficientNet
 > A family of CNNs (Tan and Le, 2019) whose depth, width and picture size are scaled together by one rule. Noisy Student's largest model is EfficientNet-L2.
 
-## The hybrids: which ResNet stage feeds ViT {§4.1}
+| | ViT | Big Transfer (BiT-L) | Noisy Student |
+|---|---|---|---|
+| Kind of network | Transformer | ResNet | EfficientNet |
+| Pictures | JFT-300M, with labels | JFT-300M, with labels | ImageNet with labels, and JFT-300M without |
+| Role in the paper | the new design | same pictures, other design | the record on ImageNet |
 
-> [!PAPER] · §4.1, Model Variants
-> [![For the hybrids, we feed the intermediate feature maps into ViT with patch size of one pixel. To experiment with different sequence lengths, we either (i) take the output of stage 4 of a regular ResNet50 or (ii) remove stage 4, place the same number of layers in stage 3 (keeping the total number of layers), and take the output of this extended stage 3. Option (ii) results in a 4x longer sequence length, and a more expensive ViT model](/img/papers/vit/p3-hybrid-stages.png)](/img/papers/vit/p3-hybrid-stages.png)
->
-> **What it says:** the hybrids read a CNN feature map "with patch size of one 'pixel'". Either "(i) take the output of stage 4 of a regular ResNet50" or "(ii) remove stage 4, place the same number of layers in stage 3", and "take the output of this extended stage 3". Option (ii) "results in a 4x longer sequence length".
->
-> **What it means:**
->
-> [Part 2](part-2-the-model.md) defined the hybrid: a ResNet does the first steps of seeing, and each position of its feature map becomes a token. This paragraph says which feature map. A ResNet halves its grid at each stage, so the later the stage, the shorter the sequence.
->
-> Option (ii) is a clever trade. Moving stage 4's layers into stage 3 keeps the CNN's depth but skips the last halving. The grid stays at 14 × 14, so the hybrid gets 196 tokens, the same as ViT-B/16. The Transformer part then costs about four times as much as in option (i).
+> [!TAKEAWAYS]
+> - The paper trains on three sets: 1.3 million, 14 million and 303 million pictures. The steps are about 11 and 22 times.
+> - Copies of test pictures are removed from the training sets first.
+> - The tests are ImageNet, ReaL, CIFAR-10 and CIFAR-100, Pets, Flowers and the 19 tasks of VTAB.
+> - In training, Batch Norm makes a picture's output depend on its neighbours in the batch. Group Norm does not.
+> - BiT is the closer rival: the same pictures and the same plan, another network. Noisy Student is the record holder.
 
-The real ResNet-50 shows the four grids on one Imagenette picture:
+## Check yourself
 
-```text
-== 2. the hybrid: which ResNet-50 stage feeds ViT ==
-  stage 1 output:  256 channels x 56 x 56 -> as 1x1 patches:  3136 tokens of 256 numbers
-  stage 2 output:  512 channels x 28 x 28 -> as 1x1 patches:   784 tokens of 512 numbers
-  stage 3 output: 1024 channels x 14 x 14 -> as 1x1 patches:   196 tokens of 1024 numbers
-  stage 4 output: 2048 channels x  7 x 7  -> as 1x1 patches:    49 tokens of 2048 numbers
-  option (i), stage 4: 49 tokens; option (ii), extended stage 3: 196 tokens = x4 (the "4x longer sequence")
-  microsoft/resnet-50 is a standard ResNet: it has 53 BatchNorm2d layers (BiT replaces each with Group Norm)
-```
+<details><summary>Why must copies of test pictures be removed from the training set?</summary>
 
-{{FIG:p3_hybrid|The four stages of ResNet-50 on a 224×224 picture. Each stage halves the grid: 56×56, 28×28, 14×14, 7×7. Option (i) reads stage 4: 49 tokens. Option (ii) moves stage 4's layers into stage 3 and reads its 14×14 grid: 196 tokens, four times longer, as many as ViT-B/16.}}
+A model could have seen the exact picture with its label. Then the test measures memory, not understanding. With 303 million pictures from the web, such copies are likely.
+
+</details>
+
+<details><summary>Which normalisation inside ViT behaves like Group Norm in this respect?</summary>
+
+LayerNorm. It takes the mean and the spread inside one token, so no other picture plays a part.
+
+</details>
+
+**Try it yourself.** Apply Weight Standardization to a filter with the weights 0, 2, 0 and 2.
+
+<details><summary>Answer</summary>
+
+The mean is 1. The squared distances are all 1, so the spread is 1. The result is −1, 1, −1 and 1.
+
+</details>
+
+Next: [how do you train on 303 million pictures](vit-pre-training-recipe.md)? Adam, warm-up and weight decay, step by step.
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [Big Transfer](https://arxiv.org/abs/1912.11370) · [Noisy Student](https://arxiv.org/abs/1911.04252) · [Group Norm](https://arxiv.org/abs/1803.08494) · [vit_part3_setup.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_setup.py)
+
+<!--PAGE
+slug: vit-pre-training-recipe
+title: "The Pre-training Recipe: Adam, Warm-up, Weight Decay"
+description: "How ViT is trained on up to 303 million pictures: Adam by hand, the learning rate over half a million steps, Table 3, and a check that the ResNet rivals were not put at a disadvantage."
+covers: "§4.1 (Training), Table 3, Appendix B.1, Appendix D.1, Table 7"
+-->
+
+A model with 86 million random numbers sees its first pictures. Its first corrections are wild guesses. If it followed them with full force, it could be thrown off course before it has learned anything. How do you lead it safely through half a million steps?
+
+This page reads the training recipe of the Vision Transformer (ViT). You compute three steps of its optimizer by hand. At the end, one appendix checks whether the recipe was fair to the convolutional rivals.
 
 ## Pre-training: Adam, a big batch and strong weight decay {§4.1}
 
@@ -420,23 +458,24 @@ The real ResNet-50 shows the four grids on one Imagenette picture:
 >
 > **What it means:**
 >
-> Every model in the race gets the same training recipe, ResNets included. That is unusual: ResNets are normally trained with plain SGD. The authors checked that Adam suits their ResNets slightly better (Appendix D.1, in Part 4), so the baseline is not handicapped.
+> Every model in the race gets the same optimizer, batch and warm-up, ResNets included. That is unusual: ResNets are normally trained with plain SGD. The authors checked that Adam suits their ResNets slightly better (Appendix D.1, at the end of this page), so the baseline is not handicapped.
 >
 > Each piece of the sentence is a dial. Adam decides how each weight moves. The batch says how many pictures each step averages over. Weight decay pulls every weight a little towards zero, and the warm-up and decay set the step size over time. The boxes below define them, and a tiny example shows Adam's arithmetic.
 
-> [!DEFINITION] Batch size
-> How many pictures the model sees before it takes one step. The gradient of each step is the average over the batch. A batch of 4,096 gives a smooth, reliable direction, and spreads well over many chips.
+> [!DEFINITION] Gradient, batch and optimizer
+> The **gradient** says for each weight in which direction the error grows, and how fast. It is averaged over a **batch** of pictures, here 4,096. The **optimizer** is the rule that turns gradients into changes of the weights.
 
 > [!DEFINITION] Learning rate, warm-up and decay
 > The **learning rate** scales every step. A **warm-up** starts it at 0 and raises it in a straight line over the first steps. The first gradients of a fresh model are wild. **Decay** lowers it again towards the end, so the last steps are small and careful. "Linear" decay is a straight line down; "cosine" follows half a cosine wave.
 
 > [!DEFINITION] Weight decay
-> At every step, shrink each weight a little towards zero. A model must then "pay" to keep a weight large, so it keeps only the weights that really help. It is a form of regularization ([Part 1](part-1-the-big-idea.md)). The paper calls its value of 0.1 "high".
+> At every step, shrink each weight a little towards zero. A model must then "pay" to keep a weight large, so it keeps only the weights that really help. It is a form of regularization: a brake against memorising. The paper calls its value of 0.1 "high".
 
-> [!DEFINITION] Adam
-> An optimizer (Kingma and Ba, 2015). For every weight it keeps a running average of the gradients (the direction) and of the squared gradients (the size). It divides the first by the square root of the second. Each weight gets its own step size.
+### Adam, by hand
 
-**Adam, by hand.** The intuition: a hiker in fog keeps a running sense of which way is downhill ($$m$$), and of how bumpy the ground has been ($$v$$). Steps are long on smooth ground and short on bumpy ground. For one weight $$w$$ with gradient $$g_t$$ at step $$t$$:
+Think of a hiker in fog. They keep a running sense of which way is downhill. They also remember how steep the ground usually is, and measure each step against that.
+
+Adam does this for each weight $$w$$ alone. It keeps two running averages, of the gradient and of its square. At step $$t$$ it sees the gradient $$g_t$$:
 
 $$
 m_t = \beta_1 m_{t-1} + (1 - \beta_1)\,g_t, \qquad v_t = \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^2
@@ -446,7 +485,17 @@ $$
 \hat m_t = \frac{m_t}{1 - \beta_1^t}, \qquad \hat v_t = \frac{v_t}{1 - \beta_2^t}, \qquad w_t = w_{t-1} - \eta\,\frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon}
 $$
 
-Here $$m_t$$ is the running average of the gradient with memory $$\beta_1 = 0.9$$, and $$v_t$$ the running average of the squared gradient with memory $$\beta_2 = 0.999$$. $$\hat m_t$$ and $$\hat v_t$$ are the same averages, corrected for starting at 0. $$\eta$$ is the learning rate, and $$\epsilon$$ a tiny number ($$10^{-8}$$) that avoids a division by zero. With three gradients $$0.5, -0.1, 0.3$$ and $$\eta = 0.001$$:
+| Sign | Meaning |
+|---|---|
+| $$m_t$$ | running average of the gradients: the direction. $$\beta_1 = 0.9$$ is how much it remembers |
+| $$v_t$$ | running average of the squared gradients: the size. $$\beta_2 = 0.999$$ |
+| $$\hat m_t, \hat v_t$$ | the same averages, corrected for their start at 0 |
+| $$\eta$$ | the learning rate, which scales each step |
+| $$\epsilon$$ | a tiny number, $$10^{-8}$$, so that we never divide by 0 |
+
+**Why the correction?** Both averages start at 0, so at first they are too small. If every gradient were the same number $$g$$, then after $$t$$ steps $$m_t = (1 - \beta_1^t)\,g$$. For step 1 that is $$0.1\,g$$. Dividing by $$1 - \beta_1^t$$ gives back exactly $$g$$.
+
+Start with $$w = 1$$ and $$m_0 = v_0 = 0$$. We use three gradients, 0.5, −0.1 and 0.3, and $$\eta = 0.001$$. To see Adam alone, there is no weight decay here:
 
 ```text
   Adam t=1: g= 0.50  m=0.0500  v=0.000250  m_hat=0.5000  v_hat=0.2500  step = lr*m_hat/sqrt(v_hat) = 0.001000  w=0.999000
@@ -455,7 +504,11 @@ Here $$m_t$$ is the running average of the gradient with memory $$\beta_1 = 0.9$
   torch.optim.Adam after the same three gradients: w=0.997824  (ours 0.997824)
 ```
 
-Check step 1 with a pencil: $$m_1 = 0.1 \times 0.5 = 0.05$$ and $$v_1 = 0.001 \times 0.25 = 0.00025$$. The corrections divide by $$1 - 0.9 = 0.1$$ and $$1 - 0.999 = 0.001$$, giving $$\hat m_1 = 0.5$$ and $$\hat v_1 = 0.25$$. The step is $$0.001 \times 0.5 / \sqrt{0.25} = 0.001$$. The first step of Adam is always exactly $$\eta$$ long, whatever the size of the gradient. That is why a warm-up matters: without it, every weight jumps by the full learning rate at once.
+Check step 1 with a pencil. $$m_1 = 0.1 \times 0.5 = 0.05$$ and $$v_1 = 0.001 \times 0.25 = 0.00025$$. The corrections divide by 0.1 and by 0.001, so $$\hat m_1 = 0.5$$ and $$\hat v_1 = 0.25$$. The step is $$0.001 \times 0.5/\sqrt{0.25} = 0.001$$.
+
+The first step of Adam has the length $$\eta$$, whatever the size of the gradient. (The tiny $$\epsilon$$ changes this a little, and a gradient of 0 gives no step.) That is why a warm-up matters. Without it, every weight would jump by the full learning rate at once, on the word of a single batch.
+
+## Table 3: less data, more passes
 
 > [!PAPER] · Table 3
 > [![Table 3, hyperparameters for training: ViT-B/16 and B/32 on JFT-300M 7 epochs, base LR 8 times 10 to the minus 4, linear decay, weight decay 0.1, dropout 0.0; ViT-L/32 6e-4; ViT-L/16 7 or 14 epochs, 4e-4; ViT-H/14 14 epochs, 3e-4; ResNets and hybrids similar; ViT-B on ImageNet-21k 90 epochs, 1e-3, weight decay 0.03, dropout 0.1; ViT-L on ImageNet-21k 30 or 90 epochs; ViT on ImageNet 300 epochs, 3e-3, cosine decay, weight decay 0.3, dropout 0.1. Caption: all models are trained with a batch size of 4096 and learning rate warmup of 10k steps. For ImageNet we found it beneficial to additionally apply gradient clipping at global norm 1. Training resolution is 224](/img/papers/vit/p3-table3.png)](/img/papers/vit/p3-table3.png)
@@ -464,14 +517,14 @@ Check step 1 with a pencil: $$m_1 = 0.1 \times 0.5 = 0.05$$ and $$v_1 = 0.001 \t
 >
 > **What it means:**
 >
-> Read the table from top to bottom and a pattern appears. The smaller the dataset, the more epochs and the more regularization. JFT is so big that 7 passes are enough and nothing needs to be held back. ImageNet is small for ViT, so the model sees it 300 times, and needs dropout and three times the weight decay to avoid memorising it.
+> Read the table from top to bottom and a pattern appears. The smaller the dataset, the more epochs. JFT is so big that 7 or 14 passes are enough, with no dropout. ImageNet is small for ViT, so the model sees it 300 times. It then gets dropout and three times the weight decay of JFT, to avoid memorising. The middle row breaks the pattern: on ImageNet-21k the weight decay is the smallest of all, 0.03, but with dropout.
 >
 > The learning rate shrinks as the model grows. The paper gives no reason. A common one: a bigger model has more weights moving at once, so the same step shakes it more. Note also the single line "Training resolution is 224": all pre-training uses small pictures, and the bigger ones come only at fine-tuning.
 
 > [!DEFINITION] Epoch
-> One full pass over the training set. Seven epochs of JFT-300M means each of its 303 million pictures is seen about seven times.
+> One full pass over the training set. Seven epochs of JFT-300M means that each of its 303 million pictures is seen about seven times.
 
-Turned into steps, the table reads like this (`vit_part3_setup.py`; the ImageNet training set is 1.28 million pictures):
+To turn epochs into steps, multiply by the number of pictures and divide by the batch: $$7 \times 303{,}000{,}000 / 4{,}096 = 517{,}822$$ steps.
 
 ```text
   pre-training ViT-B/16 on JFT-300M      :   7 epochs x 303.00M images / batch 4096 =   517,822 steps; warm-up 10,000 =  1.9% of them; base LR 0.0008, linear decay
@@ -481,9 +534,9 @@ Turned into steps, the table reads like this (`vit_part3_setup.py`; the ImageNet
   ViT-B/16 on JFT: LR at step 5,000 = 4.0e-04 (half way up the warm-up), at 10,000 = 8.0e-04, at the middle of the decay = 4.0e-04
 ```
 
-The 10,000 warm-up steps are under 2% of a JFT run, but almost 11% of an ImageNet run. One rule fits very different runs. The learning rate itself is a ramp up and a long line down:
+The warm-up of 10,000 steps is under 2% of a run on JFT, but almost 11% of a run on ImageNet. The learning rate rises in a straight line, and then falls:
 
-{{FIG:p3_lr_schedules|The learning-rate schedules of Table 3 and Table 4, computed from their numbers. Left: pre-training ViT-B/16 on JFT-300M, a linear warm-up to 8·10⁻⁴ over 10,000 steps, then a straight line down over the remaining 507,822 steps (we assume it ends at 0; the paper does not say). Middle: ViT on ImageNet, the same warm-up to 3·10⁻³ and a cosine decay over 93,750 steps. Right: fine-tuning on ImageNet, 20,000 steps of cosine decay from a base of 0.03.}}
+{{FIG:p3_lr_schedules|The learning-rate schedules of Table 3 and Table 4, computed from their numbers. Left: pre-training ViT-B/16 on JFT-300M, a linear warm-up to 8·10⁻⁴ over 10,000 steps, then a straight line down over the remaining 507,822 steps (we assume it ends at 0; the paper does not say). Middle: ViT on ImageNet, the same warm-up to 3·10⁻³ and a cosine decay, 93,750 steps in all. Right: fine-tuning on ImageNet, 20,000 steps of cosine decay from a base of 0.03.}}
 
 > [!PAPER] · Appendix B.1
 > [![Appendix B.1, Training: Table 3 summarizes our training setups for our different models. We found strong regularization to be key when training models from scratch on ImageNet. Dropout, when used, is applied after every dense layer except for the qkv-projections and directly after adding positional- to patch embeddings. Hybrid models are trained with the exact setup as their ViT counterparts. Finally, all training is done on resolution 224](/img/papers/vit/p3-b1-training.png)](/img/papers/vit/p3-b1-training.png)
@@ -498,6 +551,99 @@ The 10,000 warm-up steps are under 2% of a JFT run, but almost 11% of an ImageNe
 
 > [!DEFINITION] Dropout
 > During training, set a random share of the numbers in a layer's output to zero (10% for a rate of 0.1). Scale the rest up to keep the average. The network cannot rely on any single number, so it learns more robust patterns. At test time dropout is off.
+
+## Appendix D.1: Adam or SGD for the ResNets? {§D.1}
+
+The ResNets of this paper were also trained with Adam. That is unusual. Was it unfair to them?
+
+> [!PAPER] · Appendix D.1
+> [![Appendix D.1, SGD vs. Adam for ResNets: ResNets are typically trained with SGD and our use of Adam as optimizer is quite unconventional. Here we show the experiments that motivated this choice](/img/papers/vit/p4-d1.png)](/img/papers/vit/p4-d1.png)
+> [![Appendix D.1 continued: we compare the fine-tuning performance of two ResNets, 50x1 and 152x2, pre-trained on JFT with SGD and Adam. For SGD, we use the hyperparameters recommended by Kolesnikov et al. Results are presented in Table 7. Adam pre-training outperforms SGD pre-training on most datasets and on average. Note that the absolute numbers are lower than those reported by Kolesnikov et al., since we pre-train only for 7 epochs, not 30](/img/papers/vit/p4-d1-text.png)](/img/papers/vit/p4-d1-text.png)
+>
+> **What it says:** "ResNets are typically trained with SGD and our use of Adam as optimizer is quite unconventional." Two ResNets were pre-trained on JFT with each optimizer and then fine-tuned. "Adam pre-training outperforms SGD pre-training on most datasets and on average." The numbers are lower than BiT's own "since we pre-train only for 7 epochs, not 30".
+>
+> **What it means:**
+>
+> This appendix answers a reviewer's natural worry. If the ResNet baselines were trained with an unusual optimizer, maybe they were handicapped, and ViT's win is partly a weak opponent.
+>
+> The test is direct: train the same ResNet both ways and compare. Adam comes out slightly ahead, so the authors kept one optimizer, Adam, for every model. That keeps the comparison simpler. Learning rates and the number of passes still differ between the models.
+
+> [!DEFINITION] SGD
+> The simpler rule: every weight moves by the same learning rate times its gradient, smoothed over the last steps. Adam also divides by the usual size of each weight's gradient. ResNets were mostly trained with SGD, Transformers with Adam.
+
+> [!PAPER] · Table 7
+> [![Table 7: fine-tuning ResNet models pre-trained with Adam and SGD. ResNet50 Adam and SGD, ResNet152x2 Adam and SGD, on ImageNet 77.54, 78.24, 84.97, 84.37; CIFAR10 97.67, 97.46, 99.06, 99.07; CIFAR100 86.07, 85.17, 92.05, 91.06; Oxford-IIIT Pets 91.11, 91.00, 95.37, 94.79; Oxford Flowers-102 94.26, 92.06, 98.62, 99.32; Average 89.33, 88.79, 94.01, 93.72](/img/papers/vit/p4-table7.png)](/img/papers/vit/p4-table7.png)
+>
+> **What it says:** "Fine-tuning ResNet models pre-trained with Adam and SGD": five datasets, two ResNets, two optimizers, and an average row.
+>
+> **What it means:**
+>
+> Read across each row: the left pair is ResNet-50, the right pair ResNet152x2. Adam is ahead on the average row for both models, by about half a point and a third of a point.
+>
+> The rows disagree with each other, though. With SGD, ResNet-50 is better on ImageNet and ResNet152x2 is better on Flowers. "On most datasets" is the honest phrase. Adam wins 7 of the 10 comparisons, as the check below shows.
+
+```text
+== 7. Table 7 (Appendix D.1): ResNets pre-trained on JFT with Adam or SGD, then fine-tuned ==
+                       R50 Adam   R50 SGD  Adam-SGD  R152x2 Adam  R152x2 SGD  Adam-SGD
+  ImageNet                77.54     78.24     -0.70        84.97       84.37     +0.60
+  CIFAR10                 97.67     97.46     +0.21        99.06       99.07     -0.01
+  CIFAR100                86.07     85.17     +0.90        92.05       91.06     +0.99
+  Oxford-IIIT Pets        91.11     91.00     +0.11        95.37       94.79     +0.58
+  Oxford Flowers-102      94.26     92.06     +2.20        98.62       99.32     -0.70
+  average (ours)          89.33     88.79     +0.54        94.01       93.72     +0.29
+  average (table)         89.33     88.79                  94.01       93.72
+  Adam is higher in 7 of 10 dataset-model pairs
+```
+
+Our averages agree with the table to the last digit. One limit: the test uses short training, 7 epochs. It shows that Adam did not hold the ResNets back in this setting. It does not show that Adam is better for ResNets in general.
+
+> [!TAKEAWAYS]
+> - All models, ResNets too, are pre-trained with Adam, batches of 4,096 pictures, a warm-up of 10,000 steps and pictures of 224 pixels.
+> - Adam divides a smoothed gradient by its usual size. Its first step has the length of the learning rate, almost exactly.
+> - The smaller the dataset, the more passes: 7 or 14 on JFT, 30 or 90 on ImageNet-21k, 300 on ImageNet.
+> - Training on ImageNet alone also needs the most protection against memorising: weight decay 0.3 and dropout 0.1.
+> - Adam was no handicap for the ResNets. It was better in 7 of 10 comparisons.
+
+## Check yourself
+
+<details><summary>Why does Adam correct its two averages in the first steps?</summary>
+
+The running average starts at 0. After one step it holds only a tenth of the first gradient. The correction removes this false start. After many steps $$\beta_1^t$$ is almost 0, and the correction disappears.
+
+</details>
+
+<details><summary>Why are 7 passes enough on JFT-300M and not on ImageNet?</summary>
+
+Seven passes over 303 million pictures are more than two billion views. Seven passes over ImageNet would be only 9 million. Even with 300 passes, the model gets 384 million views there.
+
+</details>
+
+**Try it yourself.** The first gradient of a weight is −8. With $$\eta = 0.001$$, where does Adam move the weight in step 1?
+
+<details><summary>Answer</summary>
+
+Up by 0.001. $$\hat m_1 = -8$$ and $$\sqrt{\hat v_1} = 8$$, so the fraction is −1. The weight becomes $$w + 0.001$$. The size 8 plays no part.
+
+</details>
+
+Next: the second, much shorter training. [Fine-tuning](vit-fine-tuning-recipe.md) uses another optimizer and other rules.
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [Adam](https://arxiv.org/abs/1412.6980) · [vit_part3_setup.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_setup.py) · [vit_part4_tables.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part4_tables.py)
+
+<figure><img src="/img/papers/vit/part3_setup-run.png" alt="Terminal output of vit_part3_setup.py: sequence lengths and compute for each ViT variant, parameter counts from the weight files, the ResNet-50 stage shapes, the Batch Norm and Group Norm example, the schedules of Tables 3 and 4, and Adam, SGD, clipping and Polyak averaging by hand" loading="lazy" /><figcaption>The real output of vit_part3_setup.py (first 60 lines).</figcaption></figure>
+
+<!--PAGE
+slug: vit-fine-tuning-recipe
+title: "The Fine-tuning Recipe, and a Run of Our Own"
+description: "SGD with momentum, averaged weights, cosine decay and clipping, each with small numbers. Then 300 steps on a laptop that take a ViT from 10.0% to 99.7% on ten easy classes."
+covers: "§4.1 (Fine-tuning), Table 4, Appendix B.1.1"
+-->
+
+We gave a pre-trained Vision Transformer (ViT) a new, empty last layer for ten classes. After 5 small steps it named 983 of 1,000 test pictures correctly. Before the first step it was at 10.0%, pure chance. How can so little training do so much?
+
+The long work was done before, in pre-training. Fine-tuning only has to point a trained model at a new question. This page reads the paper's recipe for it, works through each part with small numbers, and then runs it.
 
 ## Fine-tuning: SGD with momentum, cosine decay, clipping {§4.1}
 
@@ -518,13 +664,25 @@ The 10,000 warm-up steps are under 2% of a JFT run, but almost 11% of an ImageNe
 > [!DEFINITION] Polyak averaging
 > Keeping a running average of the weights during training and using the average, not the last weights, at the end. The last weights jitter from step to step; their average sits in the middle of the jitter. A factor of 0.9999 means each step moves the average by 0.0001 of the way to the current weights.
 
-**SGD with momentum and Polyak averaging, by hand.** For one weight with velocity $$u$$, momentum $$\mu = 0.9$$ and learning rate $$\eta$$:
+### Momentum and averaging, by hand
+
+For one weight $$w$$ with the gradient $$g_t$$ at step $$t$$:
 
 $$
 u_t = \mu\,u_{t-1} + g_t, \qquad w_t = w_{t-1} - \eta\,u_t, \qquad \bar w_t = \beta\,\bar w_{t-1} + (1 - \beta)\,w_t
 $$
 
-where $$u_t$$ is the velocity, a running sum of gradients that forgets 10% per step, and $$\bar w_t$$ is the Polyak average with factor $$\beta$$. The same three gradients as before, with $$\eta = 0.01$$, and an average with $$\beta = 0.9$$ of five weight values:
+| Sign | Meaning |
+|---|---|
+| $$u_t$$ | the velocity: past gradients added up, with 10% forgotten at each step |
+| $$\mu$$ | the momentum, 0.9: how much of the old velocity stays |
+| $$\eta$$ | the learning rate |
+| $$\bar w_t$$ | the running average of the weight (Polyak averaging) |
+| $$\beta$$ | how slowly the average moves. The paper uses 0.9999 |
+
+With a steady gradient $$g$$, the velocity grows towards $$g\,(1 + 0.9 + 0.81 + \dots) = g/(1 - 0.9) = 10g$$. So with a steady gradient, the steps become up to ten times longer than without momentum. Gradients that change their sign mostly cancel.
+
+Here are the gradients 0.5, −0.1 and 0.3 with $$\eta = 0.01$$, and an average of five weights with $$\beta = 0.9$$:
 
 ```text
   SGD momentum 0.9, lr 0.01, t=1: g= 0.50  velocity = 0.9*velocity + g = 0.5000  w = w - lr*velocity = 0.99500
@@ -535,7 +693,9 @@ where $$u_t$$ is the velocity, a running sum of gradients that forgets 10% per s
   a factor of 0.9999 averages over roughly the last 1/(1 - 0.9999) = 10,000 steps
 ```
 
-At step 2 the gradient is $$-0.1$$, uphill, but the velocity is still $$0.9 \times 0.5 - 0.1 = 0.35$$, so the weight keeps moving down. That is momentum: one contrary batch does not reverse the direction. The Polyak average of the jittering weights $$1.00, 1.20, 0.90, 1.10, 1.05$$ moves only from 1.0 to 1.0205. A factor of 0.9999 averages over roughly the last 10,000 steps, half of an ImageNet fine-tuning run of 20,000 steps.
+At step 2 the gradient is −0.1, which asks the weight to go up. But the velocity is still $$0.9 \times 0.5 - 0.1 = 0.35$$, so the weight goes on down. One weak push does not turn the direction. A strong one can: a gradient of −0.6 would give $$0.45 - 0.6 = -0.15$$. The average in the lower lines is calm too: the weights jump between 0.9 and 1.2, and it moves only from 1.0 to 1.0205.
+
+### Table 4: short runs
 
 > [!PAPER] · Table 4
 > [![Table 4, hyperparameters for fine-tuning: ImageNet 20 000 steps, base LR in 0.003, 0.01, 0.03, 0.06; CIFAR100 and CIFAR10 10 000 steps, base LR in 0.001, 0.003, 0.01, 0.03; Oxford-IIIT Pets and Oxford Flowers-102 500 steps, same range; VTAB (19 tasks) 2 500 steps, 0.01. Caption: all models are fine-tuned with cosine learning rate decay, a batch size of 512, no weight decay, and grad clipping at global norm 1. If not mentioned otherwise, fine-tuning resolution is 384](/img/papers/vit/p3-table4.png)](/img/papers/vit/p3-table4.png)
@@ -551,20 +711,24 @@ At step 2 the gradient is $$-0.1$$, uphill, but the velocity is still $$0.9 \tim
 > [!DEFINITION] Gradient clipping at global norm 1
 > Before each step, measure the length of the whole gradient, all weights together, as one long vector. If it is longer than 1, shrink every number by the same factor so the length becomes 1. The direction stays; only an unusually large step is cut down.
 
-**Cosine decay and clipping, in numbers.** With base learning rate $$\eta_0$$ and $$T$$ steps, cosine decay sets step $$t$$ to
+**Cosine decay.** With the start value $$\eta_0$$ and $$T$$ steps in all, step $$t$$ gets:
 
 $$
 \eta_t = \eta_0 \cdot \tfrac{1}{2}\left(1 + \cos\frac{\pi t}{T}\right)
 $$
 
-which is $$\eta_0$$ at $$t = 0$$, $$\eta_0/2$$ halfway, and 0 at the end. For ImageNet with $$\eta_0 = 0.03$$ and $$T = 20{,}000$$: 0.03, then 0.015 at step 10,000, 0.0044 at step 15,000, and 0 at step 20,000. Clipping uses the global norm $$\lVert g \rVert = \sqrt{\sum_i g_i^2}$$ over all weights, and multiplies the gradient by $$\min(1, 1/\lVert g \rVert)$$. With two tensors of gradients $$[3, 0]$$ and $$[4]$$:
+The cosine runs from 1 to −1 while $$t$$ runs from 0 to $$T$$. Adding 1 and halving turns this into a smooth slope from 1 to 0. For ImageNet with $$\eta_0 = 0.03$$ and $$T = 20{,}000$$, step 10,000 gets 0.015 and step 15,000 gets 0.0044.
+
+**Clipping.** The length of the whole gradient is $$\lVert g \rVert = \sqrt{\sum_i g_i^2}$$. The gradient is divided by $$\max(1,\ \lVert g \rVert)$$. So a short gradient stays as it is, and a long one is cut to length 1:
 
 ```text
   clipping at global norm 1: gradients of two tensors [3, 0] and [4]; global norm sqrt(9 + 0 + 16) = 5.0 > 1, so every gradient is multiplied by 1/5: [0.6, 0.0] and [0.8]; direction kept, length 1
   torch.nn.utils.clip_grad_norm_: [0.6, 0.0] and [0.8]
 ```
 
-The length is $$\sqrt{9 + 0 + 16} = 5$$, so every number is divided by 5: $$[0.6, 0]$$ and $$[0.8]$$, a vector of length 1 that points the same way. Table 4 in steps and passes over the data:
+The length is $$\sqrt{9 + 16} = 5$$, so every number is divided by 5. The direction stays the same.
+
+Here is Table 4 in passes over the data:
 
 ```text
   fine-tuning ImageNet           : 20,000 steps x batch 512 =  10.24M pictures seen =     8.0 passes over 1,280,000 training pictures
@@ -576,7 +740,9 @@ The length is $$\sqrt{9 + 0 + 16} = 5$$, so every number is divided by 5: $$[0.6
   ImageNet fine-tuning at base LR 0.03, cosine: step 0 -> 0.03, step 10,000 -> 0.015, step 15,000 -> 0.0044, step 20,000 -> 0
 ```
 
-These counts use the standard training-set sizes of each benchmark. Pets is seen about 70 times, and each 1,000-example VTAB task 1,280 times. Small tasks get many passes but few steps.
+Pets is seen about 70 times, and a VTAB task with 1,000 pictures 1,280 times. For Flowers we count the training and the validation pictures together. With the 1,020 training pictures alone it would be 251 passes. Small tasks get many passes but few steps.
+
+### How the settings were chosen
 
 > [!PAPER] · Appendix B.1.1
 > [![Appendix B.1.1, Fine-tuning: we fine-tune all ViT models using SGD with a momentum of 0.9. We run a small grid search over learning rates, see learning rate ranges in Table 4. To do so, we use small sub-splits from the training set (10% for Pets and Flowers, 2% for CIFAR, 1% ImageNet) as development set and train on the remaining data. For final results we train on the entire training set and evaluate on the respective test data. For fine-tuning ResNets and hybrid models we use the exact same setup, with the only exception of ImageNet where we add another value 0.06 to the learning rate sweep](/img/papers/vit/p3-b11-sweep.png)](/img/papers/vit/p3-b11-sweep.png)
@@ -585,9 +751,9 @@ These counts use the standard training-set sizes of each benchmark. Pets is seen
 >
 > **What it means:**
 >
-> Four learning rates are tried for each task, and the winner is chosen on held-out training pictures, never on the test set. Picking on the test set would be like a student who sees the exam before choosing how to study.
+> A few learning rates are tried for each task, and the winner is chosen on held-out training pictures, never on the test set. Picking on the test set would be like a student who sees the exam before choosing how to study.
 >
-> After the choice, the held-out pictures go back in, and the final model trains on everything. The extra 0.06 for ResNets on ImageNet is a small gift to the baseline. If anything, it tilts the race against ViT.
+> After the choice, the held-out pictures go back in, and the final model trains on everything. The table lists 0.06 for ImageNet, and this text explains it: only ResNets and hybrids get that extra try.
 
 > [!DEFINITION] Development set and grid search
 > A **development set** (or validation set) is a slice of the training data kept aside to choose settings. A **grid search** tries every value in a short list, here four learning rates, and keeps the one that does best on the development set.
@@ -616,11 +782,11 @@ These counts use the standard training-set sizes of each benchmark. Pets is seen
 
 ### Our fine-tuning run
 
-The paper's fine-tuning runs are far beyond one computer: 20,000 steps of 512 pictures at 384 pixels. We kept the pieces of the recipe and shrank the scale. We start from the ImageNet-21k checkpoint of ViT-B/16 with the zero head shown above. We fine-tune it on **Imagenette**, a public set of 10 easy ImageNet classes. They are tench, English springer, cassette player, chain saw, church, French horn, garbage truck, gas pump, golf ball and parachute. It has 9,469 training and 3,925 validation pictures, stored at 160 pixels on the short side.
+The paper's runs are too large for one computer: 20,000 steps of 512 pictures at 384 pixels. We keep the parts of the recipe and make everything smaller. We start from ViT-B/16 with its ImageNet-21k weights and [a new head of zeros](part-3-fine-tuning-and-setup.md).
 
-`vit_part3_finetune.py` runs 300 steps of 32 pictures at 224 pixels, so the model sees 9,600 pictures, about one pass over the training set. The pieces follow Table 4: SGD with momentum 0.9, no weight decay, cosine decay and clipping at global norm 1. We also keep a running average of the weights.
+The task is **Imagenette**, ten easy ImageNet classes such as tench (a fish), church, golf ball and parachute. It has 9,469 training and 3,925 validation pictures, stored at 160 pixels.
 
-Three choices are ours. The batch is 32 instead of 512. There is a short linear warm-up of 30 steps, which Table 4 does not list. And the learning rate is 0.003, a value from Table 4's grid, picked without a search.
+[`vit_part3_finetune.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_finetune.py) runs 300 steps of 32 pictures at 224 pixels. That is 9,600 pictures, about one pass. Four choices are ours. The batch has 32 pictures, the warm-up 30 steps, and the learning rate is 0.003 without a search. The weights are averaged with a factor of 0.99, because the run is so short.
 
 ```python
 opt = torch.optim.SGD(model.parameters(), lr=LR, momentum=0.9, weight_decay=0.0)
@@ -651,15 +817,69 @@ for step in range(1, STEPS + 1):
   mean training loss: steps 1 to 10 2.299, steps 291 to 300 0.350; pictures seen 9,600 = 1.01 passes over the training set
 ```
 
-Read the loss and the accuracy side by side. After only 5 steps, validation accuracy jumps from 10.0% to 98.3%, while the loss has barely moved from $$\ln 10$$ (2.3014). Accuracy only asks whether the right class has the highest score. The loss asks how sure the model is. After 5 small steps the head already points the right way, but its scores are still small, since the loss is still close to $$\ln 10$$. The other 295 steps mostly make the model confident: the mean loss of the last 10 steps is 0.350.
+Read the loss and the accuracy side by side. After 5 steps the accuracy jumps from 10.0% to 98.3%. The loss has hardly moved from $$\ln 10 = 2.3026$$: it is 2.3014.
+
+How can both be true? Accuracy asks only which class has the highest score. The loss asks how sure the model is of the right class.
+
+Suppose the right class gets 0.101 and each of the other nine about 0.0999. The answer is right, but the loss is $$-\ln 0.101 = 2.293$$, still close to the start. With 0.9 for the right class, the answer is the same and the loss is only 0.105.
+
+(The two numbers in our log also come from different pictures: the loss from the training batch, the accuracy from test pictures.)
 
 {{FIG:p3_finetune_curve|Our fine-tuning run of ViT-B/16 (ImageNet-21k weights) on Imagenette, 300 steps of 32 pictures. Left: the training loss of every step, from ln 10 down to about 0.3, with the learning rate dashed (30 warm-up steps, then cosine to 0). Right: accuracy on 1,000 validation pictures, 10.0% at step 0, 98.3% at step 5 and 99.7% at the end.}}
 
-Two numbers deserve a comment. Clipping was active in 292 of the 300 steps. The median gradient norm was 1.197 over the first 50 steps and 1.393 over the last 50, above the cap of 1. At our batch of 32, the cap of 1 works more like a fixed step length than like a rare guard. A batch of 512 averages more pictures, so its gradient is less noisy and may hit the cap less often; we did not measure that.
+Two more numbers. Clipping was active in 292 of the 300 steps. With only 32 pictures the gradient is noisy and long, so it was nearly always cut to length 1. The real step still varies with the momentum and the learning rate.
 
-The weight average with factor 0.99 ended at 99.52%, against 99.57% for the last weights. On a task this easy, the average has no jitter to remove.
+On all 3,925 test pictures, the averaged weights ended at 99.52%, against 99.57% for the last ones. That is a difference of two pictures, so this run cannot tell whether averaging helps. (The log counts 1,000 pictures until the last step.)
 
-What this run cannot show: Imagenette is tiny and easy. Its ten classes are among the labels of ImageNet-21k, so the body has seen them before. We used one run, one learning rate and 224 pixels instead of 384. The paper's fine-tuning numbers come from much harder tasks, many runs and a learning-rate search. Our run shows the mechanics of the recipe, not its value.
+**What this run cannot show.** The ten classes are easy, and ImageNet-21k has labels for them, so the body knew such things already. We made one run with one learning rate. It shows how the recipe works, not how good it is.
+
+> [!TAKEAWAYS]
+> - Fine-tuning uses SGD with momentum 0.9, batches of 512, cosine decay, no weight decay, and clipping at length 1.
+> - Momentum adds up past gradients, so one weak push the other way does not turn the direction.
+> - The runs are short: 500 to 20,000 steps, against about 518,000 for pre-training ViT-B/16 on JFT.
+> - Learning rates are chosen on training pictures that were set aside, never on the test.
+> - In our run, 5 steps brought the accuracy from 10.0% to 98.3%. The body already knew how to see.
+
+## Check yourself
+
+<details><summary>Why no weight decay in fine-tuning?</summary>
+
+Weight decay pulls every weight towards zero. In fine-tuning the weights start at good values from pre-training, and a pull to zero would move them away from there.
+
+</details>
+
+<details><summary>The accuracy is 98.3% and the loss is almost at its start value. Is something broken?</summary>
+
+No. The right class already has the highest score, so the answer is right. But all scores are close together, so the model gives the right class only a little more than 10%. The loss sees that, the accuracy does not.
+
+</details>
+
+**Try it yourself.** Two tensors have the gradients $$[6]$$ and $$[0, 8]$$. What does clipping at length 1 make of them?
+
+<details><summary>Answer</summary>
+
+The length is $$\sqrt{36 + 64} = 10$$. Divide by 10: $$[0.6]$$ and $$[0, 0.8]$$.
+
+</details>
+
+Next: fine-tuning still costs thousands of steps. There is [a test that needs none](vit-few-shot-test.md).
+
+## The paper and the code
+
+[The paper](https://arxiv.org/abs/2010.11929) · [the model from ImageNet-21k](https://huggingface.co/google/vit-base-patch16-224-in21k) · [Imagenette](https://github.com/fastai/imagenette) · [vit_part3_setup.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_setup.py) · [vit_part3_finetune.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_finetune.py)
+
+<figure><img src="/img/papers/vit/part3_finetune-run.png" alt="Terminal output of vit_part3_finetune.py: the zero head at step 0 with the loss ln 10 and no gradient in the body, the random head for comparison, and the 300-step fine-tuning run with loss, learning rate, gradient norm and validation accuracy" loading="lazy" /><figcaption>The real output of vit_part3_finetune.py.</figcaption></figure>
+
+<!--PAGE
+slug: vit-few-shot-test
+title: "The Few-shot Test: One Formula, No Training"
+description: "How good is a frozen model with a handful of labelled pictures? The paper answers with a closed form. We derive it, solve it with a pencil, and then run it on a real ViT."
+covers: "§4.1 (Metrics)"
+-->
+
+You have a trained model and ten labelled pictures, one for each of ten classes. Can you build a classifier from that, without a single training step? With a frozen Vision Transformer (ViT) we got 98.0% right on 3,925 other pictures.
+
+The paper uses this trick as a quick test of its models. It rests on one formula from least squares. We derive the formula, solve it by hand, and then run it.
 
 ## Metrics: fine-tuning accuracy and few-shot accuracy {§4.1}
 
@@ -674,32 +894,45 @@ What this run cannot show: Imagenette is tiny and easy. Its ten classes are amon
 >
 > The clever part is how the layer is fitted. There are no gradient steps. The paper asks for scores of +1 for the right class and −1 for the others, and solves for the best layer in one formula. No learning rate, no epochs, just one solve of a linear system. That is why the paper can use it "on the fly", for the many models of Figure 4 and the appendix.
 
-> [!DEFINITION] Few-shot
-> Learning a task from very few labelled examples. "5-shot" means five labelled pictures per class. With 10 classes, a 5-shot task has 50 training pictures in total.
-
-> [!DEFINITION] Frozen
-> Not changed by training. A frozen model is only run forward; its weights stay as they were after pre-training.
+> [!DEFINITION] Few-shot and frozen
+> **Few-shot** means learning from very few labelled examples. "5-shot" is five pictures for each class. A **frozen** model is only run, never changed. It gives one vector for each picture, its **representation**.
 
 > [!DEFINITION] Least squares and regularization (ridge regression)
 > Least squares picks the weights that make the squared errors between predictions and targets as small as possible. Adding $$\lambda$$ times the squared size of the weights keeps the weights small ("regularized", also called ridge regression). That matters when there are fewer examples than features.
 
-**The closed form.** The intuition: draw the best straight line through the training points. "Best" means the smallest total squared miss, plus a small fine for steep lines. For the few-shot layer:
+## The closed form
+
+Put the vectors of the training pictures into a table $$X$$, and the wished scores into a table $$Y$$. We look for a matrix $$W$$ so that $$XW$$ comes close to $$Y$$:
 
 $$
 W^{*} = \arg\min_{W}\ \lVert XW - Y \rVert^2 + \lambda \lVert W \rVert^2 = (X^\top X + \lambda I)^{-1} X^\top Y
 $$
 
-where:
+| Sign | Meaning |
+|---|---|
+| $$X$$ | one row for each training picture: its $$d$$ numbers, and a 1 at the end for a bias |
+| $$Y$$ | one row for each picture: +1 in the column of its class, −1 in all others |
+| $$W$$ | the linear layer that we look for, one column for each class |
+| $$\lVert \cdot \rVert^2$$ | the sum of the squares of all entries |
+| $$\lambda$$ | the fine for large weights, a number that we choose |
+| $$I$$ | the identity matrix: 1 on the diagonal, 0 elsewhere |
 
-- $$X$$ has one row per training picture: its frozen representation of $$d$$ numbers, plus a 1 at the end for a bias. So it is $$n \times (d + 1)$$;
-- $$Y$$ is $$n \times K$$: row $$i$$ holds +1 in the column of picture $$i$$'s class and −1 in the other $$K - 1$$ columns;
-- $$W$$ is the linear layer, $$(d + 1) \times K$$; $$XW$$ are the predicted scores;
-- $$\lambda \geq 0$$ sets the fine for large weights, and $$I$$ is the identity matrix;
-- $$\lVert \cdot \rVert^2$$ is the sum of squares of all entries.
+The first term is the total miss. The second keeps the weights small, which matters when there are fewer pictures than numbers in a vector.
 
-A new picture with representation $$x$$ gets the $$K$$ scores $$xW$$, and the largest score names its class. The formula comes from one line of calculus: set the gradient $$2X^\top(XW - Y) + 2\lambda W$$ to zero, and you get $$(X^\top X + \lambda I)\,W = X^\top Y$$. Solving that linear system is all the "training" there is.
+**Where the right side comes from.** At the lowest point of a curve its slope is zero.
 
-**A tiny example by hand** ([`vit_part3_fewshot.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_fewshot.py)). Four pictures have two features each, two of class A and two of class B. We use $$\lambda = 1$$ and no bias column, to keep the sums short.
+1. The slope of $$\lVert XW - Y \rVert^2$$ with respect to $$W$$ is $$2X^\top(XW - Y)$$. The slope of $$\lambda \lVert W \rVert^2$$ is $$2\lambda W$$.
+2. Set the sum to zero and divide by 2: $$X^\top X W - X^\top Y + \lambda W = 0$$.
+3. Collect the terms with $$W$$: $$(X^\top X + \lambda I)\,W = X^\top Y$$.
+4. Multiply by the inverse of the bracket. That is the formula.
+
+For $$\lambda > 0$$ the inverse always exists, so there is exactly one answer. In one dimension you can see it all. Take $$x = 2$$, the target $$y = 1$$ and $$\lambda = 1$$. Then $$w = (2 \cdot 1)/(2^2 + 1) = 0.4$$. Without the fine it would be 0.5.
+
+A new picture $$x$$ gets the scores $$xW$$, and the largest score names the class.
+
+## Four pictures, by hand
+
+Two pictures of class A, two of class B, two numbers for each picture. We take $$\lambda = 1$$ and leave out the bias ([`vit_part3_fewshot.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_fewshot.py)):
 
 ```text
 == 1. the closed form by hand: 4 pictures, 2 features, K = 2 classes, lambda = 1 ==
@@ -719,11 +952,13 @@ $$
 \tfrac{1}{80}\,(15 \cdot 2 - 5 \cdot (-4),\ -5 \cdot 2 + 7 \cdot (-4)) = \tfrac{1}{80}\,(50, -38) = (0.625, -0.475)
 $$
 
-The new picture $$(1.5, 0.5)$$ scores $$1.5 \times 0.625 + 0.5 \times (-0.475) = 0.7$$ for class A and $$-0.7$$ for class B, so it is class A. With two classes, the second column is just the first with its sign flipped. With $$K$$ classes, each column is its own "this class against all the others" line.
+The new picture $$(1.5, 0.5)$$ gets $$1.5 \times 0.625 + 0.5 \times (-0.475) = 0.7$$ for class A and −0.7 for class B. So it is class A. With two classes, the second column is the first with its sign turned. With more classes, each column is its own line of "this class against all others".
 
 {{FIG:p3_ridge_tiny|The tiny example as a picture. Two class-A pictures (blue) and two class-B pictures (green) in a plane of two features. The orange line is where the two class scores of W are equal; the new picture (1.5, 0.5) falls on the class-A side with scores 0.7 and −0.7.}}
 
-**The real thing.** We froze ViT-B/16 with its ImageNet-21k weights, never trained on Imagenette. We computed the representation of 500 training pictures (a pool of 50 per class) and of all 3,925 validation pictures. Then we drew 1, 5 or 10 pictures per class from the pool, five times each, and solved the formula above:
+## On a real ViT
+
+We freeze ViT-B/16 with its ImageNet-21k weights. Our pictures are Imagenette, ten easy ImageNet classes. ImageNet is part of ImageNet-21k, so the model has probably seen most of these pictures before. Our scores are therefore too kind. For each test we draw 1, 5 or 10 pictures per class, five times, and solve the formula:
 
 ```python
 X = np.hstack([features[idx], np.ones((len(idx), 1))])     # n x 769: 768 features and a bias
@@ -748,54 +983,56 @@ pred = (np.hstack([val_features, ones]) @ W).argmax(1)
   scores of the first validation picture (a tench): +0.92 -0.96 -1.01 -1.04 -1.02 -0.97 -0.97 -0.94 -0.95 -1.02  -> class tench
 ```
 
-One picture per class, ten pictures in all, already gives 98.0% on 3,925 new pictures. Five per class gives 99.1%. The value of $$\lambda$$ hardly matters here (98.0% to 98.3% at 1-shot), and the two choices of representation agree within 0.2 points. The scores of one tench picture show the targets at work: +0.92 for tench and about −1 for every other class.
+One picture for each class already gives 98.0% on the 3,925 other pictures. Five give 99.1%. The value of $$\lambda$$ hardly matters here. The scores of one tench picture show the targets at work: +0.92 for tench, and about −1 for every other class.
 
-{{FIG:p3_fewshot_scores|The ten scores that the 5-shot layer gives one new tench picture. It was fitted to targets of +1 for the right class and −1 for the others, and on this unseen picture it gives +0.92 for tench and between −0.94 and −1.04 for the other nine classes.}}
+{{FIG:p3_fewshot_scores|The ten scores that the 5-shot layer gives one new tench picture. It was fitted to targets of +1 for the right class and −1 for the others, and on this picture, which was not used for the fit, it gives +0.92 for tench and between −0.94 and −1.04 for the other nine classes.}}
 
-Do not read these numbers as "ViT learns anything from one picture". Imagenette is easy: ten very different objects, and all ten are ImageNet classes, so the ImageNet-21k pre-training already saw labelled pictures of each of them. The test shows something narrower and still useful.
+Do not read this as "ViT learns anything from one picture". Imagenette is easy, and ImageNet-21k has labels for such things. So the vectors already separated the ten classes. That is exactly what the test measures: how much of the work is done *before* the new task.
 
-A frozen representation that already separates the classes needs only a linear layer and a handful of examples. The closed form finds that layer in one solve. The paper uses the same metric on harder tasks, where models differ more. [Part 4](part-4-results.md) runs it across model sizes.
+| | Fine-tuning | Few-shot |
+|---|---|---|
+| What changes | the whole model | only one linear layer |
+| How | thousands of steps | one system of equations |
+| The question | how good can the model become? | how good are its vectors already? |
+| In the paper | the main tables | where many models must be tested, as in Figure 4 |
 
-Few-shot and fine-tuning measure different things. Fine-tuning asks how good the model can become on a task; few-shot asks how good its frozen vectors already are. The paper reports fine-tuning in its main tables. It uses few-shot where it must test many models, because one solve of a linear system is far cheaper than thousands of training steps.
+[Two Experiments of Our Own](vit-two-experiments.md) runs the same test on seven models and two harder tasks.
 
-> [!TAKEAWAYS] Key takeaways
-> - Fine-tuning removes the whole pre-training head (the pre-logits layer and the class layer) and attaches one **zero-initialised** $$D \times K$$ layer. At step 0 every score is 0 and the loss is exactly $$\ln 10$$ for 10 classes. The body gets a gradient of exactly 0, so only the head learns at first.
-> - ViT is fine-tuned at a **higher resolution** (usually 384) with the same patch size. For ViT-B/16 the sequence grows from 197 to 577 tokens, and the forward compute from about 34.9 to 110.3 billion operations.
-> - The 196 learned position rows are **stretched in 2D** from 14 × 14 to 24 × 24 (the official code: linear interpolation; the library: bicubic). On Imagenette at 384 with no training, the 2D tables kept 84.76% and 84.97%, a 1D stretch fell to 48.38%, and no positions to 13.99%.
-> - Patch cutting and this stretch are the **only places** where the paper hands ViT the 2D structure of pictures.
-> - Pre-training data: ImageNet (1.3M pictures), ImageNet-21k (14M), JFT-300M (303M), each de-duplicated against the test sets. Downstream: ImageNet and ReaL, CIFAR-10/100, Pets, Flowers-102 and the 19 VTAB tasks.
-> - **ViT-L/16** means the Large size with 16 × 16 patches. Halving the patch side gives 4 times the tokens: ViT-B/16 costs 4.06 times ViT-B/32 while having 1.9% fewer parameters.
-> - The CNN baseline is **ResNet (BiT)**: Group Norm and Weight Standardization instead of Batch Norm, so a picture's output never depends on its batch. Noisy Student, a semi-supervised EfficientNet, held the ImageNet state of the art.
-> - Pre-training: **Adam** (β₁ = 0.9, β₂ = 0.999), batch 4,096, weight decay 0.1 on JFT, 10,000 warm-up steps, linear decay, all at 224 pixels. Fine-tuning: **SGD with momentum** 0.9, batch 512, cosine decay, no weight decay, clipping at global norm 1, a learning rate picked on a held-out slice.
-> - **Few-shot accuracy** fits one linear layer to targets in $$\{-1, 1\}^K$$ with the closed form $$W = (X^\top X + \lambda I)^{-1} X^\top Y$$. On frozen ViT-B/16 features, one Imagenette picture per class gave 98.0%, an easy task that the pre-training already knew.
+> [!TAKEAWAYS]
+> - The few-shot test freezes the model and fits one linear layer to targets of +1 and −1.
+> - The layer has an exact formula, $$W = (X^\top X + \lambda I)^{-1} X^\top Y$$. It comes from setting a slope to zero.
+> - $$\lambda$$ keeps the weights small, and makes sure that the inverse exists.
+> - On frozen ViT-B/16 vectors, one picture for each class gave 98.0% on ten easy classes.
+> - The test shows how good the vectors are. Fine-tuning shows how good the model can become.
 
-**Next, in Part 4:** the results. Table 2 pits ViT-H/14 and ViT-L/16 against BiT-L and Noisy Student, and Figure 2 breaks down VTAB by group. Figures 3 and 4 answer the central question: how much data does ViT need to beat a ResNet? Continue to [Part 4](part-4-results.md).
+## Check yourself
 
-<details>
-<summary>Run it yourself</summary>
+<details><summary>Why does the paper not use fine-tuning everywhere?</summary>
 
-Every number in this part comes from four scripts in [`code/papers/vit/`](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vit). `vit_part3_setup.py` does the arithmetic of Tables 1, 3 and 4, the optimizer steps and the normalisation example. It also runs ResNet-50 once (about a minute on a CPU). `vit_part3_posemb.py` stretches the position table and scores five versions of it on Imagenette. `vit_part3_fewshot.py` solves the few-shot problem on frozen features.
-
-`vit_part3_finetune.py` fine-tunes ViT-B/16 for 300 steps. The last three use the Imagenette set (imagenette2-160, from the fast.ai datasets) and a GPU if there is one.
-
-```bash
-pip install torch transformers safetensors scipy pillow
-python vit_part3_setup.py
-python vit_part3_posemb.py
-python vit_part3_fewshot.py
-python vit_part3_finetune.py
-```
-
-<figure><img src="/img/papers/vit/part3_setup-run.png" alt="Terminal output of vit_part3_setup.py: sequence lengths and compute for each ViT variant, parameter counts from the weight files, the ResNet-50 stage shapes, the Batch Norm and Group Norm example, the schedules of Tables 3 and 4, and Adam, SGD, clipping and Polyak averaging by hand" loading="lazy" /><figcaption>The real output of vit_part3_setup.py (first 60 lines).</figcaption></figure>
-
-<figure><img src="/img/papers/vit/part3_posemb-run.png" alt="Terminal output of vit_part3_posemb.py: the 2 by 2 to 3 by 3 example, the 14 by 14 to 24 by 24 stretch checked against SciPy and the library, the similarity numbers and the accuracy of five position tables on Imagenette" loading="lazy" /><figcaption>The real output of vit_part3_posemb.py.</figcaption></figure>
-
-<figure><img src="/img/papers/vit/part3_fewshot-run.png" alt="Terminal output of vit_part3_fewshot.py: the closed-form example by hand, and the 1, 5 and 10-shot accuracies of frozen ViT-B/16 for three values of lambda and two representations" loading="lazy" /><figcaption>The real output of vit_part3_fewshot.py.</figcaption></figure>
-
-<figure><img src="/img/papers/vit/part3_finetune-run.png" alt="Terminal output of vit_part3_finetune.py: the zero head at step 0 with the loss ln 10 and no gradient in the body, the random head for comparison, and the 300-step fine-tuning run with loss, learning rate, gradient norm and validation accuracy" loading="lazy" /><figcaption>The real output of vit_part3_finetune.py.</figcaption></figure>
+It costs thousands of training steps for each model and each task. The few-shot test needs one run of the frozen model over a few pictures, and one system of equations.
 
 </details>
 
+<details><summary>What would happen with λ = 0 and only 10 pictures of 768 numbers?</summary>
+
+There are more unknowns than pictures, so $$X^\top X$$ has no inverse. Endlessly many layers would fit the ten pictures perfectly. The fine picks the one with the smallest weights that still fits well.
+
+</details>
+
+**Try it yourself.** In the example by hand, which class does the new picture $$(1, 2)$$ get?
+
+<details><summary>Answer</summary>
+
+Class A scores $$1 \times 0.625 + 2 \times (-0.475) = -0.325$$, and class B scores 0.325. So it is class B.
+
+{{FIG:p4_ridge|The tiny example as a picture. The pictures of class A (squares, "class 0" in the drawing) and class B (circles, "class 1") sit on either side of the line where both scores are equal. The new picture (1, 2) lands on the side of class B.}}
+
+</details>
+
+Next: the race. [ViT against the best convolutional networks of 2020](part-4-results.md).
+
 ## The paper and the code
 
-[The paper (arXiv 2010.11929)](https://arxiv.org/abs/2010.11929) · [Official code and checkpoints](https://github.com/google-research/vision_transformer) · [Our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vit)
+[The paper](https://arxiv.org/abs/2010.11929) · [the model from ImageNet-21k](https://huggingface.co/google/vit-base-patch16-224-in21k) · [vit_part3_fewshot.py](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part3_fewshot.py)
+
+<figure><img src="/img/papers/vit/part3_fewshot-run.png" alt="Terminal output of vit_part3_fewshot.py: the closed-form example by hand, and the 1, 5 and 10-shot accuracies of frozen ViT-B/16 for three values of lambda and two representations" loading="lazy" /><figcaption>The real output of vit_part3_fewshot.py.</figcaption></figure>

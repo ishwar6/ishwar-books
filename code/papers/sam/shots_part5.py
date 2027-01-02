@@ -118,6 +118,12 @@ JOBS = [
     dict(name='p5-d4', page=21, anchor='Method. For zero-shot instance segmentation, we prompt',
          highlight=['additional mask reﬁnement iteration', 'valid modal prediction for the plate', 'annotated amodally'],
          above=4, end='annotated amodally.'),
+    # ---------------------------------------------------------------- pages 22 and 23: Appendix D.6
+    dict(name='p5-d6', page=21, anchor='Finally, we perform an initial investigation to qualita',
+         highlight=['capture any semantics in its representation', 'multiplying the image embedding by the binary mask', 'averaging over spatial locations'],
+         above=4, end='masks (in the latent space) in the same image'),
+    dict(name='p5-figure17', page=21, anchor='Figure 17: Visualization of thresholding the similarities',
+         highlight=['not trained with explicit semantic supervision'], figure=True, below=0),
 ]
 
 if __name__ == '__main__':

@@ -21,7 +21,7 @@ The ViT paper ends in the same way. It says what worked, and then it names what 
 >
 > **What it means:**
 >
-> The claim has a condition in it: "when coupled with". The design alone does not win. The design together with a lot of data does. [Part 4](part-4-results.md) showed both sides of that.
+> The claim has a condition in it: "when coupled with". The design alone does not win. The design together with a lot of data does. [The data experiment](vit-how-much-data.md) showed both sides of that.
 >
 > The words "apart from" are careful too. Cutting into patches does use one fact about pictures: near pixels belong together. Some of the fine-tuning does as well, when it stretches the position map in two dimensions.
 

@@ -3,21 +3,21 @@
   door     p = 0.9586   -log p = 0.0423   (top 3 guesses: door, gate, box)
   key      p = 0.1324   -log p = 2.0222   (top 3 guesses: key, hand, keys)
   kitchen  p = 0.1823   -log p = 1.7022   (top 3 guesses: room, kitchen, house)
-  mean NLL = (0.0423 + 2.0222 + 1.7022) / 3 = 1.2554 nats -> perplexity = exp(1.2554) = 3.51
+  mean NLL = (0.0423 + 2.0222 + 1.7022) / 3 = 1.2556 nats -> perplexity = exp(1.2556) = 3.51
   GPT-2, left side only: "she opened the ___"  p(door) = 0.4204   -log p = 0.8666
   GPT-2, left side only: "she opened the door with her ___"  p(key) = 0.0006   -log p = 7.3912
   GPT-2, left side only: "she opened the door with her key and walked into the ___"  p(kitchen) = 0.0577   -log p = 2.8526
-  GPT-2 mean NLL = 3.7125 -> perplexity 40.96  (same three words, left context only)
+  GPT-2 mean NLL = 3.7035 -> perplexity 40.59  (same three words, left context only)
 
   input: the [MASK] sat on the [MASK] because it was [MASK] .
   cat      p = 0.0150   -log p = 4.2025   (top 3 guesses: car, man, dog)
   mat      p = 0.0015   -log p = 6.4933   (top 3 guesses: floor, ground, bed)
   tired    p = 0.0008   -log p = 7.1757   (top 3 guesses: cold, empty, dark)
-  mean NLL = (4.2025 + 6.4933 + 7.1757) / 3 = 5.9443 nats -> perplexity = exp(5.9443) = 381.57
+  mean NLL = (4.2025 + 6.4933 + 7.1757) / 3 = 5.9571 nats -> perplexity = exp(5.9571) = 386.50
   GPT-2, left side only: "the ___"  p(cat) = 0.0001   -log p = 9.1011
   GPT-2, left side only: "the cat sat on the ___"  p(mat) = 0.0039   -log p = 5.5572
   GPT-2, left side only: "the cat sat on the mat because it was ___"  p(tired) = 0.0082   -log p = 4.8016
-  GPT-2 mean NLL = 6.5202 -> perplexity 678.75  (same three words, left context only)
+  GPT-2 mean NLL = 6.4867 -> perplexity 656.32  (same three words, left context only)
 
   sanity check: a model that is uniform over 4 words has NLL = log 4 = 1.3863 and perplexity 4.0
 

@@ -298,7 +298,7 @@ function PatchStep({ rgba, sel, setSel, hover, setHover, patchSize, setPatchSize
   }, [])
   return (
     <Step n="1" id="patches" title="Cut the picture into patches"
-      read={<>Read: <Link to={`${P2}#from-pixels-to-a-sequence-the-reshape`}>Part 2, the reshape</Link> · <Link to={`${P1}#the-quadratic-cost-of-attention-over-pixels`}>Part 1, the cost of attention</Link></>}>
+      read={<>Read: <Link to={`${P2}#from-pixels-to-a-sequence-the-reshape`}>Part 2, the reshape</Link> · <Link to={`/papers/vit/vit-why-patches-not-pixels#the-quadratic-cost-of-attention-over-pixels`}>Part 1, the cost of attention</Link></>}>
       <div className="vit-demo-two">
         <div className="vit-demo-visual">
           <PictureView rgba={rgba} grid={patchSize} sel={sel} onPick={setSel} onHover={patchSize === 16 ? setHover : undefined}
@@ -363,7 +363,7 @@ function EmbedStep({ r, sel, afterPos, setAfterPos }: { r: Result; sel: number; 
   const big = Array.from(row.keys()).sort((a, b) => Math.abs(row[b]) - Math.abs(row[a])).slice(0, 3)
   return (
     <Step n="2" id="embed" title="Project each patch, add the [class] token"
-      read={<>Read: <Link to={`${P2}#equation-1-the-input-sequence`}>Part 2, Equation 1</Link> · <Link to={`${P2}#the-class-token-and-the-head`}>the [class] token</Link></>}>
+      read={<>Read: <Link to={`/papers/vit/vit-class-token-and-positions#equation-1-the-input-sequence`}>Part 2, Equation 1</Link> · <Link to={`/papers/vit/vit-class-token-and-positions#the-class-token-and-the-head`}>the [class] token</Link></>}>
       <p>
         One learned matrix E multiplies every patch's 768 numbers and gives {D} numbers per patch: the patch embedding.
         The same E serves all {N} patches. In front of them the model puts one learned [class] token. Its row starts the
@@ -400,7 +400,7 @@ function PosStep({ m, sel, setSel }: { m: Model; sel: number; setSel: (n: number
   const others = Array.from(map).map((v, i) => [v, i] as const).filter(([, i]) => i !== sel).sort((a, b) => b[0] - a[0])
   return (
     <Step n="3" id="positions" title="Add the position embeddings"
-      read={<>Read: <Link to={`${P2}#position-embeddings`}>Part 2, position embeddings</Link> · the paper's Figure 7 (centre)</>}>
+      read={<>Read: <Link to={`/papers/vit/vit-class-token-and-positions#position-embeddings`}>Part 2, position embeddings</Link> · the paper's Figure 7 (centre)</>}>
       <div className="vit-demo-two">
         <div className="vit-demo-text">
           <p>
@@ -459,7 +459,7 @@ function EncoderStep({ r, rgba, att, layer, setLayer, head, setHead, query, setQ
   const self = shown && query >= 0 ? shown[query + 1] : null
   return (
     <Step n="4" id="encoder" title="The encoder: 12 layers of attention"
-      read={<>Read: <Link to={`${P2}#equation-2-layernorm-attention-residual`}>Part 2, Equations 2 and 3</Link> · <Link to={`${P2}#equations-5-to-7-one-head`}>Appendix A, one head</Link> · <Link to={`${P2}#equation-8-many-heads`}>many heads</Link></>}>
+      read={<>Read: <Link to={`/papers/vit/vit-one-encoder-layer#equation-2-layernorm-attention-residual`}>Part 2, Equations 2 and 3</Link> · <Link to={`/papers/vit/vit-attention-by-hand#equations-5-to-7-one-head`}>Appendix A, one head</Link> · <Link to={`/papers/vit/vit-attention-by-hand#equation-8-many-heads`}>many heads</Link></>}>
       <p>
         Each of the {L} layers lets every token look at every token. In each of the {H} heads, a token's query is compared
         with all {T} keys, and a softmax turns the scores into weights that add up to 1. The token then takes that
@@ -559,7 +559,7 @@ function RolloutStep({ r, rgba }: { r: Result; rgba: Uint8ClampedArray }) {
 function HeadStep({ r }: { r: Result }) {
   return (
     <Step n="6" id="head" title="The head: from the [class] token to a class"
-      read={<>Read: <Link to={`${P2}#equation-4-the-image-representation`}>Part 2, Equation 4</Link></>}>
+      read={<>Read: <Link to={`/papers/vit/vit-one-encoder-layer#equation-4-the-image-representation`}>Part 2, Equation 4</Link></>}>
       <div className="vit-demo-two">
         <div className="vit-demo-text">
           <p>
@@ -583,7 +583,7 @@ function ExperimentStep({ r, rgba, exp, busy, onRun }: { r: Result; rgba: Uint8C
   const shuffled = useMemo(() => (exp ? shuffleTiles(rgba, exp.perm) : null), [rgba, exp])
   return (
     <Step n="7" id="experiment" title="Experiment: shuffle the patches"
-      read={<>Read: <Link to={`${P2}#position-embeddings`}>Part 2, why position embeddings are needed</Link></>}>
+      read={<>Read: <Link to={`/papers/vit/vit-class-token-and-positions#position-embeddings`}>Part 2, why position embeddings are needed</Link></>}>
       <p>
         Attention treats its input as a set: shuffle the tokens and the outputs shuffle the same way. Only the position
         embeddings tell the model where each patch was. Here the same picture goes through the model four ways.

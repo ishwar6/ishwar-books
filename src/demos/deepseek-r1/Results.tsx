@@ -46,7 +46,7 @@ export default function Results() {
       <Ours />
       <ReadMore>
         The scores are explained in <Link to={`${P7}#evaluation-setup`}>Part 7, results, failures and limits</Link>; the distilled
-        models in <Link to={`${P6}#table-5-row-by-row`}>Part 6, distillation</Link>.
+        models in <Link to={`/papers/deepseek-r1/r1-distilled-models-tested#table-5-row-by-row`}>Part 6, distillation</Link>.
       </ReadMore>
     </div>
   )

@@ -94,9 +94,10 @@ F['p5_points'] = points()
 
 
 # ---------------------------------------------------------------- 4. the human study ratings (Figure 18 of the paper)
-RATINGS = {   # mean ratings from the legends of Figure 18 (page 24)
+RATINGS = {   # mean ratings from the legends of Figure 18 (page 24). For OVIS, that legend prints SAM and single-output SAM the
+              # wrong way round: its own bars, Figure 9b and Table 8 all give 7.7 for SAM and 7.2 for single output.
     'LVIS v0.5': (6.5, 7.7, 8.1, 8.5), 'VISOR': (6.3, 7.5, 8.3, 8.5), 'DRAM': (5.9, 6.8, 7.7, 8.0), 'IBD': (7.1, 7.9, 8.3, 8.4),
-    'NDD20': (6.4, 8.2, 8.6, 8.9), 'OVIS': (6.1, 7.7, 7.2, 8.8), 'iShape': (4.9, 6.2, 7.1, 9.3)}
+    'NDD20': (6.4, 8.2, 8.6, 8.9), 'OVIS': (6.1, 7.2, 7.7, 8.8), 'iShape': (4.9, 6.2, 7.1, 9.3)}
 
 
 def ratings():

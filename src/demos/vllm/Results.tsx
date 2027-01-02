@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Fig, Tip } from '../../components/DemoTip'
 import { FIG13, R } from './data'
-import { COLAB, P5 } from './links'
+import { COLAB } from './links'
 import { Bar, Bars, Field, Info, Keys, LineChart, More, Part, Seg, Stats, fmt, fmtInt, type Series } from './ui'
 
 const T = {
@@ -132,7 +132,7 @@ export default function Results() {
         The paper tested vLLM against earlier systems with real request traces. Here are its numbers, our simulator of that test, and a real vLLM server on a free Colab GPU.
         In the first chart, the load is the <Tip tip={T.rate}>request rate</Tip> and the cost is the <Tip tip={T.norm}>normalized latency</Tip>.
       </p></>}
-      more={<>Read more: <More to={`${P5}#figure-12-latency-against-request-rate`}>Part 5, latency against request rate</More> and <More to={COLAB}>LLM Inference, Part 8, vLLM on Colab</More>.</>}>
+      more={<>Read more: <More to={`/papers/vllm/vllm-latency-against-load#the-papers-plot`}>Part 5, latency against request rate</More> and <More to={COLAB}>LLM Inference, Part 8, vLLM on Colab</More>.</>}>
       <Bar><Field label="Chart"><Seg label="Chart" value={v} onChange={setV} options={[
         { v: 'latency', label: 'Latency against load' }, { v: 'batch', label: 'Requests at once' }, { v: 'colab', label: 'Real vLLM on a T4' }]} /></Field></Bar>
       {v === 'latency' && <Latency />}

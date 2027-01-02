@@ -256,7 +256,7 @@ $$
 
 Here $$\text{word}_t$$ is the vector of the word at place $$t$$, and $$p_t$$ is a vector that depends only on the place. With made-up numbers, [0.8, −1.2] with the position vector [0.1, 0.5] becomes [0.9, −0.7]. The same word at another place becomes another vector.
 
-Most models today rotate the queries and the keys instead, by an angle that grows with the position. [Position before RoPE](attention-position-before-rope.md) tells how these methods grew, and [RoPE](attention-rope.md) builds the rotation. The position layer of the first transformer has [its own section in the paper series](/papers/transformer/part-2-the-architecture/).
+Most models today rotate the queries and the keys instead, by an angle that grows with the position. [Position before RoPE](attention-position-before-rope.md) tells how these methods grew, and [RoPE](attention-rope.md) builds the rotation. The position layer of the first transformer has [its own page in the paper series](/papers/transformer/tr-word-order-from-sines/).
 
 The picture at the top of this page adds the position to the token vectors, as the first transformer did. A model with RoPE has no arrow there. It turns Q and K just before the scores.
 

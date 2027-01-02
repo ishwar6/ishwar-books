@@ -436,7 +436,7 @@ def scale_fig():
             b += [f'<g class="mark"><title>key {i + 1}: {v:.3f}</title><rect class="{cls}" x="{x0 + i * 40:.1f}" y="{base - h:.1f}" width="30" height="{max(1, h):.1f}" rx="3"/></g>',
                   text(x0 + i * 40 + 15, base - h - 6, f'{v:.2f}', 't-tick', 'middle'), text(x0 + i * 40 + 15, base + 16, str(i + 1), 't-muted', 'middle')]
         b.append(line(x0 - 4, base, x0 + 8 * 40 - 6, base, 'axis'))
-    b += [text(30, 250, 'Unscaled, one key takes 0.53 and three get almost 0: softmax is close to "pick one", and its gradients are tiny.', 't-muted'),
+    b += [text(30, 250, 'Unscaled, one key takes 0.53 and four get almost 0: softmax is close to "pick one", and its gradients are tiny.', 't-muted'),
           text(30, 268, 'Scaled, the weights stay spread out (largest 0.21), so the model can still learn which keys matter.', 't-muted')]
     return svg(760, 280, 'Softmax of the same eight scores. Without dividing by 8, the spread of dot products of 64-number vectors is about 8, and softmax puts 0.53 on one key and almost nothing on several. With the division the largest weight is 0.21.', b)
 

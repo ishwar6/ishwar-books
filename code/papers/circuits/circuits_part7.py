@@ -11,7 +11,7 @@ Uses TransformerLens 3.x (HookedTransformer) and torch on the CPU. Prints and sa
   5. a bigger toy model (40 features in 10 dimensions) and a sparse autoencoder trained on its hidden vectors:
      do single neurons match features, and does the autoencoder find the 40 feature directions?
 Runs on the CPU in a few minutes after the models are downloaded."""
-import math, re
+import math, os, re
 import pandas as pd
 import torch
 from transformer_lens import HookedTransformer
@@ -20,7 +20,7 @@ from common import Log, save
 torch.manual_seed(0)
 log = Log('part7')
 R = {}
-WIKI = ('/Users/admin/.cache/huggingface/hub/datasets--Salesforce--wikitext/snapshots/'
+WIKI = (os.path.expanduser('~') + '/.cache/huggingface/hub/datasets--Salesforce--wikitext/snapshots/'
         'b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-103-raw-v1/')   # Salesforce/wikitext on Hugging Face
 
 

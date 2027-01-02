@@ -20,4 +20,4 @@
   arrivals  recompute:   41 steps,  5 preemptions,   0 blocks swapped out, at most 0 in CPU memory
   arrivals  swap     :   42 steps,  4 preemptions,  12 blocks swapped out, at most 9 in CPU memory
   samples   recompute:   38 steps,  4 preemptions,   0 blocks swapped out, at most 0 in CPU memory
-  samples   swap     :   34 steps,  5 preemptions,  16 blocks swapped out, at most 8 in CPU memory
+  samples   swap     :   34 steps,  4 preemptions,  14 blocks swapped out, at most 8 in CPU memory

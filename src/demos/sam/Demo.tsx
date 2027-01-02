@@ -6,10 +6,7 @@ import { LOW, frameOf, iou as maskIou, maskStats, toMask, unpack } from './samMa
 import './sam-demo.css'
 
 const BASE = import.meta.env.BASE_URL + 'demos/sam/'
-const P1 = '/papers/sam/part-1-the-big-idea'
-const P2 = '/papers/sam/part-2-the-task'
-const P3 = '/papers/sam/part-3-the-model'
-const P4 = '/papers/sam/part-4-data-engine-and-sa-1b'
+const S = '/papers/sam/'
 
 type Photo = {
   key: string; title: string; file: string; emb: string; width: number; height: number
@@ -229,7 +226,7 @@ export default function Demo() {
                 onPoint={(x, y, label) => addPrompt({ points: [...prompts.points, { x, y, label }], box: prompts.box })}
                 onBox={(b) => addPrompt({ points: prompts.points, box: b })} />
               <p className="sam-demo-help">
-                Click to include an area. Use Exclude to remove one. Drag to draw a box. <Link to={`${P2}#what-a-prompt-can-be`}>Part 2: what a prompt can be</Link>
+                Click to include an area. Use Exclude to remove one. Drag to draw a box. <Link to={`${S}part-2-the-task#what-a-prompt-can-be`}>The task: what a prompt can be</Link>
               </p>
               {photo && (
                 <p className="sam-demo-credit">
@@ -242,7 +239,7 @@ export default function Demo() {
             <div className="sam-demo-side"><div className="demo-control-heading"><span>03</span><h2>Choose a mask</h2></div>
               {isPreset && result && photo && (
                 <div className="sam-demo-hint">
-                  <strong>A first click to get you started.</strong> The blue area is the selected mask. Try another mask, or add a point on the photo. <Link to={`${P2}#figure-3-one-point-three-valid-masks`}>Part 2, Figure 3</Link>
+                  <strong>A first click to get you started.</strong> The blue area is the selected mask. Try another mask, or add a point on the photo. <Link to={`${S}part-2-the-task#figure-3-one-point-three-valid-masks`}>The task: one point, three valid masks</Link>
                 </div>
               )}
               <MaskCards result={result} img={img} w={w} h={h} chosen={chosen} ranked={ranked}
@@ -251,7 +248,7 @@ export default function Demo() {
                 <input type="checkbox" checked={feedback} onChange={(e) => setFeedback(e.target.checked)} />
                 <span>
                   Feed the chosen mask back as a prompt on the next click. Its 256 × 256 logits go into the prompt encoder,
-                  as in the game of clicks of training. <Link to={`${P3}#training-a-game-of-clicks`}>Part 3</Link>
+                  as in the game of clicks of training. <Link to={`${S}sam-the-training-recipe#training-a-game-of-clicks`}>The training recipe</Link>
                 </span>
               </label></details>
               {result && (
@@ -286,7 +283,7 @@ export default function Demo() {
               The image encoder of ViT-H has 637 million weights and needs 5.96 trillion floating-point operations (TFLOPs)
               for one photo. In our run of Part 3 on an Apple M5 Pro, it took 2,999 ms on the laptop GPU and 6,779 ms on the
               CPU. The prompt encoder and the mask decoder need 3.62 billion operations, 0.06% of that: 6.5 ms on the same
-              GPU. <Link to={`${P3}#efficiency`}>Part 3: efficiency</Link>
+              GPU. <Link to={`${S}sam-the-training-recipe#efficiency`}>Training recipe: efficiency</Link>
             </p>
             <p>
               So we ran the encoder once for each photo, in Python, and saved its 256 × 64 × 64 output as float16 numbers
@@ -327,7 +324,7 @@ function Pipeline({ result, nTokens, w, h, rw, rh, busy }: { result: Decoded | n
         <strong>Image encoder</strong>
         <span className="sam-demo-shape">{w} × {h} → {rw} × {rh} → padded 1024 × 1024 → 256 × 64 × 64</span>
         <span className="sam-demo-step-note">ViT-H, 637M weights, 5.96 TFLOPs. We ran it in Python; you download its output.</span>
-        <Link to={`${P3}#the-image-encoder`}>Part 3: the image encoder</Link>
+        <Link to={`${S}part-3-the-model#the-image-encoder`}>The model: the image encoder</Link>
       </li>
       <li className={`sam-demo-step${busy ? ' active' : result ? ' done' : ''}`}>
         <span className="sam-demo-step-kicker">2 · this click, in your browser</span>
@@ -336,7 +333,7 @@ function Pipeline({ result, nTokens, w, h, rw, rh, busy }: { result: Decoded | n
         <span className="sam-demo-step-note">
           Each point or box corner becomes 256 numbers. The dense part is {result?.usedMask ? 'the previous mask, after two small convolutions' : 'one learned "no mask" vector in every cell'}.
         </span>
-        <Link to={`${P3}#the-prompt-encoder`}>Part 3: the prompt encoder</Link>
+        <Link to={`${S}sam-how-a-click-becomes-numbers#the-prompt-encoder`}>How a click becomes numbers</Link>
       </li>
       <li className={`sam-demo-step${busy ? ' active' : result ? ' done' : ''}`}>
         <span className="sam-demo-step-kicker">3 · this click, in your browser</span>
@@ -345,7 +342,7 @@ function Pipeline({ result, nTokens, w, h, rw, rh, busy }: { result: Decoded | n
         <span className="sam-demo-step-note">
           {result ? `${result.ms.toFixed(0)} ms here. ` : ''}Two two-way attention layers, then a dot product per pixel.
         </span>
-        <Link to={`${P3}#the-mask-decoder`}>Part 3: the mask decoder</Link>
+        <Link to={`${S}sam-the-mask-decoder#the-mask-decoder`}>The mask decoder</Link>
       </li>
     </ol>
   )
@@ -510,7 +507,7 @@ function MaskCards({ result, img, w, h, chosen, ranked, onPick }: {
     <section className="sam-demo-masks" aria-label="The masks of the decoder">
       <h3>Three possible interpretations</h3>
       <p className="sam-demo-sub">
-        Pick a mask to show it on the photo. Higher scores mean SAM expects a better match. <Link to={`${P3}#resolving-ambiguity`}>Part 3: resolving ambiguity</Link>
+        Pick a mask to show it on the photo. Higher scores mean SAM expects a better match. <Link to={`${S}sam-how-sam-learns#resolving-ambiguity`}>How SAM learns: resolving ambiguity</Link>
       </p>
       <div className="sam-demo-cards">
         {[1, 2, 3].map((k) => (
@@ -614,7 +611,7 @@ function Inside({ result, chosen, thr, setThr, current, prompts, w, h, rw, rh, s
       <p className="sam-demo-sub">
         The decoder does not return a yes or no for each pixel. It returns a logit: a number above 0 means "inside", below
         0 means "outside", and far from 0 means "sure". The mask is the set of pixels above the cut-off, 0 by default.{' '}
-        <Link to={`${P2}#pre-training-a-game-of-prompts`}>Part 2: logits</Link>
+        <Link to={`${S}sam-the-training-game#pre-training-a-game-of-prompts`}>The training game: logits</Link>
       </p>
       <div className="sam-demo-inside">
         <figure>
@@ -623,7 +620,7 @@ function Inside({ result, chosen, thr, setThr, current, prompts, w, h, rw, rh, s
             The decoder's output: 256 × 256 logits, from {range[0].toFixed(1)} (blue) to +{range[1].toFixed(1)} (yellow).
             The white line is the cut-off. The dashed frame is the photo: the grid covers the padded 1024 × 1024 square,
             so {rh < 1024 ? `the rows below ${Math.round(rh / 4)} are` : rw < 1024 ? `the columns right of ${Math.round(rw / 4)} are` : 'nothing is'} padding.{' '}
-            <Link to={`${P3}#from-tokens-to-a-mask`}>Part 3: from tokens to a mask</Link>
+            <Link to={`${S}sam-the-mask-decoder#from-tokens-to-a-mask`}>The mask decoder: from tokens to a mask</Link>
           </figcaption>
         </figure>
         <figure>
@@ -652,7 +649,7 @@ function Inside({ result, chosen, thr, setThr, current, prompts, w, h, rw, rh, s
         The stability score is the IoU of two masks: the pixels above the cut-off + 1 and the pixels above the cut-off − 1.
         The first mask sits inside the second, so the IoU is the ratio of their sizes. Near 1 means that few pixels are
         unsure. The data engine kept only masks with a score of at least 0.95.{' '}
-        <Link to={`${P4}#filter-2-is-the-mask-stable`}>Part 4: is the mask stable?</Link>
+        <Link to={`${S}sam-which-masks-to-keep#filter-2-is-the-mask-stable`}>Which masks to keep: is the mask stable?</Link>
       </p>
     </section>
   )
@@ -696,7 +693,7 @@ function Compare({ current, saved, photoKey, img, w, h, onSave }: {
       <p className="sam-demo-sub">
         IoU (intersection over union) tells how much two masks overlap. Count the pixels in both masks, and divide by the
         pixels in at least one mask. 1 means the same mask; 0 means no pixel in common.{' '}
-        <Link to={`${P1}#let-us-run-it`}>Part 1: IoU</Link>
+        <Link to={`${S}sam-one-click-three-masks#let-us-run-it`}>One click, three masks: IoU</Link>
       </p>
       <div className="sam-demo-compare">
         <div>
@@ -776,7 +773,7 @@ function Everything({ client, img, w, h, disabled, msPerRun, onRunning }: { clie
         To make SA-1B with no people, SAM was prompted with a grid of points. Each point gives three masks. Three filters
         and NMS then keep the good and different ones. Here it runs in your browser on the full photo, with the paper's
         filters: predicted IoU above 0.88, stability of at least 0.95, less than 95% of the photo, and box NMS at 0.7. It
-        skips the zoomed-in crops and the clean-up of small pieces. <Link to={`${P4}#the-whole-funnel`}>Part 4: the whole funnel</Link>
+        skips the zoomed-in crops and the clean-up of small pieces. <Link to={`${S}sam-which-masks-to-keep#the-whole-funnel`}>Which masks to keep: the whole funnel</Link>
       </p>
       <div className="sam-demo-toolbar">
         <div className="sam-demo-seg" role="group" aria-label="Grid size">

@@ -98,7 +98,7 @@ export default function Think() {
         </p>
       </Step>
       <ReadMore>
-        Figure 3, the aha moment and these counts are explained in <Link to={`${P4}#the-self-evolution-process`}>Part 4, R1-Zero and the aha moment</Link>;
+        Figure 3, the aha moment and these counts are explained in <Link to={`/papers/deepseek-r1/r1-zero-longer-answers#the-self-evolution-process`}>Part 4, R1-Zero and the aha moment</Link>;
         the distilled model is <Link to={P6}>Part 6</Link>.
       </ReadMore>
     </div>

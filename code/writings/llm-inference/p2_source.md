@@ -331,7 +331,7 @@ The count of 104 is the best case. It assumes that every byte of cache memory ho
 
 When a request arrives, the server knows the length of its prompt. It does not know the length of the answer. The model decides that token by token, until it writes its end token.
 
-How much does it vary? For the [vLLM paper series](/papers/vllm/part-2-why-memory-is-the-bottleneck/), I asked a small model, OPT-125M, the question from Part 1 twenty times. It used random sampling and a limit of 200 tokens.
+How much does it vary? For the [vLLM paper series](/papers/vllm/vllm-three-memory-challenges/), I asked a small model, OPT-125M, the question from Part 1 twenty times. It used random sampling and a limit of 200 tokens.
 
 {{FIG:lengths|Twenty answers to the same question from OPT-125M with random sampling. The lengths run from 2 to 200 tokens, and three answers hit the 200-token limit. Nothing in the prompt tells the server which length it will get.}}
 

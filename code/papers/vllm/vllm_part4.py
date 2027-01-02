@@ -580,8 +580,8 @@ slots = (tables[torch.arange(256), lens // B9] * B9 + lens % B9).to(GPU)       #
 
 
 def write_loop():
-    for i in range(256):
-        cache[slots[i]] = new[i]
+    for i, slot in enumerate(slots.tolist()):                  # plain numbers, or each write waits for the GPU
+        cache[slot] = new[i]
 
 
 def write_fused():

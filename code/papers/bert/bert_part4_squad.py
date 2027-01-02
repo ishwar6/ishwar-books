@@ -18,7 +18,7 @@ from common import Log, save
 
 dev = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
 log = Log('part4_squad')
-MAX_LEN, STRIDE, MAX_ANSWER, NBEST = 384, 128, 30, 20   # the settings of the released run_squad.py
+MAX_LEN, STRIDE, MAX_ANSWER, NBEST = 384, 128, 30, 20   # the lengths of the released run_squad.py; STRIDE here is the overlap of two windows, there it is the step
 
 PASSAGE = ('We introduce a new language representation model called BERT, which stands for Bidirectional Encoder '
            'Representations from Transformers. BERT is designed to pre-train deep bidirectional representations from '

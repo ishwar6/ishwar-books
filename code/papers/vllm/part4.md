@@ -1,25 +1,25 @@
 ---
-title: "Sharing, Scheduling and Many GPUs"
-description: "How vLLM lets several answers share one prompt's memory, what it does when memory runs out, and how it runs one model on many GPUs. We read §4.4 to §4.6 and §5, and build each piece in Python."
+title: "Many Answers, One Prompt: Blocks That Are Shared"
+description: "Four answers to one question do not need four copies of the question. Block tables point at the same blocks, a counter keeps them safe, and a block is copied only when somebody writes. We build it and match the library on all 96 tokens."
 part: 4
-covers: "§4.4 to §4.6, §5, Figures 8 to 10"
+covers: "§4.4, parallel sampling, Figure 8"
 date: 2026-10-24
 tags: [llm-serving, inference, kv-cache, beam-search, tensor-parallelism]
 ---
 
-Part 3 cut the KV cache into small blocks that can sit anywhere in GPU memory. This part shows what that freedom buys. Several answers can share one prompt's blocks. A full GPU can push requests out and bring them back. And one model can run on many GPUs with a single memory manager.
+A writing app asks a model for a title for your story, and it asks for three separate answers. It sends one prompt, and the model writes three texts. To write each word, it needs the **KV cache** of everything before that word: the stored keys and values. The prompt is the same for all three. Does the server store it three times?
 
-Each piece below shows the exact lines of the paper, then explains them. We build every mechanism in Python and check it against the library.
+Older systems did. This page shows how vLLM stores it once, and what happens at the moment when the three answers go different ways.
 
-The map below is the paper's Figure 4, redrawn. Requests come in on the left. The scheduler in the middle decides which requests run, and its KV cache manager keeps the block tables. The workers on the right are the GPUs that run the model. Part 3 explained the block tables and the GPU block allocator.
+Here is the whole system, redrawn from the paper's Figure 4. Requests come in on the left. The scheduler in the middle decides which requests run, and its KV cache manager keeps the block tables. The workers on the right are the GPUs that run the model. [Part 3](part-3-pagedattention.md) explains the block tables and the GPU block allocator.
 
-This part adds the three highlighted pieces. They are the reference counts in the block tables (§4.4), the CPU block allocator (§4.5) and the model shards on several GPUs (§4.6).
+These five pages add the three highlighted pieces. They are the reference counts in the block tables (§4.4), the CPU block allocator (§4.5) and the model shards on several GPUs (§4.6).
 
-{{FIG:p4_map|The parts of vLLM, after the paper's Figure 4. The highlighted boxes are the subject of this part: the reference counts that let block tables share blocks, the CPU block allocator that holds preempted requests, and the model shards that split one model over several GPUs.}}
+{{FIG:p4_map|The parts of vLLM, after the paper's Figure 4. The highlighted boxes are new in these pages: the reference counts that let block tables share blocks, the CPU block allocator that holds preempted requests, and the model shards that split one model over several GPUs.}}
 
 ## Blocks and block tables, in brief
 
-Three words carry this whole part. Here they are again, in one line each.
+Three words carry this whole page. Here they are, in one line each.
 
 > [!DEFINITION] KV block
 > A fixed-size piece of the KV cache. It holds the keys and values of $$B$$ tokens, for example 4 or 16. When vLLM starts, it cuts all the cache memory of a GPU into such blocks.
@@ -43,12 +43,12 @@ Two requests whose tables hold the same number point at the same memory. That on
 >
 > Until now, one request meant one sequence: one prompt, one answer, one block table. Many products break that rule. A code assistant shows three suggestions. A translator searches several candidate translations and keeps the best. A company puts the same long instructions in front of every user's question.
 >
-> In all these cases, several sequences start with the same tokens. The cache of a token depends only on the tokens before it, as Part 2 showed. So these sequences have identical caches for their common start. The question of this section is how to store that common part once.
+> In all these cases, several sequences start with the same tokens. The cache of a token depends only on the token itself, its place and the tokens before it, as [Part 2](part-2-why-memory-is-the-bottleneck.md) shows. So these sequences have identical caches for their common start. The question of this section is how to store that common part once.
 
 > [!DEFINITION] Greedy decoding and sampling
 > Two ways to pick the next token. **Greedy decoding** always takes the most likely token. **Sampling** draws the token at random, with the model's probabilities as weights, so the same prompt can give different answers.
 
-### Parallel sampling {§4.4}
+## Parallel sampling {§4.4}
 
 Start with a tiny example. A user sends the prompt "The best pizza topping is" and asks for three answers. The model samples three times and might write " mushrooms", " pineapple" and " extra cheese". This is **parallel sampling**: one prompt, several answers drawn at random, all made at the same time.
 
@@ -77,14 +77,14 @@ Where is this used? A code assistant shows several suggestions and lets the prog
 >
 > Read the middle column first. It is GPU memory, nine physical blocks of four slots. The prompt sits in physical block 7 ("Four score and seven") and physical block 1 ("years ago our" plus one free slot). On both sides, each sample has its own block table with two logical blocks. Both tables point at blocks 7 and 1.
 >
-> Then the samples write their first new token. A2 writes "mothers" into the free slot of block 1. A1 cannot, because block 1 is shared. So block 1 is first copied to block 3, and A1 writes "fathers" there. After the copy, block 1 has one owner left, so its count drops from 2 to 1.
+> Then the samples write their first new token. A1 wants to write first, but block 1 is shared. So block 1 is copied to block 3, and A1 writes "fathers" there. After the copy, block 1 has one owner left, so its count drops from 2 to 1. Now A2 may write "mothers" straight into block 1.
 
-> [!NOTE] Where this idea comes from: fork() in Unix
-> The two tools of the next boxes, reference counts and copy-on-write, are older than GPUs. They come from operating systems. Since the first versions of Unix, around 1970, a running program can call `fork()`. The call makes a second program, the child, that starts as an exact copy of the first, the parent.
+> [!NOTE] How an operating system copies a program
+> A running program can call `fork()`. The call makes a second program, the child, that starts as an exact copy of the first, the parent. A real copy of all its memory would be slow. So parent and child get page tables that point at the same physical pages, and each page counts how many page tables point at it.
 >
-> The early systems really copied all the parent's memory at every fork. That was slow and mostly wasted, because a child often replaces itself with another program at once. Later Unix systems stopped copying. Parent and child get page tables that point at the same physical pages, and each page counts how many page tables point at it.
+> When either program writes to a page, the operating system copies that one page first.
 >
-> The pages are marked read-only. When either program writes to one, the processor stops it, and the operating system copies that one page and lets the write go on. Pages that nobody writes stay shared forever. vLLM does exactly this, with blocks of tokens in the place of pages of bytes. The paper says so itself: "similar to the copy-on-write technique in OS virtual memory (e.g., when forking a process)".
+> vLLM does this too, with blocks of tokens in the place of pages of bytes. The paper says so itself: "similar to the copy-on-write technique in OS virtual memory (e.g., when forking a process)".
 
 > [!PAPER] · §4.4 · page 7
 > [![The paragraph that explains Figure 8, with reserve space for one copy, mapped to the same physical blocks, reference count and are both 2 highlighted](/img/papers/vllm/p4-refcount.png)](/img/papers/vllm/p4-refcount.png)
@@ -109,10 +109,10 @@ Where is this used? A code assistant shows several suggestions and lets the prog
 >
 > Think of two students who share one printed worksheet. While they only read it, one copy is enough. The moment one of them wants to write an answer, that student photocopies the page and writes on the copy. The other keeps the original. Only the page with the writing is copied, not the whole workbook.
 >
-> Here the "page" is one block of four tokens. Copy-on-write costs one block copy per sample, at the moment the samples split. The blocks that are full stay shared for the whole life of the request, because nobody ever writes into a full block again.
+> Here the "page" is one block of four tokens. Copy-on-write costs one block copy for each sample but the last, at the moment the samples split. The blocks that are full stay shared for the whole life of the request, because nobody ever writes into a full block again.
 
 > [!DEFINITION] Copy-on-write
-> Share data until someone writes to it; copy only the piece that is written, and only at that moment. The [Background page](background-the-kv-cache-and-paging.md) shows how an operating system does this when a program forks.
+> Share data until someone writes to it; copy only the piece that is written, and only at that moment. [Paging](vllm-paging.md) shows how an operating system does this when a program forks.
 
 The picture shows the whole of Figure 8 as two moments. Follow the reference count on each block. In the first moment, both block tables say "logical 0 is block 7, logical 1 is block 1", so both blocks have a count of 2. In the second moment, A1 has written "fathers". Its table now says "logical 1 is block 3", a fresh copy, and the count of block 1 has fallen to 1.
 
@@ -122,7 +122,7 @@ Block 7 never changes. It is full, so no sample ever writes into it again, and i
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_cow"></div><figcaption>Two answers to one prompt. They point to the same two blocks until one of them must write. Then only that block is copied. Press the buttons in order and follow the count on block 1: 2, then 1.</figcaption></figure>
 
-We build this ourselves. Our block manager keeps a pool of physical blocks, a block table and a length per sequence, and a reference count per block. It has three calls, and §5.2 of the paper will name the same three. `fork` makes a new sequence that points at its parent's blocks. `append` stores one new token, with copy-on-write inside it. `free` drops a sequence:
+We build this ourselves. Our block manager keeps a pool of physical blocks, a block table and a length per sequence, and a reference count per block. It has three calls, and §5.2 of the paper names the same three. `fork` makes a new sequence that points at its parent's blocks. `append` stores one new token, with copy-on-write inside it. `free` drops a sequence:
 
 ```python
     def fork(self, parent, child):
@@ -168,7 +168,9 @@ To run the model on this cache, a helper called `extend` reads each sequence's b
     mgr.free('prompt')
 ```
 
-After that, each step draws one token per sample and calls `extend` for all four. We use the paper's prompt, "Four score and seven years ago", and a block size of 4, as in Figure 8. Method 2 is the library: `model.generate` with `num_return_sequences=4` and the same random seed. It keeps one full copy of the cache per sample. If our shared blocks or our copies were wrong, the tokens would differ.
+After that, each step draws one token per sample and calls `extend` for all four. We use a block size of 4, as in Figure 8, and the prompt "Four score and seven years ago". We leave out the paper's last word, "our", because OPT adds a start token. So we also have 7 tokens.
+
+ Method 2 is the library: `model.generate` with `num_return_sequences=4` and the same random seed. It keeps one full copy of the cache per sample. If our shared blocks or our copies were wrong, the tokens would differ.
 
 ```text
 == 1. Parallel sampling (Figure 8): 4 samples share the blocks of one prompt, block size 4
@@ -201,18 +203,69 @@ The check passes. All 96 tokens are the same as the library's, and the logits ma
 >
 > Only the last, partly filled block of the prompt is ever copied. Every full block of the prompt is stored once, however many samples there are. So the saving grows with the length of the prompt.
 >
-> Our run shows the other side. The prompt has only 7 tokens, so sharing saves just 3 blocks: 29 instead of 32 at the end. The four answers are 24 tokens each and cannot be shared. A prompt of 2,000 tokens with short answers would save almost everything.
+> Our run shows the other side. The prompt has only 7 tokens, so sharing saves just 3 blocks: 29 instead of 32 at the end. The four answers are 24 tokens each and cannot be shared. With a prompt of 2,000 tokens and the same answers, sharing would need 524 blocks instead of 2,024, and save 74%.
 
-### Beam search {§4.4}
+> [!WARNING] What our small run cannot show
+> The model is OPT-125M on a laptop. The block tables, counts and copies are exact and do not depend on the hardware. The memory saving depends on our short prompt, which is not the paper's workload.
+
+> [!TIP] Try it yourself
+> A prompt has 10 tokens, blocks hold 4, and 3 samples are forked from it. How many blocks does the prompt take? How many copies happen when all three write their first token, and how many blocks are in use then?
+
+<details><summary>The answer</summary>
+
+10 tokens take 3 blocks, and the last one holds 2 tokens. The first two samples find it shared and copy it: 2 copies. The third finds a count of 1 and writes directly. In use: 3 + 2 = 5 blocks. Without sharing it would be 9.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Two tables can name the same block.** So several answers can share the one copy of their prompt.
+> - **A reference count** on each block says how many tables point at it. A block is free again only at 0, and it may be changed only at 1.
+> - **Copy-on-write** copies one block, at the moment when a sequence must write into a shared one. Full blocks are never copied.
+> - **In our run,** 4 samples made 3 copies, and all 96 tokens were the same as the library's. The short prompt saved only 3 blocks of 32.
+
+## Check yourself
+
+<details><summary>Why does the last sample not have to copy the block?</summary>
+
+When all others have their own copy, the count has dropped to 1. Nobody else reads the block any more.
+
+</details>
+
+<details><summary>When does sharing save the most?</summary>
+
+With a long prompt, short answers and many samples. Only the prompt is shared.
+
+</details>
+
+<details><summary>What would go wrong without the reference count?</summary>
+
+The first sample that ends would give its blocks back, although the others still read them.
+
+</details>
+
+Here only the prompt is shared. [Beam Search and Shared Prefixes](vllm-beam-search-and-shared-prefixes.md) shares parts of the answers too, and even prompts of different users.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-beam-search-and-shared-prefixes
+title: "Beam Search and Shared Prefixes"
+description: "Beams are born, split and die at every step, and a long instruction can stand in front of every user's question. Both are only forks and frees of block tables. In our beam search, 14 blocks did the work of 32."
+covers: "§4.4, beam search, shared prefix, mixed decoding, Figures 9 and 10"
+-->
+A translator writes four drafts at once. After each word, every draft is continued in several ways, and only the best four of all these are kept. Most drafts therefore begin with the same words. It would be silly to copy a whole draft by hand each time.
+
+A server has this problem with its **KV cache**, the stored keys and values of every token. Here the cache lies in **blocks**, and a **block table** for each sequence says which blocks it uses. Two tables may name the same block. A counter on each block says how many do, and a shared block is copied only when somebody writes into it. [The page before](part-4-sharing-scheduling-and-many-gpus.md) builds this. How far does it carry, when the sharing changes at every step?
+
+## Beam search {§4.4}
 
 Parallel sampling wants variety. Beam search wants the opposite: the single answer that the model finds most likely as a whole. A translator wants one good translation, not five random ones.
 
 Greedy decoding does not give that answer. It picks the best next word and never looks back. Suppose the best first word has probability 0.5, but all its continuations are weak, at 0.2 each. A second-best first word of 0.4, followed by a word of 0.9, gives a better pair: 0.4 × 0.9 = 0.36 against 0.5 × 0.2 = 0.10. Greedy decoding never finds it, because it threw that first word away.
 
 Beam search keeps a few candidates alive, say 4. They are called **beams**, like the beam of a torch: a narrow light that searches part of a large dark space. Each step grows every beam by one token and keeps the 4 best results. Weak beams die, and a strong beam can have several children.
-
-> [!NOTE] Where this idea comes from
-> Beam search is far older than language models. It comes from speech recognition systems of the 1970s, which had to find the most likely sentence among very many possible ones. Machine translation then used it for decades. When neural networks took over translation, beam search stayed, and today's LLM servers still offer it.
 
 > [!PAPER] · §4.4 · pages 7 to 8
 > [![The paragraph that introduces beam search, with Beam search and the most probable output sequence highlighted](/img/papers/vllm/p4-beam-1.png)](/img/papers/vllm/p4-beam-1.png)
@@ -222,7 +275,7 @@ Beam search keeps a few candidates alive, say 4. They are called **beams**, like
 >
 > **What it means:**
 >
-> The example above, 0.36 against 0.10, showed why greedy decoding can miss the best answer. Trying every answer is impossible too: with 50,000 tokens, two steps already give 2.5 billion pairs.
+> The example with 0.36 against 0.10 shows why greedy decoding can miss the best answer. Trying every answer is impossible too: with 50,000 tokens, two steps already give 2.5 billion pairs.
 >
 > Beam search sits in between. It keeps $$k$$ partial answers, the **beams**. At each step it tries every next token on every beam and keeps the $$k$$ best results. A beam can die, and a good beam can have several children.
 
@@ -232,9 +285,9 @@ $$
 \text{score}(y_1, \ldots, y_t) = \sum_{i=1}^{t} \log P(y_i \mid x, y_1, \ldots, y_{i-1})
 $$
 
-Read it from left to right. The tokens $$y_1$$ to $$y_t$$ are the answer so far, and $$x$$ is the prompt. Each term is the log of the probability that the model gives token $$i$$, given the prompt and the earlier tokens. Adding logs is the same as multiplying probabilities, which is Eq. 1 from Part 2. Logs are used because a product of many small numbers gets too small for a computer.
+Read it from left to right. The tokens $$y_1$$ to $$y_t$$ are the answer so far, and $$x$$ is the prompt. Each term is the log of the probability that the model gives token $$i$$, given the prompt and the earlier tokens. Adding logs gives the log of the product of the probabilities, which is the product of [Eq. 1](part-2-why-memory-is-the-bottleneck.md). Logs are used because a product of many small numbers gets too small for a computer.
 
-A tiny example with $$k = 2$$ and three tokens a, b, c. The two beams are "a" with score −0.5 and "b" with score −1.0. The model gives "a" the next-token log-probabilities −0.2, −2.0 and −3.0, and "b" gives −0.1, −0.3 and −4.0. The six candidates score −0.7, −2.5, −3.5, −1.1, −1.3 and −5.0. The top two are "aa" (−0.7) and "ba" (−1.1).
+A tiny example with $$k = 2$$ and three tokens a, b, c. The two beams are "a" with score −0.5 and "b" with score −1.0. The model gives "a" the next-token log-probabilities −0.2, −2.0 and −3.0, and "b" gives −0.1, −2.6 and −4.0. The six candidates score −0.7, −2.5, −3.5, −1.1, −3.6 and −5.0. A score closer to zero is better. The top two are "aa" (−0.7) and "ba" (−1.1).
 
 Both beams survive here, each with one child. If "ab" had scored above "ba", beam "a" would have both children and beam "b" would die.
 
@@ -267,7 +320,7 @@ Now look at the tree with memory in mind. Both survivors start with the prompt, 
 >
 > The beams form a family tree, like processes that fork other processes. Reference counts do all the bookkeeping. A block lives exactly as long as some living beam still descends through it.
 
-Our beam search uses the same three calls. At each step, every new beam is a `fork` of its parent, and then all old beams are freed. Then the new token of each beam is stored with `append`:
+Our beam search uses the three calls of our block manager: `fork`, `append` and `free`. At each step, every new beam is a `fork` of its parent, and then all old beams are freed. Then the new token of each beam is stored with `append`:
 
 ```python
         top = torch.topk((scores[:, None] + logp).flatten(), k)
@@ -303,7 +356,7 @@ copied during the search: 22 blocks by copy-on-write = 88 token slots; a contigu
 
 All 96 tokens match the library. The block tables tell the story of Figure 9 in numbers. All four beams share their first four blocks. Beams 1, 3 and 4 share all eight. They differ only in the token just chosen ("early", "late", "mid"), and its keys and values are not stored yet. Beam 2 split off earlier, at the double line break.
 
-So 14 physical blocks hold what four separate caches would store in 32 blocks.
+In the last pass of the model, 14 physical blocks held what four separate caches would store in 32. Then the last choice of beams freed two more, so the final tables name only 12 different blocks.
 
 {{FIG:p4_blocks|Physical blocks in use at each step of our two runs. Without sharing, four beams need four full caches (top). With sharing, beam search stays far lower. The four samples share only their short prompt, so they need almost as much as four separate caches.}}
 
@@ -316,11 +369,11 @@ So 14 physical blocks hold what four separate caches would store in 32 blocks.
 >
 > With one contiguous chunk per beam, a beam that takes over another beam's place must copy that beam's whole cache into its own chunk. That happens again and again, because beams die and split at almost every step.
 >
-> With blocks, taking over a cache means copying a block table, a short list of numbers. The only real data copy is the last, half-full block, when the new beam first writes into it.
+> With blocks, taking over a cache means copying a block table, a short list of numbers. The only cache data to copy is the last, half-full block, when the new beam first writes into it.
 
-We counted both in the run above. A contiguous cache that keeps beam $$i$$ in slot $$i$$ would copy 1,029 token slots over the 24 steps. Our block manager copied 22 blocks of 4, which is 88 token slots. (The library itself copies even more: it reorders the whole cache of all beams at every step.)
+We counted both in the run above. A contiguous cache that keeps beam $$i$$ in slot $$i$$ would copy 1,029 token slots over the 24 steps. Our block manager copied 22 blocks of 4, which is 88 token slots. Both are counts of what the block manager must copy. Our demonstration also gathers the cache into plain tensors for each call of the model, and that is not counted.
 
-How much memory does sharing save in a larger setting? We run both methods again with vLLM's default block size of 16. The prompt is the 41-token translation prefix of Figure 10 below, and every answer has 48 tokens. The saving is the paper's measure: blocks saved by sharing, divided by the blocks needed without sharing.
+How much memory does sharing save in a larger setting? We run both methods again with a block size of 16, the default in the paper. The prompt is a translation instruction with examples, 41 tokens long, and every answer has 48 tokens. The saving is the paper's measure: blocks saved by sharing, divided by the blocks needed without sharing.
 
 ```text
 == 3. Memory saved by sharing blocks, block size 16 (the vLLM default), prompt of the Figure 10 prefix
@@ -331,11 +384,11 @@ beam search, width 2 / 4 / 6:          31.9% / 43.8% / 48.2%
 
 {{FIG:p4_saving|Memory saved by sharing in our run, block size 16. More samples or wider beams share more. Beam search saves more than parallel sampling because beams also share parts of their answers.}}
 
-Both grow with the number of sequences, and beam search saves more than sampling. The paper reports 6.1% to 9.8% for sampling and 37.6% to 55.2% for beam search, on OPT-13B with Alpaca requests (§6.3, Part 5). Our sampling numbers are higher because our prompt is long next to our answers. As the paper said, the saving depends on the prompt length.
+Both grow with the number of sequences, and beam search saves more than sampling. The paper reports 6.1% to 9.8% for sampling and 37.6% to 55.2% for beam search, on OPT-13B with Alpaca requests ([§6.3](vllm-sharing-measured.md)). Our sampling numbers are higher because our prompt is long next to our answers. As the paper said, the saving depends on the prompt length.
 
-### Shared prefix {§4.4}
+## Shared prefix {§4.4}
 
-The third case crosses the line between users. Most LLM products send the model more than the user typed. A support chatbot for a bank might put a hidden text in front of every question: "You are the assistant of Example Bank. Answer politely. Never give investment advice. Here are three sample answers..." This hidden text is the **system prompt**. It can be hundreds or thousands of tokens long, and it is the same for every user.
+The next case crosses the line between users. Most LLM products send the model more than the user typed. A support chatbot for a bank might put a hidden text in front of every question: "You are the assistant of Example Bank. Answer politely. Never give investment advice. Here are three sample answers..." This hidden text is the **system prompt**. It can be hundreds or thousands of tokens long, and it is the same for every user.
 
 So a thousand users who each ask a short question send a thousand prompts that start with the same long text. Without sharing, the server computes the keys and values of that text a thousand times and stores a thousand copies. With paged memory, the text can be computed once, kept in a few blocks, and mapped by every request.
 
@@ -363,7 +416,7 @@ So a thousand users who each ask a short question send a thousand prompts that s
 >
 > On a computer, many programs use the same library code. The operating system keeps one copy of it in memory for all of them. vLLM does the same with a popular prefix. Its keys and values are computed once and kept in a few blocks that no request owns.
 >
-> A new request starts as a fork of the prefix. Its block table already points at the cached blocks, so the prompt phase skips those tokens and only reads them. This saves memory and computation: the prefix is neither stored twice nor computed twice.
+> A new request starts as a fork of the prefix. Its block table already points at the cached blocks, so the prompt phase skips those tokens and only reads them. This saves memory and computation: the prefix is not computed twice, and its full blocks are not stored twice.
 
 We store the 41-token prefix once, in blocks of 4. Each request is a fork of it. Our `extend` then runs the prompt phase on the task tokens only. We check the answer against `model.generate` on the full prompt, computed from scratch:
 
@@ -380,7 +433,7 @@ The prompt phase computed 3 tokens instead of 44 for the first request, and 4 in
 
 OPT-125M is far too small to translate. It writes nonsense French, so do not read the outputs as translations. The point is that the shared cache gives exactly the same tokens as computing everything again.
 
-### Mixed decoding methods {§4.4}
+## Mixed decoding methods {§4.4}
 
 > [!PAPER] · §4.4 · page 8
 > [![The paragraph on mixed decoding methods, with simultaneous processing of requests with different decoding preferences, common mapping layer, list of physical block IDs and broadens the batching opportunities highlighted](/img/papers/vllm/p4-mixed.png)](/img/papers/vllm/p4-mixed.png)
@@ -393,16 +446,66 @@ OPT-125M is far too small to translate. It writes nonsense French, so do not rea
 >
 > Our `extend` works the same way. It never asks why two tables hold the same number; it just reads the blocks. All the decoding logic lives above it, in fork, append and free. That split is what lets one batch mix any decoding methods.
 
+> [!TIP] Try it yourself
+> Two beams have the scores −1.0 and −1.2. The first can go on with log-probabilities −0.9 and −1.5, the second with −0.1 and −2.4. Keep the best two. Which beam dies?
+
+<details><summary>The answer</summary>
+
+The candidates are −1.9, −2.5, −1.3 and −3.6. The best two are −1.3, from the second beam, and −1.9, from the first. Each beam has one child, so no beam dies, but their order changes.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Beam search** keeps the $$k$$ best partial answers. Every step forks the winners and frees the losers.
+> - **Taking over a cache means copying a table,** not the cache. Our search copied 88 token slots; one chunk for each beam would have copied 1,029.
+> - **Beams also share parts of their answers,** so beam search saves more than sampling: 43.8% against 34.7% with four sequences in our run.
+> - **A shared prefix** is computed once, and every request maps its blocks. Our two requests compute 3 and 4 tokens in place of 44 and 45.
+> - **The kernel sees only lists of blocks.** So one batch can mix greedy decoding, sampling and beam search.
+
+## Check yourself
+
+<details><summary>Why does our code fork the new beams before it frees the old ones?</summary>
+
+A block that a child still needs must never reach a count of 0. If the old beams were freed first, it could.
+
+</details>
+
+<details><summary>Why must a shared prefix be exactly the same text from the first token on?</summary>
+
+Above the first layer, a key depends on all tokens before it. So one different token at the start changes the keys after it.
+
+</details>
+
+<details><summary>Why does a shared prefix save time as well as memory?</summary>
+
+Its keys and values are already there. The prompt phase runs only over the new tokens.
+
+</details>
+
+Sharing makes memory go further, but not forever. [When Memory Runs Out](vllm-when-memory-runs-out.md) shows who has to leave.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-when-memory-runs-out
+title: "When Memory Runs Out: Wait, Swap or Compute Again"
+description: "Answers grow, and one day no block is free. vLLM stops the request that came last, takes all its blocks, and brings it back later. We simulate 356 such stops, and time both ways back on a real model."
+covers: "§4.5"
+-->
+Three people share a small table, and each spreads out more paper every minute. At some point, nobody can turn a page. One of them has to stand up, take everything along, and come back later. Who should it be, and where do the papers go in the meantime?
+
+In vLLM the papers are the **KV cache**, the keys and values of every token of a request. It lies in **blocks** of a fixed number of tokens, and a request takes a new block only when its last one is full. That wastes little. But it also means that the server can promise too much.
+
 ## When memory runs out {§4.5}
 
 Sharing makes memory go further, but it cannot make memory endless. Answers grow one token at a time, and nobody knows how long they will get. Sooner or later, a running request needs a new block and none is free.
 
-A tiny example shows the problem. A GPU has 6 free blocks of 4 tokens. Three requests run, and each holds 2 blocks. Now each writes its next token, and the last block of each is full. Each needs one more block, and there are none. Somebody must give up memory, or nobody can take a step.
+A tiny example shows the problem. A GPU has 6 blocks of 4 tokens. Three requests run, and each holds 2 blocks. Now each writes its next token, and the last block of each is full. Each needs one more block, and there are none. Somebody must give up memory, or nobody can take a step.
 
-> [!NOTE] Where this idea comes from: scheduling in operating systems
-> A computer runs more programs than it has processors. The part of the operating system that picks which program runs next is the **scheduler**. Its oldest rule is **first-come-first-served**: run the jobs in the order they arrived, like a queue at a counter. Modern schedulers can also **preempt**: stop a running program in the middle, give its turn to another, and resume it later.
->
-> Memory has the same problem. Sometimes programs want more memory than the machine has. The operating system then moves some of their memory out to disk, and brings it back when it is needed. This is **swapping**. The early Unix systems swapped whole programs at once; later systems with paging swap single pages.
+> [!NOTE] Three ideas from operating systems
+> The **scheduler** picks which program runs next. A simple rule is **first-come-first-served**, like a queue at a counter. A scheduler can also **preempt**: stop a running program, give its turn to another, and resume it later. And when memory is full, a system can move some of it out to disk and back again. This is **swapping**.
 >
 > vLLM borrows all three ideas. Its scheduler serves requests first-come-first-served and preempts a request when blocks run out. It can swap that request's blocks out to CPU memory, which plays the part of the disk.
 
@@ -437,7 +540,9 @@ A tiny example shows the problem. A GPU has 6 free blocks of 4 tokens. Three req
 
 Go back to the tiny example: 6 blocks, three requests with 2 blocks each, and all three need a third block. Request 3 arrived last, so it is preempted and gives up both of its blocks. Now 2 blocks are free. Requests 1 and 2 take one each and go on. Request 3 waits until one of the others finishes.
 
-Why not take only one block from request 3, so that it could keep going? Because the next step of request 3 reads all of its blocks. With one block missing, it cannot run at all, and the block it kept is wasted space. This is the old Unix choice too: a program that cannot run gives up all its memory at once.
+Why not take only one block from request 3, so that it could keep going? Because the next step of request 3 reads all of its blocks. With one block missing, it cannot run at all, and the block it kept is wasted space.
+
+## Two ways to come back {§4.5}
 
 > [!PAPER] · §4.5 · page 8
 > [![The paragraph on swapping, with copy evicted blocks to the CPU memory, CPU block allocator, stops accepting new requests until all preempted sequences and never exceeds the number of total physical highlighted](/img/papers/vllm/p4-swap.png)](/img/papers/vllm/p4-swap.png)
@@ -448,7 +553,9 @@ Why not take only one block from request 3, so that it could keep going? Because
 >
 > The CPU of a server has its own memory, often several times larger than the GPU's. Swapping parks a preempted request's blocks there. When room appears on the GPU, the blocks are copied back and the request goes on as if nothing happened.
 >
-> The rule about new requests is what keeps this bounded. While any request is parked, no newcomer may start, so the parked requests always come back first. The total parked can never exceed what fit on the GPU in the first place. A server can size its CPU swap space in advance.
+> The rule about new requests is what keeps this bounded. While any request is parked, no newcomer may start, so the parked requests always come back first. From this, the paper concludes that the parked blocks never exceed the blocks of the GPU. So a server can size its CPU swap space in advance.
+>
+> The rule alone does not quite guarantee that. The requests that still run keep growing, and they may be parked later. Take 6 blocks and 6 requests with one full block each. Three are parked, 3 blocks in all, and the others grow into the free room. Then two more are parked, with 2 and 3 blocks. Now 8 blocks are parked, more than 6.
 
 > [!PAPER] · §4.5 · page 8
 > [![The paragraph on recomputation, with significantly lower than the original latency, one prompt phase iteration, bandwidth between CPU RAM and GPU memory and computation power of the GPU highlighted](/img/papers/vllm/p4-recompute.png)](/img/papers/vllm/p4-recompute.png)
@@ -457,9 +564,9 @@ Why not take only one block from request 3, so that it could keep going? Because
 >
 > **What it means:**
 >
-> Recomputation sounds wasteful, but there is a trick. The request first built its cache slowly, one token per step, because each token had to be written before the next. On resume, all those tokens are already known. They can go through the model in one pass, as one long prompt, using the GPU at full speed (Part 2).
+> Recomputation sounds wasteful, but there is a trick. The request first built its cache slowly, one token per step, because each token had to be written before the next. On resume, all those tokens are already known. They can go through the model in one pass, as one long prompt, using the GPU [at full speed](vllm-reading-is-fast-writing-is-slow.md).
 >
-> An operating system can never do this. A page of a program's memory cannot be rebuilt from nothing. A KV cache can, because it is a pure function of the tokens. That makes recomputation a choice that only an LLM server has.
+> An operating system cannot do this for a program's memory in general. It does not know how to build a page again. A KV cache can always be rebuilt, because it is a pure function of the tokens.
 
 > [!DEFINITION] Bandwidth
 > How many bytes a connection moves per second. Between CPU memory and a server GPU, data moves over **PCIe**, the standard slot that connects a GPU card to the rest of the computer. PCIe is much slower than the memory inside the GPU.
@@ -469,9 +576,11 @@ Why not take only one block from request 3, so that it could keep going? Because
 
 The picture puts both ways of recovering on one timeline. Three requests run. At step 5 no block is free, and request 3, the last to arrive, is preempted. At step 8 request 1 ends, and its blocks become free. With swapping, request 3's blocks waited in CPU memory and are copied back. With recomputation, they were thrown away and one prompt pass builds them again.
 
-Either way, request 3 then runs on from the token where it stopped. Its answer is the same; only its latency is longer.
+Either way, request 3 then runs on from the token where it stopped. Its answer goes on as before, up to rounding; only its latency is longer.
 
 {{FIG:p4_preempt|One preemption, recovered in two ways (a sketch, not a measurement). Top: with swapping, the preempted request's blocks wait in CPU memory and are copied back when room appears. Bottom: with recomputation, the blocks are thrown away and rebuilt in one prompt pass. In both, the request that arrived last is the one preempted.}}
+
+## A scheduler, step by step
 
 We build the scheduler as a simulation in steps, with the memory rules above and no model. The requests are 200 real Alpaca prompts and answers, counted in OPT tokens; one arrives per step. The GPU has room for 64 blocks of 16 tokens. Here is the part that preempts:
 
@@ -499,7 +608,7 @@ We build the scheduler as a simulation in steps, with the memory rules above and
                 free -= 1
 ```
 
-The running list is sorted by arrival, so `running.pop()` takes the request that came last. It loses all its blocks at once. At the start of each step, the scheduler brings back preempted requests, oldest first. It admits no new request while any is still out. We run the same traffic with swapping and with recomputation. In the output, look for two things: whether every request still gets all its tokens, and what each method pays for its preemptions.
+The running list is sorted by arrival, so `running.pop()` takes the request that came last. It loses all its blocks at once. At the start of each step, the scheduler brings back preempted requests, oldest first. It admits no new request while any is still out. (The paper is stricter: it waits until they have *finished*.) We run the same traffic with swapping and with recomputation. In the output, look for two things: whether every request still gets all its tokens, and what each method pays for its preemptions.
 
 ```text
 == 5. First-come-first-served scheduling with preemption (simulation in steps, Alpaca request lengths)
@@ -513,11 +622,13 @@ recompute: 9,115 tokens computed again, in 356 prompt passes
 
 {{FIG:p4_sched|Our scheduler over 873 steps. The free blocks (green) soon fall to zero and stay near zero while the queue is long; each tick under the axis is one preemption. Only when the queue empties near the end do blocks come free.}}
 
-The traffic is far more than 64 blocks can serve, on purpose. Memory is full almost all the time, and the scheduler preempts 356 times. Still, every request gets every one of its tokens. In a simulation in steps, both methods give the same timeline. What differs is the cost of each preemption.
+The traffic is far more than 64 blocks can serve, on purpose. In 475 of the 873 steps, at most one block is free at the end, and the scheduler preempts 356 times. Still, every request gets every one of its tokens. In a simulation in steps, both methods give the same timeline. What differs is the cost of each preemption.
 
-Swapping moved 705 blocks out and 705 back in. For OPT-13B, with 800 KB of cache per token, that is 18.48 GB over the CPU-GPU connection. At no time did CPU memory hold more than 24 blocks, well under the bound of 64 that the paper promises. Recomputation moved nothing, but computed 9,115 tokens again, in 356 prompt passes.
+Swapping moved 705 blocks out and 705 back in. For OPT-13B, with 800 KB of cache per token, that is 18.48 GB in both directions together over the CPU-GPU connection. At no time did CPU memory hold more than 24 blocks, well under the bound of 64 that the paper promises. Recomputation moved nothing, but computed 9,115 tokens again, in 356 prompt passes.
 
-Which is cheaper? A simple model of the two costs helps:
+### Which way back is cheaper?
+
+A simple model of the two costs helps:
 
 $$
 t_{\text{swap}} \approx \frac{\text{bytes}}{\text{bandwidth}} + n_{\text{blocks}} \cdot t_{\text{copy}}, \qquad t_{\text{recompute}} \approx t_{\text{prompt pass}}(n_{\text{tokens}})
@@ -548,13 +659,67 @@ swap time against block size (the same 213 tokens; one copy per block):
 
 {{FIG:p4_swap|Time to swap the same 213-token cache out and back in, against the block size, on our laptop. One copy per block makes small blocks expensive. Recomputation does not read the blocks, so its cost is the same at every block size.}}
 
-Recomputation is exact: the cache from one pass equals the cache built token by token to $$1.8 \times 10^{-5}$$, and the next token is the same. Swapping is exact too, bit for bit.
+The cache has 213 tokens, not 214, because the last written token has not gone through the model yet: 14 + 199.
+
+Recomputation is exact up to rounding. The cache from one pass equals the cache built token by token to $$1.8 \times 10^{-5}$$, and the next token is the same. Swapping is exact too, bit for bit.
 
 The paper's claim about speed holds by a wide margin. Building the cache one token at a time took 1,342.8 ms. Recomputing it in one pass took 9.5 ms, 142 times less.
 
-The block-size table shows the start-up cost. At block size 1, each direction makes 213 small copies, about 0.19 ms each, and the swap takes over 40 ms. At block size 16 it takes under 3 ms each way, and at 256 one copy does it. Recomputation sits at 9.45 ms whatever the block size. So recomputation wins for small blocks and swapping for large ones, the pattern the paper measures in §7.3 (Part 5).
+The block-size table shows the start-up cost. At block size 1, each direction makes 213 small copies, about 0.2 ms each, and takes over 40 ms. At block size 16 it takes under 3 ms each way, and at 256 one copy does it. Recomputation sits at 9.45 ms whatever the block size. So recomputation wins for small blocks and swapping for large ones, the pattern that the paper measures in [§7.3](vllm-ablations-and-limits.md).
 
 Our laptop's numbers are not a server's. An Apple laptop's CPU and GPU share one memory, so "swapping" here copies within the same chips. A server moves the blocks over PCIe, which is slower. A server GPU also computes much faster. These timings come from a laptop shared with other jobs, so treat them as shapes.
+
+> [!TIP] Try it yourself
+> A connection moves 20 GB/s, and each copy has a fixed cost of 0.05 ms. A request has 100 MB of cache. How long does one way take with 10 copies, and with 1,000?
+
+<details><summary>The answer</summary>
+
+The bytes take 100 MB / 20 GB/s = 5 ms. Ten copies add 0.5 ms, so 5.5 ms. A thousand copies add 50 ms, so 55 ms.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **First come, first served.** When blocks run out, the request that arrived last is stopped.
+> - **All or nothing:** it gives up all its blocks, because it cannot take one step with a part of them.
+> - **Two ways back:** swapping copies the blocks to CPU memory and back. Recomputation runs prompt and answer as one prompt.
+> - **In our simulation,** the 200 requests had 356 stops in all, and each still got all its tokens.
+> - **Recomputation does not care about the block size.** On our laptop it took 9.45 ms. Swapping took over 40 ms each way with tiny blocks, and less than 3 ms with blocks of 16.
+
+## Check yourself
+
+<details><summary>Why does vLLM take all blocks of a request, when an operating system takes single pages?</summary>
+
+Attention reads every block of a running request at every step. One missing block stops it, so the others would only fill space.
+
+</details>
+
+<details><summary>Why does recomputation take much less time than the first computation?</summary>
+
+The tokens are known now. They go through the model in one pass, not one by one.
+
+</details>
+
+<details><summary>Why can the CPU memory for swapping be sized in advance?</summary>
+
+No new request starts while another is parked. So the parked blocks can never be more than the GPU has.
+
+</details>
+
+So far one GPU held everything. [One Model on Many GPUs](vllm-one-model-on-many-gpus.md) asks what happens to the block table when the model does not fit on one card.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-one-model-on-many-gpus
+title: "One Model on Many GPUs, One Block Table"
+description: "A model with 132 GB of weights does not fit on one card. Each GPU takes some of the attention heads, and one addition joins the results. We derive it, check it on a real layer, and see why one block table serves every GPU."
+covers: "§4.6"
+-->
+A model has 132 GB of weights, and the card has 40 GB. So four cards must hold it together. Every word of the answer now needs all four, and all four need the **KV cache**, the stored keys and values of earlier tokens.
+
+Who keeps the list of where each block of the cache lies? Four lists could disagree. This page shows how vLLM cuts the model so that one list is enough, and why cutting it changes nothing in the answer.
 
 ## Many GPUs {§4.6}
 
@@ -562,12 +727,10 @@ Every number of a model's weights must sit in GPU memory while the model runs. I
 
 {{FIG:p4_gpus|Why one model needs several GPUs. The weights of the paper's three models (Table 1) against the memory of one A100. Only OPT-13B fits on one card; the paper runs OPT-66B on 4 GPUs and OPT-175B on 8.}}
 
-The weights are not all. The KV cache also needs room, and that room decides how many requests can run at once. On 4 A100s with 160 GB together, OPT-66B leaves 21 GB for the cache (Table 1). So the question is not only "does the model fit?" but "how do several GPUs work as one?".
+The weights are not all. The KV cache also needs room, and that room decides how many requests can run at once. On 4 A100s with 160 GB together, the weights of OPT-66B leave 28 GB. Table 1 gives 21 GB of that to the cache. So the question is not only "does the model fit?" but "how do several GPUs work as one?".
 
-> [!NOTE] Where this idea comes from: Megatron-LM
-> In 2019 a team at NVIDIA published Megatron-LM. They wanted to train language models too big for one GPU, and showed a simple way to cut each layer into slices, one per GPU. With it they trained a model of 8.3 billion parameters. Their method is called **tensor parallelism**, and most LLM servers use it today, vLLM among them.
->
-> Think of two cooks and one long recipe. One way to share the work: the first cook does the first half of the steps, then passes the dish to the second. That is **pipeline parallelism**. The other way: at every step, both cooks work at once, each on half of the ingredients, and they join the results. That is tensor parallelism, and Megatron-LM does it at every layer.
+> [!NOTE] Two ways to share one model
+> Think of two cooks and one long recipe. One way to share the work: the first cook does the first half of the steps, then passes the dish to the second. That is **pipeline parallelism**. The other way: at every step, both cooks work at once, each on half of the ingredients, and they join the results. That is **tensor parallelism**. The training system Megatron-LM does it at every layer, and vLLM does the same.
 
 > [!DEFINITION] Shard
 > One piece of something that is cut up and spread over several machines. A **model shard** is the part of the model's weights that one GPU holds.
@@ -580,7 +743,7 @@ The weights are not all. The KV cache also needs room, and that room decides how
 >
 > **What it means:**
 >
-> As the chart above showed, OPT-66B cannot fit on one A100. So the paper serves it on 4 GPUs and OPT-175B on 8 (Table 1, Part 5). The question is how to cut one model into pieces that work together at every step.
+> As the chart shows, OPT-66B cannot fit on one A100. So the paper serves it on 4 GPUs of 40 GB, and OPT-175B on 8 GPUs of 80 GB (Table 1). The question is how to cut one model into pieces that work together at every step.
 >
 > Tensor parallelism cuts every layer, not the list of layers. Every GPU runs the same program on every token, which is what SPMD means. Each GPU holds a slice of every weight matrix. For attention the cut is natural: a layer with 12 heads on 2 GPUs gives 6 heads to each. Heads do not talk to each other until the very end, so each GPU can do its own heads alone.
 
@@ -596,7 +759,9 @@ The weights are not all. The KV cache also needs room, and that room decides how
 > [!DEFINITION] SPMD
 > Single Program, Multiple Data. Every GPU runs the same code at the same time, each on its own share of the data. Here the "share" is a share of the weights: GPU 0 has heads 0 to 5, GPU 1 has heads 6 to 11.
 
-Why is a sum enough? The last step of attention multiplies the outputs of all heads, side by side, by an output matrix $$W_o$$. Split the head outputs into GPU 0's part $$h^{(0)}$$ and GPU 1's part $$h^{(1)}$$, and split the rows of $$W_o$$ the same way:
+### Why a sum is enough
+
+The last step of attention multiplies the outputs of all heads, side by side, by an output matrix $$W_o$$. Split the head outputs into GPU 0's part $$h^{(0)}$$ and GPU 1's part $$h^{(1)}$$, and split the rows of $$W_o$$ the same way:
 
 $$
 o = \begin{bmatrix} h^{(0)} & h^{(1)} \end{bmatrix} \begin{bmatrix} W_o^{(0)} \\ W_o^{(1)} \end{bmatrix} = h^{(0)} W_o^{(0)} + h^{(1)} W_o^{(1)}
@@ -610,7 +775,9 @@ A tiny example: $$h = (1 \mid 2)$$ and $$W_o$$ with rows 3 and 4. The full produ
 
 The heads themselves need no talk between GPUs. Each head reads only its own queries, keys and values. Only the last multiplication mixes the heads, and that is the one place where the GPUs must add their results.
 
-Here is one GPU's work, for the first attention layer of OPT-125M. It takes the query, key and value rows of its own heads and runs attention for those heads. Then it multiplies by its own columns of the output matrix. The second block is the all-reduce, here just a sum of the two results. If the split is right, the sum must equal the layer of the library:
+### One GPU's share, in code
+
+Here is one GPU's work, for the first attention layer of OPT-125M. It takes the query, key and value rows of its own heads and runs attention for those heads. Then it multiplies by its own part of the output matrix. The second block is the all-reduce, here just a sum of the two results. If the split is right, the sum must equal the layer of the library:
 
 ```python
 def attention_shard(x, heads):
@@ -632,7 +799,9 @@ parts = [attention_shard(x, range(0, 6)), attention_shard(x, range(6, 12))]
 allreduce = parts[0][0] + parts[1][0] + attn.out_proj.bias                    # all-reduce = sum over the GPUs
 ```
 
-(PyTorch stores a weight matrix transposed. So the "rows of $$W_o$$" in the equation are columns of `out_proj.weight` here.) The bias is added once, after the sum, or it would be counted twice. Method 2 is the unsplit attention layer of the library, which we capture while the model runs. We also split the feed-forward layer the same way and compare the whole layer:
+(PyTorch stores a weight matrix transposed. So the "rows of $$W_o$$" in the equation are columns of `out_proj.weight` here.) The bias is added once, after the sum, or it would be counted twice. Method 2 is the unsplit attention layer of the library, which we capture while the model runs. 
+
+We also split the feed-forward layer, which has two matrices. Each GPU computes half of the middle numbers with its part of the first. It multiplies them by its part of the second, and an all-reduce adds the two results. Then we compare the whole layer:
 
 ```text
 == 7. Tensor parallelism (§4.6): one OPT-125M layer split over 2 simulated GPUs, 6 heads each
@@ -648,7 +817,9 @@ data sent by each all-reduce: 11 x 768 numbers; 2 all-reduces per layer, 24 per 
 
 The two partial outputs add up to the library's attention output, to $$4.2 \times 10^{-7}$$. The whole layer, with a second all-reduce after the feed-forward part, matches to $$2.3 \times 10^{-5}$$. Each layer needs two all-reduces, so OPT-125M on 2 GPUs would need 24 per pass. Our two "GPUs" are two function calls on one laptop; a real setup sends these sums over fast links between the cards.
 
-Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions. Each token's cache is cut in half, 18,432 bytes per GPU instead of 36,864, but every position is on every GPU. That fact is the point of the next box.
+Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions. One token needs 2 × 768 numbers of 2 bytes in each of 12 layers, 36,864 bytes. Each GPU keeps half, 18,432 bytes, but every position is on every GPU. The next box builds on that fact.
+
+## One manager for all GPUs {§4.6}
 
 > [!PAPER] · §4.6 · page 9
 > [![The paragraph on the single KV cache manager, with the same set of input tokens, single KV cache manager, share the manager and only stores a portion of the KV cache highlighted](/img/papers/vllm/p4-one-manager.png)](/img/papers/vllm/p4-one-manager.png)
@@ -668,9 +839,65 @@ Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions.
 >
 > **What it means:**
 >
-> One step has a simple rhythm. The scheduler decides who runs, does fork, append and free, and sends one message with the token IDs and block tables. The GPUs then compute, talking only to each other through all-reduces. At the end they report the new tokens.
+> One step has a simple rhythm. The scheduler decides who runs, updates the block tables, and sends one message with the token IDs and block tables. The GPUs then compute, talking only to each other through all-reduces. At the end they report the new tokens.
 >
 > All memory decisions happen before the step starts. During the step, the GPUs only read and write the blocks they were told about. That keeps the fast path, the model on the GPUs, free of any memory logic.
+
+> [!WARNING] What our small run cannot show
+> Our two "GPUs" are two function calls on one laptop. The result is the same up to rounding, but we did not measure what a real all-reduce costs.
+
+> [!TIP] Try it yourself
+> A layer has 8 heads and runs on 4 GPUs. How many heads has each GPU? What share of each token's cache does it hold? And how many block tables does the scheduler keep for one sequence?
+
+<details><summary>The answer</summary>
+
+2 heads, one quarter of the cache, and one block table. All four GPUs use the same block numbers.
+
+</details>
+
+> [!TAKEAWAYS] Key takeaways
+> - **Tensor parallelism** cuts every layer, so every GPU does part of every step.
+> - **Attention is cut by heads.** The last matrix product splits into a sum, and one **all-reduce** adds the parts. In our tiny example, 3 + 8 = 11.
+> - **Nothing is approximated.** Two halves of a real attention layer matched the whole one to $$4.2 \times 10^{-7}$$. With the feed-forward part, the match was $$2.3 \times 10^{-5}$$.
+> - **Every GPU holds all token positions,** but only its own heads. So one block table is right for all of them, and the workers never have to agree about memory.
+
+## Check yourself
+
+<details><summary>Why is the bias added once, after the sum?</summary>
+
+If each GPU added it, the sum would contain it several times.
+
+</details>
+
+<details><summary>What does the scheduler send to the GPUs at each step?</summary>
+
+The token IDs and the block tables of the batch. The GPUs then compute and talk only to each other.
+
+</details>
+
+<details><summary>Does each GPU need less cache memory per token?</summary>
+
+Yes. In our run, 18,432 bytes in place of 36,864, because each GPU keeps the keys and values of half the heads.
+
+</details>
+
+The plan is complete. [The Kernels and Three Small Calls](vllm-kernels-and-three-calls.md) shows how it becomes fast code.
+
+## The paper and the code
+
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+
+<!--PAGE
+slug: vllm-kernels-and-three-calls
+title: "The Kernels and Three Small Calls"
+description: "Blocks mean many small reads and writes, and each start of a GPU job costs time. vLLM joins them into single jobs. We time the difference, and see how fork, append and free carry every way of decoding."
+covers: "§5"
+-->
+You need ten things from the shop. You can go ten times, or you can go once with a list. The things are the same, but the walking is not.
+
+A cache in small **blocks** tempts a program to go ten times. Each new token is one small write, each shared block may need one small copy, and each of them is a job for the GPU. This page reads how vLLM makes the list. It also shows the small interface that hides the blocks from everything above them.
+
+Some terms first. The **KV cache** holds the keys and values of all tokens so far. The **block table** of a sequence says in which blocks they lie. A **reference count** says how many sequences use a block. **Copy-on-write** means that a sequence gets its own copy of a shared block before it writes into it.
 
 ## The implementation {§5}
 
@@ -681,19 +908,21 @@ Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions.
 >
 > **What it means:**
 >
-> The split follows the cost. The scheduler and the block manager run once per step and deal with lists and counters. Python is fast enough for that, and easy to change. The work that touches every number of the cache, thousands of times per step, runs on the GPU in hand-written kernels.
+> The split follows the cost. The scheduler and the block manager run once per step and deal with lists and counters. Python is fast enough for that, and easy to change. The work that reads every number of the running requests' cache, at every step, runs on the GPU in hand-written kernels.
 >
 > Our block manager is the same idea in one short Python class. What we cannot write in Python is the fast GPU side. The next two boxes show why it needs special kernels.
 
 > [!DEFINITION] Kernel and kernel launch
 > A **kernel** is a function that runs on the GPU, on many threads at once. A **kernel launch** is the CPU telling the GPU to start one. Each launch has a small fixed cost, so a thousand tiny kernels can cost more than the work they do.
 
-> [!NOTE] Where this idea comes from: GPU kernels and kernel fusion
-> A GPU has thousands of small cores. It does not run a whole program by itself. The CPU runs the program and hands the GPU one job at a time: "multiply these two matrices", "copy these bytes". Each job is a kernel. Since 2007, NVIDIA's **CUDA** has let programmers write their own kernels in a form of C++. A **thread** is one of the many copies of the kernel that run at once, each on its own piece of the data.
+> [!NOTE] Why joining kernels helps
+> A GPU has thousands of small cores, but it does not run a whole program by itself. The CPU hands it one job at a time: "multiply these two matrices", "copy these bytes". Each job is a kernel. With NVIDIA's **CUDA**, programmers write their own kernels in a form of C++. A **thread** is one of the many copies of the kernel that run at once, each on its own piece of the data.
 >
 > Every launch has a fixed cost, a few microseconds on a server GPU, before any real work starts. Think of a trip to the shop. Buying ten things in ten trips costs ten journeys; buying them in one trip costs one. **Kernel fusion** is the one trip. Several small steps are joined into one kernel, so the fixed cost is paid once. The data also stays on the chip between the steps.
 >
-> Fast inference libraries are built on fused kernels. One of them is NVIDIA's FasterTransformer, which the paper uses as a baseline in its experiments. The vLLM authors took FasterTransformer's attention kernel and changed it to read keys and values through a block table.
+> The vLLM authors took the attention kernel of NVIDIA's FasterTransformer library and changed it to read keys and values through a block table.
+
+## Three fused kernels {§5.1}
 
 > [!PAPER] · §5.1 · page 9
 > [![The first part of §5.1, with Fused reshape and block write, into a single kernel., Fusing block read and attention and assign a GPU warp to read each block highlighted](/img/papers/vllm/p4-kern-1.png)](/img/papers/vllm/p4-kern-1.png)
@@ -702,7 +931,7 @@ Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions.
 >
 > **What it means:**
 >
-> At every step, every layer writes one new key and value per sequence into some slot of some block. Done naively, that is one small copy per token per layer. The fused kernel gets a list of target slots and writes them all in one launch.
+> At every decoding step, every layer writes one new key and value per sequence into some slot of some block. In the prompt step, it writes a pair for every prompt token. Done naively, that is one small copy per token per layer. To *reshape* is to change the order of the numbers in memory, here so that a block is fast to read later. The fused kernel gets a list of target slots and writes them all in one launch.
 >
 > The second kernel is PagedAttention itself. It reads keys and values block by block, following the table, inside the attention computation. A **warp** is a group of 32 GPU threads that run in lockstep. Giving each block to one warp makes those threads read neighbouring addresses at the same time, which is the fast way to read GPU memory.
 
@@ -713,9 +942,9 @@ Look at the keys. Each GPU keeps keys for its 6 heads, but for all 11 positions.
 >
 > **What it means:**
 >
-> In one step of a large beam search, dozens of blocks may need copy-on-write. Each copy is small, a few kilobytes per layer. Paid one launch at a time, the fixed costs add up, as with our small-block swaps. One kernel that gets the full list of (source, target) pairs does all of them in one go.
+> In one step of a large beam search, dozens of blocks may need copy-on-write. Each copy is small: for OPT-13B, a block of 16 tokens is about 328 KB in each layer. Paid one launch at a time, the fixed costs add up. One kernel that gets the full list of (source, target) pairs does all of them in one go.
 
-We try both fused writes in PyTorch on the laptop GPU. For the block write, 256 sequences each store one new key. The slot of a token is its physical block times 16 plus its offset inside the block:
+We try both fused writes in PyTorch on the laptop GPU. For the block write, 256 sequences each store one new key. The slot of a token is its physical block times 16 plus its offset inside the block. In the code, `B9` is 16, `lens` holds the length of each sequence, and `tables` its blocks. Length 37 is place 5 of the third block. If that is block 5, the slot is 5 × 16 + 5 = 85:
 
 ```python
 slots = (tables[torch.arange(256), lens // B9] * B9 + lens % B9).to(GPU)       # where each new token goes
@@ -723,9 +952,8 @@ slots = (tables[torch.arange(256), lens // B9] * B9 + lens % B9).to(GPU)       #
 
 ```python
 def write_loop():
-    for i in range(256):
-        cache[slots[i]] = new[i]
-
+    for i, slot in enumerate(slots.tolist()):                  # plain numbers, or each write waits for the GPU
+        cache[slot] = new[i]
 
 def write_fused():
     cache.index_copy_(0, slots, new)
@@ -735,13 +963,15 @@ The copy-on-write test copies 128 scattered blocks, once with one copy per block
 
 ```text
 == 8. Kernels of §5.1 in PyTorch, on the laptop GPU (FP16, one layer's key cache: blocks x 16 x 12 x 64)
-block write of 256 new tokens: one copy per token 62.15 ms (256 launches), one scatter 0.155 ms (1 launch); same cache: True; 401x
-copy-on-write of 128 scattered blocks: one copy per block 1.10 ms, one batched copy 0.405 ms; same result: True; 2.7x
+block write of 256 new tokens: one copy per token 0.79 ms (256 launches), one scatter 0.113 ms (1 launch); same cache: True; 7x
+copy-on-write of 128 scattered blocks: one copy per block 0.66 ms, one batched copy 0.254 ms; same result: True; 2.6x
 ```
 
 {{FIG:p4_fusion|Kernel fusion in our run. Writing 256 new tokens with one launch each pays the fixed launch cost 256 times; one fused launch pays it once and does the same work. The bars are a sketch; the two times are from our laptop GPU.}}
 
-Both versions give the same cache, bit for bit. The single scatter is 401 times faster than 256 separate writes. Batching the 128 block copies makes them 2.7 times faster. A PyTorch call on an Apple GPU has much more overhead than a CUDA kernel launch, so the ratios on an A100 are different. The direction is the same: many small operations lose to one large one.
+Both versions give the same cache, bit for bit. The single scatter is 7 times faster than 256 separate writes. Batching the 128 block copies makes them 2.6 times faster. A PyTorch call on an Apple GPU has much more overhead than a CUDA kernel launch, so the ratios on an A100 are different. The direction is the same: many small operations lose to one large one.
+
+## Fork, append and free {§5.2}
 
 > [!PAPER] · §5.2 · page 9
 > [![§5.2, with fork, append, and free, creates a new sequence from an existing one, appends a new token and deletes the sequence highlighted](/img/papers/vllm/p4-api.png)](/img/papers/vllm/p4-api.png)
@@ -750,36 +980,58 @@ Both versions give the same cache, bit for bit. The single scatter is 401 times 
 >
 > **What it means:**
 >
-> This is the block manager we built at the start of this part. Parallel sampling was one fork per sample, then appends. Beam search was fork the winners, free the losers, append. A shared prefix was a fork of a stored sequence. Copy-on-write and reference counts hide inside the three calls, and the decoding code never touches a block.
+> This is the [block manager that we built](part-4-sharing-scheduling-and-many-gpus.md#parallel-sampling). Parallel sampling is one fork per sample, then appends. Say a prompt fills 2 blocks and we want 3 answers. Three forks give 3 more tables and still 2 blocks. One append to each takes 3 new blocks, 5 in all.
+>
+> Beam search is: fork the winners, free the losers, append. A shared prefix is a fork of a stored sequence. Copy-on-write and reference counts hide inside the three calls, and the decoding code never touches a block.
 >
 > The authors add that future decoding methods can be built from the same three calls. The memory side would not change at all: a new method only decides when to fork, append and free.
 
-## What our small run cannot show
+> [!WARNING] What our small run cannot show
+> A PyTorch call on a laptop GPU costs much more than a CUDA launch on a server. So treat 7 times and 2.6 times as a direction, not as a result for vLLM.
 
-Our model was OPT-125M on an Apple laptop, not OPT-13B on an A100. The block tables, reference counts, copies and the agreement with `model.generate` are exact and do not depend on the hardware. The memory savings depend on our prompt and answer lengths, which are not the paper's workload.
+> [!TIP] Try it yourself
+> A launch costs 5 microseconds, and writing one token costs 0.1. How long do 200 tokens take with one launch each, and with one fused launch?
 
-The scheduler is a simulation in steps: it counts blocks and tokens but does not time anything. Our timings come from a laptop GPU that shares its memory with the CPU and ran other jobs at the same time. We took the fastest of several runs, but treat the numbers as shapes, not server numbers. Our two "GPUs" for tensor parallelism are two function calls; we did not measure the cost of a real all-reduce. Part 5 reads the paper's own measurements.
+<details><summary>The answer</summary>
+
+One each: 200 × (5 + 0.1) = 1,020 microseconds. Fused: 5 + 200 × 0.1 = 25 microseconds. That is about 41 times faster.
+
+</details>
 
 > [!TAKEAWAYS] Key takeaways
-> - **Sharing blocks needs only two tools:** a reference count per physical block, and copy-on-write when a sequence writes into a shared block.
-> - **Parallel sampling** stores the prompt once. In our run, four samples copied only the last, half-full prompt block (3 copies) and matched `model.generate` on all 96 tokens.
-> - **Beam search** shares more, and the sharing changes at every step. Our 4 beams used 14 physical blocks instead of 32 and copied 88 token slots instead of 1,029.
-> - **A shared prefix** is computed once and mapped by every request. Our two requests ran the prompt phase on 3 and 4 tokens instead of 44 and 45.
-> - **The kernel only sees block tables.** That is why one batch can mix greedy decoding, sampling and beam search.
-> - **When blocks run out,** vLLM preempts the latest request, all of its blocks at once, and serves requests first-come-first-served.
-> - **Swapping** copies the blocks to CPU memory; **recomputation** runs prompt plus answer as one prompt. Recomputing our 213-token cache took 142 times less time than building it token by token.
-> - **Tensor parallelism** gives each GPU a share of the attention heads. One all-reduce adds the partial outputs, which matched the unsplit layer to $$4.2 \times 10^{-7}$$.
-> - **One block table serves every GPU,** because every GPU stores the same token positions for different heads.
-> - **fork, append and free** are the whole interface between decoding algorithms and memory.
+> - **Every kernel launch has a fixed cost.** Many tiny jobs pay it many times.
+> - **Three fused kernels:** reshape and write blocks, read blocks inside attention, and copy many blocks at once.
+> - **In our run,** one fused write of 256 tokens was 7 times faster than 256 single writes. One batched copy of 128 blocks was 2.6 times faster than 128 copies.
+> - **fork, append and free** are the whole interface between decoding and memory. Reference counts and copy-on-write hide inside them.
 
-**Next, in Part 5:** §6 to §10. The experiments: throughput against latency, the measured savings of sharing, swapping against recomputation on an A100, and the limits.
+## Check yourself
+
+<details><summary>Why can the scheduler be written in Python, but not the attention kernel?</summary>
+
+The scheduler works once per step on short lists. The kernel touches every number of the cache at every step.
+
+</details>
+
+<details><summary>How would you express parallel sampling with the three calls?</summary>
+
+Fork once for each sample, append each new token, and free a sample when it ends.
+
+</details>
+
+<details><summary>What would a new way of decoding have to change in the memory code?</summary>
+
+Nothing, if it can be built from the three calls. It only decides when to call them.
+
+</details>
+
+The system is built. Is it really faster? [Part 5](part-5-the-experiments.md) puts it under load.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script behind this part is [`code/papers/vllm/vllm_part4.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_part4.py). It builds the block manager and runs parallel sampling, beam search and a shared prefix on it, each checked against `model.generate`. It measures the memory saved by sharing. It then simulates the scheduler with swapping and recomputation, and times both on the real model.
+The script behind these five pages is [`code/papers/vllm/vllm_part4.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vllm/vllm_part4.py). It builds the block manager and runs parallel sampling, beam search and a shared prefix on it, each checked against `model.generate`. It measures the memory saved by sharing. It then simulates the scheduler with swapping and recomputation, and times both on the real model.
 
-Last, it splits one layer over two simulated GPUs and tries two of the fused writes of §5.1. Every number is saved in `results/part4.json`. On an Apple M-series laptop it takes under a minute.
+Last, it splits one layer over two simulated GPUs and tries two of the fused writes of §5.1. The numbers are saved in `results/part4.json`, and the full output is in `results/part4_stdout.txt`. On an Apple M-series laptop it takes under a minute.
 
 ```bash
 pip install torch transformers datasets
@@ -792,4 +1044,4 @@ python vllm_part4.py   # downloads facebook/opt-125m (about 250 MB) and tatsu-la
 
 ## The paper and the code
 
-[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this part](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)
+[vLLM on arXiv](https://arxiv.org/abs/2309.06180) · [vLLM on GitHub](https://github.com/vllm-project/vllm) · [our scripts for this page](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/vllm)

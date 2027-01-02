@@ -74,15 +74,14 @@ class BlockManager:
         """Is there room for the first len tokens of each of these sequences?"""
         return sum(cdiv(n, self.block_size) for n in lengths) <= self.allocator.num_free
 
-    def needs_block(self, seq_id):
-        """Does the next token of this sequence need a fresh block (last block full, or shared)?"""
-        t = self.tables[seq_id]
-        if t.num_tokens % self.block_size == 0:
-            return True
-        return self.allocator.ref_count[t.blocks[-1]] > 1
-
     def can_append(self, seq_ids):
-        return sum(self.needs_block(s) for s in seq_ids) <= self.allocator.num_free
+        """Are there enough free blocks for the next token of each of these sequences?"""
+        need, writers = 0, {}                    # writers: a last block -> how many of them write into it
+        for t in (self.tables[s] for s in seq_ids):
+            full = t.num_tokens % self.block_size == 0
+            need += full                         # the last block is full: one fresh block
+            if not full: writers[t.blocks[-1]] = writers.get(t.blocks[-1], 0) + 1
+        return need + sum(min(k, self.allocator.ref_count[b] - 1) for b, k in writers.items()) <= self.allocator.num_free
 
     # ---- the three operations of §5.2 (fork, append, free) plus the first allocation
     def allocate(self, seq_id, num_tokens):

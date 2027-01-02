@@ -1,22 +1,19 @@
 ---
-title: "The Big Idea and the Residual Stream"
-description: "The opening of A Mathematical Framework for Transformer Circuits, read slowly: what mechanistic interpretability is, why the paper studies tiny attention-only models, the whole model written as four equations with every symbol and shape, the residual stream as a shared channel that layers read from and write to, virtual weights, the bandwidth problem, and why a zero-layer transformer can only learn bigrams. Every equation derived by hand, then checked on real models."
+title: "Reading Rules from the Weights"
+description: "A trained model is a pile of numbers that nobody wrote. What does it mean to read its rules back out, and why does the paper start with models that are far too small to be useful?"
 part: 1
-covers: "Introduction, Model Simplifications, High-Level Architecture, Virtual Weights, Subspaces, Zero-Layer Transformers"
+covers: "Introduction, Model Simplifications"
 date: 2026-10-12
 tags: [interpretability, transformers, residual-stream, circuits]
 ---
 
-A trained language model is a big pile of numbers. Even the small two-layer model we use in this part has 52 million of them. Nobody chose these numbers by hand: training found them. The model uses them to predict the next word, and it does this well. But if you ask "what rule did it learn?", the numbers do not say.
+A trained language model is a big pile of numbers. Even the small two-layer model in this series has 52 million of them. Nobody chose these numbers by hand: training found them. The model uses them to predict the next word, and it does this well. But if you ask "what rule did it learn?", the numbers do not say.
 
-In December 2021, a team at Anthropic published a long web article, *A Mathematical Framework for Transformer Circuits*, that tried to read the rules out of the numbers. It took the smallest transformers it could, wrote them in a new but exactly equal way, and showed that each one is a **sum of simple pieces** you can read straight from the weights.
+In December 2021, a team at Anthropic published a long web article, [*A Mathematical Framework for Transformer Circuits*](https://transformer-circuits.pub/2021/framework/index.html). It tried to read the rules out of the numbers. It took the smallest transformers it could and wrote them in a new but exactly equal way. Then each one is a **sum of simple pieces** that you can read straight from the weights.
 
-This part covers the paper's setup: what "mechanistic interpretability" means, which parts of a transformer the paper removes, the whole model in four equations, the **residual stream** that every layer reads from and writes to, and why a transformer with zero layers can only learn **bigrams** (word pairs).
+This page answers the first question: what does "reading the rules" mean, and which parts of a normal model must go before it works?
 
-Each idea follows the same pattern: the paper's own words as a highlighted screenshot in a teal box, with what they mean; a yellow box for every new word; the maths, derived one step at a time with a small example you can check by hand; and the same idea on a real model, with real code and its real output. The models are small public ones, run with the TransformerLens library on the CPU of an Apple M5 Pro (64 GB).
-
-> [!DEFINITION] Definition boxes
-> A yellow box like this explains one technical word, the first time it appears. If you already know the word, skip the box.
+A few words on how to read. A teal box shows the paper's own words and what they mean. A yellow box explains one new word. All our measurements use small public models, run with the TransformerLens library on an ordinary computer.
 
 ## The paper {§Title}
 
@@ -29,24 +26,24 @@ Each idea follows the same pattern: the paper's own words as a highlighted scree
 >
 > A framework is not a new machine. It is a new way to write an old machine down. Think of a map of the city you already live in: the streets stay the same, but now you can find your way.
 >
-> So the paper does not train a new kind of model. It writes the usual transformer in a different but exactly equal form, a set of equations and names that a person can read. The findings (bigrams, skip-trigrams, induction heads) are not added on top. They fall out of that new way of writing.
+> So the paper does not train a new kind of model. It writes the usual transformer in a different but exactly equal form, a set of equations and names that a person can read. The paper's findings are not added on top. They fall out of that new way of writing.
 >
-> The same vocabulary then carried a long series from the same group. Induction heads (2022), superposition (2022), sparse autoencoders (2023 and 2024) and circuit tracing (2025) all build on the words set out here.
+> The same vocabulary then carried a long series from the same group: induction heads, superposition, sparse autoencoders and circuit tracing. [They all build on](part-7-after-the-paper.md) the words set out here.
 
-A **circuit** is a small part of a network that does one understandable job, such as "after the word *Barack*, predict *Obama*". The word comes from earlier work on image models, the Distill *Circuits* thread, which found such parts inside an image network.
+A **circuit** is a small part of a network that does one understandable job, such as "after the word *Barack*, predict *Obama*". The word comes from earlier work, [the Distill Circuits thread](https://distill.pub/2020/circuits/), which found such parts inside an image network.
 
 > [!DEFINITION] Token
 > One unit of text that a language model reads. A token is a word, a piece of a word, or a symbol. " Barack" (with its leading space) is one token. "Dursley" might be three: "D", "urs", "ley". The model never sees letters, only token numbers.
 
 > [!DEFINITION] Vocabulary
-> The fixed list of all tokens a model knows. Each token has a number, its index in the list. The small models in this part have a vocabulary of 48,262 tokens; GPT-2 has 50,257.
+> The fixed list of all tokens a model knows. Each token has a number, its index in the list. The small models in this series have a vocabulary of 48,262 tokens; GPT-2 has 50,257.
 
 ## Why reverse-engineer a model? {§Introduction}
 
 > [!PAPER] · Introduction
 > [![The introduction paragraph defining mechanistic interpretability as reverse engineering, like turning binaries into source code](/img/papers/circuits/p1-intro-reverse.png)](/img/papers/circuits/p1-intro-reverse.png)
 >
-> **What it says:** large language models keep surprising their own builders: new abilities and harmful behaviours are sometimes found years after training. One answer is **mechanistic interpretability**: reverse-engineering "the detailed computations performed by transformers", the way a programmer turns binaries back into source code.
+> **What it says:** large language models keep surprising their own builders. New abilities and harmful behaviours are sometimes found years after training. One answer is **mechanistic interpretability**: reverse-engineering "the detailed computations performed by transformers", the way a programmer turns binaries back into source code.
 >
 > **What it means:**
 >
@@ -59,37 +56,37 @@ A **circuit** is a small part of a network that does one understandable job, suc
 {{FIG:p1_reverse|This is the comparison the paper makes. At the top, a compiler turns readable source code into an unreadable binary (the bytes shown are the real first bytes of the Python program), and reverse engineering goes back. At the bottom, training turns an unknown algorithm into weights (the 52 million numbers of the two-layer model we use; the first three are shown), and mechanistic interpretability tries to go back.}}
 
 > [!DEFINITION] Mechanistic interpretability
-> Mechanistic interpretability means explaining a neural network by finding the exact steps it computes, in terms of its weights and its inner signals, the way you would explain a program by reading its code. "Mechanistic" means that we describe the mechanism, not only the behaviour.
+> Mechanistic interpretability means explaining a neural network by finding the exact steps it computes. The steps are described with its weights and its inner signals. It is like explaining a program by reading its code. "Mechanistic" means that we describe the mechanism, not only the behaviour.
 
 > [!DEFINITION] Weights (parameters)
 > Weights are the numbers inside a network that training adjusts. A weight matrix is a table of such numbers. "Reading a rule from the weights" means finding the rule by looking at these tables, without running the model on any text.
 
-Why want this? The paper's answer is safety: if we could read the algorithm, we could explain known problems, find new ones, and perhaps foresee the problems of bigger models that do not exist yet.
+Why want this? The paper's answer is safety. If we could read the algorithm, we could explain known problems and find new ones. Perhaps we could even foresee the problems of bigger models that do not exist yet.
 
 ### Start with the smallest models {§Introduction}
 
-Modern models are huge, so the authors "start with the simplest possible models and work our way up": transformers with **two layers or fewer** and **only attention blocks**. The plan is to find simple patterns in these toy models, then look for them in big ones (the follow-up paper, *In-context Learning and Induction Heads*, did that).
+Modern models are huge, so the authors "start with the simplest possible models and work our way up": transformers with **two layers or fewer** and **only attention blocks**. The plan is to find simple patterns in these toy models, then look for them in big ones. [The follow-up paper](https://arxiv.org/abs/2209.11895) did that.
 
 The paper's summary of results has one finding per model size:
 
-- **Zero layers:** the model learns **bigram** statistics, readable straight from the weights (end of this part).
-- **One layer:** the model learns bigrams plus **skip-trigrams**, patterns "A … B C" where token A earlier and token B now make C more likely (Parts 2 to 4).
-- **Two layers:** heads combine into **induction heads**, which continue a pattern seen earlier in the text (Parts 5 and 6).
+- **Zero layers:** the model learns **bigram** statistics, readable straight from the weights ([a table of word pairs](circuits-zero-layers-a-table-of-word-pairs.md)).
+- **One layer:** the model learns bigrams plus **skip-trigrams**, patterns "A … B C" where token A earlier and token B now make C more likely ([one-layer models](part-4-one-layer-models.md)).
+- **Two layers:** heads combine into **induction heads**, which continue a pattern seen earlier in the text ([induction heads](part-6-induction-heads.md)).
 
-{{FIG:p1_ladder|This is the ladder the paper climbs. Each model adds one layer of eight attention heads. With zero layers, the model learns only bigrams. With one layer, it learns bigrams plus skip-trigrams. With two layers, heads can work together and form induction heads. This series follows the same ladder.}}
+{{FIG:p1_ladder|The ladder that the paper climbs. Each model adds one layer of attention heads (eight in our models). Each step adds a new kind of rule. This series follows the same ladder.}}
 
 > [!DEFINITION] Bigram
 > A pair of tokens that follow each other, such as "Hong Kong". **Bigram statistics** are the probabilities of the next token given only the current token: how often "Kong" comes after "Hong". A bigram model ignores everything earlier in the text.
 
 > [!DEFINITION] Layer and attention head
-> A transformer is a stack of **layers**. Here each layer is a group of **attention heads** running side by side. A head lets each token look at earlier tokens and copy some information from them. Part 2 opens one up; in this part, a head is just "a box that reads the stream and adds something to it".
+> A transformer is a stack of **layers**. Here each layer is a group of **attention heads** running side by side. A head lets each token look at earlier tokens and copy some information from them. For now, a head is just "a box that reads a vector and adds something to it". A later page [opens one up](part-2-one-attention-head.md).
 
 ## The simplifications {§Model Simplifications}
 
 > [!PAPER] · Model Simplifications
 > [![The Model Simplifications paragraphs: attention-only transformers, no biases, no layer normalization](/img/papers/circuits/p1-simplifications.png)](/img/papers/circuits/p1-simplifications.png)
 >
-> **What it says:** the paper makes one big change: it removes the MLP layers. One reason is that the authors "had much less success in understanding MLP layers". It also makes two small changes. It removes biases and layer norm, because both fold into the weights.
+> **What it says:** the paper makes one big change: it removes the MLP layers. One reason is that the authors "had much less success in understanding MLP layers". It also makes two small changes, but only in the equations. It leaves out biases and layer norm, because both can be folded into the weights (layer norm only up to a scale).
 >
 > **What it means:**
 >
@@ -97,20 +94,22 @@ The paper's summary of results has one finding per model size:
 >
 > That is the property the whole paper needs. It lets the model split into a sum of pieces that can each be read alone. A non-linear step in the middle would mix the pieces, and the split would fail.
 >
-> The three changes do not cost the same. The big one is a real loss; the two small ones cost almost nothing. The next three sections take them one at a time.
+> The three changes do not cost the same. The big one is a real loss; the two small ones cost almost nothing. We take them one at a time.
 
-A normal transformer layer (GPT-2, for example) has layer normalization, attention heads, an MLP, and biases inside each. The paper keeps only the attention heads.
+A normal transformer layer (GPT-2, for example) has layer normalization, attention heads, an MLP, and biases inside each. The paper's equations keep only the attention heads.
 
 {{FIG:p1_simplify|On the left is a standard GPT-2 style block, with layer norm, attention heads with biases, an addition, a second layer norm, an MLP with biases and a second addition. On the right, the paper's toy block keeps only the attention heads and the addition. The dashed red parts are removed.}}
 
 ### 1. No MLP layers: the big change
 
 > [!DEFINITION] MLP layer
-> MLP stands for "multi-layer perceptron". In a transformer, an MLP is a block that takes each token's vector, multiplies it by a big matrix (to about 4 times the width), applies a non-linear function such as GeLU to every number, and multiplies by a second matrix to get back to the original width. It works on each token separately. In GPT-2 small, one MLP has 2 × 768 × 3,072 = 4.7 million weights, twice as many as the four 768 × 768 attention matrices of the same layer.
+> MLP stands for "multi-layer perceptron". In a transformer, an MLP takes each token's vector and multiplies it by a big matrix, to about 4 times the width. Then it applies a non-linear function such as GeLU to every number. A second matrix brings the vector back to the original width. It works on each token separately.
+>
+> In GPT-2 small, one MLP has 2 × 768 × 3,072 = 4.7 million weights. That is twice as many as the four 768 × 768 attention matrices of the same layer.
 
-**Why remove it.** Attention heads raise new questions that studying them alone answers cleanly, and, honestly, MLPs were much harder to understand: their non-linear function breaks the "sum of pieces" picture.
+**Why remove it.** Attention heads raise new questions, and studying them alone answers these cleanly. And, honestly, MLPs were much harder to understand. Their non-linear function breaks the "sum of pieces" picture.
 
-**What it costs.** It costs a lot, and the paper calls it "a major weakness". These models are toys: they learn real behaviours (bigrams, copying, induction), but real models have MLPs. Part 7 covers how later work went back to them.
+**What it costs.** It costs a lot, and the paper calls it "a major weakness". These models are toys. They learn real behaviours, such as copying, but real models have MLPs. Later work [went back to them](part-7-after-the-paper.md).
 
 ### 2. No biases: a free change
 
@@ -123,7 +122,7 @@ $$
 W x+b\;=\;\begin{bmatrix}W&b\end{bmatrix}\begin{bmatrix}x\\1\end{bmatrix}
 $$
 
-Read it in words: multiplying the bigger matrix by the longer vector gives $$W x$$ (from the first columns) plus $$b\times1$$ (from the last column). Here $$W$$ is any weight matrix (say $$m\times n$$), $$x$$ is the input ($$n$$ numbers), $$b$$ is the bias ($$m$$ numbers), and the new matrix $$[W\;b]$$ is $$m\times(n+1)$$.
+Read it in words: multiplying the bigger matrix by the longer vector gives $$W x$$ (from the first columns) plus $$b\times1$$ (from the last column). Here $$W$$ is any weight matrix (say $$m\times n$$), $$x$$ is the input ($$n$$ numbers), $$b$$ is the bias ($$m$$ numbers). The new matrix $$[W\;b]$$ is $$m\times(n+1)$$.
 
 A tiny check from our toy script, with $$W=\begin{bmatrix}2&1\\0&3\end{bmatrix}$$, $$b=(1,-1)$$ and $$x=(4,5)$$:
 
@@ -140,12 +139,12 @@ $$
 \begin{bmatrix}2&1&1\\0&3&-1\end{bmatrix}\begin{bmatrix}4\\5\\1\end{bmatrix}=\begin{bmatrix}14\\14\end{bmatrix}
 $$
 
-**What it costs.** It costs nothing. A model with biases is a model without biases plus one always-1 dimension. The paper adds that in attention-only models the biases mostly act like a fixed bias on the final scores; we will see exactly that in the real model below.
+**What it costs.** It costs nothing. A model with biases is a model without biases plus one always-1 dimension. The paper adds that in attention-only models the biases mostly act like a fixed bias on the final scores. We see exactly that [in a real model](circuits-the-stream-is-a-sum.md).
 
 ### 3. No layer normalization: almost free
 
 > [!DEFINITION] Layer normalization (layer norm)
-> Layer norm is a step that rescales each token's vector before a layer uses it: subtract the vector's mean, divide by its size (its standard deviation), then multiply by learned weights and add a learned bias. It keeps the numbers in a steady range during training.
+> Layer norm is a step that rescales each token's vector before a layer uses it. It subtracts the vector's mean and divides by its size (its standard deviation). Then it multiplies by learned weights and adds a learned bias. It keeps the numbers in a steady range during training.
 
 **Why remove it.** The learned multiply-and-add part is linear, so it can be merged into the next matrix. What is left, "divide by the size", changes a vector's scale but not its direction: layer norm folds into nearby weights "up to a variable scaling".
 
@@ -156,7 +155,58 @@ $$
   prompt has 31 tokens; largest change in any log-probability after folding: 7.82e-05
 ```
 
-A change of 0.00008 is rounding noise: the folded model is the same model. The division by the size cannot be folded, but it is one positive number per token, so it never changes which token scores highest.
+A change of 0.00008 is rounding noise: the folded model is the same model. The division by the size cannot be folded. It is one positive number per token: it changes the length of the vector, not its direction. It still matters, because it can change the attention scores and the final probabilities. So when we split the model into pieces, we take this number from a real run and hold it fixed.
+
+> [!TAKEAWAYS]
+> - **Mechanistic interpretability** reverse-engineers the exact computation inside a network, like turning a binary back into source code.
+> - The paper starts small: transformers with zero, one and two layers, and attention only.
+> - Dropping the MLP layers is a real loss. The paper calls it "a major weakness".
+> - Dropping biases is free, because a bias is one more column of weights for an input that is always 1.
+> - Dropping layer norm is almost free. Folding it into the weights changed no log-probability by more than 0.00008.
+
+## Check yourself
+
+<details>
+<summary>The paper does not build a new model. So what is new in it?</summary>
+
+A new way to write the usual model. The equations give the same outputs. But in the new form the model is a sum of pieces, and a person can read each piece alone.
+
+</details>
+
+<details>
+<summary>Why is an MLP layer a problem for this plan, when a bias is not?</summary>
+
+A bias folds into a matrix, so the model stays a chain of multiplications and additions. An MLP applies a non-linear function to its numbers. Such a step mixes the pieces, and the sum can no longer be split.
+
+</details>
+
+<details>
+<summary>A model finds that "Obama" follows "Barack". Which of the three model sizes is enough for this?</summary>
+
+Zero layers. The rule uses only the current token, so it is a bigram.
+
+</details>
+
+**Try it yourself.** Take $$W=\begin{bmatrix}1&2\\0&1\end{bmatrix}$$, $$b=(3,0)$$ and $$x=(1,1)$$. Compute $$W x+b$$. Then fold $$b$$ into a third column, add a 1 to $$x$$, and check that you get the same vector. (Both give $$(6,1)$$.)
+
+Next: with the extra parts gone, the whole model fits in [four short equations](circuits-the-model-in-four-equations.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Model Simplifications" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits) · [the Distill Circuits thread](https://distill.pub/2020/circuits/)
+
+<!--PAGE
+slug: circuits-the-model-in-four-equations
+title: "A Whole Transformer in Four Equations"
+description: "Embed, add, add again, unembed. We take a language model apart into four lines, give every symbol a shape, and run them by hand on a vocabulary of four words."
+covers: "High-Level Architecture"
+-->
+
+Give a model the word "the". A moment later it says: "cat", probability 0.61. What happened in between?
+
+In code, a transformer fills several files. On paper it is four short equations. This page goes through them one at a time, with a toy model so small that you can do every step with a pencil. Our toy knows four words: the, cat, dog, sat.
+
+The models here are **attention-only**: they have no MLP layers, the blocks that work on each token alone. The page on [reading rules from the weights](part-1-the-residual-stream.md) explains why the paper removes them.
 
 ## The model in four equations {§High-Level Architecture}
 
@@ -175,7 +225,7 @@ Now the model itself. The paper studies **autoregressive, decoder-only** transfo
 >
 > The drawing has a row for MLPs. Attention-only models do not have that row, so for us only the attention row stays.
 
-We now go through the equations one at a time. The real model we use is `attn-only-2l` from TransformerLens: two layers, eight heads per layer, trained on web text and code in the style of the paper. Here are its sizes:
+We now go through the equations one at a time. The real model we use is `attn-only-2l` from TransformerLens. It has two layers with eight heads each. It was trained on web text and code, in the style of the paper. Here are its sizes:
 
 ```python
 from transformer_lens import HookedTransformer
@@ -255,12 +305,12 @@ $$
 
 {{FIG:p1_onehot|This is Equation 1 worked by hand. The one-hot vector for "the" has a 1 in position 1, so the product keeps column 1 of W_E and throws away the other columns. The result (1, 0, 0) is the vector that stands for "the".}}
 
-**Why write it this way, and what is it useful for?** Code does a lookup, not a multiplication. The paper writes the multiplication on purpose: it makes the embedding a **linear map** like every other step, so it can be multiplied with later matrices. At the end of this part, the product $$W_{\mathrm{U}} W_{\mathrm{E}}$$ turns out to be a bigram table.
+**Why write it this way, and what is it useful for?** Code does a lookup, not a multiplication. The paper writes the multiplication on purpose. It makes the embedding a **linear map** like every other step, so it can be multiplied with later matrices. The product $$W_{\mathrm{U}} W_{\mathrm{E}}$$ turns out to be [a table of word pairs](circuits-zero-layers-a-table-of-word-pairs.md).
 
 > [!DEFINITION] Linear map
 > A linear map is a function $$f$$ that respects addition and scaling: $$f(a+b)=f(a)+f(b)$$ and $$f(c\,a)=c\,f(a)$$. Multiplying by a matrix is always a linear map, and every linear map between vectors can be written as a matrix. Linear maps are the easiest functions to take apart, because you can handle each piece of the input separately and add up the results.
 
-The real model also adds a **position embedding** from a 1024 × 512 table `W_pos` ("this is position 31"). The paper leaves it out of its equations, so we treat it as one more piece in our checks.
+The real model also adds a **position embedding** from a 1024 × 512 table `W_pos` ("this is position 31"). The paper's own models do not put the position into the stream. They give it only to the queries and keys. So in our checks, we treat it as one more piece.
 
 ### Equation 2: each layer adds to the stream
 
@@ -278,7 +328,7 @@ Here is what each symbol means:
 > [!DEFINITION] Residual stream
 > The residual stream is the running vector, one per token position, that flows from the embedding to the unembedding. Every layer reads it and adds its own output to it. The paper's definition: the residual stream "is simply the sum of the output of all the previous layers and the original embedding".
 
-In words: **every head reads the stream, computes something, and adds its result back**. Nothing is overwritten or multiplied. The plus sign is the **residual connection** from ResNets. (A head also looks at the stream at earlier positions, which is what attention does; Part 2 covers that. Here we only need that its output is added.)
+In words: **every head reads the stream, computes something, and adds its result back**. Nothing is overwritten or multiplied. The plus sign is the **residual connection** from [ResNets](https://arxiv.org/abs/1512.03385). (A head also looks at the stream at [earlier positions](circuits-a-head-moves-information.md). Here we only need that its output is added.)
 
 The paper's third equation, $$x_{i+2}=x_{i+1}+m(x_{i+1})$$, is the same "read, compute, add" for an MLP $$m$$. Attention-only models simply do not have it.
 
@@ -301,7 +351,7 @@ Here is what each symbol means:
 > Softmax is the function that turns a list of scores $$z_1,\dots,z_n$$ into probabilities: $$\operatorname{softmax}(z)_b=e^{z_b}/\sum_c e^{z_c}$$. Each result is between 0 and 1, and they add up to 1. Bigger scores get bigger probabilities.
 
 > [!DEFINITION] Unembedding
-> The unembedding is the last matrix of the model, $$W_{\mathrm{U}}$$. Row $$b$$ of $$W_{\mathrm{U}}$$ is a direction in the stream; the logit for token $$b$$ is the dot product of that row with the final stream vector. So "how much the stream points in direction $$b$$" becomes "how likely token $$b$$ is next".
+> The unembedding is the last matrix of the model, $$W_{\mathrm{U}}$$. Row $$b$$ of $$W_{\mathrm{U}}$$ is a direction in the stream. The logit for token $$b$$ is the dot product of that row with the final stream vector. So "how much the stream points in direction $$b$$" becomes "how likely token $$b$$ is next".
 
 **Toy example.** In our 3-dimensional toy, take this $$W_{\mathrm{U}}$$ (4 × 3), one row per possible next token:
 
@@ -328,11 +378,62 @@ The softmax turns these scores into probabilities. The four exponentials are $$e
 
 So this toy model says: after "the", the next word is "cat" with probability 0.61.
 
-**What it is useful for.** The unembedding is linear too. So if the stream is a sum of pieces, the logits are the same sum of pieces. The next section uses this.
+**What it is useful for.** The unembedding is linear too. So if the stream is a sum of pieces, the logits are the same sum of pieces.
 
 Here is the whole real model in one picture, with the paper's shapes.
 
 {{FIG:p1_pipeline|This is the two-layer model as the paper sees it. One vertical line, the residual stream, carries 512 numbers per token from the embedding to the unembedding. Each layer's eight heads read the stream and add their outputs at a + node. Nothing on the line itself is ever transformed.}}
+
+> [!TAKEAWAYS]
+> - **Equation 1**, $$x_0=W_{\mathrm{E}} t$$, looks up one column of the embedding matrix.
+> - **Equation 2**, $$x_{i+1}=x_i+\sum_h h(x_i)$$, says that every head adds its result to the stream. Nothing is overwritten.
+> - **Equation 3** is the same for an MLP layer. Attention-only models do not have it.
+> - **Equation 4**, $$T(t)=W_{\mathrm{U}} x_{-1}$$, turns the last stream vector into one score for each possible next token.
+> - In our two-layer model, the embedding and the unembedding hold 95% of the weights.
+
+## Check yourself
+
+<details>
+<summary>Why does the paper write the embedding as a multiplication, when code does a lookup?</summary>
+
+The result is the same column. But as a multiplication it is a linear map, and we can multiply it with the matrices that come later.
+
+</details>
+
+<details>
+<summary>The token is "dog" in our toy, with no layers. What are the logits?</summary>
+
+Column 3 of $$W_{\mathrm{E}}$$ is $$(0,1,1)$$. Each row of $$W_{\mathrm{U}}$$ times this vector gives the: 1, cat: 0, dog: 0, sat: 2. So "sat" wins.
+
+</details>
+
+<details>
+<summary>What does Equation 2 forbid?</summary>
+
+Changing what is already in the stream. A layer can only add a vector to it.
+
+</details>
+
+**Try it yourself.** Do the same for the token "cat" in the toy. Find its column in $$W_{\mathrm{E}}$$, multiply by $$W_{\mathrm{U}}$$, and take the softmax. (The logits are $$(0,0,0,2)$$, so "sat" gets $$7.389/10.389=0.711$$.)
+
+Next: Equation 2 only ever adds. That small fact lets us [ask each head for its share of the answer](circuits-the-stream-is-a-sum.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "High-Level Architecture" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-the-stream-is-a-sum
+title: "Who Wrote the Answer? The Stream Is a Sum"
+description: "A model finishes a name with 99% confidence. Because its layers only ever add, we can split that answer into 21 shares and see which head gave almost half of it."
+covers: "Virtual Weights and the Residual Stream as a Communication Channel"
+-->
+
+Give our small two-layer model a sentence that ends with *"Mr and Mrs D‑urs"*. It answers "ley", with probability 0.988. Sixteen attention heads took part. Which of them knew the answer?
+
+In most networks this question has no clean reply, because every layer changes what the last one made. In a transformer it has an exact reply, in numbers. This page shows why, and then asks the sixteen heads.
+
+Two terms first. The **residual stream** is the running vector, one for each token, that flows from the first step of the model to the last. An **attention head** reads that vector and adds a vector of its own.
 
 ## The residual stream as a communication channel {§Virtual Weights and the Residual Stream}
 
@@ -347,11 +448,13 @@ Here is the whole real model in one picture, with the paper's shapes.
 >
 > The paper's picture is a shared whiteboard in a meeting room. Every layer reads the same board and writes on it. What one layer writes stays there for every later layer, unless another layer wipes it.
 >
-> So the stream itself does no work. It only carries messages between layers. The derivation below shows that this picture is exact, not only a comparison.
+> So the stream itself does no work. It only carries messages between layers. The derivation shows that this picture is exact, not only a comparison.
 
 ### Derivation: the stream is a sum
 
-The paper's claim follows from Equation 2 by writing it out. Take our two-layer model. Layer 0 gives
+The claim follows from one rule: each layer adds its heads' outputs to the stream. (We write $$h(x)$$ for short. A head can also read the vectors of earlier tokens, but here we need only what it adds at one place.)
+
+Here $$x_0$$ is the embedding, $$h(x)$$ is what head $$h$$ writes, and $$H_0$$, $$H_1$$ are the heads of the two layers. Layer 0 gives
 
 $$
 x_1=x_0+\sum_{h\in H_0}h(x_0)
@@ -373,9 +476,9 @@ x_2&=\underbrace{x_0}_{\text{embedding}}\\
 \end{aligned}
 $$
 
-That is the whole proof. The final stream is the embedding plus the output of every head, each added once. In the real model there are also the position embedding and one output bias per layer, so the final vector at one position has $$1+1+8+1+8+1=20$$ pieces.
+That is the whole proof. The final stream is the embedding plus the output of every head, each added once. The real model also has the position embedding and one output bias per layer. So the final vector at one position has $$1+1+8+1+8+1=20$$ pieces.
 
-**Why this is special.** In most networks the output of one layer goes through a non-linear function before the next layer sees it, so the pieces cannot be pulled apart. In the transformer, nothing is ever applied to the stream itself; layers only add to it. Even ResNets apply non-linear functions on their residual path.
+**Why this is special.** In most networks the output of one layer goes through a non-linear function before the next layer sees it. Then the pieces cannot be pulled apart. In the transformer, nothing is ever applied to the stream itself; layers only add to it. Even ResNets apply non-linear functions on their residual path.
 
 **Toy example.** In our 3-dimensional toy, say head 1 writes $$(0,0.5,0)$$ and head 2 writes $$(0.2,0,-0.3)$$:
 
@@ -384,6 +487,13 @@ $$
 x_\text{final}&=\begin{bmatrix}1\\0\\0\end{bmatrix}+\begin{bmatrix}0\\0.5\\0\end{bmatrix}+\begin{bmatrix}0.2\\0\\-0.3\end{bmatrix}\\
 &=\begin{bmatrix}1.2\\0.5\\-0.3\end{bmatrix}
 \end{aligned}
+$$
+
+Now turn this vector into scores. The **unembedding** $$W_{\mathrm{U}}$$ has one row per word, and each row gives one score, a **logit**. Our toy has four words (the, cat, dog, sat):
+
+$$
+W_{\mathrm{U}}=\begin{bmatrix}0&0&1\\2&0&0\\1&0&0\\0&2&0\end{bmatrix}
+\begin{matrix}\leftarrow\text{the}\\\leftarrow\text{cat}\\\leftarrow\text{dog}\\\leftarrow\text{sat}\end{matrix}
 $$
 
 Now apply the unembedding. Because $$W_{\mathrm{U}}$$ is linear, $$W_{\mathrm{U}}(a+b+c)=W_{\mathrm{U}} a+W_{\mathrm{U}} b+W_{\mathrm{U}} c$$, so the logits split into one piece per writer:
@@ -418,7 +528,7 @@ real = cache['blocks.1.hook_resid_post'][0, pos]   # the real final stream vecto
 print((sum(parts) - real).abs().max())
 ```
 
-In words: `run_with_cache` runs the model once and keeps every inner signal. The first two pieces are the token and position embeddings. For each head, `hook_z` holds its 64-number result, and multiplying by its output matrix `W_O` gives the 512 numbers it writes (Part 2 explains `W_O`). Each layer also adds a bias `b_O`. Finally we compare the sum with the real vector.
+In words: `run_with_cache` runs the model once and keeps every inner signal. The first two pieces are the token and position embeddings. For each head, `hook_z` holds its 64-number result, and multiplying by its output matrix `W_O` gives the 512 numbers it writes. Each layer also adds a bias `b_O`. Finally we compare the sum with the real vector.
 
 ```text
 == 3. THE RESIDUAL STREAM AT THE LAST POSITION, TAKEN APART (attn-only-2l)
@@ -429,9 +539,9 @@ In words: `run_with_cache` runs the model once and keeps every inner signal. The
   first 4 coordinates of the sum:         [-0.256, -0.06, -0.569, -0.621]
 ```
 
-The model finishes "Dursley" ("ley", probability 0.988), and the 20 pieces add up to the real vector with a largest difference of 0.0000024, which is rounding noise. The stream really is a sum.
+The model finishes "Dursley" ("ley", probability 0.988). The 20 pieces add up to the real vector. The largest difference is 0.0000024, which is rounding noise. The stream really is a sum.
 
-Now split the logit of "ley". One detail: before the unembedding, what is left of the last layer norm is "subtract the mean, divide by the size". Subtracting the mean is linear, so we apply it to each piece; the size is one number for the whole vector (0.945 here), so we divide every piece by it. Each piece's share is
+Now split the logit of "ley". One detail: before the unembedding, what is left of the last layer norm is "subtract the mean, divide by the size". Subtracting the mean is linear, so we apply it to each piece. The size is one number for the whole vector (0.945 here), so we divide every piece by it. Each piece's share is
 
 $$
 \begin{aligned}
@@ -446,7 +556,7 @@ where $$W_{\mathrm{U}}[\,:,\text{ley}\,]$$ is the unembedding direction of "ley"
   sum of all lines = 20.645; the model's real logit = 20.645
 ```
 
-{{FIG:p1_dla|The logit of "ley" (20.65) split into 21 shares. One head of the second layer, head 1.6, adds 9.63, almost half. The token embedding adds 2.22. The output bias of layer 1 and the unembedding bias add about 2.7 each, which is the paper's remark that biases mostly act like a fixed bias on the logits.}}
+{{FIG:p1_dla|The logit of "ley" (20.65) split into 21 shares. One head of the second layer, head 1.6 (layer 1, head 6, both counted from 0), adds 9.63, almost half. The token embedding adds 2.22. The output bias of layer 1 and the unembedding bias add about 2.7 each, which is the paper's remark that biases mostly act like a fixed bias on the logits.}}
 
 Head 1.6 does almost half of the work. Where is it looking?
 
@@ -454,7 +564,20 @@ Head 1.6 does almost half of the work. Where is it looking?
   head 1.6 at the last position attends to: position 6 'ley' 0.65, position 0 '<|BOS|>' 0.33, position 7 ',' 0.00
 ```
 
-It looks back at the "ley" that followed "urs" the first time, and pushes "ley" up: a head that continues a pattern seen earlier in the text. That is an induction head, the subject of Part 6, found here with nothing more than addition.
+It looks back at the "ley" that followed "urs" the first time, and pushes "ley" up. So this head continues a pattern from earlier in the text. That is [an induction head](part-6-induction-heads.md), found here with nothing more than addition.
+
+### Big is not the same as useful
+
+The run also prints how long each written vector is. It is tempting to think that the longest vector matters most. Look at four of the 20 pieces:
+
+| who wrote it | length of the vector | added to the logit of "ley" |
+|---|---|---|
+| head 1.6 | 12.25 | +9.630 |
+| bias of layer 1 | 12.09 | +2.776 |
+| head 1.7 | 9.75 | +0.255 |
+| token embedding | 4.55 | +2.218 |
+
+Head 1.7 writes a vector more than twice as long as the embedding. But it adds about a ninth as much to "ley". The length says how loudly a head speaks. The dot product with the "ley" direction says whether it speaks about "ley". Only the second one counts here.
 
 ### Linear and additive: the key property
 
@@ -465,12 +588,12 @@ It looks back at the "ley" that followed "urs" the first time, and pushes "ley" 
 >
 > **What it means:**
 >
-> "Linear" and "additive" are two different gifts. Linear means each layer reads with a matrix, so we can multiply matrices across layers: the virtual weights of the next section. Additive means each layer writes by adding, so we can split the stream into pieces, as we just did.
+> "Linear" and "additive" are two different gifts. Linear means each layer reads with a matrix, so we can multiply matrices across layers ([virtual weights](circuits-virtual-weights-and-bandwidth.md)). Additive means each layer writes by adding, so we can split the stream into pieces, as we just did.
 >
 > "No privileged basis" follows from the same two facts. The model never looks at one dimension of the stream on its own. It only reads through matrices and writes by adding. So we can rotate the whole stream, rotate every matrix that touches it to match, and the output stays the same.
 
 > [!DEFINITION] Basis and privileged basis
-> A **basis** is a set of directions used to write a vector as a list of numbers; the usual one is "dimension 1, dimension 2, ...". A basis is **privileged** when the model treats those exact directions specially, for example by applying a function to each number on its own (as an MLP's GeLU does). The residual stream has no such function, so no direction is special: dimension 7 means nothing by itself.
+> A **basis** is a set of directions used to write a vector as a list of numbers; the usual one is "dimension 1, dimension 2, ...". A basis is **privileged** when the model treats those exact directions specially. An MLP does this: its GeLU acts on each number on its own. The residual stream has no such function, so no direction is special: dimension 7 means nothing by itself.
 
 **Derivation.** Let $$R$$ be a rotation: a square matrix with $$R^\top R=I$$ (turning back undoes turning). Rotate the stream: $$x'=R x$$. A reader with matrix $$W$$ is replaced by $$W'=W R^\top$$. Then the reader sees
 
@@ -482,9 +605,29 @@ W'x'&=(W R^\top)(R x)\\
 \end{aligned}
 $$
 
-exactly what it saw before. A writer $$W_{\mathrm{O}}$$ becomes $$R\,W_{\mathrm{O}}$$. Every number in the stream changes; every output stays the same. (In our 3-dimensional toy, a 90-degree turn moves "cat" from $$(0,1,0)$$ to $$(0,0,1)$$, and its logits stay $$(0,0,0,2)$$.)
+This is exactly what it saw before. A writer $$W_{\mathrm{O}}$$ becomes $$R\,W_{\mathrm{O}}$$. Every number in the stream changes; every output stays the same.
 
-**Real model.** We rotated all 512 dimensions of `attn-only-1l` at random (keeping fixed the all-ones direction that layer norm uses), together with every matrix that reads or writes the stream:
+**Toy example.** Turn the last two dimensions of our toy by 90 degrees. The word "cat" has the vector $$(0,1,0)$$:
+
+$$
+\begin{aligned}
+R&=\begin{bmatrix}1&0&0\\0&0&-1\\0&1&0\end{bmatrix}\\
+R\begin{bmatrix}0\\1\\0\end{bmatrix}&=\begin{bmatrix}0\\0\\1\end{bmatrix}
+\end{aligned}
+$$
+
+The stream vector of "cat" is now a different list of numbers. We must turn the reader too:
+
+$$
+\begin{aligned}
+W_{\mathrm{U}}R^\top&=\begin{bmatrix}0&-1&0\\2&0&0\\1&0&0\\0&0&2\end{bmatrix}\\
+W_{\mathrm{U}}R^\top\begin{bmatrix}0\\0\\1\end{bmatrix}&=\begin{bmatrix}0\\0\\0\\2\end{bmatrix}
+\end{aligned}
+$$
+
+The old model gives $$W_{\mathrm{U}}(0,1,0)^\top=(0,0,0,2)$$, the same four logits. "sat" still wins.
+
+**Real model.** We rotated all 512 dimensions of `attn-only-1l` at random, together with every matrix that reads or writes the stream. Only the all-ones direction stays fixed, because layer norm uses it:
 
 ```text
 == 7. ROTATE THE RESIDUAL STREAM (attn-only-1l)
@@ -495,12 +638,63 @@ exactly what it saw before. A writer $$W_{\mathrm{O}}$$ becomes $$R\,W_{\mathrm{
 
 **What it is useful for.** It is a warning: "dimension 7 of the stream" has no meaning of its own, since a rotated model with a different dimension 7 behaves identically. Study the **matrices** that read and write the stream, and their products.
 
+> [!TAKEAWAYS]
+> - The final stream is the embedding plus everything the layers wrote, each added once.
+> - In our model that is 20 pieces. They add up to the real vector, with an error of 0.0000024.
+> - The logits split the same way. Of the 20.645 points for "ley", head 1.6 gave 9.63.
+> - A long vector is not always a useful one. Head 1.7 wrote a long vector and gave 0.255.
+> - No dimension of the stream is special. Turning the whole stream of a one-layer model moved no logit by more than 0.0001.
+
+## Check yourself
+
+<details>
+<summary>Why can we not do the same split across an MLP layer?</summary>
+
+An MLP applies a non-linear function to its input. The output for a sum is not the sum of the outputs, so the share of each piece is not defined.
+
+</details>
+
+<details>
+<summary>In the toy, which writer gave "sat" its logit of 1.0?</summary>
+
+Head 1. It wrote $$(0,0.5,0)$$, and the "sat" row of $$W_{\mathrm{U}}$$ is $$(0,2,0)$$. The product is 1.0.
+
+</details>
+
+<details>
+<summary>Someone says "dimension 7 of the stream stores the topic". What is wrong?</summary>
+
+Nothing in the model singles out dimension 7. A turned copy of the model gives the same answers with other numbers in dimension 7. A direction can have a meaning; a position in the list does not, by itself.
+
+</details>
+
+**Try it yourself.** Change head 2 in the toy to write $$(-0.4,0,0)$$. What is the new logit of "cat", and does "cat" still win? (Head 2 now gives $$2\times(-0.4)=-0.8$$, so "cat" has $$2-0.8=1.2$$. It still wins against "sat" with 1.0.)
+
+Next: if every layer reads with a matrix and writes with a matrix, we can multiply the two. The product shows [which layers talk to each other](circuits-virtual-weights-and-bandwidth.md).
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Virtual Weights and the Residual Stream as a Communication Channel" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits) · [ResNet](https://arxiv.org/abs/1512.03385)
+
+<!--PAGE
+slug: circuits-virtual-weights-and-bandwidth
+title: "Virtual Weights: Wires That Nobody Built"
+description: "Two layers never touch, yet one hears the other. Multiply two weight matrices and you see the hidden wire between them, without running the model."
+covers: "Virtual Weights, Subspaces and Residual Stream Bandwidth"
+-->
+
+Layer 1 writes a note. Layer 3 acts on it. No wire in the code joins them, and layer 2 sits in between. So how can you know, from the weights alone, whether layer 3 listens to layer 1?
+
+The answer is one matrix product. It also shows the limits of this way of talking. All layers share one channel, and that channel is narrow.
+
+The channel is the **residual stream**: one vector for each token, which every layer reads and adds to. [It is a plain sum](circuits-the-stream-is-a-sum.md) of everything written so far, and this page needs only that fact.
+
 ## Virtual weights {§Virtual Weights}
 
 > [!PAPER] · Virtual Weights
 > [![The paper's figure of layers reading and writing the residual stream, and virtual weights such as W_I^3 W_O^1](/img/papers/circuits/p1-virtual-weights-fig.png)](/img/papers/circuits/p1-virtual-weights-fig.png)
 >
-> **What it says:** each layer reads with $$W_{\mathrm{I}}$$ and writes with $$W_{\mathrm{O}}$$. Because both are linear, one can "multiply through" the stream. Products such as $$W_{\mathrm{I}}^2W_{\mathrm{O}}^1$$ are **"virtual weights"** that connect two layers directly.
+> **What it says:** each layer reads with $$W_{\mathrm{I}}$$ and writes with $$W_{\mathrm{O}}$$. Because both are linear, one can think of direct connections between any two layers, "by multiplying out their interactions through the residual stream". Products such as $$W_{\mathrm{I}}^2W_{\mathrm{O}}^1$$ are **"virtual weights"** that connect two layers directly.
 >
 > **What it means:**
 >
@@ -517,14 +711,16 @@ Give every layer two matrices:
 - An **input matrix** $$W_{\mathrm{I}}$$ reads from the stream: the layer's input is $$W_{\mathrm{I}} x$$. Its shape is $$d_\text{in}\times d_\text{model}$$.
 - An **output matrix** $$W_{\mathrm{O}}$$ writes to the stream: the layer adds $$W_{\mathrm{O}} a$$, where $$a$$ is what the layer computed. Its shape is $$d_\text{model}\times d_\text{out}$$.
 
-(A head has three input matrices, $$W_{\mathrm{Q}}$$, $$W_{\mathrm{K}}$$ and $$W_{\mathrm{V}}$$; for now they are all "input weights", and Part 2 separates them.)
+(A head has three input matrices, $$W_{\mathrm{Q}}$$, $$W_{\mathrm{K}}$$ and $$W_{\mathrm{V}}$$. Here they are all "input weights". [Inside one head](part-2-one-attention-head.md) they have different jobs.)
 
 > [!DEFINITION] Projection (reading with a matrix)
-> Multiplying the stream by a short, wide matrix, such as $$W_{\mathrm{V}}$$ (64 × 512), keeps only the parts of the stream the matrix "looks at" and drops the rest. The paper calls this reading "by performing a linear projection".
+> Multiplying the stream by a short, wide matrix, such as $$W_{\mathrm{V}}$$ (64 × 512), keeps only some parts of the stream. It drops all that the matrix does not "look at". The paper calls this reading "by performing a linear projection".
 
 ### Derivation: where virtual weights come from
 
-Let layer 1 write $$W_{\mathrm{O}}^1a^1$$ into the stream. Later, layer 2 reads the stream. By the sum rule above, the stream it reads contains layer 1's output as one term:
+A small number at the top right is the number of the layer, not a power: $$W_{\mathrm{I}}^2$$ is the input matrix of layer 2.
+
+Let layer 1 write $$W_{\mathrm{O}}^1a^1$$ into the stream. Later, layer 2 reads the stream. The stream is a sum, so the stream it reads contains layer 1's output as one term:
 
 $$
 \begin{aligned}
@@ -550,12 +746,14 @@ $$
 W_\text{virtual}^{1\to2}=W_{\mathrm{I}}^2\,W_{\mathrm{O}}^1
 $$
 
-Its shape is $$(d_\text{in}^2\times d_\text{model})$$ times $$(d_\text{model}\times d_\text{out}^1)$$, which gives $$d_\text{in}^2\times d_\text{out}^1$$. The 512-wide stream drops out of the shape. What is left connects layer 1's outputs straight to layer 2's inputs.
+Its shape is (input size of layer 2 × 512) times (512 × output size of layer 1). That gives (input size of layer 2 × output size of layer 1). The 512-wide stream drops out of the shape. What is left connects layer 1's outputs straight to layer 2's inputs.
 
 > [!DEFINITION] Virtual weight
 > A virtual weight is the product $$W_{\mathrm{I}}^\text{later}W_{\mathrm{O}}^\text{earlier}$$ of a later layer's read matrix and an earlier layer's write matrix. It describes how strongly, and in which way, the later layer reads what the earlier one wrote. It is "virtual" because it is not stored anywhere in the model; it is computed from two real matrices.
 
-**Toy example.** One writer and two readers on our 3-dimensional stream. The writer has $$W_{\mathrm{O}}=(0,0,1)^\top$$: it writes its single number into dimension 3. It sends $$a=0.7$$. Reader A has $$W_{\mathrm{I}}=(0,0,2)$$: it reads dimension 3. Reader B has $$W_{\mathrm{I}}=(1,0,0)$$: it reads dimension 1. The virtual weight of reader A is
+**Toy example.** One writer and two readers on our 3-dimensional stream. The writer has $$W_{\mathrm{O}}=(0,0,1)^\top$$: it writes its single number into dimension 3. It sends $$a=0.7$$.
+
+Reader A has $$W_{\mathrm{I}}=(0,0,2)$$: it reads dimension 3. Reader B has $$W_{\mathrm{I}}=(1,0,0)$$: it reads dimension 1. The virtual weight of reader A is
 
 $$
 \begin{aligned}
@@ -577,7 +775,7 @@ Reader A receives $$2\times0.7=1.4$$. Reader B receives 0: the virtual weight sa
 
 {{FIG:p1_virtual|This figure works out virtual weights by hand. The writer puts 0.7 into dimension 3. Reader A reads dimension 3 with weight 2 and gets 1.4, so its virtual weight with the writer is 2. Reader B reads only dimension 1 and gets nothing, so its virtual weight is 0.}}
 
-**Real model.** In `attn-only-2l`, take head 0.0 (layer 0, head 0). In the paper's shapes it reads with $$W_{\mathrm{V}}$$ (64 × 512) and writes with $$W_{\mathrm{O}}$$ (512 × 64). A head in layer 1 reads with its own $$W_{\mathrm{V}}$$ (64 × 512). The virtual weight from a layer-0 head to a layer-1 head is therefore 64 × 64, much smaller than either matrix:
+**Real model.** The code counts from 0, so the two layers are now called 0 and 1. In `attn-only-2l`, take head 0.0 (layer 0, head 0). In the paper's shapes it reads with $$W_{\mathrm{V}}$$ (64 × 512) and writes with $$W_{\mathrm{O}}$$ (512 × 64). A head in layer 1 reads with its own $$W_{\mathrm{V}}$$ (64 × 512). The virtual weight from a layer-0 head to a layer-1 head is therefore 64 × 64, much smaller than either matrix:
 
 ```python
 V = model.W_V[1, h2].T @ model.W_O[0, h1].T    # paper's W_V (64 x 512) times paper's W_O (512 x 64)
@@ -593,10 +791,14 @@ V = model.W_V[1, h2].T @ model.W_O[0, h1].T    # paper's W_V (64 x 512) times pa
   the embedding as a "layer 0 writer": W_E is (512, 48262); head 0.0 reading it: W_V W_E is (64, 48262)
 ```
 
-There are three things to see. There is one 64 × 64 virtual weight for each of the 64 pairs of heads; Part 5 turns their sizes into a fair score. The embedding is a writer too: $$W_{\mathrm{V}} W_{\mathrm{E}}$$ says what head 0.0 reads about each of the 48,262 tokens. And a head's own write-after-read matrix $$W_{\mathrm{O}} W_{\mathrm{V}}$$ is 512 × 512 but has **rank** only 64, because everything passes through the head's 64 numbers. That is where Part 2 starts.
+The Frobenius norm in this log is the size of a matrix: square all its numbers, add them, and take the square root.
+
+There are three things to see. First, each of the 64 pairs of heads has a 64 × 64 virtual weight. We show the one that the later head reads with $$W_{\mathrm{V}}$$. There are two more, through $$W_{\mathrm{Q}}$$ and $$W_{\mathrm{K}}$$.
+
+Another page turns their sizes into [a fair score](circuits-which-heads-talk.md). Second, the embedding is a writer too: $$W_{\mathrm{V}} W_{\mathrm{E}}$$ says what head 0.0 reads about each of the 48,262 tokens. Third, a head's own write-after-read matrix $$W_{\mathrm{O}} W_{\mathrm{V}}$$ is 512 × 512 but has **rank** only 64. Everything passes through the head's 64 numbers.
 
 > [!DEFINITION] Rank
-> The rank of a matrix is the number of independent directions it can output. A 512 × 512 matrix built as (512 × 64) times (64 × 512) can only output vectors from a 64-dimensional space, so its rank is at most 64. A matrix with a rank much smaller than its size is called **low-rank**.
+> The rank of a matrix is the number of independent directions it can output. Take a 512 × 512 matrix built as (512 × 64) times (64 × 512). It can only output vectors from a 64-dimensional space, so its rank is at most 64. A matrix with a rank much smaller than its size is called **low-rank**.
 
 ## Subspaces and bandwidth {§Subspaces and Residual Stream Bandwidth}
 
@@ -609,12 +811,12 @@ There are three things to see. There is one 64 × 64 virtual weight for each of 
 >
 > Think of the stream as a road with 512 lanes. One layer writes in lanes 1 to 10, and a later layer reads lanes 1 to 10. Another pair of layers uses lanes 300 to 310. Both conversations share the road, but neither hears the other. In a real model the lanes are directions, not single dimensions, but the idea is the same.
 >
-> This is the toy above in general form. Reader B did not hear the writer because they used different subspaces: the writer wrote dimension 3, and reader B read dimension 1. Their virtual weight was 0.
+> This is the toy again, in general form. Reader B did not hear the writer because they used different subspaces: the writer wrote dimension 3, and reader B read dimension 1. Their virtual weight was 0.
 >
 > Deleting uses the same lanes. A layer reads a subspace and writes back the negative, so the sum there becomes zero and the lane is free again.
 
 > [!DEFINITION] Subspace
-> A subspace is a "flat" part of a vector space that passes through zero: all the vectors you can make by adding and scaling a few chosen directions. In our toy, "dimension 3 only" is a 1-dimensional subspace. A head that writes through a 512 × 64 matrix can only write into a subspace of at most 64 dimensions.
+> Choose a few directions. All the vectors you can make by adding and scaling them form a subspace. It is a "flat" part of the whole space that passes through zero. In our toy, "dimension 3 only" is a 1-dimensional subspace. A head that writes through a 512 × 64 matrix can only write into a subspace of at most 64 dimensions.
 
 Once a layer writes something, it stays "unless another layer actively deletes it". So the stream's dimensions act like **memory**, or **bandwidth**: a limited number of lanes every message must share.
 
@@ -646,18 +848,67 @@ We counted the same numbers for our models. "Head outputs" is the number of head
   gpt2: residual stream 768 dims; heads write 9216 dims in total; MLP neurons 36864; ratio 60.0x
 ```
 
-The toy model is mildly crowded (2 times). GPT-2 small, a real 12-layer model, is already at 60 times, on the way to the paper's "100 times" for a 50-layer model.
+The toy model is mildly crowded (2 times). GPT-2 small, a real 12-layer model, is at 60 times. The paper's "100 times" counts in another way: only the MLP neurons before the middle of a 50-layer model, 25 × 4. Counted like that, GPT-2 small has 6 × 4 = 24 times.
 
-(The paper also notes, in a footnote, that in large models the embedding uses only a fairly small part of the stream. Checking this needs bigger models than ours, so we leave it for Part 7.)
+The paper adds, in a footnote, that in models with a large $$d_\text{model}$$ the embedding sits mostly in "a relatively small fraction" of the dimensions. Our small model does not show this. We looked for the directions along which the token vectors differ most (this is called PCA). To keep 90% of their differences, our model needs 360 of 512 directions, and GPT-2 small needs 558 of 768.
 
-The bandwidth paragraph also says the model is "somehow communicating in superposition". The paper only names the idea; it became the subject of *Toy Models of Superposition* and of Part 7.
+The bandwidth paragraph also says the model is "somehow communicating in superposition". The paper only names the idea. It later got [its own paper](circuits-superposition.md).
 
 > [!DEFINITION] Superposition
-> Superposition means storing more separate pieces of information than a vector has dimensions, by giving each piece a direction that is almost, but not exactly, at right angles to the others. It saves space, at the cost of a little interference between pieces.
+> Superposition means storing more separate pieces of information than a vector has dimensions. Each piece gets a direction that is almost, but not exactly, at right angles to the others. It saves space, at the cost of a little interference between pieces.
+
+> [!TAKEAWAYS]
+> - A layer reads with a matrix $$W_{\mathrm{I}}$$ and writes with a matrix $$W_{\mathrm{O}}$$.
+> - The product $$W_{\mathrm{I}}^\text{later}W_{\mathrm{O}}^\text{earlier}$$ is a **virtual weight**: a direct wire between two layers, found without running the model.
+> - If a later layer reads only directions at right angles to what an earlier layer writes, their virtual weight is 0. They never talk.
+> - Between two heads of our model, each such wire is only 64 × 64.
+> - The channel is crowded. GPT-2 small computes 60 times more numbers than its stream has dimensions.
+
+## Check yourself
+
+<details>
+<summary>A virtual weight is computed from weights only. What does it not tell you?</summary>
+
+How much is sent. It says how the later layer would read a message. The message itself, $$a^1$$, depends on the text.
+
+</details>
+
+<details>
+<summary>How can a layer free some space in the stream?</summary>
+
+It reads a subspace and writes back the negative. The sum there becomes zero, and a later layer can use the space.
+
+</details>
+
+<details>
+<summary>Why is the virtual weight between two heads 64 × 64 and not 512 × 512?</summary>
+
+The first matrix turns 64 numbers into 512, and the second turns 512 into 64. In the product, the 512 in the middle drops out.
+
+</details>
+
+**Try it yourself.** A writer has $$W_{\mathrm{O}}=(1,0,1)^\top$$ and a reader has $$W_{\mathrm{I}}=(3,5,-3)$$. Both use dimensions 1 and 3. Do they talk? (The virtual weight is $$3+0-3=0$$. They do not: sharing dimensions is not enough, the directions must match.)
+
+Next: take all layers away, and [one table of word pairs is left](circuits-zero-layers-a-table-of-word-pairs.md). It is the first rule that the paper reads from real weights.
+
+## The paper and the code
+
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Subspaces and Residual Stream Bandwidth" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits)
+
+<!--PAGE
+slug: circuits-zero-layers-a-table-of-word-pairs
+title: "Zero Layers: A Table of Word Pairs"
+description: "After Barack, say Obama. We find this rule in a real model by multiplying two weight matrices, with no text at all, and prove that a model without layers can learn nothing else."
+covers: "Zero-Layer Transformers"
+-->
+
+Take a transformer and remove every layer. Only the first step and the last step are left. What can such a model still know?
+
+It knows that "Obama" follows "Barack". It knows "Hong Kong" and "Los Angeles". And we can read all this from the weights, without giving the model one word of text. This is the first real result of the paper.
+
+Two matrices do the work. The **embedding** $$W_{\mathrm{E}}$$ turns a token into a vector: $$x_0=W_{\mathrm{E}}t$$, where $$t$$ is all zeros with a single 1 at the token's place. The **unembedding** $$W_{\mathrm{U}}$$ turns the last vector into scores, one **logit** for each possible next token. [The model in four equations](circuits-the-model-in-four-equations.md) explains both.
 
 ## The zero-layer transformer {§Zero-Layer Transformers}
-
-Now we can read the first real result of the paper. It is short, and everything above was needed for it.
 
 > [!PAPER] · Zero-Layer Transformers
 > [![The zero-layer section: T = W_U W_E approximates the bigram log-likelihood; the direct path; Barack followed by Obama](/img/papers/circuits/p1-zero-layer.png)](/img/papers/circuits/p1-zero-layer.png)
@@ -670,11 +921,11 @@ Now we can read the first real result of the paper. It is short, and everything 
 >
 > The table is one matrix product, $$W_{\mathrm{U}} W_{\mathrm{E}}$$, read straight from the weights. It is the simplest circuit in the paper.
 >
-> The table does not go away when layers are added. It stays inside every transformer as the direct path. The two derivations below show why it must hold log bigram probabilities, and then we read it from a real model.
+> The table does not go away when layers are added. It stays inside every transformer as the direct path. Two derivations show why it must hold log bigram probabilities. Then we read it from a real model.
 
 ### Derivation 1: the model is one matrix
 
-With no layers, Equation 2 never runs, so the last stream is the first stream: $$x_{-1}=x_0$$. Put Equation 1 into Equation 4:
+With no layers, nothing is added to the stream. So the last stream vector is the first one, $$x_0=W_{\mathrm{E}}t$$. Unembed it:
 
 $$
 \begin{aligned}
@@ -695,9 +946,18 @@ $$
 \end{aligned}
 $$
 
-By the one-hot rule, multiplying by $$t$$ picks one **column**: column $$a$$ of $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is the list of next-token logits when the current token is $$a$$. The matrix is a **table** with one row per next token and one column per current token: the shape of a bigram table.
+The vector $$t$$ has a single 1, so multiplying by it picks one **column**. Column $$a$$ of $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is the list of next-token logits when the current token is $$a$$. The matrix is a **table** with one row per next token and one column per current token: the shape of a bigram table.
 
-**Toy example.** Our toy's table is $$W_{\mathrm{U}} W_{\mathrm{E}}$$ = (4 × 3)(3 × 4) = 4 × 4. The script computed it:
+**Toy example.** Our toy knows four words (the, cat, dog, sat) and has a stream of 3 numbers:
+
+$$
+\begin{aligned}
+W_{\mathrm{E}}&=\begin{bmatrix}1&0&0&0\\0&1&1&0\\0&0&1&1\end{bmatrix}\\
+W_{\mathrm{U}}&=\begin{bmatrix}0&0&1\\2&0&0\\1&0&0\\0&2&0\end{bmatrix}
+\end{aligned}
+$$
+
+The table $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is (4 × 3)(3 × 4) = 4 × 4. The script computed it:
 
 ```text
   the whole table W_U W_E (row = next token, column = current token):
@@ -707,7 +967,7 @@ By the one-hot rule, multiplying by $$t$$ picks one **column**: column $$a$$ of 
      sat: [0.0, 2.0, 2.0, 0.0]
 ```
 
-Check one column by hand: column "the" is $$W_{\mathrm{U}}(1,0,0)^\top$$, the first column of $$W_{\mathrm{U}}$$, which is $$(0,2,1,0)$$: the logits we computed for Equation 4. This toy table has learned "the → cat", "cat → sat" and "dog → sat".
+Check one column by hand: column "the" is $$W_{\mathrm{U}}(1,0,0)^\top$$, the first column of $$W_{\mathrm{U}}$$, which is $$(0,2,1,0)$$. This toy table has learned "the → cat", "cat → sat" and "dog → sat".
 
 {{FIG:p1_bigram|The toy zero-layer model is one 4 by 4 table, W_U W_E. Each column is a current token and lists the scores of every possible next token. The softmax of the "the" column gives the probabilities after "the": cat 0.610, dog 0.225, and 0.083 for the other two.}}
 
@@ -715,7 +975,7 @@ Check one column by hand: column "the" is $$W_{\mathrm{U}}(1,0,0)^\top$$, the fi
 
 Why does the paper say the best $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is "the bigram log-likelihood"? Here is the reasoning in three steps.
 
-**Step 1: what training rewards.** A language model is trained to make the real next token likely. For one current token $$a$$, the training loss is the average of $$-\log q(b\mid a)$$ over all the times a token $$b$$ followed $$a$$ in the training text. Here $$q(b\mid a)$$ is the model's probability for $$b$$, the softmax of column $$a$$.
+**Step 1: what training rewards.** A language model is trained to make the real next token likely. Take one current token $$a$$. Its training loss is the average of $$-\log q(b\mid a)$$ over all the times a token $$b$$ followed $$a$$ in the text. Here $$q(b\mid a)$$ is the model's probability for $$b$$, the softmax of column $$a$$.
 
 > [!DEFINITION] Cross-entropy loss
 > Cross-entropy loss is the usual training loss of a language model. It is the average of $$-\log p$$, where $$p$$ is the probability that the model gave to the real next token. If the model gives the real token probability 1, the loss is 0. If it gives it a small probability, the loss is large.
@@ -768,7 +1028,9 @@ The term $$W_{\mathrm{U}} W_{\mathrm{E}}$$ is not only the zero-layer model. In 
 > [!DEFINITION] Direct path
 > The direct path is the term $$W_{\mathrm{U}} W_{\mathrm{E}}$$ inside any transformer. It is the route from the embedding straight to the unembedding, skipping every layer. It can only use the current token, so it can only store bigram-like knowledge.
 
-In a model with layers, heads can predict part of the bigram table, so the direct path holds a kind of "residual": pairs no general rule explains, like "Barack" followed by "Obama". Let us read it from the weights of the one-layer `attn-only-1l`: take one token's embedding, multiply by $$W_{\mathrm{U}}$$, list the five highest of the 48,262 scores.
+In a model with layers, heads can predict part of the bigram table. So the direct path holds a kind of "residual": pairs that no general rule explains, like "Barack" followed by "Obama".
+
+Let us read it from the weights of the one-layer `attn-only-1l`. We take one token's embedding, multiply by $$W_{\mathrm{U}}$$, and list the five highest of the 48,262 scores.
 
 ```python
 t = model.to_single_token(' Barack')
@@ -792,11 +1054,11 @@ No text is run through the model; this reads the weights only.
 
 {{FIG:p1_direct|The direct path of attn-only-1l, read from two weight matrices. After "Barack" it predicts "Obama", after "United" it predicts "States", after "Hong" "Kong", after "according" "to", after "Los" "Angeles". These are bigrams. The token itself is never the top choice.}}
 
-This is the paper's own example, found in a different model trained by different people: "Barack" → "Obama". The other rows are bigrams too: "United States", "New Zealand", "Hong Kong", "according to", "Los Angeles". After "Mr" come surnames from the news.
+This is the paper's own example, found in a different model: "Barack" → "Obama". The other rows are bigrams too: "United States", "New Zealand", "Hong Kong", "according to", "Los Angeles". After "Mr" come surnames from the news.
 
 ### The unembedding is not the inverse of the embedding
 
-A footnote adds: although $$W_{\mathrm{U}}$$ is called the "un-embedding", it should not be the **inverse** of $$W_{\mathrm{E}}$$. If it were, $$W_{\mathrm{U}} W_{\mathrm{E}}$$ would be the identity matrix, and the direct path would predict "the next token repeats this one", which is rarely true of text. The output above agrees: "Barack" ranks only 33rd after itself, "New" 33,197th. Over 2,000 ordinary tokens, we compared GPT-2, which uses the **same** matrix to embed and unembed ("tied" weights):
+A footnote adds: although $$W_{\mathrm{U}}$$ is called the "un-embedding", it should not be the **inverse** of $$W_{\mathrm{E}}$$. If it acted like one, $$W_{\mathrm{U}} W_{\mathrm{E}}$$ would be as close to the identity matrix as a table of rank 512 can be. The direct path would then mostly predict "the next token repeats this one", which is rarely true of text. Our output agrees: after "Barack", 33 other tokens score higher than "Barack" itself. After "New", it is 33,197 tokens. Over 2,000 ordinary tokens, we compared GPT-2, which uses the **same** matrix to embed and unembed ("tied" weights):
 
 ```text
   attn-only-1l: tokens 1000..2999, share whose top direct-path prediction is the token itself: 0.000
@@ -805,24 +1067,46 @@ A footnote adds: although $$W_{\mathrm{U}}$$ is called the "un-embedding", it sh
 
 The untied toy never picks the token itself; tied GPT-2 does so 98.8% of the time, and must use its layers to undo it. The direct path is a clean bigram table only when $$W_{\mathrm{U}}$$ is free to differ from $$W_{\mathrm{E}}$$, as in the paper's models.
 
-**What it is useful for.** This is the paper's method in miniature: a behaviour ("after Barack, say Obama") found by multiplying two weight matrices, with no input text, and read by a person. Part 3 shows every model in the paper splits into terms like this; Parts 4 to 6 read the others.
+**What it is useful for.** This is the paper's method in miniature: a behaviour ("after Barack, say Obama") found by multiplying two weight matrices, with no input text, and read by a person. [Every model in the paper](part-3-paths-through-the-model.md) splits into terms like this one.
 
-> [!TAKEAWAYS] Key takeaways
-> - **Mechanistic interpretability** reverse-engineers the exact computation inside a network, like turning a binary back into source code. The paper starts with attention-only transformers of zero, one and two layers.
-> - **Three simplifications:** the paper drops MLPs, which is a real loss. It drops biases, which is free because a bias is an always-1 input. It drops layer norm, which is almost free: folding it changed no log-probability by more than 0.00008.
-> - **Four equations:** the model is $$x_0=W_{\mathrm{E}} t$$ (a column lookup), $$x_{i+1}=x_i+\sum_h h(x_i)$$ (every head adds), the same for MLPs, and $$T(t)=W_{\mathrm{U}} x_{-1}$$. In `attn-only-2l`, $$W_{\mathrm{E}}$$ (512 × 48,262) and $$W_{\mathrm{U}}$$ hold 95% of the 52.1 million weights.
-> - **The residual stream is a sum.** Our 20 pieces added up to the real vector (error 0.0000024), and the logit of "ley" (20.645) split into the same pieces; head 1.6 gave 9.63 of it by looking back at the earlier "ley".
-> - **No privileged basis:** rotating the whole stream of `attn-only-1l` moved no logit by more than 0.0001. Study the matrices, not the dimensions.
-> - **Virtual weights** $$W_{\mathrm{I}}^2W_{\mathrm{O}}^1$$ connect any two layers directly (64 × 64 between two heads); different subspaces mean a virtual weight of 0.
-> - **Bandwidth is scarce:** GPT-2 small computes 60 times more numbers than its stream has dimensions.
-> - **A zero-layer model is one table**, $$W_{\mathrm{U}} W_{\mathrm{E}}$$, of rank at most 512; its best values are log bigram probabilities. Inside every model it is the **direct path**: Barack → Obama, Hong → Kong, Los → Angeles.
+> [!TAKEAWAYS]
+> - A zero-layer model is one table, $$W_{\mathrm{U}} W_{\mathrm{E}}$$. Each column holds the scores that follow one token.
+> - The best table holds the logs of the real word-pair probabilities. Any constant added to a column changes nothing.
+> - The table has rank at most 512, so it can only approximate 2.33 billion entries.
+> - The same table sits inside every transformer as the **direct path**.
+> - In a real one-layer model we read Barack → Obama, Hong → Kong and Los → Angeles from it.
 
-**Next, in Part 2:** we open up one attention head. Part 2 shows why heads are independent and simply add, how a head moves information between tokens, and how its four matrices collapse into two: the **QK circuit** $${W_{\mathrm{Q}}}^{\top} W_{\mathrm{K}}$$ (where to look) and the **OV circuit** $$W_{\mathrm{O}} W_{\mathrm{V}}$$ (what to copy).
+## Check yourself
+
+<details>
+<summary>Can a zero-layer model learn that a name comes back later in a text?</summary>
+
+No. It sees only the current token. Everything before it is invisible.
+
+</details>
+
+<details>
+<summary>In the tiny text, "the" is followed by "cat" twice and "dog" once. Which logits give these probabilities?</summary>
+
+$$\log(2/3)=-0.405$$ and $$\log(1/3)=-1.099$$, or both plus the same number. The softmax cancels the constant.
+
+</details>
+
+<details>
+<summary>In GPT-2, the direct path mostly predicts the same token again. Why?</summary>
+
+GPT-2 uses one matrix to embed and to unembed. The vector of a token then points most strongly at the token itself. Its layers must correct this.
+
+</details>
+
+**Try it yourself.** Write one short paragraph of your own. Count what follows the word "the". Turn the counts into fractions, take the logs, and you have one column of the best table for your text.
+
+Next: to look further back than one token, a model needs attention. We [open one attention head](part-2-one-attention-head.md).
 
 <details>
 <summary>Run it yourself</summary>
 
-The two scripts behind this part are [`circuits_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1.py) (every real-model number: shapes, layer-norm folding, the residual stream split into parts, the direct path, virtual weights, bandwidth and the rotation test) and [`circuits_part1_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1_toy.py) (the hand-sized examples). The first one downloads `attn-only-1l`, `attn-only-2l` and `gpt2` from Hugging Face the first time, then runs on the CPU in about 15 seconds.
+The two scripts behind these five pages are [`circuits_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1.py) for every real-model number and [`circuits_part1_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1_toy.py) (the hand-sized examples). The first one downloads `attn-only-1l`, `attn-only-2l` and `gpt2` from Hugging Face the first time, then runs on the CPU in about 15 seconds.
 
 TransformerLens 4 replaced the `HookedTransformer` class used here, so install a 3.x version:
 
@@ -838,28 +1122,6 @@ python circuits_part1_toy.py    # writes results/part1_toy.json
 
 </details>
 
-## References
+## The paper and the code
 
-**The paper**
-
-1. N. Elhage, N. Nanda, C. Olsson, T. Henighan, N. Joseph, B. Mann, A. Askell, Y. Bai, A. Chen, T. Conerly, N. DasSarma, D. Drain, D. Ganguli, Z. Hatfield-Dodds, D. Hernandez, A. Jones, J. Kernion, L. Lovitt, K. Ndousse, D. Amodei, T. Brown, J. Clark, J. Kaplan, S. McCandlish, C. Olah. [*A Mathematical Framework for Transformer Circuits*](https://transformer-circuits.pub/2021/framework/index.html). Transformer Circuits Thread, Anthropic, 22 December 2021. The screenshots in this part come from this page.
-2. [Transformer Circuits Thread](https://transformer-circuits.pub/), the series of articles this paper opened.
-
-**Related papers**
-
-3. C. Olah, N. Cammarata, L. Schubert, G. Goh, M. Petrov, S. Carter. [*Zoom In: An Introduction to Circuits*](https://distill.pub/2020/circuits/zoom-in/). Distill, 2020. Part of the [Distill Circuits thread](https://distill.pub/2020/circuits/) the paper builds on.
-4. A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, I. Polosukhin. [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762). NeurIPS 2017.
-5. K. He, X. Zhang, S. Ren, J. Sun. [*Deep Residual Learning for Image Recognition*](https://arxiv.org/abs/1512.03385) (ResNet). CVPR 2016.
-6. R. K. Srivastava, K. Greff, J. Schmidhuber. [*Highway Networks*](https://arxiv.org/abs/1505.00387). 2015. The early residual-style network the paper mentions.
-7. J. L. Ba, J. R. Kiros, G. E. Hinton. [*Layer Normalization*](https://arxiv.org/abs/1607.06450). 2016.
-8. T. B. Brown et al. [*Language Models are Few-Shot Learners*](https://arxiv.org/abs/2005.14165) (GPT-3). NeurIPS 2020.
-9. A. Radford, J. Wu, R. Child, D. Luan, D. Amodei, I. Sutskever. [*Language Models are Unsupervised Multitask Learners*](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (GPT-2). OpenAI, 2019.
-10. O. Levy, Y. Goldberg. [*Neural Word Embedding as Implicit Matrix Factorization*](https://proceedings.neurips.cc/paper/2014/hash/b78666971ceae55a8e87efb7cbfd9ad4-Abstract.html). NeurIPS 2014. The paper's footnote on embeddings as factorised log-likelihood tables.
-11. C. Olsson, N. Elhage, N. Nanda, et al. [*In-context Learning and Induction Heads*](https://arxiv.org/abs/2209.11895). 2022 ([web version](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)). The follow-up on large models.
-12. N. Elhage, T. Hume, C. Olsson, et al. [*Toy Models of Superposition*](https://arxiv.org/abs/2209.10652). 2022 ([web version](https://transformer-circuits.pub/2022/toy_model/index.html)).
-
-**Tools and models**
-
-13. N. Nanda, J. Bloom, and contributors. [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens), the library used for every experiment; version [3.9.0](https://pypi.org/project/transformer-lens/3.9.0/).
-14. Model cards: [`NeelNanda/Attn_Only_1L512W_C4_Code`](https://huggingface.co/NeelNanda/Attn_Only_1L512W_C4_Code) (`attn-only-1l`), [`NeelNanda/Attn_Only_2L512W_C4_Code`](https://huggingface.co/NeelNanda/Attn_Only_2L512W_C4_Code) (`attn-only-2l`) and [`openai-community/gpt2`](https://huggingface.co/openai-community/gpt2).
-15. Code for this part: [`circuits_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1.py) and [`circuits_part1_toy.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/circuits/circuits_part1_toy.py).
+[The paper](https://transformer-circuits.pub/2021/framework/index.html), section "Zero-Layer Transformers" · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/circuits) · [Levy and Goldberg on word embeddings as tables](https://proceedings.neurips.cc/paper/2014/hash/b78666971ceae55a8e87efb7cbfd9ad4-Abstract.html) · [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)
