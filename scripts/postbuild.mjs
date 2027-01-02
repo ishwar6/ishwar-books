@@ -71,13 +71,14 @@ const sections = [
 ].map(([route, name, description]) => ({ ...JSON.parse(fs.readFileSync(path.join(ROOT, `src/data/${route}.json`), 'utf8')), route, name, description }))
 
 pages.push({
-  route: '', title: `${site.name}: LLM inference, RAG and GPUs, from first principles`, description: site.description,
+  route: '', title: `${site.name}: LLM inference, RAG and GPUs explained`, description: site.description,
   image: ogImage('site'), type: 'website', ld: [website, person],
   body: `<h1>${esc(site.name)}</h1><p>${esc(site.tagline)}</p>${site.bio.map((p) => `<p>${esc(p)}</p>`).join('')}
     ${sections.map((x) => `<h2><a href="${BASE}${x.route}/">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p>${list(x.stages.flatMap((t) => t.parts).map(({ slug, line }) => [`${BASE}${partOf(slug).route}/`, partOf(slug).title, line]))}`).join('')}
     <h2>Writings</h2>${list(manifest.writings.map((w) => [`${BASE}${w.route}/`, w.title, w.description]))}
     <h2>Videos</h2>${list((manifest.videos ?? []).map((v) => [`${BASE}${v.route}/`, v.title, v.description]))}
     <h2>Research papers</h2>${list(papers.map((p) => [`${BASE}${p.route}/`, `${p.short}, explained`, p.description]))}
+    <h2>Competitions</h2>${list(competitions.flatMap((c) => [[`${BASE}${c.route}/`, c.title, c.description], ...c.entries.map((entry) => [`${BASE}${entry.route}/`, entry.title, entry.description])]))}
     <h2>Books</h2>${list(manifest.books.map((b) => [`${BASE}books/${b.slug}/`, b.title, b.description]))}`,
 })
 pages.push({
@@ -153,7 +154,7 @@ for (const p of papers) {
   }
   const cite = `<p>${esc(p.title)}. ${esc(p.authors.join(', '))}. ${esc([p.venue, p.year].filter(Boolean).join(', '))}.${p.arxiv ? ` <a href="https://arxiv.org/abs/${p.arxiv}">arXiv:${p.arxiv}</a>` : ''}${p.url ? ` <a href="${esc(p.url)}">Original paper</a>` : ''}${p.code ? ` · <a href="${esc(p.code)}">Code</a>` : ''}${p.reader ? ` · <a href="${BASE}${p.route}/read/">Read beside the paper</a>` : ''}${p.demo ? ` · <a href="${BASE}${p.route}/demo/">Interactive demo</a>` : ''}</p>`
   pages.push({
-    route: p.route, title: `${p.short}, explained: ${p.title} · ${site.name}`, description: p.description, image: ogImage(`paper-${p.slug}`), type: 'article',
+    route: p.route, title: `${p.short}, explained: ${p.title.replace(`${p.short}: `, '')} · ${site.name}`, description: p.description, image: ogImage(`paper-${p.slug}`), type: 'article',
     published: iso(p.date), modified: iso(p.updated ?? p.date), tags: p.tags,
     ld: [{
       '@type': 'TechArticle', headline: `${p.short}, explained`, description: p.description, url: url(p.route), mainEntityOfPage: url(p.route),
@@ -295,6 +296,16 @@ for (const c of competitions) {
 
 // ---------------------------------------------------------------- shared static and client metadata
 // Keep the complete, descriptive title: fixed character clipping was removing chapter subjects.
+// Search results show about 60 characters. A longer title goes without, in this order: the site or book name
+// at its end, the part number, the chapter number. The subject always stays.
+const TITLE_ROOM = 60
+const endings = [site.name, ...manifest.books.map((b) => b.title), ...competitions.map((c) => c.title)].map((name) => ` · ${name}`)
+for (const pg of pages) {
+  const long = () => pg.title.length > TITLE_ROOM
+  for (let end; long() && (end = endings.find((x) => pg.title.endsWith(x)));) pg.title = pg.title.slice(0, -end.length)
+  if (long()) pg.title = pg.title.replace(/^([^:,]+), (?:Part|Background) [\d.]+: /, '$1: ')
+  if (long()) pg.title = pg.title.replace(/^(?:Chapter|Appendix) \w+ · /, '')
+}
 const clip = (text = '', length = 160) => {
   if (text.length <= length) return text
   const cut = text.slice(0, length - 1)
@@ -406,7 +417,7 @@ fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="
 ${pages.map((pg) => `  <url><loc>${url(pg.route)}</loc>${pg.modified ? `<lastmod>${pg.modified.slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}
 </urlset>
 `)
-fs.writeFileSync(path.join(DIST, 'robots.txt'), `# Public content is available to search engines and AI search crawlers.\n# OAI-SearchBot serves ChatGPT search; training crawler policy remains unchanged.\nUser-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\n# AI assistants that fetch a page when a person asks about it, and AI search indexes.\nUser-agent: ChatGPT-User\nUser-agent: Claude-User\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nAllow: /\n\nSitemap: ${ORIGIN}${BASE}sitemap.xml\n`)
+fs.writeFileSync(path.join(DIST, 'robots.txt'), `# Public content is available to search engines and AI search crawlers.\n# OAI-SearchBot serves ChatGPT search; training crawler policy remains unchanged.\nUser-agent: *\nAllow: /\n# The Markdown copies repeat the pages: search engines should list the pages.\nDisallow: ${BASE}_content/*.md$\n\nUser-agent: OAI-SearchBot\nAllow: /\n\n# AI assistants that fetch a page when a person asks about it, and AI search indexes.\nUser-agent: ChatGPT-User\nUser-agent: Claude-User\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nAllow: /\n\nSitemap: ${ORIGIN}${BASE}sitemap.xml\n`)
 fs.writeFileSync(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
 <title>${esc(site.name)}: writings, books, competitions, papers and videos</title><link>${ORIGIN}${BASE}</link><description>${esc(site.description)}</description><language>en</language>

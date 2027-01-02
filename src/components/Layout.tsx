@@ -20,9 +20,11 @@ export function FontSizeControl({ size, setSize }: { size: FontSize; setSize: (f
   )
 }
 
-const NAV = [
-  ['/writings', 'Writings'], ['/attention', 'Attention'], ['/inference', 'Inference'], ['/deepseek', 'DeepSeek'], ['/history', 'History'], ['/papers', 'Papers'], ['/demos', 'Demos'],
-  ['/videos', 'Videos'], ['/competitions', 'Competitions'], ['/map', 'Map'], ['/about', 'About'],
+/** In the header row. Every page, these too, is in the menu. */
+const MAIN = [['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/history', 'History'], ['/papers', 'Papers'], ['/writings', 'Writings'], ['/about', 'About']] as const
+const ALL = [
+  ['/inference', 'Inference'], ['/attention', 'Attention'], ['/deepseek', 'DeepSeek'], ['/history', 'History'], ['/papers', 'Papers'], ['/demos', 'Demos'],
+  ['/writings', 'Writings'], ['/videos', 'Videos'], ['/books', 'Books'], ['/competitions', 'Competitions'], ['/map', 'Topic map'], ['/about', 'About'],
 ] as const
 
 export default function Layout() {
@@ -60,7 +62,7 @@ export default function Layout() {
             <span className="brand-name">{site.name}</span>
           </Link>
           <nav className="nav" aria-label="Main">
-            {NAV.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+            {MAIN.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
           </nav>
           <div className="header-actions">
             <Search />
@@ -68,19 +70,19 @@ export default function Layout() {
             <button className="icon-btn" onClick={toggle} aria-label={`Theme: ${THEME_LABEL[theme]}. Switch theme`} title={`Theme: ${THEME_LABEL[theme]}`}>
               {theme === 'dark' ? <Moon /> : theme === 'dim' ? <Dim /> : <Sun />}
             </button>
-            <button ref={menuBtn} className="icon-btn menu-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="site-menu" aria-label={menu ? 'Close menu' : 'Open menu'}>
+            <button ref={menuBtn} title="All pages" className="icon-btn menu-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="site-menu" aria-label={menu ? 'Close menu' : 'Open menu'}>
               {menu ? <Close /> : <Menu />}
             </button>
           </div>
+          {menu && (
+            <div className="site-menu" id="site-menu">
+              <nav aria-label="Menu">
+                {ALL.map(([to, label]) => <NavLink key={to} to={to} onClick={() => setMenu(false)}>{label}</NavLink>)}
+              </nav>
+              {reading && <div className="menu-size"><span>Text size</span><FontSizeControl size={size} setSize={setSize} /></div>}
+            </div>
+          )}
         </div>
-        {menu && (
-          <div className="site-menu" id="site-menu">
-            <nav aria-label="Menu">
-              {NAV.map(([to, label]) => <NavLink key={to} to={to} onClick={() => setMenu(false)}>{label}</NavLink>)}
-            </nav>
-            {reading && <div className="menu-size"><span>Text size</span><FontSizeControl size={size} setSize={setSize} /></div>}
-          </div>
-        )}
       </header>
       <main id="main" tabIndex={-1}>
         <Outlet />

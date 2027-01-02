@@ -1,3 +1,7 @@
+---
+description: "How to choose an embedding model: compare six models on your own documents, and avoid three mistakes that spoil the comparison."
+---
+
 # Chapter 25 · Choosing and Evaluating an Embedding Model
 
 > **Goal:** by the end of this chapter you can answer "how would you choose an embedding model?"

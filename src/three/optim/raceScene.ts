@@ -17,7 +17,7 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
     const head = ball(0.062), flag = ball(0.05)
     wall.frustumCulled = false
     root.add(wall, head, flag)
-    return { id, wall, head, flag, line: null as Trail | null, path: track(id, 'tokens'), finish: 1, last: 1, first: 0, name: tag(id === 'adamw' ? 'AdamW' : o.once ? 'My recipe' : 'Combined method', 'is-focus'), mark: tag('', 'is-name opt-mark') }
+    return { id, wall, head, flag, line: null as Trail | null, ghost: null as Trail | null, path: track(id, 'tokens'), finish: 1, last: 1, first: 0, name: tag(id === 'adamw' ? 'AdamW' : o.once ? 'My recipe' : 'Combined method', 'is-focus'), mark: tag('', 'is-name opt-mark') }
   })
   const plane = new Mesh(new PlaneGeometry(WIDE, 1.5).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.13, side: DoubleSide, depthWrite: false }))
   plane.position.y = Y(TARGET)
@@ -48,6 +48,12 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
       l.flag.position.set(X(l.finish), Y(TARGET), LANE[l.id])
       l.mark.textContent = which === 'tokens' ? `${l.finish.toFixed(1)}M` : `${Math.round(l.finish)} s`
       root.add(l.line.mesh)
+      if (o.once) {   // the whole curve, faint, so the result is there before the race is over
+        l.ghost?.dispose()
+        l.ghost = new Trail(pts, 0.011)
+        Object.assign(l.ghost.mesh.material, { transparent: true, opacity: 0.38, depthWrite: false })
+        root.add(l.ghost.mesh)
+      }
     })
     const gap = which === 'tokens' ? 5 : 100
     steps = Array.from({ length: 5 }, (_, i) => i * gap).filter((v) => v <= end)
@@ -56,7 +62,7 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
     lines.push(-WIDE / 2, -0.7, -0.75, WIDE / 2, -0.7, -0.75, -WIDE / 2, -0.7, 0.75, WIDE / 2, -0.7, 0.75)
     floor.geometry.dispose()
     floor.geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(lines, 3))
-    now = still ? end : 0
+    now = still ? end : o.once ? Math.min(...lanes.map((l) => l.first)) : 0   // no wait for the curves to enter
     rest = 0
     if (ready) theme()
     report()
@@ -71,6 +77,7 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
     lanes.forEach((l) => {
       l.wall.material.color.copy(hue[l.id])
       l.line!.mesh.material.color.copy(hue[l.id])
+      l.ghost?.mesh.material.color.copy(hue[l.id])
       ;(l.head.material as MeshStandardMaterial).color.copy(hue[l.id])
       ;(l.flag.material as MeshStandardMaterial).color.copy(c.green)
       paint(l.name, hue[l.id])
@@ -101,8 +108,8 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
       l.line!.show(seg)
       l.wall.geometry.setDrawRange(0, Math.floor(seg) * 6)
       l.head.position.set(X(t), Y(lossAt(l.path, t)), LANE[l.id])
-      l.flag.visible = home
-      l.mark.style.opacity = home ? '1' : '0'
+      l.flag.visible = home || !!o.once
+      l.mark.style.opacity = home || o.once ? '1' : '0'
       pin(l.mark, stage, l.flag.position, 0, l.id === 'combined' ? 24 : -24)
       // AdamW stops just after its mark, so its name moves below the line there
       pin(l.name, stage, l.head.position, 0, l.id === 'adamw' && home ? 30 : -28)
@@ -119,6 +126,6 @@ export function createRaceScene(host: HTMLElement, o: OptimOptions<RaceStatus>):
     again() { begin(clock) },
     choose(mode) { begin(mode as Clock) },
     setPlaying(on) { playing = on; still = o.still && !on; if (on && now >= end && !o.once) begin(clock); stage.invalidate() },
-    dispose() { lanes.forEach((l) => l.line?.dispose()); stage.dispose(); o.labels.replaceChildren() },
+    dispose() { lanes.forEach((l) => { l.line?.dispose(); l.ghost?.dispose() }); stage.dispose(); o.labels.replaceChildren() },
   }
 }

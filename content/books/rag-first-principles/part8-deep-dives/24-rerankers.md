@@ -1,3 +1,7 @@
+---
+description: "Why rerank when the vector database already returns scores? Bi-encoders, cross-encoders and late interaction, compared and measured."
+---
+
 # Chapter 24 · Rerankers: Bi-encoders, Cross-encoders and Late Interaction
 
 > **Goal:** by the end of this chapter you can answer "if Qdrant already returns similarity

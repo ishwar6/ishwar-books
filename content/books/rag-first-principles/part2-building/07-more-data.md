@@ -1,3 +1,7 @@
+---
+description: "Grow a RAG corpus by download, synthesis and incremental ingestion, with deduplication and deletions, and measure what more data does."
+---
+
 # Chapter 7 · More Data: Growing and Maintaining the Corpus
 
 > **Goal:** you can grow a corpus three ways (download, synthesize, ingest incrementally),

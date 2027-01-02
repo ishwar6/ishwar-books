@@ -1,3 +1,7 @@
+---
+description: "Size a RAG system on paper from 1 GB to 1 TB of text: chunks, embedding cost, RAM, ingest time and the Qdrant settings that change them."
+---
+
 # Chapter 18 · Terabyte Scale
 
 > **Goal:** you can size a RAG system on paper (chunks, embedding cost, RAM, ingest time,

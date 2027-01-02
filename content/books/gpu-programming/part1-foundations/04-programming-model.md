@@ -1,3 +1,7 @@
+---
+description: "Kernels, grids, blocks, warps and threads: what the CUDA programming model promises, what it does not, and how it maps to the chip."
+---
+
 # Chapter 4 · The Programming Model
 
 > **Goal:** know exactly what the abstraction promises, what it doesn't, and how each level maps onto

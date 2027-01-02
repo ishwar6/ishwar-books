@@ -1,3 +1,7 @@
+---
+description: "The 14 documents and the golden set of questions that every chapter of the RAG book uses to measure retrieval and answers."
+---
+
 # The Corpus and the Golden Set
 
 ## `handbook/`: the corpus

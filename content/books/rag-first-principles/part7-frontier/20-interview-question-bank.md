@@ -1,3 +1,7 @@
+---
+description: "Questions and worked answers on RAG, agents, evaluation and deployment, with one full system design question solved from start to end."
+---
+
 # Chapter 20 · The Interview Question Bank
 
 > **Goal:** you can answer every RAG, agent, evaluation and deployment question you are

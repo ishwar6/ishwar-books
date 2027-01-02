@@ -1,3 +1,7 @@
+---
+description: "RAG evaluation metrics computed by hand and in code: recall@k, MRR, nDCG, faithfulness and citation accuracy, and what to change when one is low."
+---
+
 # Chapter 10 · Evaluating RAG: Every Metric, How to Compute It, How to Move It
 
 > **Goal:** by the end of this chapter you can define and compute every retrieval metric (hit rate, recall@k, precision@k, F1, MRR, MAP, nDCG, context precision/recall) by hand, implement the generation metrics (faithfulness, answer relevance, correctness, completeness, citation accuracy, abstention rates) as LLM judges, run one command that turns a RAG configuration into a table, and (the part interviewers care about) say what to change when a given number is low.

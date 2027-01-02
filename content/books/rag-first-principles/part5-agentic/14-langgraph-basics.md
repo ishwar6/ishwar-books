@@ -1,3 +1,7 @@
+---
+description: "Learn LangGraph from zero: state, nodes, edges, branches, loops and memory, by turning a RAG pipeline into a graph that checks its retrieval."
+---
+
 # Chapter 14 · LangGraph Basics: RAG as a State Machine
 
 > **Goal:** by the end of this chapter you can build a LangGraph graph from scratch (state,

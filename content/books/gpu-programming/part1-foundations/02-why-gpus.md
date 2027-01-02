@@ -1,3 +1,7 @@
+---
+description: "Will your code run fast on a GPU? How to predict the speed limit and the bottleneck before you write a line of CUDA."
+---
+
 # Chapter 2 · Why GPUs Exist
 
 > **Goal:** by the end of this chapter you can look at a piece of code and predict, before writing

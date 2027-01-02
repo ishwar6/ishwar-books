@@ -1,3 +1,7 @@
+---
+description: "Why groups of agents run away and burn tokens, and how to stop them: end conditions, turn limits, token budgets and role-based access."
+---
+
 # Chapter 16 · Multi-Agent Systems and Guard Rails
 
 > **Goal:** you can explain *why* a planner / retriever / analyst loop runs away and burns

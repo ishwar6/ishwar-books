@@ -1,3 +1,7 @@
+---
+description: "What breaks between 10 PDFs and a million: crash-safe ingestion, near-duplicate detection, batching, rate limits and index layout."
+---
+
 # Chapter 30 · Ingesting a Million PDFs
 
 > **Goal:** you can answer "how does your approach change between 10 PDFs and a million?" as a

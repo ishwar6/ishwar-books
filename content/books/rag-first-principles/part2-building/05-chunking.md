@@ -1,3 +1,7 @@
+---
+description: "Fixed, recursive, token-based, structure-aware and semantic chunking for RAG, compared by measuring them on the same set of questions."
+---
+
 # Chapter 5 · Chunking, Measured
 
 > **Goal:** you know the main chunking strategies (fixed, recursive, token-based,

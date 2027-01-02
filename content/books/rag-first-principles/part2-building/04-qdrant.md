@@ -1,3 +1,7 @@
+---
+description: "Why a vector database beats a numpy array, and how to use Qdrant: collections, payloads, filters and thresholds, with and without LangChain."
+---
+
 # Chapter 4 · Qdrant: A Real Vector Database
 
 > **Goal:** you can explain why a vector database beats a numpy array (approximate

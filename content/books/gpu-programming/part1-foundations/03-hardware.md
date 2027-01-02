@@ -1,3 +1,7 @@
+---
+description: "Inside an NVIDIA GPU: streaming multiprocessors, warps, registers, caches and memory, in enough detail to predict performance."
+---
+
 # Chapter 3 · The Hardware
 
 > **Goal:** a mental model of the physical machine accurate enough to predict performance from.

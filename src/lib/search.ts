@@ -22,11 +22,24 @@ export function loadIndex() {
   return index
 }
 
+/** Words people add to a question that do not name the subject: "what is a KV cache", "HNSW explained". */
+const FILLER = new Set('a an the of in is are do does how what why explain explained explanation tutorial guide introduction intro basics simple simply'.split(' '))
+const subject = (query: string) => query.split(/\s+/).filter((w) => !FILLER.has(w.toLowerCase().replace(/[?!.,:;]+$/, ''))).join(' ') || query
+
 export async function search(query: string, book?: string): Promise<SearchHit[]> {
   const ms = await loadIndex()
   const filter = book ? (r: SearchResult) => r.b === book : undefined
-  let hits = ms.search(query, { filter })
-  if (!hits.length) hits = ms.search(query, { filter, combineWith: 'OR' })
+  const words = subject(query), phrase = words.toLowerCase().trim()
+  /** A page named after the question comes before a section deep inside another page, and its start before its other sections. */
+  const boostDocument = (_id: unknown, _term: string, doc?: Record<string, unknown>) => {
+    const title = String(doc?.t ?? '').toLowerCase().replace(/^the /, '')
+    return (title.startsWith(phrase) ? 2.5 : title.includes(phrase) ? 1.5 : 1) * (doc?.h ? 1 : 1.6)
+  }
+  let hits = ms.search(words, { filter, boostDocument })
+  if (!hits.length) hits = ms.search(words, { filter, boostDocument, combineWith: 'OR' })
+  // two sections of a page at most, so one long page does not fill the list
+  const seen = new Map<string, number>()
+  hits = hits.filter((h) => { const n = (seen.get(h.r) ?? 0) + 1; seen.set(h.r, n); return n <= 2 })
   return hits.slice(0, 40) as unknown as SearchHit[]
 }
 

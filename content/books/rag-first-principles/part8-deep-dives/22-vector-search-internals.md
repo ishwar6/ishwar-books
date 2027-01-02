@@ -1,3 +1,7 @@
+---
+description: "Build an HNSW index from scratch and see what M, ef_construction and ef_search trade, with measured curves, IVF and quantization."
+---
+
 # Chapter 22 · Vector Search Internals: HNSW, IVF and Quantization
 
 > **Goal:** by the end of this chapter you can build an HNSW index from scratch, say exactly what

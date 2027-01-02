@@ -1,3 +1,7 @@
+---
+description: "A glossary of RAG, vector search and agent terms, one or two lines each, with the chapter that explains each term in full."
+---
+
 # Appendix C · Glossary
 
 One or two lines per term. Chapter numbers point to where the term is used in earnest.

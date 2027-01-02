@@ -1,3 +1,7 @@
+---
+description: "How nvcc compiles CUDA code, which flags matter, how to catch errors where they happen, and how to time a kernel correctly."
+---
+
 # Chapter 5 · The Toolchain
 
 > **Goal:** compile deliberately rather than by copying flags; catch every error the moment it

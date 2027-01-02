@@ -13,6 +13,7 @@ import '../styles/home.css'
 
 const BASE = import.meta.env.BASE_URL
 const SHOWN = 'racing-adamw-on-a-laptop'   // at the top of the page
+const VIDEOS = 2
 // the series are under "Learn from the ground up"
 const latest = writings.filter((w) => !w.series && w.slug !== SHOWN).slice(0, 3)
 const done = (b: (typeof books)[number]) => b.chapters.length / Math.max(1, b.plannedChapters)
@@ -21,8 +22,8 @@ const finished = [...books].sort((a, b) => done(b) - done(a)).slice(0, 2)
 function Section({ title, id, more, children }: { title: string; id?: string; more?: ReactNode; children: ReactNode }) {
   return <section className="section" id={id}><div className="section-head"><h2>{title}</h2>{more}</div>{children}</section>
 }
-function Shelf({ title, to, count, children }: { title: string; to: string; count: number; children: ReactNode }) {
-  return <div className="shelf"><div className="shelf-head"><h3>{title}</h3><Link to={to} className="more-link">All {count} {title.toLowerCase()} →</Link></div><ul>{children}</ul></div>
+function Shelf({ title, to, count, shown, children }: { title: string; to: string; count: number; shown: number; children: ReactNode }) {
+  return <div className="shelf"><div className="shelf-head"><h3>{title}</h3>{count > shown && <Link to={to} className="more-link">All {count} {title.toLowerCase()} →</Link>}</div><ul>{children}</ul></div>
 }
 function Row({ to, title, note }: { to: string; title: string; note?: ReactNode }) {
   return <li><Link to={`/${to}`}><b>{title}</b><span>{note}</span></Link></li>
@@ -58,11 +59,11 @@ export default function Home() {
 
       <Section title="Library">
         <div className="library">
-          <Shelf title="Writings" to="/writings" count={writings.length}>
+          <Shelf title="Writings" to="/writings" count={writings.length} shown={latest.length}>
             {latest.map((w) => <Row key={w.route} to={w.route} title={w.title} note={formatDate(w.date)} />)}
           </Shelf>
-          <Shelf title="Videos" to="/videos" count={videos.length}>
-            {videos.slice(0, 2).map((v) => (
+          <Shelf title="Videos" to="/videos" count={videos.length} shown={VIDEOS}>
+            {videos.slice(0, VIDEOS).map((v) => (
               <li key={v.route}><Link to={`/${v.route}`} className="with-picture">{v.cover && <img src={v.cover} alt="" loading="lazy" width={320} height={180} />}<b>{v.title}</b><span>{v.duration}</span></Link></li>
             ))}
           </Shelf>

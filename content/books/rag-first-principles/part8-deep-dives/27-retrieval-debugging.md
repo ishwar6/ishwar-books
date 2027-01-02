@@ -1,3 +1,7 @@
+---
+description: "The right document comes back at rank 17. Twelve possible causes, a script that tests all of them, and how to choose the fix."
+---
+
 # Chapter 27 · Retrieval Debugging: the Rank-17 Playbook
 
 > **Goal:** somebody shows you a query where the right document comes back at rank 17.

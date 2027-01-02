@@ -10,24 +10,25 @@ import { Scene } from './SceneBox'
 
 const HEAD = { first: 'This head rests on the first word', before: 'This head looks one word back', who: 'This head links “it” to “cat”' }
 
-const short = (title: string) => title.replace(/^.*, Part \d+: /, '').replace(/: .*$/, '')
+const SHOWN = 4
 
 function Subject({ section, text, children }: { section: Section; text: string; children: ReactNode }) {
   const parts = partsOf(section)
-  // a long section is listed by its stages, each with its first part
-  const list = parts.length <= 10 ? parts.map((p) => ({ to: p.route, n: p.seriesPart, name: short(p.title) }))
-    : section.stages.flatMap((s) => { const p = parts.find((q) => q.slug === s.parts[0]?.slug); return p ? [{ to: p.route, n: p.seriesPart, name: s.title }] : [] })
+  // the stages after the first, each opening at its first part; the page of the section has them all
+  const list = section.stages.flatMap((s) => { const p = parts.find((q) => q.slug === s.parts[0]?.slug); return p ? [{ to: p.route, name: s.title }] : [] }).slice(1, 1 + SHOWN)
   return (
     <article className="subject">
+      <Link to={section.path} className="subject-name">
+        <h3><Titled>{section.title}</Titled></h3>
+        <p>{text}</p>
+      </Link>
       {children}
-      <div className="subject-text">
-        <Link to={section.path} className="subject-name">
-          <h3><Titled>{section.title}</Titled></h3>
-          <p>{text}</p>
-        </Link>
-        <ol className={list.length > 4 ? 'two' : undefined}>
-          {list.map((p) => <li key={p.to}><Link to={`/${p.to}`}><i>{p.n}</i>{p.name}</Link></li>)}
-        </ol>
+      <div className="subject-links">
+        <ul>
+          <li><Link to={`/${parts[0].route}`}>Start with part 1</Link></li>
+          {list.map((p) => <li key={p.to}><Link to={`/${p.to}`}>{p.name}</Link></li>)}
+          <li><Link to={section.path} className="all">All {parts.length} parts →</Link></li>
+        </ul>
       </div>
     </article>
   )

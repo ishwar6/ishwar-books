@@ -1,3 +1,7 @@
+---
+description: "The research papers behind RAG in the order to learn them, each with its main points and a link, for about three hours of reading."
+---
+
 # Appendix A · The Research Papers, in the Order to Learn Them
 
 > You will not have time to read these papers. This appendix gives you, for each one, the

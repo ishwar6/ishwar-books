@@ -21,7 +21,7 @@ export function useTitle(title?: string, description?: string) {
     const known = routes.has(route)
     // Keep server-rendered metadata intact on the initial load.
     if (known && document.getElementById('page-structured-data')?.getAttribute('data-seo-route') === route) return
-    const full = !known ? `Page not found · ${site.name}` : title ? `${title} · ${site.name}` : `${site.name}: LLM inference, RAG and GPUs, from first principles`
+    const full = !known ? `Page not found · ${site.name}` : title ? `${title} · ${site.name}` : `${site.name}: LLM inference, RAG and GPUs explained`
     const desc = description ?? site.description
     const canonical = `${site.url.replace(/\/$/, '')}${import.meta.env.BASE_URL}${route ? route + '/' : ''}`
     const fallback: HeadNode[] = [

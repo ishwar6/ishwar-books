@@ -1,3 +1,7 @@
+---
+description: "The retrieved chunks are right and the answer is still wrong. Eight ways a RAG answer fails, and which detector catches each one."
+---
+
 # Chapter 26 · Generation Evaluation and Hallucination Forensics
 
 > **Goal:** by the end of this chapter you can answer "the retrieved chunks are correct but the model still hallucinates, what do you do?" with a diagnosis procedure instead of a guess; you know the eight ways a RAG answer goes wrong, which detector catches each, and (the part that matters) which failure **no detector catches**; you can define every generation metric precisely, including the two that are routinely confused; and you have measured your own judge's reliability before trusting a number it produced.

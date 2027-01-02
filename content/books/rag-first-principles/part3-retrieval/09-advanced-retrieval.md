@@ -1,3 +1,7 @@
+---
+description: "Seven upgrades for RAG retrieval, including re-ranking, query rewriting, parent and child chunks and metadata, and when to use each one."
+---
+
 # Chapter 9 · Advanced Retrieval: Re-ranking, Query Transforms, Parent/Child, Metadata
 
 > **Goal:** by the end of this chapter you have a toolbox of seven retrieval upgrades, each implemented in plain functions, each with a *symptom* that tells you when to reach for it. You will know why a cross-encoder beats a bi-encoder, when to rewrite the query instead of the index, why small chunks should be searched but big chunks should be read, and how to make "the newer policy wins" a rule instead of a hope.

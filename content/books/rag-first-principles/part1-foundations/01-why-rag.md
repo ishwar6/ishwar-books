@@ -1,3 +1,7 @@
+---
+description: "What retrieval-augmented generation solves, why fine-tuning and long context windows do not replace it, and what each part of a pipeline does."
+---
+
 # Chapter 1 · Why RAG Exists
 
 > **Goal:** by the end of this chapter you can explain, without notes, what problem

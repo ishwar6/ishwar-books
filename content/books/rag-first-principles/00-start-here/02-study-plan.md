@@ -1,3 +1,7 @@
+---
+description: "A four-week plan for learning RAG, 10 to 12 hours a week, and a five-day version, with what to read, run and measure."
+---
+
 # Study Plan
 
 Two versions. Pick one and put it in your calendar.

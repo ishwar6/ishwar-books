@@ -1,3 +1,7 @@
+---
+description: "Every RAG metric on one page: what it measures, its formula, how to compute it, and what to change when the number is low."
+---
+
 # Appendix B · Every Metric on One Sheet
 
 > For each metric: what it measures, the formula, how to compute it (function names refer

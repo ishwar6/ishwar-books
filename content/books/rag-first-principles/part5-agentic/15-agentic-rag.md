@@ -1,3 +1,7 @@
+---
+description: "Build agentic RAG two ways, as a LangGraph graph and with create_agent, and see where Self-RAG, CRAG and Adaptive RAG fit."
+---
+
 # Chapter 15 · Agentic RAG
 
 > **Goal:** build an agentic RAG system two ways: by hand as a LangGraph graph (the model

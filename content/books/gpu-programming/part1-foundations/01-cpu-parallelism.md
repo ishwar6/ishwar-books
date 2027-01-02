@@ -1,3 +1,7 @@
+---
+description: "Pipelining, SIMD, threads and async: every kind of parallel work a CPU already does, measured one by one, and what a GPU keeps from it."
+---
+
 # Chapter 1 · CPU Parallelism: What GPUs Are Reacting Against
 
 > **Goal:** before you meet a single GPU concept, know every kind of parallelism a CPU already

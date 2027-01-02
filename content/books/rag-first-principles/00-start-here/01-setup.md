@@ -1,3 +1,7 @@
+---
+description: "Set up the code for the RAG book: Python 3.12 with uv, an OpenAI API key, and a first check that everything runs."
+---
+
 # Setup
 
 Five minutes. You need Python 3.12+ via `uv`, and an OpenAI API key.

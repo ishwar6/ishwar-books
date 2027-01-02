@@ -1,3 +1,7 @@
+---
+description: "What should reach the model after retrieval? Token budgets, ordering, deduplication and compression for RAG prompts, each one tested."
+---
+
 # Chapter 29 · Context Construction: What Actually Reaches the Model
 
 > **Goal:** the retriever returned twenty chunks; the model reads one string. Everything

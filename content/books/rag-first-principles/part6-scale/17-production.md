@@ -1,3 +1,7 @@
+---
+description: "Turn a RAG pipeline into a service with FastAPI: async answers, streaming, caching, API keys and per-role filters, run with Docker Compose."
+---
+
 # Chapter 17 · Production: FastAPI, Async, Docker
 
 > **Goal:** turn the pipeline into a service you could deploy tomorrow: a FastAPI app that

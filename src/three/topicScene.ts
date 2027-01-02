@@ -103,6 +103,7 @@ export function createTopicScene(host: HTMLElement, o: Options): TopicControls {
       const el = document.createElement('span')
       el.className = 'tg-label tg-stop'
       el.textContent = String(n + 1)
+      el.style.opacity = '0'   // until it has a place
       o.labels.insertBefore(el, tag)
       return { i, el }
     })

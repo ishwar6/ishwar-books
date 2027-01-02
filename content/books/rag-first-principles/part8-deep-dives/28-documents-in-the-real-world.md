@@ -1,3 +1,7 @@
+---
+description: "What happens to PDFs, tables, diagrams and scans on the way into a vector index, and how to choose a representation that survives."
+---
+
 # Chapter 28 · Documents in the Real World: PDFs, Tables, Diagrams
 
 > **Goal:** you can say exactly what happens to every part of a PDF on its way into a vector

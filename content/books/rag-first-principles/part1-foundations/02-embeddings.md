@@ -1,3 +1,7 @@
+---
+description: "What an embedding is, cosine similarity worked by hand, nearest-neighbour search in numpy, and the first two ways semantic search fails."
+---
+
 # Chapter 2 · Embeddings: Meaning as Geometry
 
 > **Goal:** you can explain what an embedding is, compute cosine similarity by hand and

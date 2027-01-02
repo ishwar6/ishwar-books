@@ -1,3 +1,7 @@
+---
+description: "Why BM25 and cosine scores cannot be added, how Reciprocal Rank Fusion works, and where learned sparse retrieval (SPLADE) helps or hurts."
+---
+
 # Chapter 23 · Fusion: Score Distributions, RRF, and Learned Sparse Retrieval
 
 > **Goal:** by the end of this chapter you can explain (with the distributions on screen) why a

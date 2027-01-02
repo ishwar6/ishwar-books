@@ -1,3 +1,7 @@
+---
+description: "Build a complete RAG system in about 70 lines of LangChain: load, chunk, embed, store, retrieve, and answer with citations."
+---
+
 # Chapter 3 · Your First RAG (LangChain Only)
 
 > **Goal:** you build, run and read every line of a complete retrieval-augmented QA system

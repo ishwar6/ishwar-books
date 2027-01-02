@@ -428,6 +428,15 @@ function rehypeToc({ toc }) {
     })
 }
 
+/** The words of a node for search: blocks stay apart, and a drawing gives its description, not its loose labels. */
+const BLOCKS = new Set('p li td th tr div figcaption summary dt dd h4 h5 h6 blockquote button'.split(' '))
+const wordsOf = (node) => {
+  if (node.type === 'text') return node.value
+  if (node.tagName === 'svg') return ` ${node.properties?.ariaLabel ?? ''} `
+  const text = (node.children ?? []).map(wordsOf).join('')
+  return BLOCKS.has(node.tagName) ? ` ${text} ` : text
+}
+
 /** Splits the page into sections at h2/h3 for the search index (code blocks are left out). */
 function rehypeSections({ sections }) {
   return (tree) => {
@@ -439,7 +448,7 @@ function rehypeSections({ sections }) {
         current = { id: String(node.properties.id), heading: toString(node).trim(), text: [] }
         sections.push(current)
       } else if (node.tagName !== 'pre' && !(node.properties?.className ?? []).includes('mermaid')) {
-        current.text.push(toString(node))
+        current.text.push(wordsOf(node))
       }
     }
   }

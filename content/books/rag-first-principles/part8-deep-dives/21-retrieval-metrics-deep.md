@@ -1,3 +1,7 @@
+---
+description: "What Recall@5 = 95% does and does not claim, nDCG derived step by step, and how to tell whether a small gain in retrieval is real."
+---
+
 # Chapter 21 · Retrieval Metrics Under the Microscope
 
 > **Goal:** by the end of this chapter you can answer, without hesitating, what "Recall@5 = 95%" does and does not claim; you can construct two retrievers with identical recall and opposite quality; you can derive nDCG on a whiteboard; you know how much of your retrieval score is an artefact of labelling documents instead of chunks; and you can say whether a +0.03 improvement is real, with a confidence interval and a p-value.

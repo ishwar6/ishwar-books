@@ -22,11 +22,12 @@ export function createHeadsScene(host: HTMLElement, o: OptimOptions<HeadsStatus>
 
   function place() {
     const c = tint(stage), now = row(), hue = head === 'first' ? c.blue : head === 'before' ? c.amber : c.green
+    const pale = c.bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5   // on a light page the floor tiles need more colour to be seen
     for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
       const i = r * N + k
       if (k > r) { towers.hide(i); continue }
       const v = r < shown ? rows()[r][k] : 0, h = 0.02 + v * HIGH
-      const col = new Color().copy(r === now && shown ? hue : c.muted).lerp(c.bg, v > 0.02 ? (r === now ? 0 : 0.35) * (1 - v * 0.4) : r === now ? 0.55 : 0.76)
+      const col = new Color().copy(r === now && shown ? hue : c.muted).lerp(c.bg, v > 0.02 ? (r === now ? 0 : 0.35) * (1 - v * 0.4) : r === now ? 0.55 : pale ? 0.45 : 0.76)
       if (v > 0.3 && r !== now) col.copy(hue).lerp(c.bg, 0.5)
       towers.set(i, at(k), h / 2 - 0.36, at(r), G * 0.86, h, G * 0.86, col)
     }

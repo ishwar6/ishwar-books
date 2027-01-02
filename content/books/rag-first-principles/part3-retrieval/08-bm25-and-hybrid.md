@@ -1,3 +1,7 @@
+---
+description: "The BM25 formula explained and written in 40 lines, the queries that embeddings get wrong, and three ways to build hybrid search in Qdrant."
+---
+
 # Chapter 8 · BM25 and Hybrid Search
 
 > **Goal:** by the end of this chapter you can explain the BM25 formula on a whiteboard, implement it in 40 lines, know exactly which queries embeddings get wrong, and build a hybrid (dense + sparse) retriever in Qdrant three different ways: including the one that fuses results server-side in a single request.

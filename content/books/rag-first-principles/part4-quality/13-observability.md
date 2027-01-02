@@ -1,3 +1,7 @@
+---
+description: "Log every RAG request so you can search it later: retrieved chunks, scores, tokens, cost and latency per step, plus LangSmith tracing."
+---
+
 # Chapter 13 · Observability: Logging, Tracing, Cost and Latency
 
 > **Goal:** by the end of this chapter every request your RAG system serves leaves a structured record you can grep (query, retrieved chunk ids with scores, tokens, per-step latency, answer) and you can turn on LangSmith tracing with three environment variables. You know where the milliseconds and dollars go, what to alert on, and the three debugging recipes that resolve most "the bot said something weird" tickets.

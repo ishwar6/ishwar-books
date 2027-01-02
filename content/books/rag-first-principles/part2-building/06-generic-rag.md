@@ -1,3 +1,7 @@
+---
+description: "A RAG codebase to start a real project from: repeatable ingestion, a retriever with filters, cited answers, cost accounting and a command line."
+---
+
 # Chapter 6 · A Generic, Reusable RAG Pipeline
 
 > **Goal:** you have a small codebase (not a script) that you could start a real project

@@ -1,3 +1,7 @@
+---
+description: "Six reasons a RAG system still makes things up with the right documents, and code for each defence: grounding, checked citations and abstaining."
+---
+
 # Chapter 11 · Stopping Hallucination
 
 > **Goal:** by the end of this chapter you can list the six reasons a RAG system still hallucinates *after* you gave it the right documents, and you have code for each defence: a grounding prompt that actually constrains the model, sentence-level citations that are verified by a second model, a faithfulness gate that retries or abstains, conflict handling, and self-consistency. You can also give the interview answer to "how do you prevent hallucination" that the transcript's candidate could not.

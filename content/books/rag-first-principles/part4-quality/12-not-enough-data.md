@@ -1,3 +1,7 @@
+---
+description: "What a RAG system should do with a question its documents cannot answer: abstain, ask a clarifying question or hand off, with measured signals."
+---
+
 # Chapter 12 · When the Data Isn't There
 
 > **Goal:** by the end of this chapter you can tell, with numbers, how well retrieval scores separate answerable from unanswerable questions (badly), know the two extra signals that work, and have a router that abstains fast, asks a clarifying question, or hands off: plus a coverage report that turns "the bot doesn't know" into a to-do list for the people who own the documents.

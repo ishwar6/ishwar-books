@@ -1,3 +1,7 @@
+---
+description: "Is RAG dead? What long context, agentic search, GraphRAG, late chunking and contextual retrieval change in 2026, and when each is worth it."
+---
+
 # Chapter 19 · What's New in RAG, and Is RAG Dead?
 
 > **Goal:** you can hold your own in a 2026 conversation about where retrieval is going.

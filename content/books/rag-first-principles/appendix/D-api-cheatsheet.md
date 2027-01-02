@@ -1,3 +1,7 @@
+---
+description: "The LangChain, LangGraph and Qdrant client calls used in the RAG book on one page, checked against the versions the code runs on."
+---
+
 # Appendix D · API Cheatsheet (LangChain 1.x · LangGraph 1.x · langchain-qdrant · qdrant-client)
 
 > Verified against the versions installed in this repo on 8 September 2026:

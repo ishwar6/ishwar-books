@@ -95,6 +95,7 @@ assert.ok(rss.querySelectorAll('item').length >= markdownCount - 16, 'Feed omits
 for (const date of rss.querySelectorAll('pubDate')) assert.ok(Number.isFinite(Date.parse(date.textContent)))
 assert.ok(read('robots.txt').includes(`Sitemap: ${origin}${base}sitemap.xml`))
 assert.match(read('robots.txt'), /User-agent: OAI-SearchBot\nAllow: \//)
+assert.ok(read('robots.txt').includes(`Disallow: ${base}_content/*.md$`), 'Markdown copies must stay out of search results')
 for (const url of urls) assert.ok(read('llms.txt').includes(url), `Missing discovery index entry: ${url}`)
 
 // Every competition and log entry must be discoverable, even when another collection grows.
