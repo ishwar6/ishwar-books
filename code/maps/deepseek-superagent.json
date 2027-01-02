@@ -1,0 +1,51 @@
+{
+  "pages": {},
+  "series": {
+    "papers/deepseek-superagent": {
+      "centre": "Super-agent",
+      "at": "below: The series on one map",
+      "branches": [
+        {
+          "t": "The story",
+          "c": 0,
+          "pages": {
+            "papers/deepseek-superagent/background-from-a-chat-window-to-an-always-on-agent": "loops, sessions, old ideas"
+          }
+        },
+        {
+          "t": "The idea",
+          "c": 1,
+          "pages": {
+            "papers/deepseek-superagent/part-1-the-attention-ceiling": "five agents, one busy person",
+            "papers/deepseek-superagent/part-2-router-and-workers": "one desk, many rooms"
+          }
+        },
+        {
+          "t": "A message comes",
+          "c": 3,
+          "pages": {
+            "papers/deepseek-superagent/part-3-which-messages-matter": "two gates and a direct line",
+            "papers/deepseek-superagent/part-4-what-goes-into-the-window": "near things in, a pointer to the rest",
+            "papers/deepseek-superagent/part-5-act-early-and-keep-talking": "start early, never block"
+          }
+        },
+        {
+          "t": "Day and night",
+          "c": 4,
+          "pages": {
+            "papers/deepseek-superagent/part-6-never-offline": "a killed process goes on"
+          }
+        },
+        {
+          "t": "Does it work?",
+          "c": 2,
+          "pages": {
+            "papers/deepseek-superagent/part-7-the-team-chat-test": "one bad run spoils the tail",
+            "papers/deepseek-superagent/part-8-can-one-router-keep-up": "a busy Router reads in groups",
+            "papers/deepseek-superagent/part-9-open-problems-and-the-agents-you-know": "what is still open"
+          }
+        }
+      ]
+    }
+  }
+}

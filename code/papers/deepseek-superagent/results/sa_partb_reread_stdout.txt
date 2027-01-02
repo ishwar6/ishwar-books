@@ -1,0 +1,19 @@
+Our simulation: no model is called, we only count tokens.
+fixed text 5,000 tokens, each step adds 1,000
+
+== One session: what all its calls read together
+   steps length at the end   read in total
+      10            15,000          95,000
+      20            25,000         290,000
+      50            55,000       1,475,000
+     100           105,000       5,450,000
+     200           205,000      20,900,000
+
+== 200 steps of work, cut into equal sessions
+   sessions  steps each length at the end   read in total
+          1         200           205,000      20,900,000
+          2         100           105,000      10,900,000
+          5          40            45,000       4,900,000
+         10          20            25,000       2,900,000
+         20          10            15,000       1,900,000
+one session reads 4.3 times as much as five

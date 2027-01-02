@@ -1,0 +1,48 @@
+{
+ "part-5-act-early-and-keep-talking": {
+  "centre": "Early and talkative",
+  "say": "The whole page: start before anybody asks, and never stand in front of the oven.",
+  "branches": [
+   {
+    "t": "Act ahead",
+    "c": 3,
+    "n": [
+     "work in silence",
+     "a wrong guess: throw it away"
+    ]
+   },
+   {
+    "t": "The cost",
+    "c": 2,
+    "n": [
+     "W / p for a wanted result",
+     "waiting: 20 to about 5 min"
+    ]
+   },
+   {
+    "t": "run()",
+    "c": "bad",
+    "n": [
+     "the loop waits",
+     "half the tool time on average"
+    ]
+   },
+   {
+    "t": "start()",
+    "c": 1,
+    "n": [
+     "\"Started\", then go on",
+     "the result is a new message"
+    ]
+   },
+   {
+    "t": "The room",
+    "c": 4,
+    "n": [
+     "chat: 100 words at most",
+     "GitHub: the whole story"
+    ]
+   }
+  ]
+ }
+}

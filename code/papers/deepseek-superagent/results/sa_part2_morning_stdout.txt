@@ -1,0 +1,18 @@
+Our simulation: no model is called. Model calls and coding work are timers.
+run 0: 300 messages in 60 min: 20 request, 55 followup, 44 ci, 181 chatter
+
+== From a request to its result: 100 tasks = 20 tasks x 5 runs
+  design                    p50 min  p95 min  model calls/run
+  one session does all         20.2     36.4              184
+  Router and Workers            3.5      4.3              367
+  the one session paused a half-done task 38 times per run to read; its last result came at minute 77
+
+== How many Workers are needed?
+  20 requests in 44 minutes, 3.16 minutes of work each: 1.44 Workers of work to do, on average
+  tasks at once       p50 min  p95 min
+  1                      16.2     31.7
+  2                       4.2      7.3
+  3                       3.6      5.5
+  4                       3.6      4.4
+  5                       3.5      4.3
+  no limit                3.5      4.3

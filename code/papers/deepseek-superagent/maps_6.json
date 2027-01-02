@@ -1,0 +1,48 @@
+{
+ "part-6-never-offline": {
+  "centre": "Never offline",
+  "say": "The whole page: keep the notes outside, leave the kitchen at home, and set a guard next to it.",
+  "branches": [
+   {
+    "t": "The loop",
+    "c": 4,
+    "n": [
+     "keeps nothing for later",
+     "can be replaced"
+    ]
+   },
+   {
+    "t": "The session",
+    "c": 2,
+    "n": [
+     "lives in a database",
+     "survives when the loop is killed"
+    ]
+   },
+   {
+    "t": "The environment",
+    "c": 1,
+    "n": [
+     "stays where it is",
+     "a small daemon runs commands"
+    ]
+   },
+   {
+    "t": "The Watchdog",
+    "c": 3,
+    "n": [
+     "stands outside",
+     "asks: what is new?"
+    ]
+   },
+   {
+    "t": "Hidden trouble",
+    "c": "bad",
+    "n": [
+     "in our model, a crash: V / 2",
+     "and a loop: 3V / 2"
+    ]
+   }
+  ]
+ }
+}

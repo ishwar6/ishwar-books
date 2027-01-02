@@ -1,0 +1,7 @@
+Our simulation: a fix takes 20 minutes. If people want it, they ask 30 minutes after the report on average.
+
+   wanted  wait, start when asked  wait, start at once  work for each wanted fix
+     100%                20.0 min              5.4 min                    20 min
+      50%                20.0 min              5.4 min                    40 min
+      25%                20.0 min              5.5 min                    81 min
+      10%                20.0 min              5.9 min                   201 min

@@ -1,0 +1,49 @@
+{
+ "part-1-the-attention-ceiling": {
+  "centre": "One busy person",
+  "say": "The whole page: the person is the narrow place, so people get one agent and the sessions hide inside.",
+  "branches": [
+   {
+    "t": "The limit",
+    "c": 2,
+    "n": [
+     "3 to 5 sessions, by experience",
+     "no data is shown"
+    ]
+   },
+   {
+    "t": "The knee",
+    "c": 1,
+    "n": [
+     "(w + h) / h sessions",
+     "8 and 2 minutes: 5"
+    ]
+   },
+   {
+    "t": "One laptop session",
+    "c": "bad",
+    "n": [
+     "it blocks",
+     "it mixes tasks",
+     "it stops with the laptop"
+    ]
+   },
+   {
+    "t": "Four promises",
+    "c": 3,
+    "n": [
+     "continuous, productive",
+     "proactive, persistent"
+    ]
+   },
+   {
+    "t": "The picture",
+    "c": 4,
+    "n": [
+     "Trigger, filter, Router",
+     "Worker, database, Watchdog"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+Our test: the tool takes 6 s, one model call 0.3 s (a timer), message 2 comes after 2 s.
+
+== run(), blocking
+   0.0 s  reads message 1: run the tests
+   0.3 s  calls run() and waits
+   6.6 s  answers 1: tests passed
+   6.6 s  reads message 2: is the font task done?
+   6.9 s  answers 2
+  message 2 waited 4.9 s for its answer
+
+== start(), full duplex
+   0.0 s  reads message 1: run the tests
+   0.3 s  calls start(), gets "Started"
+   2.0 s  reads message 2: is the font task done?
+   2.3 s  answers 2
+   6.3 s  reads event: tests passed
+   6.6 s  answers 1: tests passed
+  message 2 waited 0.3 s for its answer

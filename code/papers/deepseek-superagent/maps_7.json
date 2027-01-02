@@ -1,0 +1,56 @@
+{
+ "part-7-the-team-chat-test": {
+  "centre": "The test",
+  "say": "The whole page: who decides to delegate, decides about the slowest tasks.",
+  "branches": [
+   {
+    "t": "The setting",
+    "c": 0,
+    "n": [
+     "about 300 messages, about 20 tasks",
+     "5 runs, coding is a clock"
+    ]
+   },
+   {
+    "t": "Super-agent",
+    "c": 3,
+    "n": [
+     "p50: 12.4 minutes",
+     "p95: 15.7 minutes"
+    ]
+   },
+   {
+    "t": "One session",
+    "c": 2,
+    "n": [
+     "neutral: 20.4 and 29.5",
+     "helpers first: 13.8 and 29.0"
+    ]
+   },
+   {
+    "t": "The tail",
+    "c": "bad",
+    "n": [
+     "one run of five used no helper",
+     "20% is more than 5%"
+    ]
+   },
+   {
+    "t": "The bill",
+    "c": 4,
+    "n": [
+     "cached tokens: 3.8 times the neutral session",
+     "27% less than without pass-through"
+    ]
+   },
+   {
+    "t": "Trust",
+    "c": 1,
+    "n": [
+     "few runs, made-up messages",
+     "nothing about code quality"
+    ]
+   }
+  ]
+ }
+}

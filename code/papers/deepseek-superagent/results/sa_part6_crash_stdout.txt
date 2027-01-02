@@ -1,0 +1,11 @@
+Our test: 10 steps of 0.15 s. We kill the process after its step 6, then start a new one.
+
+== notes kept in: memory
+  worker 1: starts at step 1, finished 6 steps, killed (exit code -9)
+  worker 2: starts at step 1, finished 10 steps
+  steps done in total: 16 for a task of 10
+
+== notes kept in: database
+  worker 1: starts at step 1, finished 6 steps, killed (exit code -9)
+  worker 2: starts at step 7, finished 4 steps
+  steps done in total: 10 for a task of 10

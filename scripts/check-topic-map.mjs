@@ -41,7 +41,7 @@ for (const edge of graph.edges) {
 for (const id of ids) assert.ok(graph.edges.some((edge) => edge.includes(id)), `${id} has no connection`)
 
 // ---- every published page can be reached from a topic ----
-const NOT_ON_THE_MAP = new Set(['papers/deepseek-superagent'])   // not published yet
+const NOT_ON_THE_MAP = new Set([])
 const reached = new Set(graph.nodes.flatMap((topic) => [topic.route, ...(topic.also ?? [])]).map((route) => route.split('#')[0]))
 const published = [
   ...manifest.writings, ...manifest.videos, ...manifest.papers, ...manifest.competitions, ...manifest.competitions.flatMap((item) => item.entries),

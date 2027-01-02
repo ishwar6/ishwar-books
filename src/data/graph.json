@@ -381,7 +381,10 @@
       "needs": [
         "langgraph"
       ],
-      "blurb": "Several agents working together, and the checks that keep them in bounds."
+      "blurb": "Several agents working together, and the checks that keep them in bounds.",
+      "also": [
+        "papers/deepseek-superagent"
+      ]
     },
     {
       "id": "jev",

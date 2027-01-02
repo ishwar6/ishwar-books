@@ -1,0 +1,10 @@
+Our simulation: no model is called. 5 mornings with 300 messages each.
+Decisions and history: mean of one morning. p50 and p95: all 100 tasks together.
+
+                          Router decisions  history read again  p50 min  p95 min
+  no pass-through                      320              97,761      3.5      4.3
+  pass-through                         214              44,841      3.5      4.3
+
+without pass-through: 50% more decisions, 118% more history read again
+with pass-through, 106 messages per morning skip the Router
+one unit of history = one message, or one answer of the Router

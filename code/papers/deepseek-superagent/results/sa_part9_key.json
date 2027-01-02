@@ -1,0 +1,8 @@
+{
+ "git": [
+  "key=real-key-0000"
+ ],
+ "other": [],
+ "real_leaked": false,
+ "standin_leaked": true
+}

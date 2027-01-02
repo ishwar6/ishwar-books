@@ -1,0 +1,48 @@
+{
+ "part-4-what-goes-into-the-window": {
+  "centre": "The window",
+  "say": "The whole page: put the near things in, and leave a way back to the rest.",
+  "branches": [
+   {
+    "t": "Two mistakes",
+    "c": "bad",
+    "n": [
+     "too much: the line is hidden",
+     "too little: many trips"
+    ]
+   },
+   {
+    "t": "Inline",
+    "c": 1,
+    "n": [
+     "what is near goes in",
+     "saves trips"
+    ]
+   },
+   {
+    "t": "Spill",
+    "c": 2,
+    "n": [
+     "the rest stays outside",
+     "a pointer shows the way"
+    ]
+   },
+   {
+    "t": "The card",
+    "c": 4,
+    "n": [
+     "4,000, 1,200, 400, 50",
+     "long Thread: +50 a message"
+    ]
+   },
+   {
+    "t": "The chain",
+    "c": 3,
+    "n": [
+     "each card names the next",
+     "461 new tokens, not 9,657"
+    ]
+   }
+  ]
+ }
+}

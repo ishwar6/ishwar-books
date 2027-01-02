@@ -1,0 +1,57 @@
+{
+ "part-9-open-problems-and-the-agents-you-know": {
+  "centre": "Still open",
+  "say": "The whole page: the design works for a small team that trusts each other, and the rest is open.",
+  "branches": [
+   {
+    "t": "Open",
+    "c": 2,
+    "n": [
+     "long memory and growth",
+     "people in the middle",
+     "walls between groups"
+    ]
+   },
+   {
+    "t": "Danger",
+    "c": "bad",
+    "n": [
+     "one brain, many hands",
+     "orders hidden in content"
+    ]
+   },
+   {
+    "t": "The key",
+    "c": 3,
+    "n": [
+     "the agent has a stand-in",
+     "a guard holds the real one"
+    ]
+   },
+   {
+    "t": "The prototype",
+    "c": 0,
+    "n": [
+     "two levels, gates, subscribe",
+     "no cloud, no daemons"
+    ]
+   },
+   {
+    "t": "Products",
+    "c": 1,
+    "n": [
+     "dots, Muse, Instinct",
+     "the inside is mostly unknown"
+    ]
+   },
+   {
+    "t": "Two guards",
+    "c": 4,
+    "n": [
+     "is there progress?",
+     "is this allowed?"
+    ]
+   }
+  ]
+ }
+}

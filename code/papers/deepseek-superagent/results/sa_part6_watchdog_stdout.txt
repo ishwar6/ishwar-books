@@ -1,0 +1,9 @@
+Our simulation: 600 workers, 100 crash and 100 get stuck in a loop. Timers only.
+
+   visit every   stuck, never found   lost time   |  never found   lost time
+                             only: is it alive?   |      also: any progress?
+         1 min                  100    45.1 min   |            0     1.0 min
+         5 min                  100    46.1 min   |            0     5.1 min
+        10 min                  100    47.4 min   |            0    10.3 min
+        20 min                  100    49.9 min   |            0    19.7 min
+        30 min                  100    52.3 min   |            0    29.8 min

@@ -306,7 +306,14 @@
           "line": "The top-k kernel by hand, the Huawei ports, and the sandboxes that train agents."
         }
       ],
-      "more": []
+      "more": [],
+      "pages": [
+        {
+          "to": "/papers/deepseek-superagent",
+          "title": "The Super-agent essay, one short part at a time",
+          "line": "Ten short pages: one agent for a whole team, with a Router, Workers, events in place of prompts, and a guard outside."
+        }
+      ]
     },
     {
       "title": "The maths, from zero",

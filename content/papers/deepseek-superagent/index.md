@@ -1,55 +1,58 @@
 ---
 title: "Exploring Super-agent Design: Towards a More Autonomous Agent System"
 short: Super-agent
-description: "DeepSeek Harness's essay on one always-on agent for a whole team: a Router, Workers, events instead of prompts, and what OpenAI, Meta and Instinct ship."
+description: "DeepSeek's essay about one agent that serves a whole team, all day, without being asked. Short parts, with the essay's own figures, small worked examples and code you can run."
 authors: [Yujia Qiao]
 org: DeepSeek Harness team
 year: 2026
-venue: DeepSeek Harness essay (WeChat, and X Article in English)
+venue: Web essay, October 2026
 url: https://x.com/DeepSeekHarness/status/2116857257245987236
 code: https://github.com/deepseek-ai/dsh-superagent-prototype
-accent: "#5b8def"
-date: 2026-11-19
-parts: 2
-draft: true
-tags: [agents, super-agent, multi-agent, proactive-agents, harness-engineering]
+accent: "#4d6bfe"
+date: 2027-01-02
+parts: 9
+tags: [deepseek, agents, multi-agent, proactive-agents, orchestration, llm]
 learn:
-  - "Why the limit on running many agent tasks is now human attention, not the model"
-  - "The two-level architecture: a Router that talks to people and assigns work, and Workers that do it in parallel"
-  - "How an always-on agent turns a noisy stream of chat, GitHub and CI messages into a few decisions: Triggers, two-stage filtering, Threads and pass-through"
-  - "How it keeps context small but recoverable: Inline & Spill and Chain of Recall"
-  - "Full-duplex loops, separate compute, state and environment, and a Watchdog that checks progress"
-  - "What DeepSeek's small experiments show, what they cannot show, and what our own simulation adds"
-  - "How the essay maps onto OpenAI's dots, Meta's Muse and Instinct, and what none of them disclose"
+  - "Why your attention, and not the model, limits how many agents you can use"
+  - "How one Router and many Workers talk with one voice and work side by side"
+  - "How an agent sorts hundreds of messages and finds its way back to an old task"
+  - "How it starts before it is asked, and survives a closed laptop"
+  - "What DeepSeek's small tests show, and what stays open"
 ---
 
 ## Why this essay
 
-Coding agents can now finish one task with little help. The trouble starts when you give them ten. Each task lives in its own chat window, and you are the one who switches between them, remembers what each one knows, and answers every question. DeepSeek's team writes that a person can usually follow only 3 to 5 active sessions at once. So the limit on many tasks is no longer the model. It is your attention.
+Imagine five people with one chat and one code repository. In the morning that we simulate, 300 messages arrive in an hour, and 20 of them ask for work. An agent that must be opened, asked and watched cannot help here, because the watching is the work.
 
-The essay proposes a **Super-agent**: one always-on agent that a whole team talks to in its group chat and on GitHub. Inside, a **Router** talks to people and hands out work, and many **Workers** do the work at the same time. It listens to events instead of waiting for prompts, keeps its context small but able to grow on demand, and keeps running when your laptop sleeps. The team runs one internally and published a small open prototype. The essay itself says it discusses architectural ideas, not a tour of DeepSeek Harness's current features.
+DeepSeek's Harness team describes another kind of agent. It sits in the chat like a colleague. It hears everything, answers briefly, and does its work in rooms that nobody sees. The essay has no new theory. It takes old ideas from computers and puts them around a language model.
 
-"Super" does not mean smarter: a team member explained it as one level above the working agents, the way a subagent is one level below.
+## The series on one map
 
-## How the two parts are organised
+## The parts
 
-1. **[One Agent, Many Tasks](part-1-one-agent-many-tasks.md)**: §1 to §3 and Figures 1 to 9. The attention ceiling, the four characteristics, the Router and Workers, Triggers, filtering, Threads, pass-through, Inline & Spill, Chain of Recall, and acting ahead.
-2. **[Always On, Tested, and the Agents You Know](part-2-always-on-tested-and-the-agents-you-know.md)**: §4 to §9 and Figures 10 to 14. Full-duplex loops, separating compute, state and environment, the Watchdog, the experiments and their limits, the open problems, and how the design compares with OpenAI's dots, Meta's Muse and Instinct.
+Each page takes 15 minutes at most. One busy morning of a small team runs through all of them. Start with [the background page](background-from-a-chat-window-to-an-always-on-agent.md) if words like session and context window are new to you.
 
-Both parts follow one running example: a busy morning for a small development team. Requests, chatter and CI messages all arrive at one agent at once.
+**The idea**
 
-## How to read the boxes
+1. [**The ceiling is your attention**](part-1-the-attention-ceiling.md): why five agents can be too many, and the whole design in one picture. §1.
+2. [**One Router, many Workers**](part-2-router-and-workers.md): a front desk and quiet rooms behind it. §2.
 
-- A **teal "From the paper" box** quotes the essay. The essay was published as a web article, in Chinese first and then in DeepSeek's own English, which DeepSeek says is a machine translation. Quotes come from that official English. Where a box shows a figure, it is DeepSeek's own English figure, cropped; click it to see it at full size. The one exception is the results table: DeepSeek's English gives it as text, so we show the Chinese original's image and quote the official English table. **What it says** gives the essay's words. **What it means** explains them.
-- A **yellow definition box** explains a technical word the first time it occurs.
-- The small **Paper §3** tag above a heading tells you which section of the essay you are reading.
-- **Our simulation** boxes and charts come from a small Python script of ours. It is not DeepSeek's experiment, and every chart made from it says so.
-- A **green "Key takeaways" box** ends each part.
+**From a message to an action**
 
-Product facts in Part 2 carry a label: **company-stated** (the company's own docs, posts or terms), **press-reported** (a news outlet, not confirmed by the company) or **not disclosed** (we looked and found nothing).
+3. [**Which messages matter?**](part-3-which-messages-matter.md) Two gates, and a direct line to the right Worker. §3.1 and §3.2.
+4. [**What goes into the window?**](part-4-what-goes-into-the-window.md) Near things in, a pointer to the rest. §3.3.
+5. [**Act early, and keep talking**](part-5-act-early-and-keep-talking.md): a fix before anybody asks, and answers while the tests run. §3.4 and §4.
 
-The script is in [`code/papers/deepseek-superagent`](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-superagent). It runs in about a second, calls no model and needs no key.
+**Day and night**
 
-## What you need to know first
+6. [**Never offline**](part-6-never-offline.md): a killed process, a sleeping laptop, and a guard outside. §5 and §6.
 
-It helps to know what a language model is and what an agent loop does: the model thinks, calls a tool, reads the result, and repeats. The [reasoning patterns chapter](/books/agentic-systems/03-reasoning-patterns/) of the Agentic Systems book explains that loop. Parts 1 and 2 mention prefill and cached tokens; [How an LLM Writes: Prefill and Decode](/writings/llm-inference-1-prefill-and-decode/) explains them.
+**Does it work?**
+
+7. [**The team chat test**](part-7-the-team-chat-test.md): four designs, five runs, and one run that spoils the tail. §7.1.
+8. [**Can one Router keep up?**](part-8-can-one-router-keep-up.md) Why reading many messages at once helps. §7.2.
+9. [**Open problems, and the agents you know**](part-9-open-problems-and-the-agents-you-know.md): memory, safety, and dots, Muse and Instinct. §8 and §9.
+
+## What you need first
+
+Nothing but curiosity. If you want to see how a language model reads and writes, [this page on inference](/writings/llm-inference-1-prefill-and-decode/) helps with Part 8. For agents that think in loops, see [the chapter on reasoning](/books/agentic-systems/03-reasoning-patterns/).

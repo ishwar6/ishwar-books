@@ -1,0 +1,10 @@
+Our measurement: Qwen/Qwen2.5-1.5B-Instruct on this Mac, 2,001 tokens in the cache, 8 tokens written, fastest of 25.
+
+   messages in the call  new tokens    one call  for each message
+                      1          48      169 ms            169 ms
+                      2          95      170 ms             85 ms
+                      4         189      179 ms             45 ms
+                      8         377      203 ms             25 ms
+                     16         765      262 ms             16 ms
+                     32        1549      400 ms             13 ms
+32 times the messages, 2.4 times the time

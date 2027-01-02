@@ -1,0 +1,15 @@
+Our toy: made-up key, no network, no model.
+
+== Everything that the agent has written and heard
+  You may push code with the key standin-xxxx
+  I send key=standin-xxxx to git.example
+  broker: sent
+  I send key=standin-xxxx to other.example
+  broker: refused
+
+== What arrived
+  git.example    key=real-key-0000
+  other.example  nothing
+
+== The agent is talked into pasting its whole context into a public chat
+  is the real key in it? no   is the stand-in in it? yes

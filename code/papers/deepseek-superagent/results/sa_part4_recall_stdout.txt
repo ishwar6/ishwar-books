@@ -1,0 +1,17 @@
+== A. A thread grows. Each message has 600 characters; the Trigger is the last one
+   messages  whole thread     view   (characters)
+          5         3,049    2,703
+         10         6,099    4,888
+         20        12,209    5,875
+         50        30,539    7,705
+        100        61,089   10,755
+        200       122,289   16,955
+
+== B. "What happened with the blank page?" Walk from Trigger 42, hop by hop
+  read            tokens  so far   next IDs in the answer
+  trigger/42         107     107   thread_id #08, worker_id #03
+  thread/08          124     231   trigger_ids ['#39', '#40'], worker_ids ['#02', '#03']
+  worker/03          103     334   thread_id #15
+  thread/15          127     461   trigger_ids ['#51', '#54', '#58'], worker_ids ['#03']
+  everything in the store, loaded at once: 9,657 tokens, 21 times as much
+  without the link from Worker 03 to Thread 15, the walk stops at worker/03

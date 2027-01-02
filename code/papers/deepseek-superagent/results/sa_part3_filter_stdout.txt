@@ -1,0 +1,15 @@
+Our test: 40 messages that we wrote, 10 of them need work. Slow Path: Qwen/Qwen2.5-1.5B-Instruct on this Mac.
+
+== Time for one message (code: mean of 40,000 checks; model: median of 40 calls)
+  Fast Path, code           0.04 microseconds
+  Slow Path, model        27,165 microseconds   (83 to 95 tokens to read)
+
+  who judges                 model calls   found  false alarms  missed
+  model alone                         40   10/10             4       0
+  code alone                           0   10/10             8       0
+  code, then model                    18   10/10             0       0
+
+  model alone: false alarm: [lunch, dana] The new place has no vegetarian menu.
+  model alone: false alarm: [lunch, bob] My printer is broken again.
+  model alone: false alarm: [product, spambot] Win a free phone, click here!
+  model alone: false alarm: [product, spambot] Please fix your SEO with our tool.

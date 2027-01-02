@@ -1,0 +1,56 @@
+{
+ "part-2-router-and-workers": {
+  "centre": "Two levels",
+  "say": "The whole page: one desk that remembers, many rooms that work.",
+  "branches": [
+   {
+    "t": "One session",
+    "c": "bad",
+    "n": [
+     "knows everything",
+     "does one thing at a time"
+    ]
+   },
+   {
+    "t": "One for each",
+    "c": 2,
+    "n": [
+     "everything at once",
+     "nobody knows the whole"
+    ]
+   },
+   {
+    "t": "The Router",
+    "c": 4,
+    "n": [
+     "talks and remembers",
+     "does not do the work"
+    ]
+   },
+   {
+    "t": "The Workers",
+    "c": 1,
+    "n": [
+     "one task, a clean history",
+     "report, never chat"
+    ]
+   },
+   {
+    "t": "Our morning",
+    "c": 3,
+    "n": [
+     "20.2 against 3.5 minutes",
+     "184 against 367 calls"
+    ]
+   },
+   {
+    "t": "How many?",
+    "c": 0,
+    "n": [
+     "arrivals times work time",
+     "work for about 1.4 Workers, plan more"
+    ]
+   }
+  ]
+ }
+}

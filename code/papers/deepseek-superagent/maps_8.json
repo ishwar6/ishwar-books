@@ -1,0 +1,48 @@
+{
+ "part-8-can-one-router-keep-up": {
+  "centre": "One Router",
+  "say": "The whole page: a busy Router reads several messages at once, and so it keeps up longer.",
+  "branches": [
+   {
+    "t": "The worry",
+    "c": "bad",
+    "n": [
+     "one by one: 24 a minute",
+     "then the line only grows"
+    ]
+   },
+   {
+    "t": "The bus",
+    "c": 3,
+    "n": [
+     "what waits goes together",
+     "nobody switches it on"
+    ]
+   },
+   {
+    "t": "Why it is cheap",
+    "c": 1,
+    "n": [
+     "reading is parallel",
+     "32 messages: 2.4 times the time"
+    ]
+   },
+   {
+    "t": "The test",
+    "c": 4,
+    "n": [
+     "group: 1.0 to 2.8",
+     "work per decision: 6.4 to 1.6 s"
+    ]
+   },
+   {
+    "t": "The balance",
+    "c": 2,
+    "n": [
+     "never at rest: group = arrivals in a call",
+     "about 2.4 at 40 a minute"
+    ]
+   }
+  ]
+ }
+}

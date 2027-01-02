@@ -1,0 +1,49 @@
+{
+ "part-3-which-messages-matter": {
+  "centre": "Sort the mail",
+  "say": "The whole page: code asks the cheap question, a model the costly one, and a list delivers the rest.",
+  "branches": [
+   {
+    "t": "Trigger",
+    "c": 0,
+    "n": [
+     "one event that can wake it",
+     "most deserve no answer"
+    ]
+   },
+   {
+    "t": "Gate 1: code",
+    "c": 1,
+    "n": [
+     "group and sender",
+     "almost free"
+    ]
+   },
+   {
+    "t": "Gate 2: model",
+    "c": 4,
+    "n": [
+     "reads the meaning",
+     "rules in normal words"
+    ]
+   },
+   {
+    "t": "Our test",
+    "c": 3,
+    "n": [
+     "18 calls in place of 40",
+     "40 messages of our own"
+    ]
+   },
+   {
+    "t": "Pass-through",
+    "c": 2,
+    "n": [
+     "a Worker follows a Thread",
+     "later mail goes straight to it",
+     "saves reading, hardly any time"
+    ]
+   }
+  ]
+ }
+}

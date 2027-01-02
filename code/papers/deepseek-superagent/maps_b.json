@@ -1,0 +1,48 @@
+{
+ "background-from-a-chat-window-to-an-always-on-agent": {
+  "centre": "Before we start",
+  "say": "The whole page: an agent is a loop, and in the simple case it reads its whole history again in each round.",
+  "branches": [
+   {
+    "t": "The loop",
+    "c": 1,
+    "n": [
+     "think, do, look",
+     "the harness runs the tools"
+    ]
+   },
+   {
+    "t": "The pile",
+    "c": 2,
+    "n": [
+     "a simple loop reads all of it",
+     "200 steps: 20.9 million tokens"
+    ]
+   },
+   {
+    "t": "Cut it",
+    "c": 3,
+    "n": [
+     "five sessions: 4.9 million",
+     "but each one knows less"
+    ]
+   },
+   {
+    "t": "The essay",
+    "c": 4,
+    "n": [
+     "31 October 2026, in Chinese",
+     "ideas, not product features"
+    ]
+   },
+   {
+    "t": "Old ideas",
+    "c": 0,
+    "n": [
+     "fast path, cache, early start",
+     "storage apart, watchdog"
+    ]
+   }
+  ]
+ }
+}
