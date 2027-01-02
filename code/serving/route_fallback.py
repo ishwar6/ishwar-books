@@ -12,7 +12,8 @@ Policies:
   cache_aware                    the rule of SGLang's router (sgl-model-gateway, policies/cache_aware.rs):
                                  if the load is imbalanced, shortest queue; otherwise the replica whose
                                  (approximate) tree matches the most, or the emptiest tree if the match is small
-Run: python code/serving/route.py  -> results/route.json, results/route_stdout.txt
+If several replicas match equally, the main runs take the lowest number. The last section breaks such ties at random.
+Run: python code/serving/route_fallback.py  -> results/route_fallback.json, results/route_fallback_stdout.txt
 """
 import random, hashlib
 from collections import OrderedDict
@@ -40,7 +41,8 @@ def workload(rate, n, seed, n_prefix=200, zipf=1.1, hot=None):
 
 
 class Router:
-    def __init__(self, policy, seed=0, cache_threshold=0.3, abs_thr=64, rel_thr=1.5):
+    def __init__(self, policy, seed=0, cache_threshold=0.3, abs_thr=64, rel_thr=1.5, tie='first'):
+        self.tie, self.tie_rng = tie, random.Random(9)     # several replicas hold the prefix: lowest number, or random
         self.policy, self.rng, self.rr = policy, random.Random(seed), 0
         self.trees = [OrderedDict() for _ in range(R)]       # the router's guess of each replica's cache
         self.ct, self.abs_thr, self.rel_thr = cache_threshold, abs_thr, rel_thr
@@ -71,7 +73,8 @@ class Router:
             else:
                 match = [r.prefix_len / r.prompt if r.prefix in self.trees[k] else 0.0 for k in range(R)]
                 if max(match) > self.ct:
-                    i = match.index(max(match)); self.decisions['match'] += 1
+                    best = [k for k in range(R) if match[k] == max(match)]
+                    i = best[0] if self.tie == 'first' else self.tie_rng.choice(best); self.decisions['match'] += 1
                 else:
                     m = min(load); i = self.rng.choice([k for k in range(R) if load[k] == m]); self.decisions['weak match'] += 1
         self.remember(i, r)
@@ -107,4 +110,19 @@ for scen, kw in (('zipf', {}), ('hot', {'hot': 0.5})):
 log()
 log('cache_aware uses the gateway defaults (cache_threshold 0.3, balance_abs_threshold 64, balance_rel_threshold 1.5);')
 log('cache_aware_abs8 is the same rule with balance_abs_threshold 8, so it falls back to shortest-queue sooner.')
+log()
+log('TIES AT RANDOM, scenario hot: when several replicas hold the prefix, pick one of them at random')
+OUT['hot_random_ties'] = {}
+for thr in (64, 8):
+    reqs = workload(RATES['hot'], 6000, seed=21, hot=0.5)
+    engines = [Engine(cost, budget=2048, max_seqs=256, cache_capacity=CACHE, rid=k) for k in range(R)]
+    run(reqs, engines, route=Router('cache_aware', seed=3, abs_thr=thr, tie='random'))
+    s = summarize(reqs)
+    kept = sorted(reqs, key=lambda r: r.arrival)[len(reqs) // 10:]
+    hit = sum(r.cached for r in kept) / sum(r.prompt for r in kept)
+    OUT['hot_random_ties'][thr] = {'hit_rate': hit, 'ttft_p99': s['ttft']['p99'], 'e2e_p99': s['e2e']['p99']}
+    log(f'   threshold {thr:2d}: hit rate {hit * 100:.1f}%, TTFT p99 {s["ttft"]["p99"]:.0f} ms, E2E p99 {s["e2e"]["p99"] / 1000:.1f} s')
+share = sum(r.prefix == 0 for r in workload(RATES['hot'], 6000, seed=21, hot=0.5)) / 6000
+OUT['hot_share'] = share
+log(f'   the hot prefix gets {share * 100:.0f}% of all requests: the fixed 50% and its share of the rest')
 log.save(OUT)

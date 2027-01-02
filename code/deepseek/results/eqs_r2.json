@@ -105,7 +105,7 @@
   "kind": "paper",
   "source": "DeepSeek-R1 v1, Eq. 1",
   "url": "https://arxiv.org/abs/2501.12948v1",
-  "matters": "It is the whole training rule of R1-Zero in one line: raise the better answers, in small steps, near the start.",
+  "matters": "It is the whole training rule of R1-Zero in one line: raise the better answers, in small steps, with a pull toward a reference.",
   "at": "equation-1-term-by-term",
   "main": true,
   "ok": true
@@ -135,7 +135,7 @@
   "kind": "derived",
   "source": "Our derivation; PPO, §3, states that the objectives agree to first order at ratio 1",
   "url": "https://arxiv.org/abs/1707.06347",
-  "matters": "It ties Equation 1 to REINFORCE: the first step on a batch is a plain policy gradient step.",
+  "matters": "It ties Equation 1 to REINFORCE: the first step on a batch has the form of REINFORCE, with the group advantage as the weight.",
   "at": "the-ratio-how-much-more-likely-is-this-answer-now",
   "main": false,
   "ok": true
@@ -150,7 +150,7 @@
   "source": "Left side: PPO, Eq. 7. The two cases are our derivation (PPO shows them in its Figure 1)",
   "url": "https://arxiv.org/abs/1707.06347",
   "matters": "Without the clip one lucky batch can move a probability very far; without the min, mistakes would be forgiven too.",
-  "at": "the-clip-and-the-min-small-safe-steps",
+  "at": "the-clip-and-the-min-no-reward-for-a-large-step",
   "main": true,
   "ok": true
  },
@@ -177,7 +177,7 @@
   "kind": "derived",
   "source": "The chain rule of probability; the length effect: Liu et al. (2025), §3.1",
   "url": "https://arxiv.org/abs/2503.20783",
-  "matters": "It shows what the mean over tokens changes: a token of a long wrong answer is punished less.",
+  "matters": "It shows what the mean over tokens changes: with all else equal, a token of a long wrong answer is punished less.",
   "at": "the-papers-ratio-is-for-a-whole-answer-code-uses-tokens",
   "main": false,
   "ok": true
@@ -248,6 +248,20 @@
   "source": "Our derivation; DeepSeek-V3.2, §3.1, reports the biased gradient and Eq. 7 repairs it",
   "url": "https://arxiv.org/abs/2512.02556",
   "matters": "Far from the reference the term pulls with the wrong force, which DeepSeek-V3.2 later had to correct.",
+  "at": "the-gradient-of-equation-2-is-a-different-kl",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r2-k3-repaired",
+  "name": "The ratio repairs the gradient of k3",
+  "tex": [
+   "\\nabla_\\theta (\\rho\\, k_3) = \\rho\\, k_3\\, \\nabla_\\theta \\log \\pi_\\theta(o) + \\rho\\, (1 - x)\\, \\nabla_\\theta \\log \\pi_\\theta(o) = \\rho\\, (-\\log x)\\, \\nabla_\\theta \\log \\pi_\\theta(o)"
+  ],
+  "kind": "derived",
+  "source": "Our derivation for DeepSeek-V3.2, §3.1, Eq. 7",
+  "url": "https://arxiv.org/abs/2512.02556",
+  "matters": "With the ratio in front, the KL term pulls with the right force on average, also for tokens of the old policy.",
   "at": "the-gradient-of-equation-2-is-a-different-kl",
   "main": false,
   "ok": true

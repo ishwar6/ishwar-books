@@ -13,21 +13,21 @@ date: 2026-11-21
 parts: 8
 tags: [deepseek, reasoning, reinforcement-learning, grpo, llm]
 learn:
-  - "What a reasoning model is, and why longer thinking at answer time gives better answers"
+  - "What a reasoning model is, and why longer thinking at answer time can give better answers"
   - "How GRPO works: sample a group of answers, score them, and push the model toward the better ones without a critic model"
   - "Why two rule-based rewards (is the answer right, is the format right) were enough, and why the authors avoided a neural reward model"
   - "How DeepSeek-R1-Zero learned to think longer and to check its own work, and what the aha moment really shows"
   - "The four stages that turn R1-Zero's raw skill into DeepSeek-R1, a model people can read and use"
-  - "How 800,000 examples from R1 teach a small model to reason, and why distillation beat RL on the same small model"
+  - "How about 800,000 samples collected with R1 teach a small model to reason, and why distillation beat RL on the same small model"
   - "What the results tables show, what failed (process rewards and tree search), and what R1 still cannot do"
   - "How to write GRPO yourself in Python and train a small model to reason on your own laptop"
 ---
 
 ## Why this paper
 
-Large language models were good at writing, but weak at hard multi-step problems such as competition maths. In 2024 one company showed that a model gets much better when it thinks for a long time before it answers. It did not say how it trained that model.
+Large language models were good at writing, but weak at hard multi-step problems such as competition maths. In 2024 one company showed that a model gets much better when it thinks for a long time before it answers. It said that it used large-scale reinforcement learning, but it did not publish the recipe.
 
-This paper shows one way, in the open. The authors took a base model and gave it only reinforcement learning, with two simple rules for reward: is the final answer right, and is the thinking inside the right tags. No human wrote an example of good reasoning. The model learned to think longer, to check its own steps and to try a new approach when the first one failed. The paper then turns this raw skill into DeepSeek-R1, a model that matched the best closed reasoning model of the time, and releases the weights.
+This paper shows one way, in the open. For the first model, R1-Zero, the authors took a base model and gave it only reinforcement learning. Two simple rules gave the reward: is the final answer right, and is the thinking inside the right tags. This model was not fine-tuned on any worked solution. It learned to think longer, to check its own steps and to try a new approach when the first one failed. The paper then turns this raw skill into DeepSeek-R1, and releases the weights. Its reported scores on reasoning tests were close to those of OpenAI's o1, the strongest closed reasoning model of the time.
 
 The paper also shows that the reasoning of a big model can be copied into small models with plain fine-tuning. A 1.5-billion-parameter model trained this way runs on a laptop, and we use it in this series.
 
@@ -62,7 +62,7 @@ Each part follows the paper's own sections. A part has two or three pages, and e
    - [How R1 Is Scored](part-7-results-failures-and-limits.md): pass@1, sampling and error bars.
    - [Pass@k, Majority Vote, and Table 4](r1-pass-at-k-voting-and-table-4.md): what the results show.
    - [Two Failed Ideas, and the Limits of R1](r1-failed-ideas-and-limits.md): process rewards and tree search.
-8. **Train a reasoner from scratch**: the whole method in one short Python package.
+8. **GRPO from scratch on a pretrained model**: the whole method in one short Python package.
    - [The Prompt, the Rewards, the Samples](part-8-train-a-reasoner-from-scratch.md): from a question to scored answers.
    - [GRPO as Code](r1-grpo-as-code.md): each equation, its line and its test.
    - [The Laptop Run](r1-the-laptop-run.md): what 122 steps of GRPO did to a small model.

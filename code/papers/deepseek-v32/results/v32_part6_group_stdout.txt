@@ -12,6 +12,6 @@ PyTorch gives             0.0375
  8 of 16 right: mean only 0.5000   divided by std 1.0000   (2.00 times larger)
 15 of 16 right: mean only 0.0625   divided by std 0.2582   (4.13 times larger)
 
--- DeepSeekMath-V2, a proof with a gap: true score 0.5 (format and self-check quality both 1)
+-- DeepSeekMath-V2, a proof with a gap: verifier score 0.5 (format and self-check quality both 1)
 says "there is a gap"  reward = 0.76 x 0.5 + 0.24 x 1.0 = 0.62
 says "it is perfect"   reward = 0.76 x 0.5 + 0.24 x 0.5 = 0.50

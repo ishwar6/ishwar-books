@@ -1,6 +1,7 @@
 """SVG figures for Part 3, drawn from results/part3.json and results/part3_run.json (run r1_part3.py and
 r1_part3_run.py first). Writes results/figs_part3.json. CSS classes only, never colours."""
 import json, os
+from html import escape
 from figlib import svg, text, box, arrow
 from samfig import token, line
 
@@ -63,7 +64,7 @@ F['p3_pipeline'] = svg(X[-1] + CW[-1] + 20, y0 + ch + 80, 'The reward pipeline f
 # ---------------------------------------------------------------- 3. what a raw base model already does (our run)
 T = R['totals']
 metrics = [('think', 'has <think> and </think>'), ('answer_tag', 'has <answer> and </answer>'),
-           ('fmt', 'strict format (reward 1)'), ('acc', 'right answer'), ('both', 'right answer and format')]
+           ('fmt', 'strict format (reward 1)'), ('acc', 'accuracy point'), ('both', 'accuracy and format')]
 models = list(T)
 names = {'Qwen/Qwen2.5-Math-1.5B': 'Qwen2.5-Math-1.5B', 'Qwen/Qwen2.5-0.5B': 'Qwen2.5-0.5B'}
 b = []
@@ -78,7 +79,7 @@ for i, (k, lab) in enumerate(metrics):
         v = T[mid][k]
         ww = max(2, pw * v / 32)
         yy = y + j * (barh + 2)
-        b.append(f'<g class="mark"><title>{names[mid]}, {lab}: {v} of 32</title>'
+        b.append(f'<g class="mark"><title>{names[mid]}, {escape(lab)}: {v} of 32</title>'
                  f'<rect class="s{j + 1}" x="{L}" y="{yy:.1f}" width="{ww:.1f}" height="{barh}" rx="3"/></g>')
         b.append(text(L + ww + 6, yy + barh - 3, f'{v}/32', 't-val'))
 for t in (0, 8, 16, 24, 32):
@@ -87,7 +88,7 @@ for t in (0, 8, 16, 24, 32):
     b.append(text(xx, top + len(metrics) * rowh + 10, str(t), 't-tick', 'middle'))
 b.append(text(L + pw / 2, top + len(metrics) * rowh + 30, 'answers out of 32 (4 questions x 8 samples)', 't-tick', 'middle'))
 F['p3_counts'] = svg(L + pw + 70, top + len(metrics) * rowh + 44, 'Bar chart of 32 sampled answers per base model in the '
-                     'Table 1 template: how many have think tags, answer tags, the strict format, the right answer, and '
+                     'Table 1 template: how many have think tags, answer tags, the strict format, the accuracy point, and '
                      'both.', b)
 
 json.dump(F, open(os.path.join(HERE, 'results', 'figs_part3.json'), 'w'))

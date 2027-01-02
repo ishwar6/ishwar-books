@@ -20,7 +20,7 @@ def update(a, b, score, K=32):
     return a + step, b - step
 
 
-log('-- the formula')
+log('-- the formula, if there are no draws')
 for gap in (0, 4, 100, 200, 400):
     log(f'rating gap {gap:>3}: the stronger one wins {expected(gap, 0):.1%} of the games')
 log(f'1600 loses to 1400, K = 32: new ratings {update(1600, 1400, 0)[0]:.1f} and {update(1600, 1400, 0)[1]:.1f}')
@@ -36,7 +36,7 @@ for votes in (100, 1000, 3500, 25000):
         p = min(max(wins / votes, 1e-3), 1 - 1e-3)
         gaps.append(abs(400 * math.log10(p / (1 - p))))       # the rating gap that explains this share of wins
     gaps.sort()
-    log(f'{votes:>6,} votes: typical false gap {gaps[500]:>5.1f} points, 1 arena in 20 shows more than {gaps[950]:>5.1f}')
+    log(f'{votes:>6,} votes: median false gap {gaps[500]:>5.1f} points, 95th percentile {gaps[950]:>5.1f}')
     rows.append([votes, gaps[500], gaps[950]])
 
 log()
@@ -49,7 +49,7 @@ out = {}
 for a, b in (('V3.2-Exp thinking', 'V3.1-Terminus thinking'), ('V3.2-Exp', 'V3.1-Terminus')):
     gap = A[a][0] - A[b][0]
     half = math.hypot((A[a][2] - A[a][1]) / 2, (A[b][2] - A[b][1]) / 2)
-    log(f'{a} minus {b}: {gap:+.1f}, 95% margin {half:.1f}: from {gap - half:+.1f} to {gap + half:+.1f}')
-    log(f'   as games: {expected(gap, 0):.1%} wins, somewhere from {expected(gap - half, 0):.1%} to {expected(gap + half, 0):.1%}')
+    log(f'{a} minus {b}: {gap:+.1f}, 95% margin {half:.1f} if independent: from {gap - half:+.1f} to {gap + half:+.1f}')
+    log(f'   expected score in 100 votes: {100 * expected(gap, 0):.1f}, somewhere from {100 * expected(gap - half, 0):.1f} to {100 * expected(gap + half, 0):.1f}')
     out[a] = [gap, half]
 save('v32_part5_elo', {'equal': rows, 'arena': A, 'gaps': out})

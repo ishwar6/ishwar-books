@@ -1,0 +1,7 @@
+{"part-5-heavily-compressed-attention": {"centre": "HCA", "say": "The whole page: press so hard that you can read every finished card, and keep the newest pages in full.", "branches": [
+ {"t": "The heavy press", "c": 4, "n": ["128 tokens become one card", "a million tokens: 8,192 cards", "no scorer, read all finished ones"]},
+ {"t": "The window", "c": 1, "n": ["the newest 128 tokens in full", "fills the gap of the unfinished card"]},
+ {"t": "Positions", "c": 2, "n": ["a card is also a value", "so the answer is turned back", "its turn shows only the distance"]},
+ {"t": "The sink", "c": 3, "n": ["entries may get less than 100%", "one more term under the line"]},
+ {"t": "Our test", "c": "bad", "n": ["averages of 4: 4.4% of the extra loss back", "averages of 128: nothing measurable"]},
+ {"t": "In training", "c": 0, "n": ["a long row lies on many GPUs", "each sends its last entries on"]}]}}

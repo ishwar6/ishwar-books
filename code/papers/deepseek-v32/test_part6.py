@@ -119,9 +119,13 @@ says('= {:.2f}\n$$', top); says('1 - 0.5 / 0.01 = {:.0f}', 1 - .5 / .01); near(E
 # the real model: the page repeats the saved results
 d = load('real'); f, s = d['0.9'], d['0.5']; m, q = f['means'], s['means']
 says('error of the exact average | {:.1f}% | {:.1f}%', 100 * (m[1] / m[0] - 1), 100 * abs(m[2] / m[0] - 1)); says('error of the slope | {:.1f}% | {:.1f}%', 100 * m[6] / m[5], 100 * m[7] / m[5])
-says('exact average | {:,.0f}% | {:.1f}%', 100 * (q[1] / q[0] - 1), 100 * abs(q[2] / q[0] - 1)); says('largest weight, all words | {:,.0f} | {:.1f}', *s['max']); says('far below the reference | {:,.0f} | {:.1f}', *s['low_max'])
-says('gave {:.3f} where the truth is {:.3f}', m[4], m[0]); says('Equation 7 was {:.1f}, more than the {:.1f}', f['max'][1], f['max'][0])
+says('exact average | {:,.0f}% | {:.1f}%', 100 * (q[1] / q[0] - 1), 100 * abs(q[2] / q[0] - 1)); says('largest size of a weight, all 7,200 written tokens | {:,.0f} | {:.1f}', *s['max']); assert (s['n'], s['low']) == (7200, 28); says('the 28 written tokens far below the reference | {:,.0f} | {:.1f}', *s['low_max'])
+says('gave {:.3f} where the truth is {:.3f}', m[4], m[0]); says('Equation 7 had the size {:.1f}, more than the {:.1f}', f['max'][1], f['max'][0])
 o, n, r = f['tops']['Equation 7']; near(n / o * math.log(n / r), f['max'][1], 1e-3); says('new chance of {:.2f} that', n); says('about {:.0f} in 100 billion', r * 1e11)
 assert 'TOPCAUSE' not in PAGE and s['tops']['k3'][1] < s['tops']['k3'][2] / 10      # the 7,278 belongs to a word far below the reference
-for t in ('0.1551', '0.2695', '4,999', '0.004', '60.5%', '7,278', '0.0375', '1.125', '-0.15'): assert t in MAPS
+for t in ('0.1551', '0.2695', '-4,999', '-0.004', '60.5%', '-7,278', '0.0375', '1.125', '-0.15'): assert t in MAPS
+# the added worked numbers: the slope of "cup" from the weights, and a tiny old chance
+says('0.25 \\times (0.60 \\times {:.4f} + 0.10 \\times (-4)) = {:+.4f}$$', w3[0], by(w3, old)[1]); near(w3[2], -4)
+says('Equation 7 is about {:,.0f}. The weight of $$k_3$$ is only {:.0f} there', .01 / 1e-6 * math.log(.01 / .25), 1 - .25 / .01)
+says('$$k_3$$ is {:.1f}% too high', 100 * (m[1] / m[0] - 1)); assert s['low_max'][1] < s['low_max'][0] and f['low_max'][1] < f['low_max'][0]
 print(f'Part 6: {checks} checks passed')

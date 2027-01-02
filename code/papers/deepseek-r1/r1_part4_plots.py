@@ -69,6 +69,8 @@ log('  ' + ', '.join(f'{s}: {v:.0f}' for s, v in length))
 jump = [(s, float(a[abs(a[:, 0] - s) <= 50, 1].mean())) for s in range(8000, 8901, 100)]
 log('  around the change of the limit: ' + ', '.join(f'{s}: {v:.0f}' for s, v in jump))
 log(f'  last point: step {a[-1, 0]:.0f}, {a[-1, 1]:.0f} tokens')
+flat = a[(a[:, 0] >= 4500) & (a[:, 0] <= 6500)]
+log(f'  steps 4,500 to 6,500, the drawn curve itself: lowest {flat[:, 1].min():.0f} near step {flat[flat[:, 1].argmin(), 0]:.0f}, highest {flat[:, 1].max():.0f} near step {flat[flat[:, 1].argmax(), 0]:.0f}')
 k = a[:, 0] <= 8200
 slope, cut = np.polyfit(a[k, 0], a[k, 1], 1)
 log(f'  straight-line fit up to step 8,200: {cut:.0f} + {slope:.2f} tokens per step')

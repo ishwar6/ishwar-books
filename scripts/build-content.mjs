@@ -536,8 +536,8 @@ const metaOf = (p) => {
 function partLabelOf(p) { return p.data.label ?? `Part ${p.data.part}` }
 function partOfOf(p) {
   if (p.data.label) return p.data.label
-  // numbered parts only; Part 2.1 and Part 2.2 are two pages of one part
-  const n = new Set(papers.find((x) => x.slug === p.paper)?.parts.filter((x) => x.data.part).map((x) => Math.floor(x.data.part))).size
+  // the highest number, because a part can be missing; Part 2.1 and Part 2.2 are two pages of one part
+  const n = Math.max(...papers.find((x) => x.slug === p.paper).parts.filter((x) => x.data.part).map((x) => Math.floor(x.data.part)))
   return `Part ${p.data.part} of ${n}`
 }
 const paperShort = (slug) => papers.find((x) => x.slug === slug)?.data.short ?? pretty(slug)

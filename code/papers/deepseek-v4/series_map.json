@@ -1,0 +1,30 @@
+{
+  "pages": {},
+  "series": {
+    "papers/deepseek-v4": {
+      "centre": "DeepSeek-V4",
+      "at": "below: The series on one map",
+      "branches": [
+        {"t": "The story", "c": 0, "pages": {"papers/deepseek-v4/background-the-road-to-v4": "from V3.2 to V4, and after"}},
+        {"t": "Idea and machine", "c": 1, "pages": {
+          "papers/deepseek-v4/part-1-the-big-idea": "notes that grow with each word",
+          "papers/deepseek-v4/part-2-the-whole-machine": "every weight counted",
+          "papers/deepseek-v4/part-3-safer-shortcuts": "four copies mix by strict rules"}},
+        {"t": "A million tokens", "c": 3, "pages": {
+          "papers/deepseek-v4/part-4-compressed-sparse-attention": "one card for 4 tokens",
+          "papers/deepseek-v4/part-5-heavily-compressed-attention": "one card for 128 tokens",
+          "papers/deepseek-v4/part-6-the-memory-bill": "each byte counted"}},
+        {"t": "Learn and compute", "c": 2, "pages": {
+          "papers/deepseek-v4/part-7-the-muon-optimizer": "every direction gets a voice",
+          "papers/deepseek-v4/part-8-the-engine-room": "nobody waits"}},
+        {"t": "One model", "c": 4, "pages": {
+          "papers/deepseek-v4/part-10-specialists-and-habits": "think, remember, call a tool",
+          "papers/deepseek-v4/part-11-one-student-many-teachers": "more than ten teachers, one student",
+          "papers/deepseek-v4/part-12-small-numbers-and-interruptions": "four bits and pulled plugs"}},
+        {"t": "What came out", "c": 3, "pages": {
+          "papers/deepseek-v4/part-13-results": "when is a gap real?",
+          "papers/deepseek-v4/part-14-real-work-and-limits": "daily work, open questions"}}
+      ]
+    }
+  }
+}

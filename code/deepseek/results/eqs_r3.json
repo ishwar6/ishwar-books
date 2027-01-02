@@ -35,7 +35,7 @@
   ],
   "kind": "derived",
   "source": "Our equation for the words of DeepSeek-R1 v1, §2.2.2",
-  "url": "https://arxiv.org/abs/2501.12948",
+  "url": "https://arxiv.org/abs/2501.12948v2",
   "matters": "It decides which answers are pushed up; a checker that misreads fractions would teach the model to avoid them.",
   "at": "accuracy-rewards",
   "main": false,
@@ -49,7 +49,7 @@
   ],
   "kind": "paper",
   "source": "The sum: DeepSeek-R1, later long version, Eq. 4. The strict format rule is ours",
-  "url": "https://arxiv.org/abs/2501.12948",
+  "url": "https://arxiv.org/abs/2501.12948v2",
   "matters": "It is the only number that reaches the weights; with equal weights, only an answer with both points stands out.",
   "at": "format-rewards",
   "main": true,
@@ -57,7 +57,7 @@
  },
  {
   "id": "r3-gao",
-  "name": "The true quality while RL chases a learned reward",
+  "name": "The gold score while RL chases a learned reward",
   "tex": [
    "R_{RL}(d) = d\\,\\big(\\alpha - \\beta \\log d\\big)"
   ],
@@ -78,7 +78,7 @@
   "kind": "derived",
   "source": "Our derivation from the fit of Gao et al. (2022)",
   "url": "https://arxiv.org/abs/2210.10760",
-  "matters": "After this point each step of RL makes the model worse while its reward still rises.",
+  "matters": "After this point the gold score falls on average while the learned reward still rises.",
   "at": "the-peak-as-an-equation",
   "main": false,
   "ok": true
@@ -106,6 +106,30 @@
   "url": "",
   "matters": "A careless rule pays full reward to an answer that contains no maths at all.",
   "at": "hacking-a-weak-reward-on-purpose",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-holes",
+  "name": "What the weak and the strict rule accept",
+  "tex": [],
+  "kind": "count",
+  "source": "The functions of the article",
+  "url": "",
+  "matters": "A reward pays for what it checks and not for what we meant, so each rule needs tests with bad answers.",
+  "at": "hacking-a-weak-reward-on-purpose",
+  "main": false,
+  "ok": true
+ },
+ {
+  "id": "r3-recheck",
+  "name": "The saved answers of the base models, read in two ways",
+  "tex": [],
+  "kind": "count",
+  "source": "results/part3_run.json",
+  "url": "",
+  "matters": "The same answers get another score when the library, and not our function, looks for the final answer.",
+  "at": "our-run-what-a-raw-base-model-does-with-table-1",
   "main": false,
   "ok": true
  }

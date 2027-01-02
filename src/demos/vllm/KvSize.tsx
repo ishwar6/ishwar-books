@@ -160,7 +160,7 @@ export default function KvSize() {
         <Info>{cell}</Info>
       </Fig>
       <p className="vllm-demo-note">
-        Our real vLLM run on a Colab T4 used the same rule: 28,672 bytes per token for Qwen2.5-1.5B and 8.38 GB of cache gave 313,920 token slots,
+        Our real vLLM run on a Colab T4 used the same rule: 28,672 bytes per token for Qwen2.5-1.5B and 8.38 GiB of cache gave 313,920 token slots,
         enough for 76 requests of 4,096 tokens. See <More to={COLAB}>LLM Inference, Part 8</More>.
       </p>
     </Part>

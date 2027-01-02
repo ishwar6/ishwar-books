@@ -7,9 +7,9 @@ date: 2027-01-01
 tags: [deepseek, sparse-attention, reinforcement-learning, agents, llm]
 ---
 
-Think of a student in an open-book exam. Before writing each word of the answer, this student reads the whole book again, from page one. The answers are good, but the exam never ends.
+Think of a student in an open-book exam. The student keeps a note for every page. Before writing each word of the answer, this student goes through every note again, from page one. The answers are good, but the exam never ends.
 
-A language model works like that student. DeepSeek-V3.2 is about teaching it to open the book at the right page. Each piece below shows the lines of the paper, then explains them.
+A language model with full attention works much like that student. DeepSeek-V3.2 is about teaching it to open the book at the right page. Each piece below shows the lines of the paper, then explains them.
 
 ## The title {§Title}
 
@@ -22,7 +22,11 @@ A language model works like that student. DeepSeek-V3.2 is about teaching it to 
 >
 > "Open" means that you can download the model and run it yourself. The best models of 2025 were mostly closed: you could use them online, but you could not download them. The title promises to bring an open model close to those.
 
-The model appeared in December 2025. It starts from DeepSeek-V3.1-Terminus, which builds on the design of [DeepSeek-V3](/writings/deepseek-2-the-v3-architecture). It practises with GRPO, the method of [DeepSeek-R1](/papers/deepseek-r1). You do not need to read those first. The new part is how the model looks back through a text.
+The model appeared in December 2025. It starts from DeepSeek-V3.1-Terminus, which builds on the design of [DeepSeek-V3](/writings/deepseek-2-the-v3-architecture). It practises with Group Relative Policy Optimization (GRPO), a kind of reinforcement learning. The model writes several answers to one question. Rules or reward models score them, and training compares each score with the group average.
+
+GRPO came from the DeepSeekMath paper, and [DeepSeek-R1](/papers/deepseek-r1) used it too. You do not need to read those first.
+
+Compared with V3.1-Terminus, the new part of the design is how the model looks back through a text. DeepSeek first released it in September 2025, as V3.2-Exp. The December model keeps that design and trains further.
 
 ## Four words that you need
 
@@ -47,7 +51,7 @@ The model appeared in December 2025. It starts from DeepSeek-V3.1-Terminus, whic
 >
 > **What it means:**
 >
-> Picture our student again. First, the student rereads everything, so long books take too long. Second, the student read a whole library but did few practice exams. Third, the student is good on paper but lost in a real workshop, with real tools.
+> Picture our student again. First, the student goes through every note each time, so long books take too long. Second, the student read a whole library but did few practice exams. Third, the student is good on paper but lost in a real workshop, with real tools.
 >
 > One task shows how the three are linked. A model must repair a Python program. It reads the code, changes it, runs the tests and reads the errors. Each try adds more text, so looking back costs more and more. Cheaper reading pays for more practice.
 
@@ -103,7 +107,7 @@ $$
 \text{pairs}(L, k) = kL - \frac{k\,(k-1)}{2}
 $$
 
-Every token reads $$k$$, so start with $$kL$$. The first few tokens have less than $$k$$ to read, so take away what they miss. With $$L = 8$$ and $$k = 2$$: $$16 - 1 = 15$$.
+Every token reads $$k$$, as far as it can, so start with $$kL$$. The first few tokens have less than $$k$$ to read. Token 1 misses $$k - 1$$, token 2 misses $$k - 2$$, and so on. By the trick above, they miss $$1 + 2 + \dots + (k-1) = k(k-1)/2$$ in total, so take that away. With $$L = 8$$ and $$k = 2$$: $$16 - 1 = 15$$.
 
 > [!TIP] Try it yourself
 > Run this. You should get 36 and 15. Then set `k = L`. What do you expect to see?
@@ -126,7 +130,7 @@ A count is not a clock. So we also timed full attention, and only full attention
 
 [![Terminal: pairs for five text lengths, then the time of full attention for 2,048 to 16,384 tokens](/img/papers/deepseek-v32/v32_part1_pairs-run.png)](/img/papers/deepseek-v32/v32_part1_pairs-run.png)
 
-Look at the last block. Each line has twice the tokens of the line above, and takes 3.5 to 5.4 times as long. The count says about 4. Time also depends on the memory of the machine and on how the sum is done, so the two never match exactly.
+Look at the last block. Each line has twice the tokens of the line above, and takes 3.5 to 5.4 times as long. The count says about 4. Our simple code computes the full square of scores and then hides the future, so it does about twice the pairs that we counted. Doubling the text still makes that square four times larger. The times are the fastest of eight runs, and they also depend on the memory of the machine.
 
 > [!PAPER] · Abstract · page 1
 > [![The abstract introduces DeepSeek Sparse Attention](/img/papers/deepseek-v32/p1-abstract-dsa.png)](/img/papers/deepseek-v32/p1-abstract-dsa.png)
@@ -155,7 +159,7 @@ What word comes next? You did not need to reread the part about the cat. Does th
 
 [![Terminal: the next token is te, and the most read tokens include apot, te and blue from the first sentence](/img/papers/deepseek-v32/v32_part1_pick-run.png)](/img/papers/deepseek-v32/v32_part1_pick-run.png)
 
-It says " te", the start of "teapot", with probability 0.95. The list shows its attention, averaged over all layers and heads.
+It says " te", the start of "teapot", with probability 0.95. The list shows its attention. The model works in 24 steps, called **layers**, and each layer has 14 **heads** that can look for different things. Here we take the average of them all.
 
 Two tokens are not in the list. The first token of the text takes 31% of all attention, and the current token takes 9%. We set them aside and share out the rest as 100%. Of that rest, "apot" gets the most. It stands at place 11, far back in the first sentence. " te" and " blue" from that sentence are in the list too.
 
@@ -185,10 +189,12 @@ Here $$p_i$$ is the probability that the model gave to the true token number $$i
 
 Now each token may keep only $$k$$ tokens, in every layer. We choose them in four ways:
 
-- **best**: the tokens with the most attention
-- **recent**: the last $$k$$ tokens
+- **best**: the tokens with the most attention, chosen again in each layer, with its heads added up
+- **recent**: the last $$k$$ tokens, the current one included
 - **recent + first**: the first token, and the last $$k - 1$$
 - **random**: any $$k$$ tokens
+
+Each head then works out its shares again over the kept tokens, so they add up to 100%.
 
 Which one wins? Make a guess before you read on.
 
@@ -202,13 +208,17 @@ Which one wins? Make a guess before you read on.
 
 {{FIG:cut|The lowest line barely moves. With the 64 best tokens, the model predicts almost as well as with all of them. With random tokens, it is lost.}}
 
-Two lessons. First, 64 good tokens do almost the work of all. On average, 64 is only about 4% of what these tokens could read. Second, look at the two "recent" rows. One single token, the first, brings the loss from 4.874 down to 2.948. A model leans on it.
+Two lessons.
+
+First, 64 good tokens do almost the work of all. The tokens that we score could read 1,536 tokens on average, so 64 is only about 4%.
+
+Second, look at the two "recent" rows. We give up one recent token and keep the first token of the text instead. The loss falls from 4.874 to 2.948. In this test, keeping the first place open helped the "recent" rule a lot.
 
 So in this test, a model can skip most of its reading and lose little, **if it skips the right part**. The hard part is to know which tokens to keep.
 
 <details><summary>How we ran it: the code, the full output and the details</summary>
 
-The text is 8 pieces of 2,048 tokens from the WikiText-2 test set. We score the second half of each piece, which makes 8,184 predictions. The heart of the code ranks the tokens, keeps the top `KEEP`, and hides the rest:
+The text is 8 pieces of 2,048 tokens from the WikiText-2 test set. We score the second half of each piece. Its last token has no next token to predict, so that makes $$8 \times 1{,}023 = 8{,}184$$ predictions. The heart of the code ranks the tokens, keeps the top `KEEP`, and hides the rest:
 
 ```python
 scores = scores.masked_fill(later, -torch.inf)    # never look at the future
@@ -217,6 +227,7 @@ rank = rank.masked_fill(later, -1.0)
 chosen = rank.topk(KEEP, -1).indices              # the places of the best tokens
 keep = torch.zeros_like(rank, dtype=torch.bool).scatter_(-1, chosen, True)
 scores = scores.masked_fill(~(keep & ~later).unsqueeze(1), -torch.inf)
+w = scores.float().softmax(-1).nan_to_num(0.0).to(value.dtype)    # share out 100% again
 ```
 
 [![Terminal: the loss for k from 16 to 512 with four ways to choose the tokens](/img/papers/deepseek-v32/v32_part1_cut-run.png)](/img/papers/deepseek-v32/v32_part1_cut-run.png)
@@ -228,7 +239,7 @@ The check line shows that our code gives the same loss as the library when nothi
 > [!WARNING] What this test does not show
 > Our "best" list cheats: it needs full attention first. Every token is still in the text, and each layer makes its own choice. So this is not the same as deleting words. It is also one small model, one kind of text, and pieces of 2,048 tokens, not 128,000.
 
-That leaves the real question of the paper: **how do you find the best tokens without reading everything first?** DeepSeek's answer is a tiny, cheap scorer called the **lightning indexer**. It is the small card in our library, and it is the topic of [Part 2](part-2-the-lightning-indexer.md).
+That leaves the real question of the paper: **how do you guess the best tokens before the expensive reading?** DeepSeek's answer is a tiny, cheap scorer called the **lightning indexer**. It still glances at every token, but each glance costs little. It is the small card in our library, and it is the topic of [Part 2](part-2-the-lightning-indexer.md).
 
 ## Practise more, and practise with tools {§Abstract}
 
@@ -243,7 +254,7 @@ The other two answers need only a short look now.
 >
 > More practice should help. But long practice can also go wrong, like a student who picks up bad habits. Parts 6 and 7 show the repairs.
 >
-> Speciale is a second version that was punished less for long answers during practice. It often scores higher, and each answer costs more. For the contests it also made many tries. Part 11 tells that story.
+> Speciale is a second version that was punished less for long answers during practice. It scores higher on the reasoning tests of Table 3, and its answers are longer on average, so they cost more. For the contests it also made many tries. Part 11 tells that story.
 
 > [!PAPER] · Abstract · page 1
 > [![The abstract on the pipeline that makes agent tasks](/img/papers/deepseek-v32/p1-abstract-agents.png)](/img/papers/deepseek-v32/p1-abstract-agents.png)
@@ -265,11 +276,13 @@ The other two answers need only a short look now.
 >
 > **What it means:**
 >
+> In this chart, V3.2 uses thinking and GPT-5 uses high effort. The scores below are percentages of tasks solved, with one try for each.
+>
 > Start with one group, AIME 2025, a maths contest. V3.2 scores 93.1, GPT-5 scores 94.6 and Gemini 3.0 Pro scores 95.0. Those are close. Speciale scores 96.0.
 >
 > Now look at Terminal Bench 2.0, where the model works in a terminal. V3.2 scores 46.4, GPT-5 scores 35.2 and Gemini 3.0 Pro scores 54.2. Be careful here. The model works inside a helper program. The one called Terminus did not fit the thinking mode of V3.2, so the paper used another. With Terminus and no thinking, V3.2 scores 39.3.
 >
-> The authors ran these comparisons themselves. On HLE, a very hard general exam, V3.2 has 25.1. GPT-5 is close, with 26.3, and Gemini 3.0 Pro is far ahead, with 37.7.
+> The paper does not say who ran every rival model on every test. HLE is a very hard general exam. On its text-only questions, without search, V3.2 has 25.1. GPT-5 is close, with 26.3, and Gemini 3.0 Pro is far ahead, with 37.7. With the official prompt of the exam, V3.2 has 23.9.
 >
 > There is also a slip in the chart. The caption says that HMMT is the February contest, and the bar of V3.2 says 90.2. But Table 2 gives V3.2 92.5 for February and 90.2 for November.
 
@@ -290,15 +303,15 @@ One more thing to keep in mind: the chart compares whole models. It cannot tell 
 
 Say the answer aloud before you open it.
 
-<details><summary>Why does twice the text cost about four times the work?</summary>
+<details><summary>Why does twice the text cost full attention about four times the work?</summary>
 
-There are twice as many tokens, and each has about twice as many tokens to look at. Two times two is four.
+There are twice as many tokens, and on average each has about twice as many tokens to look at. Two times two is four.
 
 </details>
 
 <details><summary>Why did the best 64 tokens do so much better than 64 random ones?</summary>
 
-Most of the attention falls on a few tokens. The best 64 hold the ones that matter, such as "teapot". A random 64 mostly misses them.
+Much of the attention falls on a few tokens. The best 64 hold those, and a random 64 mostly misses them. (We saw this on the Wikipedia texts. The teapot story has only 53 tokens, so a limit of 64 would hide nothing.)
 
 </details>
 

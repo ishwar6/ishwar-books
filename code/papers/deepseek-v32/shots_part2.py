@@ -7,7 +7,7 @@ JOBS = [
     dict(name='p2-two-parts', page=2, anchor='The prototype of DSA primarily consists', highlight=['two components: a lightning', 'indexer and a fine-grained token selection mechanism'],
          above=4, end='selection mechanism.'),
     dict(name='p2-equation1', page=2, anchor='The lightning indexer computes the index score', highlight=['determining which tokens to be selected by the query token'],
-         above=4, end='(1)', below=12),
+         above=4, below=62),
     dict(name='p2-relu-fp8', page=2, anchor='We choose ReLU as the', highlight=['We choose ReLU', 'small', 'number of heads and can be implemented in FP8'],
          above=32, end='efficiency is remarkable.'),
     dict(name='p2-still-square', page=4, anchor='DSA reduces the core attention complexity', highlight=['Although the lightning indexer still has a complexity', 'it requires much less computation'],

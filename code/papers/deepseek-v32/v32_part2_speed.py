@@ -1,9 +1,10 @@
 """Part 2b: the work for ONE new token in ONE layer, with the real sizes of DeepSeek-V3.2 and random numbers.
 Sizes from DeepSeek's config_671B_v3.2.json: 128 attention heads, a cache entry of 512 + 64 = 576 numbers for each token,
-64 indexer heads of 128 numbers, and 2,048 tokens kept."""
-import statistics, time
+64 indexer heads of 128 numbers, and 2,048 tokens kept.
+Usage: python v32_part2_speed.py [--saved]   (--saved prints the saved times again, without a new measurement)"""
+import json, os, statistics, sys, time
 import torch
-from common import Log, heavy, save
+from common import RESULTS, Log, heavy, save
 
 log = Log('v32_part2_speed')
 DEV = 'mps' if torch.backends.mps.is_available() else 'cpu'
@@ -36,17 +37,36 @@ def clock(f, runs=25):
     return statistics.median(ts)
 
 
-rows = []
-with heavy('v32 part2 speed'):
+def head():
     log()
     log(f'one new token, one layer, on {DEV} (median of 25 runs, ms)')
-    log(f'{"tokens":>8} {"read all":>9} | {"score all":>9} {"pick+read 2,048":>16} {"together":>9} | {"faster":>7}')
+    log(f'{"tokens":>8} {"read all":>9} | {"score all":>9} {"est. pick+read":>16} {"together":>9} | {"faster":>7}')
+
+
+def line(L, full, s, both):
+    log(f'{L:>8,} {full:>9.2f} | {s:>9.2f} {both - s:>16.2f} {both:>9.2f} | {full / both:>6.1f}x')
+
+
+def foot():
+    log('est. pick+read = together minus score all; it was not timed alone')
+
+
+if '--saved' in sys.argv:
+    head()
+    for r in json.load(open(os.path.join(RESULTS, 'v32_part2_speed.json')))['rows']:
+        line(*r)
+    foot()
+    sys.exit()
+rows = []
+with heavy('v32 part2 speed'):
+    head()
     for L in (8192, 32768, 131072):
         c, ki = torch.randn(L, DC, device=DEV), torch.randn(L, DI, device=DEV)
         q, qi, w = torch.randn(H, DC, device=DEV), torch.randn(HI, DI, device=DEV), torch.randn(HI, device=DEV)
         full = clock(lambda: read(q, c))
         s = clock(lambda: score(qi, w, ki))
         both = clock(lambda: read(q, c[score(qi, w, ki).topk(TOP).indices]))
-        log(f'{L:>8,} {full:>9.2f} | {s:>9.2f} {both - s:>16.2f} {both:>9.2f} | {full / both:>6.1f}x')
+        line(L, full, s, both)
         rows.append([L, full, s, both])
+    foot()
 save('v32_part2_speed', {'rows': rows})

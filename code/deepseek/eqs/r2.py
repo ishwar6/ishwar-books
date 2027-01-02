@@ -160,7 +160,7 @@ def J_eq1(rho, A, x, eps, beta):
     tex=r'''\mathcal{J}_{GRPO}(\theta) = \mathbb{E}\Big[q \sim P(Q),\ \{o_i\}_{i=1}^{G} \sim \pi_{\theta_{old}}(O \mid q)\Big]
 \frac{1}{G}\sum_{i=1}^{G}\left( \min\!\left( \frac{\pi_\theta(o_i \mid q)}{\pi_{\theta_{old}}(o_i \mid q)} A_i,\ \text{clip}\!\left(\frac{\pi_\theta(o_i \mid q)}{\pi_{\theta_{old}}(o_i \mid q)}, 1-\varepsilon, 1+\varepsilon\right) A_i \right) - \beta\, \mathbb{D}_{KL}\!\left(\pi_\theta \,\|\, \pi_{ref}\right) \right)''',
     kind='paper', source='DeepSeek-R1 v1, Eq. 1', url=R1,
-    matters='It is the whole training rule of R1-Zero in one line: raise the better answers, in small steps, near the start.', at='equation-1-term-by-term', main=True)
+    matters='It is the whole training rule of R1-Zero in one line: raise the better answers, in small steps, with a pull toward a reference.', at='equation-1-term-by-term', main=True)
 def _():
     # the worked group of the third page
     rho, A = [1.3, .9, .7, 1.1], adv([1, 0, 0, 1])
@@ -203,7 +203,7 @@ def _():
 @eq('r2-ratio-slope', 'The gradient of the ratio is the policy gradient at ratio 1',
     tex=r'\nabla_\theta\, \rho_i = \frac{\nabla_\theta\, \pi_\theta(o_i \mid q)}{\pi_{\theta_{old}}(o_i \mid q)} = \rho_i\, \nabla_\theta \log \pi_\theta(o_i \mid q)',
     kind='derived', source='Our derivation; PPO, §3, states that the objectives agree to first order at ratio 1', url=PPO,
-    matters='It ties Equation 1 to REINFORCE: the first step on a batch is a plain policy gradient step.', at='the-ratio-how-much-more-likely-is-this-answer-now')
+    matters='It ties Equation 1 to REINFORCE: the first step on a batch has the form of REINFORCE, with the group advantage as the weight.', at='the-ratio-how-much-more-likely-is-this-answer-now')
 def _():
     for s in range(20):
         g = rng(s); z, old = g.normal(size=5), softmax(g.normal(size=5))
@@ -215,7 +215,7 @@ def _():
     tex=r'\min\!\big(\rho A,\ \text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)\, A\big) = \begin{cases} A \cdot \min(\rho,\ 1+\varepsilon) & \text{if } A > 0 \\ A \cdot \max(\rho,\ 1-\varepsilon) & \text{if } A < 0 \\ 0 & \text{if } A = 0 \end{cases}',
     kind='derived', source='Left side: PPO, Eq. 7. The two cases are our derivation (PPO shows them in its Figure 1)', url=PPO,
     matters='Without the clip one lucky batch can move a probability very far; without the min, mistakes would be forgiven too.',
-    at='the-clip-and-the-min-small-safe-steps', main=True)
+    at='the-clip-and-the-min-no-reward-for-a-large-step', main=True)
 def _():
     g = rng()
     for _ in range(20_000):
@@ -257,12 +257,13 @@ def _():
     T = lambda a: torch.tensor(a, dtype=torch.float64)
     close(-grpo_loss(T(new), T(old), T(ref), T(A), T(mask), .2, .04).item(), J, 1e-10)       # the code of the article
     close(1.01 ** 300, 19.79, 5e-3); close(.99 ** 300, .04904, 5e-6); close(1.01 ** 1000, 20960, 5); close(1.1 ** 2, 1.21)
+    close((term(1.5, 1, .2) + term(.9, 1, .2)) / 2, 1.05); close(term((1.5 + .9) / 2, 1, .2), 1.2)   # clip first, then average
 
 
 @eq('r2-token-sum', 'The gradient of a whole answer is a sum over its tokens',
     tex=r'\nabla_\theta \log \pi_\theta(o_i \mid q) = \sum_{t=1}^{|o_i|} \nabla_\theta \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})',
     kind='derived', source='The chain rule of probability; the length effect: Liu et al. (2025), §3.1', url='https://arxiv.org/abs/2503.20783',
-    matters='It shows what the mean over tokens changes: a token of a long wrong answer is punished less.', at='the-papers-ratio-is-for-a-whole-answer-code-uses-tokens')
+    matters='It shows what the mean over tokens changes: with all else equal, a token of a long wrong answer is punished less.', at='the-papers-ratio-is-for-a-whole-answer-code-uses-tokens')
 def _():
     th = rng(2).normal(size=12); toks = [1, 0, 2, 2, 1]; old = chain(th, toks)
     # the chances of all answers of three tokens add up to 1, so the product is a real distribution
@@ -305,6 +306,8 @@ def _():
         v = np.array([k3(b / a) for a, b in zip(p, q)])
         close(float(p @ v), kl(p, q), 1e-9)
         assert abs(float(other @ v) - kl(p, q)) > 1e-4         # samples of another model give another number
+    p, half = np.array([.2, .8]), np.array([.5, .5]); old = float(half @ np.array([k3(b / a) for a, b in zip(p, half)]))
+    close(kl(p, half), .193); close(old, .339); close(100 * (old / kl(p, half) - 1), 76, .5)
     close(float(PI @ np.array([k3(b / a) for a, b in zip(PI, REF)])), .05664, 6e-6); close(kl(PI, REF), .05664, 6e-6)
 
 
@@ -352,6 +355,20 @@ def _():
         est = p * d(lambda v: k3(q / v)) + (1 - p) * d(lambda v: k3((1 - q) / (1 - v)))
         return d(lambda v: K(v, q)), est
     close(two(.2, .5)[0], -.222); close(two(.2, .5)[1], -.3); close(two(.45, .5)[0], -.0497, 6e-5); close(two(.45, .5)[1], -.05, 6e-5)
+
+
+@eq('r2-k3-repaired', 'The ratio repairs the gradient of k3',
+    tex=r'\nabla_\theta (\rho\, k_3) = \rho\, k_3\, \nabla_\theta \log \pi_\theta(o) + \rho\, (1 - x)\, \nabla_\theta \log \pi_\theta(o) = \rho\, (-\log x)\, \nabla_\theta \log \pi_\theta(o)',
+    kind='derived', source='Our derivation for DeepSeek-V3.2, §3.1, Eq. 7', url='https://arxiv.org/abs/2512.02556',
+    matters='With the ratio in front, the KL term pulls with the right force on average, also for tokens of the old policy.',
+    at='the-gradient-of-equation-2-is-a-different-kl')
+def _():
+    for s in range(20):
+        g = rng(s); z, q = g.normal(size=4), softmax(g.normal(size=4)); p = softmax(z)
+        for old in (softmax(g.normal(size=4)), p):    # an older policy, and the case of ratio 1
+            one = [num_grad(lambda v, a=a: softmax(v)[a] / old[a] * k3(q[a] / softmax(v)[a]), z) for a in range(4)]
+            for a in range(4): assert np.allclose(one[a], p[a] / old[a] * -math.log(q[a] / p[a]) * glog(z, a), atol=1e-6)
+            assert np.allclose(sum(old[a] * one[a] for a in range(4)), num_grad(lambda v: kl(softmax(v), q), z), atol=1e-6)
 
 
 @eq('r2-ppo-kl', 'The KL penalty inside the reward of PPO',
@@ -422,6 +439,8 @@ def _():
     others = lambda r: r - (r.sum() - r) / (len(r) - 1)
     close(average_push(.2, 4, others), .16, 1e-9); close(average_push(.2, 4, lambda r: r - r.mean()), .12, 1e-9)
     close(average_push(.2, 4, lambda r: adv(r) if r.std() else r * 0), .265)          # the std breaks the fixed share
+    close(sum(math.comb(4, k) * .2 ** k * .8 ** (4 - k) * math.sqrt(k / 4 * (1 - k / 4)) for k in range(5)), .265)
+    close(average_push(.2, 4, lambda r: adv(r, 1) if r.std() else r * 0), .230)
     for G in (2, 3, 8): close(average_push(.35, G, lambda r: r - r.mean()), (G - 1) / G * .35 * .65, 1e-9)
 
 

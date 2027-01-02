@@ -1,0 +1,14 @@
+V4-Flash: 86 mixing matrices, 2 for each of 43 blocks
+block 20, attention. One row for each new copy. Left: the fixed part S. Right: B after 20 rounds.
+      1.86   -3.17   -4.40   -3.24        0.991   0.003   0.002   0.004
+     -3.56    3.25   -2.32   -2.04        0.002   0.983   0.007   0.007
+     -2.60  -36.81    2.28   -2.67        0.008   0.000   0.987   0.005
+     -2.42  -38.83   -3.36    2.46        0.010   0.000   0.004   0.986
+largest error of a row or column sum: 7.6e-02. Largest spectral norm of one matrix: 1.0176
+average weight on the diagonal: 97.3% (one matrix: 62.7% to 99.4%)
+all matrices up to this one, multiplied:
+    1 matrices: spectral norm 1.0176, largest entry 0.981, smallest 0.000
+    4 matrices: spectral norm 1.0105, largest entry 0.935, smallest 0.003
+   16 matrices: spectral norm 1.0079, largest entry 0.766, smallest 0.033
+   43 matrices: spectral norm 1.0007, largest entry 0.506, smallest 0.137
+   86 matrices: spectral norm 1.0018, largest entry 0.408, smallest 0.176

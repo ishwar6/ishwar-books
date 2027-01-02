@@ -14,10 +14,12 @@ Runs on macOS arm64 (Apple M5 Pro, 64 GB), Python 3.12, PyTorch 2.14.1, transfor
 - `collectives.py`: ring all-reduce traced step by step on 4 simulated ranks, byte counts against 2(p-1)/p, all-gather, reduce-scatter and all-to-all; ring and two-step all-reduce cost tables for Llama 3.1 70B (alpha swept over 2 to 10 microseconds, an assumption); DeepSeek-V3 all-to-all bytes checked against DeepEP's published timings.
 - `layout_model.py`: a roofline model of one decode step for TP scaling (70B), one 8-GPU node (TP=8 x 1, TP=4 x 2, TP=2 x 4), 405B on two nodes (TP=16 against TP=8 x PP=2), and a pipeline schedule. Peak numbers; alpha assumed (5 us NVLink, 10 us InfiniBand).
 - `moe_routing.py`: **real routing decisions** of OLMoE-1B-7B-0924 (64 experts, top-8, 16 layers; BF16 on `mps`) over 12,288 tokens of WikiText-2 and 12,288 tokens of Python code (codeparrot-clean-valid), saved in `results/moe_picks.npz`. Then, in NumPy: per-expert load, busiest-GPU-over-average for EP 8, 16 and 64 against random routing, and load-based placement and redundant copies learned on the first half of the tokens and tested on the second. `--reuse` re-analyses the saved decisions without the model.
-- `kv_transfer.py`: KV bytes per prompt and transfer time over NVLink, 8 or 1 400 Gb/s NICs and 100 Gb/s Ethernet, checked against DistServe's OPT-66B example; exposed time with layer-by-layer sending. Prefill time assumes 50% of H100 peak.
-- `disagg_sim.py`: an iteration-level simulator of 4 H100s serving Llama 3.1 8B: colocated (prefill first, or 512-token chunked prefill) against disaggregated 1+3, 2+2 and 3+1, on a chat and a long-prompt workload, with goodput under three SLOs. Costs come from a roofline with assumed efficiencies (70% of HBM bandwidth, 50% of peak FLOP/s, 1 ms per iteration); they are not engine benchmarks.
+- `disagg_overlap.py`: the chat workload of `disagg_sim.py` again, with arithmetic and memory reads added instead of overlapped.
+- `moe_copies.py`: from the same saved decisions, how many copies were really made and how stable the 8 busiest experts are.
+- `kv_transfer.py`: KV bytes per prompt and transfer time over an NVLink path, 8 (for models on many GPUs) or 1 400 Gb/s NICs and 100 Gb/s Ethernet, checked against DistServe's OPT-66B example; exposed time with layer-by-layer sending. Prefill time assumes 50% of H100 peak.
+- `disagg_sim.py`: an iteration-level simulator of 4 H100s serving Llama 3.1 8B: colocated (prefill first, or chunked prefill with 512 or 256 tokens) against disaggregated 1+3, 2+2 and 3+1, on a chat and a long-prompt workload, with goodput under three SLOs. Costs come from a roofline with assumed efficiencies (70% of HBM bandwidth, 50% of peak FLOP/s, 1 ms per iteration); they are not engine benchmarks. Each rate pools 20 samples of traffic, and a GPU starts only requests that fit in 72 GB. Room is free again only when the iteration with the last token has ended, and a cache moves only after a decode GPU has reserved room for it. `test_disagg_sim.py` checks the arrivals, the memory limit, the cost of late chunks and, against a calculation by hand, the moment when room is free again.
 
-Outputs: `results/*.json` and `results/*_stdout.txt`. Figures: `figures.py` writes `results/figures.json`; `assemble.py` inlines them into the article. `results/graph_nodes.json` holds this part's topic-map nodes and edges, in the shape of `src/data/graph.json`, to be merged.
+Outputs: `results/*.json` and `results/*_stdout.txt`. In January 2027 some labels were made clearer in the scripts and in the saved text of `tp_demo`, `collectives` and `moe_routing` ("up to 8 redundant copies", "mean absolute output", "uses 50.0% of the layer weights"). The numbers are those of the original runs. Figures: `figures.py` writes `results/figures.json`; `assemble.py` inlines them into the article. `results/graph_nodes.json` holds this part's topic-map nodes and edges, in the shape of `src/data/graph.json`, to be merged.
 
 Screenshots: `shots_paper.py` (highlighted crops of the papers, manifest with PDF checksums in `results/shots_paper.json`), `web_shots.sh` (vLLM and SGLang docs, DeepSeek's inference overview; uses `code/sglang/docshot.mjs`), `termshots.py` (terminal pictures of the saved logs).
 
@@ -29,12 +31,16 @@ python3 -m venv /tmp/multigpu-env
 cd code/multigpu
 /tmp/multigpu-env/bin/python memory_math.py
 /tmp/multigpu-env/bin/python tp_demo.py          # downloads Qwen2.5-0.5B
-/tmp/multigpu-env/bin/python measure_mps.py      # Apple GPU; set dev = 'cuda' elsewhere
+/tmp/multigpu-env/bin/python measure_mps.py      # Apple GPU; for CUDA set dev = 'cuda' and sync = torch.cuda.synchronize
 /tmp/multigpu-env/bin/python collectives.py
 /tmp/multigpu-env/bin/python layout_model.py
 /tmp/multigpu-env/bin/python moe_routing.py      # downloads OLMoE-1B-7B (14 GB); or: moe_routing.py --reuse
 /tmp/multigpu-env/bin/python kv_transfer.py
-/tmp/multigpu-env/bin/python disagg_sim.py
+/tmp/multigpu-env/bin/python disagg_sim.py       # about 15 minutes
+/tmp/multigpu-env/bin/python test_disagg_sim.py
+/tmp/multigpu-env/bin/python test_kv_transfer.py   # after kv_transfer.py and page_math.py
+/tmp/multigpu-env/bin/python moe_copies.py
+/tmp/multigpu-env/bin/python page_math.py
 /tmp/multigpu-env/bin/python shots_paper.py
 /tmp/multigpu-env/bin/python termshots.py
 /tmp/multigpu-env/bin/python figures.py

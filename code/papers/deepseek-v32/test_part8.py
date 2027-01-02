@@ -1,5 +1,5 @@
 """Tests for Part 8: every displayed equation and worked number, computed from scratch, must be printed on the page."""
-import json, math, os, statistics as st
+import json, math, os, random, re, statistics as st
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = open(os.environ.get('PAGE', os.path.join(HERE, 'part8.md'))).read()
 load = lambda n: json.load(open(os.path.join(HERE, 'results', f'v32_part8_{n}.json')))
@@ -26,7 +26,7 @@ rows = {r[0]: r for r in load('rules')['rows']}
 for n in rows:                                          # the simulation agrees with both formulas, and one token saved = one more token read
     _, dw, dr, dl, kw, kr, kl = rows[n]
     assert dw == drop(n) and kw == keep(n) and kr - dr == dw - kw
-assert round(0.42 / 0.028) == 15; has('15 times cheaper', f'only {0.42 / 0.28:.1f} times cheaper')
+assert round(0.42 / 0.028) == 15; has('cost 0.42 dollars', 'cost 0.28 dollars, or 0.028'); has('15 times cheaper', f'only {0.42 / 0.28:.1f} times cheaper')
 
 # the encoder run
 e = load('encode'); v = {r['name']: r for r in e['v32']}; u = {r['name']: r for r in e['user_messages']}; w = {r['name']: r for r in e['v4']}
@@ -36,10 +36,17 @@ has(f'from {v["1.3"]["tokens"]} to {v["2.1"]["tokens"]} tokens')
 
 # the small real model
 r = load('rethink'); k, d = r['kept'], r['dropped']
-has(f'{st.median(k["tokens"]):.0f} tokens with the old thoughts', f'{st.median(d["tokens"]):.0f} without', f'in {r["more"]} of {r["pairs"]} pairs', f'would say {(P + 2 * S) // S} times')
-open_ = sum('</think>' not in x for x in k['texts']); has(f'In {open_} of the {r["pairs"]} runs')
+has(f'{st.median(k["tokens"]):.0f} tokens with the old thoughts', f'{st.median(d["tokens"]):.0f} without', f'in {r["more"]} of {r["pairs"]} pairs')
+open_ = sum('</think>' not in x for x in k['texts']); open_d = sum('</think>' not in x for x in d['texts']); zero = sum(t == 0 for t in k['tokens']); assert zero == 5
+has(f'{open_} of the {r["pairs"]} replies never closed', f'only {open_d} stayed open')
+both = [i for i in range(r['pairs']) if '</think>' in k['texts'][i] and '</think>' in d['texts'][i]]
+has(f'only {len(both)} pairs', f'medians are {st.median(k["tokens"][i] for i in both)} and {st.median(d["tokens"][i] for i in both)} tokens')
+CALL = re.compile(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', re.S)
+clean = lambda x: '</think>' in x and len(CALL.findall(x)) == 1 and bool(CALL.fullmatch(x.split('</think>', 1)[1].strip()))      # one call after closed thinking, nothing else
+strict = [sum(g and clean(x) for g, x in zip(z['ok'], z['texts'])) for z in (k, d)]
+has(f'{strict[0]} of 21 and {strict[1]} of 21')
 assert all('</think>' not in x for x, good in zip(k['texts'], k['ok']) if good) and all(x.count('<tool_call>') >= 3 for x in r['first'])
-has(f'{sum(k["ok"])} of {r["pairs"]} times with', f'{sum(d["ok"])} of {r["pairs"]} without')
+has(f'{sum(k["ok"])} of {r["pairs"]} with the thoughts', f'{sum(d["ok"])} of {r["pairs"]} without')
 
 # at least one good try
 hit = lambda p, G: 1 - (1 - p) ** G
@@ -63,4 +70,14 @@ has(f'$$\\bar r = {m}$$', f'$$\\Delta x = {m} \\times {1 - m} = {dx:.4f}$$', f't
 c = {row[0]: row for row in load('cold')['rows']}
 has(f'within about {c[.01][2]:.0f} steps', f'At 0.1% it takes about {c[.001][2]:,.0f}'); assert c[0.0][3] == 0 and c[.0001][3] == 0
 assert round(c[.001][2] / c[.01][2]) == 8
+# groups of 16 and of 4 from a start at 0.1%: the steps and the tries
+def steps(G, seed):
+    rng, x = random.Random(seed), math.log(.001 / .999)
+    for t in range(3001):
+        p = 1 / (1 + math.exp(-x))
+        if p >= .9: return t
+        m = sum(rng.random() < p for _ in range(G)) / G; x += m * (1 - m)
+    return 3001
+g16, g4 = (st.median(steps(G, s) for s in range(200)) for G in (16, 4))
+has(f'from {g16:,.0f} to {g4:,} steps', f'{g16:,.0f} × 16 = {16 * g16:,.0f}', f'{g4:,} × 4 = {4 * g4:,.0f}')
 print(f'part 8: all checks passed, {n_ok} printed numbers compared with the page')

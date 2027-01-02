@@ -1,0 +1,100 @@
+{
+ "rows": [
+  [
+   "layers",
+   61,
+   43,
+   61
+  ],
+  [
+   "width of a token (hidden size)",
+   7168,
+   4096,
+   7168
+  ],
+  [
+   "largest position in the settings",
+   163840,
+   1048576,
+   1048576
+  ],
+  [
+   "experts to choose from",
+   256,
+   256,
+   384
+  ],
+  [
+   "chosen experts for each token",
+   8,
+   6,
+   6
+  ],
+  [
+   "shared experts in an expert layer",
+   1,
+   1,
+   1
+  ],
+  [
+   "first layers without experts",
+   3,
+   null,
+   null
+  ],
+  [
+   "layers with a fixed expert table",
+   null,
+   3,
+   3
+  ],
+  [
+   "expert score",
+   "sigmoid",
+   "sqrtsoftplus",
+   "sqrtsoftplus"
+  ],
+  [
+   "entries picked, at most",
+   2048,
+   512,
+   1024
+  ],
+  [
+   "recent tokens kept in full",
+   null,
+   128,
+   128
+  ],
+  [
+   "parallel streams past each layer",
+   null,
+   4,
+   4
+  ],
+  [
+   "format of the chosen experts",
+   null,
+   "fp4",
+   "fp4"
+  ],
+  [
+   "layers: an entry every 4 tokens",
+   null,
+   21,
+   30
+  ],
+  [
+   "layers: an entry every 128 tokens",
+   null,
+   20,
+   31
+  ],
+  [
+   "layers: the recent window only",
+   null,
+   2,
+   0
+  ]
+ ]
+}

@@ -1,0 +1,6 @@
+{"part-11-one-student-many-teachers": {"centre": "One student, many teachers", "say": "The whole page: many specialists teach one model, and they compare every possible next token.", "branches": [
+ {"t": "The problem", "c": "bad", "n": ["many specialists", "but people want one model"]},
+ {"t": "The idea", "c": 3, "n": ["the student writes", "the right teacher corrects", "more than ten teachers"]},
+ {"t": "The measure", "c": 1, "n": ["reverse KL: how far from the teacher?", "zero means: the same chances"]},
+ {"t": "The whole list", "c": 2, "n": ["one word alone is a noisy guess", "V4 compares all tokens"]},
+ {"t": "Make it fit", "c": 4, "n": ["keep small states, not long lists", "one teacher head at a time"]}]}}

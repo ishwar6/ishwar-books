@@ -1,5 +1,5 @@
 """Figures for Part 5. Writes results/figs_part5.json. CSS classes only, no colours.
-Numbers: the V3.2-Exp model card, results/v32_part5_*.json and the vector lines of Figure 3 (code/deepseek/results/part5_fig3.json)."""
+Numbers: the V3.2-Exp model card, results/v32_part5_*.json and the vector lines of Figure 3 (results/v32_part5_fig3.json)."""
 import json, math, os
 from figlib import svg, text, box, bar_path
 
@@ -56,10 +56,11 @@ def span():
 
 
 def curves():
-    F = json.load(open(os.path.join(HERE, '..', '..', 'deepseek', 'results', 'part5_fig3.json')))
+    F = load('fig3')
+    about = lambda v: f'about {round(v / 10) * 10:,}'
     b = []
-    for k, (panel, top, ticks, bend, why) in enumerate((('prefill', 0.25, (0, 0.05, 0.1, 0.15, 0.2, 0.25), 6746, 'sparse reading, we think'),
-                                                  ('decode', 0.5, (0, 0.1, 0.2, 0.3, 0.4, 0.5), 2107, 'k = 2,048 is full'))):
+    for k, (panel, top, ticks, bend, why) in enumerate((('prefill', 0.25, (0, 0.05, 0.1, 0.15, 0.2, 0.25), 6750, 'sparse reading, we think'),
+                                                  ('decode', 0.5, (0, 0.1, 0.2, 0.3, 0.4, 0.5), 2100, 'k = 2,048 is full'))):
         L0, W, T, H = 60 + k * 370, 270, 50, 210
         X = lambda v: L0 + v / 24576 * W
         Y = lambda v: T + H - v / top * H
@@ -77,18 +78,18 @@ def curves():
             b.append(text(X(24576) - 2, Y(pts[-1][1]) + (-10 if name != 'V3.2' else 20), name, 't-note', 'end'))
         bx, by = F[panel]['V3.2'][1]
         cx = F[panel]['cross']
-        b += [f'<circle class="s2 ring" cx="{X(bx):.1f}" cy="{Y(by):.1f}" r="6"/>', text(X(bx) + 4, T + H - 34, f'bend at {bx:,}', 't-strong'), text(X(bx) + 4, T + H - 16, why, 't-muted'),
+        b += [f'<circle class="s2 ring" cx="{X(bx):.1f}" cy="{Y(by):.1f}" r="6"/>', text(X(bx) + 4, T + H - 34, f'bend at {about(bx)}', 't-strong'), text(X(bx) + 4, T + H - 16, why, 't-muted'),
               f'<line class="grid" x1="{X(bx):.1f}" y1="{Y(by) + 7:.1f}" x2="{X(bx):.1f}" y2="{T + H}"/>',
-              text(X(cx), T + 14 if panel == 'prefill' else T + 40, f'lines cross near {cx:,}', 't-note', 'middle' if panel == 'prefill' else 'start'),
+              text(X(cx), T + 14 if panel == 'prefill' else T + 40, f'lines cross at {about(cx)}', 't-note', 'middle' if panel == 'prefill' else 'start'),
               f'<circle class="s4 ring" cx="{X(cx):.1f}" cy="{Y(F[panel]["V3.1-Terminus"][0][1] + (F[panel]["V3.1-Terminus"][-1][1] - F[panel]["V3.1-Terminus"][0][1]) * cx / 131072):.1f}" r="5"/>',
               f'<line class="grid" x1="{X(cx):.1f}" y1="{(T + 20) if panel == "prefill" else (T + 46):.1f}" x2="{X(cx):.1f}" y2="{Y(by) - 10:.1f}"/>']
     b.append(text(360, 306, 'place of the token in the text, against dollars per million tokens', 't-tick', 'middle'))
-    return svg(720, 316, 'Zoom on the left end of Figure 3. In prefill, V3.2 bends at 6,746 tokens and crosses V3.1-Terminus near 10,637. In decoding it bends at 2,107 and crosses near 4,872.', b)
+    return svg(720, 316, 'Zoom on the left end of Figure 3. In prefill, V3.2 bends at about 6,750 tokens and crosses V3.1-Terminus at about 10,650. In decoding it bends at about 2,100 and crosses at about 4,870.', b)
 
 
 def whole():
     m = load('cost')['mean']
-    rows = [('prefill', '4096', 'short prompt, 4,096'), ('prefill', '131072', 'long prompt, 131,072'), ('decode', '4096', 'decoding, places 0 to 4,096'), ('decode', '131072', 'decoding, places 0 to 131,072')]
+    rows = [('prefill', '4096', 'short prompt, 4,096'), ('prefill', '131072', 'long prompt, 131,072'), ('decode', '4096', 'decoding, 4,096 tokens'), ('decode', '131072', 'decoding, 131,072 tokens')]
     b = [text(20, 26, 'Mean cost per million tokens, over the whole text', 't-title')]
     for i, (p, n, lab) in enumerate(rows):
         a, c = m[p][n]; y = 50 + i * 62

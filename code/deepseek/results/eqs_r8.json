@@ -99,14 +99,14 @@
  },
  {
   "id": "one-right",
-  "name": "The advantage of the only right answer",
+  "name": "The advantage of one answer ahead of its group",
   "tex": [
-   "A_{\\text{right}} = \\frac{(G-1)/G}{1/\\sqrt{G}} = \\frac{G-1}{\\sqrt{G}}, \\qquad A_{\\text{wrong}} = -\\frac{1}{\\sqrt{G}}"
+   "A_{\\text{best}} = \\frac{(G-1)/G}{1/\\sqrt{G}} = \\frac{G-1}{\\sqrt{G}}, \\qquad A_{\\text{other}} = -\\frac{1}{\\sqrt{G}}"
   ],
   "kind": "derived",
   "source": "our own, from Eq. 3 with the sample standard deviation",
   "url": "",
-  "matters": "It shows why a rare success on a hard question gives the strongest push.",
+  "matters": "It shows why one answer that alone earns more than its group gets a large advantage.",
   "at": "step-3-the-group-advantage-eq-3",
   "main": false,
   "ok": true
@@ -199,7 +199,7 @@
   "id": "token-slope",
   "name": "The slope of the loss for one log-probability",
   "tex": [
-   "\\frac{\\partial L}{\\partial \\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})} = \\frac{1}{G\\,|o_i|}\\Big[-c_{i,t}\\,\\rho_{i,t}\\,A_i + \\beta\\,(1 - x_{i,t})\\Big]"
+   "\\frac{\\partial L}{\\partial \\log \\pi_\\theta(o_{i,t} \\mid q, o_{i,\\lt t})} = \\frac{1}{B\\,|o_i|}\\Big[-c_{i,t}\\,\\rho_{i,t}\\,A_i + \\beta\\,(1 - x_{i,t})\\Big]"
   ],
   "kind": "derived",
   "source": "our own, from the GRPO loss",
@@ -355,7 +355,7 @@
   "kind": "count",
   "source": "results/r1_part8_ratio_stdout.txt",
   "url": "",
-  "matters": "A loss of 64.7 looks like a bug until one token is traced by hand.",
+  "matters": "A loss of 64.7 looks like a bug until its largest tokens are traced.",
   "at": "why-is-this-loss-647",
   "main": false,
   "ok": true

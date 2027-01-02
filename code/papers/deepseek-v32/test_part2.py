@@ -17,4 +17,5 @@ d = json.load(open(os.path.join(H, 'results', 'v32_part2_real.json'))); i = d['l
 says(f"hold {R['best possible'][i]:.1%}", f"hold {R['indexer with ReLU'][i]:.1%}", f"holds {R['recent + first'][i]:.1%}")
 gaps = [100 * (x - y) for x, y in zip(R['best possible'], R['indexer with ReLU'])]; assert d['layers'][gaps.index(max(gaps))] == 18; says(f'layer 18: {max(gaps):.1f} points')
 assert (2097152000 + 943718400000) > 940e9 and .5 + .3 == .8 and .5 + .2 == .7
+assert round(100 * (R['indexer with ReLU'][i] - R['recent + first'][i])) == 5 and round(100 * sum(R['same pick in 8 bits']) / 3) == 98; says('In layer 12, the first token plus the 63 latest', 'about 98%', 'two small indexers', 'The current token is a candidate too')
 print('part 2: all equations and numbers hold')

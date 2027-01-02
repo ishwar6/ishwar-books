@@ -1,0 +1,19 @@
+table of one layer: 129,280 tokens, 6 experts for each
+' key' is 1 token
+  ' key'  number  3077: layer 0: [5, 35, 55, 133, 173, 233], layer 1: [88, 89, 118, 203, 250, 251]
+'key' is 1 token
+  'key'   number  4989: layer 0: [9, 11, 35, 135, 144, 229], layer 1: [73, 85, 175, 210, 221, 250]
+' teapot' is 3 tokens
+  ' te'   number   823: layer 0: [23, 25, 77, 110, 179, 225], layer 1: [13, 74, 98, 141, 175, 204]
+  'ap'    number   630: layer 0: [20, 116, 164, 175, 248, 255], layer 1: [33, 41, 111, 194, 212, 235]
+  'ot'    number   347: layer 0: [35, 128, 135, 187, 209, 225], layer 1: [3, 47, 80, 188, 203, 211]
+Wikipedia text: 206,325 words, 287,737 tokens, so a million tokens is about 717,061 words
+each token visits 6 chosen experts. Share of all visits, busiest and idlest of 256 experts (equal: 0.39%)
+  every token once   layer 0: 0.44% and 0.35%
+  every token once   layer 1: 0.43% and 0.35%
+  every token once   layer 2: 0.43% and 0.35%
+  the real text      layer 0: 1.45% and 0.15%
+  the real text      layer 1: 1.78% and 0.14%
+  the real text      layer 2: 1.46% and 0.13%
+the most common tokens: ' the' 4.9%, ' ,' 3.9%, ' .' 3.1%
+layer 0: 1,726,422 visits. Expert 50: 25,038, with 14,002 from ' the', 6,770 from ' of'. The idlest: 2,637

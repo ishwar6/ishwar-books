@@ -62,7 +62,7 @@ def _():
 @eq('r5-mixed', 'One mixed answer in a clean group',
     tex=r'A_{\text{mixed}} = \frac{-d\,(G-1)/G}{d/\sqrt{G}} = -\frac{G-1}{\sqrt{G}}, \qquad A_{\text{clean}} = \frac{d/G}{d/\sqrt{G}} = \frac{1}{\sqrt{G}} .',
     kind='derived', source='Our case of the GRPO advantage, with a standard deviation over G - 1', url='',
-    matters='The size of the slip cancels, so even a small language reward pushes hard.', at='one-mixed-answer-in-a-clean-group', main=True)
+    matters='If all answers are right, the size of one slip nearly cancels, so even a small language reward pushes hard.', at='one-mixed-answer-in-a-clean-group', main=True)
 def _():
     for G in (2, 4, 16, 64):
         for d in (0.01, 0.3, 0.9):
@@ -104,7 +104,7 @@ def _():
 @eq('r5-tries', 'The cost of one kept answer',
     tex=r'\mathbb{E}[\text{tries for one kept answer}] = \frac{1}{p}, \qquad P(\text{at least one kept of } n) = 1 - (1 - p)^n .', kind='standard',
     source='The geometric distribution', url='https://en.wikipedia.org/wiki/Geometric_distribution',
-    matters='Hard questions drop out of the data, so the filter makes it easier.', at='what-the-kept-answers-look-like-in-one-equation')
+    matters='Questions with a low pass rate are more often missing from the kept data.', at='what-the-kept-answers-look-like-in-one-equation')
 def _():
     p = 0.3; close(sum(n * (1 - p) ** (n - 1) * p for n in range(1, 400)), 1 / p, 1e-9); close(1 / p, 3.3, 0.04)
     brute = sum(math.prod(p if v else 1 - p for v in o) for o in itertools.product([0, 1], repeat=8) if any(o))
@@ -119,7 +119,7 @@ def _():
     at='what-rejection-sampling-means')
 def _():
     f = lambda p, t, e: (1 - p) * e / (p * t + (1 - p) * e)
-    close(f(0.3, 0.95, 0.05), 0.109); close(0.7 * 0.05, 0.035, 1e-12); close(0.3 * 0.95, 0.285, 1e-12); close(f(0.05, 0.95, 0.05), 0.5, 1e-12)
+    close(f(0.3, 0.95, 0.05), 0.109); close(100 * f(0.3, 0.95, 0.05), 10.9, 0.05); close(0.7 * 0.05, 0.035, 1e-12); close(0.3 * 0.95, 0.285, 1e-12); close(f(0.05, 0.95, 0.05), 0.5, 1e-12)
     rng = np.random.default_rng(1); right = rng.random(400000) < 0.3; keep = rng.random(400000) < np.where(right, 0.95, 0.05)
     close((~right[keep]).mean(), f(0.3, 0.95, 0.05), 0.004)
 

@@ -50,7 +50,7 @@
   "kind": "derived",
   "source": "Our formula for the usual masked loss (PyTorch ignore_index)",
   "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html",
-  "matters": "Without the mask, a long prompt takes most of the training signal away from the answer.",
+  "matters": "The mask is a choice. Without it, a long prompt takes most of the training signal away from the answer.",
   "at": "supervised-fine-tuning-from-base-model-to-chat-model",
   "main": false,
   "ok": true
@@ -148,7 +148,7 @@
   "kind": "standard",
   "source": "Sutton and Barto, Section 13.4, after Eq. 13.10",
   "url": "http://incompleteideas.net/book/the-book-2nd.html",
-  "matters": "It is the licence to subtract a baseline: the noise changes and the direction does not.",
+  "matters": "It is the licence to subtract a baseline that does not depend on the answer: the noise changes, the average does not.",
   "at": "where-the-formula-comes-from",
   "main": false,
   "ok": true
@@ -317,7 +317,7 @@
   "source": "Schulman et al. 2017 (PPO), Section 3",
   "url": "https://arxiv.org/abs/1707.06347",
   "matters": "It lets one batch of samples serve several update steps.",
-  "at": "ppo-small-safe-steps",
+  "at": "ppo-several-steps-from-one-batch",
   "main": false,
   "ok": true
  },
@@ -331,7 +331,7 @@
   "source": "Importance sampling; used in PPO, Eq. 6",
   "url": "https://arxiv.org/abs/1707.06347",
   "matters": "Without it, an average over old samples describes the old policy, not the new one.",
-  "at": "ppo-small-safe-steps",
+  "at": "ppo-several-steps-from-one-batch",
   "main": false,
   "ok": true
  },
@@ -345,7 +345,7 @@
   "source": "Schulman et al. 2017 (PPO), Eq. 7, before the mean",
   "url": "https://arxiv.org/abs/1707.06347",
   "matters": "Without it, repeated steps on one batch can wreck the policy.",
-  "at": "ppo-small-safe-steps",
+  "at": "ppo-several-steps-from-one-batch",
   "main": true,
   "ok": true
  },
@@ -412,7 +412,7 @@
   "kind": "derived",
   "source": "Our expansion of GRPO, without the division by the spread",
   "url": "https://arxiv.org/abs/2402.03300",
-  "matters": "It tells when the free-baseline proof fails, and that here the harm is only a shorter step.",
+  "matters": "It tells when the free-baseline proof fails. With the mean alone, the harm is only a shorter step.",
   "at": "why-a-baseline-helps",
   "main": false,
   "ok": true

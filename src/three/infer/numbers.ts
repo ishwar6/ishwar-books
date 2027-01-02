@@ -26,8 +26,8 @@ export const PROMPT = 512, READ_MS = 27.4, WRITE_MS = STEP_MS[1], MODEL_LAYERS =
 // ---- Part 1: the memories of an H100, in GB, and Llama 3.1 8B in it ----
 export const H100 = { hbm: 80, l2: 0.05, sms: 132, onSm: 0.000512, bandwidth: 3350 }
 export const LLAMA_GB = 16.1
-/** Registers, shared memory and L2 together (34 + 34 + 50 MB in the article): the weights fill them this many times. */
-export const FILLS = Math.round(LLAMA_GB / 0.118)
+/** Registers, shared memory and L2 together (35 + 35 + 52 MB in the article): the weights fill them this many times. */
+export const FILLS = Math.round(LLAMA_GB / 0.1216)
 /** A step looks up one row of the input table (1.05 GB) and reads all the other weights. */
-export const READ_GB = 15.01, READS = Math.round(READ_GB / 0.118)
+export const READ_GB = 15.01, READS = Math.round(READ_GB / 0.1216)
 export const READ_ALL_MS = (READ_GB / H100.bandwidth) * 1000

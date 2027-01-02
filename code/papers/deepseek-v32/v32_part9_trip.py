@@ -214,7 +214,7 @@ if __name__ == '__main__':
     for _ in range(20000):
         verify(db, plan, 3, BUDGET)
     us = (time.perf_counter() - t0) / 20000 * 1e6
-    log(f'one check: 12 database look-ups, {us:.0f} microseconds')
+    log(f'checking the accepted plan: 12 database look-ups, {us:.0f} microseconds (average of 20,000 checks)')
 
     log()
     log('== Can wrong plans fool the verifier?')

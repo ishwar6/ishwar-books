@@ -187,9 +187,9 @@
    "\\text{SE} \\le \\sqrt{\\frac{p\\,(1 - p)}{n}}"
   ],
   "kind": "standard",
-  "source": "Miller (2024), Eq. 2, used as an upper limit",
+  "source": "Miller (2024), Eq. 2, an upper limit for the true mean accuracy p",
   "url": "https://arxiv.org/abs/2411.00640",
-  "matters": "On 30 problems a gap of 3 points between two students is noise.",
+  "matters": "On 30 problems a gap of 3 points between two students is too small to rank them.",
   "at": "how-much-of-table-5-is-noise",
   "main": true,
   "ok": true

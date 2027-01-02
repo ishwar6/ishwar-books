@@ -1,6 +1,6 @@
 // Run locally after adding a writing: npm run build && npx vite preview --port 4173, then
 // npx -y -p playwright node scripts/og.mjs   (writes public/og/<slug>.png; commit the images)
-// PORT=<n> picks another preview port.
+// PORT=<n> picks another preview port. ONLY=<regular expression> writes only the files whose name matches.
 // Social preview cards (1200x630): one per writing (its cover + title) and one for the site.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -25,7 +25,9 @@ const card = (title, kicker, cover) => `<!doctype html><html><head><meta charset
 </style></head><body><div class="art">${cover}</div><div class="shade"></div>
 <div class="text">${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ''}<h1>${esc(title)}</h1></div>
 <div class="brand"><span class="mark">IJ</span>Ishwar Jangid<span class="url">ishwarj.com</span></div></body></html>`
+const only = process.env.ONLY && new RegExp(process.env.ONLY)
 const shot = async (html, file) => {
+  if (only && !only.test(file)) return
   const q = await b.newPage({ viewport: { width: 1200, height: 630 } })
   await q.setContent(html); await q.waitForTimeout(150)
   await q.screenshot({ path: `${OUT}/${file}` }); await q.close()

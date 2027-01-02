@@ -1,0 +1,7 @@
+student Qwen/Qwen2.5-0.5B-Instruct, teacher Qwen/Qwen2.5-1.5B-Instruct
+726 places in the text, 151,665 possible tokens at each place
+full list: the mean gap between student and teacher is 0.319
+one token, 2,000 draws at each place: the mean is 0.318, so it is right on average
+standard deviation of the single draws, mean over all places: 0.627
+draws below zero: 45%
+gradient of the scores, mean over all places: length 0.183, RMS error of one token 0.615 (20 separate tries)

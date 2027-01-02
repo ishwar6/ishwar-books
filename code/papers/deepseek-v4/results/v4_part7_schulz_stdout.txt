@@ -1,0 +1,8 @@
+the gradient of one matrix of Qwen/Qwen2.5-0.5B: 896 x 4864
+                                smallest   middle  largest   within 1% of 1
+at the start                      0.0022   0.0107   0.5640             0.0%
+after the 8 fast steps            0.6818   0.9012   1.1344             2.0%
+after the 2 calm steps            1.0000   1.0001   1.0005           100.0%
+10 fast steps, no calm ones       0.6818   0.9499   1.1344             0.8%
+10 calm steps, no fast ones       1.0000   1.0000   1.0016           100.0%
+8 + 2, in 16-bit numbers          0.9973   1.0002   1.0031           100.0%

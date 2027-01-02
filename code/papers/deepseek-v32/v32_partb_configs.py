@@ -31,12 +31,14 @@ if __name__ == '__main__':
     log, out = Log('v32_partb_configs'), {}
     for a, b in (('DeepSeek-V3.1', 'DeepSeek-V3.1-Terminus'), ('DeepSeek-V3.1-Terminus', 'DeepSeek-V3.2-Exp'),
                  ('DeepSeek-V3.2-Exp', 'DeepSeek-V3.2'), ('DeepSeek-V3.2', 'DeepSeek-V3.2-Speciale')):
-        d = {k: v for k, v in diff(a, b).items() if not k.startswith('auto_map') and v != ([], '(none)')}   # skip the names of code files and an empty list
+        d = {k: v for k, v in diff(a, b).items() if not k.startswith('auto_map') and v != ([], '(none)')}   # skip the references to Python classes, and an empty list that goes away
         log(f'== {a[9:]} -> {b[9:]}: {len(d)} settings differ')
         for k, (x, y) in d.items():
             log(f'   {k:33s} {str(x):26s} -> {y}')
         out[f'{a[9:]} -> {b[9:]}'] = d
-    log('(left out: the names of three code files, and one empty list)')
-    c = config('DeepSeek-V3.2')
-    log(f'the same in all five: {c["num_hidden_layers"]} layers, {c["n_routed_experts"]} experts in each expert layer, {c["num_attention_heads"]} main heads')
+    log('(left out of the second step: three references to Python classes, and the removal of an empty list)')
+    c, same = config('DeepSeek-V3.2'), ('num_hidden_layers', 'num_attention_heads', 'n_routed_experts', 'n_shared_experts')
+    assert all(config('DeepSeek-' + m)[k] == c[k] for m in ('V3.1', 'V3.1-Terminus', 'V3.2-Exp', 'V3.2-Speciale') for k in same)
+    log(f'the same in all five: {c["num_hidden_layers"]} layers, {c["num_attention_heads"]} main heads')
+    log(f'   and in each expert layer {c["n_routed_experts"]} routed experts and {c["n_shared_experts"]} shared expert')
     save('v32_partb_configs', out)

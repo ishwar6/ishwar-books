@@ -77,15 +77,16 @@ draw('rk8_dip', 430, 'Three moments. When the token was written its probability 
 })
 
 // pairs of bars, each pair to scale
-draw('rk8_scale', 430, 'Four pairs of bars, R1-Zero and our run. Rollouts 650 and 122. Optimiser steps 10,400 and 244. Answers in one rollout 8,192 and 32. Most new tokens in one answer 32,768 and 300.', (s) => {
+draw('rk8_scale', 462, 'Four pairs of bars, R1-Zero and our run. Rollouts 650 and 122. Optimiser steps 10,400 and 244. Answers in one rollout 8,192 and 32. Token limit for one answer 32,768 before step 8,200 and 300; R1-Zero then allowed 65,536.', (s) => {
   s.box(150, 10, 24, 24, 1, [], { r: 5 }).text(184, 30, 'R1-Zero', { anchor: 'start', size: 20, bold: true }).box(340, 10, 24, 24, 2, [], { r: 5 }).text(374, 30, 'ours', { anchor: 'start', size: 20, bold: true })
-  const rows = [['rollouts', 650, 122], ['optimiser steps', 10400, 244], ['answers in one rollout', 8192, 32], ['most new tokens in one answer', 32768, 300]]
+  const rows = [['rollouts', 650, 122], ['optimiser steps', 10400, 244], ['answers in one rollout', 8192, 32], ['token limit before step 8,200', 32768, 300]]
   rows.forEach(([name, a, b], i) => {
     const y = 72 + i * 90, w = Math.max(4, 440 * b / a)
     s.text(20, y, name, { anchor: 'start', size: 20, bold: true })
     s.box(20, y + 10, 440, 22, 1, [], { r: 3 }).text(474, y + 28, a.toLocaleString('en-US'), { anchor: 'start', size: 20 })
     s.box(20, y + 38, w, 18, 2, [], { r: 2 }).text(34 + w, y + 54, String(b), { anchor: 'start', size: 20 })
   })
+  s.text(20, 440, 'R1-Zero then allowed 65,536 tokens for each answer', { anchor: 'start', size: 20, c: 'q' })
 })
 
 fs.writeFileSync(new URL('./results/sketches_8.json', import.meta.url), JSON.stringify(F))

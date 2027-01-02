@@ -41,3 +41,27 @@ P = json.load(open(R + '/r1_part4_plots.json'))['cons16']
 off = sum(abs(v * 0.3 - round(v * 0.3)) > 0.05 for _, v in P)
 log(f'cons@16 curve: {off} of {len(P)} points are not a whole number of 30 problems; largest distance from a step of 1/150: {max(abs(v * 1.5 - round(v * 1.5)) for _, v in P) / 1.5:.3f} points')
 common.save('r1_part4_cov', out)
+
+# How much the grading rule and the length matter (Part 6 lets math-verify find the answer, boxed or not)
+from r1_part6_regrade import verify_text
+for tag, name in (('base', 'Qwen2.5-Math-1.5B'), ('distill', 'DeepSeek-R1-Distill-Qwen-1.5B')):
+    rows = [json.loads(l) for l in open(os.path.join(R, f'r1_part4_gen_{tag}.jsonl'))]
+    longer = mixed = 0
+    for idx in an.PROBLEMS:
+        g = [r for r in rows if r['idx'] == idx]
+        for r in g:
+            text = None if r['truncated'] else an.final_part(r['text'], tag)
+            r['ours'] = an.correct_m2(an.extract(text), an.PROBLEMS[idx]['answer'])
+            r['free'] = verify_text(an.PROBLEMS[idx]['answer'], text)
+        a, b = ([r['n_tokens'] for r in g if r['free'] == k] for k in (1, 0))
+        if a and b:
+            mixed += 1
+            longer += np.mean(a) > np.mean(b)
+    free = [any(r['free'] for r in rows if r['idx'] == i) for i in an.PROBLEMS]
+    log(f'{name}: accepted with the last-box rule {sum(r["ours"] for r in rows)}/160, with the rule of Part 6 {sum(r["free"] for r in rows)}/160 '
+        f'(pass@1 {sum(r["free"] for r in rows) / 160:.3f}, problems with an accepted answer {sum(free)}/20); '
+        f'with that rule the accepted answers are longer in {longer} of {mixed} mixed groups')
+    for word, k in (('accepted', True), ('rejected', False)):
+        s = [r for r in rows if r['ours'] == k]
+        w, t = sum(an.reflect_m1(r['text'])['wait'] for r in s), sum(r['n_tokens'] for r in s)
+        log(f'  {word}: {w} "wait" in {t} tokens, {1000 * w / t:.2f} per 1,000 tokens')

@@ -1,17 +1,19 @@
-"""Part 6: regrade the SAVED answers of r1_part6_eval.py (results/part6_eval_gen.jsonl) with one policy, the same
-as Part 4's (r1_part4_analyze.py). No model is loaded.
+"""Part 6: regrade the SAVED answers of r1_part6_eval.py (results/part6_eval_gen.jsonl) with one policy. Rules 1 and 2
+are those of Part 4 (r1_part4_analyze.py). Rule 3 differs: Part 4 drops any text of a base answer up to the last </think>
+(no saved base answer here has that tag). Rule 4 is wider: Part 4 reads only the last box or the answer tag. No model is loaded.
 
 The policy:
 1. An answer that hit the 2,048-token limit has no final answer: it counts as wrong.
 2. For the distilled model, only the text after </think> is graded (the summary it writes after thinking).
    A distilled answer that never closes </think> counts as wrong.
 3. The base model writes no <think> block, so its whole finished text is graded.
-4. math-verify reads the final answer (the last \\boxed{}) of that text and compares it with the gold answer.
+4. math-verify finds the final answer in that text, boxed or not, and compares it with the gold answer.
 
 The first grading in results/part6_eval_stdout.txt read the WHOLE text of every answer, cut off or not, so a box
 written in the middle of the thinking could count. That is why the numbers below are lower.
-A second, kinder line grades the base model's finished answers at their FIRST box, because the base model often
-boxes an answer and then keeps writing (a made-up new problem, for example)."""
+A second line grades the base model's finished answers in another way: math-verify gets the text up to the end of the
+FIRST complete box, or the whole text when there is no box. The base model often boxes an answer and then keeps writing
+(a made-up new problem, for example)."""
 import json, os
 from math_verify import parse, verify
 from common import Log, save, RESULTS
@@ -96,7 +98,7 @@ if __name__ == '__main__':
         if tag == 'base':
             first = sum(x['first'] for x in r)
             S[tag]['first_box_correct'] = first
-            log(f'{"":9s} kinder: finished answers graded at their first box: {first}/{len(r)} = {first / len(r):.3f}')
+            log(f'{"":9s} another way: text up to the first complete box, or all of it if there is no box: {first}/{len(r)} = {first / len(r):.3f}')
     fin_d = [x for x in rows if x['model'] == 'distilled' and x['ended']]
     log(f'distilled answers that finished: {len(fin_d)}, of which correct: {sum(x["policy"] for x in fin_d)}/{len(fin_d)}')
     save('part6_regrade', dict(summary=S, k=K, max_new=MAX_NEW))

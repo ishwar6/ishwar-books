@@ -1,0 +1,7 @@
+{"part-3-safer-shortcuts": {"centre": "mHC", "say": "The whole page: mix the copies by a rule that does not let their combined length grow.", "branches": [
+ {"t": "The shortcut", "c": 1, "n": ["old: add the layer's answer to the input", "one copy of the token goes up"]},
+ {"t": "More copies", "c": 4, "n": ["HC: 4 copies, and they mix", "A blends, the layer works, C adds"]},
+ {"t": "The danger", "c": "bad", "n": ["122 free steps in a row", "our test: a median stretch of 8.5"]},
+ {"t": "The rule", "c": 3, "n": ["every row and column adds up to 1", "no entry below 0", "then the combined length cannot grow"]},
+ {"t": "How to get there", "c": 2, "n": ["exp makes all numbers positive", "scale columns, then rows, 20 times", "close to the rule, not exact"]},
+ {"t": "V4-Flash, fixed part only", "c": 0, "n": ["97.3% on the diagonal, on average", "86 steps multiplied: 18% to 41%"]}]}}

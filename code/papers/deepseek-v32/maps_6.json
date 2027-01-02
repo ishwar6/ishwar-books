@@ -1,7 +1,7 @@
 {
  "part-6-grpo-and-the-kl-fix": {
   "centre": "GRPO",
-  "say": "The whole page: compare each answer with its own group, then push it a limited distance.",
+  "say": "The whole page: compare each answer with its own group, and stop the credit once a token has moved far enough.",
   "branches": [
    {
     "t": "1. What is the advantage?",
@@ -44,8 +44,8 @@
     "t": "Who gives the marks?",
     "c": 4,
     "n": [
-     "a program, if it can check",
-     "a model with a rubric for writing"
+     "reasoning, agents: rules in a program",
+     "general tasks, some search: a model with a rubric"
     ]
    },
    {
@@ -86,7 +86,7 @@
     "n": [
      "the old model wrote the words: 0.2695",
      "weight 1 - ref ÷ new has no limit",
-     "new chance 0.00005: weight 4,999"
+     "new chance 0.00005: weight -4,999"
     ]
    },
    {
@@ -95,8 +95,8 @@
     "n": [
      "multiply by new ÷ old",
      "does the value agree? 0.1551 again",
-     "does the slope agree? yes, for every word",
-     "its weight there: 0.004"
+     "does the slope agree? yes, for every score",
+     "its weight there: -0.004"
     ]
    },
    {
@@ -104,7 +104,7 @@
     "c": 2,
     "n": [
      "close old model: slope of k3 off by 60.5%",
-     "far old model: weight 7,278 on one token"
+     "far old model: weight -7,278 on one token"
     ]
    },
    {

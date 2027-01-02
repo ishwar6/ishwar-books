@@ -1,0 +1,9 @@
+the function final_answer found nothing in 34, an empty text in 1 of 64 answers
+GSM8K 0, sample 6: ours 0, math-verify 1, ends with 't daily for $2 per fresh duck egg, so she makes 9 * 2 = $18.'
+GSM8K 0, sample 7: ours 0, math-verify 1, ends with "Therefore, Janet makes $18 every day at the farmers' market."
+MATH-500 16, sample 1: ours 0, math-verify 1, ends with " answer is -50, as described in the Assistant's explanation."
+Qwen/Qwen2.5-Math-1.5B: right by our method 8/32, by math-verify 11/32
+   tokens of each group of 8: [2648, 4759, 2966, 2632]
+Qwen/Qwen2.5-0.5B: right by our method 0/32, by math-verify 0/32
+   tokens of each group of 8: [2180, 2316, 2437, 1376]
+the two methods agree on 61 of 64 whole outputs

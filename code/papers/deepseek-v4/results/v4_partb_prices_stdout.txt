@@ -1,0 +1,6 @@
+from          model                    hit   miss   output   our day
+1 Dec 2025    V3.2                  0.0280   0.28     0.42     $1.48
+24 Apr 2026   V4-Flash              0.0280   0.14     0.28     $1.06
+26 Apr 2026   V4-Flash              0.0028   0.14     0.28     $0.61
+24 Apr 2026   V4-Pro, list price    0.1450   1.74     3.48     $9.57
+26 Apr 2026   V4-Pro, list price    0.0145   1.74     3.48     $7.22

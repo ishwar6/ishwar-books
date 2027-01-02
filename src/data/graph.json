@@ -241,7 +241,12 @@
       "label": "Prefill and decode",
       "group": "inference",
       "route": "writings/llm-inference-1-prefill-and-decode#two-phases-reading-and-writing",
-      "blurb": "How an LLM answers: read the whole prompt at once, then write one token at a time."
+      "blurb": "How an LLM answers: read the whole prompt at once, then write one token at a time.",
+      "also": [
+        "writings/inference-batching",
+        "writings/inference-roofline",
+        "writings/inference-inside-one-step"
+      ]
     },
     {
       "id": "kv-cache",
@@ -252,7 +257,12 @@
         "self-attention",
         "prefill-decode"
       ],
-      "blurb": "The keys and values of every past token, kept in memory so they are not recomputed. It is the biggest memory bill."
+      "blurb": "The keys and values of every past token, kept in memory so they are not recomputed. It is the biggest memory bill.",
+      "also": [
+        "writings/inference-kv-cache-capacity",
+        "writings/inference-smaller-kv-cache",
+        "writings/inference-kv-cache-waste"
+      ]
     },
     {
       "id": "vllm",
@@ -264,7 +274,10 @@
       ],
       "also": [
         "papers/vllm/demo",
-        "papers/vllm"
+        "papers/vllm",
+        "writings/inference-paging-capacity",
+        "writings/inference-continuous-batching",
+        "writings/inference-running-vllm"
       ],
       "blurb": "Serving thousands of requests by paging the KV cache like an operating system and batching continuously."
     },
@@ -276,7 +289,10 @@
       "needs": [
         "prefill-decode"
       ],
-      "blurb": "A small model drafts several tokens; the big model checks them in one step. Fewer steps, and every token keeps its odds."
+      "blurb": "A small model drafts several tokens; the big model checks them in one step. Fewer steps, and every token keeps its odds.",
+      "also": [
+        "writings/inference-speculative-speedup"
+      ]
     },
     {
       "id": "rag",
@@ -492,13 +508,17 @@
       "needs": [
         "kv-cache"
       ],
-      "blurb": "Requests that start the same way reuse the saved KV cache, so the shared start is not computed again."
+      "blurb": "Requests that start the same way reuse the saved KV cache, so the shared start is not computed again.",
+      "also": [
+        "writings/inference-sharing-kv-blocks",
+        "writings/inference-vllm-prefix-blocks"
+      ]
     },
     {
       "id": "sglang",
       "label": "SGLang and RadixAttention",
       "group": "inference",
-      "route": "writings/llm-inference-5-sglang-vs-vllm#how-sglang-finds-the-saved-beginning-radixattention",
+      "route": "writings/inference-radixattention#how-sglang-finds-the-saved-beginning-radixattention",
       "needs": [
         "prefix-caching"
       ],
@@ -508,7 +528,7 @@
       "id": "cache-scheduling",
       "label": "Cache-aware scheduling",
       "group": "inference",
-      "route": "writings/llm-inference-5-sglang-vs-vllm#when-the-assistant-gets-busy-the-order-of-requests-matters",
+      "route": "writings/inference-request-order#when-the-assistant-gets-busy-the-order-of-requests-matters",
       "needs": [
         "sglang"
       ],
@@ -518,7 +538,7 @@
       "id": "json-decoding",
       "label": "Faster structured output",
       "group": "inference",
-      "route": "writings/llm-inference-5-sglang-vs-vllm#a-second-idea-from-the-paper-decode-json-faster",
+      "route": "writings/inference-sglang-or-vllm#a-second-idea-from-the-paper-decode-json-faster",
       "needs": [
         "prefill-decode"
       ],
@@ -535,7 +555,7 @@
       "id": "tensor-parallel",
       "label": "Tensor parallelism",
       "group": "inference",
-      "route": "writings/llm-inference-7-beyond-one-gpu#tensor-parallelism-split-every-layer",
+      "route": "writings/inference-tensor-parallelism#tensor-parallelism-split-every-layer",
       "needs": [
         "interconnects"
       ],
@@ -545,7 +565,7 @@
       "id": "collectives",
       "label": "All-reduce and other collectives",
       "group": "inference",
-      "route": "writings/llm-inference-7-beyond-one-gpu#collectives-how-a-group-of-gpus-exchanges-data",
+      "route": "writings/inference-what-gpu-talk-costs#collectives-how-a-group-of-gpus-exchanges-data",
       "needs": [
         "interconnects"
       ],
@@ -555,7 +575,7 @@
       "id": "pipeline-parallel",
       "label": "Pipeline parallelism",
       "group": "inference",
-      "route": "writings/llm-inference-7-beyond-one-gpu#pipeline-parallelism-split-the-layers-instead",
+      "route": "writings/inference-pipeline-parallelism-and-layouts#pipeline-parallelism-split-the-layers-instead",
       "needs": [
         "interconnects"
       ],
@@ -565,7 +585,7 @@
       "id": "expert-parallel",
       "label": "Expert parallelism (MoE)",
       "group": "inference",
-      "route": "writings/llm-inference-7-beyond-one-gpu#expert-parallelism-for-mixture-of-experts-models",
+      "route": "writings/inference-expert-parallelism#expert-parallelism-for-mixture-of-experts-models",
       "needs": [
         "moe",
         "collectives"
@@ -576,12 +596,15 @@
       "id": "disaggregation",
       "label": "Disaggregated prefill and decode",
       "group": "inference",
-      "route": "writings/llm-inference-7-beyond-one-gpu#disaggregated-prefill-and-decode",
+      "route": "writings/inference-split-prefill-and-decode#disaggregated-prefill-and-decode",
       "needs": [
         "kv-cache",
         "interconnects"
       ],
-      "blurb": "Run the two phases on different GPUs and move the KV cache between them: Splitwise, DistServe, Mooncake, and when it pays."
+      "blurb": "Run the two phases on different GPUs and move the KV cache between them: Splitwise, DistServe, Mooncake, and when it pays.",
+      "also": [
+        "writings/inference-when-to-split-and-the-flags"
+      ]
     },
     {
       "id": "goodput-slo",
@@ -601,13 +624,16 @@
       "needs": [
         "goodput-slo"
       ],
-      "blurb": "Little's law and why waiting explodes near full load, checked on a simulated batching engine."
+      "blurb": "Little's law and why waiting explodes near full load, checked on a simulated batching engine.",
+      "also": [
+        "writings/inference-capacity-of-one-server"
+      ]
     },
     {
       "id": "capacity-cost",
       "label": "Capacity planning and cost per token",
       "group": "inference",
-      "route": "writings/llm-inference-6-serving-in-production#capacity-planning-on-paper",
+      "route": "writings/inference-how-many-gpus#capacity-planning-on-paper",
       "needs": [
         "kv-cache",
         "queueing"
@@ -618,7 +644,7 @@
       "id": "quantization",
       "label": "Quantization for serving",
       "group": "inference",
-      "route": "writings/llm-inference-6-serving-in-production#quantization-a-cost-lever-with-a-quality-price",
+      "route": "writings/inference-quantization#quantization-a-cost-lever-with-a-quality-price",
       "needs": [
         "prefill-decode"
       ],
@@ -628,7 +654,7 @@
       "id": "llm-routing",
       "label": "Routing across replicas",
       "group": "inference",
-      "route": "writings/llm-inference-6-serving-in-production#routing-across-replicas",
+      "route": "writings/inference-routing-and-autoscaling#routing-across-replicas",
       "needs": [
         "prefix-caching"
       ],
@@ -638,7 +664,7 @@
       "id": "multi-lora",
       "label": "Multi-LoRA serving",
       "group": "inference",
-      "route": "writings/llm-inference-6-serving-in-production#many-fine-tunes-one-base-model-multi-lora-serving",
+      "route": "writings/inference-multi-lora#many-fine-tunes-one-base-model-multi-lora-serving",
       "needs": [
         "vllm",
         "lora"
@@ -649,7 +675,7 @@
       "id": "prod-failures",
       "label": "Autoscaling and failure modes",
       "group": "inference",
-      "route": "writings/llm-inference-6-serving-in-production#what-breaks-in-production",
+      "route": "writings/inference-what-breaks-in-production#what-breaks-in-production",
       "needs": [
         "vllm",
         "queueing"
@@ -894,9 +920,12 @@
       "blurb": "A model with 671 billion parameters that uses 37 billion of them for each token, taken apart block by block.",
       "also": [
         "writings/deepseek-keeping-the-experts-busy",
-        "writings/deepseek-mla-multi-token-prediction-and-the-count", "writings/deepseek-multi-token-prediction-and-the-count",
+        "writings/deepseek-mla-multi-token-prediction-and-the-count",
+        "writings/deepseek-multi-token-prediction-and-the-count",
         "writings/deepseek-the-maths-of-the-model",
-        "writings/deepseek-10-the-maths-from-zero", "writings/deepseek-the-maths-of-one-training-step", "writings/deepseek-every-main-equation"
+        "writings/deepseek-10-the-maths-from-zero",
+        "writings/deepseek-the-maths-of-one-training-step",
+        "writings/deepseek-every-main-equation"
       ]
     },
     {
@@ -911,7 +940,9 @@
       "blurb": "A small scorer picks the earlier tokens that matter, so a new token reads a selection and not the whole conversation.",
       "also": [
         "papers/deepseek-v32",
-        "writings/deepseek-what-sparse-attention-saves", "writings/deepseek-sparse-attention-measured-and-trained", "writings/deepseek-the-maths-of-saving-work",
+        "writings/deepseek-what-sparse-attention-saves",
+        "writings/deepseek-sparse-attention-measured-and-trained",
+        "writings/deepseek-the-maths-of-saving-work",
         "writings/deepseek-nsa-the-parent-of-sparse-attention",
         "writings/deepseek-late-2026-kernels-chips-and-sandboxes"
       ]
@@ -926,6 +957,7 @@
       ],
       "blurb": "How DeepSeek cut the memory for each token of context from 389,120 bytes to 890, starting with compressed attention.",
       "also": [
+        "papers/deepseek-v4",
         "writings/deepseek-one-cache-for-many-layers",
         "writings/deepseek-mhc-and-four-bit-weights"
       ]
@@ -961,7 +993,12 @@
         "vllm",
         "goodput-slo"
       ],
-      "blurb": "A real vLLM server on a free Colab T4, loaded until its latency breaks and its cache runs out."
+      "blurb": "A real vLLM server on a free Colab T4, loaded until its latency breaks and its cache runs out.",
+      "also": [
+        "writings/inference-overload-and-goodput",
+        "writings/inference-kv-cache-budget",
+        "writings/inference-break-and-ship-vllm"
+      ]
     },
     {
       "id": "run-deepseek",
@@ -1150,7 +1187,8 @@
       "blurb": "How a model read 14.8 trillion tokens on 2,048 GPUs, with 8-bit numbers and a plan to hide the network.",
       "also": [
         "writings/deepseek-dualpipe-and-the-training-cluster",
-        "writings/deepseek-fp8-training", "writings/deepseek-fp8-sums-and-mixed-precision"
+        "writings/deepseek-fp8-training",
+        "writings/deepseek-fp8-sums-and-mixed-precision"
       ]
     },
     {
@@ -1175,7 +1213,8 @@
         "papers/deepseek-r1/demo",
         "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch",
         "writings/deepseek-the-grpo-objective-r1-zero-and-r1",
-        "writings/deepseek-the-maths-of-learning-to-reason", "writings/deepseek-the-maths-of-the-grpo-objective"
+        "writings/deepseek-the-maths-of-learning-to-reason",
+        "writings/deepseek-the-maths-of-the-grpo-objective"
       ],
       "blurb": "Sample a group of answers to one question, score them, and push the model toward the better ones."
     },
@@ -1189,7 +1228,8 @@
         "grpo"
       ],
       "also": [
-        "writings/deepseek-4-r1-and-reasoning-by-rl", "writings/deepseek-r1-zero-and-the-four-stages-of-r1",
+        "writings/deepseek-4-r1-and-reasoning-by-rl",
+        "writings/deepseek-r1-zero-and-the-four-stages-of-r1",
         "papers/deepseek-r1",
         "writings/deepseek-distilling-r1-its-cost-and-what-came-after"
       ],

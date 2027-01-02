@@ -1,12 +1,12 @@
 == world A: honest leads (20,000 questions)
 rule          solved   average steps   average resets
-stop           70.5%           77             0.0
+stop           69.9%           77             0.0
 summary        99.9%           95             0.6
 discard-75     97.6%          117             0.9
 discard-all    97.0%          121             0.8
 == world B: false leads (20,000 questions)
 rule          solved   average steps   average resets
-stop           35.0%           93             0.0
+stop           34.7%           93             0.0
 summary        50.7%          245             2.3
 discard-75     49.5%          256             3.0
 discard-all    76.2%          217             1.9

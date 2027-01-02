@@ -1,0 +1,14 @@
+V4-Flash                               all                 at work for one token
+  experts                           278.11 billion  97.8%          7.57 billion
+  attention                           5.09 billion   1.8%          5.09 billion
+  word tables                         1.06 billion   0.4%          0.53 billion
+  expert choice, shortcuts, norms     0.08 billion   0.0%          0.08 billion
+  together                           284.3 billion                13.27 billion  (paper: 284B, 13B)
+  the extra layer (MTP) adds          6.61 billion, so 290.9 in all
+V4-Pro                                 all                 at work for one token
+  experts                          1551.43 billion  98.6%         28.21 billion
+  attention                          19.47 billion   1.2%         19.47 billion
+  word tables                         1.85 billion   0.1%          0.93 billion
+  expert choice, shortcuts, norms     0.25 billion   0.0%          0.25 billion
+  together                         1,573.0 billion                48.85 billion  (paper: 1.6T, 49B)
+  the extra layer (MTP) adds         25.84 billion, so 1,598.8 in all

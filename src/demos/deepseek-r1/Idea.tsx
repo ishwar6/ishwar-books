@@ -62,7 +62,7 @@ export default function Idea() {
         <ol className="r1-demo-cards3">
           <li><b>Try several times</b><span>The model writes 8 different answers to one question. It picks its words with some randomness, so the answers differ.</span></li>
           <li><b>Check with simple rules</b><span>Two rules in code score each answer: is the final number right, and is the thinking written in its own section?</span></li>
-          <li><b>Do more of what beat the average</b><span>Answers that scored above the average of the 8 become more likely next time. Answers below it become less likely.</span></li>
+          <li><b>Do more of what beat the average</b><span>Answers that scored above the average of the 8 get a push up. Answers below it get a push down.</span></li>
         </ol>
       </Step>
 
@@ -127,7 +127,7 @@ function Round({ data, groups }: { data: GrpoData; groups: RoundGroup[] }) {
             <>The model reads one question and writes <b>8 answers</b>. They differ, because it picks its words with some randomness.</>,
             <>Two rules score each answer. A <b className="r1-demo-kacc">blue block</b>: the final number is right. A <b className="r1-demo-kfmt">purple block</b>: the answer has the required shape. So an answer scores 0, 1 or 2. Here: {r.join(', ')}.</>,
             same
-              ? <>The sheet is the group's average score, {fix(mean, 2)}. All 8 answers scored the same, so none is above or below it. <b>This round teaches the model nothing.</b></>
+              ? <>The sheet is the group's average score, {fix(mean, 2)}. All 8 answers scored the same, so none is above or below it. <b>This round gives no reward signal.</b></>
               : <>The sheet is the group's average score, <b>{fix(mean, 2)}</b>. The {up} answer{up === 1 ? '' : 's'} above it turn{up === 1 ? 's' : ''} <b className="is-good">green</b>, the {down} below turn <b className="is-bad">red</b>. Only this comparison counts, not the score alone.</>,
             same
               ? <>No arrows. With nothing above or below the average, the update has nothing to push. Pick another step to see a round that teaches.</>

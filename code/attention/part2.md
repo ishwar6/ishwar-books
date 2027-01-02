@@ -1005,7 +1005,7 @@ $$L_{\text{own}}$$ counts the layers that keep a store of their own, and $$T_{\t
 
 {{SK:a2_dials|Four factors, and the idea that lowers each of them.}}
 
-[Share, compress, round](llm-inference-2-kv-cache.md#smaller-notes-share-compress-round) shows what a server can switch on today. This page shows why these ideas work, and where they break.
+[Share, compress, round](inference-smaller-kv-cache.md#smaller-notes-share-compress-round) shows what a server can switch on today. This page shows why these ideas work, and where they break.
 
 ## Layers that share one store
 

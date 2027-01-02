@@ -115,7 +115,7 @@ def _():
 @eq('r4-drift', 'The drift of the mean answer length',
     tex=r'\Delta\,\mathbb{E}[L] \;\approx\; \eta\,\big(\mathbb{E}[A L] - \mathbb{E}[A]\,\mathbb{E}[L]\big) = \eta\,\operatorname{Cov}(A, L) .', kind='derived',
     source='Our derivation, first order in the step size', url='',
-    matters='It says when RL makes answers longer without any reward for length.', at='one-equation-for-the-drift', main=True)
+    matters='In a simple model of the update, it says when answers get longer without any reward for length.', at='one-equation-for-the-drift', main=True)
 def _():
     def move(p, A, L, eta):
         q = p * np.exp(eta * A); q /= q.sum(); return (q - p) @ L
@@ -208,6 +208,14 @@ def _():
     for v, inner, side in ((1, 2, 1), (-2, 1, 1.4142), ((1 + d) / 2, 2.3028, 0.8350), ((1 - d) / 2, 1.3028, 1.3028)):
         close(math.sqrt(3 + v), inner); close(left(3, v), side)
     close((1 + d) / 2, 2.3028); close((1 - d) / 2, -1.3028)
+    # the two sign checks of the article keep one root, also just above a = 1, where a float check of the first equation fails
+    import pathlib, re
+    page = (pathlib.Path(__file__).resolve().parents[2] / 'papers/deepseek-r1/part4.md').read_text(); ns = dict(math=math)
+    exec(next(b for b in re.findall(r'```python\n(.*?)```', page, flags=re.S) if 'def satisfies_original' in b), ns)
+    for av in (1.00000001, 1.0001, 1.01, 2.5, 3, 7, 13, 1000):
+        good = [r for r in ns['candidates'](av) if ns['satisfies_original'](av, r)]
+        assert len(good) == 1; close(good[0], answer(av), 1e-12)
+    assert 1.00000001 - math.sqrt(1.00000001 + answer(1.00000001)) < 1e-17
     # the second way: the left side falls, it starts above 0 and ends at 0 where x = a^2 - a
     for av in (1.2, 3, 9):
         ys = [left(av, t) for t in np.linspace(0, av * av - av - 1e-9, 200)]
@@ -221,7 +229,7 @@ def _():
 
 
 @eq('r4-density', 'Reflection words against answer length', tex=[], kind='count', source='DeepSeek-R1 long version, Figures 1b and 9a, read from the PDF', url='https://arxiv.org/abs/2501.12948v2',
-    matters='The words rose less than the length, so they became rarer for each token.', at='reflection-and-new-approaches')
+    matters='The words rose less than the length, so the raw count alone does not show denser reflection.', at='reflection-and-new-approaches')
 def _():
     import json, pathlib
     P = json.load(open(pathlib.Path(__file__).resolve().parents[2] / 'papers/deepseek-r1/results/r1_part4_plots.json'))

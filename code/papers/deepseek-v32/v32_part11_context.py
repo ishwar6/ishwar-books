@@ -5,7 +5,7 @@ An answer needs 3 clues. Each step finds a missing clue with chance 1 in 30. Aft
   world A, "honest leads": every clue that is in the context counts.
   world B, "false leads": a fresh start follows a false lead with chance 0.5, and then finds nothing until the lead is forgotten.
 What the rules do when the context passes 80%:
-  stop        no rule: the run ends when the window is full
+  stop        no rule: the run ends at the first step that does not fit in the window
   summary     8,000 tokens remain. Each clue survives with chance 0.8. The lead stays.
   discard-75  the oldest 75% of the steps go, with their clues. The lead stays, because the newest steps still follow it.
   discard-all every step goes: clues and lead. The agent starts fresh from the question."""
@@ -24,13 +24,12 @@ def run(rule, false_leads, rng):
         have = kept + sum(c for _, c in steps)
         found = int(not bad and rng.random() < FIND)
         steps.append((rng.randint(400, 2000), found))
+        used = QUESTION + summary + sum(t for t, _ in steps)
+        if used > WINDOW:                                            # the step does not fit, so its clue does not count
+            return False, n, resets
         if have + found >= NEED:
             return True, n, resets
-        used = QUESTION + summary + sum(t for t, _ in steps)
-        if rule == 'stop':
-            if used > WINDOW:
-                return False, n, resets
-        elif used > 0.8 * WINDOW:                                    # the 80% rule
+        if rule != 'stop' and used > 0.8 * WINDOW:                                    # the 80% rule
             resets += 1
             if rule == 'summary':
                 kept = sum(rng.random() < 0.8 for _ in range(have + found))

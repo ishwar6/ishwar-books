@@ -18,7 +18,7 @@ The first half of this series made reading cheap. Now the model must practise.
 
 ## The group is the teacher {§3.1}
 
-Is a mark of 1 good? You cannot know from one mark alone. If every try gets 1, the question was easy. So compare each mark with the average of its own group.
+Is a mark of 1 good? You cannot know from one mark alone. If every try gets 1, none did better than the others, and there is no difference to learn from. So compare each mark with the average of its own group.
 
 {{FIG:rk6_group|The mean of 1, 0, 0, 0 is 0.25. The right answer stands 0.75 above it. Each wrong answer stands 0.25 below it.}}
 
@@ -39,14 +39,14 @@ This is **GRPO**, Group Relative Policy Optimization. A **policy** is the model 
 
 ### Why V3.2's formula has no division
 
-> [!PAPER] · §3.1, Equation 6 · page 7
+> [!PAPER] · §3.1, the text after Equation 6 · page 7
 > [![The ratio of Equation 6, and the advantage as reward minus the group mean](/img/papers/deepseek-v32/p6-advantage.png)](/img/papers/deepseek-v32/p6-advantage.png)
 >
 > **What it says:** The advantage comes from "subtracting the average reward of the group from the reward of output" $$o_i$$.
 >
 > **What it means:**
 >
-> The older recipe had one more step. The sentence before still says "normalizing", but the formula now only subtracts.
+> The older recipe had one more step. An earlier sentence still says "normalizing", but the formula itself only subtracts the mean.
 
 > [!PAPER] Shao et al. (2024), DeepSeekMath · §4.1.2 · page 14
 > [![DeepSeekMath divides by the group standard deviation](/img/papers/deepseek-v32/p6-math-std.png)](/img/papers/deepseek-v32/p6-math-std.png)
@@ -82,12 +82,15 @@ So the division enlarges the push most for very hard and very easy questions. [L
 
 | Task | Who grades it? | What is checked? | Example (ours) |
 |---|---|---|---|
-| maths, code, agents | rules in a program | the result | is the key in the teapot? 1 or 0 |
+| reasoning, agents | rules in a program | the result | is the key in the teapot? 1 or 0 |
 | | | the length | a small minus for rambling |
 | | | the language | asked in English, answered in English |
-| writing, advice | another model | a list for this prompt | polite? names the key? under 50 words? |
+| general tasks | another model | a list for this prompt | polite? names the key? under 50 words? |
+| some search tasks | another model | a list of qualities | does the advice give reasons? |
 
-The list in the last row is a **rubric**. Each prompt has its own, because a good poem and a good apology need different checks. The model that grades with it is a **generative reward model**: it writes a judgement, then a mark.
+The list is a **rubric**. In general tasks each prompt has its own, because a good poem and a good apology need different checks. A **generative reward model** is a language model that is used as the judge. The paper does not describe what this judge writes.
+
+Search is the mixed case: some of its questions have one right answer, and others need a judge ([Part 9](part-9-practice-tasks-for-agents.md)).
 
 The paper does not say how the separate marks are added up, or how large the penalties are.
 
@@ -111,7 +114,7 @@ The paper does not say how the separate marks are added up, or how large the pen
 >
 > **What it means:**
 >
-> It is easier to train a mathematician and a programmer apart than to train one person in both at once. So each specialist starts from the same base model and practises one field. Then the specialists write worked examples, and one student learns from all of them. This copying is called **distillation**.
+> Each specialist starts from the same base model and practises one field, with a lot of RL. Then the specialists write worked examples, and one student learns from all of them. This copying is called **distillation**.
 >
 > Each field has examples in two styles: with long thinking, and with a direct answer. Different models write the two styles.
 >
@@ -124,7 +127,7 @@ The paper does not say how the separate marks are added up, or how large the pen
 >
 > **What it means:**
 >
-> Study only French for a year, then only chess for a year. How is your French now? A network forgets in the same way, because the new lessons overwrite the same weights. This is **catastrophic forgetting**. A mixed timetable helps: a little of everything, every day, keeps the old lessons in practice.
+> Train a network only on maths, and then only on code. The new lessons change the same weights, so its maths can get worse. This is **catastrophic forgetting**. A mixed stage helps: the model meets a little of everything all the time, so the old lessons stay in practice.
 
 ### Speciale: the same school, other rules
 
@@ -135,19 +138,19 @@ The paper does not say how the separate marks are added up, or how large the pen
 >
 > **What it means:**
 >
-> Speciale is the student who may use as much paper as it likes. Three things change: the subjects (reasoning only), the fee for long answers (smaller), and the marks for proofs.
+> Three things change: the subjects (reasoning only), the penalty for long answers (reduced, but the paper gives no number), and the marks for proofs.
 
 <details><summary>How does Speciale reward an honest self-check?</summary>
 
-A proof cannot be marked by its last line. [DeepSeekMath-V2](https://arxiv.org/abs/2511.22570) (§2.2) asks the model for a proof **and** a check of that proof. The mark is:
+A proof cannot be marked by its last line. [DeepSeekMath-V2](https://arxiv.org/abs/2511.22570) (§2.2) asks the model for a proof **and** a check of that proof. We use its published numbers here. The V3.2 paper does not say if Speciale used the same ones. The mark is:
 
 $$
 R = R_{format}\,(0.76\, R_Y + 0.24\, R_Z), \qquad R_Z = (1 - |s' - s|)\; R_{meta}
 $$
 
-$$R_Y$$ is the mark $$s$$ that the proof deserves: 0, 0.5 or 1. $$s'$$ is the mark that the model gives itself. $$R_{format}$$ is 1 if the form is right. $$R_{meta}$$ is high if the self-check gives real reasons. We set both to 1.
+$$R_Y$$ is the mark $$s$$ that a second model, the verifier, gives to the proof: 0, 0.5 or 1. The verifier can be wrong too. $$s'$$ is the mark that the first model gives itself. $$R_{format}$$ is 1 if the form is right. $$R_{meta}$$ is high if the self-check gives real reasons. We set both to 1.
 
-Say the proof has a gap and deserves 0.5. If the model admits the gap, $$R_Z = 1$$ and $$R = 0.76 \times 0.5 + 0.24 \times 1 = 0.62$$. If it claims a perfect proof, it is wrong by 0.5, so $$R_Z = 0.5$$ and $$R = 0.50$$. Honesty pays.
+Say the proof has a gap and the verifier gives 0.5. If the model admits the gap, $$R_Z = 1$$ and $$R = 0.76 \times 0.5 + 0.24 \times 1 = 0.62$$. If it claims a perfect proof, it is wrong by 0.5, so $$R_Z = 0.5$$ and $$R = 0.50$$. Honesty pays.
 
 </details>
 
@@ -222,7 +225,7 @@ It looks heavy, but you know most pieces:
 
 ### One group by hand
 
-Each answer has two tokens.
+This is a separate small example. We keep the marks 1, 0, 0, 0, but take four answers of two tokens, each with a different first token. (Equal answers would have equal ratios.)
 
 1. **Answer 1**, advantage 0.75, ratios 1.1 and 1.5. The tokens give $$1.1 \times 0.75 = 0.825$$ and 0.9. The average is 0.8625.
 2. **Answer 2**, advantage $$-0.25$$, ratios 0.9 and 0.6. The tokens give $$-0.225$$ and $$-0.2$$. The average is $$-0.2125$$.
@@ -232,17 +235,19 @@ The reward part: $$(0.8625 - 0.2125 - 0.25 - 0.25)/4 = 0.0375$$.
 
 Then comes the fee. With an invented KL of 0.02 and $$\beta = 0.1$$, the full score is $$0.0375 - 0.1 \times 0.02 = 0.0355$$.
 
-What does 0.0375 mean? Before any change, every ratio was 1, so the reward part was the sum of the advantages: 0. Now it is above 0, so the model improved its score on this group.
+What does 0.0375 mean? Before any change, every ratio was 1, so the reward part was the average of the four advantages: 0. Now it is above 0, so the model improved its score on this group.
 
-**But how can a score of 0 teach anything?** Training follows the slope, not the score. Let $$g$$ be the direction that makes one written token more likely. An unclipped token pushes with:
+**But how can a score of 0 teach anything?** Training follows the slope, not the score. For one written token, let $$g = \nabla_\theta \log \pi_\theta(o_{i,t} \mid q, o_{i,<t})$$. This list of numbers says how the logarithm of the token's chance changes with each weight. The old chance is fixed, so the slope of the ratio is $$r_{i,t}\,g$$. An unclipped token therefore pushes with:
 
 $$
 \frac{1}{G\,|o_i|}\; r_{i,t}\,\hat{A}_{i,t}\; g
 $$
 
-At the start, each token of answer 1 gets $$0.75/(4 \times 2) = 0.09375$$. Each token of a wrong answer gets $$-0.25/8 = -0.03125$$. These numbers add up to 0, but they push **different words**. "Teapot" goes up, and "cup" and "drawer" go down.
+At the start, each token of answer 1 gets $$0.75/(4 \times 2) = 0.09375$$. Each token of a wrong answer gets $$-0.25/8 = -0.03125$$. These numbers add up to 0, but each belongs to a **different token**, with its own $$g$$. So the pushes need not cancel.
 
-Note the $$|o_i|$$ below the line. With equal advantages, a token in a 2-word answer gets 5 times the push of a token in a 10-word answer. Liu et al. call this a length bias. It is not the length penalty, which is part of the mark.
+A positive advantage pushes its token up, and a negative one pushes its token down. The final change is the sum of all pushes. All words share the same weights, and their chances must add up to 1. So one word can still move against its own push.
+
+Note the $$|o_i|$$ below the line. Take two unclipped tokens with equal advantages and equal ratios. The one in a 2-token answer gets 5 times the factor of the one in a 10-token answer. Liu et al. call this a length bias. It is not the length penalty, which is part of the mark.
 
 Here is the whole group in Python. You can paste it and run it:
 
@@ -274,14 +279,14 @@ Our longer script does the same by loops and by PyTorch:
 > - One model answers the same question several times. The advantage is the mark minus the group mean.
 > - V3.2 no longer divides by the standard deviation.
 > - The ratio says how far one token has moved since the old model wrote it. The clip stops the credit when it has moved enough. It does not lock the ratio.
-> - Rules grade the tasks that a program can check. A model with a rubric grades the rest.
+> - Rules grade the reasoning and agent tasks. A model with a rubric grades the general tasks, and also some search tasks.
 > - Specialists in six domains teach one student. Then one mixed RL stage helps it keep all its skills.
 
 ## Check yourself
 
-<details><summary>All four answers are right. What does the group teach?</summary>
+<details><summary>All four answers get the same total mark of 1. What do the marks teach?</summary>
 
-Nothing. The mean is 1 and every advantage is 0. Only the KL fee can still move the model. This is also the first answer to the exercise. For 1, 1, 0, 0 the advantages are 0.5, 0.5, -0.5 and -0.5.
+Nothing. The mean is 1 and every advantage is 0. Only the KL fee can still move the model. This is also the first answer to the exercise. For 1, 1, 0, 0 the advantages are 0.5, 0.5, -0.5 and -0.5. (Four **right** answers can still differ: a length penalty gives them different marks.)
 
 </details>
 
@@ -299,7 +304,7 @@ The values are 0.45 and 0.6. The smaller one is 0.45, without the clip. The toke
 
 <details><summary>The advantages add up to 0. Why does the model still change?</summary>
 
-Each advantage pushes its own words. The words of the good answer go up, and the words of the others go down.
+Each advantage pushes its own tokens, and different tokens push the weights in different directions. So the pushes need not cancel.
 
 </details>
 
@@ -322,7 +327,7 @@ We still need the KL fee, $$\mathbb{D}_{KL}$$. DeepSeek found that the usual way
 <!--PAGE
 slug: v32-the-kl-fix
 title: "The KL Fix: A Leash That Pulls the Right Way"
-description: "What KL divergence is, how to estimate it from a few words, why the usual estimate can give one rare word a weight of almost 5,000, and how one ratio repairs it."
+description: "What KL divergence is, how to estimate it from a few words, why the usual estimate can give one rare word a weight of almost -5,000, and how one ratio repairs it."
 covers: "§3.1, Equation 7"
 -->
 
@@ -353,7 +358,7 @@ Two ratios come from this table. Keep them apart. **New ÷ old** corrects how of
 How far is the new model from the reference? We need one number.
 
 > [!DEFINITION] KL divergence
-> An average surprise. For each word, take the logarithm of (new chance / reference chance). Average these with the **new** chances. The result is 0 if the two models agree everywhere, and above 0 if they do not.
+> An average **extra** surprise. A model is more surprised by a word that it finds unlikely. Draw words from the new model, and ask how much more they surprise the reference. For each word this is the logarithm of (new chance / reference chance). Average these with the **new** chances. The result is 0 if the two models agree everywhere, and above 0 if they do not.
 
 $$
 \mathrm{KL}(\pi_\theta \,\|\, \pi_{ref}) = \sum_{\text{words}} \pi_\theta \,\log\frac{\pi_\theta}{\pi_{ref}}
@@ -371,7 +376,7 @@ The sum is about **0.1551**. We keep the long numbers and round only at the end.
 
 ## Why not just compute it?
 
-V3.2 knows 129,280 tokens, not three. The full sum needs all those chances, from two models, at every place in every answer. Training programs usually keep only one number for each place: the chance of the word that was written.
+V3.2 gives 129,280 scores at each place, not three. (Its tokenizer uses 128,815 of them.) The full sum needs all those chances, from two models, at every place in every answer. It is much lighter to store one number for each model and place: the chance of the word that was written.
 
 Can we estimate the whole sum from the words that we saw? John Schulman wrote a short, much used [note on this](http://joschu.net/blog/kl-approx.html) in 2020. Let $$x = \pi_{ref}/\pi_\theta$$ for the word that we saw. GRPO uses his third estimate:
 
@@ -405,7 +410,7 @@ $$
 \sum_{\text{words}} \pi_\theta \cdot \frac{\pi_{ref}}{\pi_\theta} = \sum_{\text{words}} \pi_{ref} = 1
 $$
 
-So $$x - 1$$ is zero on average, and we may add it for free. (The new model must give every word of the reference some chance. A softmax does.)
+So $$x - 1$$ is zero on average, and we may add it for free. (This needs one condition: every word that the reference can say must be possible for the new model. A plain softmax gives every word some chance. If unlikely words are cut off, as on [a later page](v32-keep-routing-and-mask.md), the reference needs care too.)
 
 $$
 k_3 = -\log x + (x - 1)
@@ -495,19 +500,27 @@ $$
 \mathbb{D}_{KL} = \frac{\pi_{ref}}{\pi_{old}} + \frac{\pi_\theta}{\pi_{old}}\log\frac{\pi_\theta}{\pi_{ref}} - \frac{\pi_\theta}{\pi_{old}}
 $$
 
-The dangerous fraction is now $$\pi_{ref}/\pi_{old}$$. The new model is not in it, so its gradient is 0. The middle term gives two parts, and one of them cancels the last term:
+The dangerous fraction is now $$\pi_{ref}/\pi_{old}$$. The new model is not in it, so its gradient is 0. The middle term is a product, so it gives two parts. The last term gives one:
+
+$$
+\nabla\left[\frac{\pi_\theta}{\pi_{old}}\log\frac{\pi_\theta}{\pi_{ref}}\right] = \frac{\pi_\theta}{\pi_{old}}\left(\log\frac{\pi_\theta}{\pi_{ref}} + 1\right) g, \qquad \nabla\left[-\frac{\pi_\theta}{\pi_{old}}\right] = -\frac{\pi_\theta}{\pi_{old}}\, g
+$$
+
+The $$+1$$ cancels against the last term:
 
 $$
 \nabla \mathbb{D}_{KL} = \frac{\pi_\theta}{\pi_{old}}\log\frac{\pi_\theta}{\pi_{ref}}\; g
 $$
 
-Now let $$\pi_\theta$$ go to 0, with the old and the reference chance fixed. The logarithm grows, but slowly, and the factor $$\pi_\theta$$ in front shrinks faster. The weight goes to **zero**.
+Now let $$\pi_\theta$$ go to 0, with the old and the reference chance fixed. The logarithm becomes more negative, but its size grows slowly, and the factor $$\pi_\theta$$ in front shrinks faster. The weight goes to **zero**.
 
-Try the word "box" with new chance 0.05. $$k_3$$ gives $$1 - 0.25/0.05 = -4$$. Equation 7 gives $$0.5 \times \log(0.2) = -0.805$$. The minus sign means: training will raise this word. Now let the new chance fall further. In the picture, read from right to left.
+Try the word "box" with new chance 0.05. $$k_3$$ gives $$1 - 0.25/0.05 = -4$$. Equation 7 gives $$0.5 \times \log(0.2) = -0.805$$.
+
+Equation 5 **subtracts** the fee, so training moves against this sign. A negative weight therefore pushes the word up. Now let the new chance fall further. In the picture, read from right to left.
 
 {{FIG:weight|The size of each weight, without its sign. Both axes grow by factors. At a new chance of 0.00005, k3 has weight 4,999 and Equation 7 has 0.004.}}
 
-In this example, the weight of Equation 7 never passes 0.92 while the new chance is below the reference.
+In this example, the size of the weight of Equation 7 never passes 0.92 while the new chance is below the reference.
 
 <details><summary>Where does 0.92 come from?</summary>
 
@@ -517,13 +530,25 @@ $$
 \frac{\pi_{ref}}{e\;\pi_{old}} = \frac{0.25}{2.718 \times 0.10} = 0.92
 $$
 
-It depends on the old chance. If the old chance is tiny too, the limit is high.
+It depends on the old chance. If the old chance is tiny too, the limit is high. With new chance 0.01, reference 0.25 and old chance 0.000001, the weight of Equation 7 is about -32,189. The weight of $$k_3$$ is only -24 there.
 
 </details>
 
 ### Does it pull the right way?
 
 A weight for one word is not the whole story. A model gives each word a **score**, and softmax turns the scores into chances. So we measured the average slope for each score, with exact sums, and compared it with the true KL. Training lowers the fee, so it moves **against** the slope.
+
+<details><summary>From the weights to a slope for each score</summary>
+
+Let $$z_j$$ be the score of word $$j$$, and $$p_j$$ its new chance. If word $$i$$ was written, the slope of $$\log p_i$$ for the score $$z_j$$ is $$1 - p_j$$ when $$i = j$$, and $$-p_j$$ otherwise. Let $$b_i$$ be the chance that word $$i$$ is written, and $$w_i$$ its weight. The average slope is:
+
+$$
+b_j w_j - p_j \sum_i b_i w_i
+$$
+
+Take "cup" under plain $$k_3$$, with words from the old model. Its own weight is 0. But the other words still push its score: $$0 - 0.25 \times (0.60 \times 0.2857 + 0.10 \times (-4)) = +0.0571$$.
+
+</details>
 
 [![Terminal: exact averages, one million samples, the slopes for each word, and the weights for the word box](/img/papers/deepseek-v32/v32_part6_kl-run.png)](/img/papers/deepseek-v32/v32_part6_kl-run.png)
 
@@ -555,7 +580,7 @@ The point: we changed $$k_3$$ for fixed words. But when the model changes, the w
 
 ## On a real model
 
-Three words are easy. What happens with a real vocabulary of 151,936 entries? We took Qwen2.5-0.5B as the reference and its Instruct version as the new model.
+Three words are easy. What happens with a real model, which gives 151,936 scores at each place? We took Qwen2.5-0.5B as the reference and its Instruct version as the new model.
 
 The old model is a mix of their weights. In the first test, each weight is 90% new and 10% reference. In the second, it is half and half, so the old model is far from the new one. The old model wrote about 7,000 tokens in each test.
 
@@ -570,17 +595,19 @@ At each token we know all the chances. So we can compute the exact average of bo
 | error of the slope | 60.5% | 0.0% |
 | **Old model far away (50%)** | | |
 | error of the exact average | 9,931% | 0.0% |
-| largest weight, words far below the reference | 7,278 | 2.4 |
-| largest weight, all words | 7,278 | 26.5 |
+| largest size of a weight, the 28 written tokens far below the reference | 7,278 | 2.4 |
+| largest size of a weight, all 7,200 written tokens | 7,278 | 26.5 |
 
-The error of the slope is measured on the scores of all words. We add up the sizes of the errors over all places, and divide by the summed sizes of the true slopes. "Far below" means that the new chance is under a tenth of the reference chance.
+The true KL is different at each place in the text, so we average it over all places. The error of the slope is measured on the scores of all words. We add up the sizes of the errors over all places, and divide by the summed sizes of the true slopes. "Far below" means that the new chance is under a tenth of the reference chance.
 
-With the close old model, the value from $$k_3$$ looks fine. Only the slope is wrong. With the far one, $$k_3$$ breaks: a single token has a weight of 7,278.
+With the close old model, the average of $$k_3$$ is 3.6% too high, and the error of its slope is much larger. With the far one, $$k_3$$ breaks: a single token has a weight of -7,278.
 
 > [!NOTE] What this test does not show
 > We did not train with either formula, so this is not proof of more stable training. Mixing weights is also not how a real old model is made. And "0.0%" is for the exact average. From the written tokens alone, Equation 7 gave 0.177 where the truth is 0.199 (first test). A fair estimate still has noise.
 
-Be fair to $$k_3$$ too. With the close old model, the largest weight of Equation 7 was 25.1, more than the 15.5 of $$k_3$$. It came from a word with a new chance of 0.98 that the reference almost never says (about 3 in 100 billion). The weight is large there because the two models really disagree. So Equation 7 is calm on the side that the paper names, $$\pi_\theta \ll \pi_{ref}$$. It is not small everywhere.
+Be fair to $$k_3$$ too. With the close old model, the largest weight of Equation 7 had the size 25.1, more than the 15.5 of $$k_3$$. It came from a word with a new chance of 0.98 that the reference almost never says (about 3 in 100 billion). The weight is large there because the two models really disagree.
+
+The side that the paper names is $$\pi_\theta \ll \pi_{ref}$$. On that side, Equation 7 had the smaller largest weight in both tests. This need not hold if the old chance is extremely small.
 
 There is one more limit. The ratio repairs the choice of **this** word. The words before it were also chosen by the old model, and nothing corrects for that.
 
@@ -600,7 +627,7 @@ There is one more limit. The ratio repairs the choice of **this** word. The word
 
 > [!TAKEAWAYS]
 > - The KL term is a leash. It measures how far the new model is from a saved reference.
-> - $$k_3 = x - \log x - 1$$ is never negative and is right on average, but only for words from the new model.
+> - $$k_3 = x - \log x - 1$$ is never negative. It is right on average only for words from the new model, and only if that model can say every word of the reference.
 > - In GRPO the old model wrote the words. In our example this makes $$k_3$$ 74% too high. Multiplying by new/old repairs it.
 > - The weight of $$k_3$$ is $$1 - \pi_{ref}/\pi_\theta$$, which has no limit. For fixed old and reference chances, the weight of Equation 7 goes to 0 when $$\pi_\theta$$ does.
 > - The repair needs the gradient to flow through the ratio.
@@ -609,29 +636,29 @@ There is one more limit. The ratio repairs the choice of **this** word. The word
 
 <details><summary>Why estimate the KL if there is an exact formula?</summary>
 
-The formula adds up every word of the vocabulary, for two models, at each place in the text. Programs usually keep only the chance of the word that was written.
+The formula adds up every word of the vocabulary, for two models, at each place in the text. It is much lighter to keep only the chance of the written word, one number for each of the three models: new, old and reference.
 
 </details>
 
 <details><summary>Why may we add x - 1 to the estimate?</summary>
 
-Its average is zero when the words come from the new model. It changes single values but not the average.
+Its average is zero if the words come from the new model, and if that model can say every word of the reference. It changes single values but not the average.
 
 </details>
 
 <details><summary>The new chance is 0.01 and the reference chance is 0.5. What weight does k3 give?</summary>
 
-1 - 0.5 / 0.01 = -49. The minus sign means that training would raise this word, with a large weight.
+1 - 0.5 / 0.01 = -49. The minus sign means that this KL part pushes strongly for a higher chance of the word.
 
 </details>
 
 <details><summary>If old = new, is k3 fine?</summary>
 
-Its average value is right: 0.1551 in both columns. Its slope is still that of the other KL. This is the answer to the exercise.
+In our example its average value is right: 0.1551 in both columns. Its slope is still that of the other KL. This is the answer to the exercise.
 
 </details>
 
-The leash now pulls the right way. But the old model's answers can still do harm in the main part of the lesson. [Part 7](part-7-keeping-rl-stable.md) shows when DeepSeek throws an answer away.
+The leash now pulls the right way. But the old model's answers can still do harm in the main part of the lesson. [Part 7](part-7-keeping-rl-stable.md) shows when DeepSeek switches off the reward part of an answer.
 
 ## The page on one map
 

@@ -261,7 +261,7 @@ Hubel and Wiesel spent the next years sorting the cells that they met. Two kinds
 
 They proposed that the brain builds one from the other. Several simple cells with the same angle, at neighbouring places, feed one complex cell. If any of them sees the line, the complex cell answers.
 
-Keep that pair in mind: first **find** the pattern, then **forgive** its exact place, so that it may move a little. Almost every network on this page repeats it. The two shared one half of the 1981 Nobel Prize for their work on the visual system. The other half went to Roger Sperry.
+Keep that pair in mind: first **find** the pattern, then **forgive** its exact place, so that it may move a little. Almost every network on this page repeats it. The two shared in the 1981 Nobel Prize in Physiology or Medicine for this work.
 
 <figure class="narrow"><img src="/img/writings/history/h2-hubel.jpg" alt="David Hubel at a meeting in 1984" loading="lazy" /><figcaption>David Hubel at a medical meeting in Germany in June 1984, three years after the prize. Photo: Willy Pragher, Landesarchiv Baden-Württemberg, CC BY 4.0, via Wikimedia Commons.</figcaption></figure>
 

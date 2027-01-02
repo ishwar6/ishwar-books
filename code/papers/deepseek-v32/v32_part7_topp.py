@@ -36,7 +36,7 @@ r = z.softmax(-1)[1] / draw[1]
 g1 = torch.autograd.grad(r * A, z)[0]
 z2 = old.log().requires_grad_()
 g2 = torch.autograd.grad(z2.masked_fill(~keep, -torch.inf).softmax(-1)[1] / draw[1] * A, z2)[0]
-log(); log('-- "cup" was wrong (advantage -0.5). Push on each word:')
+log(); log('-- "cup" was wrong (advantage -0.5). Push on each score from ratio x advantage, no clip:')
 log('plain        ', [f'{v:+.3f}' for v in g1.tolist()]); log('with the mask', [f'{v + 0.0:+.3f}' for v in g2.tolist()])
 
 NAME, N, NEW, P = 'Qwen/Qwen2.5-0.5B-Instruct', 12, 128, 0.9
@@ -67,7 +67,7 @@ log(); log(f'-- {NAME}, top-p {P}, {len(plain):,} sampled tokens, and no update 
 log(f'words kept: median {size.median():.0f}, mean {size.mean():.0f}, largest {size.max():.0f} of 151,936')
 log(f'plain ratio:          mean {plain.mean():.3f}, smallest {plain.min():.3f}, largest {plain.max():.3f}')
 log(f'ratio with the mask:  mean {fixed.mean():.3f}, smallest {fixed.min():.3f}, largest {fixed.max():.3f}')
-log(f'drift of Equation 9 from the cut alone: {-plain.log().mean():.4f} for each token, with the mask {abs(fixed.log().mean()):.4f}')
+log(f'mean log(old / new) over all tokens, from the cut alone: {-plain.log().mean():.4f}, with the mask {abs(fixed.log().mean()):.4f}')
 log(f'plain ratios multiplied over an answer of {NEW} tokens ({len(product)} answers): median {product.median():.5f}')
 save('v32_part7_topp', {'n': len(plain), 'mean': plain.mean().item(), 'fixed': [fixed.mean().item(), fixed.min().item(), fixed.max().item()], 'drift': -plain.log().mean().item(), 'product': product.median().item(), 'answers': len(product), 'size': size.median().item()})
 print(f'{time.time() - t0:.0f} s')

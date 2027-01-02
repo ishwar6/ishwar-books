@@ -1,0 +1,23 @@
+Table 6: 22 tests. Best score: Opus 4.6 5, GPT-5.4 5, Gemini 3.1 Pro 7, K2.6 2, GLM-5.1 0, V4-Pro 3
+among the open models: V4-Pro is best in 15 of 19 tests with at least one rival, and in 13 of 17 with both
+
+small gaps, as a number of questions (simple model: one right or wrong answer for each question)
+  GPQA Diamond  V4-Pro 90.1, K2.6 90.5:  0.8 of 198 questions; margin in this model: +-4.2 points
+  SWE Verified  V4-Pro 80.6, Opus 4.6 80.8:  1.0 of 500 questions; margin in this model: +-3.5 points
+  HLE           V4-Pro 37.7, K2.6 36.4: 28.1 of 2,158 questions; margin in this model: +-2.0 points
+  (HLE: only if V4 also got just the 2,158 questions without a picture; the paper does not say)
+
+Table 7, V4-Pro: no thinking, High, Max
+  Apex Shortlist      9.2 ->  85.5 ->  90.2
+  HMMT 2026 Feb      31.7 ->  94.0 ->  95.2
+  GPQA Diamond       72.9 ->  89.1 ->  90.1
+  MMLU-Pro           82.9 ->  87.1 ->  87.5
+  SimpleQA-Verified  45.0 ->  46.2 ->  57.9
+  SWE Verified       73.6 ->  79.4 ->  80.6
+
+contest: 32 answers, 10 drawn in random order
+   1 right: 31.2% of the draws hold a right one; in those, failed tries before it: 4.5
+   4 right: 79.7% of the draws hold a right one; in those, failed tries before it: 3.6
+  16 right: 99.988% of the draws hold a right one; in those, failed tries before it: 0.9
+
+Figure 9, mean of the eight points: Pro 0.8225, Flash 0.7737; Table 6 and 7 say 83.5 and 78.7

@@ -116,16 +116,16 @@ f['tp_mlp'] = svg(276, b, 'Tensor-parallel MLP on two GPUs. Each GPU has the ful
 b = text(20, 24, 'Attention on 2 GPUs: whole heads per GPU, and each GPU caches only its own heads', 't-title', 'start')
 for g in range(2):
     x = 30 + g * 360
-    b += rect(x, 44, 330, 170, 'plane', 12) + text(x + 165, 66, f'GPU {g}', 't-note')
-    for h in range(4):
-        hx = x + 16 + h * 78
-        b += rect(hx, 80, 66, 40, 'box-1', 6) + text(hx + 33, 105, f'head {g*4+h}', 't-tick')
+    b += rect(x, 44, 330, 170, 'plane', 12) + text(x + 165, 66, f'GPU {g}: query heads {g*7} to {g*7+6}', 't-note')
+    for h in range(7):
+        hx = x + 16 + h * 43
+        b += rect(hx, 80, 38, 40, 'box-1', 6) + text(hx + 19, 105, g * 7 + h, 't-tick')
     b += rect(x + 16, 132, 144, 34, 'box-2', 6) + text(x + 88, 154, f'KV head {g}', 't-tick')
     b += rect(x + 170, 132, 144, 34, 'box', 6) + text(x + 242, 154, 'KV cache: half', 't-tick')
     b += rect(x + 16, 176, 298, 30, 'box-3', 6) + text(x + 165, 196, 'partial output = its heads x its rows of W_o', 't-tick')
 b += line(195, 214, 330, 248, 'edge', True) + line(555, 214, 430, 248, 'edge', True)
 b += rect(300, 248, 160, 36, 'box-3') + text(380, 271, 'all-reduce (sum)', 't-note')
-b += text(380, 306, 'Qwen2.5-0.5B in our demo: 14 query heads and 2 KV heads, so TP=2 gives 7 + 1 per GPU.', 't-tick')
+b += text(380, 306, 'Qwen2.5-0.5B, the model in our demo: 14 query heads and 2 KV heads, so TP=2 gives 7 + 1 per GPU.', 't-tick')
 f['tp_attn'] = svg(318, b, 'Attention split by heads across two GPUs. Each GPU runs its own query heads with its own key-value heads, keeps only those heads in its KV cache, and produces a partial output. An all-reduce sums the partial outputs.')
 
 # 5. The four collectives with the demo's numbers.
@@ -230,7 +230,7 @@ for y in (128, 270):   # the lines must not run through the two labels
     b += f'<rect x="300" y="{y}" width="160" height="30" rx="6" style="fill:var(--bg)"/>'
 b += rect(300, 128, 160, 30, 'box-3', 6) + text(380, 148, 'dispatch: all-to-all', 't-note')
 b += rect(300, 270, 160, 30, 'box-3', 6) + text(380, 290, 'combine: all-to-all', 't-note')
-b += text(380, 396, 'Two all-to-alls per MoE layer. Where tokens go depends on the router, so traffic is uneven.', 't-tick')
+b += text(380, 396, 'This method uses two all-to-alls per MoE layer. Where tokens go depends on the router, so traffic is uneven.', 't-tick')
 f['moe_dispatch'] = svg(408, b, 'Expert parallelism on four GPUs. Each GPU runs attention for its tokens, the router picks experts, a dispatch all-to-all sends each token to the GPUs holding its experts, the experts compute, and a combine all-to-all sends the outputs back.')
 
 # 10. Real expert shares in one layer (OLMoE), sorted, wikitext vs code.
@@ -291,15 +291,12 @@ b += tl(44, 'colocated, prefill first', [(dec, 'box-1', 'tok'), (dec, 'box-1', '
 b += tl(90, 'colocated, chunked (512)', [(dec, 'box-1', 'tok'), (dec, 'box-1', 'tok')] + [(m, 'box-2', f'{m*1e3:.1f}') for m in mixed] + [(dec, 'box-1', '')])
 b += tl(136, 'disaggregated: decode GPU', [(dec, 'box-1', 'tok')] * 7)
 b += text(250, 186, f'a step is {dec*1e3:.1f} ms (batch 32); prompt first, one token takes {pre*1e3:.1f} + {dec*1e3:.1f} = {(pre+dec)*1e3:.1f} ms', 't-tick', 'start')
-b += text(380, 210, 'The prompt belongs to another user; ours is one of the 32 sequences already decoding.', 't-tick')
+b += text(380, 210, 'The prompt belongs to another user; ours is one of the 32 sequences already decoding. The batch is held at 32.', 't-tick')
 f['interference'] = svg(222, b, 'Token timeline for a user who is decoding while another user\'s 2,000-token prompt arrives. Prefill-first stalls the user for the whole prefill; chunked prefill slows several steps a little; on a dedicated decode GPU the steps are unaffected.')
 
 # 13. KV transfer time vs prefill time (8,192-token prompt).
-rowsK = [dict(r) for r in KV['rows'] if r['tokens'] == 8192]
-for r in rowsK:   # DeepSeek-V3: attention with its real head sizes (128 heads, 192 for q and k, 128 for v), not width d
-    if r['model'].startswith('DeepSeek'):
-        r['prefill_ms'] = (2 * 37e9 * 8192 + 61 * 8192**2 * 128 * (192 + 128)) / (32 * 989e12 * 0.5) * 1e3
-linksK = ['NVLink (same node)', '8 x 400G NICs (TP=8 to TP=8)', '1 x 400G NIC', '100G Ethernet']
+rowsK = [r for r in KV['rows'] if r['tokens'] == 8192]
+linksK = {'NVLink path': 'one NVLink path', '8 x 400G NICs': '8 x 400G cards', '1 x 400G NIC': '1 x 400G card', '100G Ethernet': '100G Ethernet'}
 X0, X1 = 260, 690
 lo, hi = 1, 1000
 b = ''
@@ -309,18 +306,18 @@ for v in [1, 10, 100, 1000]:
 for i, r in enumerate(rowsK):
     y = 30 + i * 120
     b += text(20, y + 10, f"{r['model']}: {r['kv_bytes']/GiB:.2f} GiB of KV", 't-note', 'start')
-    items = [('prefill itself (~)', r['prefill_ms'], 's3')] + [(ln.replace(' (TP=8 to TP=8)', ''), r[ln]['transfer_ms'], 's1') for ln in linksK]
+    items = [('prefill itself (~)', r['prefill_ms'], 's3')] + [(lab, r[ln]['transfer_ms'], 's1') for ln, lab in linksK.items() if ln in r]   # one GPU has one card
     for j, (lab, v, cls) in enumerate(items):
         yy = y + 18 + j * 19
         b += text(X0 - 8, yy + 12, lab, 't-tick', 'end')
         b += mark(f'{lab}: {v:.1f} ms', rect(X0, yy, max(2, logscale(max(v, 1), lo, hi, X0, X1) - X0), 15, cls, 3))
         b += text(logscale(max(v, 1), lo, hi, X0, X1) + 6, yy + 12, f'{v:.1f}', 't-tick', 'start')
 b += text(380, 26 + 3 * 120 + 40, 'Arithmetic: BF16 cache, peak link bandwidth, prefill at 50% of H100 peak FLOP/s. Log scale.', 't-tick')
-f['kv_transfer'] = svg(26 + 3 * 120 + 52, b, 'Time to move the KV cache of one 8,192-token prompt compared with the time to prefill it. Over NVLink or one NIC per GPU it is a few milliseconds; over one 400 Gb/s card it is 12 to 54 ms; over 100 Gb/s Ethernet 46 to 215 ms.')
+f['kv_transfer'] = svg(26 + 3 * 120 + 52, b, 'Time to move the KV cache of one 8,192-token prompt compared with the time to prefill it. Over one NVLink path, or over eight cards together for the models on many GPUs, it is a few milliseconds; over one 400 Gb/s card it is 12 to 54 ms; over 100 Gb/s Ethernet 46 to 215 ms.')
 
 # 14. Goodput: SLO attainment vs rate, two panels.
-series = [('colocated, prefill first (4 GPUs)', 'l3', 'prefill first'), ('colocated, chunked prefill (4 GPUs)', 'l1', 'chunked'),
-          ('disaggregated 2P + 2D', 'l2', '2P + 2D'), ('disaggregated 3P + 1D', 'l4', '3P + 1D')]
+series = [('colocated, prefill first (4 GPUs)', 'l3', 'prefill first'), ('colocated, chunked prefill (4 GPUs)', 'l1', 'chunks of 512'),
+          ('colocated, 256-token chunks (4 GPUs)', 'l4', 'chunks of 256'), ('disaggregated 2P + 2D', 'l2', 'split 2 + 2')]
 b = ''
 for k, (kind, key, title) in enumerate([('chat', 'tight (TTFT 0.5 s, TPOT 15 ms)', 'chat, fast first token (0.5 s, 15 ms)'),
                                         ('long', 'strict (TTFT 1 s, TPOT 12 ms)', 'long prompts, fast streaming (1 s, 12 ms)')]):
@@ -346,7 +343,9 @@ for k, (kind, key, title) in enumerate([('chat', 'tight (TTFT 0.5 s, TPOT 15 ms)
         b += mark(f"{lab}: {last['slo_attainment'][key]:.1%} pass at {g} req/s", dot(xs(g), ys(last['slo_attainment'][key]), cls.replace('l', 's'), 5))
         lx, ly = X0 + (j % 2) * 150, Y0 + 56 + (j // 2) * 18
         b += rect(lx, ly - 9, 10, 10, cls.replace('l', 's'), 2) + text(lx + 16, ly, f'{lab}: {g} req/s', 't-tick', 'start')
-f['goodput'] = svg(340, b, 'Simulated share of requests meeting the SLO as load rises on 4 GPUs. Chat workload with a fast first token: chunked prefill keeps 90% up to 28 requests per second, 2P+2D up to 26, prefill-first 16. Long prompts with fast streaming: 2P+2D reaches 3 requests per second, chunked and 3P+1D 2, prefill-first 1.')
+good = lambda kind, key: ', '.join(f"{lab} {DIS[kind][name]['goodput_rps'][key]}" for name, _, lab in series)
+f['goodput'] = svg(340, b, 'Simulated share of requests that meet both limits as load rises on 4 GPUs. The last rate with 90% on time, in requests per second. '
+                   f"Chat with a fast first token: {good('chat', 'tight (TTFT 0.5 s, TPOT 15 ms)')}. Long prompts with fast streaming: {good('long', 'strict (TTFT 1 s, TPOT 12 ms)')}.")
 
 # 15. 70B on one node: TP8x1 vs TP4x2 latency vs throughput.
 cv = LAY['node_70b']

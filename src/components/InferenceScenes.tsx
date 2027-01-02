@@ -78,11 +78,11 @@ function Chip() {
               <tbody>
                 <tr><th>HBM</th><td>80 GB</td></tr>
                 <tr><th>L2 cache</th><td>50 MB</td></tr>
-                <tr><th>All 132 SMs</th><td>68 MB</td></tr>
+                <tr><th>All 132 SMs</th><td>69 MB</td></tr>
               </tbody>
             </table>
             <p className="opt-result">{step ? <><b>{(part * READ_GB).toFixed(1)}</b> of {READ_GB.toFixed(1)} GB read in {(part * READ_ALL_MS).toFixed(1)} ms</> : <>The weights are <b>{FILLS}</b> times larger than the memory on the chip</>}</p>
-            <p className="opt-note">Volumes to scale, sizes from the table above. Each orange piece is as large as all the memory on the chip, and 127 of them make one step. The blue rest is the input table. The time is the least possible at 3.35 TB/s, played 1,000 times slower.</p>
+            <p className="opt-note">Volumes to scale, sizes from the table above. Each orange piece is as large as all the memory on the chip, and {READS} of them make one step. The blue rest is the input table. The time is the least possible at 3.35 TB/s, played 1,000 times slower.</p>
           </>
         )
       }}

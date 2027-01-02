@@ -1,0 +1,8 @@
+Qwen/Qwen2.5-0.5B: what does it remember?
+ tokens read      memory   bytes per token   one more token
+       1,024     12.6 MB            12,288          12.2 ms
+       2,048     25.2 MB            12,288          12.8 ms
+       4,096     50.3 MB            12,288          15.9 ms
+       8,192    100.7 MB            12,288          15.0 ms
+      16,384    201.3 MB            12,288          16.9 ms
+drawn on to 1,048,576 tokens: 12.9 GB. The weights of the model take 1.0 GB.

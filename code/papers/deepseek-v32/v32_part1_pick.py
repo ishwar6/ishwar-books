@@ -18,7 +18,7 @@ with torch.no_grad():
 p = o.logits[0, -1].softmax(-1)
 words = [tok.decode(i) for i in ids[0]]
 log('text:', text)
-log(f'{len(words)} tokens. The model says the next word is{tok.decode(p.argmax())!r} with probability {p.max():.2f}')
+log(f'{len(words)} tokens. The most likely next token is{tok.decode(p.argmax())!r} with probability {p.max():.2f}')
 # the last token's attention: every layer and head added up, without the first token (a resting place) and the last itself
 a = torch.stack(o.attentions)[:, 0, :, -1].mean((0, 1))           # (L,)
 log(f'the first token takes {a[0]:.0%} of the attention, the last token itself {a[-1]:.0%}')

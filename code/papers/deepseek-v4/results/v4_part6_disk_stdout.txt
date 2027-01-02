@@ -1,0 +1,13 @@
+2 layers, window  8: start 15 tokens back. The rule of the paper: 2 x 8 = 16
+4 layers, window  8: start 29 tokens back. The rule of the paper: 4 x 8 = 32
+6 layers, window  8: start 43 tokens back. The rule of the paper: 6 x 8 = 48
+4 layers, window 16: start 61 tokens back. The rule of the paper: 4 x 16 = 64
+a saved text of 200,000 tokens, visitors share a random first part of it
+window entries kept           more on disk    read again, on average
+full                               7.12 GB                  0 tokens
+every 2,048                        0.44 GB              1,022 tokens
+every 8,192                        0.11 GB              4,060 tokens
+every 32,768                       0.03 GB             16,173 tokens
+nothing                            0.00 GB              7,656 tokens
+every way also keeps the cards and headings: 1.01 GB
+one visitor reads 128 places of a full store at most, 0.064%. All visitors together touch 199,997 of 200,000

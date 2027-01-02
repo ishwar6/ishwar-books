@@ -7,9 +7,9 @@ date: 2027-01-01
 tags: [deepseek, agents, tool-calling, reasoning, llm]
 ---
 
-A detective works on a case. She makes a plan, writes it down, and phones a witness. When she hangs up, somebody has torn the plan out of her notebook. So she thinks it all through again, phones the next witness, and the page is gone again.
+A model gets a question and makes a plan with two tool calls. The first result arrives. But the plan is no longer in the text that the model reads next. So it must think the whole problem through again.
 
-Early reasoning models worked like this when they used tools. DeepSeek-V3.2 changes one rule about the notebook. This page shows the rule, what it saves, and the place where it still fails.
+Early reasoning models worked like this when they used tools. DeepSeek-V3.2 changes one rule about these old thoughts. Think of them as the model's notes. This page shows the rule, what it can save, and the place where it still fails.
 
 ## What is a tool call?
 
@@ -43,7 +43,7 @@ Between two calls the model may also think. So one question becomes a chain: thi
 | **tool call** | the model | `read_diary("Monday")` |
 | **model request** | the program | the whole talk so far, sent to the model for its next reply |
 
-One fact explains the rest of this page. **The model has no memory between model requests.** After each tool result, the program sends the whole text again. What is not in that text does not exist for the model.
+One fact explains the rest of this page. **The model has no memory between model requests.** One reply can hold several tool calls. When all their results are back, the program sends the whole text again. What is not in that text does not exist for the model.
 
 > [!PAPER] · §3.2.1 · page 9
 > [![The aim: thinking inside tool calls](/img/papers/deepseek-v32/p8-aim.png)](/img/papers/deepseek-v32/p8-aim.png)
@@ -54,7 +54,7 @@ One fact explains the rest of this page. **The model has no memory between model
 >
 > In V3.1, the [model card](https://huggingface.co/deepseek-ai/DeepSeek-V3.1) allowed normal tool calls only with thinking turned off. One special format for a search agent was the exception. V3.2 makes the mix a general feature. The [launch note](https://api-docs.deepseek.com/news/news251201) calls V3.2 "our first model to integrate thinking directly into tool-use".
 
-## The old rule tears out the page {§3.2.1}
+## The old rule throws the notes away {§3.2.1}
 
 What should happen to old thoughts? DeepSeek-R1 had a rule for that, made for chats. DeepSeek first tried the same rule in a model that calls tools.
 
@@ -69,7 +69,7 @@ What should happen to old thoughts? DeepSeek-R1 had a rule for that, made for ch
 >
 > With tools, the "second round" is often no new question. It is only the result of a tool. The model is still in the middle of its plan, and the plan is gone.
 
-{{FIG:rk8_desk|The same case under two rules. On the left the plan is written twice. On the right the second thought is short.}}
+{{FIG:rk8_desk|The same question under two rules. On the left the plan is written twice. On the right the second thought is short.}}
 
 ## The new rule {§3.2.1}
 
@@ -103,7 +103,7 @@ Now follow Mira's question through four requests. We number them as the paper do
 
 We can check the rule. DeepSeek published the code that turns a conversation into the model's text, in the [encoding folder](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/encoding) of V3.2. It needs no model and no GPU.
 
-The rule is one comparison. `index` is the position of the message that the code looks at. `last_user_idx` is the position of the last message from the user:
+The rule is one comparison. `index` is the position of the message that the code looks at. `last_user_idx` is the position of the last message from the user. (In the code, a message with the role `developer` counts as well. Our talk has none.)
 
 ```python
         if thinking_mode == "thinking" and index > last_user_idx:
@@ -128,21 +128,23 @@ Read the first block. At request 1.3 the model sees thoughts 1 and 2. At request
 >
 > **What it means:**
 >
-> Some programs do not use the official place for a tool result. They paste it into the chat, as if the user had typed it. The rule looks only at **who** speaks, so it believes that a new question has begun. The page is torn out after every call.
+> Some programs do not use the official place for a tool result. They paste it into the chat, as if the user had typed it. The rule looks only at **who** speaks, so it believes that a new question has begun. The notes are gone after every call.
 
 The second block of the picture shows it. We sent the same results as user messages. The calls became plain text too. At request 1.2 thought 1 is gone. At request 1.3 thoughts 1 and 2 are gone. We are back at the R1 rule, and the code gave no warning.
 
 DeepSeek said the same on launch day. Its [Chinese release note](https://api-docs.deepseek.com/zh-cn/news/news251201) says that thinking mode is not fully adapted to tools with non-standard tool calls, and names Cline and RooCode. That was December 2025, and such programs change quickly.
 
 > [!WARNING] A common mistake
-> Do not send a tool's answer with the role `user`. Only the role differs in these two messages, and it decides if the plan survives.
+> In DeepSeek's chat API, do not send a tool's answer as a plain `user` message. Use the role `tool`, with the matching `tool_call_id`. The V3.2 code looks at the role to decide if the earlier thoughts stay.
 
 ```python
-{"role": "user", "content": "Hid the key in the blue teapot."}      # wrong: looks like a new question
-{"role": "tool", "content": "Hid the key in the blue teapot.", "tool_call_id": "..."}      # right
+{"role": "user", "content": "Hid the key in the blue teapot."}      # looks like a new question
+{"role": "tool", "content": "Hid the key in the blue teapot.", "tool_call_id": "..."}      # a result
 ```
 
-The `tool_call_id` says which call this result answers. Send the model's own message back complete too, with its `reasoning_content`. DeepSeek's API checks that each call has its result, and can refuse a broken pair. But if call and result are **both** sent as plain text, as in our test, nothing is refused. Then only the quality suffers.
+The `tool_call_id` says which call this result answers. Send the model's own message back complete too, with its `reasoning_content`. DeepSeek's API checks that each call has its result, and can refuse a broken pair. Other formats have other rules. DeepSeek's [Anthropic-style API](https://api-docs.deepseek.com/guides/anthropic_api) puts a marked `tool_result` block inside a user message.
+
+In our test, call and result were **both** plain text, and the encoding code gave no warning. We did not send this to the API, and we did not measure the quality or the cost of the answers.
 
 ## What does the rule save?
 
@@ -166,7 +168,7 @@ With three calls there are four requests, because the last one writes the answer
 
 Now put in the sizes. Dropping costs $$4 \times 600 + 10 \times 100 = 3{,}400$$ tokens. Keeping costs $$600 + 4 \times 100 = 1{,}000$$. So dropping the notes takes 3.4 times as many thinking tokens. The count is ours. The paper gives no numbers here.
 
-For any number of calls, request $$i$$ writes the plan and $$i$$ steps, or only one step if the notes stay:
+For any number of calls: without the notes, request $$i$$ writes $$P + iS$$. With the notes, the first request writes $$P + S$$, and each later one writes only $$S$$:
 
 $$
 W_{\text{drop}}(n) = \sum_{i=1}^{n+1} (P + iS) = (n+1)\,P + \frac{(n+1)(n+2)}{2}\,S
@@ -182,27 +184,27 @@ The sum $$1 + 2 + \dots + (n+1)$$ gives the fraction, as in [Part 1](part-1-the-
 
 **There is a price.** Kept thoughts must be read again at each request. In our count, every thinking token that is not written again is read one more time instead.
 
-That can still be a good trade. At V3.2's launch an output token cost 0.42 dollars per million. A **cached** input token cost 0.028. Cached means that the server has read this beginning of the text before, and can reuse its work.
+That can still be a good trade. At V3.2's launch, one million output tokens cost 0.42 dollars. One million input tokens cost 0.28 dollars, or 0.028 if they were **cached**. Cached means that the server has read this beginning of the text before, and can reuse its work.
 
 So reading a cached token was 15 times cheaper than writing one. Without a cache hit it was only 1.5 times cheaper, and the server does not promise a hit. ([Our price table](/writings/deepseek-open-code-data-and-api) gives the sources.)
 
 ### Does a real model think again?
 
-The formula assumes the worst case. So we tested a small real model, Qwen3-0.6B. We needed a question where the model **must** ask again after the first result. So Mira buys three things, and only a tool knows the prices.
+The formula **assumes** that the model repeats all its earlier thoughts. A real model may write less, or more. So we tested a small one, Qwen3-0.6B. We needed a question where the model **must** ask again after the first result. So Mira buys three things, and only a tool knows the prices.
 
 The model thinks and asks for prices. In all 21 runs that we used, it asked for all three at once. We kept only its first call and answered only that one. Then it went on twice from this same point: once with its first thoughts, once without them.
 
 [![Terminal: thinking at turn 2 with the old thoughts kept and dropped](/img/papers/deepseek-v32/v32_part8_rethink-run.png)](/img/papers/deepseek-v32/v32_part8_rethink-run.png)
 
-{{FIG:rethink|A line joins the two runs of one try. Most lines lean to the right: without the old thoughts, the model writes more thinking.}}
+{{FIG:rethink|A line joins the two runs of one try. Most lines lean to the right. But many replies with the old thoughts never closed their thinking, so the two rows are hard to compare.}}
 
-The median was 158 tokens with the old thoughts and 300 without. The thinking was longer without them in 17 of 21 pairs. That is about 2 times. For this second request alone, our formula with its assumed sizes would say 8 times. So the direction agrees, and the size does not.
+By our count, the median was 158 tokens with the old thoughts and 300 without. The thinking was longer without them in 17 of 21 pairs. That looks like a clear win for the rule. It is not, for three reasons:
 
-Be careful with this result:
+- **The replies broke in different ways.** With the old thoughts, 16 of the 21 replies never closed their thinking. Without them, only 2 stayed open. For an open reply we counted everything except the call, and five of them then count as 0.
+- **Only 5 pairs are left to compare.** In only 5 pairs did both replies close their thinking. There the medians are 225 and 226 tokens, and 3 of the 5 replies were longer without the old thoughts. That is too few to show an effect.
+- **The calls were messy too.** The picture counts a right call anywhere in a reply: 5 of 21 with the thoughts, 7 of 21 without. Ask for one clean call after closed thinking, and nothing else. Then it is 0 of 21 and 6 of 21.
 
-- **Many replies were messy.** In 16 of the 21 runs with old thoughts, the model never closed its thinking. There we counted the whole reply, without the call.
-- **It says nothing about quality.** A right next call appeared 5 of 21 times with the thoughts and 7 of 21 without. All 5 stood inside thinking that was never closed, so a strict program would not run them.
-- **It does not show what was written.** More thinking is not proof that the old plan was repeated.
+So this small model cannot tell us how much the rule saves. The saving above is a calculation from assumed sizes, and the paper gives no number.
 
 ## Using DeepSeek's API today
 
@@ -215,21 +217,21 @@ If you call DeepSeek's API today, read its [thinking-mode guide](https://api-doc
 
 If you leave it out, the guide says, "the API will return a 400 error". Without tools, old thoughts are ignored, as in the days of R1.
 
-The reason sits in the [encoding folder of V4](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/tree/main/encoding). With tools, "All turns retain their reasoning", because such talks "require full context". The last block of our terminal picture shows it: with the V4 code, request 2.1 still holds all three thoughts.
+The reason sits in the [encoding folder of V4](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/tree/main/encoding). With tools, "All turns retain their reasoning", because such talks "require full context". The third block of our terminal picture, with the title "V4 encoder", shows it: request 2.1 still holds all three thoughts.
 
 So the rule changed twice:
 
 | Rule | When are old thoughts removed? |
 |---|---|
 | R1 | at the next message |
-| V3.2 | at the next **user** message |
+| V3.2 | at the next **user** message (the released code also counts a `developer` message) |
 | V4 with tools | never |
 
 Check the rule of the model that you use.
 
 ## Try it yourself
 
-Get `v32_part8_encode.py` from the scripts below. Add these lines at the end, and run it. Mira now says "Please hurry!" right after the first tool result.
+Put `v32_part8_encode.py` and `common.py` from the scripts below in one folder, and install one library with `pip install tokenizers`. The first run needs the Internet, because it loads DeepSeek's files. Add these lines at the end, and run it. Mira now says "Please hurry!" right after the first tool result.
 
 ```python
 hurry = talk[:4] + [{'role': 'user', 'content': 'Please hurry!'}]
@@ -240,7 +242,7 @@ Before you run it, guess: is thought 1 kept or dropped? And is the tool call sti
 
 <details><summary>What happens</summary>
 
-Thought 1 is dropped. To the code, "Please hurry!" is a new user message, so the plan is thrown away in the middle of the case. The call and its result are still there.
+Thought 1 is dropped. To the code, "Please hurry!" is a new user message, so the plan is thrown away in the middle of the work. The call and its result are still there.
 
 </details>
 
@@ -273,16 +275,16 @@ The code removes the **thoughts** before the last user message. Each tool result
 > [!TAKEAWAYS]
 > - A tool call is text: the model writes a request, a program runs it, and the result is added to the text.
 > - R1's rule threw old thoughts away at every new message, so the model had to plan again after each tool result.
-> - V3.2 keeps its thoughts until the user speaks again. Calls and results always stay.
+> - V3.2 keeps its thoughts until a new user message. The released code also counts a `developer` message. This rule never removes calls and results. (When a long search fills the text, [other methods](v32-long-searches-and-limits.md) can remove them.)
 > - DeepSeek's own code shows it: thoughts 1 and 2 at request 1.3, and none at request 2.1.
-> - A program that sends tool results as user messages loses the thoughts without any warning.
+> - In our test, tool results sent as plain user text removed the earlier thoughts without any warning. Follow the message format of your API.
 > - The rule is not universal. V4 with tools keeps all thoughts.
 
 ## The page on one map
 
 {{MAP:part-8-thinking-with-tools}}
 
-Now the model is allowed to think between calls. But its training data showed thinking and tools apart. The next page shows how DeepSeek joined them.
+Now the model is allowed to think between calls. But for the start of this training, DeepSeek names one kind of data with thinking and another with tools. The next page shows how it joined them.
 
 ## The paper and the code
 
@@ -291,13 +293,13 @@ Now the model is allowed to think between calls. But its training data showed th
 <!--PAGE
 slug: v32-cold-start
 title: "The Cold Start: How a Rare Good Try Becomes a Habit"
-description: "DeepSeek had data for thinking and data for tools. An instruction joined the two, and now and then a good try came out. That was enough to start."
+description: "DeepSeek had data for thinking and data for tools. Instructions joined the two, and now and then a good try came out. That was enough to start."
 covers: "§3.2.2, Appendix B, Tables 6 to 8"
 -->
 
-You want to teach a dog to ring a bell. Your method is simple: when it rings the bell, it gets a treat. There is one problem. If the dog never touches the bell, you never give a treat, and nothing is learned.
+Say that a model gets one point if it uses a tool while it thinks, and no point if it does not. What happens if every try gets zero? The tries are all equal, so this score teaches nothing.
 
-Practice with a score has the same problem. It makes good tries more likely, but it needs a first good try. [The last page](part-8-thinking-with-tools.md) allowed the model to think between tool calls. This page shows where its first good tries come from.
+Practice with such a score can make good tries more likely, but it needs a first good try. [The last page](part-8-thinking-with-tools.md) allowed the model to think between tool calls. This page shows where its first good tries come from.
 
 ## Two piles of examples, and a gap {§3.2.2}
 
@@ -308,18 +310,18 @@ Practice with a score has the same problem. It makes good tries more likely, but
 >
 > **What it means:**
 >
-> DeepSeek had two piles of examples. In one pile the model thinks for a long time and uses no tools. In the other it calls tools and does not think aloud. The paper names no pile that does both.
+> DeepSeek had two piles of examples. In one pile the model thinks for a long time and uses no tools. In the other it calls tools and does not think aloud. For this step the paper names no pile that does both. It does not list all its earlier training data.
 >
-> So they gave the model a new instruction that asks for both. They trust that the model follows instructions well enough to mix two habits that it already has.
+> So they gave the model new instructions that ask for both, a different one for each kind of task. They trust that the model follows instructions well enough to mix two habits that it already has.
 
 > [!DEFINITION] Cold start
-> The first stage of training for a new skill. It must give the model a start that is good enough for later practice. [DeepSeek-R1](/papers/deepseek-r1) used thousands of worked examples for it. Here, a prompt does this job.
+> The first stage of training for a new skill. It must give the model a start that is good enough for later practice. [DeepSeek-R1](/papers/deepseek-r1) used thousands of worked examples for it. Here, prompts do this job.
 
 {{FIG:rk8_mix|Each pile teaches one habit. A new instruction asks for both at once.}}
 
 ## The same exercise, three sets of instructions {§Appendix B}
 
-The appendix shows one programming exercise three times: "Given a linked list, swap every two adjacent nodes". A linked list is a row of items, each pointing to the next. From A, B, C you should get B, A, C. A model with Python could run its code on this small list and see if C stays in place.
+The paper says that different tasks have different instructions. Its appendix shows one example, a programming exercise, three times: "Given a linked list, swap every two adjacent nodes". A linked list is a row of items, each pointing to the next. From A, B, C you should get B, A, C. A model with Python could run its code on this small list and see if C stays in place.
 
 The exercise never changes. Only the instructions above it do. Such instructions are called a **system prompt**.
 
@@ -327,7 +329,7 @@ Look at the differences first. The three originals follow:
 
 | | Table 6 | Table 7 | Table 8 |
 |---|---|---|---|
-| Asks for thinking | yes | no | yes |
+| Asks for written thinking in `<think>` tags | yes | no | yes |
 | Gives a tool | no | Python | Python |
 | Where the calls are | none | before the answer | inside `<think>` |
 | Limit on calls | none | none stated | 20 |
@@ -343,13 +345,15 @@ Look at the differences first. The three originals follow:
 > This is pile one. There is no word about tools. The model thinks inside the two tags, and everything after the second tag is the answer.
 
 > [!PAPER] · Table 7 · page 21
-> [![Table 7: the system prompt of the agent data without thinking](/img/papers/deepseek-v32/p8-table7.png)](/img/papers/deepseek-v32/p8-table7.png)
+> [![Table 7: the system prompt of the agent data without marked thinking](/img/papers/deepseek-v32/p8-table7.png)](/img/papers/deepseek-v32/p8-table7.png)
 >
 > **What it says:** "Use Python interpreter tool to execute Python code." And "ALWAYS adhere to this exact format for tool use".
 >
 > **What it means:**
 >
 > This is pile two. The model gets a Python tool and a strict form for calling it. The response is "MULTI-TURN TOOLCALL", then the answer. There are no thinking tags.
+>
+> But this prompt also says that Python serves the internal reasoning. So the model may reason. It just does not write a marked chain of thoughts.
 >
 > The words in curly brackets are gaps. The real tool list and the real call format are filled in there.
 
@@ -365,7 +369,7 @@ Look at the differences first. The three originals follow:
 > The other lines guide the model. "Call the Python tool early" asks it not to think for pages first. "Keep your reasoning succinct; let the code do the heavy lifting" says who does what. And the final answer must contain no calls.
 
 > [!NOTE] The released model writes it a little differently
-> Table 8 shows one pair of tags around everything. In the released code, the model closes its thinking **before** each call. After the result, it opens a new one: `<think>` thought `</think>` call, result, `<think>` next thought `</think>`. If you write a program, follow the [released code](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/encoding).
+> Table 8 shows one pair of tags around everything. In the released code, the model closes its thinking **before** the calls of a reply. After the last result, a new one opens: `<think>` thought `</think>` calls, results, `<think>` next thought `</think>`. If you write a program, follow the [released code](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/encoding).
 
 ## "Occasionally" is enough {§3.2.2}
 
@@ -382,9 +386,9 @@ Look at the differences first. The three originals follow:
 
 ### A group needs one good try
 
-First we must say what "good" means. In our experiment we reward one thing only: did the model use a tool during its thinking? It gets 1 if yes and 0 if no. This does not say that its answer was right. And V3.2's real rewards have more parts, such as a penalty for length.
+First we must say what "good" means. In our experiment we reward one thing only: did the model use a tool during its thinking? It gets 1 if yes and 0 if no. This does not say that its answer was right. V3.2's real rewards have more parts, such as a penalty for length. So two failed tries can still get different marks there.
 
-The model practises in groups. In GRPO, the method of [DeepSeek-R1](/papers/deepseek-r1/part-2-grpo), it tries the same task $$G$$ times and compares the tries with each other:
+The model practises in groups. With our score of 1 or 0, a group teaches only if it holds both a good and a bad try. In GRPO, the method of [DeepSeek-R1](/papers/deepseek-r1/part-2-grpo), it tries the same task $$G$$ times and compares the tries with each other:
 
 | The group | What the comparison teaches |
 |---|---|
@@ -418,7 +422,7 @@ $$
 p = \frac{1}{1 + e^{-x}}
 $$
 
-Each try $$i$$ then moves $$x$$ by its advantage times a slope:
+We want choices that scored above the average to become more likely. So we need to know how $$x$$ changes the chance of what was done. For a good try this is the slope of $$\ln p$$, and for a bad try the slope of $$\ln(1-p)$$. Multiply each slope by the advantage of its try, and take the average over the group. Then move $$x$$ once:
 
 $$
 \Delta x = \frac{\eta}{G} \sum_{i=1}^{G} (r_i - \bar r)\,(r_i - p)
@@ -432,7 +436,7 @@ $$
 | $$r_i - p$$ | the slope: how $$x$$ changes the log-chance of what was done |
 | $$\eta$$ | the step size, 1 here |
 
-The slope comes from calculus. For a good try, the slope of $$\ln p$$ is $$1 - p$$. For a bad try, the slope of $$\ln(1-p)$$ is $$-p$$. Both are $$r_i - p$$.
+The slopes come from calculus. The curve has the slope $$p(1-p)$$. So $$\ln p$$ has the slope $$p(1-p)/p = 1-p$$, and $$\ln(1-p)$$ has the slope $$-p(1-p)/(1-p) = -p$$. Both are $$r_i - p$$.
 
 This is the GRPO idea without its safety parts, which [Part 6](part-6-grpo-and-the-kl-fix.md) explains. As in V3.2, the advantage is not divided by the spread of the group. R1 did divide it.
 
@@ -482,7 +486,7 @@ for group in (4, 16):
 
 A group of 4 has a good try in 0.4% of cases, and a group of 16 in 1.6%. So with groups of 4, you wait about 250 groups for the first good try.
 
-For more, change `GROUP` to 4 in `v32_part8_cold.py`. From a start at 0.1%, the median goes from about 1,123 to about 1,447 steps.
+For more, change `GROUP` to 4 in `v32_part8_cold.py`. From a start at 0.1%, the median goes from 1,123 to 1,446.5 steps. But a step with 16 tries costs more. Count the tries: 1,123 × 16 = 17,968 against 1,446.5 × 4 = 5,786. In this toy, large groups save steps, and small groups save tries.
 
 </details>
 
@@ -490,7 +494,7 @@ For more, change `GROUP` to 4 in `v32_part8_cold.py`. From a start at 0.1%, the 
 
 <details><summary>What did DeepSeek have, and what was missing?</summary>
 
-It had data with thinking and no tools, and data with tools and no thinking. The paper names none with both.
+It had data with thinking and no tools, and data with tools and no marked thinking. For this step, the paper names none with both.
 
 </details>
 
@@ -514,8 +518,8 @@ Nothing. Every try has the same reward, so no try is better than another. It is 
 
 > [!TAKEAWAYS]
 > - DeepSeek had data for thinking and data for tools, and wanted both together.
-> - It joined the two with an instruction, the system prompt of Table 8.
-> - The new prompt puts up to 20 code runs inside the thinking tags.
+> - It joined the two with instructions, one for each kind of task.
+> - Table 8 is one example, for programming. It allows up to 20 code runs inside the thinking tags.
 > - The model followed it only "occasionally". The paper says that this was a basis for practice with a score.
 > - A group of 16 tries has a good one in 14.9% of cases, even if 99 of 100 tries fail.
 > - In our toy, a start at 1% learned the habit in about 134 steps. A start at 0.01% was too slow for 3,000 steps.

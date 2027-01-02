@@ -1,13 +1,13 @@
 -- dollars per million tokens -> tokens per second of one GPU, at 2 dollars an hour
-prefill V3.1-Terminus  at 128K: $0.666 ->    835 tokens a second
+prefill V3.1-Terminus  at 128K: $0.666 ->    834 tokens a second
 prefill V3.2           at 128K: $0.187 ->  2,969 tokens a second
 decode  V3.1-Terminus  at 128K: $2.154 ->    258 tokens a second
-decode  V3.2           at 128K: $0.249 ->  2,229 tokens a second
+decode  V3.2           at 128K: $0.249 ->  2,230 tokens a second
 
 -- one token at the end is not the whole text: mean cost over all its tokens
 prefill    4,096 tokens: V3.1-Terminus $0.062, V3.2 $0.073, cost ratio 0.86
 prefill    8,192 tokens: V3.1-Terminus $0.072, V3.2 $0.084, cost ratio 0.86
-prefill   32,768 tokens: V3.1-Terminus $0.130, V3.2 $0.103, cost ratio 1.26
+prefill   32,768 tokens: V3.1-Terminus $0.129, V3.2 $0.103, cost ratio 1.26
 prefill  131,072 tokens: V3.1-Terminus $0.359, V3.2 $0.140, cost ratio 2.56
 decode     4,096 tokens: V3.1-Terminus $0.103, V3.2 $0.133, cost ratio 0.77
 decode     8,192 tokens: V3.1-Terminus $0.136, V3.2 $0.141, cost ratio 0.96
@@ -17,5 +17,5 @@ decode   131,072 tokens: V3.1-Terminus $1.112, V3.2 $0.196, cost ratio 5.67
 -- steepness of the lines: dollars per million tokens, for each 1,000 places further
 prefill  V3.1-Terminus 0.00468 | V3.2 before the bend 0.00575, after 0.00070
          before the bend: 1.23 times as steep (our count 1.20) | after: 6.7 times flatter (our count 5)
-decode   V3.1-Terminus 0.01590 | V3.2 before the bend 0.02399, after 0.00080
+decode   V3.1-Terminus 0.01590 | V3.2 before the bend 0.02400, after 0.00080
          before the bend: 1.51 times as steep (our count 1.06) | after: 19.8 times flatter (our count 17)

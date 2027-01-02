@@ -16,12 +16,12 @@ def extract_answer(completion):
 
 
 def extract_boxed(text):
-    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed."""
-    start = text.rfind('\\boxed')
-    i = text.find('{', start) if start >= 0 else -1
-    if i < 0:
+    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed.
+    The brace must come right after \\boxed: '\\boxed words {18}' is not a box."""
+    boxes = list(re.finditer(r'\\boxed\s*\{', text))
+    if not boxes:
         return None
-    depth = 0
+    i, depth = boxes[-1].end() - 1, 0                    # i is the opening brace of the last box
     for j in range(i, len(text)):
         depth += {'{': 1, '}': -1}.get(text[j], 0)
         if depth == 0:                                   # the brace that closes the box

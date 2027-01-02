@@ -1,4 +1,4 @@
-"""Part 11: check Table 4 against the answers that DeepSeek released, and against the real medal lines.
+"""Part 11: check the IMO and CMO marks of Table 4 against the files that DeepSeek released, and add up the IOI and ICPC numbers of the table.
 Files: huggingface.co/deepseek-ai/DeepSeek-V3.2, folder assets/olympiad_cases (downloaded once to ~/.cache/papers/v32_olympiad).
 Medal lines: IMO imo-official.org/editions/2025, IOI stats.ioinformatics.org/olympiads/2025, ICPC final scoreboard of 7 Sep 2025."""
 import json, os, urllib.request
@@ -28,9 +28,9 @@ if __name__ == '__main__':
         log(f'{name}  own   ' + ' '.join(f'{x:5.2f}' for x in own))
         log(f'{name}  human ' + ' '.join(f'{x:5d}' for x in human) + f'   sum {sum(human)} of {full * 6}   ({line})')
         out[name] = dict(own=own, human=human)
-    log('== programs')
+    log('== programs: the numbers of Table 4, added up')
     log(f'IOI 2025   {" + ".join(map(str, IOI))} = {sum(IOI)} of 600   (gold line 438.30)')
-    log(f'ICPC 2025  {len(ICPC)} of 12 solved in {sum(ICPC.values())} tries   (fourth gold team: 9 solved)')
+    log(f'ICPC 2025  {len(ICPC)} of 12 solved, {sum(ICPC.values())} tries on these {len(ICPC)}; tries on the other 2 not reported   (fourth gold team: 9 solved)')
     files = {k[-1] for k in json.loads(load('wf_submissions.json'))}
     log(f'           released programs for {" ".join(sorted(files))}: same letters as Table 4: {files == set(ICPC)}')
     save('v32_part11_medals', out | dict(ioi=sum(IOI), icpc=[len(ICPC), sum(ICPC.values())]))

@@ -93,7 +93,7 @@
   "kind": "derived",
   "source": "Our derivation, first order in the step size",
   "url": "",
-  "matters": "It says when RL makes answers longer without any reward for length.",
+  "matters": "In a simple model of the update, it says when answers get longer without any reward for length.",
   "at": "one-equation-for-the-drift",
   "main": true,
   "ok": true
@@ -190,7 +190,7 @@
   "kind": "count",
   "source": "DeepSeek-R1 long version, Figures 1b and 9a, read from the PDF",
   "url": "https://arxiv.org/abs/2501.12948v2",
-  "matters": "The words rose less than the length, so they became rarer for each token.",
+  "matters": "The words rose less than the length, so the raw count alone does not show denser reflection.",
   "at": "reflection-and-new-approaches",
   "main": false,
   "ok": true

@@ -25,7 +25,7 @@ def r1_prompt(messages, add_generation_prompt=False):
         if m['role'] == 'user':
             out += USER + m['content']
         elif m['role'] == 'assistant':
-            content = m['content'].split('</think>')[-1]    # an old answer keeps only its summary
+            content = m['content'].split('</think>')[-1]    # an old answer keeps only the text after its last </think>
             out += ASSISTANT + content + EOS
     if add_generation_prompt:
         out += ASSISTANT + '<think>\n'                       # the model's turn opens its thinking

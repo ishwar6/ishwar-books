@@ -1,0 +1,7 @@
+{"part-14-real-work-and-limits": {"centre": "Real work", "say": "The whole page: how V4 was judged at work, and what its makers still want to fix.", "branches": [
+ {"t": "Chinese writing", "c": 3, "n": ["daily writing: 63% won against Gemini 3.1 Pro", "hard writing: 90 won, 102 lost to Opus 4.5"]},
+ {"t": "Search", "c": 1, "n": ["better than V3.2, but 62% ties", "an agent beats plain retrieval"]},
+ {"t": "Office work", "c": 2, "n": ["Pro-Max against Opus 4.6 Max", "53% won, 10% tied, 37% lost"]},
+ {"t": "Code", "c": 4, "n": ["V4-Pro-Max solved 67%", "Opus 4.5 solved 70%"]},
+ {"t": "How sure?", "c": "bad", "n": ["with few cases, luck may be enough"]},
+ {"t": "What is open", "c": 0, "n": ["the design is complex", "two tricks not fully understood"]}]}}

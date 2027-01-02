@@ -1,0 +1,59 @@
+{
+ "part-8-the-engine-room": {
+  "centre": "The engine room",
+  "say": "The whole page: nobody should wait, and the same input should give the same scores, whoever shares the batch.",
+  "branches": [
+   {
+    "t": "No waiting",
+    "c": 3,
+    "n": [
+     "split the experts into waves",
+     "send, compute and return at once",
+     "Figure 5: 1.92 times, for Flash"
+    ]
+   },
+   {
+    "t": "How fast a network?",
+    "c": 2,
+    "n": [
+     "Pro: 6,144 calculations for each byte",
+     "Flash: 4,096",
+     "beyond that, more network helps less"
+    ]
+   },
+   {
+    "t": "Small programs",
+    "c": 1,
+    "n": [
+     "TileLang: join many small steps",
+     "checks: under a microsecond"
+    ]
+   },
+   {
+    "t": "The same bits",
+    "c": 4,
+    "n": [
+     "the order of a sum can matter",
+     "so fix the order"
+    ]
+   },
+   {
+    "t": "On our Mac",
+    "c": "bad",
+    "n": [
+     "the same run twice: the same bits",
+     "alone or in a batch, one token on the GPU, 32 bits: 2.1% of the scores the same",
+     "the best token never changed"
+    ]
+   },
+   {
+    "t": "Forget and redo",
+    "c": 0,
+    "n": [
+     "free a tensor to save memory",
+     "compute it again when needed"
+    ]
+   }
+  ]
+ }
+}

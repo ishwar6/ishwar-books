@@ -46,6 +46,7 @@ ratio = [s[1] / v[1] for v, s, g in T.values()]
 has('1.4 to 2.3 times the tokens of V3.2', f'{min(ratio):.1f}' == '1.4' and f'{max(ratio):.1f}' == '2.3')
 has('beats it on four of the eight tests, but writes more on all eight', sum(s[0] > g[0] for v, s, g in T.values()) == 4 and all(s[1] > g[1] for v, s, g in T.values()))
 has('\\frac{23{,}000}{0.96} \\approx 23{,}958', round(23000 / .96) == 23958)
+assert 13000 / 5.6 < 8000 / 2.8 and 6000 / 3.0 < 15000 / 5.4                       # with the rounding, the HLE and AIME prices overlap
 has('from about 2,000 to 2,860', round(6000 / 3.0, -1) == 2000 and round(8000 / 2.8, -1) == 2860)
 g7 = [s[0] - v[0] for t, (v, s, g) in T.items() if t != 'CF']
 has('gains 2.9 to 6.7 points on seven tests', round(min(g7), 1) == 2.9 and round(max(g7), 1) == 6.7)
@@ -58,8 +59,9 @@ has('492 of 600 | 438.30', 100 + 82 + 72 + 100 + 55 + 83 == 492)
 tries = [3, 1, 1, 2, 2, 1, 1, 1, 1, 1]
 has('has 14 tries for 10 problems, so 4 were rejected', sum(tries) == 14 and len(tries) == 10); has('4 \\times 20 = 80', True)
 n_, h_ = 2025, 45                                            # IMO problem 6: the false answer and the known one
-has('It answers 4,048', 2 * n_ - 2 == 4048); has('is 2,112', h_ ** 2 == n_ and n_ + 2 * h_ - 3 == 2112)
-cols = [1, 2]; assert sorted({1: 1, 2: 3, 3: 2}[x] for x in cols) == [1, 3]      # the swapped tile has a gap
+has('its answer is 4,048', 2 * n_ - 2 == 4048); has('is 2,112', h_ ** 2 == n_ and n_ + 2 * h_ - 3 == 2112)
+hole = {1: 3, 2: 1, 3: 2}; name = {c: r for r, c in hole.items()}            # a column gets the number of the row whose open square it holds
+has('Now the third column is called 1, and the first is called 2', name[3] == 1 and name[1] == 2)
 has('30 points on the first part and 0 on the second', max(30, 0) + max(0, 70) == 100)
 has('502.78 and the tenth 491.65', 491.65 < 492 < 502.78)
 has('1 - 0.98^{50} \\approx 0.64', round(1 - .98 ** 50, 2) == .64)
@@ -94,6 +96,7 @@ has('| Discard-all | 67.6 | 16.2 |', round(60.2 - 51.4, 1) == 8.8 and round(67.6
 # 6. the pretend agent
 C = load('context')
 pc = lambda w, r: f'{C[w][r][0]:.1%}'
+assert (pc('A', 'stop'), pc('B', 'stop')) == ('69.9%', '34.7%')
 has('Summary wins with 99.9%, and Discard-all comes last of the three with 97.0%', pc('A', 'summary') == '99.9%' and pc('A', 'discard-all') == '97.0%' and C['A']['discard-all'][0] < C['A']['discard-75'][0])
 has('Discard-all wins with 76.2%, and Summary gets 50.7%', pc('B', 'discard-all') == '76.2%' and pc('B', 'summary') == '50.7%')
 print(f'{n} printed statements checked, all right')

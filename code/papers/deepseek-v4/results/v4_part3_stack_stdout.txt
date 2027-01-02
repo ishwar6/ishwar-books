@@ -1,0 +1,7 @@
+200 random stacks of 122 steps, 4 copies, noise 0.1
+ steps   free: median   free: largest   constrained: largest
+     1          1.20x            1.4x                1.0000x
+    10          1.77x            3.2x                1.0000x
+    30          2.58x            9.6x                1.0000x
+    61          3.90x           23.3x                1.0000x
+   122          8.54x          174.7x                1.0000x

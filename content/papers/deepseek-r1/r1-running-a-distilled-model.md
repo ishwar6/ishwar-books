@@ -20,13 +20,13 @@ The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a lapto
   same shapes: True; mean |difference| of one weight matrix (layer 0 up_proj): 0.00406
 ```
 
-The two models have the same 28 layers, the same width and the same vocabulary size. Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
+The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
 
 The prompts differ too. The student gets its chat format and an open `<think>` tag, and the base model gets plain text. So the runs below compare each model as it is used. They do not isolate the effect of the weights.
 
 ### One decoding step, by hand
 
-A language model writes one token at a time. At each step it gives a score, a **logit**, to every token of its vocabulary: 151,936 scores here. A decoding rule turns the scores into one chosen token. The paper's evaluation (§3, page 12) samples with "a temperature of 0.6 and a top-$$p$$ value of 0.95". We use the same rule everywhere on this page.
+A language model writes one token at a time. At each step it gives a score, a **logit**, to every row of its output: 151,936 scores here, 271 of them for padding. A decoding rule turns the scores into one chosen token. The paper's evaluation (§3, page 12) uses "a sampling temperature of 0.6 and a top-$$p$$ value of 0.95". We use these two values in all our sampling runs. The greedy test below uses no sampling.
 
 **Temperature** divides every logit by a number $$T$$ before the softmax:
 
@@ -34,7 +34,7 @@ $$
 p_i = \frac{\exp(z_i / T)}{\sum_{j} \exp(z_j / T)}
 $$
 
-Read it from left to right. $$z_i$$ is the logit of token $$i$$, and $$p_i$$ is its probability. The sum in the denominator runs over all tokens, so the probabilities add up to 1. With $$T = 1$$ this is the plain softmax. The R1 paper gives only the value 0.6. The formula with $$T$$ is Equation 1 of [Hinton et al. (2015)](https://arxiv.org/abs/1503.02531), and the idea comes from physics, where hot systems spread over more states.
+Read it from left to right. $$z_i$$ is the logit of token $$i$$, and $$p_i$$ is its probability. The sum in the denominator runs over all tokens, so the probabilities add up to 1. With $$T = 1$$ this is the plain softmax. The R1 paper gives only the value 0.6. The formula with $$T$$ is Equation 1 of [Hinton et al. (2015)](https://arxiv.org/abs/1503.02531).
 
 What does $$T$$ change? Divide the probabilities of two tokens. The sum is the same in both, so it cancels:
 
@@ -44,7 +44,7 @@ $$
 
 Only the gap between the two logits counts, and $$T$$ divides that gap. Take logits 2 and 1. With $$T = 1$$, the first token is $$e^{1} = 2.72$$ times as likely as the second. With $$T = 0.6$$ it is $$e^{1/0.6} = 5.29$$ times as likely.
 
-The two ends are easy to see. When $$T$$ goes toward 0, every gap becomes huge, and the top token takes everything: that is greedy decoding. When $$T$$ gets very large, every gap goes to 0, and all tokens become equally likely. The R1 authors avoid greedy decoding because it made long answers repeat themselves more often (§3). At $$T = 0.6$$ the model still varies, but it stays near its good guesses.
+The two ends are easy to see. When $$T$$ goes toward 0, every gap becomes huge, and the top token takes everything, as in greedy decoding. (If two tokens tie for the top, they share it. Greedy decoding must pick one.) When $$T$$ gets very large, every gap goes to 0, and all tokens become equally likely. The R1 authors avoid greedy decoding because it made long answers repeat themselves more often (§3). At $$T = 0.6$$ the model still varies, but it stays near its good guesses.
 
 **Top-$$p$$** then sorts the tokens by probability and keeps the smallest group $$V$$ at the top whose probabilities add up to at least $$p$$. It throws away the rest and rescales the kept ones so that they add up to 1 again:
 
@@ -108,9 +108,9 @@ Check the toy row by hand.
 
 With $$T = 1$$, the weight of "18" is $$e^{2} = 7.39$$, and the others are 2.72, 1.65 and 0.37. The four add up to 12.12, if you round only at the end. So $$p = 7.39 / 12.12 = 0.61$$, and the script prints 0.609. With $$T = 0.6$$ the four weights are 28.03, 5.29, 2.30 and 0.19. Their sum is 35.82, and $$28.03 / 35.82 = 0.783$$.
 
-Then top-$$p$$ adds up 0.783, 0.148 and 0.064. The first two give 0.930 (0.9305 before rounding the parts), still short of 0.95. The third brings the sum to 0.995, so the fourth token goes. The three that stay are divided by 0.995, and 0.783 becomes 0.787. Our numbers and the library's agree to $$10^{-7}$$.
+Then top-$$p$$ adds them up, and here we keep more digits. The first two give $$0.78266 + 0.14782 = 0.93048$$, still short of 0.95. The third adds 0.06424 and brings the sum to 0.995, so the fourth token goes. The three that stay are divided by 0.995, and 0.783 becomes 0.787. Our numbers and the library's agree to $$10^{-7}$$.
 
-The real step is more extreme. Of 151,936 tokens, only two survive top-$$p$$: "Okay" and "Alright". For this prompt, the distilled model always opens its thinking with one of these two words. Its training data, R1's answers, is the likely source of the habit.
+The real step is more extreme. Of 151,936 output scores, only two survive top-$$p$$: "Okay" and "Alright". For this prompt, the distilled model always opens its thinking with one of these two words. Its training examples are the likely source of the habit.
 
 <figure class="fig sketch"><svg viewBox="0 0 600 330" role="img" aria-label="One long bar made of four pieces: 0.783 for the token 18, 0.148 for 9, 0.064 for 16 and 0.005 for 2. A cut at 0.95 falls inside the third piece. That piece stays and the last one goes."><text class="sk-t sk-b" x="20" y="34" font-size="21" text-anchor="start">four tokens, end to end</text><path class="sk-f1" d="M22 120L456.48 120Q458.48 120 458.48 122L458.48 192Q458.48 194 456.48 194L22 194Q20 194 20 192L20 122Q20 120 22 120Z"/><path class="sk-l1" d="M20.9 119.3 C109.9 121.8, 195.9 121.6, 455.6 119.3 M21.7 119.9 C173.3 122.7, 326 122.7, 456.4 119.6 M456.5 120 C456.9 118.6, 458.2 120.3, 459 123.7 M457.2 120.6 C460.2 119.5, 459 120.3, 459.1 124.2 M458.4 123.9 C459.3 145.5, 459.9 165.4, 458.1 194 M457.7 122.1 C457.2 141.3, 458.4 158.8, 458.9 192.9 M458.5 192 C457.1 193, 456.9 193.9, 455.2 196.2 M459.7 192.6 C457.4 192, 455.3 195, 454.1 191.7 M456.6 193.8 C298.4 196.2, 138.5 195.3, 23.1 194.6 M456 194.5 C351.5 193.1, 245.8 193.3, 22.5 193.9 M22 194 C22.3 195.8, 22 192.8, 18.3 190.6 M23.5 192.3 C21.2 196.1, 19 194.4, 22.3 193.2 M19.6 193.7 C22.1 167, 21.7 147.4, 20.4 123.3 M19.5 190.9 C19.1 165.3, 19.6 140.5, 20.3 122.6 M20 122 C20.7 122.4, 21.2 118.4, 23.3 118 M20.8 123.6 C21.5 120, 21.5 120.8, 23.6 121.7 M22 120 C22 120, 22 120, 22 120 M22 120 C22 120, 22 120, 22 120"/><text class="sk-t sk-b" x="239.24" y="163.8" font-size="20" text-anchor="middle">18</text><text class="sk-t" x="239.24" y="224" font-size="20" text-anchor="middle">0.783</text><path class="sk-f4" d="M460.48 120L539.36 120Q541.36 120 541.36 122L541.36 192Q541.36 194 539.36 194L460.48 194Q458.48 194 458.48 192L458.48 122Q458.48 120 460.48 120Z"/><path class="sk-l4" d="M461.4 121.9 C475.6 118.6, 493.7 119.5, 539 121.3 M460.3 119 C490.3 119, 518.6 120.6, 539.8 118.9 M539.4 120 C542.5 118.1, 541.4 119.3, 542.2 120.5 M539.2 120.4 C539.5 121.2, 540.1 121.4, 542.5 123.4 M541.6 120.1 C540.2 139.2, 541.5 155.9, 539.4 194 M541.6 122.3 C541.6 137.9, 540.8 151.9, 540.4 191.9 M541.4 192 C542 191.4, 539.3 196.1, 538.2 193.7 M542.5 190.5 C542.6 193.6, 540.4 194.1, 539.2 196 M538 194.4 C508.9 193.5, 477.2 195.3, 462.6 195.7 M539.9 195 C518.2 194.5, 494.8 194.1, 460.5 193.9 M460.5 194 C461.3 193.9, 460.5 191.2, 460 190.1 M458.7 192.4 C460.1 195.3, 458.4 194.2, 457.1 190.8 M457 190.5 C458.3 172.3, 459 150.2, 459.3 123.8 M458.7 191.5 C458.3 172, 457.6 153, 458.4 121.2 M458.5 122 C459.6 118.5, 460.7 119.1, 459.1 119.9 M459.7 122.9 C459.9 118.8, 458.3 118.4, 460.4 119.5 M460.5 120 C460.5 120, 460.5 120, 460.5 120 M460.5 120 C460.5 120, 460.5 120, 460.5 120"/><text class="sk-t sk-b" x="499.92" y="163.8" font-size="20" text-anchor="middle">9</text><text class="sk-t" x="499.92" y="224" font-size="20" text-anchor="middle">0.148</text><path class="sk-f3" d="M543.36 120L575.2 120Q577.2 120 577.2 122L577.2 192Q577.2 194 575.2 194L543.36 194Q541.36 194 541.36 192L541.36 122Q541.36 120 543.36 120Z"/><path class="sk-l3 sk-hatch" d="M544.2 123.2 C544.2 123.2, 544.2 123.2, 544.2 123.2 M544.2 123.2 C544.2 123.2, 544.2 123.2, 544.2 123.2 M543.5 137 C550.1 132.6, 551.7 128, 556.2 124.9 M544.4 137.4 C548.9 130.9, 553.5 126.4, 557 123.8 M546.3 150.3 C548.9 145.9, 556.7 139.5, 570.4 123.9 M543.9 151 C550.2 143.1, 557.5 135.4, 568.7 121.9 M544.3 164.8 C553.7 154.8, 560.9 146.2, 576.5 124.9 M544.7 163.3 C551 155.6, 559.7 146.2, 577.1 124.8 M543 178.7 C557.3 162.7, 570.5 148.5, 578.8 137.8 M544.7 176.9 C554.4 168.6, 562.5 156.1, 576.9 138.8 M545.6 192.5 C553.3 183.1, 557.8 176.6, 578.6 154 M543.9 190.5 C555.6 178.9, 568.4 166, 577.7 153.5 M558.4 191.2 C564.4 183.9, 570.9 179, 575.6 168.9 M556.1 191.3 C561.1 185.4, 566.6 178.3, 578.6 167.9 M570 190.8 C570 188.3, 571.3 185.6, 577.4 180.4 M568.2 191 C570.9 188.4, 572.3 186.9, 577.6 181.3"/><path class="sk-l3" d="M541.8 119.6 C548.4 122.2, 556.5 121.2, 573.1 122.1 M543.9 119.6 C549.5 119.3, 556.8 119.7, 574.3 120.6 M575.2 120 C575 121.5, 577.8 121.8, 578.9 122.8 M573.3 119.9 C578.2 119.6, 577.6 118.4, 579.2 121.9 M578.1 121.2 C574.7 140.8, 577.4 164.9, 576.3 194 M577.2 122.6 C576.4 145, 578.2 168.3, 577.9 192.2 M577.2 192 C577.5 192.5, 578.6 196, 574.2 193 M578.1 190.7 C578.1 191.8, 575.5 192.2, 574.4 194.7 M575.1 196.1 C566.3 192.1, 560.8 192.2, 545.5 192.3 M574.5 195 C565.3 194.1, 553.4 194.1, 543.7 194.2 M543.4 194 C540.8 194.4, 543.3 192.3, 540.5 193.5 M543.9 192.5 C543.8 193.7, 543.1 193.8, 542.8 191.2 M542.3 192.8 C542.8 178.4, 541.6 160.2, 542.9 120.4 M540.8 192.8 C542.6 171.3, 541.8 149.9, 540.4 123 M541.4 122 C543.3 119.6, 541.2 120.5, 545.5 119.3 M543.5 121.5 C542.5 121.5, 542.8 118.7, 545.2 119.9 M543.4 120 C543.4 120, 543.4 120, 543.4 120 M543.4 120 C543.4 120, 543.4 120, 543.4 120"/><path class="sk-fbad" d="M579.2 120L578 120Q580 120 580 122L580 192Q580 194 578 194L579.2 194Q577.2 194 577.2 192L577.2 122Q577.2 120 579.2 120Z"/><path class="sk-lbad" d="M579.3 119.9 C579 120.1, 578.8 120.1, 578 120 M579.3 120.1 C579 120.1, 578.7 120.1, 578 120 M578 120 C580.5 121, 580.8 120.8, 582 124 M579.7 119.7 C577.4 121.3, 578.6 119.4, 582.5 121.1 M581.2 121.8 C579.9 139, 579 155.4, 581.9 193.9 M581 122.8 C580.7 141.6, 580.5 161.5, 579.3 191.2 M580 192 C577.9 195.3, 581 193.8, 577.2 194.9 M580.7 193 C578.3 193.4, 580.5 196.4, 579.4 194 M577.9 193.9 C578.2 194.1, 578.7 194, 579.3 193.9 M578.1 194.1 C578.4 194.1, 578.9 194, 579.2 194 M579.2 194 C577.2 192.5, 579.1 195.1, 575.2 192.9 M580.9 192.6 C580.1 192.9, 574.9 193.6, 575 193.8 M577.1 194 C576.3 165.3, 576.3 139.5, 579.2 120.9 M577.4 191.2 C577 178, 577.1 162.4, 578 121.7 M577.2 122 C575.2 120.2, 578.1 121.2, 578.7 121.2 M575.3 120.8 C578.1 120.3, 577 121.3, 579.5 117.7 M579.2 120 C579.2 120, 579.2 120, 579.2 120 M579.2 120 C579.2 120, 579.2 120, 579.2 120"/><path class="sk-l2 sk-thick" d="M552.3 79.7 C548.4 103.6, 549.6 130.6, 552.5 204.6 M551.1 78.2 C552.7 111.6, 552.5 143.5, 552 206"/><text class="sk-t sk-c2 sk-b" x="558" y="66" font-size="21" text-anchor="end">cut at 0.95</text><path class="sk-l3" d="M499.1 262.6 C512.6 248.1, 525.6 238.3, 562.3 201.2 M499.5 261.4 C517.2 245.7, 533.4 227, 560.9 199.8"/><path class="sk-l3" d="M559.6 199.8 C560.3 201.9, 558.4 205.8, 557 212.5 M560.4 200.3 C559.2 203.9, 558.7 207.7, 557.8 212.5"/><path class="sk-l3" d="M560.7 199.4 C557.6 201.1, 555.2 200.5, 547.9 204 M560.5 200 C556.6 201.2, 552.1 202, 547.6 203"/><text class="sk-t sk-c3 sk-b" x="494" y="278" font-size="20" text-anchor="end">16 crosses the line: it stays</text><path class="sk-lbad" d="M575.7 291.6 C577.8 272.7, 578.5 252.1, 580 200.3 M576.7 289.2 C577.7 259.3, 579 229.5, 578.3 198.9"/><path class="sk-lbad" d="M578 200.2 C579.3 202.2, 580.5 204, 584.4 210.8 M579 200.2 C580.7 204.1, 583 208.3, 585 211.6"/><path class="sk-lbad" d="M579.2 199.7 C577.3 201.8, 575.8 204, 571.5 211.4 M578.3 199.9 C576.3 204.1, 573.5 208.2, 571.8 211.2"/><text class="sk-t sk-cbad sk-b" x="560" y="314" font-size="20" text-anchor="end">2 comes after it: it goes</text></svg><figcaption>In short: lay the four probabilities end to end and cut at 0.95. The token that crosses the line stays, and everything after it goes.</figcaption></figure>
 
@@ -120,7 +120,7 @@ The real step is more extreme. Of 151,936 tokens, only two survive top-$$p$$: "O
 
 ### Greedy decoding: our loop against the library
 
-Greedy decoding has no randomness: it always takes the token with the highest logit. So it is a clean test of our own generation loop. If our loop and `model.generate` both decode greedily, they must write exactly the same tokens.
+Greedy decoding has no randomness: it always takes the token with the highest logit. So it is a clean test of our own generation loop. With the same logits, the same rule for ties and the same stopping rule, our loop and `model.generate` should write the same tokens.
 
 ```python
 @torch.no_grad()
@@ -172,7 +172,11 @@ The model's chat format wraps the question in special tokens and ends the prompt
   | Wait, that seems like a lot. Let me confirm each step again.
 ```
 
-This is a small model, and it makes a silly mistake: twelve breakfasts a day. But look at what it does next. "Wait, hold on. That can't be right." It checks the result against the problem, 36 eggs eaten from 16 laid, sees the contradiction, and starts again. Nobody wrote this check into the model. It came from R1's answers, and R1 got it from RL. This is the self-verification of §1.1, in a 1.5B model on a laptop.
+This is a small model, and it makes a silly mistake: twelve breakfasts a day. But look at what it does next. "Wait, hold on. That can't be right because she only has 16 eggs a day." It checks the result against the problem, sees the contradiction, and starts again. This is the self-verification of §1.1, in a 1.5B model on a laptop.
+
+Where does the habit come from? The distillation may have taught the style. But one sample cannot show that, and our prompt also asks for step-by-step work.
+
+The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They took 100 answers per question. For nearly half of the questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
 
 Then the model keeps checking. It finds 18 dollars early, and then it checks again, and again. The end of its thinking and the start of its answer:
 
@@ -194,9 +198,11 @@ It ended with `\boxed{18}` inside the thinking. Then the model began a clean ans
 <figure class="fig"><svg viewBox="0 0 760 150" role="img" aria-label="A bar split in two: 1907 thinking tokens, then 140 answer tokens."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">One answer of the distilled 1.5B model: 2,048 new tokens, cut at the limit</text><rect class="box-1" x="20.0" y="50.0" width="670.8" height="40.0" rx="6"/><text class="t-val" x="355.4" y="75.0" text-anchor="middle">1907</text><text class="t-tick" x="355.4" y="112.0" text-anchor="middle">thinking, inside &lt;think&gt; ... &lt;/think&gt;: 1907 tokens</text><rect class="box-on" x="690.8" y="50.0" width="49.2" height="40.0" rx="6"/><text class="t-val" x="715.4" y="75.0" text-anchor="middle">140</text><text class="t-tick" x="740.0" y="112.0" text-anchor="end">answer: 140 tokens</text><text class="t-muted" x="20.0" y="138.0" text-anchor="start">GSM8K test question 0, temperature 0.6, top-p 0.95, seed 0, our own sampling loop. The tag &lt;/think&gt; is one more token.</text></svg><figcaption>The answer of our own sampling loop, split at the closing think tag: 1,907 thinking tokens, then 140 tokens of the answer before the 2,048-token limit cut it off.</figcaption></figure>
 
 > [!DEFINITION] The think tags
-> R1-Zero was trained to put its reasoning between `<think>` and `</think>`, and its answer after it. R1 and the distilled models keep this format. We split the output at `</think>` to count the thinking tokens. The text after the tag is a short, clean answer for the reader. [Part 3](part-3-rewards-and-the-template.md) shows the template that started the habit.
+> R1-Zero was trained to put its reasoning between `<think>` and `</think>`, and its answer after it. R1 and the distilled models keep this format. We split the output at `</think>` to count the thinking tokens. The text after the tag is a short, clean answer for the reader. [Part 3](r1-reward-hacking-and-the-template.md#training-template) shows the template that started the habit.
 
-How does the code check an answer? For the student, it takes the content of the last `\boxed{...}` in the answer. For the base model it takes the first one, because a base model can answer and then run on to a new text. Then it compares the content with the right answer. With no box, the answer counts as wrong.
+How does the code check an answer? For the student, it takes the content of the last `\boxed{...}` after `</think>`. For the base model it takes the first box, because a base model can answer and then run on to a new text. Then it compares the content with the right answer. With no box, the answer counts as wrong.
+
+One limit: the pattern for the base model misses a box with braces inside, such as a fraction. Our two answers are whole numbers, so this changes nothing here.
 
 Method 1 is our own checker: remove spaces, dollar signs and units, then compare the strings. Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
 
@@ -236,7 +242,7 @@ Now the same words go to the base model, Qwen2.5-Math-1.5B. A base model is not 
 
 The base model is right in 377 tokens. It writes a short plan, does the arithmetic, then writes a Python program to check it and prints the program's "output". There is no `<think>`, no "Wait", and no second attempt.
 
-This is worth a pause, because it is not the naive story. The base model is not a blank page. Qwen2.5-Math was pre-trained on a great deal of extra maths, and it already writes short chains of thought. What the distilled model added is the long, self-checking style. On an easy problem, that style costs many tokens and buys nothing.
+This is worth a pause, because it is not the naive story. The base model is not a blank page. Qwen2.5-Math was pre-trained on a great deal of extra maths, and it already writes short chains of thought. What the distilled model shows on top is the long, self-checking style. On an easy problem, that style costs many tokens and buys nothing.
 
 ### Pass@1 and majority voting, by code
 
@@ -258,7 +264,7 @@ The last test uses a harder problem from MATH-500: "What is the least positive i
   pass@1 = 7/8 = 0.875; votes {'2220': 7, '210': 1}; majority answer '2220'; majority correct: True
 ```
 
-Every finished sample of the distilled model is right: four of four. The other four were still thinking at 6,144 tokens, with up to 80 "Wait"s. The paper (§3, page 12) scores this with the formula from [the definition box](part-1-the-big-idea.md#figure-1):
+Every finished sample of the distilled model is right: four of four. The other four were still thinking at 6,144 tokens, with up to 80 "Wait"s. For these, this script is kinder than the GSM8K one: with no `</think>`, it searches the whole unfinished text for a box. It found none, so the score is the same under both rules. The paper (§3, page 12) scores this with the formula from [the definition box](part-1-the-big-idea.md#figure-1):
 
 $$
 \text{pass@1} = \frac{1}{k} \sum_{i=1}^{k} p_i
@@ -288,7 +294,7 @@ We do not know $$q$$, so we put in the measured score. The distilled model has $
 
 So, on our laptop and with these limits, the base model did as well or better on both questions. This does not contradict the paper. Table 5 gives the distilled 1.5B model 83.9% on MATH-500, with up to 32,768 tokens per answer. Our 6,144 tokens cut half of its answers.
 
-The run also says something real about this model: the smallest student copies R1's long, careful style, but it checks too often and too long. Test-time scaling is not free. It buys accuracy on hard problems with tokens, and a small model does not always know when to stop. Part 6 compares the distilled models with their base models on full benchmarks, and Part 7 reads the scoring rules in detail.
+In this run, the smallest student wrote in a long, careful style like R1's, and it often checked too long. The prompts, the weights and the token limits all differ, so the run cannot say what produced the style. Test-time scaling is not free. It can buy accuracy with tokens, and a small model does not always know when to stop. [Part 6](r1-distilled-models-tested.md) reads the paper's full table of the students, and runs this student and its base model on 16 MATH-500 problems. Part 7 reads the scoring rules in detail.
 
 ## Contributions {§1.1}
 
@@ -299,9 +305,9 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> "Explore" is the right verb for RL. The model writes many different chains of thought; the reward tells it which ones led somewhere. Over thousands of steps, the styles that work grow and the others fade. **Self-verification** means checking a result, for example by putting the answer back into the equation. **Reflection** means going back to an earlier step and judging it again.
+> "Explore" is the right verb for RL. The model writes many different chains of thought; the reward tells it which ones led somewhere. Over thousands of steps, RL pushes toward the styles that earn more reward. **Self-verification** means checking a result, for example by putting the answer back into the equation. **Reflection** means going back to an earlier step and judging it again.
 >
-> Read "first open research" with care. The claim is not that nobody had done this. OpenAI may have done something similar for o1, but it published no method. The claim is that this is the first public, checkable evidence that pure RL can create these habits. With open weights, anyone can test it.
+> Read "first open research" with care. The claim is not that nobody had done this. OpenAI may have done something similar for o1, but it published no method. The claim is that this is the first open evidence that RL without SFT first can strengthen reasoning. With open weights, anyone can test how the models behave. The weights alone cannot prove how they were trained; that needs new training runs.
 
 > [!PAPER] · §1.1 · page 4
 > [![The second contribution, with two RL stages, two SFT stages and seed highlighted](/img/papers/deepseek-r1/p1-contrib-pipeline.png)](/img/papers/deepseek-r1/p1-contrib-pipeline.png)
@@ -321,7 +327,9 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> This is the practical lesson for anyone without a giant model. If you want a small reasoning model, first try to fine-tune it on a strong reasoner's outputs. In the paper's test this beat large-scale RL on the small model. RL on a small model is not useless: the later version takes a 7B model from 7.9% (its instruct version) to 22.3% on AIME. The paper adds that RL on top of the distilled model gives more gains (§3.2), but it leaves that step to others.
+> This is the practical lesson for anyone without a giant model. If you want a small reasoning model, first try to fine-tune it on a strong reasoner's outputs. In the paper's test this beat large-scale RL on the small model.
+>
+> RL on a small model is not useless. In the later version, Qwen2-Math-7B gets 22.3% on AIME after about 10,000 RL steps. Its separately trained instruct version gets 7.9%. The paper adds that RL on top of the distilled model gives more gains (§3.2), but it leaves that step to others.
 
 > [!PAPER] · §1.1 · page 4
 > [![The second distillation contribution, with 55.5% on AIME 2024, 72.6% on AIME 2024, 94.3% on MATH-500, 57.2% on LiveCodeBench, comparable to o1-mini and the sizes 1.5B to 70B highlighted](/img/papers/deepseek-r1/p1-contrib-distill-2.png)](/img/papers/deepseek-r1/p1-contrib-distill-2.png)
@@ -330,7 +338,7 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> Put the 32B student next to its teacher. On AIME, DeepSeek-R1 gets 79.8% and the 32B student gets 72.6%. The student keeps most of the teacher's skill with about one twentieth of the parameters. **LiveCodeBench** is a set of programming problems from recent contests, here from August 2024 to January 2025. So the model is less likely to have seen them in training.
+> Put the 32B student next to the final R1. On AIME, DeepSeek-R1 gets 79.8% and the 32B student gets 72.6%, with about one twentieth of the parameters. The stage-2 model that wrote its reasoning examples is not the final R1. It [scored 74.0%](part-5-the-r1-pipeline.md#better-than-r1-zero) in the later paper. **LiveCodeBench** is a set of programming problems from recent contests, here from August 2024 to January 2025. So the model is less likely to have seen them in training.
 >
 > Our 1.5B model is the smallest of the six. Table 5 gives it 28.9% pass@1 on AIME and 83.9% on MATH-500. That is weak against R1, but higher than GPT-4o on both (9.3% and 74.6%).
 
@@ -369,31 +377,33 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> **AlpacaEval 2.0** and **ArenaHard** have no right answers. They are open requests, such as "write a short story" or "explain this code". A strong judge model, GPT-4-Turbo, compares the model's answer with a fixed reference answer and picks the better one. The **win rate** is, roughly, the share of comparisons that the model wins. Both tests estimate it with a statistical model and not with a plain count.
+> **AlpacaEval 2.0** and **ArenaHard** mix open requests with questions that have a right answer, such as a small equation to solve. What sets them apart is the scoring: there is no answer key. A strong judge model, GPT-4-Turbo, compares the model's answer with a fixed reference answer and picks the better one. The **win rate** is, roughly, the share of comparisons that the model wins. Both tests estimate it with a statistical model and not with a plain count.
 >
 > "Length-controlled" corrects for a known bias: judges like long answers. It asks what the win rate would be if both answers had [the same length](https://arxiv.org/abs/2404.04475).
 >
-> These scores show that reasoning training did not make R1 a narrow maths machine. The last RL stage, on prompts of all kinds, kept it a good general assistant. [Part 7](part-7-results-failures-and-limits.md) reads all of Table 4.
+> These scores show that reasoning training did not make R1 a narrow maths machine. The last RL stage, on prompts of all kinds, kept it a good general assistant. [Part 7](r1-pass-at-k-voting-and-table-4.md#deepseek-r1-evaluation) reads all of Table 4.
 
 > [!TAKEAWAYS] Key takeaways
-> - **Our run:** the released 1.5B student showed real self-checking ("Wait, hold on. That can't be right"). It also overthought: 1,907 thinking tokens on a two-step problem, and 4 of 8 MATH-500 samples still thinking at 6,144 tokens.
+> - **Our run:** the released 1.5B student caught its own mistake ("That can't be right because she only has 16 eggs a day"). It also overthought: 1,907 thinking tokens on a two-step problem, and 4 of 8 MATH-500 samples still thinking at 6,144 tokens.
 > - **Pass@1 and the vote, by code:** the student's pass@1 was 4/8 = 0.500, but its majority answer, 2220, was right. The base model got 7/8 in 196 to 589 tokens each.
 > - **Two methods agree:** our temperature and top-p match the transformers warpers to 6.0e-08, and our greedy loop writes the same 128 tokens as model.generate.
 > - **Temperature divides every gap between two logits**, and top-p cuts the tail that is left. The paper uses 0.6 and 0.95.
 > - **Eight samples give a rough score.** The typical error is 0.18 when the score is 0.5.
-> - **What the authors claim as new:** the first open evidence that pure RL can create reasoning habits. They add a pipeline of four stages and six distilled models.
-> - **The results in one line:** R1 is level with o1-1217 on maths and contest code, and a little behind on knowledge tests. On software engineering it is only slightly better than V3.
+> - **What the authors claim as new:** the first open evidence that RL, without SFT first, can strengthen reasoning. They add a pipeline of four stages and six distilled models.
+> - **The results in one line:** on maths and contest code, R1 is about level with the scores that OpenAI reports for o1-1217. On knowledge tests it is a little behind. On software engineering it is only slightly better than V3.
 
 **Next, in [Part 2](part-2-grpo.md):** §2.1 and §2.2.1, the RL algorithm. Part 2 reads Equations 1 to 3 of GRPO term by term, writes the objective from scratch in Python, and checks it against a library.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script behind this part is [`code/papers/deepseek-r1/r1_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/deepseek-r1/r1_part1.py). It loads both 1.5B models and runs every step above. The limits are 128 new tokens for the greedy check and 2,048 for the distilled model's GSM8K samples. The base model gets 1,024, and the distilled model's MATH-500 samples get 6,144.
+The script behind this part is [`code/papers/deepseek-r1/r1_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/deepseek-r1/r1_part1.py). It needs `common.py` from the same folder, so clone the repository, as below. It loads both 1.5B models and runs every step above. The limits are 128 new tokens for the greedy check and 2,048 for the distilled model's GSM8K samples. The base model gets 1,024, and the distilled model's MATH-500 samples get 6,144.
 
 It uses float32, seed 0, and the Apple laptop GPU (`mps`), or the CPU. The longest step, 8 samples of up to 6,144 tokens, took 701 s. The numbers are saved in `results/r1_part1.json`.
 
 ```bash
+git clone https://github.com/ishwar6/ishwar-books
+cd ishwar-books/code/papers/deepseek-r1
 pip install torch transformers datasets math-verify
 python r1_part1.py     # downloads DeepSeek-R1-Distill-Qwen-1.5B and Qwen2.5-Math-1.5B (about 3.5 GB and 3.1 GB)
 ```

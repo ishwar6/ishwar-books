@@ -19,7 +19,7 @@ def node(x, y, w, h, lines, cls='box', tcls='t-node'):
 
 def paper_map():
     """The whole paper on one page: three roads, with the part of this series that explains each step."""
-    W, H = 760, 440
+    W, H = 760, 466
     b = [text(20, 26, 'The whole paper in one picture', 't-title')]
     h = 50
     # road 1: R1-Zero
@@ -44,22 +44,22 @@ def paper_map():
             b.append(arrow(xs[i - 1] + 125, y2 + h / 2, x - 2, y2 + h / 2, on=True))
     b += node(600, y2 + 82, 125, h, ['DeepSeek-R1', 'AIME 79.8%'], 'box-on')
     b.append(arrow(662, y2 + h, 662, y2 + 80, on=True))
-    b.append(text(20, y2 + h + 16, 'SFT = supervised fine-tuning on examples; RL = reinforcement learning on rewards', 't-muted'))
+    b.append(text(20, H - 10, 'SFT = supervised fine-tuning on examples; RL = reinforcement learning on rewards', 't-muted'))
     b.append(text(400, y2 + h + 34, 'Part 5', 't-muted', 'middle'))
     # road 3: distillation
     y3 = 360
-    b.append(text(20, y3 - 10, '3. Distillation (§2.4): small models copy R1', 't-strong'))
-    b += node(555, y3, 170, h, ['800k samples', 'written by R1 + V3'], 'box-2')
-    b += node(290, y3, 210, h, ['SFT on Qwen2.5 and Llama', 'no RL'], 'box-2')
-    b += node(20, y3, 210, h, ['6 distilled models', '1.5B to 70B'], 'box-on')
-    b.append(arrow(662, y2 + 82 + h, 662, y3 - 2, on=True))
-    b.append(arrow(555, y3 + h / 2, 502, y3 + h / 2, on=True))
-    b.append(arrow(290, y3 + h / 2, 232, y3 + h / 2, on=True))
-    b.append(text(20, y3 + h + 18, 'Part 6. We run the 1.5B model on this page.', 't-muted'))
+    b.append(text(20, y3 - 10, '3. Distillation (§2.4): small models learn from the data of stage 3', 't-strong'))
+    b += node(420, y3, 195, h, ['800k samples of stage 3', 'from the stage-2 model + V3'], 'box-2')   # collected before the final R1 exists
+    b += node(200, y3, 185, h, ['SFT, no RL', 'on Qwen2.5 and Llama'], 'box-2')
+    b += node(20, y3, 145, h, ['6 distilled models', '1.5B to 70B'], 'box-on')
+    b.append(arrow(517, y2 + h, 517, y3 - 2, on=True))
+    b.append(arrow(420, y3 + h / 2, 387, y3 + h / 2, on=True))
+    b.append(arrow(200, y3 + h / 2, 167, y3 + h / 2, on=True))
+    b.append(text(20, y3 + h + 18, 'Part 6. The next page of this part runs the 1.5B student.', 't-muted'))
     return svg(W, H, 'A map of the paper with three roads. Road 1: DeepSeek-V3-Base goes through reinforcement learning with '
                'GRPO and becomes DeepSeek-R1-Zero. Road 2: V3-Base goes through cold-start fine-tuning, reasoning RL, rejection '
-               'sampling with fine-tuning, and RL for all scenarios, and becomes DeepSeek-R1. Road 3: 800 thousand samples '
-               'from R1 fine-tune six small Qwen and Llama models.', b)
+               'sampling with fine-tuning, and RL for all scenarios, and becomes DeepSeek-R1. Road 3: the 800 thousand samples '
+               'collected for stage 3 also fine-tune six small Qwen and Llama models.', b)
 
 
 # Figure 1 of the paper (page 1): benchmark -> values for R1, o1-1217, R1-32B, o1-mini, V3
@@ -106,7 +106,7 @@ def figure1():
 
 def aime():
     """AIME 2024 numbers from §1 and Table 2 (page 7) and Figure 1."""
-    items = [('R1-Zero, start of RL', 15.6), ('R1-Zero, end of RL', 71.0), ('R1-Zero, majority of 64', 86.7),
+    items = [('R1-Zero, RL step 200', 15.6), ('R1-Zero, end of RL', 71.0), ('R1-Zero, majority of 64', 86.7),
              ('o1-0912', 74.4), ('o1-0912, majority of 64', 83.3), ('DeepSeek-R1', 79.8), ('o1-1217', 79.2)]
     b = hbars(20, 50, items, 420, row_h=30, cls='s1', label_w=190, fmt=lambda v: f'{v}%', vmax=100,
               title='AIME 2024: the share of problems solved', hi='R1-Zero, majority of 64')

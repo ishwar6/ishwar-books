@@ -25,25 +25,25 @@ def place():
         y = 82 + i * 25
         cl, op = max(x for x in v[:3] if x is not None), max(x for x in v[3:5] if x is not None)
         b += [text(174, y + 5, n, 't-note', 'end'), f'<line class="grid" x1="{X(min(cl, op, v[5])):.1f}" y1="{y}" x2="{X(max(cl, op, v[5])):.1f}" y2="{y}"/>']
-        for c, val, nm in (('s2', cl, 'best closed'), ('s3', op, 'best other open'), ('s1', v[5], 'V3.2')):
-            b.append(f'<g class="mark"><title>{n}, {nm}: {val}</title><circle class="{c} ring" cx="{X(val):.1f}" cy="{y}" r="{7 if c == "s1" else 6}"/></g>')
-    return svg(720, 556, 'Dots for 18 rows of Table 2. V3.2 is ahead of the other two open models in 14 rows and behind the best closed model in 16 rows.', b)
+        for c, val, nm, up in (('s2', cl, 'best closed', -6), ('s1', v[5], 'V3.2', 0), ('s3', op, 'best other open', 6)):      # three lanes, so close dots stay apart
+            b.append(f'<g class="mark"><title>{n}, {nm}: {val}</title><circle class="{c} ring" cx="{X(val):.1f}" cy="{y + up}" r="4.5"/></g>')
+    return svg(720, 556, 'Dots for 18 rows of Table 2. V3.2 has the best reported open score in 14 rows, and in 11 of these both open rivals have a score. It is behind the best reported closed score in 16 rows.', b)
 
 
 def gaps():
     R = D['rows']
     X = lambda v: 462 + v * 8
-    b = [text(20, 26, 'V3.2 minus GPT-5 High, with the 95% margin of luck', 't-title')]
+    b = [text(20, 26, 'V3.2 minus GPT-5 High, with a rough margin (one run, independent)', 't-title')]
     for t in (-20, -10, 0, 10, 20):
         b += [f'<line class="{"axis" if t == 0 else "grid"}" x1="{X(t)}" y1="44" x2="{X(t)}" y2="{52 + 25 * 18}"/>', text(X(t), 70 + 25 * 18, f'{t:+d}' if t else '0', 't-tick', 'middle')]
     for i, (n, N, x, y_, g, m) in enumerate(R):
-        y, c = 60 + i * 25, 's4' if abs(g) <= m else 's2' if n == 'HLE, search' else 's1'
+        y, c = 60 + i * 25, 's2' if n in ('SWE Verified', 'HLE, search') else 's4' if abs(g) <= m else 's1'
         b += [text(172, y + 5, n.replace('tau2', 'τ²'), 't-note', 'end'), text(238, y + 5, f'{N:,}', 't-muted', 'end'),
               f'<g class="mark"><title>{n}: {x} against {y_}, gap {g:+.1f}, margin {m:.1f}</title><rect class="{c}" x="{X(g - m):.1f}" y="{y - 4}" width="{2 * m * 8:.1f}" height="8" rx="4" style="fill-opacity:.35"/>'
               f'<circle class="{c} ring" cx="{X(g):.1f}" cy="{y}" r="6"/></g>']
     b.append(text(238, 522, 'tasks', 't-muted', 'end'))
     b += [text(X(0), 544, 'left: GPT-5 is ahead · right: V3.2 is ahead', 't-tick', 'middle')]
-    return svg(720, 556, 'For 18 rows, the gap with its margin. Four margins do not touch zero: MMLU-Pro, SWE Multilingual, MCP-Mark, and HLE with search, where the two models had different questions.', b)
+    return svg(720, 556, 'For 18 rows, the gap with its margin. Four bars miss zero: MMLU-Pro, SWE Multilingual, MCP-Mark and HLE with search. In HLE with search and in SWE Verified the two models had different questions, so these two do not count.', b)
 
 
 def luck():

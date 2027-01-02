@@ -8,8 +8,9 @@
    TTFT, TPOT, ITL and end-to-end percentiles, throughput, SLO attainment and goodput.
 4. Little's law on the engine: time-averaged requests in the system versus arrival rate x mean latency.
 5. Why averages lie: one load point, mean against percentiles.
-6. Benchmarking honestly: closed loop versus open loop, coordinated omission with a 3-second stall,
-   and bursty arrivals with the same mean rate.
+6. Benchmarking honestly: closed loop versus open loop, coordinated omission with a 6-second stall,
+   and bursty arrivals with the same target rate.
+7. The rate a full engine sustains: requests finished per second in the middle of a long overload.
 Run: python code/serving/queueing.py  -> results/queueing.json, results/queueing_stdout.txt
 """
 import heapq, json, math, random
@@ -79,14 +80,18 @@ for rate in (1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24):
     s['mean_waiting'] = sum(x[1] for x in tr) / len(tr)
     s['rate'] = rate
     s['busy'] = e.busy_ms / e.now
+    kept = reqs[N // 10:]; span = (kept[-1].arrival - kept[0].arrival) / 1000      # while requests were still arriving
+    s['arrived_rps'] = len(kept) / span
+    s['finished_while_arriving'] = sum(r.finish <= kept[-1].arrival for r in kept)
+    s['kv_peak'], s['preemptions'] = max(x[3] for x in e.trace), e.preemptions
     rows.append(s)
     log(f'{rate:5d} {s["throughput_rps"]:7.2f} {s["output_tok_s"]:6.0f} {s["ttft"]["p50"]:7.0f}ms {s["ttft"]["p99"]:5.0f}ms '
         f'{s["tpot"]["p50"]:7.1f}ms {s["tpot"]["p99"]:4.0f}ms {s["itl"]["p99"]:6.0f}ms {s["e2e"]["p50"] / 1000:6.1f}s {s["e2e"]["p99"] / 1000:5.1f}s '
         f'{s["slo_attainment"] * 100:6.1f}% {s["goodput_rps"]:8.2f} {s["mean_batch"]:6.1f} {s["busy"] * 100:4.0f}%')
 OUT['sweep'] = rows
-ok = [r['rate'] for r in rows if r['slo_attainment'] >= 0.9]
-OUT['max_rate_90'] = max(ok) if ok else None
-log(f'   highest tested rate with >= 90% of requests inside the SLO: {OUT["max_rate_90"]} requests/s')
+ok = [r['rate'] for r in rows if r['slo_attainment'] >= 0.99]
+OUT['max_rate_99'] = max(ok) if ok else None
+log(f'   highest tested rate with >= 99% of requests inside the SLO: {OUT["max_rate_99"]} requests/s')
 
 # ---------------------------------------------------------------- 4. Little's law
 log()
@@ -164,6 +169,7 @@ from engine import lognormal_int
 log()
 log('6. BENCHMARKING. Same server, same load (5 requests/s, short answers: median 32 tokens), a 6-second stall at t = 120 s')
 users, period = 10, 2000.0                      # 10 users x one request per 2 s = 5 requests/s offered
+calm, _ = closed_loop(Engine(cost, budget=2048, max_seqs=256), users, 240, period)
 e = StallEngine(cost, budget=2048, max_seqs=256, at=120_000, stall=6000)
 naive, corrected = closed_loop(e, users, 240, period)
 reqs = poisson_workload(5, 2400, seed=5, output=(32, 0.3, 8, 64))
@@ -174,7 +180,7 @@ e3 = Engine(cost, budget=2048, max_seqs=256)
 reqs3 = poisson_workload(5, 2400, seed=5, output=(32, 0.3, 8, 64)); run(reqs3, [e3])
 base = [r.finish - r.arrival for r in reqs3]
 rows = {}
-for name, xs in (('no stall, open loop', base), ('closed loop, as recorded', naive),
+for name, xs in (('no stall, open loop', base), ('no stall, closed loop', calm), ('closed loop, as recorded', naive),
                  ('closed loop, from intended send', corrected), ('open loop (Poisson)', openl)):
     rows[name] = {'n': len(xs), 'p50': pct(xs, 50), 'p99': pct(xs, 99), 'p999': pct(xs, 99.9), 'max': max(xs),
                   'over_3s': sum(x > 3000 for x in xs)}
@@ -183,7 +189,7 @@ for name, xs in (('no stall, open loop', base), ('closed loop, as recorded', nai
 OUT['coordinated_omission'] = rows
 
 log()
-log('   Bursty arrivals: same mean rate, gamma gaps (burstiness < 1 means clumpier traffic)')
+log('   Bursty arrivals: same target rate, gamma gaps (burstiness < 1 means clumpier traffic)')
 rows = []
 for rate in (3, 5):
     for b in (1.0, 0.5, 0.25):
@@ -191,8 +197,22 @@ for rate in (3, 5):
         e = Engine(cost, budget=2048, max_seqs=256); run(reqs, [e])
         s = summarize(reqs, **SLO)
         rows.append({'rate': rate, 'burstiness': b, 'ttft_p50': s['ttft']['p50'], 'ttft_p99': s['ttft']['p99'],
-                     'tpot_p99': s['tpot']['p99'], 'slo': s['slo_attainment']})
+                     'tpot_p99': s['tpot']['p99'], 'slo': s['slo_attainment'],
+                     'arrived_rps': (N - 1) / (reqs[-1].arrival - reqs[0].arrival) * 1000, 'mean_prompt': sum(r.prompt for r in reqs) / N})
         log(f'   rate {rate:2d}/s burstiness {b:4.2f}: TTFT p50 {s["ttft"]["p50"]:5.0f} ms p99 {s["ttft"]["p99"]:6.0f} ms, '
             f'TPOT p99 {s["tpot"]["p99"]:5.1f} ms, SLO met {s["slo_attainment"] * 100:5.1f}%')
 OUT['burstiness'] = rows
+
+# ---------------------------------------------------------------- 7. the sustained rate of a full engine
+log()
+log('7. SUSTAINED RATE: 40,000 requests at 10 per second, finished requests counted from t = 600 s to 3,300 s')
+rows = []
+for seed in (3, 6):
+    reqs = poisson_workload(10, 40_000, seed=seed)
+    e = Engine(cost, budget=2048, max_seqs=256); run(reqs, [e])
+    done = sum(600_000 <= r.finish < 3_300_000 for r in reqs)
+    least = min(w for t, w, *_ in e.trace if 600_000 <= t < 3_300_000)
+    rows.append({'seed': seed, 'finished': done, 'per_s': done / 2700, 'least_waiting': least, 'last_arrival_s': reqs[-1].arrival / 1000})
+    log(f'   seed {seed}: {done:,} finished in 2,700 s = {done / 2700:.2f} per second; never fewer than {least} waiting')
+OUT['sustained'] = rows
 log.save(OUT)

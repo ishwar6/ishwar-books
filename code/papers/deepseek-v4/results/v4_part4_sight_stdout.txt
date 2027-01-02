@@ -1,0 +1,9 @@
+our equations 9 to 12 against transformers 5.18.0: largest difference 1.2e-07
+(6 cards of 32 numbers, random weights, before the cards are normalized)
+we change one token, and look which of our cards change (both counted from 1)
+  tokens  1 to  4: card 1 and card 2
+  tokens  5 to  8: card 2 and card 3
+  tokens  9 to 12: card 3 and card 4
+  tokens 13 to 16: card 4 and card 5
+  tokens 17 to 20: card 5 and card 6
+  tokens 21 to 24: card 6

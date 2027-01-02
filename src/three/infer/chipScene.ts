@@ -6,7 +6,7 @@ import { FILLS, H100, LLAMA_GB, READS, READ_ALL_MS } from './numbers'
 
 export type ChipView = 'sizes' | 'step'
 export interface ChipStatus { view: ChipView; fills: number; done: boolean }
-const SIDE = 1.4, SLOW = 1000, FLIGHT = 0.7, NX = 17, NZ = FILLS / NX   // one second here is one millisecond on the GPU
+const SIDE = 1.4, SLOW = 1000, FLIGHT = 0.7, NX = 12, NZ = FILLS / NX   // one second here is one millisecond on the GPU
 /** The side of a cube that holds so many GB, on the scale where 80 GB is the large cube. */
 const side = (gb: number) => SIDE * Math.cbrt(gb / H100.hbm)
 const LAYER = SIDE * (LLAMA_GB / H100.hbm), FLOOR = -SIDE / 2, CX = -0.72
@@ -71,7 +71,7 @@ export function createChipScene(host: HTMLElement, o: OptimOptions<ChipStatus>):
       busy = true
     }
     // each travelling piece is as large as all the memory on the chip; piece i arrives exactly when the counter reaches i + 1
-    const piece = side(0.118)
+    const piece = side(0.1216)
     for (let i = 0; i < READS; i++) {
       const t = 1 + (clock - ((i + 1) / READS) * total) / FLIGHT
       if (view !== 'step' || still || t <= 0 || t >= 1) { flow.set(i, 0, 0, 0, 0, 0, 0, c.amber); continue }

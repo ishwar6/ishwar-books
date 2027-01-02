@@ -42,7 +42,7 @@ export default function Demo() {
     <div className="r1-demo">
       <p className="r1-demo-intro">
         DeepSeek-R1 is an AI model that writes out its thinking before it answers. Nobody showed it how to think. It
-        practised on questions, and a simple score, called a <Tip tip={<>A number that says how good an answer was. Training makes answers with a high reward more likely.</>}>reward</Tip>,
+        practised on questions, and a simple score, called a <Tip tip={<>A number that says how good an answer was. Training pushes the model towards answers with a high reward.</>}>reward</Tip>,
         told it which of its answers were good. You do not need to have read the paper: the first tab shows the whole
         idea in one picture, and each tab after it opens with a short box in plain words. Every number here is real,
         from the paper or from our own small training run. To read more, the <Link to={P1}>big idea</Link> is

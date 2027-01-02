@@ -20,10 +20,13 @@ CHECK, MAXR, START, TARGET = 10_000, 8, 2, 20
 
 
 def traffic(seed=41, peak=PEAK):
-    a = poisson_workload(BASE, int(BASE * T_JUMP / 1000), seed=seed)
-    b = poisson_workload(peak, int(peak * (T_END - T_JUMP) / 1000), seed=seed + 1)
+    """BASE requests/s until T_JUMP, then peak until T_END. Each phase draws more requests than it needs and keeps
+    those that arrive before its end, so no traffic spills over."""
+    a = poisson_workload(BASE, int(BASE * T_JUMP / 1000 * 1.5), seed=seed)
+    b = poisson_workload(peak, int(peak * (T_END - T_JUMP) / 1000 * 1.5), seed=seed + 1)
+    assert a[-1].arrival >= T_JUMP and b[-1].arrival >= T_END - T_JUMP
     for r in b: r.arrival += T_JUMP; r.rid += 10**6; r.origin = r.rid
-    return a + b
+    return [r for r in a if r.arrival < T_JUMP] + [r for r in b if r.arrival < T_END]
 
 
 def simulate(policy, cold_ms, peak=PEAK):
@@ -37,8 +40,8 @@ def simulate(policy, cold_ms, peak=PEAK):
             for e in engines: e.advance_to(next_check)
             ready = [k for k in range(len(engines)) if ready_at[k] <= next_check]
             waiting = sum(len(engines[k].waiting) for k in ready) / max(1, len(ready))
-            busy = sum(engines[k].busy_ms - last_busy[k] for k in ready) / (CHECK * max(1, len(ready)))
-            last_busy = [e.busy_ms for e in engines]
+            busy = sum(engines[k].busy_until(next_check) - last_busy[k] for k in ready) / (CHECK * max(1, len(ready)))
+            last_busy = [e.busy_until(next_check) for e in engines]
             pending = len(engines) - len(ready)
             load = sum(engines[k].outstanding() for k in ready)
             if policy == 'load':

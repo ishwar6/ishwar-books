@@ -55,10 +55,17 @@ for a, b, c in itertools.permutations(days, 3):
             slow += bisect.bisect_right(good, 1900 - x - y)
 assert slow == n3
 forms = (5 * 20 * 30 * 30 * 20) ** 3
-has(f'$${forms / 1e18:.1f} \\times 10^{{18}}$$', f'leaves {n3:,} of {n1 / 1e9:.1f} billion', f'{n2 / n1:.0%} of tidy plans', f'one tidy plan in {n1 // n3:,}')
+assert (t['cities'], *t['sizes'].values()) == (5, 20, 30, 20)
+has(f'(5 \\times 20 \\times 30 \\times 30 \\times 20)^3 \\approx {forms / 1e18:.1f} \\times 10^{{18}}', f'leaves {n3:,} of {n1 / 1e9:.1f} billion', f'{n2 / n1:.0%} of tidy plans', f'one tidy plan in {n1 // n3:,}')
 has(f'Only {counts(db, 1700)[2]} plans', f'took {t["mean3"]:,.0f} tidy guesses', f'careful solution use? | {t["tool_calls"]} |', f'{t["check_us"]:.0f} millionths', f'tries {t["tried1700"]} whole trips', f'cost {sum(t["costs"]):,} CNY')
 se = (n1 / n3) / 40 ** .5; has(f'= {round(se, -1):,.0f}'.replace(',', '{,}'), f'{abs(t["mean3"] - n1 / n3) / se:.1f} such steps')
 assert t['calls1700'] == 86
+# the same solution, with only the first three cities: the same trip with fewer calls
+from v32_part9_trip import Tools, run_solution, as_form, SOLUTION as SOL
+class Three(Tools):
+    def get_all_cities(self): return super().get_all_cities()[:3]
+few = Three(db); trip3 = as_form(run_solution(SOL, few, 1900)[1]); assert trip3 == t['plan']
+has(f'the same trip with {few.calls} calls')
 # the solution's own copy of the rules agrees with the checker's on every day of every city
 import builtins
 from v32_part9_trip import SOLUTION, verify
@@ -91,6 +98,8 @@ for _ in range(50):
     assert abs(sum(f(x, 2) for x in p) / 20 - (f(m, 2) - var)) < 1e-12
 var = f(.62, 2) - .75; has(f'The formula gives {100 * f(.62, 2):.1f}%', f'variance of about {var:.3f}', '= 83.3\\%$$')
 p = [1, .5, .5, 0]; has('pass@2 is 62.5%', 'which is exactly the gap'); assert sum(f(x, 2) for x in p) / 4 == .625 and f(.5, 2) - .625 == .125
+mix2 = lambda k: 100 * (15 * f(.12, k) + 35 * f(.83, k)) / 50                # a mix without hopeless or certain tasks fits the GPT-5 column too
+has('{:.0f}%, {:.0f}% and {:.0f}%. Tries on one task'.format(*map(mix2, (1, 2, 4)))); assert tuple(round(mix2(k)) for k in (1, 2, 4)) == T5['GPT-5-Thinking']
 for m, v in T5.items():
     has(f'| {m} | {100 * f(v[0] / 100, 2):.1f}% | {v[1]}% | {100 * f(v[0] / 100, 4):.1f}% | {v[2]}% |')
 # the picture: ten coin flips, or five easy and five hard

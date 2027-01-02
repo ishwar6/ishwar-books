@@ -107,5 +107,31 @@
    ],
    "right_visits": 0
   }
+ },
+ "boxes": {
+  "greedy": {
+   "n": 8,
+   "after_think": 5,
+   "after_think_boxed": 5,
+   "anywhere": 7,
+   "cut": 3,
+   "cut_with_right_box": 2
+  },
+  "sample": {
+   "n": 32,
+   "after_think": 21,
+   "after_think_boxed": 21,
+   "anywhere": 22,
+   "cut": 11,
+   "cut_with_right_box": 1
+  },
+  "fewshot": {
+   "n": 32,
+   "after_think": 15,
+   "after_think_boxed": 15,
+   "anywhere": 21,
+   "cut": 17,
+   "cut_with_right_box": 6
+  }
  }
 }

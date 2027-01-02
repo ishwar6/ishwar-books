@@ -64,8 +64,11 @@ class Request:
     preempted: int = 0
     replica: int = -1
     cancelled: bool = False
+    refused: bool = False     # turned away because the queue was full
     def kv(self):
-        return self.done_prefill + self.generated
+        """Cache slots held. During a prefill (also the one that recomputes an evicted request) only the tokens done so
+        far; after it the prompt and every generated token, the newest included, whose slot the next step fills."""
+        return self.done_prefill if self.done_prefill < self.need else self.prompt + self.generated
 
 
 def lognormal_int(rng, median, sigma, lo, hi):
@@ -89,25 +92,38 @@ def poisson_workload(rate_per_s, n, seed=0, prompt=(512, 0.8, 32, 4096), output=
 # ---------------------------------------------------------------- one engine replica
 class Engine:
     def __init__(self, cost, budget=2048, max_seqs=256, kv_capacity=10**9, cache_capacity=0, rid=0,
-                 cancel_on_timeout=False):
+                 cancel_on_timeout=False, max_waiting=None):
         self.cost, self.budget, self.max_seqs, self.kv_capacity = cost, budget, max_seqs, kv_capacity
         self.cache = OrderedDict()           # prefix id -> length, in LRU order (last = most recent)
         self.cache_capacity, self.cache_used = cache_capacity, 0
         self.waiting, self.running = [], []
         self.now, self.id = 0.0, rid
-        self.cancel_on_timeout = cancel_on_timeout
+        self.cancel_on_timeout, self.max_waiting, self.refusals = cancel_on_timeout, max_waiting, 0
         self.finished, self.preemptions, self.steps, self.busy_ms = [], 0, 0, 0.0
         self.prefill_tokens = self.decode_tokens = 0
         self.trace = []                      # (time, waiting, running, kv used) after every step
+        self.seen = math.inf                 # the moment advance_to was asked for; the clock may be a step ahead of it
 
-    # load signals a router or autoscaler can read
+    # load signals a router or autoscaler can read. A step that is still running at the moment `seen` has not
+    # finished its requests yet, and only its past part counts as busy time.
     def outstanding(self):
-        return len(self.waiting) + len(self.running)
+        ending = 0
+        for r in reversed(self.finished):
+            if r.finish <= self.seen: break
+            ending += 1
+        return len(self.waiting) + len(self.running) + ending
+    def busy_until(self, t):
+        return self.busy_ms - max(0.0, self.now - t) if self.steps else 0.0
     def kv_used(self):
         return sum(r.kv() for r in self.running)
 
     def add(self, r):
+        if r.prompt + r.output > self.kv_capacity:
+            raise ValueError(f'request {r.rid} can never fit: {r.prompt} + {r.output} tokens, room for {self.kv_capacity}')
         r.need, r.replica = r.prompt, self.id
+        if self.max_waiting is not None and len(self.waiting) >= self.max_waiting:
+            r.refused = True; self.refusals += 1
+            return
         self.waiting.append(r)
 
     def _cache_lookup(self, r):
@@ -128,6 +144,41 @@ class Engine:
     def has_work(self):
         return bool(self.waiting or self.running)
 
+    def _evict_newest(self):
+        """Preempt the newest running request: free its memory, recompute it later (vLLM's recompute policy)."""
+        victim = max(self.running, key=lambda r: r.arrival)
+        self.running.remove(victim)
+        victim.need = victim.prompt + victim.generated       # recompute prompt + tokens so far
+        victim.done_prefill, victim.cached = 0, 0
+        victim.preempted += 1; self.preemptions += 1
+        self.waiting.insert(0, victim)
+        return victim
+
+    def _plan_prefill(self, n_decoding):
+        """Choose the prefill chunks of this step: [(request, tokens)]. A chunk that ends a prompt also yields a token,
+        so it needs one slot more."""
+        left = self.budget - n_decoding
+        room = self.kv_capacity - self.kv_used() - n_decoding
+        chunks = []
+        def fit(r, done):
+            n = min(left, r.need - done, room)
+            return n - 1 if done + n == r.need and n + 1 > room else n
+        for r in [r for r in self.running if r.done_prefill < r.need]:      # continue partial prefills
+            n = fit(r, r.done_prefill)
+            if n <= 0: break
+            chunks.append((r, n)); left -= n; room -= n + (r.done_prefill + n == r.need)
+        while self.waiting and left > 0 and len(self.running) < self.max_seqs:
+            r = self.waiting[0]
+            hit = min(self._cache_lookup(r), r.need - 1)       # prompt tokens already in the prefix cache
+            n = min(left, r.need - hit)
+            slots = hit + n + (hit + n == r.need)
+            if slots > room:                 # not enough KV memory for its first chunk: wait
+                break
+            r.cached = r.done_prefill = hit
+            self.waiting.pop(0); self.running.append(r)
+            chunks.append((r, n)); left -= n; room -= slots
+        return chunks
+
     def step(self):
         """Run one engine step starting at self.now; returns the step length in ms."""
         if self.cancel_on_timeout:          # a client that gave up: free its memory and drop it
@@ -135,34 +186,19 @@ class Engine:
                 for r in [r for r in q if r.deadline < self.now]:
                     r.cancelled = True; q.remove(r)
         decoding = [r for r in self.running if r.done_prefill >= r.need]
-        # memory for one more token per decoding request; preempt newest first (vLLM's recompute policy)
+        # memory for one more token per decoding request
         while decoding and self.kv_used() + len(decoding) > self.kv_capacity:
-            victim = max(self.running, key=lambda r: r.arrival)
-            self.running.remove(victim)
+            victim = self._evict_newest()
             if victim in decoding:
                 decoding.remove(victim)
-            victim.need = victim.prompt + victim.generated   # recompute prompt + tokens so far
-            victim.done_prefill, victim.cached = 0, 0
-            victim.preempted += 1; self.preemptions += 1
-            self.waiting.insert(0, victim)
         new, pairs = len(decoding), 0
-        dec_pairs = kv_read = sum(r.kv() + 1 for r in decoding)   # decode: each sequence reads its whole cache once
-        left = self.budget - new
-        chunks = []
-        for r in [r for r in self.running if r.done_prefill < r.need]:      # continue partial prefills
-            if left <= 0: break
-            n = min(left, r.need - r.done_prefill)
-            chunks.append((r, n)); left -= n
-        free = self.kv_capacity - self.kv_used() - len(decoding) - sum(n for _, n in chunks)
-        while self.waiting and left > 0 and len(self.running) < self.max_seqs:
-            r = self.waiting[0]
-            hit = min(self._cache_lookup(r), r.need - 1)       # prompt tokens already in the prefix cache
-            n = min(left, r.need - hit)
-            if n > free:                     # not enough KV memory for its first chunk: wait
-                break
-            r.cached = r.done_prefill = hit
-            self.waiting.pop(0); self.running.append(r)
-            chunks.append((r, n)); left -= n; free -= n
+        # decode: each sequence reads its whole cache once. kv() already counts the newest token, whose slot this pass
+        # fills: after a prefill of c tokens the next pass reads c + 1 positions, the same count as in measure.py
+        dec_pairs = kv_read = sum(r.kv() for r in decoding)
+        chunks = self._plan_prefill(new)
+        while not chunks and not decoding and len(self.running) > 1:
+            self._evict_newest()             # half-read prompts hold all the memory and none can go on: free some
+            chunks = self._plan_prefill(0)
         for r, n in chunks:
             c = r.done_prefill
             new += n; pairs += n * c + n * (n + 1) // 2; kv_read += c + n
@@ -188,11 +224,12 @@ class Engine:
 
     def advance_to(self, t):
         """Run steps until the engine's clock reaches t (or it runs out of work)."""
+        self.seen = t
         while self.now < t:
             if not self.has_work():
                 self.now = t; return
             if self.step() == 0.0:            # waiting but blocked (memory): idle until t
-                self.now = t; return
+                self.now = max(self.now, t); return      # max: a freeze may have moved the clock past t
 
 
 class StallEngine(Engine):
@@ -202,6 +239,7 @@ class StallEngine(Engine):
     def step(self):
         if self.at is not None and not self.done_stall and self.now >= self.at:
             self.done_stall = True; self.now += self.stall; self.busy_ms += self.stall
+            return self.stall                # the freeze is its own event: what arrived meanwhile joins before the next step
         return super().step()
 
 

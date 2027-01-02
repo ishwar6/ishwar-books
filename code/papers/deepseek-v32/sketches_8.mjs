@@ -13,7 +13,7 @@ draw('rk8_call', 380, 'A tool call in four steps. The model writes a request, re
   s.arrow(170, 208, 126, 142, 3, { thick: true }).text(76, 186, '3. reads', { size: 20, bold: true, c: 3 })
   s.text(300, 324, 'The result is added to the text. The model', { size: 20 }).text(300, 352, 'reads it all, and asks again or answers.', { size: 20 })
 })
-draw('rk8_desk', 400, 'Two detectives with a notebook. The first tears the page out after every phone call and must think from the start again. The second keeps the notes until the case is closed, and then keeps only the facts.', (s) => {
+draw('rk8_desk', 400, 'The same question under two rules. Under the R1 rule the plan is gone after the first call, and the model writes it again. Under the V3.2 rule the plan stays, and the model adds one new thought.', (s) => {
   s.text(150, 34, 'the R1 rule', { size: 23, bold: true, c: 'bad' }).text(450, 34, 'the V3.2 rule', { size: 23, bold: true, c: 3 })
   s.line(300, 14, 300, 386, 0, { dash: true })
   const page = (x, y, l, c, o) => s.box(x, y, 210, 50, c, l, { size: 20, r: 6, ...o })

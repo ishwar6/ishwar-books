@@ -1,13 +1,15 @@
 ---
 title: "The Big Idea: Reasoning from a Reward"
-description: "A model that learned to think step by step from a score, not from examples. We read the title, the abstract, Figure 1 and the introduction of the paper."
+description: "Reinforcement learning with a simple score, and no fine-tuning on worked solutions first, made a model reason much better. We read the title, the abstract, Figure 1 and the introduction of the paper."
 part: 1
 covers: "Title, Abstract, Figure 1, §1"
 date: 2026-11-21
 tags: [deepseek, reasoning, reinforcement-learning, chain-of-thought, distillation, llm]
 ---
 
-In January 2025, a lab in Hangzhou released a model that solved competition maths as well as the best closed model of the time. It also published how, and the method was the surprise. Nobody showed its first model, DeepSeek-R1-Zero, how to reason. The model tried questions, and two rules scored each try: was the final answer right, and was the reasoning written inside the right tags. From that alone it found long, careful reasoning by itself. The released model, DeepSeek-R1, then adds thousands of worked examples and more training stages on top.
+In January 2025, a lab in Hangzhou released a reasoning model. Its reported scores on competition maths were about the same as those of the best closed model of the time. It also published how, and the method was the surprise. Its first model, DeepSeek-R1-Zero, was not fine-tuned on any worked solution.
+
+The lab took a pre-trained model, which could already reason a little, and let it try questions. Two rules scored each try: was the final answer right, and was the reasoning written inside the right tags. From that score, its reasoning became much longer and much better. The main model, DeepSeek-R1, then adds thousands of worked examples and more training stages on top.
 
 This series reads that paper. The [DeepSeek section](/deepseek) puts R1 among the lab's other models, before and after it.
 
@@ -24,14 +26,14 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > The key word is "incentivizing". There are two ways to teach a student long division. You can show the steps on the board and ask the student to copy them. Or you can give a worksheet, mark only the final answers, and give a point for each right one. The second student must find a method that works, because nothing else earns points.
 >
-> Before this paper, the usual way to teach a language model to reason was the first way. You show it many worked solutions and train it to copy them. The title says that the authors did the second. They did not teach the steps. They rewarded the result, and the steps came by themselves.
+> Before this paper, the usual way to teach a language model to reason was the first way. You show it many worked solutions and train it to copy them. The title says that the authors did the second. For R1-Zero, they skipped fine-tuning on worked steps and rewarded the result and the format. The reasoning that its base model already had grew much stronger. R1 also used worked examples.
 >
 > "Reasoning capability" means the skill to solve a problem in several dependent steps, where step 3 needs the result of step 2. Maths, code and logic puzzles are the main tests. "LLMs" are large language models, and "R1" is the name of the model. The abstract calls the R1 models the "first-generation reasoning models" of the company DeepSeek. A preview, R1-Lite, was online two months earlier.
 
 > [!DEFINITION] Reinforcement learning (RL)
-> Learning from a score instead of from examples. The model tries something, and a reward rule gives a number: for example, 1 for a right final answer and 0 for a wrong one. Training then makes the tries with high rewards more likely. Nobody shows the model a correct attempt. A chess program that learns only from wins and losses learns by RL.
+> Learning from a score instead of from examples. The model tries something, and a reward rule gives a number: for example, 1 for a right final answer and 0 for a wrong one. Training then makes the tries with high rewards more likely. The score does not show a correct attempt. RL can start from a raw model, as in R1-Zero, or come after training on examples, as in R1.
 
-{{FIG:sk1_ways|In short: supervised fine-tuning shows the steps and the model copies them. Here, reinforcement learning marks only the result. R1-Zero learned in this way, with one more reward for the format.}}
+{{FIG:sk1_ways|In short: supervised fine-tuning shows the steps and the model copies them. Reinforcement learning marks the result. R1-Zero learned only in the second way, with one more reward for the format. R1 used both ways.}}
 
 ## The abstract {§Abstract}
 
@@ -46,7 +48,9 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > The normal next step is **supervised fine-tuning** (SFT): train the model on many examples of good answers, written by people or by a stronger model. Then RL comes after, to polish. R1-Zero skips the SFT step completely. RL starts on the raw base model. The paper does not explain the "Zero" in the name, but it fits: zero fine-tuning examples of how to answer.
 >
-> Why is this bold? A base model is a bad student for RL. RL can only reward what the model already does now and then. If the model never writes a sensible solution, there is nothing to reward. The paper bets that a strong base model sometimes writes a right solution, and that RL can grow that rare success into a habit.
+> Why is this bold? A base model is a bad student for RL. RL can only reward what the model already does now and then. If all the tries of a group get the same score, the reward gives no signal. The format rule can give a first signal, even when every answer is wrong.
+>
+> But to get better at maths, the model must sometimes be right. The paper bets that a strong base model sometimes writes a right solution, and that RL can grow that rare success into a habit.
 
 > [!DEFINITION] Base model
 > A language model after pre-training only. It has read trillions of tokens (web pages, books, code and maths among them) and predicts the next token. It has not been fine-tuned on question-and-answer examples. Give it the start of a text and it writes a plausible continuation. Here the base model is DeepSeek-V3-Base. Our run on [the next page](r1-running-a-distilled-model.md) uses a small one, Qwen2.5-Math-1.5B.
@@ -61,7 +65,9 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > **What it means:**
 >
-> "Naturally emerges" is the claim that made the paper famous. During RL, R1-Zero began to write longer solutions. It checked its own steps, and it wrote things like "wait, let me check this again" and then tried another approach. Nobody wrote a rule for these habits. They appeared because they led to more right answers, and right answers were rewarded. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows the curves and the famous "aha moment".
+> "Naturally emerges" is the claim that made the paper famous. During RL, R1-Zero began to write longer solutions. It checked its own steps, and sometimes it stopped and tried another approach. Table 3 of the paper shows one such stop: "Wait, wait. Wait. That's an aha moment I can flag here." Nobody wrote a rule for these habits.
+>
+> They became more frequent during RL. The paper does not test whether they made the answers more accurate. [Part 4](r1-zero-aha-moment.md#was-the-aha-moment-new) shows that the base model already did some of this before RL.
 >
 > The second sentence is the price. The rewards checked only the final answer and the tags around the reasoning. They did not care if the reasoning was pleasant to read. So R1-Zero's reasoning was often hard to follow, and it could switch between English and Chinese in the middle of a thought. For a score, this does not matter. For a person who wants to read the reasoning, it does.
 
@@ -72,9 +78,9 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > **What it means:**
 >
-> **DeepSeek-R1** is the fix, and the model that people used in 2025. "Cold-start data" is a small set of good, readable worked solutions. The model first learns from them with SFT, and only then starts RL. Think of a new driver who gets a few lessons before practice on the open road. The lessons do not teach everything, but they set good habits early.
+> **DeepSeek-R1** is the fix, and the model that people used in 2025. "Cold-start data" is a small set of good, readable worked solutions. The model first learns from them with SFT, and only then starts RL.
 >
-> "Multi-stage" means that SFT and RL alternate: four stages in all. [Part 5](part-5-the-r1-pipeline.md) explains each one. The result matched **OpenAI-o1-1217**, the version of OpenAI's o1 reasoning model from 17 December 2024. At that time, o1 was the strongest reasoning model, and OpenAI had said only that it used large-scale RL. It had not published the recipe.
+> "Multi-stage" means that SFT and RL alternate: four stages in all. [Part 5](part-5-the-r1-pipeline.md) explains each one. The reported scores are close to those of **OpenAI-o1-1217**, the version of OpenAI's o1 reasoning model from 17 December 2024. At that time, o1 was the strongest reasoning model, and OpenAI had said only that it used large-scale RL. It had not published the recipe.
 
 > [!PAPER] · Abstract · page 1
 > [![The last sentence of the abstract, with six dense models, the sizes 1.5B to 70B distilled from DeepSeek-R1, and Qwen and Llama highlighted](/img/papers/deepseek-r1/p1-abstract-4.png)](/img/papers/deepseek-r1/p1-abstract-4.png)
@@ -83,16 +89,18 @@ Each piece below shows the exact lines of the paper, then explains them.
 >
 > **What it means:**
 >
-> The paper releases the weights of both big models and of six small ones. The small ones are not new designs. They are existing open models, Qwen2.5 from Alibaba and Llama from Meta, fine-tuned on about 800,000 samples that the paper calls "curated with DeepSeek-R1" (§2.4). About 600,000 are reasoning samples from the RL model of stage 2. The rest are general answers from DeepSeek-V3's data (§2.3.3). This copying is **distillation**: a big teacher writes worked solutions, and a small student learns them with SFT.
+> The paper releases the weights of both big models and of six small ones. The small ones are not new designs. They are existing open models, Qwen2.5 from Alibaba and Llama from Meta, fine-tuned on about 800,000 samples that the paper calls "curated with DeepSeek-R1" (§2.4). They are the same samples that stage 3 of R1 trains on (§2.3.3). About 600,000 are reasoning samples, written by the RL model of stage 2, before the final R1 existed. About 200,000 are general samples from DeepSeek-V3's pipeline, partly reused from its SFT data.
 >
-> "Dense" is the opposite of DeepSeek-V3's design. V3 and R1 are mixture-of-experts models: 671 billion parameters in all, but only 37 billion of them work on each token. In a dense model, every parameter works on every token. The smallest student has 1.5 billion parameters and runs on a laptop. We run it on [the next page](r1-running-a-distilled-model.md).
+> Training on them is **distillation**: a big teacher writes worked solutions, and a small student learns them with SFT.
+>
+> "Dense" is the opposite of DeepSeek-V3's design. V3 and R1 are mixture-of-experts models: 671 billion parameters in all, but only 37 billion of them work on each token. A dense model has no such experts: each layer uses the same feed-forward network for every token. The smallest student is called 1.5B, although its released file holds about 1.78 billion numbers. It runs on a laptop, and we run it on [the next page](r1-running-a-distilled-model.md).
 
 > [!DEFINITION] Distillation
-> Training a small "student" model on outputs written by a big "teacher" model. Here the paper names DeepSeek-R1 as the teacher, and the training is plain SFT on worked answers, reasoning included. The student learns the teacher's habits without the teacher's size.
+> Training a small "student" model on outputs written by a big "teacher" model. Here the paper names DeepSeek-R1 as the teacher; most samples come from its stage-2 model. The training is plain SFT on worked answers, reasoning included. The student learns the teacher's habits without the teacher's size.
 
 These few sentences describe the whole paper. The picture below puts them on one map. Each later part of this series zooms into one box.
 
-{{FIG:p1_map|The paper in one picture. Road 1: reinforcement learning straight on the base model gives DeepSeek-R1-Zero. Road 2: four stages, two of SFT and two of RL, give DeepSeek-R1. Road 3: about 800,000 samples from the R1 pipeline fine-tune six small models. The part of this series that explains each step is under it.}}
+{{FIG:p1_map|The paper in one picture. Road 1: reinforcement learning straight on the base model gives DeepSeek-R1-Zero. Road 2: four stages, two of SFT and two of RL, give DeepSeek-R1. Road 3: the 800,000 samples collected for stage 3 also fine-tune six small models. The part of this series that explains each step is under it.}}
 
 ## Figure 1 {§Figure 1}
 
@@ -105,13 +113,15 @@ These few sentences describe the whole paper. The picture below puts them on one
 >
 > Read the figure group by group. The striped bar is DeepSeek-R1, and the dark grey bar next to it is OpenAI-o1-1217. The two bars are close in every group: R1 is ahead by 0.6 points on AIME and by 0.9 on MATH-500. The o1 model is ahead by 4.2 points on GPQA Diamond and by 1.0 on MMLU. That closeness is the headline.
 >
-> Now look at the last bar of each group, DeepSeek-V3. V3 and R1 share the same base model. They differ only in post-training.
+> One caution: DeepSeek did not run o1-1217 itself. Its scores come from OpenAI's official reports (§3, page 12), so the prompts and settings may differ.
 >
-> On AIME, V3 gets 39.2 and R1 gets 79.8. On Codeforces, 58.7 against 96.3. But on MMLU, a test of knowledge, the gap is only 88.5 against 90.8. Reasoning training changed the maths and the code a lot, and the facts only a little.
+> Now look at the last bar of each group, DeepSeek-V3. V3 and R1 share the same base model. They differ only in post-training, but V3 is no blank page: its post-training also had reasoning data from an internal R1 model ([V3 report](https://arxiv.org/abs/2412.19437), §5.1).
+>
+> On AIME, V3 gets 39.2 and R1 gets 79.8. On Codeforces, 58.7 against 96.3. But on MMLU, the gap is only 88.5 against 90.8. So the two post-training recipes differ a lot in maths and contest code, and little on MMLU. The figure cannot say which part of the recipe made the difference.
 >
 > The third bar is the surprise of the figure. DeepSeek-R1-32B is a distilled student, about twenty times smaller than R1 in total parameters. It beats o1-mini on four of the six benchmarks.
 
-The six benchmarks test different skills. **AIME 2024** is the American Invitational Mathematics Examination: 30 hard competition problems, each with a whole-number answer from 0 to 999. **MATH-500** is 500 problems from a large set of school competition maths. **GPQA Diamond** has 198 multiple-choice science questions written by experts so that a web search does not help. **MMLU** is multiple-choice general knowledge in 57 subjects.
+The six benchmarks test different skills. **AIME 2024** is the American Invitational Mathematics Examination: 30 hard competition problems, each with a whole-number answer from 0 to 999. **MATH-500** is 500 problems from a large set of school competition maths. **GPQA Diamond** has 198 multiple-choice science questions written by experts so that a web search does not help. **MMLU** is multiple-choice questions in 57 subjects, which test knowledge and problem solving.
 
 **Codeforces** is a site for programming contests. **SWE-bench Verified** asks the model to fix real bugs in real Python projects.
 
@@ -120,7 +130,7 @@ The six benchmarks test different skills. **AIME 2024** is the American Invitati
 
 Here is the same figure, redrawn from the paper's numbers, so you can hover each bar:
 
-{{FIG:p1_fig1|Figure 1 of the paper, redrawn from its numbers. R1 and o1-1217 are within about 4 points of each other on every benchmark. DeepSeek-V3, from the same base model, is far behind on AIME 2024 (39.2) and Codeforces (58.7), but close on MMLU (88.5).}}
+{{FIG:p1_fig1|Figure 1 of the paper, redrawn from its numbers. R1 and o1-1217 are within about 4 points of each other on every benchmark; the o1-1217 scores are OpenAI's own. DeepSeek-V3, from the same base model, is far behind on AIME 2024 (39.2) and Codeforces (58.7), but close on MMLU (88.5).}}
 
 The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already fixed 42.0%. Section 5 of the paper gives the reason. RL on software tasks is slow, because each test of a fix takes a long time. So R1 got little RL on this kind of task.
 
@@ -134,8 +144,6 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 > **What it means:**
 >
 > A large language model is trained in two phases. In **pre-training**, it reads trillions of tokens and learns to predict the next one. This phase costs almost all of the compute. In **post-training**, the model learns how to behave. It learns to answer a question instead of continuing it, to refuse harmful requests, and to reason with care.
->
-> Think of a medical student. Pre-training is the years in the library: a large amount of knowledge, but no practice with patients. Post-training is the residency: much shorter, but it turns the knowledge into a skill. The paper's point is that the residency is cheap compared with the library, and that it can change a lot.
 >
 > This framing matters for the whole paper. R1 does not change the model's architecture or its pre-training. Everything new happens in post-training.
 
@@ -151,7 +159,7 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 >
 > A **chain of thought** is the working that a model writes before its answer, like the working that a student writes on scrap paper. In 2022, researchers found that a model gets more maths problems right when it writes its steps first. Each written step is text that the next step can read. The model uses its own output as working memory.
 >
-> o1 took this further. It writes a very long chain of thought, often thousands of tokens, before it answers. On its hard tests, more tokens of thinking gave better answers on average. This is **inference-time scaling**, or test-time scaling. You get a better answer from more compute when you ask the question, not only when you train the model. A chess player with more time on the clock plays better moves, with the same brain.
+> o1 took this further. It writes a very long chain of thought, often thousands of tokens, before it answers. On its hard tests, more tokens of thinking gave better answers on average. This is **inference-time scaling**, or test-time scaling. You can get a better answer from more compute when you ask the question, not only when you train the model.
 >
 > The second sentence is the gap that this paper fills. OpenAI showed that long thinking works, and said that it trained o1 with [large-scale reinforcement learning](https://openai.com/index/learning-to-reason-with-llms/). It gave no recipe. "Open question" is a polite way to say: nobody outside OpenAI had a public recipe that matched o1.
 
@@ -170,11 +178,11 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 >
 > **What it means:**
 >
-> In 2024, many groups tried to rebuild o1. The paper names three families of attempts. A **process reward model** (PRM) is a second model that scores each step of a solution, not only the final answer. It is like a teacher who marks every line of the working.
+> Before and around the release of o1, many groups looked for ways to better reasoning. The paper names three families. A **process reward model** (PRM) is a second model that scores each step of a solution, not only the final answer. It is like a teacher who marks every line of the working.
 >
 > **Search** methods write many partial solutions, score them, and keep growing the best ones, as a chess program explores a tree of moves. Monte Carlo Tree Search is the method of AlphaGo; beam search keeps the best few partial answers at each step. Other groups tried RL.
 >
-> The phrase "general reasoning" is the key. Some of these methods worked on one narrow test. None reached o1 across maths, code and science together. The paper itself tried PRM and tree search and reports both as failures in §4.2. [Part 7](part-7-results-failures-and-limits.md) reads why: it is hard to say what one "step" is, and a learned scorer can be fooled.
+> The phrase "general reasoning" is the key. Some of these methods worked on one narrow test. None reached o1 across maths, code and science together. The paper itself tried PRM and tree search and reports both as failures in §4.2. [Part 7](r1-failed-ideas-and-limits.md#unsuccessful-attempts) reads why: it is hard to say what one "step" is, and a learned scorer can be fooled.
 
 > [!PAPER] · §1 · page 3
 > [![The Introduction paragraph on pure RL, with pure reinforcement learning, without any supervised data, self-evolution through, DeepSeek-V3-Base as the base model and GRPO highlighted](/img/papers/deepseek-r1/p1-intro-purerl.png)](/img/papers/deepseek-r1/p1-intro-purerl.png)
@@ -187,12 +195,14 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 >
 > "Self-evolution" says what the authors want to watch. No fine-tuning example shows the model how to reason. So R1-Zero is also an experiment: which habits of thinking does the reward make stronger?
 >
-> Be careful with the word "invent". The later version of the paper says that V3-Base had seen "a significant volume of reasoning trace data" in its pre-training text. The base model already reflects now and then, before any RL. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows the evidence.
+> Be careful with the word "invent". The later version of the paper says that V3-Base had seen "a significant volume of reasoning trace data" in its pre-training text. The base model already reflects now and then, before any RL. [Part 4](r1-zero-aha-moment.md#was-the-aha-moment-new) shows the evidence.
 >
 > The two named parts are the base and the algorithm. **DeepSeek-V3-Base** is DeepSeek's large pre-trained model; [DeepSeek, from the Ground Up, Part 2](/writings/deepseek-2-the-v3-architecture/) explains its architecture. **GRPO** (Group Relative Policy Optimization) is the RL algorithm, from DeepSeek's earlier DeepSeekMath paper. For each question it samples a group of answers and compares each answer with the average of its group. [Part 2](part-2-grpo.md) writes it from scratch.
 
 > [!DEFINITION] GRPO, in one paragraph
-> For each question, the model writes a group of several answers. Each answer gets a reward. The reward pushes an answer above the group's average up, and an answer below the average down. A clip and a KL penalty limit the step. The group average replaces the separate "critic" model that older RL methods train, a second model about as large as the first. Part 2 gives the equations.
+> For each question, the model writes a group of several answers. An answer with a reward above the group's average is pushed up, and one below it is pushed down. The difference is divided by the standard deviation of the rewards. If all rewards are equal, they give no push, and the code must avoid a division by zero.
+>
+> A clip takes away the gain from large changes. A KL penalty pulls the model toward a reference model, even when all rewards are equal. The group average replaces the separate "critic" model that older RL methods train. [Part 2](part-2-grpo.md) gives the equations.
 
 > [!PAPER] · §1 · page 3
 > [![The Introduction lines on R1-Zero's results, with thousands of RL steps, pass@1 score on AIME 2024 increases from 15.6% to 71.0%, with majority voting, 86.7% and OpenAI-o1-0912 highlighted](/img/papers/deepseek-r1/p1-intro-aime.png)](/img/papers/deepseek-r1/p1-intro-aime.png)
@@ -201,16 +211,18 @@ The weak group is SWE-bench Verified. R1 fixes 49.2% of the bugs, and V3 already
 >
 > **What it means:**
 >
-> These three numbers are the evidence for the title. At the start of RL, the base model solved 15.6% of AIME problems in one try. That is about 5 problems out of 30. After RL, it solved 71.0%, about 21 of 30. The model size and the pre-training stayed the same, and there was no supervised fine-tuning on worked reasoning.
+> These three numbers are the evidence for the title. The paper's curve starts at step 200 of RL, and there the model has 15.6% on AIME. Each question is tried 16 times, and the score is the mean. That equals about 4.7 right problems out of 30 for one try at each. At the end of RL it is 71.0%, about 21 of 30. The paper gives no score for the base model before RL.
 >
-> One setting did change, which only the later version tells. At step 8,200 the limit on the length of an answer doubled, and the score jumped. That version trains longer and ends at 77.9% ([Part 4](part-4-r1-zero-and-the-aha-moment.md)).
+> The model size and the pre-training stayed the same, and there was no supervised fine-tuning on worked reasoning.
+>
+> One setting did change, which only the later version tells. At step 8,200 the length limit for training answers doubled. The score was 67.7% there, then 71.0% at step 8,400 and 73.8% at step 8,600. That version trains longer and ends at 77.9% ([Part 4](part-4-r1-zero-and-the-aha-moment.md)).
 >
 > The third number uses a different way to answer. The model writes 64 answers to each problem, and the most common final answer counts. With this vote, R1-Zero gets 86.7%. Table 2 of the paper puts o1-0912, the September 2024 version of o1, at 74.4% with one answer and 83.3% with the vote. So R1-Zero is close with one answer and ahead with the vote.
 >
 > Why does a vote help? Wrong answers tend to be different from each other, and right answers tend to agree. If a model is right 60% of the time, and its wrong answers scatter over many values, the right value usually wins the vote. The next section works this out, and [our run](#pass1-and-majority-voting-by-code) counts a real vote.
 
 > [!DEFINITION] Majority voting (cons@64)
-> Sample many answers to the same question, read the final answer of each, and return the most common one. The paper uses 64 samples and calls the score "cons@64" (consensus of 64). It is a form of test-time scaling: about 64 times the writing, for one answer that is more often right. Wang et al. (2022) named it self-consistency.
+> Sample many answers to the same question, read the final answer of each, and return the most common one. The paper uses 64 samples and calls the score "cons@64" (consensus of 64). It is a form of test-time scaling: about 64 times the writing, for one answer that is often, not always, more accurate. Wang et al. (2022) named it self-consistency.
 
 ### Why a vote helps
 
@@ -236,11 +248,11 @@ The paper's 64 is an even number, so a tie is possible. With $$p = 0.6$$, the ri
 
 Now put in $$p = 0.4$$. Five samples give 0.317, less than 0.4. The vote makes the favourite stronger, and here the wrong answer is the favourite. Real wrong answers often scatter, so a right answer can win with less than half of the votes.
 
-Say $$p = 0.4$$, and six wrong answers share the other 0.6 equally. In our simulation of 100,000 votes of 15 samples, the right answer then has the most votes, with no tie, 82% of the time. This is why the formula is a hard case and not a forecast for AIME.
+Say $$p = 0.4$$, and six wrong answers share the other 0.6 equally. Count every way that 15 samples can fall. The right answer then has the most votes, with no tie, 82.4% of the time. This is why the formula is a hard case and not a forecast for AIME.
 
-It also shows what the vote cannot do. It helps on the questions where the right answer is already the most common one. [The maths page of the DeepSeek section](/writings/deepseek-the-maths-of-learning-to-reason/) compares the vote with "at least one of $$k$$ is right".
+There is a limit. As the number of samples grows, the vote returns the model's most likely answer more and more surely, right or wrong. With few samples, the gain depends on how all the answers are spread, and on the tie rule. Say the right answer has 0.40 and two wrong ones have 0.41 and 0.19. Then 15 samples still give it the most votes 40.7% of the time. [The maths page of the DeepSeek section](/writings/deepseek-the-maths-of-the-grpo-objective/#rung-15-passk-and-majority-voting) compares the vote with "at least one of $$k$$ is right".
 
-{{FIG:p1_aime|The AIME 2024 numbers of the introduction next to the models it compares with. Reinforcement learning alone takes R1-Zero from 15.6% to 71.0%, and a vote of 64 answers takes it to 86.7%, above the 83.3% of o1-0912 with the same vote.}}
+{{FIG:p1_aime|The AIME 2024 numbers of the introduction next to the models it compares with. Reinforcement learning alone takes R1-Zero from 15.6% (at step 200, the first point of the curve) to 71.0%, and a vote of 64 answers takes it to 86.7%, above the 83.3% of o1-0912 with the same vote.}}
 
 > [!PAPER] · §1 · page 3
 > [![The Introduction lines on R1-Zero's problems, with poor readability, and language mixing, small amount of cold-start data and multi-stage training pipeline highlighted](/img/papers/deepseek-r1/p1-intro-r1-1.png)](/img/papers/deepseek-r1/p1-intro-r1-1.png)
@@ -269,7 +281,7 @@ It also shows what the vote cannot do. It helps on the questions where the right
 > 3. **Rejection sampling and SFT.** The RL model writes many answers to each question; only the right, readable ones are kept. With writing and general data from DeepSeek-V3, this makes about 800,000 examples (§2.3.3). A fresh copy of V3-Base is fine-tuned on them.
 > 4. **RL for all scenarios.** A last RL stage on all kinds of prompts, for helpfulness and safety as well as reasoning.
 >
-> Step 3 has a detail that is easy to miss: "retrain the DeepSeek-V3-Base model". They do not continue from the RL model. They go back to the base and fine-tune it on the best outputs of the RL model. The RL model is used as a writer of training data, a teacher, not as the next starting point. [Part 5](part-5-the-r1-pipeline.md) explains why.
+> Step 3 has a detail that is easy to miss: "retrain the DeepSeek-V3-Base model". They do not continue from the RL model. They go back to the base and fine-tune it on the best outputs of the RL model. The RL model is used as a writer of training data, a teacher, not as the next starting point. [Part 5](r1-data-mix-and-the-last-rl-stage.md#why-stage-3-starts-again-from-v3-base) explains why.
 
 > [!DEFINITION] Rejection sampling
 > Generate many answers, test each one, throw away the ones that fail, and keep the rest as training data. Here "fail" means a wrong final answer, mixed languages, or a messy format. It turns a model that is right only some of the time into a clean data set of right answers.
@@ -281,9 +293,9 @@ It also shows what the vote cannot do. It helps on the questions where the right
 >
 > **What it means:**
 >
-> Both ways start from the same model, and the result is clear. Take one 32-billion-parameter base model and train it two ways. Way 1: give it the same large-scale RL as R1-Zero. Way 2: fine-tune it on R1's answers. Way 2 wins: Table 6 of the paper has 72.6% against 47.0% on AIME. The two ways do not use the same data or the same compute, so this compares two recipes, not two laws.
+> Both ways start from the same model, and the result is clear. Take one 32-billion-parameter base model and train it two ways. Way 1: give it the same large-scale RL as R1-Zero. Way 2: fine-tune it on the examples collected for R1's third stage. Way 2 wins: Table 6 of the paper has 72.6% against 47.0% on AIME. The two ways do not use the same data or the same compute, so this compares two recipes, not two laws.
 >
-> The reading: a small model has trouble finding good reasoning by itself, by trial and reward. A big model can find it. Once the big model has found it, a small model can learn it cheaply by copying. A student who reads a master's worked solutions learns faster than a student who must find every method alone. [Part 6](part-6-distillation.md) reads this experiment in detail.
+> The reading: a small model has trouble finding good reasoning by itself, by trial and reward. A big model can find it. Once the big model has found it, a small model can learn it cheaply by copying. A student who reads a master's worked solutions learns faster than a student who must find every method alone. [Part 6](r1-distilled-models-tested.md#distillation-or-rl) reads this experiment in detail.
 
 > [!PAPER] · §1 · page 3
 > [![The last lines of the Introduction, with distilled 14B model outperforms, QwQ-32B-Preview and new record on the reasoning benchmarks among dense models highlighted](/img/papers/deepseek-r1/p1-intro-opensource.png)](/img/papers/deepseek-r1/p1-intro-opensource.png)
@@ -292,16 +304,18 @@ It also shows what the vote cannot do. It helps on the questions where the right
 >
 > **What it means:**
 >
-> QwQ-32B-Preview was the best open reasoning model before R1, from the Qwen team. A distilled model less than half its size beats it. The point is not the 14B model itself. The point is that the reasoning of R1 moves into other models with plain SFT, the cheapest kind of training. Anyone with R1's outputs and a GPU can make a reasoning model.
+> QwQ-32B-Preview was the best open reasoning model before R1, from the Qwen team. A distilled model less than half its size beats it. The point is not the 14B model itself. The point is that the reasoning of R1 moves into other models with plain SFT. In this paper, that worked better than large-scale RL on a small model.
+>
+> It is not free: the later version counts 804,745 samples of 5,355 tokens on average. That is about 4.3 billion tokens, read two to three times.
 
 > [!TAKEAWAYS] Key takeaways
 > - **The title's idea:** reward the result, not the steps. R1-Zero got RL with a reward for a right final answer and a right format, and no supervised fine-tuning on worked reasoning before it.
 > - **Two models.** R1-Zero is RL straight on DeepSeek-V3-Base. R1 adds a cold start and alternates two SFT and two RL stages, to fix readability and language mixing and to reason better.
-> - **The evidence:** R1-Zero's AIME 2024 pass@1 rose from 15.6% to 71.0% with RL alone, and to 86.7% with a vote of 64 answers. R1 reaches 79.8%, next to o1-1217's 79.2%.
-> - **Same base, different post-training:** DeepSeek-V3 gets 39.2% on AIME and R1 gets 79.8%. On MMLU, a knowledge test, the gap is only 88.5% against 90.8%.
-> - **Test-time scaling:** a longer chain of thought, or many answers and a vote, buys accuracy with compute at answer time.
+> - **The evidence:** R1-Zero's AIME 2024 pass@1 rose from 15.6% (step 200) to 71.0% with RL alone. A vote of 64 answers gives 86.7%. R1 reaches 79.8%, next to the 79.2% that OpenAI reports for o1-1217.
+> - **Same base, different post-training:** DeepSeek-V3 gets 39.2% on AIME and R1 gets 79.8%. On MMLU, the gap is only 88.5% against 90.8%.
+> - **Test-time scaling:** a longer chain of thought, or many answers and a vote, can buy accuracy with compute at answer time.
 > - **A vote makes the favourite stronger.** With $$p = 0.6$$, five samples and a vote are right 68% of the time, in the hardest case for the vote.
-> - **Distillation beats small-model RL:** a 32B model fine-tuned on R1's answers gets 72.6% on AIME; the same base with large-scale RL gets 47.0%.
+> - **Distillation beats small-model RL:** a 32B model fine-tuned on R1's stage-3 examples gets 72.6% on AIME. The same base with large-scale RL gets 47.0%.
 
 **Next:** [Running a Distilled R1 on a Laptop](r1-running-a-distilled-model.md) asks the smallest R1 student and its base model the same question. Then it reads §1.1 and §1.2.
 
@@ -327,13 +341,13 @@ The smallest student, DeepSeek-R1-Distill-Qwen-1.5B, is small enough for a lapto
   same shapes: True; mean |difference| of one weight matrix (layer 0 up_proj): 0.00406
 ```
 
-The two models have the same 28 layers, the same width and the same vocabulary size. Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
+The two models have the same 28 layers, the same width and the same output size. (`vocab` in the log is that output size. The tokenizer has 151,665 entries, and the other 271 rows are padding.) Every weight matrix has the same shape. The parameter counts differ only because the base model shares one matrix between its input and output layers, and the distilled release stores two copies. The matrix has 151,936 × 1,536 = 233,373,696 numbers, which is exactly the difference. The SFT moved the weights: in the one matrix that we compared, the mean change is 0.004.
 
 The prompts differ too. The student gets its chat format and an open `<think>` tag, and the base model gets plain text. So the runs below compare each model as it is used. They do not isolate the effect of the weights.
 
 ### One decoding step, by hand
 
-A language model writes one token at a time. At each step it gives a score, a **logit**, to every token of its vocabulary: 151,936 scores here. A decoding rule turns the scores into one chosen token. The paper's evaluation (§3, page 12) samples with "a temperature of 0.6 and a top-$$p$$ value of 0.95". We use the same rule everywhere on this page.
+A language model writes one token at a time. At each step it gives a score, a **logit**, to every row of its output: 151,936 scores here, 271 of them for padding. A decoding rule turns the scores into one chosen token. The paper's evaluation (§3, page 12) uses "a sampling temperature of 0.6 and a top-$$p$$ value of 0.95". We use these two values in all our sampling runs. The greedy test below uses no sampling.
 
 **Temperature** divides every logit by a number $$T$$ before the softmax:
 
@@ -341,7 +355,7 @@ $$
 p_i = \frac{\exp(z_i / T)}{\sum_{j} \exp(z_j / T)}
 $$
 
-Read it from left to right. $$z_i$$ is the logit of token $$i$$, and $$p_i$$ is its probability. The sum in the denominator runs over all tokens, so the probabilities add up to 1. With $$T = 1$$ this is the plain softmax. The R1 paper gives only the value 0.6. The formula with $$T$$ is Equation 1 of [Hinton et al. (2015)](https://arxiv.org/abs/1503.02531), and the idea comes from physics, where hot systems spread over more states.
+Read it from left to right. $$z_i$$ is the logit of token $$i$$, and $$p_i$$ is its probability. The sum in the denominator runs over all tokens, so the probabilities add up to 1. With $$T = 1$$ this is the plain softmax. The R1 paper gives only the value 0.6. The formula with $$T$$ is Equation 1 of [Hinton et al. (2015)](https://arxiv.org/abs/1503.02531).
 
 What does $$T$$ change? Divide the probabilities of two tokens. The sum is the same in both, so it cancels:
 
@@ -351,7 +365,7 @@ $$
 
 Only the gap between the two logits counts, and $$T$$ divides that gap. Take logits 2 and 1. With $$T = 1$$, the first token is $$e^{1} = 2.72$$ times as likely as the second. With $$T = 0.6$$ it is $$e^{1/0.6} = 5.29$$ times as likely.
 
-The two ends are easy to see. When $$T$$ goes toward 0, every gap becomes huge, and the top token takes everything: that is greedy decoding. When $$T$$ gets very large, every gap goes to 0, and all tokens become equally likely. The R1 authors avoid greedy decoding because it made long answers repeat themselves more often (§3). At $$T = 0.6$$ the model still varies, but it stays near its good guesses.
+The two ends are easy to see. When $$T$$ goes toward 0, every gap becomes huge, and the top token takes everything, as in greedy decoding. (If two tokens tie for the top, they share it. Greedy decoding must pick one.) When $$T$$ gets very large, every gap goes to 0, and all tokens become equally likely. The R1 authors avoid greedy decoding because it made long answers repeat themselves more often (§3). At $$T = 0.6$$ the model still varies, but it stays near its good guesses.
 
 **Top-$$p$$** then sorts the tokens by probability and keeps the smallest group $$V$$ at the top whose probabilities add up to at least $$p$$. It throws away the rest and rescales the kept ones so that they add up to 1 again:
 
@@ -415,9 +429,9 @@ Check the toy row by hand.
 
 With $$T = 1$$, the weight of "18" is $$e^{2} = 7.39$$, and the others are 2.72, 1.65 and 0.37. The four add up to 12.12, if you round only at the end. So $$p = 7.39 / 12.12 = 0.61$$, and the script prints 0.609. With $$T = 0.6$$ the four weights are 28.03, 5.29, 2.30 and 0.19. Their sum is 35.82, and $$28.03 / 35.82 = 0.783$$.
 
-Then top-$$p$$ adds up 0.783, 0.148 and 0.064. The first two give 0.930 (0.9305 before rounding the parts), still short of 0.95. The third brings the sum to 0.995, so the fourth token goes. The three that stay are divided by 0.995, and 0.783 becomes 0.787. Our numbers and the library's agree to $$10^{-7}$$.
+Then top-$$p$$ adds them up, and here we keep more digits. The first two give $$0.78266 + 0.14782 = 0.93048$$, still short of 0.95. The third adds 0.06424 and brings the sum to 0.995, so the fourth token goes. The three that stay are divided by 0.995, and 0.783 becomes 0.787. Our numbers and the library's agree to $$10^{-7}$$.
 
-The real step is more extreme. Of 151,936 tokens, only two survive top-$$p$$: "Okay" and "Alright". For this prompt, the distilled model always opens its thinking with one of these two words. Its training data, R1's answers, is the likely source of the habit.
+The real step is more extreme. Of 151,936 output scores, only two survive top-$$p$$: "Okay" and "Alright". For this prompt, the distilled model always opens its thinking with one of these two words. Its training examples are the likely source of the habit.
 
 {{FIG:rk1_cut|In short: lay the four probabilities end to end and cut at 0.95. The token that crosses the line stays, and everything after it goes.}}
 
@@ -427,7 +441,7 @@ The real step is more extreme. Of 151,936 tokens, only two survive top-$$p$$: "O
 
 ### Greedy decoding: our loop against the library
 
-Greedy decoding has no randomness: it always takes the token with the highest logit. So it is a clean test of our own generation loop. If our loop and `model.generate` both decode greedily, they must write exactly the same tokens.
+Greedy decoding has no randomness: it always takes the token with the highest logit. So it is a clean test of our own generation loop. With the same logits, the same rule for ties and the same stopping rule, our loop and `model.generate` should write the same tokens.
 
 ```python
 @torch.no_grad()
@@ -479,7 +493,11 @@ The model's chat format wraps the question in special tokens and ends the prompt
   | Wait, that seems like a lot. Let me confirm each step again.
 ```
 
-This is a small model, and it makes a silly mistake: twelve breakfasts a day. But look at what it does next. "Wait, hold on. That can't be right." It checks the result against the problem, 36 eggs eaten from 16 laid, sees the contradiction, and starts again. Nobody wrote this check into the model. It came from R1's answers, and R1 got it from RL. This is the self-verification of §1.1, in a 1.5B model on a laptop.
+This is a small model, and it makes a silly mistake: twelve breakfasts a day. But look at what it does next. "Wait, hold on. That can't be right because she only has 16 eggs a day." It checks the result against the problem, sees the contradiction, and starts again. This is the self-verification of §1.1, in a 1.5B model on a laptop.
+
+Where does the habit come from? The distillation may have taught the style. But one sample cannot show that, and our prompt also asks for step-by-step work.
+
+The sample also does not show that checks make answers better in general. [Liu et al. (2025)](https://arxiv.org/abs/2503.20783) tested this on R1-Zero. They took 100 answers per question. For nearly half of the questions, the answers with such checks were not more accurate, as a group, than those without (Appendix F).
 
 Then the model keeps checking. It finds 18 dollars early, and then it checks again, and again. The end of its thinking and the start of its answer:
 
@@ -501,9 +519,11 @@ It ended with `\boxed{18}` inside the thinking. Then the model began a clean ans
 {{FIG:p1_anatomy|The answer of our own sampling loop, split at the closing think tag: 1,907 thinking tokens, then 140 tokens of the answer before the 2,048-token limit cut it off.}}
 
 > [!DEFINITION] The think tags
-> R1-Zero was trained to put its reasoning between `<think>` and `</think>`, and its answer after it. R1 and the distilled models keep this format. We split the output at `</think>` to count the thinking tokens. The text after the tag is a short, clean answer for the reader. [Part 3](part-3-rewards-and-the-template.md) shows the template that started the habit.
+> R1-Zero was trained to put its reasoning between `<think>` and `</think>`, and its answer after it. R1 and the distilled models keep this format. We split the output at `</think>` to count the thinking tokens. The text after the tag is a short, clean answer for the reader. [Part 3](r1-reward-hacking-and-the-template.md#training-template) shows the template that started the habit.
 
-How does the code check an answer? For the student, it takes the content of the last `\boxed{...}` in the answer. For the base model it takes the first one, because a base model can answer and then run on to a new text. Then it compares the content with the right answer. With no box, the answer counts as wrong.
+How does the code check an answer? For the student, it takes the content of the last `\boxed{...}` after `</think>`. For the base model it takes the first box, because a base model can answer and then run on to a new text. Then it compares the content with the right answer. With no box, the answer counts as wrong.
+
+One limit: the pattern for the base model misses a box with braces inside, such as a fraction. Our two answers are whole numbers, so this changes nothing here.
 
 Method 1 is our own checker: remove spaces, dollar signs and units, then compare the strings. Method 2 is `math-verify`, a library that parses both answers as maths, so "0.5" and "\frac{1}{2}" count as equal. A rule that a program can check, with no human and no judge model, is exactly the kind of reward that R1-Zero trained on.
 
@@ -543,7 +563,7 @@ Now the same words go to the base model, Qwen2.5-Math-1.5B. A base model is not 
 
 The base model is right in 377 tokens. It writes a short plan, does the arithmetic, then writes a Python program to check it and prints the program's "output". There is no `<think>`, no "Wait", and no second attempt.
 
-This is worth a pause, because it is not the naive story. The base model is not a blank page. Qwen2.5-Math was pre-trained on a great deal of extra maths, and it already writes short chains of thought. What the distilled model added is the long, self-checking style. On an easy problem, that style costs many tokens and buys nothing.
+This is worth a pause, because it is not the naive story. The base model is not a blank page. Qwen2.5-Math was pre-trained on a great deal of extra maths, and it already writes short chains of thought. What the distilled model shows on top is the long, self-checking style. On an easy problem, that style costs many tokens and buys nothing.
 
 ### Pass@1 and majority voting, by code
 
@@ -565,7 +585,7 @@ The last test uses a harder problem from MATH-500: "What is the least positive i
   pass@1 = 7/8 = 0.875; votes {'2220': 7, '210': 1}; majority answer '2220'; majority correct: True
 ```
 
-Every finished sample of the distilled model is right: four of four. The other four were still thinking at 6,144 tokens, with up to 80 "Wait"s. The paper (§3, page 12) scores this with the formula from [the definition box](#figure-1):
+Every finished sample of the distilled model is right: four of four. The other four were still thinking at 6,144 tokens, with up to 80 "Wait"s. For these, this script is kinder than the GSM8K one: with no `</think>`, it searches the whole unfinished text for a box. It found none, so the score is the same under both rules. The paper (§3, page 12) scores this with the formula from [the definition box](#figure-1):
 
 $$
 \text{pass@1} = \frac{1}{k} \sum_{i=1}^{k} p_i
@@ -595,7 +615,7 @@ We do not know $$q$$, so we put in the measured score. The distilled model has $
 
 So, on our laptop and with these limits, the base model did as well or better on both questions. This does not contradict the paper. Table 5 gives the distilled 1.5B model 83.9% on MATH-500, with up to 32,768 tokens per answer. Our 6,144 tokens cut half of its answers.
 
-The run also says something real about this model: the smallest student copies R1's long, careful style, but it checks too often and too long. Test-time scaling is not free. It buys accuracy on hard problems with tokens, and a small model does not always know when to stop. Part 6 compares the distilled models with their base models on full benchmarks, and Part 7 reads the scoring rules in detail.
+In this run, the smallest student wrote in a long, careful style like R1's, and it often checked too long. The prompts, the weights and the token limits all differ, so the run cannot say what produced the style. Test-time scaling is not free. It can buy accuracy with tokens, and a small model does not always know when to stop. [Part 6](r1-distilled-models-tested.md) reads the paper's full table of the students, and runs this student and its base model on 16 MATH-500 problems. Part 7 reads the scoring rules in detail.
 
 ## Contributions {§1.1}
 
@@ -606,9 +626,9 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> "Explore" is the right verb for RL. The model writes many different chains of thought; the reward tells it which ones led somewhere. Over thousands of steps, the styles that work grow and the others fade. **Self-verification** means checking a result, for example by putting the answer back into the equation. **Reflection** means going back to an earlier step and judging it again.
+> "Explore" is the right verb for RL. The model writes many different chains of thought; the reward tells it which ones led somewhere. Over thousands of steps, RL pushes toward the styles that earn more reward. **Self-verification** means checking a result, for example by putting the answer back into the equation. **Reflection** means going back to an earlier step and judging it again.
 >
-> Read "first open research" with care. The claim is not that nobody had done this. OpenAI may have done something similar for o1, but it published no method. The claim is that this is the first public, checkable evidence that pure RL can create these habits. With open weights, anyone can test it.
+> Read "first open research" with care. The claim is not that nobody had done this. OpenAI may have done something similar for o1, but it published no method. The claim is that this is the first open evidence that RL without SFT first can strengthen reasoning. With open weights, anyone can test how the models behave. The weights alone cannot prove how they were trained; that needs new training runs.
 
 > [!PAPER] · §1.1 · page 4
 > [![The second contribution, with two RL stages, two SFT stages and seed highlighted](/img/papers/deepseek-r1/p1-contrib-pipeline.png)](/img/papers/deepseek-r1/p1-contrib-pipeline.png)
@@ -628,7 +648,9 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> This is the practical lesson for anyone without a giant model. If you want a small reasoning model, first try to fine-tune it on a strong reasoner's outputs. In the paper's test this beat large-scale RL on the small model. RL on a small model is not useless: the later version takes a 7B model from 7.9% (its instruct version) to 22.3% on AIME. The paper adds that RL on top of the distilled model gives more gains (§3.2), but it leaves that step to others.
+> This is the practical lesson for anyone without a giant model. If you want a small reasoning model, first try to fine-tune it on a strong reasoner's outputs. In the paper's test this beat large-scale RL on the small model.
+>
+> RL on a small model is not useless. In the later version, Qwen2-Math-7B gets 22.3% on AIME after about 10,000 RL steps. Its separately trained instruct version gets 7.9%. The paper adds that RL on top of the distilled model gives more gains (§3.2), but it leaves that step to others.
 
 > [!PAPER] · §1.1 · page 4
 > [![The second distillation contribution, with 55.5% on AIME 2024, 72.6% on AIME 2024, 94.3% on MATH-500, 57.2% on LiveCodeBench, comparable to o1-mini and the sizes 1.5B to 70B highlighted](/img/papers/deepseek-r1/p1-contrib-distill-2.png)](/img/papers/deepseek-r1/p1-contrib-distill-2.png)
@@ -637,7 +659,7 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> Put the 32B student next to its teacher. On AIME, DeepSeek-R1 gets 79.8% and the 32B student gets 72.6%. The student keeps most of the teacher's skill with about one twentieth of the parameters. **LiveCodeBench** is a set of programming problems from recent contests, here from August 2024 to January 2025. So the model is less likely to have seen them in training.
+> Put the 32B student next to the final R1. On AIME, DeepSeek-R1 gets 79.8% and the 32B student gets 72.6%, with about one twentieth of the parameters. The stage-2 model that wrote its reasoning examples is not the final R1. It [scored 74.0%](part-5-the-r1-pipeline.md#better-than-r1-zero) in the later paper. **LiveCodeBench** is a set of programming problems from recent contests, here from August 2024 to January 2025. So the model is less likely to have seen them in training.
 >
 > Our 1.5B model is the smallest of the six. Table 5 gives it 28.9% pass@1 on AIME and 83.9% on MATH-500. That is weak against R1, but higher than GPT-4o on both (9.3% and 74.6%).
 
@@ -676,31 +698,33 @@ The run also says something real about this model: the smallest student copies R
 >
 > **What it means:**
 >
-> **AlpacaEval 2.0** and **ArenaHard** have no right answers. They are open requests, such as "write a short story" or "explain this code". A strong judge model, GPT-4-Turbo, compares the model's answer with a fixed reference answer and picks the better one. The **win rate** is, roughly, the share of comparisons that the model wins. Both tests estimate it with a statistical model and not with a plain count.
+> **AlpacaEval 2.0** and **ArenaHard** mix open requests with questions that have a right answer, such as a small equation to solve. What sets them apart is the scoring: there is no answer key. A strong judge model, GPT-4-Turbo, compares the model's answer with a fixed reference answer and picks the better one. The **win rate** is, roughly, the share of comparisons that the model wins. Both tests estimate it with a statistical model and not with a plain count.
 >
 > "Length-controlled" corrects for a known bias: judges like long answers. It asks what the win rate would be if both answers had [the same length](https://arxiv.org/abs/2404.04475).
 >
-> These scores show that reasoning training did not make R1 a narrow maths machine. The last RL stage, on prompts of all kinds, kept it a good general assistant. [Part 7](part-7-results-failures-and-limits.md) reads all of Table 4.
+> These scores show that reasoning training did not make R1 a narrow maths machine. The last RL stage, on prompts of all kinds, kept it a good general assistant. [Part 7](r1-pass-at-k-voting-and-table-4.md#deepseek-r1-evaluation) reads all of Table 4.
 
 > [!TAKEAWAYS] Key takeaways
-> - **Our run:** the released 1.5B student showed real self-checking ("Wait, hold on. That can't be right"). It also overthought: 1,907 thinking tokens on a two-step problem, and 4 of 8 MATH-500 samples still thinking at 6,144 tokens.
+> - **Our run:** the released 1.5B student caught its own mistake ("That can't be right because she only has 16 eggs a day"). It also overthought: 1,907 thinking tokens on a two-step problem, and 4 of 8 MATH-500 samples still thinking at 6,144 tokens.
 > - **Pass@1 and the vote, by code:** the student's pass@1 was 4/8 = 0.500, but its majority answer, 2220, was right. The base model got 7/8 in 196 to 589 tokens each.
 > - **Two methods agree:** our temperature and top-p match the transformers warpers to 6.0e-08, and our greedy loop writes the same 128 tokens as model.generate.
 > - **Temperature divides every gap between two logits**, and top-p cuts the tail that is left. The paper uses 0.6 and 0.95.
 > - **Eight samples give a rough score.** The typical error is 0.18 when the score is 0.5.
-> - **What the authors claim as new:** the first open evidence that pure RL can create reasoning habits. They add a pipeline of four stages and six distilled models.
-> - **The results in one line:** R1 is level with o1-1217 on maths and contest code, and a little behind on knowledge tests. On software engineering it is only slightly better than V3.
+> - **What the authors claim as new:** the first open evidence that RL, without SFT first, can strengthen reasoning. They add a pipeline of four stages and six distilled models.
+> - **The results in one line:** on maths and contest code, R1 is about level with the scores that OpenAI reports for o1-1217. On knowledge tests it is a little behind. On software engineering it is only slightly better than V3.
 
 **Next, in [Part 2](part-2-grpo.md):** §2.1 and §2.2.1, the RL algorithm. Part 2 reads Equations 1 to 3 of GRPO term by term, writes the objective from scratch in Python, and checks it against a library.
 
 <details>
 <summary>Run it yourself</summary>
 
-The script behind this part is [`code/papers/deepseek-r1/r1_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/deepseek-r1/r1_part1.py). It loads both 1.5B models and runs every step above. The limits are 128 new tokens for the greedy check and 2,048 for the distilled model's GSM8K samples. The base model gets 1,024, and the distilled model's MATH-500 samples get 6,144.
+The script behind this part is [`code/papers/deepseek-r1/r1_part1.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/deepseek-r1/r1_part1.py). It needs `common.py` from the same folder, so clone the repository, as below. It loads both 1.5B models and runs every step above. The limits are 128 new tokens for the greedy check and 2,048 for the distilled model's GSM8K samples. The base model gets 1,024, and the distilled model's MATH-500 samples get 6,144.
 
 It uses float32, seed 0, and the Apple laptop GPU (`mps`), or the CPU. The longest step, 8 samples of up to 6,144 tokens, took 701 s. The numbers are saved in `results/r1_part1.json`.
 
 ```bash
+git clone https://github.com/ishwar6/ishwar-books
+cd ishwar-books/code/papers/deepseek-r1
 pip install torch transformers datasets math-verify
 python r1_part1.py     # downloads DeepSeek-R1-Distill-Qwen-1.5B and Qwen2.5-Math-1.5B (about 3.5 GB and 3.1 GB)
 ```

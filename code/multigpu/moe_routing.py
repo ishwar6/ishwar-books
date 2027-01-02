@@ -170,7 +170,7 @@ def main():
                 b2.append(imbalance(test[l:l + 1], 4096, G, rng, replicas=reps))
             red[f'EP{G}+{extra}'] = dict(default=float(np.mean(b0)), balanced=float(np.mean(b1)), redundant=float(np.mean(b2)))
             print(f'  EP={G:<2} placement learned on the first half, tested on the second (B=4096): in order {np.mean(b0):.2f}, '
-                  f'balanced by load {np.mean(b1):.2f}, plus {extra} redundant copies {np.mean(b2):.2f}')
+                  f'balanced by load {np.mean(b1):.2f}, plus up to {extra} redundant copies {np.mean(b2):.2f}')
         res['redundant'] = red
         out[name] = res
     # Do the two sources agree on which experts are hot?

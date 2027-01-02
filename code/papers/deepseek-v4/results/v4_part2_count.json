@@ -1,0 +1,34 @@
+{
+ "V4-Flash": {
+  "experts": 278107521024,
+  "attention": 5086317888,
+  "word tables": 1059061760,
+  "expert choice, shortcuts, norms": 79339799,
+  "extra layer (MTP)": 6610048891,
+  "total": 290942289362,
+  "body": 284332240471,
+  "active": 13270101591,
+  "work": {
+   "experts": 7574913024,
+   "attention": 5086317888,
+   "output table": 529530880,
+   "expert choice, shortcuts, norms": 79339799
+  }
+ },
+ "V4-Pro": {
+  "experts": 1551425863680,
+  "attention": 19465103232,
+  "word tables": 1853358080,
+  "expert choice, shortcuts, norms": 252876771,
+  "extra layer (MTP)": 25840145979,
+  "total": 1598837347742,
+  "body": 1572997201763,
+  "active": 48852402019,
+  "work": {
+   "experts": 28207742976,
+   "attention": 19465103232,
+   "output table": 926679040,
+   "expert choice, shortcuts, norms": 252876771
+  }
+ }
+}

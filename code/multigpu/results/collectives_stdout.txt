@@ -23,7 +23,7 @@
 3. COST OF THE ALL-REDUCES IN ONE DECODE STEP, Llama 3.1 70B (80 layers, d = 8192, BF16)
    160 all-reduces per step; each carries N = batch x d x 2 bytes
    ring:      2(p-1) steps,  T = 2(p-1) * (alpha + N/(p B))
-   two-step:  2 steps (reduce-scatter + all-gather done in one hop each, as in one-shot/MultiShot designs),  T = 2 alpha + 2(p-1)/p * N/B
+   two-step:  2 steps (reduce-scatter + all-gather done in one hop each, as in MultiShot),  T = 2 alpha + 2(p-1)/p * N/B
    batch 1: N = 16 KiB per all-reduce; milliseconds per decode step for all 160:
      NVLink 4 (H100, via NVSwitch)      TP=2: ring  0.65- 3.21, two-step  0.65- 3.21, bytes 0.006;  TP=8: ring  4.49-22.41, two-step  0.65- 3.21, bytes 0.010
      PCIe Gen5 x16                      TP=2: ring  0.68- 3.24, two-step  0.68- 3.24, bytes 0.041;  TP=8: ring  4.55-22.47, two-step  0.71- 3.27, bytes 0.072

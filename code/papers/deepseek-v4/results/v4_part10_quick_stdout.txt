@@ -1,0 +1,4 @@
+Qwen/Qwen2.5-0.5B on a Mac, 4,000 random tokens, middle of 30 runs after a warm-up
+one step that reads all 4,000 tokens, no cache: 202 ms   (from 198 to 208)
+one step that reads 1 more token, with the cache: 12 ms   (from 11 to 13)
+the first takes 17 times as long

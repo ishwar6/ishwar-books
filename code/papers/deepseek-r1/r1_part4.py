@@ -10,6 +10,7 @@ Our limits (a laptop, not a cluster): N_PROBLEMS problems, K samples each, at mo
 (the paper allows 32,768). An answer that hits the limit is marked truncated.
 Writes results/r1_part4_gen_<tag>.jsonl (one line per answer) and results/r1_part4_gen_stdout.txt.
 Usage: python r1_part4.py            (env: N_PROBLEMS=20 K=4 MAX_NEW=2048 BATCH=40)
+The saved run used K=8 BATCH=80.
 """
 import json, os, random, time
 import torch

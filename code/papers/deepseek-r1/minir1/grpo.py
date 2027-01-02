@@ -77,7 +77,7 @@ def grpo_loss(logps, old_logps, ref_logps, advantages, mask, eps=0.2, beta=0.04)
     per_token = -(surrogate - beta * kl)                         # (B, T)
     m = mask.float()
     per_answer = (per_token * m).sum(1) / m.sum(1).clamp(min=1)  # 1/|o_i| sum over the tokens of answer i
-    loss = per_answer.mean()                                     # 1/G sum over answers (and over questions)
+    loss = per_answer.mean()                                     # 1/B sum over the answers in this call
     with torch.no_grad():   # sums and a token count, so the loop can take one token-weighted mean over a whole step
         # A token is clipped when the min of Eq. 1 picks the flat branch: ratio < 1 - eps with A < 0, or
         # ratio > 1 + eps with A > 0 (TRL's clip_ratio/region_mean counts the same tokens).

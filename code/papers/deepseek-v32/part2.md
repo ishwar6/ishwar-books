@@ -9,7 +9,7 @@ tags: [deepseek, sparse-attention, lightning-indexer, llm]
 
 You walk into a library with a question. There are 131,072 books. You cannot read them all, but you can run your eye along the spines. One second for each spine is enough to say "maybe" or "no". Then you take down the few that said "maybe" and read those with care.
 
-[Part 1](part-1-the-big-idea.md) ended with a puzzle. A model needs only a few earlier words, but how does it know which ones, without reading them all? This page gives DeepSeek's answer.
+[Part 1](part-1-the-big-idea.md) ended with a puzzle. Our small model could skip most earlier words and lose little. But how can a model know which ones to keep, before the expensive reading? This page gives DeepSeek's answer.
 
 ## One change to the model {§2.1}
 
@@ -59,7 +59,7 @@ Here is the whole machine in one picture, at the size of V3.2. Find the two judg
 
 {{FIG:flow|The current token makes 64 questions and 64 weights. Each earlier token makes only one key. Compare, drop the negatives, multiply by the weights, add.}}
 
-Look at the earlier token. It makes **one** key, and all 64 judges look at that same key. So in each layer, the scorer needs only 128 small numbers for each earlier token. They stay in the cache, so nobody computes them twice.
+Look at the earlier token. It makes **one** key, and all 64 judges look at that same key. So in each layer, the scorer needs only 128 small numbers for each earlier token. They stay in the cache, so nobody computes them twice. (DeepSeek's code rounds them to 8 bits and keeps one scale with them, 132 bytes in all.)
 
 ## The same thing in symbols {§2.1, Equation 1}
 
@@ -158,10 +158,18 @@ $$
 
 Our two judges become one who asks $$2 \times (1, 0) + 1 \times (0, 1) = (2, 1)$$. Try it on "silver": $$2 \times (-2) + 1 \times 2 = -2$$, the same as in the table. You would pay for 64 judges and get one. This argument is ours, not the paper's.
 
-Here is the same test in PyTorch, for all three words at once. The rows of `q @ k.T` are the judges, and the columns are the words:
+Here it is in PyTorch, for all three words at once. The third word, "and", has the key $$(-1, -1)$$. The rows of `q @ k.T` are the judges, and the columns are the words:
 
 ```python
-fast = torch.einsum('j,js->s', w, torch.relu(q @ k.T))        # all words at once
+import torch
+
+q = torch.tensor([[1., 0.], [0., 1.]])                 # two questions
+w = torch.tensor([2., 1.])                             # two weights
+k = torch.tensor([[3., -1.], [-2., 2.], [-1., -1.]])   # teapot, silver, and
+
+print(w @ torch.relu(q @ k.T))    # with ReLU: 6, 2, 0
+print(w @ (q @ k.T))              # without:   5, -2, -3
+print((w @ q) @ k.T)              # one judge: 5, -2, -3
 ```
 
 [![Terminal: the scores 6, 2 and 0 by both methods, and 5, -2, -3 without the ReLU](/img/papers/deepseek-v32/v32_part2_hand-run.png)](/img/papers/deepseek-v32/v32_part2_hand-run.png)
@@ -182,20 +190,20 @@ The paper gives a shorter reason for ReLU:
 > A spine needs no fine print. A rough score is fine, as long as the right books come out near the top.
 
 > [!TIP] From DeepSeek's own code
-> The published code adds a few practical steps that the equation leaves out. It tells each question and key where its word stands in the text. It also shuffles the numbers with a fixed rotation before it rounds them to 8 bits.
+> The published code adds a few practical steps that the equation leaves out. It tells each question and key where its word stands in the text. It also mixes the numbers with a fixed rotation (a Hadamard transform), which keeps the dot products the same. Then it rounds them to 8 bits.
 
 ## What does a score cost?
 
 DeepSeek's settings file gives the sizes, so we can count the multiplications in the big steps:
 
 - **A score:** 64 judges times 128 numbers is $$64 \times 128 = 8{,}192$$. The 64 weights add 64 more, which we leave out.
-- **A full read:** the main attention has 128 heads, and each works through 576 numbers to compare and 512 to copy. That is $$128 \times (576 + 512) = 139{,}264$$.
+- **A full read, while the model writes:** the main attention has 128 heads. Each compares 512 compressed numbers and 64 numbers for the place, 576 in all. Then it multiplies the 512 numbers by the share and adds them to its result. That is $$128 \times (576 + 512) = 139{,}264$$.
 
 {{FIG:rk2_price|One full read costs as much arithmetic as 17 scores.}}
 
-But scoring is not all the work. The model must also take the best tokens and read them. So let us time everything together, on a laptop.
+But scoring is not all the work. The model must also take the best tokens and read them. So let us time the three steps together, on a laptop: score, pick, read.
 
-We used the real sizes of V3.2, filled with random numbers. This is only the attention step, for one new token in one layer:
+We used the real sizes of V3.2, filled with random 32-bit numbers, for one new token in one layer. We leave out the work of making the questions and keys, and of turning the result back into the model's own numbers:
 
 ```python
 def score(qi, w, ki):
@@ -207,7 +215,7 @@ def score(qi, w, ki):
 
 {{FIG:speed|At 131,072 tokens, reading everything takes 10.80 ms. Scoring everything and then reading 2,048 tokens takes 2.03 ms.}}
 
-With a long text, the new way is 5.3 times faster here, not 17, because it still reads 2,048 tokens in full. With a shorter text it is only 1.8 times faster, because there is less to skip. A laptop is not DeepSeek's server, and this is one layer of one step. But you can see where the gain comes from.
+With a long text, the new way is 5.3 times faster here, not 17. The 17 counts multiplications, and a clock also sees the memory: scoring alone was only 6.9 times faster than reading everything. Picking and reading the 2,048 tokens brings that down to 5.3. With a shorter text it is only 1.8 times faster, because there is less to skip. A laptop is not DeepSeek's server, and this is one layer of one step. But you can see where the gain comes from.
 
 > [!PAPER] · §2.3 · page 5
 > [![The indexer still looks at every pair, but each look is cheap](/img/papers/deepseek-v32/p2-still-square.png)](/img/papers/deepseek-v32/p2-still-square.png)
@@ -216,15 +224,15 @@ With a long text, the new way is 5.3 times faster here, not 17, because it still
 >
 > **What it means:**
 >
-> The authors are honest here. $$L$$ is the length of the text. Each new token makes the indexer look at all the tokens so far. A longer text has more tokens, and each has more to look at, so the total grows like $$L \times L$$.
+> $$L$$ is the length of the text. Each new token makes the indexer look at all the tokens so far. A longer text has more tokens, and on average each has more to look at, so the total grows like $$L \times L$$.
 >
-> The staircase from Part 1 is still there. Each look on it just became about 17 times cheaper.
+> The staircase from Part 1 is still there. By our count for writing, a look by the indexer needs about 17 times fewer multiplications than a full read. The tokens that are picked pay for both.
 
 ## Does it find the right words?
 
-Fast is useless if the marks are wrong. So we trained a small indexer on a real model, Qwen2.5-0.5B. It has 8 judges, each with 32 numbers, and it trained for 300 steps.
+Fast is useless if the marks are wrong. So we took a real model, Qwen2.5-0.5B, and did not change it. For each of three layers we trained two small indexers, one with ReLU and one without. Each had 300 steps to learn where that layer looks. Each indexer has 8 judges, with 32 numbers each.
 
-How do we mark it? Attention gives every token a share, and the shares add up to 100%. So:
+How do we mark it? Attention gives every token a share, and the shares add up to 100%. A layer of Qwen has 14 heads, so we use their average. So:
 
 1. Let the model read everything, and write down the shares.
 2. Let the indexer choose 64 tokens, and add up their shares.
@@ -241,16 +249,16 @@ We used Wikipedia texts that the indexer had never seen, and only tokens that ha
 Three things to take from this:
 
 1. **The indexer is close to the best possible choice.** In layer 12, the best 64 tokens hold 85.6% of the attention, and the indexer's 64 hold 84.9%. The gap is largest in layer 18: 1.4 points.
-2. **A simple rule is already good.** "The last tokens, plus the first one" holds 80.1%. The indexer adds about 5 points to that.
-3. **Rounding changes little.** This is a different number, so do not compare it with the others. With 8-bit numbers, about 98% of the picks stay the same.
+2. **A simple rule is already good.** In layer 12, the first token plus the 63 latest holds 80.1%. The indexer adds about 5 points to that.
+3. **Rounding changes little.** This is a different number, so do not compare it with the others. We rounded the questions and keys to 8 bits. On average, about 98% of the picks stayed the same. We did not measure what the other 2% cost.
 
 > [!WARNING] What this test does not show
 > The ReLU helped here by less than one point. Our indexer is tiny and so is the model, so this does not tell you how much ReLU matters in V3.2. We also measured attention, not the quality of the answers.
 
 > [!TAKEAWAYS]
-> - The lightning indexer gives each token so far one score, before the main reading.
+> - The lightning indexer gives each token so far one score. Only the tokens with the best scores count in the main reading.
 > - Each head compares its question with the token's key. ReLU turns bad matches into 0. Then the weights add up the rest.
-> - Comparing for a score costs 8,192 multiplications, and a full read costs 139,264: about 17 times more.
+> - Comparing for a score costs 8,192 multiplications. While the model writes, a full read costs 139,264: about 17 times more.
 > - In layer 12 of our small model, the indexer's picks held 84.9% of the attention. The best possible picks held 85.6%.
 
 ## Check yourself
@@ -269,7 +277,7 @@ ReLU turns it into 0, so it cannot drown a good match of another head.
 
 <details><summary>Scoring is 17 times cheaper. Why was our test only 5.3 times faster?</summary>
 
-The model still has to take the best 2,048 tokens and read them in full. That part did not get cheaper.
+The 17 counts multiplications, not time. On our laptop, scoring alone was 6.9 times faster. The model also has to pick the best 2,048 tokens and read them in full.
 
 </details>
 
@@ -279,7 +287,9 @@ It does not say that the answers stay good. It measures attention on a small mod
 
 </details>
 
-Now each token has a score. Next, the model keeps the best 2,048 and reads only those. Our page on [sparse attention and V3.2](/writings/deepseek-5-sparse-attention-and-v3-2) covers that step, and how the indexer learns. This series goes on with [Part 5](part-5-quality-and-cost.md): did the model get worse, and how much cheaper is it?
+Now each token has a score. Next, the model keeps the 2,048 tokens with the highest scores, or all if there are fewer. The current token is a candidate too. Only the kept tokens count in the main reading. For a short prompt, the model can read everything and hide the rest, as [Part 5](part-5-quality-and-cost.md) shows.
+
+Two other pages cover this: [how the model picks the tokens](/writings/deepseek-what-sparse-attention-saves#part-2-top-k-selection-shared-by-all-heads) and [how the indexer learns](/writings/deepseek-sparse-attention-measured-and-trained#teaching-the-indexer-two-stages-of-continued-training). This series goes on with [Part 5](part-5-quality-and-cost.md): did the model get worse, and how much cheaper is it?
 
 ## The page on one map
 

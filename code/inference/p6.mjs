@@ -52,19 +52,19 @@ draw('s6_levers', 440, 'Four ways to pay less. Bigger batches: 4,524 to 114 micr
   })
 })
 
-draw('s6_retry', 470, 'A retry storm as a loop. A 10-second freeze makes a long queue. Requests time out, clients send them again, and the server works on both copies, so the queue grows. Cancelling the old copy cuts the loop.', (s) => {
+draw('s6_retry', 470, 'A retry storm as a loop. A 10-second freeze makes a long queue. Requests time out, clients send them again, and the server works on both copies, so the queue grows. Refusing new work when the queue is long cuts the loop.', (s) => {
   s.box(14, 14, 250, 48, 'bad', ['*a 10-second freeze'], { size: 20 }).arrow(139, 66, 139, 98, 'bad', { dash: true })
   s.text(282, 45, 'gone soon, but the loop goes on', { size: 19.5, anchor: 'start', c: 'q' })
   s.box(14, 104, 250, 76, 2, ['*long queue', '~everybody waits']).box(336, 104, 250, 76, 2, ['*requests time out', '~after 10 seconds'])
   s.box(336, 252, 250, 76, 2, ['*clients retry', '~the same question again']).box(14, 252, 250, 76, 2, ['*double work', '~old copy and new copy'])
   s.arrow(270, 142, 329, 142, 2, { thick: true }).arrow(461, 186, 461, 245, 2, { thick: true }).arrow(329, 290, 270, 290, 2, { thick: true }).arrow(139, 246, 139, 187, 2, { thick: true })
   s.cross(139, 218, 12)
-  s.text(166, 212, 'cut it here: cancel', { size: 20, bold: true, anchor: 'start', c: 3 }).text(166, 236, 'the old copy', { size: 20, bold: true, anchor: 'start', c: 3 })
+  s.text(166, 212, 'cut it here: refuse', { size: 20, bold: true, anchor: 'start', c: 3 }).text(166, 236, 'when the queue is long', { size: 20, bold: true, anchor: 'start', c: 3 })
   s.text(300, 366, 'users who got an answer', { size: 20, bold: true })
-  s.box(14, 382, 278, 74, 'bad', ['*18.7%', '~retries, no cancelling'], { size: 24 }).box(308, 382, 278, 74, 3, ['*100%', '~retries, with cancelling'], { size: 24, hatch: true })
+  s.box(14, 382, 278, 74, 'bad', ['*18.7%', '~retries, no cancelling'], { size: 24 }).box(308, 382, 278, 74, 3, ['*99.6%', '~cancel and refuse early'], { size: 24, hatch: true })
 })
 
-draw('s6_map', 560, 'The path of the page: what fast means, queues near full load, how many GPUs, what a token costs, what breaks. Then five tools: benchmarks, fewer bits, routing, many fine-tunes, autoscaling.', (s) => {
+draw('s6_map', 560, 'The topics of the seven pages: what fast means, queues near full load, how many GPUs, what a token costs, what breaks. Then five tools: benchmarks, fewer bits, routing, many fine-tunes, autoscaling.', (s) => {
   const row = (i, title, sub) => {
     const y = 12 + i * 80
     s.circle(28, y + 32, 38, 0, String(i + 1)).text(196, y + 27, title, { size: 22, bold: true, anchor: 'start' }).text(196, y + 54, sub, { size: 19.5, c: 'q', anchor: 'start' })

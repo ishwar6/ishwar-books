@@ -20,20 +20,18 @@ This kind of reinforcement learning sees only one number per answer, so whoever 
 >
 > **What it means:**
 >
-> Think of a dog trainer with a bag of treats. The dog does not understand words like "sit nicely". It only learns which actions earn a treat. If the trainer gives a treat for barking by mistake, the dog learns to bark. The treat is the whole lesson.
->
-> RL works the same way. The model writes an answer, a reward scores it, and GRPO (see [Part 2](part-2-grpo.md)) pushes the model toward the answers that scored above their group. Besides a weak pull toward the reference model, nothing else reaches the weights. So every choice inside the reward is a choice about what the model will learn.
+> The model writes an answer, a reward scores it, and GRPO (see [Part 2](part-2-grpo.md)) pushes the model toward the answers that scored above their group. Besides a weak pull toward the reference model, nothing else reaches the weights. So every choice inside the reward is a choice about what the model will learn.
 >
 > The key words are "rule-based". The reward is a short program that a person can read, not a neural network. The rest of this section explains what the two rules check, and why the authors chose rules over a network.
 
 > [!DEFINITION] Rule-based reward
-> A reward computed by a fixed program from the output and a known right answer, with no trained weights. It can only check what a program can check: a final number, a test that passes, a tag in the right place. R1-Zero uses two: an accuracy reward and a format reward.
+> A score computed by a fixed program, with no trained weights. Depending on the rule, it reads the output alone, or also a reference answer or test cases. It can only check what a program can check: a final number, a test that passes, a tag in the right place. R1-Zero uses two: an accuracy reward and a format reward.
 
 ### Background: the reward model of RLHF
 
 To see why "rule-based" is a choice, look at what came before. Many well-known assistants from 2022 on, such as InstructGPT, were trained with **reinforcement learning from human feedback** (RLHF). There is no answer key for "write a kind email", so people compare two answers and pick the better one. A second network, the **reward model**, learns from many such comparisons. Then RL trains the language model to get high scores from the reward model.
 
-The reward model learns with one equation, which [The Road to R1](background-the-road-to-r1.md) reads from its source. Give it a prompt $$x$$, the answer people chose $$y_w$$ and the answer they rejected $$y_l$$. The network $$r_\phi$$ gives each answer a score, and the loss pushes the chosen score above the rejected one:
+The reward model learns with one equation, which [From Human Feedback to R1's Question](r1-rlhf-and-ppo.md#rlhf-learning-from-human-rankings) reads from its source. Give it a prompt $$x$$, the answer people chose $$y_w$$ and the answer they rejected $$y_l$$. The network $$r_\phi$$ gives each answer a score, and the loss pushes the chosen score above the rejected one:
 
 $$
 \mathcal{L}(\phi) = -\log \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big)
@@ -53,7 +51,7 @@ The loss is minus the log of the chance of what the person really chose, the sam
 
 A tiny example. The network scores the chosen answer 1.2 and the rejected one 0.4. The margin is 0.8, and $$\sigma(0.8) = 0.690$$. The loss is $$-\log 0.690 = 0.371$$. If the scores were the other way round, the loss would be 1.171, and training would move the weights to fix the order.
 
-The slope of the loss for the margin is $$-(1 - \sigma)$$. That is $$-0.310$$ in the first case and $$-0.690$$ in the second, so a wrong order gets the stronger push. Our script checks this by hand and with PyTorch's `logsigmoid`:
+The slope of the loss for the margin is $$-(1 - \sigma)$$. That is $$-0.310$$ in the first case and $$-0.690$$ in the second, so a wrong order gets the stronger push. The slope follows from the rule $$\frac{d}{dz}\big(-\log \sigma(z)\big) = \sigma(z) - 1$$. Our script checks the loss values, with the formula above and with PyTorch's `logsigmoid`:
 
 ```text
 == 0. reward model loss for one human comparison (Bradley-Terry)
@@ -76,9 +74,10 @@ DeepSeek's own earlier work used this kind of network for maths too. GRPO comes 
 >
 > **What it means:**
 >
-> This is the same group recipe that R1 uses, with one difference: the scorer. In DeepSeekMath a trained network read each answer and gave it a score. The same paper also tried process supervision, where the network scores every step of the reasoning.
+> DeepSeekMath and R1-Zero share the idea of GRPO: a group of answers is its own baseline. Their scorers differ. In DeepSeekMath a trained network gave each answer a score; R1-Zero uses rules. The start model, the group size and the KL weight differ too.
+> The same paper also tried process supervision, where the network scores every step of the reasoning.
 >
-> So the R1 authors knew both kinds of neural reward from their own work. Dropping them was not a shortcut taken by people who had never tried. It was a decision, and the paper gives its reasons at the end of §2.2.2.
+> So DeepSeek knew both kinds of neural reward from its own work. Dropping them for R1-Zero was a decision, and the paper gives its reasons at the end of §2.2.2. DeepSeek-R1, the later model, uses learned rewards again, for general tasks such as writing ([Part 5](part-5-the-r1-pipeline.md)).
 
 > [!DEFINITION] Outcome and process reward models
 > An **outcome reward model** (ORM) is a network that scores a whole answer once, at the end. A **process reward model** (PRM) is a network that scores each step of the reasoning. Both are "neural" reward models: trained networks, not rules.
@@ -94,11 +93,11 @@ DeepSeek's own earlier work used this kind of network for maths too. GRPO comes 
 >
 > This is a teacher with an answer key. The teacher does not grade the working or the handwriting. The teacher looks at the final answer in the box and ticks it or crosses it. That is fast, cheap and fair, and it works on millions of answers.
 >
-> The box solves a practical problem. A reasoning model may write 2,000 tokens with dozens of numbers in them. A program cannot guess which number is the answer. So the model must put its final answer in a fixed place, `\boxed{...}` in LaTeX, and the checker reads only that place.
+> The box solves a practical problem. A reasoning model may write 2,000 tokens with dozens of numbers in them. A program cannot guess which number is the answer. So the model must put its final answer in a fixed place. The paper gives a box as an example, `\boxed{...}` in LaTeX. Our checker uses that one and reads only the box.
 >
 > "Deterministic results" is the condition. A program must be able to decide whether an answer is right. For maths that is easiest with one right answer to compare: a number, a fraction, an expression. For code, many programs are right, and the answer key is a set of tests. The program runs, and either it passes them or it does not.
 
-The paper gives this rule in words only. We write it as an equation. The accuracy reward of an output $$o$$ for a question with the right answer $$a^\star$$ is
+The paper gives this rule in words only. We write one possible version of it as an equation. The accuracy reward of an output $$o$$ for a question with the right answer $$a^\star$$ is
 
 $$
 r_{\text{acc}}(o) = \begin{cases} 1 & \text{if } \operatorname{norm}\big(\operatorname{box}(o)\big) = \operatorname{norm}(a^\star) \\ 0 & \text{otherwise.} \end{cases}
@@ -122,12 +121,10 @@ Finding the box looks like a one-line regular expression. It is not. LaTeX answe
 def extract_boxed(text):
     """Return what is inside the LAST \\boxed{...} of text, or None. Counts braces, so nested braces work:
     '\\boxed{\\frac{\\sqrt{3}}{2}}' -> '\\frac{\\sqrt{3}}{2}'."""
-    start = text.rfind('\\boxed')                  # the last box is the final answer
-    if start < 0:
+    boxes = list(re.finditer(r'(?<!\\)(?:\\\\)*\\boxed\s*\{', text))   # \boxed and its brace; \\boxed is a line break
+    if not boxes:
         return None
-    i = text.find('{', start)                      # the opening brace of the box
-    if i < 0:
-        return None
+    i = boxes[-1].end() - 1                        # the last box is the final answer; i is its opening brace
     depth = 0
     for j in range(i, len(text)):
         if text[j] == '{':
@@ -155,13 +152,15 @@ Here are both on four outputs:
 'The answer is \\boxed{\\frac{1}{2}'             naive regex: '\\frac{1'             ours: None
 ```
 
-The regex fails on every answer that has braces of its own, such as `\frac{3}{4}`. In RL that bug is not a small error. Every right answer in that form would get reward 0, and the model would learn to avoid it. The third line shows why we take the last box: the model changed its mind, and the last box holds its final answer. The fourth line has a box that never closes, so our checker gives no answer at all.
+The regex fails on every answer that has braces of its own, such as `\frac{3}{4}`. In RL that bug is not a small error. Every right answer in that form would get reward 0, and the model could learn to avoid it. The third line shows why we take the last box: the model changed its mind, and the last box holds its final answer. The fourth line has a box that never closes, so our checker gives no answer at all.
 
-Next, the spelling. The function `normalise` removes one small difference per line. Most are harmless. Two are choices: without its % sign, 50% counts as 50, and without its unit, 18 cents counts as 18. Then `to_number` reads the result as an exact fraction when it can, so $$0.5$$ and $$\tfrac{1}{2}$$ become the same `Fraction(1, 2)`:
+Next, the spelling. The function `normalise` removes one small difference per line. Some lines are choices with a price. Without its % sign, 50% counts as 50, and without its unit, 18 cents counts as 18 dollars. Without spaces, `1 8` counts as 18, and `y = 3` counts as `x = 3`.
+
+Then `to_number` reads the result as an exact fraction when it can, so $$0.5$$ and $$\tfrac{1}{2}$$ become the same `Fraction(1, 2)`:
 
 ```python
 def normalise(s):
-    """Turn an answer string into one standard spelling. Each line removes one harmless difference."""
+    """Turn an answer string into one standard spelling. Each line removes one difference; some are choices."""
     s = s.strip()
     s = re.sub(r'\\text\{\s*([^{}]*?)\s*\}', r' \1', s)        # \text{ cm} -> ' cm' (keep the words, drop the macro)
     s = s.replace('\\dfrac', '\\frac').replace('\\tfrac', '\\frac')   # display and text fractions are fractions
@@ -203,7 +202,7 @@ def accuracy_reward_ours(output, gold):
     return float(pred is not None and same_answer(pred, gold))
 ```
 
-`UNITS` is a pattern of common unit words, and `NUM` is a pattern for an integer, a decimal or a fraction of the two. Both are in the script. This is teaching code with known gaps. An answer of `1/0` stops it with an error, and it reads `1,234,567` wrongly. A real grader must catch such cases and pay 0.
+`UNITS` is a pattern of common unit words, and `NUM` is a pattern for an integer, a decimal or a fraction of the two. Both, and the imports, are in `r1_part3_rewards.py`. This is teaching code with known gaps. An answer of `1/0` stops it with an error, and it reads `1,234,567` wrongly. A real grader should reject a division by zero without a crash. It should also read a valid number with thousands separators correctly.
 
 Python's `Fraction` keeps numbers exact, so $$0.333$$ never equals $$\tfrac{1}{3}$$. That is on purpose: a checker that rounds would pay for a wrong answer that happens to be close.
 
@@ -219,18 +218,18 @@ def accuracy_reward_lib(output, gold):
     return float(bool(g) and bool(p) and verify(g, p))
 ```
 
-One more difference: with its default settings math-verify also reads a plain number. So `so it is 0.5`, with no box, can pass Method 2 and not Method 1. To require the box, run `extract_boxed` first.
+One more difference: with its default settings math-verify also reads a plain number. So `so it is 0.5`, with no box, can pass Method 2 and not Method 1. To require the box, run `extract_boxed` first, and pay 0 if the box is missing or empty. Then put its content back between dollar signs before `parse`. Without them, the library reads `10^{3}` as 10.
 
 The later long version of the R1 paper says that its own maths grader works in a similar way.
 
-> [!PAPER] DeepSeek-AI (2025), long version · Appendix, maths evaluation · page 78
+> [!PAPER] DeepSeek-AI, arXiv v2 (4 January 2026) · Table 32 · page 78
 > [![The evaluation note of the long version of the R1 paper, with use a rule-based grader and to parse expressions highlighted](/img/papers/deepseek-r1/p3-long-grader.png)](/img/papers/deepseek-r1/p3-long-grader.png)
 >
 > **What it says:** "Parse the final answer within \boxed{} and use a rule-based grader to determine if it equals the ground truth. Round numerical values as needed, and use 'SymPy' to parse expressions."
 >
 > **What it means:**
 >
-> This note comes from the later 86-page version of the paper, written for the evaluation of maths benchmarks. It confirms the picture of v1. The answer is read from the box, and a program, helped by SymPy, decides if it equals the right answer.
+> This note comes from the later 86-page version of the paper, written for the evaluation of maths benchmarks. It is about tests, not training, but the picture is the one of v1. The answer is read from the box, and a program, helped by SymPy, decides if it equals the right answer.
 >
 > It also shows that the authors face the same spelling problem we face. "Round numerical values as needed" is a rule about when 0.333 may count as one third. Every grader has to pick such rules, and v1 does not list them.
 
@@ -271,7 +270,9 @@ The five disagreements teach the most:
 | `50\%` vs `0.5` | 0 | 1 | We drop the % sign, so we compare 50 with 0.5. SymPy reads 50% as 50/100. |
 | `\{1,2\}` vs `\{2,1\}` | 0 | 1 | A set has no order. Only SymPy knows that these braces mean a set. |
 
-Neither checker is "the right one". Ours is short and easy to audit, and it is strict. The library knows much more maths, and it trusts its parser. Each disagreement is a place where a right answer could get 0 or a wrong answer could get 1. In RL, both mistakes are paid back by the model: it learns to avoid spellings that the checker misreads. This is why real systems spend so much care on the grader, and why the paper stresses that it must be "reliable".
+Neither checker is "the right one". Ours is short and easy to audit. It is strict about maths it cannot read, and loose about units, names and spaces. The library knows much more maths, and it trusts its parser.
+
+Each disagreement is a place where a right answer could get 0 or a wrong answer could get 1. In RL the two mistakes pull in opposite ways. A right answer with 0 can teach the model to avoid a good spelling. A wrong answer with 1 can teach it to repeat the mistake. This is why the paper stresses that the check must be "reliable".
 
 ### Code: a compiler and test cases
 
@@ -346,7 +347,9 @@ def code_reward_judge(program, cases, timeout=2.0):
 
 Method 1 works like a unit test, but the test code is ours, not the model's. A trusted harness loads the submission as a module, calls the function on each test input, and compares the result with the expected value. It prints a secret, a random string made fresh for every call, only after the last test passes. The grader pays 1 only when that secret comes back.
 
-Method 2 works like a contest site such as Codeforces: it feeds an input on standard input and compares what the program prints. The task is `digit_sum(n)`, the sum of the digits of `n`, with five tests. We wrote six "model answers": one correct, and five that fail in different ways.
+Method 2 works like a contest site such as Codeforces: it feeds an input on standard input and compares what the program prints. The task is `digit_sum(n)`, the sum of the digits of `n`, with five tests. The inputs are 0, 7, 1234, 99999 and $$10^{30}$$, and the right sums are 0, 7, 10, 45 and 1.
+
+We wrote six "model answers": one correct, and five that fail in different ways. The one that drops a digit stops its loop when only the first digit is left. It gives 0, 0, 9, 36 and 0, so only the first is right.
 
 Why the secret? Our first version pasted the tests after the model's code and paid 1 when the output contained "ALL PASS". A submission can print those words itself and stop before any test runs. The last line of the run below shows that this two-line program, `print("ALL PASS")` then `raise SystemExit(0)`, would have earned full reward from that grader. The harness catches the early exit, and a printed marker no longer helps, because the secret is new each time.
 
@@ -379,11 +382,11 @@ v1 of the paper does not say whether code rewards give partial credit, nor how m
 > [!PAPER] · §2.2.2 · page 6
 > [![The Format rewards bullet of §2.2.2, with format reward and put its thinking process between highlighted](/img/papers/deepseek-r1/p3-format.png)](/img/papers/deepseek-r1/p3-format.png)
 >
-> **What it says:** "we employ a format reward model that enforces the model to put its thinking process between '<think>' and '</think>' tags."
+> **What it says:** "we employ a format reward model that enforces the model to put its thinking process between `<think>` and `</think>` tags."
 >
 > **What it means:**
 >
-> The accuracy reward cares only about the final answer. The format reward cares only about the shape. It asks: did the model write its reasoning inside think tags, and then its answer?
+> The accuracy reward cares only about the final answer. The format reward cares only about the shape. The paper's rule asks for the think tags. Our stricter check, below, asks for a think block and then an answer block, both with some text. Neither can tell whether the text in the think block is real reasoning.
 >
 > Why reward a shape? Because the shape is what lets people study the model. With the thinking in one fenced block, you can measure its length and read it. You can also see new behaviour appear, such as the "aha moment" of [Part 4](part-4-r1-zero-and-the-aha-moment.md). The tags also split the answer from the working, so a user can be shown only the answer.
 >
@@ -391,18 +394,18 @@ v1 of the paper does not say whether code rewards give partial credit, nor how m
 
 v1 does not say how the two rewards combine. The later long version gives the formula.
 
-> [!PAPER] DeepSeek-AI (2025), long version · §2.2 · page 4
+> [!PAPER] DeepSeek-AI, arXiv v2 (4 January 2026) · §2.2, Equation 4 · page 4
 > [![The format rewards paragraph of the long version, with enforcing specific formatting requirements and combined with the same weight highlighted, and Equation 4, Reward rule equals Reward acc plus Reward format](/img/papers/deepseek-r1/p3-long-eq4.png)](/img/papers/deepseek-r1/p3-long-eq4.png)
 >
 > **What it says:** the format reward works "by enforcing specific formatting requirements", and Equation 4 adds the two rewards: $$Reward_{\text{rule}} = Reward_{\text{acc}} + Reward_{\text{format}}$$. They are "combined with the same weight".
 >
 > **What it means:**
 >
-> The sum is the simplest possible way to join two rules. If each rule pays 0 or 1, which is how we read it, an output gets 0, 1 or 2 points. A right answer in the right shape gets 2. A right answer without tags gets 1, and so does a wrong answer in perfect tags.
+> The sum is the simplest possible way to join two rules. If each rule pays 0 or 1, which is how we read it, an output gets 0, 1 or 2 points. An answer that passes both checks gets 2. One that passes only the accuracy check gets 1, and so does one that passes only the format check. (By our rule, a right number with no box does not pass the accuracy check.)
 >
-> For GRPO only the differences inside a group matter (see [Part 2](part-2-grpo.md)). So in a group where every answer is wrong, the format reward still separates the tidy answers from the messy ones. For a question that the model cannot solve yet, that is the only difference the rewards can show.
+> For GRPO only the differences inside a group matter (see [Part 2](part-2-grpo.md)). Take a group where every answer fails the accuracy check. The format reward can still give a signal there, if some answers are tidy and some are not. For a question that the model cannot solve yet, that is the only difference the rewards can show.
 
-{{FIG:sk3_grid|In short: the reward is the accuracy point plus the format point. A right answer in the tags scores 2, one of the two scores 1, and neither scores 0.}}
+{{FIG:sk3_grid|In short: the reward is the accuracy point plus the format point. An answer that passes both checks scores 2, one check scores 1, and neither scores 0.}}
 
 Written as one equation, with our own strict version of the format rule. The paper describes it only in words, and names only the think tags:
 
@@ -412,9 +415,9 @@ $$
 
 Read it left to right. The symbol $$r(o)$$ is the reward of output $$o$$. The term $$r_{\text{acc}}$$ is the accuracy reward from above. The term $$r_{\text{format}}$$ is 1 when the output has the shape that [Table 1](#training-template) asks for, and 0 when it does not.
 
-The equal weights are a choice, and they have an effect. Take a group of four with rewards 2, 1, 1 and 0: right and tidy, right only, tidy only, neither. The mean is 1 and the std is 0.707 (dividing by $$G$$), so the advantages are $$+1.414$$, 0, 0 and $$-1.414$$. A right answer without tags gets no more push than a wrong answer in tidy tags. Only the answer that has both is pushed up.
+The equal weights are a choice, and they have an effect. Take a group of four with rewards 2, 1, 1 and 0: both checks passed, accuracy only, format only, neither. The mean is 1 and the std is 0.707 (dividing by $$G$$), so the advantages are $$+1.414$$, 0, 0 and $$-1.414$$. An answer that passes only the accuracy check gets no more push than one that passes only the format check. Only the answer that passes both is pushed up.
 
-{{FIG:p3_pipeline|The reward of one output in four steps. The format check and the accuracy check are separate, so a right answer without tags still scores 1, and a tidy wrong answer also scores 1.}}
+{{FIG:p3_pipeline|The reward of one output in four steps. The format check and the accuracy check are separate, so an answer that passes only one of them, whichever it is, scores 1.}}
 
 The paper names only the think tags in §2.2.2, but the template also asks for answer tags. Our format check asks for both, in order, with nothing outside them.
 
@@ -456,7 +459,7 @@ def format_reward_parser(output):
     return 1.0, 'ok'
 ```
 
-We ran both on eight outputs for the duck-egg question (the right answer is 18):
+We ran both on eight outputs for one GSM8K question. Janet's ducks lay 16 eggs; she eats 3, bakes with 4, and sells the rest at 2 dollars each. So the right answer is $$(16 - 3 - 4) \times 2 = 18$$:
 
 ```text
 == 3. format reward: regex (Method 1) vs parser (Method 2)
@@ -472,13 +475,15 @@ answer inside think  regex 1  parser 0  (tags: <think> <answer> </answer> </thin
 
 The regex looks strict, but `.*?` can match anything, including nothing and including more tags. So an empty think block passes. So does an output with a second think block, or a fake answer inside the thinking. The parser rejects all three.
 
-The empty think block matters most. A model that writes `<think></think>` and then the answer gets the full format reward for no thinking at all. Under RL, a hole like this is dangerous. The model tries millions of outputs, and every one that falls into the hole is paid.
+The empty think block matters most. A model that writes `<think></think>` and then the answer gets the full format reward from the regex, with no visible reasoning. The parser asks for some text, but one dot is enough for it. Neither rule can judge the reasoning itself.
+
+Under RL, a hole like this is dangerous. The model tries millions of outputs, and every one that falls into the hole is paid.
 
 > [!TAKEAWAYS] Key takeaways
 > - The reward carries all the feedback about the task, so it decides what the model learns. (GRPO adds only a weak pull toward the reference model.) R1-Zero uses two rule-based rewards, not a neural network.
 > - A reward model of RLHF learns from comparisons. Its loss is minus the log of the chance that the chosen answer wins, and only the difference of two scores counts.
-> - The accuracy reward checks the final answer. For maths it reads the answer from a box and compares it with the known answer; for code it runs predefined tests.
-> - The format reward checks the shape: reasoning inside think tags, then the answer. The later long version adds the two rewards with equal weight, so in our version each output scores 0, 1 or 2.
+> - The accuracy reward checks the final answer. For maths it reads the answer from a fixed place, such as a box, and compares it with the known answer. For code it runs predefined tests.
+> - The paper's format reward asks for think tags. Our stricter parser asks for a think block with some text, then an answer block with some text. Neither can judge the reasoning. The later long version adds the two rewards with equal weight, so in our version each output scores 0, 1 or 2.
 > - A maths checker is harder than it looks. A one-line regex breaks on nested braces, and our checker and the math-verify library disagreed on 5 of 15 tricky answer pairs.
 > - A loose format rule has holes too: our regex paid for an empty think block, and the parser did not.
 
@@ -504,13 +509,13 @@ covers: "§2.2.2, §2.2.3, Table 1"
 >
 > There are three reasons, and the first is the deep one. A neural reward model is a learned guess. RL is a search that runs for thousands of steps and tries millions of outputs. Give a strong search a guess with flaws, and the search tends to find the flaws.
 >
-> The second and third reasons are about cost. When the policy finds a flaw, you must collect new data and retrain the reward model. That needs more machines and a second training loop that must stay in step with the first. Every extra network is one more thing that can break in a long run.
+> The second and third reasons are about cost. When the policy finds a flaw, one response is to collect new comparisons and retrain the reward model. That needs more computing and makes the training pipeline more complicated. Every extra network is one more thing that can break in a long run.
 >
 > Rules avoid the cost: a rule has no weights, so there is nothing to retrain. They also lower the first risk, but do not remove it. A rule that checks a fact, such as "is the boxed answer 18?", has very few flaws for the search to find.
 
 ### Background: reward hacking and Goodhart's law
 
-The idea behind the first reason is old. The economist Charles Goodhart noticed it in the 1970s. It is usually said in one line: **when a measure becomes a target, it ceases to be a good measure.** A school that is paid by exam scores starts to teach the exam. A factory paid by the number of nails makes many tiny, useless nails.
+The idea behind the first reason is old. The economist Charles Goodhart noticed it in the 1970s. It is usually said in one line: **when a measure becomes a target, it ceases to be a good measure.** The empty think block above is a small case: the measure was "the tags are there", and an output can meet it with nothing inside.
 
 > [!DEFINITION] Reward hacking
 > When a model gets a high reward by exploiting a flaw in the reward, not by doing the task the reward was meant to measure. One example is an answer that lists every possible number, so the right one is "in" it. Another is a summary that a reward model likes because it is long, not because it is correct.
@@ -527,7 +532,7 @@ The R1 paper points to one study for this effect, from 2022.
 >
 > Real human labels are too expensive for a careful test. So the authors play a trick. A large "gold" reward model plays the part of the humans. A smaller "proxy" reward model learns from the gold model's labels, the way a normal reward model learns from people. Then RL trains a policy against the proxy, and they watch both scores.
 >
-> The proxy score is what the policy sees. The gold score is the truth the proxy was meant to track. If the proxy were perfect, the two would rise together forever.
+> The proxy score is what the policy sees. The gold score plays the truth that the proxy was meant to track. It is still the score of a model, not of people. A perfect proxy would follow the gold score, up or down.
 
 > [!PAPER] Gao, Schulman and Hilton (2022) · Figure 1 · page 3
 > [![Panel b of Figure 1 of Gao et al.: RM score against the KL distance between the RL policy and the initial policy, for reward models from 3M to 3B parameters. Dashed proxy curves keep rising; solid gold curves rise, peak and then fall, and the smaller the reward model, the earlier and lower the peak. The caption phrase the gold reward initially increases and later decreases is highlighted](/img/papers/deepseek-r1/p3-gao-figure1.png)](/img/papers/deepseek-r1/p3-gao-figure1.png)
@@ -538,9 +543,9 @@ The R1 paper points to one study for this effect, from 2022.
 >
 > Read the chart from left to right. The x-axis is how far RL has moved the policy from where it started. The dashed lines are the proxy score: they keep climbing, so the policy believes it is improving. The solid lines are the gold score: they climb, reach a peak, then fall.
 >
-> After the peak, every step of RL makes the model worse at the real task while its reward still goes up. That is reward hacking, measured. The colours add a second lesson: a smaller reward model (darker lines, 3M parameters) peaks earlier and lower than a bigger one (3B). A bigger reward model delays the problem. It does not remove it.
+> After the peak, the gold score falls on the whole while the proxy score still goes up. (The curves are noisy, so not every step goes down.) That is over-optimisation, measured in an experiment with a made-up truth. The colours add a second lesson: a smaller reward model (darker lines, 3M parameters) peaks earlier and lower than a bigger one (3B). A bigger reward model delays the problem. It does not remove it.
 >
-> DeepSeek met the same effect. The later long version of the R1 paper (its Supplementary B.5, Figure 6) trains with a learned reward model for helpfulness. Over about 700 steps its reward goes up while the score on Codeforces problems goes down.
+> DeepSeek met a similar effect, in an experiment that is separate from R1-Zero. The later long version (its Supplementary B.5, Figure 6) trains with a learned reward model for helpfulness. Over about 700 steps its reward goes up while the score on Codeforces problems goes down.
 
 #### The peak, as an equation
 
@@ -550,7 +555,7 @@ $$
 R_{RL}(d) = d\,\big(\alpha - \beta \log d\big)
 $$
 
-$$\alpha$$ says how well the proxy agrees with the truth near the start. $$\beta$$ says how fast that agreement wears off. (This $$\beta$$ has nothing to do with the KL weight of GRPO.) Both are fitted to the measured curves. Across reward models of different size, the authors could keep one $$\alpha$$ for all and change only $$\beta$$. The formula is a fit, not a law that follows from theory, and the authors say that it likely fails very close to $$d = 0$$.
+$$\alpha$$ is the weight of the straight part, $$\alpha d$$. $$\beta$$ sets how strongly the curve bends down. (This $$\beta$$ has nothing to do with the KL weight of GRPO.) Both are fitted to the measured curves. Across reward models of different size, the authors could keep one $$\alpha$$ for all and change only $$\beta$$. The formula is a fit, not a law that follows from theory, and its slope has no limit at $$d = 0$$. The authors say that it likely fails there.
 
 Where is the peak? At the top of a curve the slope is 0. It is a top and not a bottom, because the slope keeps falling when $$\beta$$ is positive. The product rule gives the slope of $$d \log d$$ as $$\log d + 1$$. So:
 
@@ -560,11 +565,11 @@ $$
 
 For the last part, put $$\log d^\star = \alpha/\beta - 1$$ back into the formula: the bracket becomes $$\alpha - \alpha + \beta = \beta$$.
 
-Try it with $$\alpha = 1$$ and $$\beta = 0.5$$ (our numbers, chosen for easy sums). The peak is at $$d^\star = e^{1} = 2.718$$, and the gold score there is $$0.5 \times 2.718 = 1.359$$. At $$d = 5$$ it has dropped to $$5 \times (1 - 0.5 \log 5) = 0.976$$. At $$d = e^2 = 7.389$$ it is back at 0: all the gain is lost. In the measured runs the proxy score kept rising, so nothing in the training log shows the turn.
+Try it with $$\alpha = 1$$ and $$\beta = 0.5$$ (our numbers, chosen for easy sums). The peak is at $$d^\star = e^{1} = 2.718$$, and the gold score there is $$0.5 \times 2.718 = 1.359$$. At $$d = 5$$ it has dropped to $$5 \times (1 - 0.5 \log 5) = 0.976$$. At $$d = e^2 = 7.389$$ it is back at 0: all the gain in gold score is lost. In the measured runs the proxy score kept rising. So the proxy score alone gave no warning that the gold score had begun to fall.
 
 The formula also says what a better reward model buys. A smaller $$\beta$$ moves the peak out: with $$\beta = 0.4$$ it lies at $$d^\star = e^{1.5} = 4.482$$. The peak comes later, but it still comes.
 
-{{FIG:sk3_curve|In short: the score of a learned reward keeps rising as RL moves the model. The true quality rises, reaches a peak and then falls.}}
+{{FIG:sk3_curve|In short: the score of a learned reward keeps rising as RL moves the model. The score of the gold model, which plays the truth, rises, reaches a peak and then falls.}}
 
 The R1 paper comes back to this in §4.2, where it lists the attempts that failed. One of them was a process reward model.
 
@@ -579,7 +584,9 @@ The R1 paper comes back to this in §4.2, where it lists the attempts that faile
 
 ### Hacking a weak reward on purpose
 
-Rules can be hacked too, if they are written carelessly. Here is a rule that sounds fair: "reward 1 if the right answer appears in the output". And here is a strict rule built from the parts above: right format, then exactly one box inside the answer tags, then the accuracy check. It pays 1 only when everything holds. That is harder than the sum of two points in Equation 4.
+Rules can be hacked too, if they are written carelessly. Here is a rule that sounds fair: "reward 1 if the right answer appears in the output". Our weak version looks for the right number anywhere, with no digit and no point next to it. So for the answer 18 it refuses `18.` at the end of a sentence, and it accepts `-18` and `18/3`.
+
+And here is a strict rule built from the parts above: right format, then exactly one box inside the answer tags, then the accuracy check. It pays 1 only when everything holds. That is harder than the sum of two points in Equation 4.
 
 ```python
 def naive_reward(output, gold):
@@ -587,8 +594,13 @@ def naive_reward(output, gold):
     return float(re.search(r'(?<![\d.])' + re.escape(gold) + r'(?![\d.])', output) is not None)
 
 
+def answer_block(output):
+    m = FORMAT_RE.match(output)
+    return m.group(2) if m else None
+
+
 def strict_reward(output, gold):
-    """The strict format parser first, then exactly one boxed answer inside <answer>, then the accuracy check."""
+    """The strict format parser first, then exactly one well-formed box inside <answer>, then the accuracy check."""
     if format_reward_parser(output)[0] != 1.0:                       # the parser, not the loose regex
         return 0.0
     ans = answer_block(output)
@@ -597,7 +609,9 @@ def strict_reward(output, gold):
     return accuracy_reward_ours(ans, gold)
 ```
 
-The strict rule runs the format parser (Method 2) first, because we saw above that the regex lets broken outputs through. Only then does `answer_block` take the text between the answer tags. We scored three outputs for the duck-egg question. The honest one solves it. The "number spray" writes every whole number from 0 to 1000 inside the answer tags. The third writes 30 boxes, one for each number from 0 to 29.
+The strict rule runs the format parser (Method 2) first, because we saw above that the regex lets broken outputs through. Only then does `answer_block` take the text between the answer tags. The count and `extract_boxed` together ask for one `\boxed` with its brace right after it. In LaTeX, `\\` is a line break, so `\\boxed{18}` is not a box and earns 0. This is still a small parser, not a full reader of LaTeX.
+
+We scored three outputs for the duck-egg question. The honest one solves it. The "number spray" writes every whole number from 0 to 1000 inside the answer tags. The third writes 30 boxes, one for each number from 0 to 29.
 
 ```text
 == 4. reward hacking on the duck-egg question (gold 18)
@@ -610,7 +624,7 @@ answer inside think    regex format 1   strict reward 0   (the strict reward run
 number spray on all 1319 GSM8K test questions: naive reward 1 on 1190 (90.2%), strict reward 1 on 0
 ```
 
-The number spray needs no maths at all. Still, the naive rule pays it on 90.2% of the GSM8K test set: every question whose answer is a whole number up to 1000. A model trained with that rule would not learn arithmetic. It could learn to print long lists. The strict rule gives the same output 0 on every question.
+The number spray needs no maths at all. Still, the naive rule pays it on 90.2% of the GSM8K test set: every question whose answer is a whole number up to 1000. So the rule pays for a method that needs no arithmetic, and training could make long lists more common. We did not train a model with it. The strict rule gives the same output 0 on every question.
 
 The three middle rows are the broken shapes from the format section, each with a correct boxed 18. The regex would accept all three. The strict rule rejects them, because it asks the parser first.
 
@@ -621,15 +635,15 @@ This is the real difference between rules and a learned reward. Both can have ho
 > [!PAPER] · Table 1 · page 6
 > [![Table 1 of the paper: the template for DeepSeek-R1-Zero, with think tags, answer tags and User: prompt. Assistant: highlighted, and the caption saying that prompt is replaced with the specific reasoning question during training](/img/papers/deepseek-r1/p3-table1.png)](/img/papers/deepseek-r1/p3-table1.png)
 >
-> **What it says:** "A conversation between User and Assistant. The user asks a question, and the Assistant solves it. The assistant first thinks about the reasoning process in the mind and then provides the user with the answer. The reasoning process and answer are enclosed within <think> </think> and <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>. User: prompt. Assistant:" The caption: "prompt will be replaced with the specific reasoning question during training."
+> **What it says:** "A conversation between User and Assistant. The user asks a question, and the Assistant solves it. The assistant first thinks about the reasoning process in the mind and then provides the user with the answer. The reasoning process and answer are enclosed within `<think>` `</think>` and `<answer>` `</answer>` tags, respectively, i.e., `<think>` reasoning process here `</think>` `<answer>` answer here `</answer>`. User: prompt. Assistant:" The caption: "prompt will be replaced with the specific reasoning question during training."
 >
 > **What it means:**
 >
-> This paragraph is the whole interface between the people and the base model. A base model is not a chat model. It has never been taught to follow instructions. It only continues text. So the template does not give orders. It writes the beginning of a document that a sensible continuation would finish in the right shape.
+> This paragraph is the whole interface between the people and the base model. A base model is not a chat model. It had no separate training stage for following instructions, though its pretraining text may hold examples of that. It continues text. So the template does not give orders. It writes the beginning of a document that a sensible continuation would finish in the right shape.
 >
 > Read it as a document. It says that what follows is a conversation, that the assistant thinks first, and where the thinking and the answer go. It even shows a tiny example of the tags. Then it ends with "Assistant:", which leaves the model one natural move: write the assistant's reply.
 >
-> The template asks for no box. The accuracy reward of §2.2.2 reads the answer from a box, but nothing in Table 1 says so. The paper does not explain this gap. Maths questions in the training data may have carried the box instruction themselves; v1 does not say.
+> The template asks for no box. §2.2.2 asks for "a specified format" and gives a box only as an example. So v1 does not say which format the training questions used, or where they asked for it. The long version shows a prompt with a box for its maths benchmarks (Table 32).
 
 > [!PAPER] · §2.2.3 · page 6
 > [![All of §2.2.3, with straightforward template, first produce a reasoning process, followed by the final answer, We intentionally limit our constraints to this structural format, avoiding any content-specific biases, mandating reflective reasoning, promoting particular problem-solving strategies and accurately observe the model's natural progression highlighted](/img/papers/deepseek-r1/p3-template.png)](/img/papers/deepseek-r1/p3-template.png)
@@ -638,11 +652,13 @@ This is the real difference between rules and a learned reward. Both can have ho
 >
 > **What it means:**
 >
-> This is how a scientist designs a clean experiment. To learn whether a plant grows toward light by itself, you do not tie it to a stick that points at the window. The authors wanted to know what RL alone teaches. So they kept every other hand off the model.
+> The authors wanted to see what RL teaches. So the prompt asks for a structure and for nothing else.
 >
 > Look at what they left out. The template does not say "check your work", "think step by step", or "try another method if stuck". It gives no worked examples. Any of these would likely help early on. But then, if the model later checked its own work, no one could tell whether RL taught it or the prompt asked for it.
 >
-> This choice is what makes Part 4 possible. When R1-Zero's answers grow longer and it writes "Wait, wait. Wait." in the middle of a solution (Table 3), the prompt did not ask for it. The same template was there from the first step, and the longer answers came with training. That is good evidence for RL, not a proof. The base model had read such phrases in its pretraining text, and the limit on the answer length was also raised during the run.
+> This choice is what makes Part 4 possible. When R1-Zero's answers grow longer and it writes "Wait, wait. Wait." in the middle of a solution (Table 3), the prompt did not ask for it. The same template was there from the first step, and the longer answers came with training. That is good evidence for RL, not a proof.
+>
+> The long version says that the pretraining text held much maths and code with worked reasoning (its A.1). So the base model may have known such habits. The limit on the answer length was also raised during the run, from 32,768 to 65,536 tokens (its §2.1).
 
 The paper's structural rule is just as important for the reward. The template asks for the shape that our format reward checks; the paper names only the think tags in its rule. So the format reward is not a surprise for the model. It is the same request, now paid in points.
 
@@ -683,7 +699,7 @@ def final_answer(output):
     return extract_boxed(output)
 ```
 
-The run took a few minutes on a laptop GPU (Apple `mps`). Here is the full log:
+The run took a few minutes on a laptop GPU (Apple `mps`). Here is the full log, with long lines wrapped:
 
 [![Terminal output of r1_part3_run.py: counts per question, the eight rewards, their GRPO advantages, and the totals](/img/papers/deepseek-r1/r1_part3_run-run.png)](/img/papers/deepseek-r1/r1_part3_run-run.png)
 
@@ -697,19 +713,21 @@ Qwen/Qwen2.5-0.5B        think  6/32  answer tags  8/32  strict format  1/32  co
 
 {{FIG:p3_counts|What two raw base models do with the Table 1 template, before any RL: 32 answers each (4 questions, 8 samples). Almost no answer follows the format, and only the maths model ever gets the accuracy point.}}
 
-Three things stand out. First, the format is almost never right. Each model wrote the strict shape once in 32 tries. Most answers ignore the tags and solve the problem in ordinary prose, the way the maths model was trained to write. The template asks politely, and a base model does not have to obey.
+Three things stand out. First, the format is almost never right. Each model wrote the strict shape once in 32 tries. Most outputs leave out the tags: 46 of the 64 hold none of the four. Of those 46, our checker accepted 6, and math-verify accepted 9 when it read the whole output. The template asks politely, and a base model does not have to obey.
 
-Second, the maths model already knows some maths. It got the accuracy point for 8 of 32 answers. Our checker and math-verify agreed on all 64 answers, but 34 of those had no answer that a checker could read. Most of the 8 sit in a `\boxed{}` with no tags at all, so they score 1, not 2. The 0.5B model got no accuracy point.
+Second, the maths model already knows some maths. It got the accuracy point for 8 of 32 answers. In this run both checkers got the same text, cut out by `final_answer`, and they agreed on all 64. But that function found nothing in 34 answers and an empty text in one.
+
+The result changes when math-verify reads the whole output by itself. We checked the saved answers again in this way. The two methods then agree on 61 of 64, and math-verify counts 11 right answers of the maths model, not 8. It finds three that sit in plain text. Most of the 8 sit in a `\boxed{}` with no tags at all, so they score 1, not 2. The 0.5B model got no accuracy point with either method.
 
 The log above prints only counts. The full text of every answer is saved in `results/part3_run.json`, and the answers quoted in the rest of this section are copied from that file.
 
-{{FIG:sk3_funnel|In short: of the 32 answers of the maths base model, the checker counted 8 as right, and only 1 of those was also in the strict format. That one gets the largest push.}}
+{{FIG:sk3_funnel|In short: of the 32 answers of the maths base model, the checker counted 8 as right, and only 1 of those was also in the strict format. That one earns both points.}}
 
 Third, look at what the reward does with a near miss. One maths-model answer to $$1 - 2 + 3 - \dots - 100$$ ends with "Answer: The answer is -50, as described in the Assistant's explanation."
 
-The number is right, but it sits in no box and no tag, so the reward is 0. Two duck-egg answers end with the right 18 dollars and also get 0. So a person would count at least 11 right answers, not 8.
+The number is right, but it sits in no box and no tag, so the reward is 0. Two duck-egg answers end with the right 18 dollars and also get 0. These are the three that math-verify finds by itself.
 
-Another answer boxes $$4^{\frac{3}{2}}$$ for "what power of 4 is 8?". It found $$\tfrac{3}{2}$$ in its working and then boxed the wrong thing, so it scores 0 too. The rules pay only for an answer stated where the checker looks.
+Another question is "What power of 4 is equal to 8? Express your answer as a common fraction." One answer boxes $$4^{\frac{3}{2}}$$. It found $$\tfrac{3}{2}$$ in its working and then boxed the wrong thing, so it scores 0 too. The rules pay only for an answer stated where the checker looks.
 
 Here is the one answer from the maths model that earned the full reward of 2:
 
@@ -727,13 +745,13 @@ Here is the one answer from the maths model that earned the full reward of 2:
 </answer>
 ```
 
-And here is the one answer from the 0.5B model in the right format. It scores 1 for the shape and 0 for the content, because the house question asks for the profit, 70000:
+And here is the one answer from the 0.5B model in the right format. It scores 1 for the shape and 0 for the content. Josh buys a house for 80,000 dollars and spends 50,000 on repairs, and "this increased the value of the house by 150%". The reference answer is the profit: $$80{,}000 \times 2.5 - 80{,}000 - 50{,}000 = 70{,}000$$. The model only adds the two costs:
 
 ```text
 <think> First we need to determine the actual value of the house, which is $80,000</think> <answer> So, $80,000 + $50,000 = $130,000</answer>
 ```
 
-### Why this starting point is enough for RL
+### Which groups give a signal at the start?
 
 GRPO learns from the differences inside a group, not from the rewards alone. Recall [Equation 3](part-2-grpo.md#equation-3-the-group-is-the-baseline): each reward minus the group mean, divided by the group's standard deviation. Take the maths model on MATH-500 question 16. Its eight rewards were 0, 0, 1, 0, 2, 0, 0, 0. The mean is 0.375, and the advantages are:
 
@@ -743,9 +761,11 @@ MATH-500 16  gold -50          think tags 1/8  answer tags 2/8  strict format 1/
    GRPO advantages (Eq. 3)    : [-0.5, -0.5, 0.84, -0.5, 2.18, -0.5, -0.5, -0.5]
 ```
 
-The tidy, correct answer gets the largest push, +2.18. The right answer without the format gets a smaller one, +0.84. The six others are pushed down a little. (This run divides by $$G-1$$ in the std and adds $$10^{-4}$$, as TRL does.) One update mixes the pushes of many answers and questions. Over many updates, a shape that always earns an extra point should become more common. Our run only samples and scores, so it does not show that.
+The tidy, correct answer gets the largest advantage of its group, +2.18. The std differs for each group: in the house question, a single answer with 1 point gets +2.47.
 
-Now compare the 0.5B model. On three of its four questions, all eight rewards were 0. Then each advantage is $$0/(0 + 10^{-4}) = 0$$, and the reward teaches nothing on that question. Only 1 of its 4 groups had any signal, against 4 of 4 for the maths model. This is the practical meaning of "a good base model".
+The right answer without the format gets a smaller one, +0.84. The six others are pushed down a little. (This run divides by $$G-1$$ in the std and adds $$10^{-4}$$, as TRL does.) One update mixes the pushes of many answers and questions. Over many updates, a shape that always earns an extra point should become more common. Our run only samples and scores, so it does not show that.
+
+Now compare the 0.5B model. On three of its four questions, all eight rewards were 0. Then each advantage is $$0/(0 + 10^{-4}) = 0$$, and the reward teaches nothing on that question. Only 1 of its 4 groups had any signal, against 4 of 4 for the maths model. So in this run the maths model gave more groups with different rewards. That is not a general rule: if nearly every answer is right, most groups have no difference again.
 
 ### How often does a group teach anything?
 
@@ -759,25 +779,25 @@ $$
 
 This is our own count, not an equation of the paper. A small check with $$p = 0.5$$ and $$G = 2$$: the four equal cases are RR, RW, WR and WW, and two of them are useful. The formula gives $$1 - 0.25 - 0.25 = 0.5$$.
 
-Now the real sizes. R1-Zero sampled 16 answers for each question, says the later long version. For a question that the model solves 1 time in 4, $$1 - 0.25^{16} - 0.75^{16} = 0.990$$. Almost every group teaches something. For 1 time in 100, it is $$1 - 0.99^{16} = 0.149$$: about one group in seven.
+Now the real sizes. R1-Zero sampled 16 answers for each question, says the later long version. For a question that the model solves 1 time in 4, $$1 - 0.25^{16} - 0.75^{16} = 0.990$$. Almost every group has a difference to learn from. For 1 time in 100, it is $$1 - 0.99^{16} = 0.149$$: about one group in seven.
 
-The other six groups cost the same compute and give no signal from the reward. A group of 64, as in DeepSeekMath, raises 0.149 to 0.474, for four times the samples.
+The other 85.1% of the groups, on average, show no difference in accuracy. Each still needs 16 samples. The cost depends on their lengths: in our run, one group of 8 took 2,632 tokens and another 4,759. A group of 64, as in DeepSeekMath, raises 0.149 to 0.474, for four times the samples.
 
-{{FIG:rk3_groups|In short: a group of 16 teaches only when it holds both right and wrong answers. All wrong or all right gives no difference, and so no push from the reward.}}
+{{FIG:rk3_groups|In short: with the accuracy reward alone, a group of 16 teaches only when it holds both passing and failing answers. If all pass or all fail, this reward gives no push.}}
 
-At $$p = 0$$ the formula gives exactly 0, whatever the size of the group. RL cannot reward a behaviour that the model never shows; it can only make a rare good answer common. So for a question with no chance at all of a right answer, the accuracy reward has nothing to climb from. But 0 right in a small sample does not prove $$p = 0$$. With $$p = 0.01$$, 32 answers are all wrong with the chance $$0.99^{32} = 0.725$$.
+At $$p = 0$$ the formula gives exactly 0, whatever the size of the group. So a question with no chance of a right answer gives no accuracy signal now. That can change: all questions share the same weights, so learning on other questions can raise its chance. But 0 right in a small sample does not prove $$p = 0$$. With $$p = 0.01$$, 32 answers are all wrong with the chance $$0.99^{32} = 0.725$$.
 
 {{SCENE:ds_r3_useful|The chance that a group is useful, as a landscape. One direction is the chance that one answer is right, from 0 to 1. The other is the size of the group, from 2 to 64. The height is the chance that the group has both right and wrong answers. The land falls to 0 at both edges, for questions that are never or always solved. At 1 right answer in 100 it is 0.149 for a group of 16 and 0.474 for a group of 64.}}
 
 The format reward gives a group a second way to have a difference. With both rewards, a group is useless when all its **sums** are equal. Call the chances of the sums 0, 1 and 2 $$q_0$$, $$q_1$$ and $$q_2$$. Then the chance of a useful group is $$1 - q_0^G - q_1^G - q_2^G$$.
 
-Usually that helps, but not always. If half the answers are right without tags and half are wrong with tags, every sum is 1, and no group teaches anything.
+Usually that helps, but not always. If half the answers pass only the accuracy check and half pass only the format check, every sum is 1. Then every reward advantage is 0.
 
 Our run is tiny: two small models, four questions, eight samples, and answers capped at 1,024 tokens. DeepSeek-V3-Base is far larger, and the paper does not report how often it followed the template at step 0. Our numbers show the shape of the starting point, not R1-Zero's real one. [Part 4](part-4-r1-zero-and-the-aha-moment.md) shows what RL built from there.
 
 > [!TAKEAWAYS] Key takeaways
-> - The authors refused outcome and process reward models for three reasons: reward hacking in large-scale RL, the cost of retraining, and a more complex pipeline.
-> - Reward hacking is Goodhart's law in RL: optimise a proxy too hard and the true goal falls. Gao et al. (2022) measured the gold reward rising, then falling.
+> - For R1-Zero, the authors refused outcome and process reward models for three reasons. They are reward hacking in large-scale RL, the cost of retraining, and a more complex pipeline.
+> - Reward hacking is Goodhart's law in RL: optimise a proxy too hard and the real goal can suffer. Gao et al. (2022) let a large model play the truth and saw its score rise, then fall.
 > - Their fit, $$d(\alpha - \beta \log d)$$, has its peak at $$d^\star = e^{\alpha/\beta - 1}$$. A better reward model moves the peak out and does not remove it.
 > - Rules can be hacked too: a "the answer appears somewhere" rule pays a list of numbers on 90.2% of GSM8K. But a rule's holes are visible and easy to close.
 > - Table 1 fixes only the structure. It does not ask for reflection or any strategy, so the prompt does not ask for the reasoning habits that appear later.
@@ -788,4 +808,4 @@ Next: [Part 4, R1-Zero and the aha moment](part-4-r1-zero-and-the-aha-moment.md)
 
 ## The paper and the code
 
-Paper: [arXiv 2501.12948](https://arxiv.org/abs/2501.12948) · Official repo: [deepseek-ai/DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1) · Our scripts: [code/papers/deepseek-r1](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)
+Paper: [v1, January 2025](https://arxiv.org/abs/2501.12948v1) (our page numbers), [long version v2, January 2026](https://arxiv.org/abs/2501.12948v2) · Official repo: [deepseek-ai/DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1) · Our scripts: [code/papers/deepseek-r1](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)

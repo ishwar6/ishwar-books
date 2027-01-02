@@ -22,7 +22,10 @@
   "nvidia_smi": {
     "gpu_GB": 85.520809984,
     "tp2_chats_at_80": 2,
-    "tp2_chats": 9
+    "tp2_chats": 9,
+    "usable_GB": 76.96872898560001,
+    "tp4_chats": 124,
+    "tp8_chats": 353
   },
   "limit_8B": {
     "input_table_GB": 1.050673152,
@@ -69,6 +72,24 @@
     "one_copy": 160,
     "two_copies": 80
   },
+  "tp16_projections": {
+    "extra_GB": 8.455716864,
+    "chats": 78,
+    "extra_read_ms": 0.15775591164179104
+  },
+  "stage_405b": {
+    "read_ms": 16.405830457313435,
+    "talk_ms": 1.7738022399999998,
+    "hop_ms": 0.030971519999999995
+  },
+  "8b_two_gpus": {
+    "copies_tok_s": 4252.2588405146735,
+    "tp2_tok_s": 4787.446131433827,
+    "copies_ms": 15.050824138507464,
+    "tp2_ms": 13.36829663310116,
+    "copies_chats": 104,
+    "tp2_chats": 119
+  },
   "pipeline": {
     "idle_12_passes": 0.2,
     "idle_one_chat": 0.75,
@@ -107,7 +128,20 @@
     "prompts_per_s": 18.62645149230957
   },
   "dsv3_prefill": {
-    "ms": 48.9056827120728
+    "ms": 48.9056827120728,
+    "ms_1024": 4.95424229338726,
+    "ms_32768": 322.7780821393731,
+    "ethernet_trip_ms": 46.05345792,
+    "ethernet_left_ms": 0.75497472
+  },
+  "slice_256": {
+    "slice_ms": 8.317856156084936,
+    "decode_ms": 1.0353892821031345,
+    "reading_ms": 10.400259275053305
+  },
+  "longest_in_half_a_second": {
+    "tokens": 12756,
+    "share_of_long_prompts": 0.5945506811648544
   },
   "interference": {
     "step_ms": 11.400259275053306,

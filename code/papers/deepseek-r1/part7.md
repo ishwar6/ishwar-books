@@ -16,23 +16,23 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 > [!PAPER] · §3 · page 11
 > [![The first lines of the Benchmarks paragraph of Section 3, with MMLU, GPQA Diamond, SimpleQA and SWE-Bench Verified highlighted](/img/papers/deepseek-r1/p7-benchmarks.png)](/img/papers/deepseek-r1/p7-benchmarks.png)
 >
-> **What it says:** "We evaluate models on MMLU, MMLU-Redux, MMLU-Pro, C-Eval, and CMMLU, IFEval, FRAMES, GPQA Diamond, SimpleQA, C-SimpleQA, SWE-Bench Verified" and more.
+> **What it says:** in our words: the models take MMLU, MMLU-Redux, MMLU-Pro, C-Eval, CMMLU, IFEval, FRAMES, GPQA Diamond, SimpleQA, C-SimpleQA, SWE-Bench Verified and more. The paper cites a source for each one.
 >
 > **What it means:**
 >
-> A benchmark is a fixed set of questions with known answers, so two models can sit the same exam. The list is long because no single exam tests everything. A model can be strong at contest maths and weak at facts, and the paper wants to show both sides.
+> A benchmark is a fixed set of tasks with a fixed way to score them, so two models can sit the same exam. The list is long because no single exam tests everything. A model can be strong at contest maths and weak at facts, and the paper wants to show both sides.
 >
-> One danger no error bar shows is **contamination**: a test question, or its solution, may sit in the training text. The later version of the paper describes a filter for this. It removed texts that share a run of 10 tokens with a test question, about six million of them for maths alone.
+> One danger no error bar shows is **contamination**: a test question, or its solution, may sit in the training text. The later version of the paper describes a filter for this. It removed texts that share a run of 10 tokens with a test question or its reference solution. For maths alone, that was about six million possible pre-training texts.
 >
-> The names look like a random pile, but they fall into a few groups. Each group asks a different question about the model. The table below sorts them the way Table 4 of the paper does.
+> The names look like a random pile, but they fall into a few groups. Each group asks a different question about the model. Table 4 of the paper has four groups: English, Code, Math and Chinese. The table below sorts them more finely, by the skill they test.
 
 | Group | Benchmarks | What a question looks like |
 |---|---|---|
 | Knowledge | MMLU, MMLU-Redux, MMLU-Pro, GPQA Diamond | A multiple-choice question from school or university subjects. GPQA Diamond is graduate-level science, written so that a web search does not help. |
 | Facts | SimpleQA, C-SimpleQA (Chinese) | A short question with one fact as the answer, such as a date or a name. |
-| Reading | DROP, FRAMES | Answer from a long text or several documents: find the numbers, then compute. |
+| Reading | DROP, FRAMES | DROP: read a passage, then count or compute. FRAMES: combine facts from several documents. |
 | Following instructions | IF-Eval | "Write 3 paragraphs, no commas." A program checks the format. |
-| Open-ended writing | AlpacaEval 2.0, ArenaHard | A free request, like "plan a trip". Another model judges the answer. |
+| Open-ended requests | AlpacaEval 2.0, ArenaHard | A free request, like "plan a trip" or "write this program". Another model judges the answer. |
 | Code | LiveCodeBench, Codeforces, SWE Verified, Aider-Polyglot | Contest problems with hidden tests, or a real bug to fix in a real repository. |
 | Maths | AIME 2024, MATH-500, CNMO 2024 | A competition problem with one exact answer. |
 | Chinese | CLUEWSC, C-Eval, C-SimpleQA | Chinese versions of reading, knowledge and facts. |
@@ -46,7 +46,7 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 >
 > Maths has one right answer, so a program can grade it. "Plan a trip to Kyoto" has no single right answer. AlpacaEval 2.0 and ArenaHard solve this with a referee: a strong model reads two answers and says which one is better. Here the referee is GPT-4-Turbo-1106.
 >
-> Model referees have a known weakness: they tend to prefer the longer answer, even when it is not better. R1 makes this worse, because its full output contains thousands of tokens of thinking. If the referee saw all of it, R1 could win on length alone. So the authors show the referee only the final summary, the part a user reads after the thinking. The last RL stage (§2.3.4, [Part 5](part-5-the-r1-pipeline.md)) also judged helpfulness on the summary only.
+> Model referees have a known weakness: they tend to prefer the longer answer, even when it is not better. R1 makes this worse, because its full output contains thousands of tokens of thinking. If the referee saw all of it, R1 could win on length alone. So the authors show the referee only the final summary, the part a user reads after the thinking. The last RL stage (§2.3.4, [Part 5](r1-data-mix-and-the-last-rl-stage.md)) also judged helpfulness on the summary only.
 
 > [!DEFINITION] LLM as a judge, and length bias
 > An **LLM judge** is a language model that grades the answers of another model, usually by comparing two answers to the same request. **Length bias** is its habit of preferring the longer answer. AlpacaEval 2.0 reports a "length-controlled" win rate (LC-winrate) that corrects for it.
@@ -62,7 +62,7 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 >
 > A **few-shot** prompt shows the model a few solved examples before the real question. A **zero-shot** prompt asks the question with no examples. For older models, a few examples helped a lot: they showed the format and the style of the answer. Many benchmarks were built in that time, so their official prompts are few-shot.
 >
-> For R1 the examples get in the way. The examples in such prompts carry short worked solutions. R1 was trained to write long reasoning, then a summary. A prompt full of short solutions pulls it toward the short style it learned to leave behind. So the authors rewrite those prompts as zero-shot. They come back to this in §5 as a limit, and we test it on the small model there.
+> For R1, the authors report that worked examples may hurt. They do not say why. One possible reason: R1 was trained to write long reasoning, and it may copy the short style of the examples. So the authors rewrite those prompts as zero-shot. They come back to this in §5 as a limit, and we test it on the small model there.
 
 > [!PAPER] · §3 · page 12
 > [![The rest of the Evaluation Prompts paragraph, with 10 Div.2 contests, expected ratings and percentages of competitors, agentless framework and capped at a maximum of 32,768 tokens highlighted](/img/papers/deepseek-r1/p7-code-setup.png)](/img/papers/deepseek-r1/p7-code-setup.png)
@@ -75,7 +75,7 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 >
 > SWE-Bench Verified gives the model a real bug in a real Python project. "Agentless" means a fixed pipeline: find the file, write a patch, run the tests. The model does not explore the repository on its own. Aider asks for edits in a "diff" format: the model writes only the changes, not the whole file.
 >
-> The last sentence matters most for a reasoning model. 32,768 tokens is the budget for thinking plus the answer. An answer that has not finished at that point is cut, and a cut answer has no final result, so it counts as wrong.
+> The last sentence matters most for a reasoning model. 32,768 tokens is the budget for thinking plus the answer. An answer that has not finished at that point is cut. The paper does not say how it grades a cut answer. In our own run below, we grade only the text after the thinking.
 
 ## Baselines {§3}
 
@@ -86,9 +86,9 @@ A score of 79.8 on a maths test sounds like one clean number. Behind it are choi
 >
 > **What it means:**
 >
-> Five models stand next to R1: DeepSeek-V3 (the chat model from the same base), Anthropic's Sonnet 3.5, GPT-4o, o1-mini and o1-1217. The authors ran four of them. They could not run o1-1217, so they took its numbers from "official reports".
+> Five models stand next to R1: DeepSeek-V3 (the chat model from the same base), Anthropic's Sonnet 3.5, GPT-4o, o1-mini and o1-1217. The authors say that o1-1217 was hard to access from China, so they took its numbers from "official reports".
 >
-> This has two consequences for Table 4. First, o1-1217 has a "-" where the authors had no reported number. Second, its numbers come from a different setup: other prompts, other sampling, maybe other grading. When R1 and o1-1217 differ by one point, the two setups may explain the gap as well as the two models.
+> This has two consequences for Table 4. First, o1-1217 has a "-" where the authors had no reported number. Second, its prompts, sampling and grading may differ from those used for R1. When the two differ by one point, the setups may explain the gap as well as the models.
 
 ## Evaluation setup {§3}
 
@@ -169,7 +169,7 @@ Model B always solves 24 of the questions and never solves the other 6. Then $$x
 
 {{FIG:rk7_two|In short: two models with the same score of 0.8 on 30 questions, 64 answers each. Model A has a chance of 0.8 on every question, and its error is 0.9 points. Model B solves 24 and never solves 6, and its error is 7.3 points.}}
 
-With $$k = 1$$ the two parts always add up to $$p(1-p)$$, for any mix of questions. More samples can only lower that. So $$\sqrt{p(1-p)/n}$$ is the largest the error can be, and it is what we can compute from the paper, which gives no error bars.
+With $$k = 1$$ the two parts always add up to $$p(1-p)$$, for any mix of questions. More samples can only lower that. So $$\sqrt{p(1-p)/n}$$ is the largest the error can be for a model whose true score is $$p$$. We do not know $$p$$, so we put the measured score in its place. The result is a careful estimate, not a strict limit. The paper gives no error bars.
 
 For the difference between two scores, square the two errors, add them, and take the root:
 
@@ -179,16 +179,18 @@ $$
 
 This is §4.1 of the same paper. It holds for two independent measurements, by the same rule that variances add up. Models that sit the same exam usually find the same questions hard, and then the true error of the difference is smaller. If they failed on different questions, it would be a little larger. Only the scores of each question could tell, and the paper does not print them.
 
-| AIME 2024 | gap in points | standard error, if independent | gap / error |
+| AIME 2024 | gap in points | estimated standard error, if independent | gap / error |
 |---|---|---|---|
 | R1 against o1-1217 | 0.6 | 10.4 | 0.06 |
 | R1 against DeepSeek-V3 | 40.6 | 11.5 | 3.5 |
 
-So these scores do not show that R1 is better than o1-1217, or worse. "On par", the paper's own words, is a fair reading. The jump from V3 to R1 is 3.5 times its error, far too large for luck of this kind.
+So these scores do not show that R1 is better than o1-1217, or worse. They also do not prove that the two are equal: a real gap of several points could hide here. The paper says "on par". The jump from V3 to R1 is 3.5 estimated standard errors, if the two measurements were independent. The true errors need the score of each question.
 
 ### Greedy against sampling, on the 1.5B model
 
-The paper's claim about greedy decoding is easy to test on the small model. We took the first 8 problems of MATH-500 that have no drawing. For each one, the released DeepSeek-R1-Distill-Qwen-1.5B wrote one greedy answer and 4 sampled answers at the paper's settings. The prompt is the one the model card recommends. It is the problem, then "Please reason step by step, and put your final answer within \boxed{}". The run used a Mac (mps, bfloat16) and a limit of 2,048 new tokens per answer, not the paper's 32,768.
+The paper's claim about greedy decoding is easy to test on the small model. We took the first 8 problems of MATH-500 that have no drawing. For each one, the released DeepSeek-R1-Distill-Qwen-1.5B wrote one greedy answer and 4 sampled answers at $$T = 0.6$$ and top-p 0.95, as in the paper. The prompt is the one the model card recommends. It is the problem, then "Please reason step by step, and put your final answer within \boxed{}". The run used a Mac (mps, bfloat16) and a limit of 2,048 new tokens per answer, not the paper's 32,768.
+
+One setting came from the library. We did not set top-k, so Transformers used its default: keep the 50 most likely tokens, then apply top-p.
 
 The only difference between the two modes is one line:
 
@@ -196,7 +198,9 @@ The only difference between the two modes is one line:
     kw = dict(do_sample=True, temperature=TEMP, top_p=TOP_P) if sample else dict(do_sample=False, temperature=None, top_p=None)
 ```
 
-math-verify grades the text after `</think>`. An answer that never closes its thinking has no final answer and counts as wrong. We measure repetition three ways. The repeated 4-gram rate is the share of 4-token windows that already appeared earlier in the same answer. A loop is a tail of 512 tokens that repeats with a fixed period. The last measure is the longest block of tokens that an answer writes twice.
+math-verify grades only the text after `</think>`, the summary. It accepts any matching result that it can read there, in a box or not. An answer that never closes its thinking has no summary and counts as wrong. In this run, every summary that the limit cut scored 0, and every accepted summary held a right box.
+
+We measure repetition three ways. The repeated 4-gram rate is the share of 4-token windows that already appeared earlier in the same answer. A loop is a tail of 512 tokens that repeats with a fixed period. The last measure is the longest block of tokens that an answer writes twice.
 
 ```python
 def rep_rate(ids, n=4):
@@ -222,7 +226,7 @@ The output, with the few-shot rows left for [§5](r1-failed-ideas-and-limits.md#
 ```text
 model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B, device mps, bfloat16
 8 MATH-500 problems (the first 8 without a drawing), max_new_tokens 2048
-greedy: 1 answer each; sampling: 4 answers each at T=0.6, top-p=0.95
+greedy: 1 answer each; sampling: 4 answers each at T=0.6, top-p=0.95, top-k=50 (the default of the library)
 
 == greedy
   problem              lvl  gold            tokens  hit-limit  rep4   tail-rep4  loop  correct
@@ -267,25 +271,31 @@ greedy: 1 answer each; sampling: 4 answers each at T=0.6, top-p=0.95
 
 {{FIG:p7_greedy|Our run on 8 MATH-500 problems with a 2,048-token limit. Greedy and zero-shot sampling score about the same, and every wrong answer was one cut by the limit. The few-shot prompt is tested where the paper comes to it, in §5.}}
 
-The honest result first: **we did not see the repetition the paper describes.** No greedy answer ended in a loop. The repeated 4-gram rate is 0.272 for greedy and 0.261 for sampling, almost the same. The longest block written twice is 52 tokens, and it is not a loop. The model recomputes a short list of products while it checks its work.
+The honest result first: **our run is too small to confirm the repetition the paper describes.** No greedy answer ended in a loop. The repeated 4-gram rate is 0.272 for greedy and 0.261 for sampling. In the last 512 tokens the order turns round: 0.183 against 0.192.
 
-Our test is small. The paper's claim is about outputs of up to 32,768 tokens from a far larger model, and a loop needs room to form. A 2,048-token limit cuts most long answers before that could happen.
+The longest block written twice is 52 tokens, and it is not a loop. The model recomputes a short list of products while it checks its work.
 
-What we did see is the cut itself. Greedy hit the limit on 3 of 8 problems, sampling on 11 of 32 answers. Every answer that finished was right: 5 of 5 for greedy, 21 of 21 for sampling. So every wrong answer here is an unfinished one. We cannot say how many of them would have ended right with more tokens, because hard problems also make long answers. The paper allows 32,768 tokens.
+Our test is small. The paper's claim is about outputs of up to 32,768 tokens from a far larger model. The paper also does not say how it measures repetition. We cannot know what our answers would do after 2,048 tokens.
 
-Twenty-one of 21 does not mean "always right". A model that is right 87% of the time would do that once in 20 tries, because $$0.867^{21} = 0.05$$.
+What we did see is the cut itself. Greedy hit the limit on 3 of 8 problems, sampling on 11 of 32 answers. Every answer that finished was right: 5 of 5 for greedy, 21 of 21 for sampling. So every wrong answer here is an unfinished one.
 
-We had only one checkpoint, so we could not test the claim about checkpoints. But we did see how coarse a greedy score is. On the problem with gold answer $$90^\circ$$, greedy gives 0, but 2 of 4 samples are right, so pass@1 for that problem is 0.5. On the $$\frac{14}{3}$$ problem, greedy gives 1 and sampling gives 3 of 4. Greedy rounds each problem to 0 or 1; sampling keeps the fraction.
+Some of these had the result already. Of the 14 cut answers, 3 hold the right answer in a box inside the thinking, but the cut came before the summary gave it. Our grader does not read the thinking. We cannot say how many of the others would have ended right with more tokens.
 
-Over 8 problems, greedy scores 0.625 and the sampled pass@1 is 0.656. Compare the two problem by problem: the mean gap is 3.1 points with a standard error of 7.4, so it means nothing.
+Twenty-one of 21 does not mean "always right". Take 21 independent tries with a chance of 86.7% each. All of them succeed about once in 20 times, because $$0.867^{21} = 0.05$$. Our 21 answers are not even independent: they come from only six problems.
+
+We had only one checkpoint, so we could not test the claim about checkpoints. But we did see how coarse a greedy score is. On the problem with gold answer $$90^\circ$$, greedy gives 0, but 2 of 4 samples are right, so pass@1 for that problem is 0.5. On the $$\frac{14}{3}$$ problem, greedy gives 1 and sampling gives 3 of 4. Greedy decoding gives one answer, which scores 0 or 1. Sampling estimates the share of answers that are right.
+
+Over 8 problems, greedy scores 0.625 and the sampled pass@1 is 0.656. Compare the two problem by problem, sampling minus greedy. The gaps are $$-0.25$$ on one problem, $$0.5$$ on another, and 0 on the other six.
+
+Their mean is $$0.25/8 = 0.031$$, or 3.1 points. For the error, take the sample standard deviation of the eight gaps. Their squared distances from the mean add up to 0.3047. Divide by $$8 - 1 = 7$$ and take the root: 0.209. Divide that by $$\sqrt{8}$$, and you get 0.074, or 7.4 points. The gap is smaller than its error, so this run cannot say which mode scores better.
 
 > [!TAKEAWAYS]
 > - **Scores depend on the setup.** R1 is scored mostly zero-shot (DROP stays 3-shot), with up to 32,768 tokens. The default is 4 to 64 sampled answers at temperature 0.6 and top-p 0.95. An LLM judge sees only the final summary.
 > - **pass@1 is the share of right answers**, averaged over the questions. It estimates the chance that one sampled answer is right.
-> - **A score has an error bar.** With $$n$$ questions, the standard error is at most $$\sqrt{p(1-p)/n}$$. For R1 on the 30 problems of AIME that is 7.3 points.
+> - **A score has an error bar.** With $$n$$ independent questions, a careful estimate of the standard error is $$\sqrt{p(1-p)/n}$$. For R1 on the 30 problems of AIME that is 7.3 points.
 > - **More samples remove only one kind of luck.** They cannot remove the luck of which questions are on the test.
-> - **R1 and o1-1217 are level on AIME.** The gap of 0.6 points is far inside the noise. The gap of 40.6 points between R1 and V3 is not.
-> - **Our small run did not show greedy loops.** On 8 problems with 2,048 tokens, greedy scored 0.625 and sampling 0.656. Every wrong answer was cut by the token limit.
+> - **AIME cannot separate R1 and o1-1217.** The published scores differ by 0.6 points. They prove neither that one model is better nor that the two are equal. The gap of 40.6 points between R1 and V3 is 3.5 estimated standard errors, if the two measurements were independent.
+> - **Our small run settles nothing about greedy decoding.** On 8 problems with 2,048 tokens, greedy scored 0.625 and sampling 0.656. No answer ended in a loop, and every wrong answer was cut by the token limit.
 
 **Next:** [Pass@k, majority vote and Table 4](r1-pass-at-k-voting-and-table-4.md): what many tries and a vote are worth, and then R1's full results.
 
@@ -323,14 +333,16 @@ The paper reports only pass@1, but it cites pass@k from Chen et al. (2021). With
 > The chance that at least one of $$k$$ answers to a question is right. The benchmark score averages it over all questions. pass@1 is the special case $$k = 1$$: the chance that a single answer is right. More tries never lower the score, so pass@k grows with $$k$$.
 
 $$
-\text{pass@}k = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}
+\widehat{\text{pass@}k} = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}
 $$
 
-Read it for one question. $$n$$ is the number of samples we drew, $$c$$ how many of them are right, and $$k$$ the number of tries we allow. $$\binom{n}{k}$$, read "n choose k", is the number of ways to pick $$k$$ items from $$n$$. The fraction is the share of picks that hold only wrong answers. The score of a benchmark is the mean of this over all questions.
+Read it for one question. The hat means "an estimate": the true pass@k is about new answers, and we only have the ones we drew. $$n$$ is the number of samples we drew, $$c$$ how many of them are right, and $$k$$ the number of tries we allow. $$\binom{n}{k}$$, read "n choose k", is the number of ways to pick $$k$$ items from $$n$$. The fraction is the share of picks that hold only wrong answers.
 
-A tiny example you can check by hand: $$n = 5$$ samples, $$c = 2$$ right, $$k = 2$$ tries. Call the right samples A and B and the wrong ones x, y and z. There are $$\binom{5}{2} = 10$$ pairs. The pairs with no right sample are x-y, x-z and y-z: $$\binom{3}{2} = 3$$ of them. So pass@2 is $$1 - 3/10 = 0.7$$. Seven of the ten pairs hold a right answer.
+The score of a benchmark is the mean of this over all questions.
 
-{{FIG:sk7_pairs|In short: 5 answers, 2 of them right, give 10 possible pairs. Only 3 pairs hold no right answer, so 7 of 10 do, and pass@2 is 0.7.}}
+A tiny example you can check by hand: $$n = 5$$ samples, $$c = 2$$ right, $$k = 2$$ tries. Call the right samples A and B and the wrong ones x, y and z. There are $$\binom{5}{2} = 10$$ pairs. The pairs with no right sample are x-y, x-z and y-z: $$\binom{3}{2} = 3$$ of them. So the estimate of pass@2 is $$1 - 3/10 = 0.7$$. Seven of the ten pairs hold a right answer.
+
+{{FIG:sk7_pairs|In short: 5 answers, 2 of them right, give 10 possible pairs. Only 3 pairs hold no right answer, so 7 of 10 do, and the estimate of pass@2 is 0.7.}}
 
 With $$k = 1$$ the formula becomes $$1 - \frac{n-c}{n} = \frac{c}{n}$$, the share of right samples. That is exactly the paper's pass@1. So the paper's formula is the $$k = 1$$ case of Chen et al.'s.
 
@@ -350,7 +362,7 @@ $$
 \frac{\binom{n-c}{k}}{\binom{n}{k}} = \prod_{i=n-c+1}^{n} \left(1 - \frac{k}{i}\right)
 $$
 
-The product has $$c$$ factors, one per right sample. As long as at least $$k$$ samples are wrong, each factor is a number between 0 and 1. (With fewer wrong samples, every pick holds a right one, and pass@k is 1.) No big numbers appear. For the tiny example, $$n = 5$$ and $$c = 2$$ give the factors $$i = 4$$ and $$i = 5$$: $$(1 - 2/4)(1 - 2/5) = 0.5 \times 0.6 = 0.3$$. One minus 0.3 is 0.7 again.
+The product has $$c$$ factors, one per right sample. As long as at least $$k$$ samples are wrong, each factor is a number between 0 and 1. (With fewer than $$k$$ wrong samples, every pick holds a right one, and the estimate of pass@k is 1.) No big numbers appear. For the tiny example, $$n = 5$$ and $$c = 2$$ give the factors $$i = 4$$ and $$i = 5$$: $$(1 - 2/4)(1 - 2/5) = 0.5 \times 0.6 = 0.3$$. One minus 0.3 is 0.7 again.
 
 ### pass@k in code
 
@@ -368,7 +380,7 @@ def pass_at_k_product(n, c, k):
     return 1 - all_wrong
 ```
 
-The first test handles a corner case. If there are fewer than $$k$$ wrong samples, you cannot pick $$k$$ wrong ones, so the chance of at least one right answer is 1. Then the loop multiplies the $$c$$ factors $$(1 - k/i)$$, which is the chance that all $$k$$ picks are wrong.
+The first test handles a corner case. If there are fewer than $$k$$ wrong samples, you cannot pick $$k$$ wrong ones, so the estimate is 1. Then the loop multiplies the $$c$$ factors $$(1 - k/i)$$, which is the chance that all $$k$$ picks are wrong.
 
 **Method 2: the formula as written, with exact integers**, and the numpy one-liner that Chen et al. print in their Figure 3. A brute-force check lists every subset.
 
@@ -438,9 +450,11 @@ true success rate per sample q = 0.1, n = 16, k = 8, 200,000 simulated questions
   unfinished answers     pass@1 0.250  cons (tie=fraction) 1.00  cons (tie=first) 1   own == lib: True
 ```
 
-The ten pairs of the tiny example give 0.700 by listing, by the formula and by the product. Over all the cases, the methods differ by at most $$2.2 \cdot 10^{-16}$$, the rounding error of a float. The table is the useful part. With 16 samples of which only 2 are right, pass@1 is 0.125, but pass@8 is already 0.767.
+The ten pairs of the tiny example give 0.700 by listing, by the formula and by the product. Over all the cases, the methods differ by at most $$2.2 \cdot 10^{-16}$$, the rounding error of a float. The table is the useful part. With 16 samples of which only 2 are right, the estimate of pass@1 is 0.125, but that of pass@8 is already 0.767.
 
-{{FIG:p7_passk|pass@k from our estimator, for 16 samples of which c are right. Even one right sample in 16 gives pass@8 = 0.5: a model that rarely finds the answer still finds it often when it may try many times.}}
+One warning about its edge. At $$k = n$$, a single right sample gives an estimate of 1, which says little about new answers. If the true chance is 1 in 16, then 8 new tries succeed with chance $$1 - (15/16)^8 = 0.403$$.
+
+{{FIG:p7_passk|pass@k from our estimator, for 16 samples of which c are right. One right sample in 16 already gives an estimate of 0.5 for pass@8. Each curve is an estimate from the samples drawn, so its right end says little about new answers.}}
 
 The third block of the output tests the shortcut. The simulation gives each of 200,000 questions a true success rate of 0.1 per sample, draws 16 samples, and estimates pass@8. The true pass@8 is $$1 - 0.9^8 = 0.5695$$. Our estimator averages 0.5685, close to the truth. The shortcut $$1 - (1 - c/n)^k$$ averages 0.4898, far below. This is the bias Chen et al. warn about.
 
@@ -465,7 +479,7 @@ def cons_at_k_own(answers, gold, ties='fraction'):
     counts, first_seen = {}, {}
     for i, a in enumerate(answers):
         if a is None:
-            continue                            # an answer that never finished does not vote
+            continue                            # an answer with no result does not vote
         counts[a] = counts.get(a, 0) + 1
         first_seen.setdefault(a, i)
     if not counts:
@@ -479,7 +493,7 @@ def cons_at_k_own(answers, gold, ties='fraction'):
 
 Method 2 does the same with `collections.Counter(votes).most_common(1)` for the "first" rule, and `numpy.unique(..., return_counts=True)` for the "fraction" rule. The two methods agreed on all six cases.
 
-The code compares strings. Real maths answers need one more step first: $$90$$ and $$90^\circ$$ are the same answer here. So in our real runs, math-verify first puts equal answers into one group, and the groups get the votes.
+The code compares strings. Real maths answers need one more step first: $$90$$ and $$90^\circ$$ are the same answer here. So in our real runs, math-verify first puts equal answers into one group, and the groups get the votes. Every result that it can read after `</think>` votes there, even from an answer that was cut. Five cut few-shot answers voted in this way with a half-written result, and this did not change cons@4.
 
 The third case in the output shows the reason cons@64 can beat pass@1 by a lot. The right answer "12" appears in only 3 of 8 samples, so pass@1 is 0.375. But the wrong answers are all different, so "12" still wins the vote and cons@8 is 1.
 
@@ -493,11 +507,11 @@ One case by hand: 0.4 for the right answer, 0.6 for one wrong answer, and $$k = 
 | 0.3 | ten, 0.07 each | 0.300 | 0.573 | 0.996 |
 | 0.4 | one, 0.6 | 0.400 | 0.290 | 0.054 |
 
-{{FIG:rk7_vote|In short: a model is right 40% of the time. If its wrong answers scatter over three values, a vote of 64 is right 95.7% of the time. If they all agree on one wrong value, the vote is right only 5.4% of the time.}}
+{{FIG:rk7_vote|In short: a model is right 40% of the time. If its wrong answers spread evenly over three values, a vote of 64 is right 95.7% of the time. If they all agree on one wrong value, the vote is right only 5.4% of the time.}}
 
-The same pass@1 of 0.4 can become 0.957 or 0.054. So cons@64 measures something that pass@1 does not see: do the mistakes agree? This matters for a user too. A vote costs 64 answers, and it can make a common mistake look certain.
+The same pass@1 of 0.4 can become 0.957 or 0.054. Three wrong values are not enough by themselves. With chances of 0.5, 0.05 and 0.05, a vote of 64 is right only 19.9% of the time. So cons@64 measures something that pass@1 does not see: is one mistake more common than the right answer? This matters for a user too. A vote costs 64 answers, and it can make a common mistake look certain.
 
-In version 1 of the paper, R1-Zero went from 71.0 pass@1 to 86.7 cons@64 on AIME ([Part 4](part-4-r1-zero-and-the-aha-moment.md)). The later version gives 77.9 and the same 86.7. The likely reason is the same: wrong answers scatter, and right answers agree.
+In version 1 of the paper, R1-Zero went from 71.0 pass@1 to 86.7 cons@64 on AIME ([Part 4](part-4-r1-zero-and-the-aha-moment.md)). The later version gives 77.9 and the same 86.7. So on many problems the right answer was the most common one. The paper does not show the wrong answers, so we cannot say how much they scattered.
 
 <figure><img src="/img/papers/deepseek-r1/r1_part7_passk-run.png" alt="Terminal output of r1_part7_passk.py: pass@1 of eight answers, the worked pass@k example, the agreement check, the table for 16 samples, the bias simulation and six majority-vote cases" loading="lazy" /><figcaption>The output of r1_part7_passk.py, as it ran for this article.</figcaption></figure>
 
@@ -512,7 +526,7 @@ In version 1 of the paper, R1-Zero went from 71.0 pass@1 to 86.7 cons@64 on AIME
 >
 > Read the table one column pair at a time. R1 against V3 is the cleanest comparison, because both come from the same base model, DeepSeek-V3-Base, and both have 37B active of 671B total parameters. So the gaps come mostly from post-training: R1's long reasoning RL against V3's shorter chat training, which had some RL too. It is not a perfect experiment, because other steps and settings may differ as well.
 >
-> R1 against o1-1217 is the headline comparison, but it is less clean. Many o1-1217 cells are "-", and its numbers come from official reports, not from the authors' runs. On the rows that both have, R1 is within about four points of o1-1217, except on SimpleQA and Aider.
+> R1 against o1-1217 is the headline comparison, but it is less clean. Many o1-1217 cells are "-", and its numbers come from official reports, not from the authors' runs. On the rows from 0 to 100 that both have, R1 is within about four points of o1-1217, except on SimpleQA and Aider.
 >
 > The four highlighted rows are where R1 loses to a model it should beat. They teach the most, so we read them below with the paragraphs that explain them.
 
@@ -520,7 +534,7 @@ In version 1 of the paper, R1-Zero went from 71.0 pass@1 to 86.7 cons@64 on AIME
 
 The dot chart shows the pattern at a glance. The longest lines are in maths and code. AIME goes from 39.2 for V3 to 79.8 for R1, and CNMO from 43.2 to 78.8. The Codeforces percentile goes from 58.7 to 96.3.
 
-These are the tasks that reasoning RL trained on, with rewards a program can check. The rows about facts move less: MMLU goes from 88.5 to 90.8, and SimpleQA from 24.9 to 30.1. Knowledge tests that also need steps move more: MMLU-Pro from 75.9 to 84.0, and GPQA Diamond from 59.1 to 71.5.
+These are the kinds of tasks that reasoning RL trained on, with rewards a program can check. The rows about facts move less: MMLU goes from 88.5 to 90.8, and SimpleQA from 24.9 to 30.1. Knowledge tests that also need steps move more: MMLU-Pro from 75.9 to 84.0, and GPQA Diamond from 59.1 to 71.5.
 
 > [!PAPER] · §3.1 · page 13
 > [![The paragraph after Table 4, with enhanced accuracy in STEM-related questions, excels on FRAMES, its tendency to refuse answering certain queries after safety RL and accuracy of over 70% highlighted](/img/papers/deepseek-r1/p7-knowledge.png)](/img/papers/deepseek-r1/p7-knowledge.png)
@@ -529,13 +543,13 @@ These are the tasks that reasoning RL trained on, with rewards a program can che
 >
 > **What it means:**
 >
-> Knowledge tests mix subjects. A history question needs a fact; a physics question needs a fact and a few steps of computation. The authors say the gain comes from the second kind. That fits: RL trained on maths and science, so it improved the steps, not the facts.
+> Knowledge tests mix subjects. A history question needs a fact; a physics question needs a fact and a few steps of computation. The authors say that most of the gain comes from STEM questions: science, technology, engineering and maths. That fits the training, which had many such tasks. But these scores cannot separate better steps from better facts.
 >
 > SimpleQA tests facts alone, and here R1 (30.1) beats V3 (24.9) but stays far below o1-1217 (47.0). Reasoning cannot invent a fact the model never stored. The paper does not explain the gap to o1-1217.
 >
-> C-SimpleQA is the odd one: R1 gets 63.7 and V3 gets 68.0. The reason is not knowledge but refusals. The last RL stage ([Part 5](part-5-the-r1-pipeline.md)) trained R1 to be harmless, and it learned to refuse some questions. A refusal scores zero on a fact test. The authors say that without safety RL the score would pass 70. This is a common trade: safety training costs some points on benchmarks that never needed safety.
+> C-SimpleQA is the odd one: R1 gets 63.7 and V3 gets 68.0. The reason is not knowledge but refusals. The last RL stage ([Part 5](r1-data-mix-and-the-last-rl-stage.md)) trained R1 to be harmless, and it learned to refuse some questions. A refusal scores zero on a fact test. The authors say that without safety RL the score would pass 70. This is a common trade: safety training costs some points on benchmarks that never needed safety.
 
-> [!PAPER] · §3.1 · page 13
+> [!PAPER] · §3.1 · pages 13-14
 > [![The IF-Eval and open-ended paragraph, with instruction-following data during the final stages, generalization benefits of large-scale and average of 689 tokens on ArenaHard and 2,218 characters on AlpacaEval 2.0 highlighted](/img/papers/deepseek-r1/p7-ifeval.png)](/img/papers/deepseek-r1/p7-ifeval.png)
 >
 > **What it says:** "DeepSeek-R1 also delivers impressive results on IF-Eval [...] the summary lengths generated by DeepSeek-R1 are concise, with an average of 689 tokens on ArenaHard and 2,218 characters on AlpacaEval 2.0. This indicates that DeepSeek-R1 avoids introducing length bias during GPT-based evaluations".
@@ -544,7 +558,7 @@ These are the tasks that reasoning RL trained on, with rewards a program can che
 >
 > Read the text next to the table. The text calls IF-Eval "impressive", but Table 4 gives R1 83.3, below V3 (86.1) and Sonnet 3.5 (86.5). So R1 is good at following format rules, but it is not the best in the table. The text credits the instruction-following data added in the last SFT and RL stages. In the Nature version, R1-Zero, which never saw such data, scored only 46.6 on IF-Eval.
 >
-> The open-ended rows are R1's biggest surprise. AlpacaEval 2.0 jumps from 70.0 for V3 to 87.6, and ArenaHard from 85.5 to 92.3. These are writing tasks, not maths. The authors read it as a sign that large-scale RL helps beyond the tasks it trained on.
+> The open-ended rows are R1's biggest surprise. AlpacaEval 2.0 jumps from 70.0 for V3 to 87.6, and ArenaHard from 85.5 to 92.3. These are open requests: writing and questions, but ArenaHard also has maths and programming. The authors read it as a sign that large-scale RL helps beyond the tasks it trained on.
 >
 > Then they answer the obvious doubt: did R1 win by writing longer? The judge saw only the summary, and those summaries are short: 689 tokens on average on ArenaHard, 2,218 characters on AlpacaEval 2.0. The paper does not give the lengths of the other models, so this is evidence against length bias, not proof.
 
@@ -590,10 +604,10 @@ Now read the numbers of Table 4 as ratings on this scale. The rating of o1-1217 
 > [!TAKEAWAYS]
 > - **pass@k is the chance that at least one of k answers is right.** Chen et al. estimate it without bias by $$1 - \binom{n-c}{k} / \binom{n}{k}$$. Our product form, math.comb and numpy agree to $$2.2 \cdot 10^{-16}$$.
 > - **The shortcut is biased.** With a true rate of 0.1 per sample, the true pass@8 is 0.5695. The unbiased estimator averages 0.5685; $$1 - (1 - c/n)^k$$ averages 0.4898.
-> - **A vote finds the most likely answer.** With a pass@1 of 0.4, a vote of 64 is right 95.7% of the time if the mistakes scatter, and 5.4% if they agree.
-> - **R1 wins where the reward is a program.** AIME rises from 39.2 (V3) to 79.8, CNMO from 43.2 to 78.8, Codeforces from the 58.7th to the 96.3rd percentile.
+> - **A vote finds the most likely answer.** Take a pass@1 of 0.4 and 64 votes. With three equally common mistakes the vote is right 95.7% of the time; if all mistakes agree, 5.4%.
+> - **R1 gains most where a program can check the answer.** AIME rises from 39.2 (V3) to 79.8, CNMO from 43.2 to 78.8, Codeforces from the 58.7th to the 96.3rd percentile.
 > - **Four losses teach the most.** IF-Eval (83.3 against V3's 86.1), SimpleQA (30.1 against o1-1217's 47.0), C-SimpleQA (63.7 against 68.0, from safety refusals) and Aider (53.3 against 61.7).
-> - **A rating gap is a win chance.** 400 points mean ten to one; the 32 points between o1-1217 and R1 mean 0.454.
+> - **A rating gap can be read as a win chance, if the chess model holds.** Then 400 points mean ten to one, and the 32 points between o1-1217 and R1 mean 0.454.
 
 **Next:** [Two failed ideas, and the limits of R1](r1-failed-ideas-and-limits.md): why process rewards and tree search did not work, and what R1 still cannot do.
 
@@ -615,18 +629,18 @@ covers: "§4.2, §5"
 >
 > **What it means:**
 >
-> Few papers report what did not work, and this section is short. It matters because in 2024 the two ideas below were the favourite guesses for how o1 worked. Many labs were building them. The authors say: we tried both, and at our scale they did not pay off.
+> Few papers report what did not work, and this section is short. The authors tried two known ideas for better reasoning: rewards for each step, and tree search. Their verdict: at our scale, they did not pay off.
 >
 > Note the careful wording. "Did not work for us, in our setup" is a weaker claim than "cannot work". Both ideas are still used for other jobs, as the paragraphs themselves say.
 
 ### Process reward models
 
 > [!DEFINITION] Process reward model (PRM)
-> A neural network that scores each step of a solution, not only the final answer. It is trained on solutions where people (or models) marked each step right or wrong. An **outcome reward** scores only the end result. Lightman et al. (2023) trained a PRM on 800,000 step labels and found it picked good solutions better than an outcome model.
+> A neural network that scores each step of a solution, not only the final answer. It is trained on solutions where people (or models) marked each step, for example as good, bad or neutral. An **outcome reward** scores only the end result. Lightman et al. (2023) trained a PRM on 800,000 step labels and found it picked good solutions better than an outcome model.
 
 A PRM is an attractive idea. With an outcome reward, a long solution that goes wrong in step 9 of 10 gets the same zero as nonsense. A teacher who marks each step can say "the first eight steps were good". That is a richer signal, and it should make learning faster.
 
-**From step scores to one score.** To compare whole solutions, a PRM must turn many step scores into one. Lightman et al. (their §2.6) ask for the chance that every step is right, and multiply:
+**From step scores to one score.** To compare whole solutions, a PRM must turn many step scores into one. Lightman et al. (their §2.6) ask for the chance that every step is right, and multiply. A neutral step counts as right:
 
 $$
 \text{score} = \prod_{t=1}^{m} r_t
@@ -634,13 +648,15 @@ $$
 
 $$m$$ is the number of steps. $$r_t$$ is the chance that step $$t$$ is right, as the model sees it after reading the steps before. The $$\prod$$ sign means "multiply all of them". The product comes from the rule for "and". Two steps are both right with the chance of step 1, times the chance of step 2 when step 1 is right. Repeat this for every step.
 
+This is a choice, not a law. The rule needs each $$r_t$$ to be the chance given that all steps before are right, and the network only reads their text. The authors also tried the smallest step score instead of the product, with a minor difference.
+
 By hand: ten steps at 0.95 each give $$0.95^{10} = 0.599$$. Now let one step look bad, at 0.1. The score falls to $$0.95^{9} \times 0.1 = 0.063$$. One bad step sinks the solution, and that is what we want.
 
 But look at long answers. Three hundred good steps at 0.99 each give $$0.99^{300} = 0.049$$. That is worse than the short solution with the bad step. The authors note this "slight bias against solutions with a larger number of steps" in their Appendix F. For school-length solutions it is slight. For an answer with thousands of tokens of thinking, it would punish exactly the long checking that makes R1 good.
 
 This is our reading; the R1 paper gives the three reasons below.
 
-{{FIG:rk7_chain|In short: the score of a solution is the product of its step scores. Ten good steps give 0.599, one bad step pulls that down to 0.063, and 300 very good steps end even lower, at 0.049.}}
+{{FIG:rk7_chain|In short: Lightman et al. multiply the step scores of a solution. Ten good steps give 0.599, one bad step pulls that down to 0.063, and 300 very good steps end even lower, at 0.049.}}
 
 > [!PAPER] · §4.2 · page 15
 > [![The PRM paragraph, with define a fine-grain step in general reasoning, determining whether the current intermediate step is correct, inevitably leads to reward and rerank the top-N responses highlighted](/img/papers/deepseek-r1/p7-prm.png)](/img/papers/deepseek-r1/p7-prm.png)
@@ -653,7 +669,9 @@ This is our reading; the R1 paper gives the three reasons below.
 >
 > **Is the step right?** Some steps are wrong but useful. "Assume x is positive" may be a guess the model later drops. A step can also be right but useless. Labelling needs a judge who understands the whole solution. Labels from a model are not reliable enough, and labels from people do not scale to millions of RL samples.
 >
-> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](part-3-rewards-and-the-template.md) explained why the authors avoided neural rewards for R1-Zero for this reason. The rule "is the boxed answer equal to the true answer" cannot be fooled in this way. The authors still grant PRMs two uses: reranking the top N answers a model wrote, and assisting guided search, as in Snell et al. (2024). Their negative verdict is narrower: in their large-scale RL experiments, the gain was small for the extra compute.
+> **Reward hacking.** A PRM is a neural network, and RL is very good at finding the inputs where a network gives a high score by mistake. [Part 3](part-3-rewards-and-the-template.md) explained why the authors avoided neural rewards for R1-Zero for this reason. A reliable rule that compares the boxed answer with the true one lowers this risk. Errors in reading or comparing answers can still pay for a wrong output.
+>
+> The authors still grant PRMs two uses: reranking the top N answers a model wrote, and assisting guided search, as in Snell et al. (2024). Their negative verdict is narrower: in their large-scale RL experiments, the gain was small for the extra compute.
 
 ### Monte Carlo Tree Search
 
@@ -683,7 +701,9 @@ $$
 
 $$W(a)$$ is the sum of those values. The back-up step adds each new value to $$W$$ and 1 to $$N$$, for every branch on the path. A branch with no visits has $$Q = 0$$ here. (In a game of two players, the value changes its sign at every move, because my win is your loss. In text there is only one player.)
 
-The rule is a design choice, and its shape does a job. $$Q$$ says "this went well". $$U$$ says "this looks promising and we hardly looked". Each visit to a branch makes the bottom of its $$U$$ larger, so its bonus shrinks. Each visit elsewhere makes the top larger, so the bonus of a neglected branch slowly grows. No branch is forgotten for ever, and in a long search $$Q$$ decides.
+The rule is a design choice, and its shape does a job. $$Q$$ says "this went well". $$U$$ says "this looks promising and we hardly looked".
+
+Each visit to a branch makes the bottom of its $$U$$ larger, so its bonus shrinks. Each visit elsewhere makes the top larger, so the bonus of a neglected branch slowly grows. If every branch has $$P(a) > 0$$ and the search keeps coming back, no branch is forgotten for ever. In a long search $$Q$$ decides.
 
 By hand, with $$c = 1$$ and three branches. The policy gives 0.5, 0.3 and 0.2. The visits so far are 4, 1 and 0, and the mean values are 0.2, 0.8 and 0. The root of all visits is $$\sqrt{5} = 2.236$$.
 
@@ -698,11 +718,11 @@ Branch 2 is next. Branch 3 was never tried and has no value yet, but it already 
 {{FIG:rk7_puct|In short: the search adds what it found (Q) and a bonus for what it hardly tried (U). Branch 2 wins with 1.135. Branch 3 has found nothing yet, but its bonus alone puts it above branch 1.}}
 
 > [!DEFINITION] Value model
-> A network that looks at a partial state, such as a board or the first half of a solution. It predicts the final outcome: the chance to win, or the chance that the finished solution will be right. In MCTS it replaces playing every game to the end.
+> A network that looks at a partial state, such as a board or the first half of a solution. It predicts the final outcome: the chance to win, or the chance that the finished solution will be right. In MCTS it judges a position without playing it to the end. AlphaGo mixed this with one fast simulated game; AlphaGo Zero dropped the simulated game.
 
 The appeal for language models is clear. Treat the reasoning as a game. A node is a partial solution, a move is the next piece of text, and a win is a right final answer. Search the tree at answer time, and use the best paths found by search as training data. The model then gets better, its search gets better, and the loop repeats, as in AlphaZero.
 
-> [!PAPER] · §4.2 · page 15
+> [!PAPER] · §4.2 · pages 15-16
 > [![The first MCTS paragraph, with breaking answers into smaller parts, multiple tags, guided by a pre-trained value and unlike chess, where the search space is relatively well-defined highlighted](/img/papers/deepseek-r1/p7-mcts-a.png)](/img/papers/deepseek-r1/p7-mcts-a.png)
 >
 > **What it says:** "This approach involves breaking answers into smaller parts to allow the model to explore the solution space systematically. [...] we first use collected prompts to find answers via MCTS guided by a pre-trained value model. Subsequently, we use the resulting question-answer pairs to train both the actor model and the value model". "First, unlike chess, where the search space is relatively well-defined, token generation presents an exponentially larger search space."
@@ -720,11 +740,11 @@ The appeal for language models is clear. Treat the reasoning as a game. A node i
 >
 > **What it means:**
 >
-> $$b^d$$ is the number of different games: $$b$$ choices at each of $$d$$ moves. For Go, $$250^{150}$$ is a number with 360 digits. Nobody can search that. MCTS works anyway. The policy network sends most visits to a few good moves at each node. The value network stops the search long before the end of the game.
+> $$b^d$$ is the number of different games: $$b$$ choices at each of $$d$$ moves. For Go, $$250^{150}$$ is a number with 360 digits. Nobody can search that. MCTS works anyway. The policy network sends most visits to a few good moves at each node. The value network judges a position long before the end of the game, and AlphaGo mixed that with the result of a fast simulated game.
 >
 > Now replace the board with text. A model with a vocabulary of 151,665 tokens has 151,665 legal "moves" at every step. A reasoning answer is not 150 moves long but thousands of tokens. Even if a good policy keeps only a few tokens per step, the tree is far too large to search. We measure its size below.
 
-How large is the tree for a real model? A full vocabulary is the wrong count, because no policy considers every token. A better count asks the model itself. At each step of an answer, how many tokens does top-p sampling at the paper's settings actually allow? That gives the branching factor at each step of the one path the model actually took.
+How large is the tree for a real model? A full vocabulary is the wrong count, because no policy considers every token. A better count asks the model itself. At each step of an answer, how many tokens does top-p sampling at the paper's settings allow? We count this without the library's top-k of 50, which was on when the answers were written. That gives the branching factor at each step of the one path the model actually took.
 
 We ran one forward pass over each of the 32 zero-shot sampled answers. At every step we sort the next-token probabilities and count how many tokens it takes to reach 0.95:
 
@@ -761,9 +781,11 @@ digits = str(prod)
   a tree of depth 150 with our median nucleus at T=0.6: 1^150 = 10^0.0
 ```
 
-{{FIG:p7_nucleus|Nucleus sizes over 51,452 steps of our sampled answers. At the paper's temperature of 0.6, 71.9% of steps allow only one token. The rest allow a few, and the largest nucleus we saw had 22 tokens.}}
+{{FIG:p7_nucleus|Nucleus sizes at the 51,452 token positions of our sampled answers, without top-k. At the paper's temperature of 0.6, 71.9% of positions have only one token in the nucleus. The others have a few, and the largest nucleus we saw had 22 tokens.}}
 
-The numbers hold a surprise. At $$T = 0.6$$ the median nucleus has one token, and 71.9% of the steps allow no choice at all. The model is sure of most tokens: the end of a word, the next symbol of an equation. Choices appear at a few places, like which method to try or whether to write "Wait". So a model-guided tree is narrow, not wide.
+The numbers hold a surprise. At $$T = 0.6$$ the median nucleus has one token, and at 71.9% of the token positions there is no other. The model is sure of most tokens: the end of a word, the next symbol of an equation. Choices appear at a few places, like which method to try or whether to write "Wait". So the paths we sampled are narrow, token by token.
+
+A search over reasoning steps is another matter. One step holds many tokens, so a few small choices inside it can make very many different steps. We did not measure how many steps DeepSeek's search could choose from at a node.
 
 It is also deep. Take one finished answer of 1,997 tokens and multiply its nucleus sizes. The product is $$10^{182.1}$$, and both methods agree to the digit count of 183. Read this number with care.
 
@@ -773,7 +795,7 @@ As an order of magnitude, the number still makes the point. A tree with this sch
 
 {{FIG:p7_tree|The size of four search trees, as the number of digits. Chess and Go come from the AlphaGo paper. The two blue bars are for one of our 1,997-token answers: a hypothetical tree that repeats this answer's nucleus size at every step, and the paths through the whole vocabulary.}}
 
-The count also shows the deeper trouble. In Go, every move is a real decision. In text, the decisions hide among long stretches of forced tokens, and nothing marks where one step ends. That is why the authors made the model write tags at its reasoning steps, and why they capped the children per node. The search still needs a value model that can judge half a solution, and that is the second problem below.
+The count also shows the deeper trouble. In Go, every move is a real decision. In text, the decisions hide among long stretches of forced tokens, and nothing marks where one step ends. The authors had the model write tags for its reasoning steps, and they capped the children of each node. The search still needs a value model that can judge half a solution, and that is the second problem below.
 
 > [!PAPER] · §4.2 · page 16
 > [![The second MCTS paragraph, with maximum extension limit for each, stuck in local optima, Training a fine-grained value model is inherently difficult and iteratively boosting model performance through self-search remains a highlighted](/img/papers/deepseek-r1/p7-mcts-b.png)](/img/papers/deepseek-r1/p7-mcts-b.png)
@@ -784,15 +806,21 @@ The count also shows the deeper trouble. In Go, every move is a real decision. I
 >
 > To keep the tree small, the authors let each node grow only a few children. That is a cap on exploration. If the right idea is not among the first few continuations of a step, the search never sees it. It then keeps improving inside a poor region of the tree: a local optimum.
 >
-> The second problem is deeper. In Go, the value network learns from millions of finished games, and every game ends in a clear win or loss. A value model for text must look at half a solution and guess whether it will end right. Half a proof often looks fine until the last line. A weak value model sends the search the wrong way, the search produces poor training data, and the loop cannot lift itself.
+> The second problem is deeper. In Go, the value network learns from millions of finished games, and every game ends in a clear win or loss. A value model for text must look at half a solution and guess whether it will end right.
 >
-> Compare this with what worked. GRPO ([Part 2](part-2-grpo.md)) needs no value model and no tree. It samples whole answers and compares them within a group. For maths, a rule checks only the final result and the format. The authors' verdict is that MCTS helps at answer time with a good value model, but not as a training loop.
+> Half a proof often looks fine until the last line. A weak value model sends the search the wrong way, the search produces poor training data, and the loop cannot lift itself.
+>
+> Compare this with what worked. GRPO ([Part 2](part-2-grpo.md)) needs no value model and no tree. It samples whole answers and compares their scores within a group. R1-Zero used rules for the result and the format. R1's reasoning RL added up a score for the result and one for keeping to the language of the question. The authors' verdict is that MCTS helps at answer time with a good value model, but not as a training loop.
 
-**Both problems on a small tree.** We wrote this search for a tree with three steps and three choices at each, so 27 answers, and only one is right. The policy prefers the wrong first step, with 0.5 against 0.3. A finished answer is checked by a rule. An unfinished one is judged by a value model that we invent: 0.8 on the right path and 0.2 off it. Ties go to the first branch.
+**Both problems on a small tree.** We wrote this search for a tree with three steps and three choices at each, so 27 answers, and only one is right. The policy prefers the wrong first step, with 0.5 against 0.3. Count the branches from 1: the right path is branch 2, then 3, then 2.
+
+A finished answer is checked by a rule. An unfinished one is judged by a value model that we invent: 0.8 on the right path and 0.2 off it. Ties go to the first branch. At a node with no visits below it, every bonus would be 0, so the code takes $$\sqrt{\max(1, \sum_b N(b))}$$ there.
 
 {{SCENE:ds_r7_search|A search tree with 27 answers, one of them right (green). A thicker branch was visited more often in 60 rounds. With a judge that can tell a good half solution, the search reaches the right answer in round 19 and visits it 39 times. With a blind judge that always says 0.5 for a half solution, it takes 34 rounds. With only two children allowed at each node, the right answer is not in the tree, and the search never finds it.}}
 
-With a good judge, 50 of 60 rounds go into the right first step. A blind judge still gets there, because this tree is tiny and the rule catches the right answer once it is written. In a tree of $$10^{182}$$ paths that luck is gone. And the cap of two children, the authors' "maximum extension limit", hides the right answer for good. That is the local optimum of the paper. Our tree shows how the search behaves; it saves no work, since 27 answers could simply be checked one by one.
+With a good judge, 50 of 60 rounds go into the right first step. A blind judge still gets there, because this tree is tiny and the rule catches the right answer once it is written. In a tree of $$10^{182}$$ paths that luck is gone.
+
+The cap of two children copies the authors' "maximum extension limit". It keeps branches 1 and 2 of each node, so the middle step, branch 3, can never be taken. That is the local optimum of the paper. Our tree shows how the search behaves; it saves no work, since 27 answers could simply be checked one by one.
 
 {{FIG:sk7_loop|In short: the loop the authors built. Search finds answers, the answers train the writer and the value model, and the value model guides the next search. A value model that cannot judge half a solution breaks the loop.}}
 
@@ -818,7 +846,7 @@ With a good judge, 50 of 60 rounds go into the right first step. A blind judge s
 >
 > **General capability.** Function calling and JSON output need a strict format that a program will read. A long, free chain of thought does not help there, and it can hurt: the model may think its way out of the required shape. Multi-turn chats and role-play need the model to keep a persona and a history. R1's training data was mostly single questions with checkable answers, so these skills got less practice than in V3.
 >
-> **Language mixing.** [Part 5](part-5-the-r1-pipeline.md) added a reward for writing the thinking in the language of the question: the share of target-language words. It reduced the mixing of Chinese and English. It does not make the model fluent in other languages. Ask in French or Hindi, and R1 may reason, and even answer, in English. The Nature version adds a likely cause: the base model, DeepSeek-V3-Base, saw mainly Chinese and English.
+> **Language mixing.** [Part 5](r1-reasoning-rl-and-rejection-sampling.md#the-language-consistency-reward) added a reward for writing the thinking in the language of the question: the share of target-language words. It reduced the mixing of Chinese and English. It does not make the model fluent in other languages. Ask in French or Hindi, and R1 may reason, and even answer, in English. The Nature version adds a likely cause: the base model, DeepSeek-V3-Base, saw mainly Chinese and English.
 
 > [!PAPER] · §5 · page 16
 > [![The last two limits of Section 5, with Few-shot prompting consistently degrades its performance, zero-shot setting, long evaluation times, rejection sampling on software engineering data and asynchronous evaluations highlighted](/img/papers/deepseek-r1/p7-limits-b.png)](/img/papers/deepseek-r1/p7-limits-b.png)
@@ -833,7 +861,7 @@ With a good judge, 50 of 60 rounds go into the right first step. A blind judge s
 >
 > Rejection sampling keeps only good patches as fine-tuning data, so it needs no tests during RL. Asynchronous evaluation lets generation continue while earlier answers are still being tested.
 
-We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. Everything else stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
+We tested the advice on the same 8 problems. The few-shot prompt puts two short solved examples before the problem: the sum of the first 10 integers, and a linear equation. It also adds a line: "Now solve this problem in the same way." The rest stays the same: 4 samples per problem at $$T = 0.6$$, top-p 0.95, 2,048 new tokens.
 
 ```text
 == fewshot
@@ -857,7 +885,18 @@ We tested the advice on the same 8 problems. The few-shot prompt puts two short 
 
 The few-shot prompt lowered pass@1 from 0.656 to 0.469 and cons@4 from 0.750 to 0.625. The direction matches the paper's "consistently degrades". The size of the drop means little: it is 6 answers out of 32 on 8 problems.
 
-Look at where the drop comes from. Every finished few-shot answer was right too, 15 of 15. The few-shot answers simply hit the limit more often, 17 of 32 against 11 of 32. Our run cannot tell why. It shows only that the examples did not make the answers shorter or better, and on these problems they made them worse.
+Look at where the drop comes from. Every finished few-shot answer was right too, 15 of 15. The few-shot answers hit the limit more often, 17 of 32 against 11 of 32.
+
+The grading rule matters here. We graded the same saved answers again with a looser rule: a right box anywhere counts, also inside the thinking.
+
+```text
+== 5. the saved answers of r1_part7_gen.py, graded again: a right box anywhere in the answer counts
+  greedy    accepted after </think> 5/8 (with a right box there 5/8), right box anywhere 7/8;   cut answers 3, with a right box in the thinking 2
+  sample    accepted after </think> 21/32 (with a right box there 21/32), right box anywhere 22/32;   cut answers 11, with a right box in the thinking 1
+  fewshot   accepted after </think> 15/32 (with a right box there 15/32), right box anywhere 21/32;   cut answers 17, with a right box in the thinking 6
+```
+
+Now the two prompts are almost level, 22 and 21 of 32. So with the few-shot prompt, fewer answers completed a right summary within 2,048 tokens. The run does not show that the model reasoned worse. It also cannot separate the examples, the added line and the token limit.
 
 <figure><img src="/img/papers/deepseek-r1/r1_part7_gen-run.png" alt="Terminal output of r1_part7_gen.py: greedy, zero-shot and few-shot runs on 8 MATH-500 problems, pass@k and cons@4, the longest repeated blocks, nucleus sizes and the size of the search tree" loading="lazy" /><figcaption>The output of r1_part7_gen.py, as it ran for this article (the first 60 lines).</figcaption></figure>
 
@@ -865,7 +904,7 @@ Look at where the drop comes from. Every finished few-shot answer was right too,
 
 The paper was later revised and published in Nature, received on 14 February 2025 and published online on 17 September 2025. That version keeps the method and the main tables, and adds detail. Its Table 2 scores every stage of the pipeline.
 
-For example, IF-Eval is 46.6 for R1-Zero and 83.3 for R1, and AlpacaEval 2.0 is 24.7 and 87.6. The general skills came from the pipeline of [Part 5](part-5-the-r1-pipeline.md), not from pure RL. For IF-Eval, most of the gap was closed by the cold start alone: 71.7.
+For example, IF-Eval is 46.6 for R1-Zero and 83.3 for R1, and AlpacaEval 2.0 is 24.7 and 87.6. The model with only the cold start of [Part 5](part-5-the-r1-pipeline.md), called Dev1, scores 71.7 on IF-Eval. Dev1 and R1-Zero are two separate children of V3-Base, so this is a hint and not a proof. It suggests that the later stages of the pipeline helped R1 to follow instructions.
 
 Its supplement gives the cost of R1-Zero, the SFT data and R1: 147,000 H800 GPU hours. The training of the base model, DeepSeek-V3-Base, is not in this number. At an assumed rental price of 2 US dollars per GPU hour, that is 294,000 US dollars.
 
@@ -876,23 +915,23 @@ Its supplement gives the cost of R1-Zero, the SFT data and R1: 147,000 H800 GPU 
 >
 > **What it means:**
 >
-> The list of limits grew. Two new ones are about how R1 thinks, not what it knows. It cannot call a calculator or a search engine while it thinks. So every fact and every sum must come from its own weights. It also sometimes thinks for thousands of tokens about a question that needs one line.
+> The list of limits grew. Two new ones are about how R1 thinks, not what it knows. It cannot call a calculator or a search engine while it thinks. So it must work with what it has learned, what the prompt tells it, and what it works out while it writes. It also sometimes thinks for thousands of tokens about a question that needs one line.
 >
 > The Nature version also names reward hacking as a limit of the whole method. For tasks such as writing, no rule can check the answer, so pure RL is hard to scale there.
 
-The rest of the story is in [DeepSeek-R1 and reasoning by reinforcement learning](/writings/deepseek-4-r1-and-reasoning-by-rl/), part 4 of our DeepSeek series. It follows the line from R1 to R1-0528, V3.1 with its thinking and non-thinking modes, V3.2, which trained agents that call tools, and V4. Several limits of §5 became the goals of these later models.
+The rest of the story is in [Distilling R1, Its Cost, and What Came After](/writings/deepseek-distilling-r1-its-cost-and-what-came-after/), Part 15 of our DeepSeek series. It follows the line from R1 to R1-0528, V3.1 with its thinking and non-thinking modes, V3.2, which trained agents that call tools, and V4. Several limits of §5 became the goals of these later models.
 
 > [!TAKEAWAYS]
-> - **Two ideas failed at scale.** A process reward model needs clear steps, reliable step labels and a judge that RL cannot fool. MCTS over tokens needs a value model that can judge half a solution.
-> - **A product of step scores punishes length.** Ten steps at 0.95 give 0.599, but 300 steps at 0.99 give 0.049.
+> - **Two ideas failed at scale.** A process reward model needs clear steps, reliable step labels and a judge that RL cannot fool. MCTS needs a value model that can judge half a solution.
+> - **A product of step scores punishes length.** This is our own added concern, not one of the three reasons of the paper. Ten steps at 0.95 give 0.599, but 300 steps at 0.99 give 0.049.
 > - **Tree search adds two numbers for each branch:** the mean value found there, and a bonus for branches it hardly tried.
-> - **A model-guided token tree is narrow but deep.** At $$T = 0.6$$, 71.9% of steps allow one token, yet a hypothetical tree with the branching schedule of one 1,997-token answer still has $$10^{182.1}$$ paths.
+> - **The token paths we sampled are narrow but deep.** At $$T = 0.6$$ and without top-k, 71.9% of token positions have a nucleus of one token. DeepSeek searched over whole reasoning steps, which this does not measure. Yet a hypothetical tree with the branching schedule of one 1,997-token answer still has $$10^{182.1}$$ paths.
 > - **Capping the children can hide the answer.** In our toy tree the right answer was never found with two children for each node.
-> - **Few-shot hurt here too.** pass@1 fell from 0.656 to 0.469 with two worked examples, mostly because more answers hit the limit. The paper advises a zero-shot prompt.
+> - **Few-shot hurt here too.** pass@1 fell from 0.656 to 0.469 with two worked examples, because more answers hit the limit. With a looser grading rule the two prompts are almost level. The paper advises a zero-shot prompt.
 > - **The authors list four limits:** general skills such as tools and JSON, languages other than Chinese and English, sensitivity to prompts, and software engineering.
 
-**Next:** [Part 8](part-8-train-a-reasoner-from-scratch.md) trains a small reasoner from scratch.
+**Next:** [Part 8](part-8-train-a-reasoner-from-scratch.md) writes GRPO from scratch and uses it on small pretrained Qwen models.
 
 ## The paper and the code
 
-[Paper (arXiv 2501.12948)](https://arxiv.org/abs/2501.12948) · [official repository](https://github.com/deepseek-ai/DeepSeek-R1) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)
+[The paper, version 1 (January 2025)](https://arxiv.org/abs/2501.12948v1) · [the Nature version](https://doi.org/10.1038/s41586-025-09422-z) · [official repository](https://github.com/deepseek-ai/DeepSeek-R1) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)

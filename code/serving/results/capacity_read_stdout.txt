@@ -3,11 +3,11 @@ $ python code/serving/capacity_read.py
    usable: 80 GB x 0.92 = 73.6 GB
    weights: 8.03 B params x 2 bytes = 16.06 GB
    reserve for activations and runtime (assumption): 4.0 GB
-   KV cache space: 53.5 GB / 131,072 bytes per token = 408,478 tokens
-   with FP8 weights and FP8 KV: weights 8.03 GB, KV space 61.6 GB / 65,536 B = 939,484 tokens (2.3x)
+   KV cache space: 53.54 GB / 131,072 bytes per token = 408,477 tokens
+   with FP8 weights and FP8 KV: weights 8.03 GB, KV space 61.57 GB / 65,536 B = 939,483 tokens (2.3x)
 
 2. TRAFFIC (assumed): 100 requests/s at peak, 1000 prompt and 250 output tokens on average
-   prefill work: 100,000 tokens/s;  decode work: 25,000 tokens/s
+   prefill work: 100,000 tokens/s;  output: 25,000 tokens/s, 24,900 of them in decode steps
    Little's law with W = 0.5 s + 249 x 30 ms = 8.0 s: L = 100 x 8.0 = 800 requests in flight
    their KV cache (prompt + half the answer each): 800 x 1125 x 128 KiB = 118.0 GB (220% of the KV space)
 
@@ -28,30 +28,31 @@ $ python code/serving/capacity_read.py
 4. SIMULATED CAPACITY of one H100 at the roofline (engine.py; budget 8,192 tokens/step, up to 1,024 sequences)
    workload: lognormal prompts (mean 1106) and outputs (mean 274); SLO: TTFT <= 500 ms and TPOT <= 50 ms
     format  rate   tok/s  TTFT p99  TPOT p99  batch  preempt  SLO met
-      BF16    10    2721     109ms     7.8ms     16        0   100.0%
+      BF16    10    2721     110ms     7.8ms     16        0   100.0%
       BF16    15    3998     126ms     9.7ms     29        0   100.0%
-      BF16    20    5216     146ms    12.6ms     46        0   100.0%
-      BF16    25    6354     171ms    17.3ms     70        0   100.0%
-      BF16    30    7559     185ms    24.7ms    108        0   100.0%
-      BF16    35    8452    3456ms    36.0ms    177      145    55.2%
-      BF16    40    8605   17439ms    37.1ms    209      299    27.1%
+      BF16    20    5216     150ms    12.6ms     46        0   100.0%
+      BF16    25    6355     162ms    17.3ms     70        0   100.0%
+      BF16    30    7559     187ms    24.5ms    108        0   100.0%
+      BF16    35    8471    3374ms    35.2ms    177      143    54.8%
+      BF16    40    8607   17361ms    37.1ms    209      292    30.8%
    BF16: highest tested rate with >= 99% of requests inside the SLO: 30 requests/s
-       FP8    10    2755      46ms     3.1ms      7        0   100.0%
+       FP8    10    2755      47ms     3.1ms      7        0   100.0%
        FP8    15    4120      48ms     3.5ms     11        0   100.0%
-       FP8    20    5443      55ms     3.9ms     16        0   100.0%
-       FP8    25    6734      57ms     4.3ms     22        0   100.0%
-       FP8    30    8041      62ms     4.8ms     29        0   100.0%
-       FP8    35    9599      62ms     5.5ms     39        0   100.0%
-       FP8    40   10714      65ms     6.4ms     47        0   100.0%
-       FP8    45   12009      69ms     7.2ms     59        0   100.0%
-       FP8    50   13340      82ms     8.5ms     75        0   100.0%
-       FP8    55   14655      87ms    10.1ms     97        0   100.0%
-       FP8    60   15868      95ms    12.0ms    123        0   100.0%
-       FP8    65   17054     103ms    14.5ms    157        0   100.0%
-       FP8    70   18261     111ms    18.2ms    203        0   100.0%
-       FP8    75   19327     128ms    21.9ms    260        0   100.0%
-       FP8    80   20524     145ms    27.7ms    357        0   100.0%
-       FP8    85   20949    2696ms    34.6ms    471      140    47.8%
+       FP8    20    5443      54ms     3.9ms     16        0   100.0%
+       FP8    25    6734      58ms     4.3ms     22        0   100.0%
+       FP8    30    8041      61ms     4.8ms     29        0   100.0%
+       FP8    35    9599      64ms     5.5ms     39        0   100.0%
+       FP8    40   10714      66ms     6.4ms     47        0   100.0%
+       FP8    45   12009      72ms     7.3ms     59        0   100.0%
+       FP8    50   13340      84ms     8.4ms     75        0   100.0%
+       FP8    55   14656      88ms     9.9ms     97        0   100.0%
+       FP8    60   15868      94ms    11.9ms    122        0   100.0%
+       FP8    65   17050     103ms    14.6ms    158        0   100.0%
+       FP8    70   18261     113ms    17.9ms    203        0   100.0%
+       FP8    75   19328     127ms    21.9ms    260        0   100.0%
+       FP8    80   20536     145ms    27.7ms    356        0   100.0%
+       FP8    85   21180    1338ms    34.5ms    466       93    68.6%
+       FP8    90   20885    8865ms    35.0ms    467      178    14.4%
    FP8: highest tested rate with >= 99% of requests inside the SLO: 80 requests/s
 
 5. GPUs FOR 100 requests/s AT PEAK (this workload)
@@ -61,14 +62,20 @@ $ python code/serving/capacity_read.py
    FP8: per-GPU bound 80 req/s, planned at 70% of it -> ceil(100 / 56.0) = 2 GPUs, +1 spare for a failure = 3
 
 6. COST PER MILLION TOKENS at the BF16 SLO operating point (GPU price is an ASSUMPTION; scale linearly)
-   GPU busy 132 s for 3,922,012 prompt tokens and 1,002,160 generated tokens
-   prompt tokens: 56 s -> 14.4 us each;  generated tokens: 76 s -> 75.4 us each (ratio 5.2x)
-   $2.00/GPU-hour: $0.008 per 1M prompt tokens, $0.042 per 1M generated tokens (at the roofline, full utilisation)
-   $3.00/GPU-hour: $0.012 per 1M prompt tokens, $0.063 per 1M generated tokens (at the roofline, full utilisation)
-   $4.00/GPU-hour: $0.016 per 1M prompt tokens, $0.084 per 1M generated tokens (at the roofline, full utilisation)
-   per request at $2/GPU-hour: $0.0000206 ($0.0206 per 1,000 requests)
-   GPU time of an average request, 1,000 prompt + 250 generated tokens: 1,000 x 14.4 + 250 x 75.4 = 33,222 us
+   GPU busy 132 s for 3,922,012 prompt tokens and 1,002,160 decode tokens (the first token of each answer comes from its prefill)
+   prompt tokens: 56 s -> 14.4 us each;  decode tokens: 76 s -> 75.4 us each (ratio 5.2x)
+   $2.00/GPU-hour: $0.008 per 1M prompt tokens, $0.042 per 1M decode tokens (at the roofline, full utilisation)
+   $3.00/GPU-hour: $0.012 per 1M prompt tokens, $0.063 per 1M decode tokens (at the roofline, full utilisation)
+   $4.00/GPU-hour: $0.016 per 1M prompt tokens, $0.084 per 1M decode tokens (at the roofline, full utilisation)
+   this simulated traffic at $2/GPU-hour, with the slow end of the run: $0.0206 per 1,000 requests
+   GPU time of an average request, 1,000 prompt + 250 generated tokens (the prefill gives the first): 1,000 x 14.4 + 249 x 75.4 = 33,146 us,
+      at $2/GPU-hour $0.0184 per 1,000 such requests
    notes read by one request, 250 generated tokens: at least 11.0 ms, with its prefill 25.3 ms
    notes read by one request, 4,000 generated tokens: at least 469.2 ms, with its prefill 483.6 ms
    at 50% average utilisation (traffic is not always at peak): costs x 2.0
    at 30% average utilisation (traffic is not always at peak): costs x 3.3
+
+7. OTHER SAMPLES: share of requests inside the SLO (evictions), seeds 11, 12, 13, 14; seed 12 is the one of section 4
+   BF16 30 requests/s: 100.0% (0)  100.0% (0)  100.0% (0)  100.0% (0)
+    FP8 75 requests/s: 100.0% (0)  100.0% (0)  100.0% (0)  100.0% (0)
+    FP8 80 requests/s:  78.4% (57)  100.0% (0)  100.0% (4)  100.0% (0)

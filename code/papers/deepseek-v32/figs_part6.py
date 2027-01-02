@@ -57,7 +57,7 @@ def weight():
             b.append(f'<g class="mark"><title>{n}, new chance {p:g}: {v:.4g}</title><circle class="{c} ring" cx="{X(p):.1f}" cy="{Y(v):.1f}" r="5"/></g>')
     b += [text(X(1e-4), Y(9000) + 2, 'k3: no upper limit', 't-strong'), text(X(1.5e-4), Y(0.004) + 4, 'Equation 7: here never above 0.92', 't-strong'), text(L + W, T + 14, '← "box" becomes rarer', 't-note', 'end'), text(20, 40, 'size of the weight, ignoring its sign', 't-tick'),
           text(L + W / 2, T + H + 42, 'chance that the new policy gives to "box" (old 0.10, reference 0.25)', 't-tick', 'middle')]
-    return svg(560, 362, 'Two curves on logarithmic axes. As the new chance of the word box falls from 0.1 to 0.00005, the k3 weight grows from 1.5 to 4,999. The weight of Equation 7 falls from 0.92 to 0.004.', b)
+    return svg(560, 362, 'Two curves on logarithmic axes, sizes without signs. As the new chance of the word box falls from 0.1 to 0.00005, the k3 weight grows from 1.5 to 4,999. The weight of Equation 7 falls from 0.92 to 0.004.', b)
 
 
 def slopes():

@@ -30,7 +30,7 @@ draw('rk7_two', 420, 'Two grids of 30 questions. Model A has a chance of 0.8 on 
   s.text(300, 404, 'both score 0.8, with 64 answers to each question', { size: 20 })
 })
 
-draw('rk7_vote', 400, 'Two curves of the chance that a vote is right against the number of votes. Both start at 0.4. When the mistakes scatter the curve climbs to 0.957 at 64 votes. When the mistakes agree it falls to 0.054.', (s) => {
+draw('rk7_vote', 400, 'Two curves of the chance that a vote is right against the number of votes. Both start at 0.4. With three equally common mistakes, 0.2 each, the curve climbs to 0.957 at 64 votes. With one mistake at 0.6 it falls to 0.054.', (s) => {
   const X = (k) => 70 + Math.log2(k) * 62, Y = (p) => 320 - p * 270
   s.line(60, Y(0), 470, Y(0), 0).line(60, Y(0), 60, Y(1), 0)
   ;[0, 0.5, 1].forEach((p) => s.text(50, Y(p) + 7, String(p), { size: 19.5, c: 'q', anchor: 'end' }))
@@ -39,8 +39,8 @@ draw('rk7_vote', 400, 'Two curves of the chance that a vote is right against the
   s.curve([[X(1), Y(0.4)], [X(5), Y(0.317)], [X(8), Y(0.29)], [X(16), Y(0.213)], [X(64), Y(0.054)]], 'bad', { thick: true, dash: true })
   s.circle(X(64), Y(0.957), 16, 3).circle(X(64), Y(0.054), 16, 'bad').circle(X(1), Y(0.4), 16, 0)
   s.text(X(1) + 14, Y(0.4) - 30, '0.4', { size: 20, bold: true })
-  s.text(464, Y(0.957) + 7, '0.957', { size: 22, bold: true, c: 3, anchor: 'start' }).text(464, Y(0.957) + 36, 'mistakes', { size: 20, anchor: 'start' }).text(464, Y(0.957) + 62, 'scatter', { size: 20, anchor: 'start' })
-  s.text(464, Y(0.054) - 52, 'mistakes', { size: 20, anchor: 'start' }).text(464, Y(0.054) - 26, 'agree', { size: 20, anchor: 'start' }).text(464, Y(0.054) + 6, '0.054', { size: 22, bold: true, c: 'bad', anchor: 'start' })
+  s.text(464, Y(0.957) + 7, '0.957', { size: 22, bold: true, c: 3, anchor: 'start' }).text(464, Y(0.957) + 36, '3 mistakes', { size: 20, anchor: 'start' }).text(464, Y(0.957) + 62, 'at 0.2 each', { size: 20, anchor: 'start' })
+  s.text(464, Y(0.054) - 52, '1 mistake', { size: 20, anchor: 'start' }).text(464, Y(0.054) - 26, 'at 0.6', { size: 20, anchor: 'start' }).text(464, Y(0.054) + 6, '0.054', { size: 22, bold: true, c: 'bad', anchor: 'start' })
   s.text(256, 388, 'number of votes', { size: 20 })
 })
 

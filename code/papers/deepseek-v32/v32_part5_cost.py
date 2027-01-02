@@ -1,10 +1,10 @@
 """Part 5b: from the curves of Figure 3 to speeds, slopes and whole prompts.
-The corner points come from the PDF's own vector lines (code/deepseek/part5_fig3_read.py, results/part5_fig3.json)."""
+The corner points come from the PDF's own vector lines (v32_part5_fig3.py)."""
 import json, os
 from common import HERE, Log, save
 
 log = Log('v32_part5_cost')
-F = json.load(open(os.path.join(HERE, '..', '..', 'deepseek', 'results', 'part5_fig3.json')))
+F = json.load(open(os.path.join(HERE, 'results', 'v32_part5_fig3.json')))
 L, K, READ, READ_MHA, LOOK = 131072, 2048, 139264, 40960, 8192
 
 

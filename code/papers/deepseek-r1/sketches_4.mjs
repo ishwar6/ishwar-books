@@ -27,7 +27,7 @@ draw('rk4_votes', 476, 'Two rows of 64 ballots. In both, 26 are right. Above, th
 draw('rk4_noise', 392, 'Two bell curves on one scale. With one answer for each of 30 problems, the standard error is at most 9.1 points. With 16 answers each, it is at most 2.3 points.', (s) => {
   const bell = (cx, base, sd, h, c) => { const p = []; for (let i = -24; i <= 24; i++) { const z = i / 10; p.push([cx + z * sd, base - h * Math.exp(-z * z / 2)]) } s.curve(p, c, { thick: true }) }
   const U = 9.1   // units for one point
-  s.text(300, 30, 'how far chance can move one score', { size: 22, bold: true })
+  s.text(300, 30, 'the standard error of one score, at most', { size: 22, bold: true })
   s.line(14, 186, 590, 186).line(14, 340, 590, 340)
   bell(210, 186, 9.1 * U, 96, 2)
   bell(210, 340, 2.3 * U, 104, 3)
@@ -45,7 +45,7 @@ draw('rk4_spread', 372, 'The same penalty is spread over 100 tokens and over 1,0
   s.shape([[126, 210], [586, 210], [586, 226], [126, 226]], 'bad')
   s.arrow(65, 270, 65, 236, 0).text(78, 294, '100 tokens', { size: 20, bold: true }).text(78, 322, '1/100 each', { size: 20, c: 'bad' })
   s.arrow(350, 270, 350, 236, 0).text(350, 294, '1,000 tokens', { size: 20, bold: true }).text(350, 322, '1/1,000 each', { size: 20, c: 'bad' })
-  s.text(350, 120, 'A long wrong answer is', { size: 20 }).text(350, 148, 'pushed ten times more gently.', { size: 20 })
+  s.text(350, 120, 'Each token of the long answer', { size: 20 }).text(350, 148, 'is pushed ten times more gently.', { size: 20 })
 })
 
 draw('rk4_time', 452, 'A timeline of the R1-Zero run. Step 200: 15.6 percent. Steps 4,000 to 7,000: the word wait shows up. Step 8,200: the length limit doubles. Step 8,400: the v1 curve ends at 71.0 percent. Step 10,400: training ends, 77.9 percent.', (s) => {

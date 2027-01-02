@@ -49,7 +49,7 @@ def last_boxed(text):
 
 
 def final_part(text, tag):
-    """The part of a finished answer that we grade (the same policy as Part 6): for the distill, only the text after
+    """The part of a finished answer that we grade (for the base model, Part 6 keeps the whole text): for the distill, only the text after
     </think>; a distill answer that never closes </think> has no final answer. The base model writes no </think>
     of its own in most answers, so for it we take the text after the last </think> if there is one, else all of it."""
     if '</think>' in text:

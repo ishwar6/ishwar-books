@@ -70,9 +70,13 @@ Question B shows that a vote can also lose. The model found the right answer onc
 {{FIG:sk4_vote|In short: question B has the right answer 5, and the four sampled answers are 5, 7, 9 and 7. Pass@1 is 1/4 = 0.25. The vote picks 7, the most common answer, and it is wrong.}}
 
 > [!IMPORTANT] What our run can show, and what it cannot
-> We cannot run R1-Zero. It is a 671-billion-parameter model, and its training run is not public. We run the released **DeepSeek-R1-Distill-Qwen-1.5B**, a small model fine-tuned on R1's answers ([Part 6](part-6-distillation.md)). Next to it we run its base model **Qwen2.5-Math-1.5B**, prompted with R1-Zero's template from Table 1. The base model is our picture of "step 0", and the distill our picture of a model that reasons at length.
+> We cannot run R1-Zero. It is a 671-billion-parameter model, and its training run is not public. We run the released **DeepSeek-R1-Distill-Qwen-1.5B**, a small model fine-tuned on R1's answers ([Part 6](part-6-distillation.md)). Next to it we run its base model **Qwen2.5-Math-1.5B**, prompted with R1-Zero's template from Table 1. The distill gets its own chat format. Both are also told to reason step by step and to put the answer in a box.
 >
-> Neither is R1-Zero, and we train nothing here. So our run shows the behaviour, not the training curve. Our limits on a laptop (Apple M-series GPU): 20 MATH-500 problems picked at random (seed 0) and 8 samples each. We sample with temperature 0.6 and top-p 0.95 as in the paper. Each answer gets at most 2,048 new tokens, where the paper allows 32,768.
+> Only the base model also stops when it writes `</answer>`. The base model is our picture of "step 0", and the distill our picture of a model that reasons at length.
+>
+> Neither is R1-Zero, and we train nothing here. So our run shows the behaviour, not the training curve. Our limits on a laptop (Apple M-series GPU): 20 MATH-500 problems picked at random (seed 0) and 8 samples each. The saved run set `K=8` and `BATCH=80`; the script's defaults are 4 and 40.
+>
+> We sample with temperature 0.6 and top-p 0.95 as in the paper. The library also keeps only the 50 most likely tokens (top-k 50, its default). Each answer gets at most 2,048 new tokens, where the paper allows 32,768.
 
 **Method 1: from scratch.** The paper's formula, written as a loop, and a vote over our own normalised answer strings:
 
@@ -124,9 +128,9 @@ def cons_m2(answers, gold):
     return correct_m2(best, gold), best
 ```
 
-The grading of each answer is also done twice: our own string compare, and math-verify. One policy decides what we grade, and Part 6 uses the same one.
+The grading of each answer is also done twice: our own string compare, and math-verify. One policy decides what we grade. [Part 6](r1-distilled-models-tested.md) also rejects cut-off answers and leaves out the distill's thinking. Two things differ there. For the base model it keeps the whole answer, while here we drop any text up to the last `</think>`. And math-verify finds the final answer itself, in a box or not.
 
-An answer that hits the 2,048-token limit has no final answer, so it counts as wrong. For the distill, we grade only the text after `</think>`: the summary it writes once it has finished thinking. A distill answer that never closes `</think>` counts as wrong. In a finished answer, the final answer is the last `\boxed{}`. Here is what the run printed (the full log is `results/r1_part4_stdout.txt`):
+By our rule, an answer that hits the 2,048-token limit counts as wrong and casts no vote, even if it already stated a result. For the distill, we grade only the text after `</think>`: the summary it writes once it has finished thinking. A distill answer that never closes `</think>` counts as wrong. In a finished answer, we take the last `\boxed{}`, or the text inside `<answer>` if there is no box. Here is what the run printed (the full log is `results/r1_part4_stdout.txt`):
 
 ```text
 20 MATH-500 problems x 8 samples, temperature 0.6, top-p 0.95, max_new_tokens 2048
@@ -163,7 +167,9 @@ Start with the checks. Pass@1 from the loop and from NumPy agree to the last dig
 
 Every difference is a case our strings miss and math-verify gets right: `5.5` against the reference `\frac{11}{2}`, and `1, -2` against `-2,1`. The same split explains why the two votes differ for the base model (14 against 15 problems). On problem 388, `5.5` wins both votes. But our string grader compares it with the reference `\frac{11}{2}` and calls it wrong. We keep the math-verify grades.
 
-Now the surprise. The base model scores 0.631 and the reasoning model only 0.381. The main suspect is our length limit. The distill hit 2,048 tokens on 96 of its 160 answers, and a cut-off answer has no final answer, so it counts as wrong. Of the 64 distill answers that did finish, 61 were right: 95.3%. The base model writes short answers (median 518 tokens) and finished 148 of 160.
+Now the surprise. The base model scores 0.631 and the reasoning model only 0.381. The main suspect is our length limit. The distill hit 2,048 tokens on 96 of its 160 answers, and our rule counts every cut-off answer as wrong. Of the 64 distill answers that did finish, our grader accepted 61. The base model writes short answers (median 518 tokens) and finished 148 of 160.
+
+The three rejected answers are a lesson about graders. All three solve problem 456, whose roots are 1 and -2, and all three find both roots. But they write them in two boxes, and our rule reads only the last box. The rule of Part 6 accepts them: then all 64 finished answers are right, and pass@1 is 0.400. For the base model that rule accepts 107 answers, not 101 (`results/r1_part4_cov_stdout.txt`). So read "wrong" in our tables as "not accepted by our grader".
 
 The paper gives this same distill 83.9% pass@1 on MATH-500 (Table 5, page 14), with a limit of 32,768 tokens. So our low number says little about the model. Only a run with a longer limit could show how many of the 96 cut-off answers would end right. The lesson is that reasoning models need room to think. Cutting one off at 2,048 tokens is like taking the exam paper away halfway through. It is also why the paper sets its limit so high.
 
@@ -184,21 +190,25 @@ The vote helps both models. For the distill, pass@1 is 0.381 but the vote over 8
 
 {{FIG:p4_table2|Table 2 redrawn as bars. R1-Zero (blue) is best in two panels: AIME with a vote of 64 (86.7) and MATH-500 (95.9). It is a little below o1-0912 on AIME pass@1 and GPQA Diamond, and far below both o1 models on LiveCodeBench (50.0) and the Codeforces rating (1444).}}
 
-Two of the columns are new in this series.
+Two of the columns are about programming. [Part 1](part-1-the-big-idea.md) met both tests; here is what they measure.
 
 > [!DEFINITION] LiveCodeBench and the Codeforces rating
-> **LiveCodeBench** is a set of programming problems collected from contests over time. The paper uses problems from August 2024 to January 2025, so they are newer than most training data. A program counts as right only if it passes the hidden tests. The **Codeforces rating** is the score system of the Codeforces contest site. Human players gain points when they beat stronger players and lose points when they lose. The paper turns the model's results on 10 contests into the rating a human with the same results would have.
+> **LiveCodeBench** is a set of programming problems collected from contests over time. The paper uses problems from August 2024 to January 2025, so they are newer than most training data. A program counts as right only if it passes the hidden tests. The **Codeforces rating** is the score system of the Codeforces contest site. After a contest, the site compares each player's rank with the rank that the ratings predict. That gives a first rating change, which it then corrects across the whole field.
+>
+> The paper estimates the model's rating from 10 contests of the second division ("Div. 2"), with test cases written by experts.
 
 Now the six columns, against o1-0912:
 
 - **AIME pass@1: 71.0 against 74.4.** R1-Zero is 3.4 points below. It is above o1-mini (63.6).
-- **AIME cons@64: 86.7 against 83.3.** With a vote over 64 answers, R1-Zero is 3.4 points above. Both models use the same vote here. But 86.7% of 30 problems is 26 problems, and 83.3% is 25. The whole gap is one problem.
+- **AIME cons@64: 86.7 against 83.3.** With a vote over 64 answers, R1-Zero is 3.4 points above. Both models use the same vote here. But 86.7% of 30 problems is 26 problems, and 83.3% is 25. The whole gap is worth one problem.
 - **MATH-500: 95.9 against 94.8.** A small win, on easier problems where both models are close to the top.
 - **GPQA Diamond: 73.3 against 77.3.** Science questions that need knowledge as well as reasoning. R1-Zero is 4.0 points below, but far above o1-mini (60.0).
 - **LiveCodeBench: 50.0 against 63.4.** The largest gap: 13.4 points. R1-Zero is also below o1-mini (53.8).
 - **Codeforces: 1444 against 1843.** About 400 rating points below, and 376 below o1-mini (1820).
 
-The v1 paper does not explain the weak code scores of R1-Zero. We can point to two facts. The finished DeepSeek-R1 does much better on the same two tests: 65.9 on LiveCodeBench and a rating of 2029 (Table 4, page 13). And the long version splits LiveCodeBench by difficulty (its Table 14). There R1-Zero solves 98.07% of the easy problems, 58.78% of the medium ones and only 17.09% of the hard ones. So its weakness is hard programs, not programming as such.
+The v1 paper does not explain the weak code scores of R1-Zero, but we can point to two facts. The finished DeepSeek-R1 does much better on the same two tests: 65.9 on LiveCodeBench and a rating of 2029 (Table 4, page 13).
+
+And the long version splits LiveCodeBench by difficulty (its Table 14). There R1-Zero solves 98.07% of the easy problems, 58.78% of the medium ones and only 17.09% of the hard ones. So easy programs are no problem, but medium and hard ones are. The finished R1 gains most on the medium ones, where it reaches 83.45%; on the hard ones it reaches 34.44%.
 
 > [!PAPER] · §2.2.4 · page 7
 > [![The paragraph after Table 2, with without the need for any supervised fine-tuning data, majority voting and from 71.0% to 86.7% highlighted](/img/papers/deepseek-r1/p4-majority.png)](/img/papers/deepseek-r1/p4-majority.png)
@@ -209,7 +219,7 @@ The v1 paper does not explain the weak code scores of R1-Zero. We can point to t
 >
 > The first sentence is the real claim of the paper. Section 2.1 says that previous work has "heavily relied on large amounts of supervised data": worked solutions for the model to copy. R1-Zero skips that step. The accuracy reward only says "right" or "wrong" at the end, and the format reward checks the tags.
 >
-> The second sentence needs care. A vote of 64 answers means writing 64 answers, so about 64 times the work of one. On most AIME problems the model's most common answer is right, even when a single sample is not. But that is not the same as being right in one try.
+> The second sentence needs care. A vote of 64 answers means writing 64 answers, so about 64 times the work of one. On most AIME problems the vote is right, even when a single sample is not. But that is not the same as being right in one try.
 
 ### When a vote beats one answer
 
@@ -237,6 +247,8 @@ Here $$w_j$$ is the chance of wrong value number $$j$$. The right value must bea
 
 **Wrong answers that scatter.** Let $$p = 0.40$$, and let 20 wrong values share the other 0.60, so $$w = 0.03$$ each. With $$k = 64$$ the average lead is $$64 \times 0.37 = 23.7$$ votes, and the wobble is $$\sqrt{64 \times (0.43 - 0.37^2)} = 4.3$$ votes. A tie is more than five wobbles away. The exact chance that the vote is right is above 0.999, while one answer is right only 40% of the time.
 
+How do we get an exact chance? Say the right value gets $$a$$ votes. Then the other $$64 - a$$ votes must fall so that each wrong value gets fewer than $$a$$. We add up the probability of every such outcome, and then we add over all $$a$$ from 1 to 64. The script `r1_part4_vote.py` does this sum without listing each outcome.
+
 **Wrong answers that agree.** Keep $$p = 0.40$$, but let one tempting wrong value have $$w = 0.45$$. Five other values share the last 0.15.
 
 Now the average lead is $$64 \times (-0.05) = -3.2$$ votes. The exact chance that the right value gets the most votes is 0.308, with a tie counted as a loss. That is lower than the 0.40 of one answer. This is question B again, at a larger size.
@@ -245,7 +257,9 @@ Now the average lead is $$64 \times (-0.05) = -3.2$$ votes. The exact chance tha
 
 {{SCENE:ds_r4_vote|64 sampled answers fall on a board with one square for each possible AIME answer, 000 to 999. The right answer gets 26 votes, about 40% of 64. If the wrong answers scatter, the green tower is the tallest by far. If 29 wrong answers land on one square, that tower wins and the vote is wrong. The counts are the expected counts of our worked example, rounded to whole votes, not a run of R1-Zero.}}
 
-What does the jump from 71.0 to 86.7 tell us about R1-Zero? On 26 of the 30 problems, the right value came more often than any single wrong value. On the other 4, the vote was wrong. The two scores do not show how the wrong answers were spread, or whether those 4 problems had a few right answers too.
+What does the jump from 71.0 to 86.7 tell us about R1-Zero? If the score is one vote on each problem, 26 of the 30 votes were right and 4 were wrong. The paper does not give the vote counts, or say what it does with a tie.
+
+It may also average several votes. Table 5 gives the 1.5B distill 52.7% for cons@64, which would be 15.8 problems of 30. One vote for each problem cannot give that.
 
 ### Figure 2: the training curve {§Figure 2}
 
@@ -260,7 +274,7 @@ What does the jump from 71.0 to 86.7 tell us about R1-Zero? On 26 of the 30 prob
 >
 > Look at the legend. The red curve is a vote of 16, not 64. The 86.7% of Table 2 is a vote of 64. The red curve ends at the same height, but the two numbers come from different votes.
 >
-> One thing does not fit. A single vote on each of 30 problems can only give steps of 3.33 points, such as 23.3 or 26.7. The red curve starts at 25.3, and 18 of its 43 points lie between such steps. So the authors averaged in some way that the paper does not describe.
+> One thing does not fit. A single vote on each of 30 problems can only give steps of 3.33 points, such as 23.3 or 26.7. The red curve starts at 25.3, and 18 of its 35 points lie between such steps. So the authors averaged in some way that the paper does not describe.
 >
 > The blue curve rises fast in the first 3,000 steps and then more slowly. It also goes down at times. "Steady and consistent" describes the trend, not every point.
 
@@ -276,7 +290,7 @@ Why 16 answers per problem? With 30 problems, one answer per problem gives a ver
 AIME decoding noise on 30 fixed questions (each question p(1-p) <= 0.25): 1 sample per question, standard error at most 9.1 points; 16 independent samples per question, at most 2.3 points (an upper bound; it leaves out the noise of which 30 questions were chosen)
 ```
 
-A score that moves 9 points by chance cannot show a curve. The paper only says that 16 answers "ensure a stable evaluation". The calculation below is ours, and it uses nothing but the rules for averages.
+A score with a standard error of 9 points cannot show a curve well. The paper only says that 16 answers "ensure a stable evaluation". The calculation below is ours, and it uses nothing but the rules for averages.
 
 **Step 1: one grade.** A grade $$X$$ is 1 with chance $$p$$ and 0 otherwise. Its average is $$p$$. Its square is the same number, because $$1^2 = 1$$ and $$0^2 = 0$$, so the average of the square is also $$p$$. The variance is the average of the square minus the square of the average:
 
@@ -298,7 +312,7 @@ $$
 \sqrt{\frac{0.25}{30}} = 0.091 , \qquad \sqrt{\frac{0.25}{30 \times 16}} = 0.023 .
 $$
 
-So the noise from sampling falls from at most 9.1 points to at most 2.3 points. That is four times less, because $$\sqrt{16} = 4$$. A standard error is a typical miss, not the largest one: a miss of twice the size still happens now and then.
+So the standard error from sampling falls from at most 9.1 points to at most 2.3 points. That is four times less, because $$\sqrt{16} = 4$$. A standard error is a typical miss, not the largest one: a miss of twice the size still happens now and then.
 
 The same rule explains the bumps of the blue curve. The difference between two points has the noise of both, so its standard error is up to $$\sqrt{2} \times 2.3 = 3.2$$ points. Steps of 2 or 3 points up and down can be chance alone.
 
@@ -320,15 +334,15 @@ This number covers only the dice rolls of decoding. It says nothing about a seco
 >
 > The dashed line is also new: the average score of human AIME participants, at 37.8%. R1-Zero crosses it for the first time at step 1,400, and stays above it from step 2,000. So the 71.0% of v1 was a point on a curve that was still going up, not a ceiling. The later version changes one more score of R1-Zero: GPQA Diamond is 75.8 there, not 73.3.
 >
-> The vote was different. It already had its 26 of 30 problems at step 8,400, and it never got more.
+> The vote was different. It already stood at 86.7% at step 8,400, and it never got higher.
 
 > [!TAKEAWAYS]
 > - Pure RL took the model from 15.6% (step 200) to 71.0% (step 8,400) pass@1 on AIME 2024, with no supervised examples of reasoning. The later version trains to step 10,400 and reports 77.9%.
 > - Pass@1 here is the mean grade of $$k$$ sampled answers (temperature 0.6, top-p 0.95), because greedy decoding of long answers repeats itself.
-> - A vote of very many answers is right when the right value is more likely than every single wrong value. With 64 answers R1-Zero gets 86.7%, which is 26 of 30 problems, one more than o1-0912.
+> - A vote of very many answers is right when the right value is more likely than every single wrong value. With 64 answers R1-Zero gets 86.7%, the value of 26 right votes on 30 problems. That is one more than o1-0912.
 > - In Table 2, R1-Zero beats o1-0912 on AIME cons@64 and MATH-500 and is a little below on AIME pass@1 and GPQA Diamond. It is far below on LiveCodeBench (50.0 against 63.4) and Codeforces (1444 against 1843).
 > - With 30 problems, the standard error of a score is up to 9.1 points for one answer each. For 16 answers each it is up to 2.3 points.
-> - On our laptop run, a limit of 2,048 tokens cut off 96 of the distill's 160 answers. Its pass@1 (0.381) fell below the base model's (0.631), but 61 of its 64 finished answers were right.
+> - On our laptop run, a limit of 2,048 tokens cut off 96 of the distill's 160 answers. Its pass@1 (0.381) fell below the base model's (0.631). But our grader accepted 61 of its 64 finished answers, and the other three had the right roots in two boxes.
 
 **Next:** [why the answers grew longer](r1-zero-longer-answers.md#the-self-evolution-process). Nobody asked the model for long answers, and still they grew more than tenfold.
 
@@ -350,9 +364,11 @@ The [page before this one](part-4-r1-zero-and-the-aha-moment.md) read the scores
 >
 > **What it means:**
 >
-> This is the scientific reason for R1-Zero. If you fine-tune on worked solutions first, the model copies their style: their length, their habits, their phrases. Then you cannot tell what RL added and what the examples added. Starting from the base model removes the examples. Whatever new habits appear during RL, the reward caused them.
+> This is the scientific reason for R1-Zero. If you fine-tune on worked solutions first, the model copies their style: their length, their habits, their phrases. Then you cannot tell what RL added and what the examples added. Starting from the base model removes the examples, so they cannot explain a new habit.
 >
-> There is one gap in this argument, and we come back to it below. The base model was pre-trained on a large part of the internet. A habit can appear during RL because RL made it more frequent, not because RL invented it.
+> That does not leave the reward as the only cause. The form of the objective and the length limit also shape the answers, as we see below.
+>
+> There is one more possible source, and the next page comes back to it. The base model was pre-trained on a large part of the internet. A habit can appear during RL because RL made it more frequent, not because RL invented it.
 
 > [!PAPER] · Figure 3 · page 8
 > [![Figure 3: the average response length of DeepSeek-R1-Zero on the training set, rising from a few hundred tokens at step 0 to almost 10,000 tokens after 8,000 steps, with a pale band around the curve. The caption phrase naturally learns to solve reasoning tasks with more thinking time is highlighted](/img/papers/deepseek-r1/p4-figure3.png)](/img/papers/deepseek-r1/p4-figure3.png)
@@ -363,7 +379,9 @@ The [page before this one](part-4-r1-zero-and-the-aha-moment.md) read the scores
 >
 > This is the most famous curve of the paper. The vertical axis is the mean number of tokens in an answer, on the training questions. At the start the answers are about 530 tokens long. Near step 8,000 the mean is about 9,000. The pale band shows how much the length moves from step to step.
 >
-> The trend is close to a straight line, almost one more token for each step. It is not smooth: between steps 4,500 and 6,500 the mean stays between 5,000 and 6,000 tokens. Nothing in the reward asks for length; the template asks only for the two pairs of tags.
+> The trend is close to a straight line, almost one more token for each step. It is not smooth. Averages taken every 500 steps stay between 5,000 and 6,000 tokens from step 4,500 to step 6,500. The drawn curve itself swings from about 3,650 to about 6,600 there.
+>
+> Nothing in the reward asks for length. The template asks for reasoning first and then an answer, each in its own tags. It does not say how to reason or how long.
 
 > [!PAPER] · §2.2.4 · page 8
 > [![The sentences after Figure 3, with not the result of external adjustments and hundreds to thousands of reasoning tokens highlighted](/img/papers/deepseek-r1/p4-thinking-time.png)](/img/papers/deepseek-r1/p4-thinking-time.png)
@@ -376,35 +394,36 @@ The [page before this one](part-4-r1-zero-and-the-aha-moment.md) read the scores
 >
 > "Test-time computation" (the words in the paper) is the compute spent while answering, as opposed to training. Each extra token is one more pass through the network. A longer answer is, quite literally, more computing spent on the problem.
 
-We read these lengths from the coordinates in the PDF of the later version, which draws the same run. The curve itself is smoothed by the authors, and we average it over 120 steps around each point:
+We read these lengths from the coordinates in the PDF of the later version, which draws the same run. The curve itself is smoothed by the authors. For the values every 500 steps, we average the points within 60 steps on each side. Around the change of the limit we use 50 steps on each side, so step 8,000 appears with two slightly different values:
 
 ```text
 long version, Figure 1b: the smoothed length curve, mean of the points within 60 steps
   0: 529, 500: 1016, 1000: 1373, 1500: 1876, 2000: 2085, 2500: 3022, 3000: 3128, 3500: 3512, 4000: 4014, 4500: 5058, 5000: 5196, 5500: 5157, 6000: 5858, 6500: 5683, 7000: 7880, 7500: 8177, 8000: 8941, 8500: 11612, 9000: 12439, 9500: 13927, 10000: 12946
   around the change of the limit: 8000: 9040, 8100: 8343, 8200: 9218, 8300: 9533, 8400: 10851, 8500: 11610, 8600: 11354, 8700: 12597, 8800: 13249, 8900: 12730
   last point: step 10200, 13648 tokens
+  steps 4,500 to 6,500, the drawn curve itself: lowest 3655 near step 4756, highest 6598 near step 5156
   straight-line fit up to step 8,200: 382 + 0.95 tokens per step
 ```
 
 The reading error of the coordinates is far smaller than the wobble of the curve. That wobble is several hundred tokens within 100 steps, so take each value as "about".
 
-{{FIG:p4_fig3_sketch|The average answer length, redrawn from the coordinates in the PDF of the later version, one point for every 500 steps. It goes from 529 tokens to about 8,900 near step 8,000. Then the length limit doubles, and the mean jumps to about 11,600 near step 8,500.}}
+{{FIG:p4_fig3_sketch|The average answer length, redrawn from the coordinates in the PDF of the later version, one point for every 500 steps. It goes from 529 tokens to about 8,900 near step 8,000. Then the length limit doubles, and the mean rises to about 11,600 near step 8,500.}}
 
 ### Why a correctness reward makes answers longer
 
 Nobody rewarded length, yet length grew. Why? Think of a student whose tests are graded only on the final answer, with no marks for working. One week she checks her sums before she hands in. Her grades go up. Nobody told her to write more, but checking is now a habit, and her papers get longer.
 
-The paper's reading is that RL does the same thing, with numbers. GRPO samples a group of answers to each question ([Part 2](part-2-grpo.md)). Some answers check a step or try a second method, and so they are longer. On a hard question, those are more often right.
+RL may do the same thing, with numbers. GRPO samples a group of answers to each question ([Part 2](part-2-grpo.md)). Some answers check a step or try a second method, and that takes more tokens. One possible explanation of the growth is that such checks sometimes improve an answer. Our measurements cannot show how often checking helps, or whether it explains the growth.
 
-GRPO gives each answer an advantage. That is its reward minus the group mean, divided by the group's standard deviation ([Equation 3 of the paper](part-2-grpo.md#equation-3-the-group-is-the-baseline)). A group where all rewards are equal gives no push.
+GRPO gives each answer an advantage. That is its reward minus the group mean, divided by the group's standard deviation ([Equation 3 of the paper](part-2-grpo.md#equation-3-the-group-is-the-baseline)). If all rewards in a group are equal, the formula is 0/0. Code adds a tiny number to the bottom, so each advantage is 0 and the reward gives no push. The KL term of the objective can still change the model.
 
-{{FIG:p4_group|One question, four sampled answers with made-up lengths. The two short answers are wrong (reward 0) and the two long ones are right (reward 1). The mean reward is 0.5 and the standard deviation 0.5 (dividing by G), so the advantages are -1, -1, +1, +1. The code in Part 2 divides by G-1, as PyTorch does by default, which gives -0.866 and +0.866; the direction of the update is the same. The update makes the long, careful answers more likely and the short guesses less likely.}}
+{{FIG:p4_group|One question, four sampled answers with made-up lengths. The two short answers are wrong (reward 0) and the two long ones are right (reward 1). The mean reward is 0.5 and the standard deviation 0.5 (dividing by G), so the advantages are -1, -1, +1, +1. The code in Part 2 divides by G-1, as PyTorch does by default, which gives -0.866 and +0.866; the direction of the update is the same. The update makes the two long answers more likely and the two short ones less likely.}}
 
 Work the tiny example by hand. The rewards are 0, 0, 1, 1, with mean 0.5. Each reward is 0.5 away from the mean, so the standard deviation is 0.5.
 
-The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the right answers. That includes the tokens "let me verify this" and the second method. It pushes down the quick guesses.
+The advantages are $$(0 - 0.5)/0.5 = -1$$ for the two wrong answers and $$(1 - 0.5)/0.5 = +1$$ for the two right ones. The update pushes up the probability of the tokens of the two right answers. If one of them holds the words "let me verify this", those tokens go up too. It pushes down the tokens of the two wrong answers.
 
-One step changes the model very little. But the change has a direction: toward the kind of answer that checks. After thousands of steps the typical answer checks a lot, and it is long. The reward has no cost per token, so nothing in it pushes back. The only limit is the maximum length of an answer.
+One step changes the model very little. But in this example the change has a direction: toward the longer answers. If longer answers keep winning, many small steps can add up. The reward has no cost per token, so nothing in it pushes back. The KL term keeps the model from moving too far from the reference policy, and the maximum length of an answer sets a hard limit.
 
 ### One equation for the drift
 
@@ -428,7 +447,7 @@ $$
 \Delta\,\mathbb{E}[L] \;\approx\; \eta\,\big(\mathbb{E}[A L] - \mathbb{E}[A]\,\mathbb{E}[L]\big) = \eta\,\operatorname{Cov}(A, L) .
 $$
 
-The covariance is positive when long answers tend to have high advantages. So the rule is short: **answers grow when the longer answers in a group win more often, and they shrink when the shorter ones do.** The reward never mentions length. Length is carried along by whatever wins.
+The covariance is positive when long answers tend to have high advantages. So in this small model the rule is short. **Answers grow when the longer answers in a group win more often, and they shrink when the shorter ones do.** It is a first-order rule, and real GRPO updates need not follow it. The reward never mentions length. Length is carried along by whatever wins.
 
 Check it on the four answers of the figure, with 300, 450, 1,200 and 1,500 tokens. Each has chance 1/4, so the mean length is 862.5 and the mean advantage is 0. Then $$\mathbb{E}[A L] = (-300 - 450 + 1200 + 1500)/4 = 487.5$$. With $$\eta = 0.1$$ the rule predicts 48.75 more tokens. The exact update gives 48.6 more.
 
@@ -441,9 +460,11 @@ Three honest notes complete the picture. The first one comes from DeepSeek itsel
 >
 > **What it means:**
 >
-> The v1 paper does not give these settings; the later version does. They matter for Figure 3. An answer can only grow up to the length limit. At step 8,200 the authors doubled the limit, and both the length and the score jumped.
+> The v1 paper does not give these settings; the later version does. They matter for Figure 3. An answer can only grow up to the length limit. At step 8,200 the authors doubled the limit for training answers, and they link the later rise to it.
 >
-> So one external adjustment did happen: the room to think was made larger. The steady climb before step 8,200 is the model's own. The jump at step 8,200 is partly the new room. The v1 figure ends at step 8,400, so it shows only the start of that jump. The 71.0% of v1 is its last point, so it was also measured after the limit doubled. At step 8,200 the plot still shows 67.7%.
+> So one external adjustment did happen: the room to think was made larger. The steady climb before step 8,200 is the model's own. The rise after it may be partly the new room.
+>
+> In the plot this "jump" takes a few hundred steps. Pass@1 is 68.7% at step 8,000 and 67.7% at step 8,200. Then it is 71.0% at step 8,400 and 73.8% at step 8,600. The v1 figure ends at step 8,400, so its 71.0% was also measured after the limit doubled.
 
 The second note is about the optimizer. In the GRPO of DeepSeekMath, the loss of each answer is averaged over its own tokens. A later study found that this average has a side effect.
 
@@ -456,7 +477,7 @@ The second note is about the optimizer. In the GRPO of DeepSeekMath, the loss of
 >
 > The penalty of a wrong answer is spread over its own tokens. A long answer has more tokens, so each of them feels less of it. Over many steps, this lets long wrong answers survive better than short wrong ones. For right answers it works the other way: a short right answer gets the stronger push per token.
 >
-> Liu et al. remove the division by $$|o_i|$$, and also the division by the standard deviation, and call the result Dr. GRPO. In their runs on a 1.5B model, the wrong answers became much shorter and the average benchmark score was similar. An appendix repeats the test with three separate runs on another 1.5B model and reports better final accuracy too.
+> Liu et al. remove the division by $$|o_i|$$, and also the division by the standard deviation, and call the result Dr. GRPO. In their runs on a 1.5B model, the wrong answers became much shorter and the average benchmark score was similar. An appendix trains the same 1.5B base model on other data, a mix of 3,000 questions from ASDiv, MATH and older AIME exams. There, over three separate runs, Dr. GRPO also has better final accuracy.
 
 The size of the effect follows from the objective in one move. In [DeepSeekMath, Equation 3](https://arxiv.org/abs/2402.03300), the reward part for answer $$i$$ is $$\frac{1}{G}\frac{1}{|o_i|}\sum_t \rho_{i,t} A_i$$. $$G$$ is the group size, and $$\rho_{i,t} = e^{\ell_{i,t} - \ell_{i,t}^{\text{old}}}$$ is the ratio of new to old probability of token $$t$$. We write $$\ell_{i,t}$$ for the log-probability $$\log \pi_\theta(o_{i,t} \mid q, o_{i,<t})$$ of that token.
 
@@ -466,13 +487,13 @@ $$
 \frac{\partial J_{\text{reward}}}{\partial \ell_{i,t}} = \frac{A_i\, \rho_{i,t}}{G\,|o_i|} = \frac{A_i}{G\,|o_i|} .
 $$
 
-Take two wrong answers with advantage $$-1$$ in a group of $$G = 16$$. One has 100 tokens and the other has 1,000. Each token of the short one is pushed with $$-1/1600 = -0.000625$$. Each token of the long one is pushed with $$-1/16000 = -0.0000625$$, ten times more gently.
+Take two wrong answers with advantage $$-1$$ in a group of $$G = 16$$. One has 100 tokens and the other has 1,000. Each token of the short one is pushed with $$-1/1600 = -0.000625$$. Each token of the long one is pushed with $$-1/16000 = -0.0000625$$, ten times more gently. Added over all its tokens, each answer gets the same total, $$-0.0625$$. So the factor of ten is about one token, not about the chance of the whole answer.
 
-{{FIG:rk4_spread|In short: two wrong answers get the same total penalty. In the answer of 100 tokens, each token gets 1/100 of it. In the answer of 1,000 tokens, each token gets only 1/1,000. The long wrong answer is pushed down ten times more gently.}}
+{{FIG:rk4_spread|In short: two wrong answers get the same total penalty. In the answer of 100 tokens, each token gets 1/100 of it. In the answer of 1,000 tokens, each token gets only 1/1,000, so each of its tokens is pushed down ten times more gently.}}
 
 So part of the growth in Figure 3 may come from this bias, and not only from "thinking more helps". We cannot say how large that part is. Equation 1 of the R1 paper is written for whole answers, and the paper does not say whether its training code divides by the length.
 
-The third note is our own data. We can ask the question of the tiny example on real answers. Are the right answers longer or shorter than the wrong ones?
+The third note is our own data. We can ask the question of the tiny example on real answers. Are the right answers longer or shorter than the wrong ones? In this section, "right" means accepted by our last-box grader.
 
 ```text
 == Qwen2.5-Math-1.5B (base, R1-Zero template)
@@ -495,15 +516,21 @@ GRPO never compares answers to two different problems. So we must take the covar
 | base model | 12 | 10 | +56.8 |
 | distill | 9 | 0 | -178.1 |
 
-Check one group by hand. On problem 132 the base model is right 6 times of 8. Its right answers have 336 tokens on average and its two wrong ones only 71. For rewards of 0 and 1, the covariance is $$\sqrt{p(1-p)}$$ times the difference of the two means, where $$p$$ is the share of right answers. That is $$\sqrt{0.75 \times 0.25} \times (335.7 - 71) = 114.6$$ tokens.
+Check one group by hand. On problem 132 the base model is right 6 times of 8. Its right answers have 336 tokens on average and its two wrong ones only 71. Let $$R$$ be the reward, 0 or 1, and $$p$$ the share of right answers. The covariance of $$R$$ with the length is $$p(1-p)$$ times the difference of the two means.
 
-So the base model, our "step 0", behaves as the authors say. Inside one problem, its longer answers are right more often. Eight of its 27 wrong answers in these groups simply stopped without a final answer. Without those and the cut-off ones, 8 mixed groups are left, and the right answers are longer in all 8. In our simple model of the update, these groups push toward longer answers.
+The advantage is $$A = (R - p)/\sqrt{p(1-p)}$$, so we divide by $$\sqrt{p(1-p)}$$. What is left is $$\operatorname{Cov}(A, L) = \sqrt{p(1-p)}$$ times the difference. That is $$\sqrt{0.75 \times 0.25} \times (335.7 - 71) = 114.6$$ tokens.
+
+So for the base model, our "step 0", the accepted answers are longer on average in 10 of 12 mixed groups. In our simple model of the update, such groups push toward longer answers.
+
+The grader matters here too. In these groups, 27 answers were graded wrong, and eight of them had no box and no `<answer>` tag. Six of those eight give the right result in plain words, and one of the six then goes on to code that fails. Another one of them is on problem 132, so 7 of its 8 answers were really right. Without those eight and the cut-off ones, 8 mixed groups are left, and the accepted answers are longer in all 8. With the rule of Part 6, they are longer in 9 of 10.
 
 The distill shows the opposite, and for a dull reason. In its 9 mixed groups, every wrong answer is one that our limit cut off at 2,048 tokens. A cut-off answer is always the longest one and always graded wrong. A length limit therefore pushes toward shorter answers, which is why the limit of 32,768 tokens matters.
 
-This is a snapshot of 20 problems and two fixed models, so it cannot prove how R1-Zero trained. Real training also changes shared weights, and then one answer's update can move another. Still, it is a fair test of the story "checking pays, and checking takes tokens", and the base model passes it.
+This is a snapshot of 20 problems and two fixed models, so it cannot prove how R1-Zero trained. Real training also changes shared weights, and then one answer's update can move another.
 
-{{FIG:p4_len_distill|Lengths of the distill's 160 answers in bins of 256 tokens. 98 of the 99 wrong answers sit in the last bin, and 96 of them were cut off by our 2,048-token limit. The 61 right answers spread from 768 tokens to the limit.}}
+We also measured length, not checking. A longer answer can hold more steps, more formatting or plain repetition. So the base model's result fits the story "checking pays, and checking takes tokens", but it does not prove it.
+
+{{FIG:p4_len_distill|Lengths of the distill's 160 answers in bins of 256 tokens. Of the 99 answers graded wrong, 98 sit in the last bin. Our 2,048-token limit cut off 96 of them, and the other three have both right roots, in two boxes. The 61 right answers spread from 768 tokens to the limit.}}
 
 {{FIG:p4_len_base|Lengths of the base model's 160 answers with the R1-Zero template. 61 of the 101 right answers are shorter than 512 tokens. The 15 wrong answers in the last bin include the 12 that our limit cut off.}}
 
@@ -530,13 +557,17 @@ The v1 paper describes these behaviours but does not count them. The later versi
 >
 > **What it means:**
 >
-> This is the evidence that the v1 paper lacked. Reflection was not zero at the start: the first point of the left plot, at step 200, is 1,480 words, not 0. RL multiplied the count by 5 to 7.
+> This is the evidence that the v1 paper lacked. The count was not zero at the start: the first point of the left plot, at step 200, is 1,480 words. During RL it rose 5 to 7 times.
+>
+> But a word is not yet a reflection. "But" and "however" stand in many sentences that check nothing. So the early points show that the words were there, not that the model checked its work. The next page has a stricter test.
 >
 > The word "wait" is a sharper story. It is almost never used for 4,000 steps, then rarely, then often after step 8,000. The highest point is 1,500, at step 8,600. Note that step 8,200 is also where the length limit doubled. The published curves cannot separate the two events.
 
 There is a catch in the 5- to 7-fold rise, and the length curve shows it. We averaged the points of both plots, early and late. The reflection words go from 1,387 (steps 200 to 1,000) to 8,520 (after step 8,300), which is 6.1 times more. The answer length goes from 973 to 12,731 tokens, which is 13.1 times more.
 
-The paper does not say what one point of the word plot counts. If each point counts the same number of answers, reflection words became more frequent per answer but **rarer per token**, by about half. A longer answer has more room for every word. So the raw count alone cannot show that the model reflects more densely. The late rise of "wait", from 0 to hundreds, is too large for this objection.
+The paper does not say what one point of the word plot counts. Suppose that each point counts the same number of answers, and that their lengths follow the length curve. Then there are about half as many reflection words **per token** at the end. The published data do not give the real rate.
+
+A longer answer has more room for every word. So the raw count alone cannot show that the model reflects more densely. The late rise of "wait", from 0 to hundreds, is too large for this objection.
 
 {{FIG:rk4_time|In short: the run of the later version on one line. Pass@1 is 15.6% at step 200, the first point. The word "wait" shows up between steps 4,000 and 7,000. At step 8,200 the length limit doubles from 32,768 to 65,536 tokens. The v1 curve ends at step 8,400, with 71.0%. Training ends at step 10,400, and the paper reports 77.9%.}}
 
@@ -585,20 +616,22 @@ answers with at least one "wait": 159/160
 "wait" per answer: correct answers 3.00, wrong answers 5.41
 ```
 
-{{FIG:p4_reflect|Reflection phrases per answer on the same 160 prompts. The base model with the R1-Zero template wrote none of the four phrases. The distill wrote "wait" 4.49 times per answer and "alternatively" 1.30 times. Neither model wrote "re-evaluate".}}
+{{FIG:p4_reflect|Reflection phrases per answer on the same 20 problems, 8 samples each. Each model got the prompt format that fits it. The base model with the R1-Zero template wrote none of the four phrases. The distill wrote "wait" 4.49 times per answer and "alternatively" 1.30 times. Neither model wrote "re-evaluate".}}
 
 The two methods agree on every total. The contrast is total. In 160 answers, the base model never wrote "wait", "let me check" or "alternatively". The distill wrote "wait" 719 times, and 159 of its 160 answers contain at least one. Per 1,000 tokens that is 2.45 "wait"s, so the count is not only a side effect of longer answers.
 
-The distill learned this habit by copying R1's answers, and R1 inherited it from the RL of R1-Zero. So this is the behaviour of Table 3, carried down into a model small enough for a laptop. It is not the training curve: we see the end point, not the climb.
+The distill was trained on R1's answers, so it most likely copied the habit from them. Where R1 got it is less clear. Its first examples were written to contain reflection and checking, by the later version of the paper ([Part 5](part-5-the-r1-pipeline.md)). So the "wait" of this small model looks like the one in Table 3, but our run cannot trace it back to R1-Zero.
 
-One more line is worth a look. The distill's wrong answers contain more "wait"s than its right ones: 5.41 against 3.00 per answer. But 96 of the 99 wrong answers are long ones that our limit cut off, and they hold 532 of the 536 "wait"s. The three wrong answers that did finish have 1.3 each. So this gap is mostly a gap in length. Liu et al., on the next page, compare answers to the same question, which is the better test.
+One more line is worth a look. The distill's answers graded wrong contain more "wait"s than its right ones: 5.41 against 3.00 per answer. But 96 of these 99 are long ones that our limit cut off, and they hold 532 of the 536 "wait"s.
+
+Length explains only a part of the gap. Per 1,000 tokens it is still 2.65 against 2.00. And a cut-off answer is unfinished, not proven wrong, so this is no clean comparison of good and bad reasoning. Liu et al., on the next page, compare answers to the same question, which is the better test.
 
 > [!TAKEAWAYS]
-> - The mean answer grew from about 530 tokens to about 9,000 near step 8,000, with no length reward. The template asks only for tags.
-> - Answers grow when the longer answers in a group win more often. In a small model of the update, the change of the mean length is the step size times the covariance of advantage and length.
-> - One outside change did happen: at step 8,200 the length limit doubled from 32,768 to 65,536 tokens. Length and score both jumped.
+> - The mean answer grew from about 530 tokens to about 9,000 near step 8,000, with no length reward. The template asks for reasoning and then an answer, in tags, and sets no length.
+> - In our small model of the update, the mean length changes by about the step size times the covariance of advantage and length. So answers grow there when longer answers win more often. Real GRPO updates need not follow this.
+> - One outside change did happen: at step 8,200 the length limit doubled from 32,768 to 65,536 tokens. In the next few hundred steps, length and score both rose.
 > - If the loss is averaged over each answer's own tokens, a long wrong answer is punished less per token (Liu et al.). The paper does not say whether R1-Zero's code does this.
-> - In our run, the base model's right answers were longer than its wrong ones in 10 of 12 mixed groups. Averages over all problems hide this, because hard problems have long answers.
+> - In our run, the base model's accepted answers were longer than its rejected ones in 10 of 12 mixed groups. Averages over all problems hide this, because hard problems have long answers.
 > - Reflection words rose 5 to 7 times during training, but the answers grew even more. The word "wait" appeared late.
 > - The released 1.5B distill wrote "wait" in 159 of 160 answers, and its base model in none.
 
@@ -611,7 +644,7 @@ description: "R1-Zero wrote Wait in the middle of its algebra. We solve the same
 covers: "§2.2.4, Table 3"
 -->
 
-R1-Zero learned from right and wrong alone, and [its answers grew long and full of second thoughts](r1-zero-longer-answers.md#reflection-and-new-approaches). This page looks at the most famous of these second thoughts. It also reads the two problems that pure RL left behind, the reason DeepSeek went on to build R1.
+R1-Zero learned from two simple rewards: a right answer and the right format. Still, [its answers grew long and full of second thoughts](r1-zero-longer-answers.md#reflection-and-new-approaches). This page looks at the most famous of these second thoughts. It also reads the two problems that pure RL left behind, the reason DeepSeek went on to build R1.
 
 ## The aha moment {§2.2.4, Table 3}
 
@@ -736,15 +769,13 @@ def candidates(a):
     return out
 
 
-def satisfies_original(a, x, tol=1e-9):
-    """Plug x into sqrt(a - sqrt(a + x)) = x. Both square roots must exist and the result must equal x."""
-    if a + x < 0:
-        return False
-    inner = a - math.sqrt(a + x)
-    if inner < 0:
-        return False
-    return abs(math.sqrt(inner) - x) < tol
+def satisfies_original(a, x):
+    """x is a root of the quartic. It solves sqrt(a - sqrt(a + x)) = x if both squarings can be undone:
+    x >= 0 undoes the first one, and a - x^2 >= 0 undoes the second."""
+    return x >= 0 and a - x * x >= 0
 ```
+
+Every candidate already solves the quartic, so only the signs are left to check. Each condition undoes one squaring. We do not put $$x$$ into the first equation with rounded numbers. For $$a$$ just above 1, such as 1.00000001, rounding would throw the true root away.
 
 **Method 2: with SymPy and NumPy.** SymPy expands and factors the quartic for any $$a$$, and solves the first equation for $$a = 3$$. `numpy.roots` finds the four roots of the quartic numerically. Then SymPy checks the answer for every $$a > 1$$ by substitution. We write $$a$$ through $$u = \sqrt{4a - 3} - 1 > 0$$, so that every square root becomes a plain expression.
 
@@ -775,7 +806,9 @@ Read the lines for $$a = 3$$. The quartic has four real roots: 2.3028, 1, -1.302
 
 The last SymPy line shows that the left side minus our answer is 0 for every $$a > 1$$. So the right answer is $$\frac{\sqrt{4a - 3} - 1}{2}$$, and "0" was the trap.
 
-Was this trap the reason for the "Wait"? The paper does not say so. The excerpt in Table 3 stops at the quartic. It does not show the model using Vieta, writing a sum of 0, or finding the false roots. All we can say is this: squaring leads to a tidy quartic with an easy wrong sum. At that point, the model chose to go back and check its steps.
+Was this trap the reason for the "Wait"? The paper does not say so. After the quartic come dots, and then the "Wait". The model starts again from the first equation, squares once and isolates the inner root. The excerpt ends as it thinks about squaring again.
+
+It does not show the model using Vieta, writing a sum of 0, or finding the false roots. All we can say is this: squaring leads to a tidy quartic with an easy wrong sum. Some lines after it, the model chose to go back to the start.
 
 We do not know how the answer ended, because the table cuts it. Doubt at that point was a good idea.
 
@@ -792,7 +825,7 @@ Wait, no, that's not right. Because when you have (1 + 2i)*6, it's 6*(1) + 6*(2i
 
 The problem is one line: evaluate $$(1+2i)6 - 3i$$. The model already had the right answer, $$6 + 9i$$, a few paragraphs earlier. Here it tries "another thought" and makes a sign error: it writes $$(1 \cdot 6 - 2i \cdot 6)$$ where a plus belongs. The next sentence doubts the step. The one after rejects it ("that's not right") and redoes the product.
 
-That is reflection in miniature: an error, a doubt, a repair. It also shows the cost. This answer used 1,579 tokens for a sum a person does in one line. The habit that saves the model on hard problems also runs on easy ones.
+That is reflection in miniature: an error, a doubt, a repair. It also shows the cost. This answer used 1,579 tokens for a sum a person does in one line. Here the habit also ran on an easy problem.
 
 {{FIG:rk4_loop|In short: reflection as a loop, with the real lines of our run. The model writes a step with a wrong sign, doubts it, rejects it, and does the product again. The answer 6 + 9i comes out right, after 1,579 tokens.}}
 
@@ -803,7 +836,7 @@ That is reflection in miniature: an error, a doubt, a repair. It also shows the 
 >
 > **What it means:**
 >
-> This is the lesson the authors draw. Supervised learning tells the model what to write. RL only tells it whether the end result was right, and lets it find the way. If a habit helps, the habit grows.
+> This is the lesson the authors draw. Supervised learning tells the model what to write. R1-Zero gets rewards for a right answer and for the format. Neither reward says how to solve the problem. If a habit helps, the habit can grow.
 >
 > The sentence is strong, and the next section asks how strong. "Develops" can mean two things. It can mean the model invented the habit. Or it can mean the habit was already there, rarely used, and the reward made it common. The evidence after the paper points more to the second.
 
@@ -818,13 +851,19 @@ In the months after the paper, several groups studied R1-Zero-style training in 
 >
 > **What it means:**
 >
-> This is the base model of R1-Zero, before any RL. It already writes "wait" and even "aha" sometimes. So RL did not invent reflection. It found it in the base model and made it much more common, which matches the 5- to 7-fold rise of the later DeepSeek figure.
+> This is the base model of R1-Zero, before any RL. It already writes "wait" and even "aha" sometimes. So RL did not invent reflection. It found it in the base model and made it more common.
 >
-> The second finding is more surprising. In R1-Zero's answers, more reflection did not mean more right answers. One reading: a model reflects most on the problems it finds hard, and those are the ones it gets wrong more often. Liu et al. report the correlation, not a cause.
+> Liu et al. count with strict phrases such as "double-check" and a language-model check. They leave out "wait", because it gives many false hits. So their counts and DeepSeek's 5- to 7-fold rise do not measure the same thing.
 >
-> So the fair statement is this. Pure RL with a correctness reward made reflection and long thinking common, and the scores rose with them. Whether RL created the ability, or only brought out an ability the base model had, is not settled by the paper. The evidence so far points to the second.
+> The second finding is more surprising. In R1-Zero's answers, reflection did not reliably mean more right answers. Is that only because hard problems cause more reflection? No: Liu et al. sampled 100 answers to each chosen question. Then they compared answers with and without reflection to the same question (their Appendix F).
+>
+> In nearly half of the comparisons, reflection did not go with higher accuracy. This still shows no cause. A try that is going badly may be the one that starts to doubt itself.
+>
+> So the fair statement is this. Pure RL with rewards for the answer and the format made reflection and long thinking common, and the scores rose with them. Whether RL created the ability, or only brought out an ability the base model had, is not settled by the paper. The evidence so far points to the second.
 
-Our small run adds one data point. With the R1-Zero template, temperature 0.6 and 2,048 tokens, the base model Qwen2.5-Math-1.5B wrote "wait" in none of 160 answers. The distill wrote it in 159. Liu et al. report some self-reflection for Qwen2.5-Math-1.5B too, counted over 500 questions and several temperatures, with keywords and a language-model check. So the habit can exist in the base model and still be rare enough to miss in 160 samples. Either way, after training it is everywhere.
+Our small run adds one data point. With the R1-Zero template, temperature 0.6 and 2,048 tokens, the base model Qwen2.5-Math-1.5B wrote "wait" in none of 160 answers. The distill wrote it in 159. Liu et al. report some self-reflection for Qwen2.5-Math-1.5B too, counted over 500 questions and several temperatures, with keywords and a language-model check.
+
+And our base model did check its work at times without these words. On problem 244, one answer writes "Verify the solution" and works out the missing angle. So these counts show who uses the word "wait", not how often a model really reflects.
 
 ## Drawback of DeepSeek-R1-Zero {§2.2.4}
 
@@ -853,7 +892,9 @@ Our small run adds one data point. With the R1-Zero template, temperature 0.6 an
 >
 > The fix comes in two parts, both in [Part 5](part-5-the-r1-pipeline.md). First, a few thousand readable long answers are used to fine-tune the base model before RL (the "cold start"). Second, a language consistency reward is added during RL: the share of words in the target language.
 
-We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from R1's answers, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions. R1-Zero's mixing came from RL with a reward that never reads the thinking, and our run cannot reproduce that.
+We looked for language mixing in our run: 0 of 160 answers from either model contain a Chinese, Japanese or Korean character. This check would miss a mix of two languages with the same alphabet. The result is no surprise. The distill learned from R1's answers, and for those the authors "filtered out chain-of-thought with mixed languages" (page 10). The base model had no RL, and it was given English questions.
+
+Why did R1-Zero mix? Two causes are likely: its base model learned several languages, and no reward checked the language of the thinking. In a later test on a 7B model, DeepSeek added such a reward, and the language stayed consistent ([Part 5](r1-reasoning-rl-and-rejection-sampling.md)). Our run cannot reproduce the mixing.
 
 > [!TAKEAWAYS]
 > - The "aha moment" is one answer from a checkpoint in the middle of training. The model reaches a quartic, writes "Wait, wait. Wait.", and starts again. The table cuts the answer before its end.
@@ -861,9 +902,9 @@ We looked for language mixing in our run: 0 of 160 answers from either model con
 > - Squaring forgets signs. Every root found after squaring must be checked in the first equation.
 > - In our run, one "Wait" repaired a sign error, at a cost of 1,579 tokens for a one-line sum.
 > - The base model already reflected sometimes, before any RL (Liu et al.). RL made the habit common; the paper does not show that RL created it.
-> - R1-Zero's thinking is hard to read and mixes languages, because the reward never reads the thinking.
+> - R1-Zero's thinking can be hard to read and can mix languages. Its base model knows several languages, and no reward checked the language or the style of the thinking.
 
-**Next:** [Part 5, the R1 pipeline](part-5-the-r1-pipeline.md). Four stages keep the skill of R1-Zero and make its thinking readable.
+**Next:** [Part 5, the R1 pipeline](part-5-the-r1-pipeline.md). Four stages aim to keep the skill of R1-Zero and to make its thinking more readable.
 
 ## The paper and the code
 

@@ -7,7 +7,7 @@ date: 2026-11-21
 tags: [deepseek, reasoning, reinforcement-learning, rejection-sampling, sft, reward-model]
 ---
 
-After [the cold start](part-5-the-r1-pipeline.md#stage-1-cold-start), the model writes clearly but reasons less well than R1-Zero. This page follows the next two steps. Stage 2 is RL with one extra reward for the language. Stage 3 lets the trained model write many answers and keeps only the good ones.
+After [the cold start](part-5-the-r1-pipeline.md#stage-1-cold-start), the model has seen clear examples, but on AIME it scores below R1-Zero. This page follows the next two steps. Stage 2 is RL with one extra reward for the language. Stage 3 lets the trained model write many answers and keeps only the good ones.
 
 ## Stage 2: Reasoning-oriented RL {§2.3.2}
 
@@ -20,9 +20,11 @@ After [the cold start](part-5-the-r1-pipeline.md#stage-1-cold-start), the model 
 >
 > **What it means:**
 >
-> Nothing new in the algorithm: GRPO from [Part 2](part-2-grpo.md), with the rule-based rewards from [Part 3](part-3-rewards-and-the-template.md). Only the starting point changed. Instead of the raw base model, RL starts from Dev-1, which already writes readable chains of thought.
+> Nothing new in the algorithm: GRPO from [Part 2](part-2-grpo.md), with the rule-based rewards from [Part 3](part-3-rewards-and-the-template.md). Two things changed. Instead of the raw base model, RL starts from Dev-1, which was trained on readable chains of thought. And there is one more reward, for the language, which we meet next.
 >
-> "Well-defined problems with clear solutions" is the condition for rule-based rewards. A maths problem has one right number; a program passes its tests or fails. A program can check the answer, so no neural judge is needed, and there is much less for the model to trick. A rule can still have holes ([Part 3](part-3-rewards-and-the-template.md)). An essay has no such check, so essays wait until stage 4.
+> "Well-defined problems with clear solutions" is the condition for rule-based rewards. A maths problem has an answer to compare with a reference: a number, an expression or an equation. A program passes its tests or fails. A program can check the answer, so no neural judge is needed, and there is much less for the model to trick. A rule can still have holes ([Part 3](part-3-rewards-and-the-template.md)).
+>
+> An essay has no such check. Writing examples enter in stage 3, as SFT data, and stage 4 adds RL with learned judges for such tasks.
 
 ### The language consistency reward
 
@@ -55,9 +57,12 @@ Here is a tiny example: an English question, "What is 15% of 80?", and a thinkin
 
 <figure class="fig"><svg viewBox="0 0 840 166" role="img" aria-label="The thinking of case B split into words: English words in one colour, Chinese characters in another; 6 of 11 words are English."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-note" x="15.0" y="22.0" text-anchor="start">English question: "What is 15% of 80?"  The thinking, split into words:</text><rect class="box-1" x="15.0" y="40.0" width="71.0" height="30.0" rx="6"/><text class="t-tick" x="50.5" y="60.0" text-anchor="middle">First</text><rect class="box-1" x="94.0" y="40.0" width="38.0" height="30.0" rx="6"/><text class="t-tick" x="113.0" y="60.0" text-anchor="middle">of</text><rect class="box-1" x="140.0" y="40.0" width="38.0" height="30.0" rx="6"/><text class="t-tick" x="159.0" y="60.0" text-anchor="middle">is</text><rect class="box-2" x="186.0" y="40.0" width="34.0" height="30.0" rx="6"/><text class="t-tick" x="203.0" y="60.0" text-anchor="middle">然</text><rect class="box-2" x="228.0" y="40.0" width="34.0" height="30.0" rx="6"/><text class="t-tick" x="245.0" y="60.0" text-anchor="middle">后</text><rect class="box-2" x="270.0" y="40.0" width="34.0" height="30.0" rx="6"/><text class="t-tick" x="287.0" y="60.0" text-anchor="middle">是</text><rect class="box-2" x="312.0" y="40.0" width="34.0" height="30.0" rx="6"/><text class="t-tick" x="329.0" y="60.0" text-anchor="middle">所</text><rect class="box-2" x="354.0" y="40.0" width="34.0" height="30.0" rx="6"/><text class="t-tick" x="371.0" y="60.0" text-anchor="middle">以</text><rect class="box-1" x="396.0" y="40.0" width="49.0" height="30.0" rx="6"/><text class="t-tick" x="420.5" y="60.0" text-anchor="middle">Let</text><rect class="box-1" x="453.0" y="40.0" width="38.0" height="30.0" rx="6"/><text class="t-tick" x="472.0" y="60.0" text-anchor="middle">me</text><rect class="box-1" x="499.0" y="40.0" width="71.0" height="30.0" rx="6"/><text class="t-tick" x="534.5" y="60.0" text-anchor="middle">check</text><rect class="box-1" x="15.0" y="86.0" width="14.0" height="14.0" rx="3"/><text class="t-note" x="36.0" y="98.0" text-anchor="start">English (the target): 6 words</text><rect class="box-2" x="300.0" y="86.0" width="14.0" height="14.0" rx="3"/><text class="t-note" x="321.0" y="98.0" text-anchor="start">Chinese: 5 words (one per character)</text><text class="t-on" x="15.0" y="130.0" text-anchor="start">Reward_language = 6 / 11 = 0.545</text><text class="t-muted" x="15.0" y="152.0" text-anchor="start">Digits, %, +, = and . are not words, so they do not count either way.</text></svg><figcaption>Our word count on a thinking part that drifts into Chinese. Six of the eleven words are English, so the language reward is 6 / 11 = 0.545.</figcaption></figure>
 
-**Method 1: our own word splitter.** Python's `unicodedata` module knows the official Unicode name of every character. A Latin letter's name starts with "LATIN"; a Chinese character's name starts with "CJK UNIFIED IDEOGRAPH".
+**Method 1: our own word splitter.** Python's `unicodedata` module gives the official Unicode name of a character, if it has one. We use the start of the name to guess the script: "LATIN" for a Latin letter, "CJK UNIFIED IDEOGRAPH" for a Chinese character.
 
 ```python
+import unicodedata
+
+
 def script_of(ch):
     """'en' for a Latin letter, 'zh' for a CJK ideograph, None for digits, spaces, symbols and punctuation."""
     if not ch.isalpha():
@@ -99,9 +104,11 @@ def lang_reward_scratch(cot, target):
     return n_target / len(ws), n_target, len(ws)
 ```
 
-**Method 2: the `regex` library.** It understands Unicode script classes: `\p{Han}` matches a Chinese character and `\p{Latin}` a Latin letter. One pattern finds all the words at once.
+**Method 2: the `regex` library.** This is an extra package (`pip install regex`), not Python's own `re`. It understands Unicode script classes: `\p{Han}` matches a Chinese character and `\p{Latin}` a Latin letter. One pattern finds all the words at once. The two methods can differ on rare characters. The wide letter `Ａ` is Latin for Method 2, but its name starts with "FULLWIDTH", so Method 1 calls it "other".
 
 ```python
+import regex
+
 WORD = regex.compile(r'\p{Han}|\p{Latin}+|[^\P{L}\p{Latin}\p{Han}]+')   # one Han char, a Latin run, or a run of other letters
 
 
@@ -147,7 +154,7 @@ Case D is the interesting one. The thinking is perfect English and fully correct
 >
 > **What it means:**
 >
-> This is an honest trade. Mixing languages seems to help the model a little, maybe because some ideas are shorter or more common in one language. Forcing one language takes that help away, and scores drop a little. The authors pay this price for readability.
+> This is an honest trade: the authors accept slightly lower scores for text that people can read. They do not say why the scores drop. Maybe some ideas are easier for the model in one language, but nobody tested that here.
 >
 > "Directly summing" is the simplest way to join two rewards. An answer's reward becomes accuracy (0 or 1) plus language (0 to 1). No weights, no tuning. The v1 paper does not say whether the format reward of R1-Zero is still added. The phrase "the same large-scale reinforcement learning training process" suggests it is. We leave it out: if every answer in a group has the right format, it adds the same number to all and changes no advantage.
 
@@ -159,7 +166,7 @@ How large is the price? The v1 paper gives no numbers. The long version repeats 
 | LiveCodeBench pass@1 | 0.479 | 0.487 |
 | AIME accuracy | 0.594 | 0.606 |
 
-So the reward keeps the language clean, and the two scores are about one point lower. The choice of window matters, though. Over all 50 points, the coding score is 1.4 points lower with the reward, but AIME is 0.4 points higher. There is one run for each line, so these numbers cannot show how much is chance. This is a 7B model, not R1 itself.
+So the reward keeps the language clean. In this window both scores are about one point lower, but the choice of window matters. Over all 50 points, the coding score is 1.4 points lower with the reward, while AIME is 0.4 points higher. The authors call the maths scores comparable and the loss on code slight. There is one run for each line, so these numbers cannot show how much is chance. This is a 7B model, not R1 itself.
 
 Here is the sum as an equation. The symbols are ours; v1 has only the words "directly summing":
 
@@ -204,9 +211,11 @@ $$
 
 For four answers with the rewards 2, 2, 2 and 1.545, the mixed one gets $$-3/2 = -1.5$$ and each clean one gets $$+0.5$$. For a group of 16 it is $$-15/4 = -3.75$$ against $$+0.25$$.
 
-This derivation is ours, and its message is a surprise. The size of the slip does not matter, as long as only one answer slips. One Chinese word in a hundred is pushed down almost as hard as half a text in Chinese. Code adds $$10^{-4}$$ to the standard deviation, and that makes it -3.61 in place of -3.75.
+This derivation is ours, and its message is a surprise. If only one answer slips, the size of the slip hardly matters. One Chinese word in a hundred is pushed down almost as hard as half a text in Chinese.
 
-GRPO divides by the spread of the group. With a single odd one out, the size of its gap cancels. Only the fact that it is lower is left. That is why a reward worth at most 1 point can change a style.
+"Hardly", because code adds $$10^{-4}$$ to the standard deviation. The advantage is then $$-\frac{G-1}{\sqrt{G}} \cdot \frac{d}{d + 10^{-4}\sqrt{G}}$$. For $$G = 16$$ and $$d = 0.01$$ it is -3.61 in place of -3.75. For a tiny slip of $$d = 0.0001$$ it is only -0.75. So the size cancels when $$d$$ is much larger than $$10^{-4}\sqrt{G}$$.
+
+GRPO divides by the spread of the group. If all answers are right and a single one is mixed, the size of its gap nearly cancels. For a group of 16, that holds when the gap is much larger than 0.0004. What is left is mostly the fact that it is lower. That is why a reward worth at most 1 point can change a style.
 
 The answer was right, and it is still pushed down. That is one way in which readability can cost a little accuracy.
 
@@ -227,7 +236,7 @@ The long version gives the settings of this stage. They are not in v1.
 >
 > The clip ratio of 10 is unusual. The PPO paper found 0.2 best in its tests, and the GRPO trainer of the TRL library starts from 0.2. A clip of 10 almost turns the clip off, as we compute below. The text after the crop says only that the value "plays a crucial role in training": too low cuts the gradient of many tokens, too high makes training unstable.
 
-What does a clip ratio of 10 allow? The clip of [Equation 1](r1-the-grpo-objective.md#equation-1-term-by-term) works on the ratio $$\rho$$, new probability over old probability. It does not hold the ratio itself. It stops paying for a change once the ratio leaves an interval:
+What does a clip ratio of 10 allow? The clip of [Equation 1](r1-the-grpo-objective.md#equation-1-term-by-term) works on the ratio $$\rho$$, new probability over old probability. We read it for one token, as in DeepSeekMath and in our code. It does not hold the ratio itself. It stops paying for a change once the ratio leaves an interval:
 
 $$
 1 - \varepsilon \le \rho \le 1 + \varepsilon: \qquad \varepsilon = 0.2 \Rightarrow [0.8,\ 1.2], \qquad \varepsilon = 10 \Rightarrow [-9,\ 11] .
@@ -237,7 +246,7 @@ A ratio of two probabilities is never negative. So with $$\varepsilon = 10$$ the
 
 The objective takes the smaller of $$\rho A$$ and the clipped ratio times $$A$$, so each limit works for one sign. For a good answer with $$A = 1$$, a rise from 0.10 to 0.13 has the ratio 1.3. With 0.2 it is paid as 1.2, and there is no more push. With 10 it is paid in full. For a bad answer the lower limit is the one that counts, so with 10 a bad answer is never clipped at all.
 
-The paper explains the choice in one sentence: a lower value cuts the gradient of many tokens.
+R1's printed equation writes the ratio for the whole answer, which is the product of its token ratios. That changes the picture: 300 tokens with a ratio of 1.01 each give $$1.01^{300} = 19.8$$, far above 11. The paper explains its choice of 10 by the gradient of many tokens, which fits the reading for one token.
 
 ## Stage 3: Rejection sampling and SFT {§2.3.3}
 
@@ -268,7 +277,7 @@ $$
 P(o \mid q, \text{kept}) = \frac{\pi(o \mid q)\, c(o)}{p}, \qquad p = \sum_{o'} \pi(o' \mid q)\, c(o') .
 $$
 
-This is von Neumann's rule in its simplest form, where the check says only yes or no and every pass is kept. Llama 2's "keep the best one" is a different rule and shifts the proportions toward high scores. A tiny example: the model writes four answers, A, B, C and D, with the chances 0.2, 0.1, 0.4 and 0.3. Only A and B are right. So $$p = 0.3$$, and the kept data has A with $$0.2/0.3 = 0.667$$ and B with $$0.1/0.3 = 0.333$$.
+This is rejection sampling in its simplest form, where the check says only yes or no and every pass is kept. Llama 2's "keep the best one" is a different rule and shifts the proportions toward high scores. A tiny example: the model writes four answers, A, B, C and D, with the chances 0.2, 0.1, 0.4 and 0.3. Only A and B are right. So $$p = 0.3$$, and the kept data has A with $$0.2/0.3 = 0.667$$ and B with $$0.1/0.3 = 0.333$$.
 
 Two things follow. Every answer that fails the check is gone. And A is still twice as common as B, just as before. So the data teaches the model's own way of being right. It cannot teach a solution that the model never writes.
 
@@ -278,7 +287,7 @@ $$
 \mathbb{E}[\text{tries for one kept answer}] = \frac{1}{p}, \qquad P(\text{at least one kept of } n) = 1 - (1 - p)^n .
 $$
 
-With $$p = 0.3$$ and 8 tries, that is $$1 - 0.7^8 = 0.942$$. With $$p = 0.01$$ it is only 0.077. So hard questions drop out of the data more often than easy ones, and the filter quietly makes the data set easier. We see this in our own run below.
+With $$p = 0.3$$ and 8 tries, that is $$1 - 0.7^8 = 0.942$$. With $$p = 0.01$$ it is only 0.077. So questions with a low pass rate are less likely to appear in the kept data. In our own run below, four problems drop out, but there every answer to them hit the token limit.
 
 > [!PAPER] · §2.3.3 · page 10
 > [![Section 2.3.3: when reasoning-oriented RL converges, the resulting checkpoint is used to collect SFT data for the subsequent round; unlike the cold-start data, which primarily focuses on reasoning, this stage incorporates data from other domains to enhance the model's capabilities in writing, role-playing, and other general-purpose tasks](/img/papers/deepseek-r1/p5-rs-intro.png)](/img/papers/deepseek-r1/p5-rs-intro.png)
@@ -287,9 +296,9 @@ With $$p = 0.3$$ and 8 tries, that is $$1 - 0.7^8 = 0.942$$. With $$p = 0.01$$ i
 >
 > **What it means:**
 >
-> Stage 2 made a strong reasoner, Dev-2. But it trained only on problems with checkable answers. Ask it for a cover letter and it has nothing new to offer. Stage 3 is where the model becomes general.
+> Stage 2 made a strong reasoner, Dev-2. But it trained only on problems with checkable answers. Its RL gave it no direct practice in writing a cover letter or a translation. Stage 3 adds examples of such tasks.
 >
-> Note what Dev-2 is used for: to "collect SFT data". It becomes a tool that writes examples. Its weights are not the starting point of the next step.
+> Note what Dev-2 is used for: to collect data for SFT. It becomes a tool that writes examples. Its weights are not the starting point of the next step.
 
 > [!PAPER] · §2.3.3 · page 10
 > [![Reasoning data: reasoning prompts and trajectories from rejection sampling on the RL checkpoint; the previous stage only included data that could be evaluated using rule-based rewards; this stage adds data that uses a generative reward model, feeding the ground-truth and model predictions into DeepSeek-V3 for judgment](/img/papers/deepseek-r1/p5-rs-reasoning.png)](/img/papers/deepseek-r1/p5-rs-reasoning.png)
@@ -298,7 +307,9 @@ With $$p = 0.3$$ and 8 tries, that is $$1 - 0.7^8 = 0.942$$. With $$p = 0.01$$ i
 >
 > **What it means:**
 >
-> RL could only use problems that a program can grade. Rejection sampling can be looser, because it only has to decide keep or drop, once, offline. So a strong model can be the judge. DeepSeek-V3 reads the question, the reference answer and the model's answer, and says correct or incorrect.
+> Stage 2 used only problems that a program can grade. Rejection sampling can be looser, because it only has to decide keep or drop, once, offline.
+>
+> So a strong model can be the judge. DeepSeek-V3 reads the question, the reference answer and the model's answer, and says correct or incorrect.
 >
 > This is safer here than in RL, but not risk-free. In RL, the model trains against the judge for thousands of steps and can learn to fool it. That is reward hacking (Part 3). In rejection sampling, the judge filters data once, offline, so the model cannot keep adapting to the judge's weak spots. But the filter still keeps whatever the judge wrongly marks as correct, and SFT then teaches the model those answers. We put a number on that after this box.
 
@@ -308,7 +319,9 @@ $$
 P(\text{wrong} \mid \text{kept}) = \frac{(1-p)\,f}{p\,t + (1-p)\,f} .
 $$
 
-This is Bayes' rule again. Take a judge that looks good, with $$t = 0.95$$ and $$f = 0.05$$, and a question with $$p = 0.3$$. Then the share is $$0.035 / (0.285 + 0.035) = 0.109$$. The judge is wrong on 5 answers in 100, but 11 in 100 of the kept answers are wrong. On a harder question, with $$p = 0.05$$, half of the kept answers are wrong. These rates are our example; the paper does not report how often DeepSeek-V3 misjudges.
+This is Bayes' rule again. Take a judge that looks good, with $$t = 0.95$$ and $$f = 0.05$$, and a question with $$p = 0.3$$. Then the share is $$0.035 / (0.285 + 0.035) = 0.109$$. The judge is wrong on 5 in 100 of the right answers and on 5 in 100 of the wrong ones. Still, 10.9% of the kept answers are wrong.
+
+On a harder question, with $$p = 0.05$$, half of the kept answers are wrong. These rates are our example; the paper does not report how often DeepSeek-V3 misjudges.
 
 > [!DEFINITION] Generative reward model
 > A language model used as a judge. It reads a prompt, a reference and an answer, and writes a verdict in words (here, "correct" or "incorrect"). It differs from a classic reward model, which outputs one number from a special head. The long version prints the judge prompt (Listing 4): it asks DeepSeek-V3 for an analysis, then a JSON verdict.
@@ -336,9 +349,22 @@ with torch.no_grad():
                          num_return_sequences=N_SAMPLES, pad_token_id=tok.eos_token_id)
 ```
 
-First, keep only the correct answers. **Method 1** is our own check: find the last `\boxed{...}`, match its braces by hand, clean both answers, and compare.
+First, keep only the correct answers. **Method 1** is our own check: find the last `\boxed{...}`, match its braces by hand, clean both answers with `norm`, and compare.
 
 ```python
+import re
+
+
+def norm(s):
+    """Make two ways of writing one answer look the same: no spaces, no \\left/\\right, \\dfrac -> \\frac, ..."""
+    s = s.strip().strip('$').rstrip('.')
+    s = re.sub(r'\\text\{([^}]*)\}', r'\1', s)
+    for a, b in [('\\left', ''), ('\\right', ''), ('\\dfrac', '\\frac'), ('\\tfrac', '\\frac'), ('\\!', ''),
+                 ('^\\circ', ''), ('^{\\circ}', ''), ('\\%', ''), ('%', ''), ('\\$', ''), (' ', ''), (',', '')]:
+        s = s.replace(a, b)
+    return s
+
+
 def last_boxed(text):
     """The content of the last \\boxed{...}, with nested braces matched by hand."""
     k = text.rfind('\\boxed{')
@@ -378,6 +404,9 @@ def correct_mv(text, gold):
 Then the three filters, on the thinking part only. The mixed-language filter reuses the language reward from stage 2. The paper gives no thresholds, so these are ours. A language reward below 0.99 is "mixed", and a paragraph of more than 120 words is "long". Here a word is anything between two spaces, so numbers and signs count too.
 
 ```python
+import re
+
+
 def paragraph_words(thinking):
     return [len(p.split()) for p in re.split(r'\n\s*\n', thinking) if p.strip()]
 
@@ -407,7 +436,11 @@ groups where all 8 rewards are equal (GRPO advantage 0 for every answer): 6 of 1
 
 Our limit of 2,048 tokens is the main filter here. On the four harder MATH-500 problems, not one of the 32 answers closed its thinking in time. The paper lets R1 think for up to 32,768 tokens, so our run cannot say what the model would do with more room.
 
-The last line connects back to the cold start. In 6 of our 10 groups, all eight answers got the same reward: two groups all right, four all wrong. The reward part of GRPO learns nothing from such a group. A raw base model at step 0 is in the "all wrong" case for almost every hard question, which is why a cold start helps.
+The last line connects back to the cold start. It looks only at one flag, right or not, and the printed words "all 8 rewards" mean that flag. In 6 of our 10 groups, all eight flags were the same. In two groups all were right. In the other four, all 32 answers were cut off, so they got 0 without a check of their maths.
+
+With that flag as the only reward, every advantage in these six groups is 0. Other rewards, such as the language reward, could still tell the answers apart.
+
+If a base model rarely solves a problem, many of its groups look like this. A cold start may make them less common.
 
 Now the funnel. Each line is the number of answers left after one more sieve.
 
@@ -432,15 +465,19 @@ The two answer checks did not fully agree: they agree on 35 of the 42 finished a
   methods disagree on math500-L1-362 #0: ours=False math-verify=True pred='\\dfrac{1}{4}' gold='\\frac14'
 ```
 
-The model wrote `\dfrac{1}{4}` and the reference says `\frac14`. Both mean one quarter. Our string cleaner turns `\dfrac` into `\frac`, but it does not know that `\frac14` is short for `\frac{1}{4}`. The library math-verify parses both into the number 0.25 and sees they are equal. This is why real pipelines use a parser; the long version names sympy. It is also why the paper adds DeepSeek-V3 as a judge for answers that rules cannot compare.
+The model wrote `\dfrac{1}{4}` and the reference says `\frac14`. Both mean one quarter. Our string cleaner turns `\dfrac` into `\frac`, so it compares `\frac{1}{4}` with `\frac14`. It does not know that the second is short for the first.
+
+The library math-verify parses both into the number 0.25 and sees they are equal. This is why real pipelines use a parser; the long version names sympy. For answers that rules cannot compare, the paper adds DeepSeek-V3 as a judge.
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ds_r5_sieve"></div><figcaption>Our 80 real answers as cubes, one column for each of the 10 problems, fall through five sieves. The first sieve holds back 38 answers that did not finish inside 2,048 tokens. The check for right answers holds back 1 more. The three readability sieves hold back 0, 1 and 1. At the bottom are 39 answers, and four problems have none.</figcaption></figure>
 
-Look at the columns and not only at the total. We started with 10 problems, and the kept answers come from 6. The four problems with a pass rate of 0 out of 8 are gone, and three of them are the hardest levels of MATH-500. This is the equation above at work: the kept data is easier than the sampled data.
+Look at the columns and not only at the total. We started with 10 problems, and the kept answers come from 6. The four problems with a pass rate of 0 out of 8 are gone, and three of them are the hardest levels of MATH-500. All 32 of their answers hit our token limit. So we cannot separate hard maths from too little room. With more room, some of those 32 answers could have been right.
 
-The readability filters removed only two answers. Every correct answer had a language reward of 1.000: this distilled model was trained on R1's cleaned data, so it already thinks in one language. One answer had a paragraph of 122 words, and one had a code block. We expect the paper's filters to remove far more from a raw RL checkpoint like Dev-2, but the paper gives no counts.
+The readability filters removed only two answers. All 41 correct answers had a language reward of 1.000 by our check, which looks only at the script. These were English maths questions, so this does not tell us how often the model mixes languages elsewhere.
 
-The kept answers become a tiny SFT file, one JSON record per line, with the user's turn and the model's turn. One trap: do not pass these records through the chat template of stage 1. That template cuts the thinking out of every old answer, so it would delete the very text that we want to teach. Training code must write the full answer itself, with `<think>`, the thinking, `</think>` and the summary. Here is the shortest record, with the middle of the thinking cut for space:
+One answer had a paragraph of 122 words, and one had a code block. We expect the paper's filters to remove far more from a raw RL checkpoint like Dev-2, but the paper gives no counts.
+
+The kept answers become a tiny SFT file, one JSON record per line, with the user's turn and the model's turn. One trap: do not pass these records through the chat template of stage 1. That template cuts the thinking out of every finished old answer, so it would delete the very text that we want to teach. Training code must write the full answer itself, with `<think>`, the thinking, `</think>` and the summary. Here is the shortest record (`results/r1_part5_sft.jsonl`). We cut it at the two marks `[...]` and kept the border between thinking and summary:
 
 ```text
 {
@@ -452,24 +489,24 @@ The kept answers become a tiny SFT file, one JSON record per line, with the user
   },
   {
    "role": "assistant",
-   "content": "<think>\nOkay, so I have this problem about a raspberry bush, and I need to figure out how many raspberries there are in total. Let me read it again: \"A raspberry bush has 6 clusters of 20 fruit each and 67 individual fruit scattered across the bush. How many r [...]  \\times 20 \\text{ raspberries per cluster} = 120 \\text{ raspberries} \\]\n\nAdditionally, there are 67 individual fruits scattered across the bush, each of which is a raspberry. Therefore, the number of raspberries from the scattered fruits is:\n\n\\[ 67 \\text{ individual fruits} \\]\n\nAdding these together gives the total number of raspberries:\n\n\\[ 120 + 67 = 187 \\]\n\nThus, the total number of raspberries is \\(\\boxed{187}\\)."
+   "content": "<think>\nOkay, so I have this problem about a raspberry bush, and I need to figure out how many raspberries there are in total. Let me read it again: \"A raspberry bush has 6 clusters of 20 fruit each and 67 individual fruit scattered across the bush. [...] So, I'm confident it's 120 + 67 = 187.\n\n**Final Answer**\nThe total number of raspberries is \\boxed{187}.\n</think>\n\nThe raspberry bush has 6 clusters, each containing 20 fruit. [...] Adding these together gives the total number of raspberries:\n\n\\[ 120 + 67 = 187 \\]\n\nThus, the total number of raspberries is \\(\\boxed{187}\\)."
   }
  ]
 }
 ```
 
-Look at its shape. The thinking opens with `<think>`, reads the problem again, and works in short paragraphs. After `</think>` comes a clean summary with the boxed answer. That is the format of stage 1, written by the model itself.
+Look at its shape. The thinking opens with `<think>`, which the chat template supplies. The model then reads the problem again, works in short paragraphs and writes `</think>` itself. After `</think>` comes a clean summary with the boxed answer. That is the format of stage 1.
 
 DeepSeek ran this same loop at a scale of about 600k kept answers; we kept 39. Our file is for reading only. Its questions come from test sets, so a model trained on it could not be tested on them fairly.
 
 ![The terminal output of r1_part5_reject.py: the per-problem scores, the disagreements of the two answer checks, and the funnel](/img/papers/deepseek-r1/p5-reject-run.png)
 
 > [!TAKEAWAYS]
-> - Stage 2 adds a language consistency reward: the share of thinking words in the question's language. It is added to the accuracy reward and costs a little accuracy for readability.
-> - One mixed answer in a clean group of 16 gets an advantage close to -3.75, even if only 1 word in 100 slips. GRPO divides by the spread, so the size of the gap nearly cancels.
-> - With the clip ratio of 10, the ratio of a token may rise to 11 before the clip acts. The lower limit never acts.
+> - Stage 2 adds a language consistency reward: the share of thinking words in the question's language. It is added to the accuracy reward. In a 7B test the code score fell slightly, and the maths score stayed comparable.
+> - Take 16 right answers with only one mixed. Its advantage comes close to -3.75 when the language gap is much larger than 0.0004. At a gap of 1 word in 100 it is -3.61.
+> - In our code the clip works on each token. With a clip ratio of 10, a token with a positive advantage gets no more push above a ratio of 11. The lower limit never acts. R1's printed equation uses the ratio of the whole answer instead.
 > - Stage 3 samples many answers from the RL checkpoint and keeps the correct ones, graded by rules or by DeepSeek-V3 as a judge. Filters remove mixed languages, long paragraphs and code blocks: about 600k samples.
-> - If every answer that passes a yes-or-no check is kept, the model's own right answers stay in their old proportions. One kept answer costs $$1/p$$ tries, so hard questions drop out.
+> - If every answer that passes a yes-or-no check is kept, the model's own right answers stay in their old proportions. One kept answer costs $$1/p$$ tries, so questions with a low pass rate are more often missing.
 > - Our toy run on the 1.5B distilled model kept 39 of 80 answers, from 6 of 10 problems. Our 2,048-token limit removed most; the three filters removed only two.
 
 **Next:** [the data mix and the last RL stage](r1-data-mix-and-the-last-rl-stage.md#the-data-mix-600k--200k--800k). DeepSeek throws the trained weights away, keeps the data, and starts again.

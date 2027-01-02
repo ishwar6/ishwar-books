@@ -1,5 +1,5 @@
 ---
-title: "Train a Reasoner from Scratch: the Prompt, the Rewards, the Samples"
+title: "GRPO from Scratch on a Pretrained Model: the Prompt, the Rewards, the Samples"
 description: "The first half of R1-Zero's recipe as Python: the prompt template, two rule-based rewards, and a sampler that measures every token it wrote."
 part: 8.1
 covers: "§2.2, §2.2.2, §2.2.3, Table 1"
@@ -7,7 +7,9 @@ date: 2026-11-21
 tags: [deepseek, grpo, reinforcement-learning, from-scratch, pytorch, trl]
 ---
 
-Parts 2 and 3 took R1-Zero's recipe apart, one equation and one rule at a time. Here we put it back together in about 330 lines of Python. The code takes a model, asks it maths questions, and makes it better at them with only two rule checks. Is the final answer right? Is it in the requested shape?
+Parts 2 and 3 took R1-Zero's recipe apart, one equation and one rule at a time. Here we put it back together in about 330 lines of Python. The code takes a pretrained model, asks it maths questions, and trains it with only two rule checks. Is the final answer right? Is it in the requested shape?
+
+We wrote the method from scratch, not the model. In our runs, both models learned the shape. One gave more right answers after training, and the other gave fewer.
 
 The work fills three pages. This one goes from a question to eight scored answers. [The next one](r1-grpo-as-code.md) turns the scores into a loss, and tests that loss against its equations and against TRL, a widely used library. [The third](r1-the-laptop-run.md) trains a small model on a laptop and reports what happened, including what did not.
 
@@ -22,7 +24,9 @@ The work fills three pages. This one goes from a question to eight scored answer
 >
 > **What it means:**
 >
-> No one shows R1-Zero a worked solution. It gets a question and writes an answer. Then it learns only from two checks: was the final answer right, and was it in the requested shape? Over thousands of rounds, answers that ended well become more likely and answers that ended badly become less likely.
+> During this training, no one shows R1-Zero a worked solution as a target to copy. (Its base model had read much text before, and that text can hold solutions.) It gets a question and writes an answer. Then it learns only from two checks: was the final answer right, and was it in the requested shape?
+>
+> Over thousands of rounds, answers that ended well become more likely and answers that ended badly become less likely.
 >
 > That loop has four parts, and each part is one file of our package. A template turns a question into a prompt. A sampler writes several answers. Two rules score them. GRPO, the update rule of [Part 2](part-2-grpo.md), turns the scores into a change of the weights. Everything else is bookkeeping.
 
@@ -47,7 +51,7 @@ The three pages walk through the files in the order a question meets them. For e
 > [!PAPER] · Table 1 · page 6
 > [![Table 1 of the paper, the template for DeepSeek-R1-Zero: a conversation between User and Assistant, the reasoning process and answer enclosed within think and answer tags, then User: prompt. Assistant:](/img/papers/deepseek-r1/p8-table1.png)](/img/papers/deepseek-r1/p8-table1.png)
 >
-> **What it says:** "The reasoning process and answer are enclosed within <think> </think> and <answer> </answer> tags, respectively", ending with "User: prompt. Assistant:".
+> **What it says:** "The reasoning process and answer are enclosed within `<think> </think>` and `<answer> </answer>` tags, respectively", ending with "User: prompt. Assistant:".
 >
 > **What it means:**
 >
@@ -98,7 +102,7 @@ The constant is Table 1 word for word. We made one addition, and the code says s
 > [!DEFINITION] Prefill
 > Text that we put at the start of the model's answer before it writes anything. The model continues from there. Here the prefill is the opening tag ` <think>`, so every answer starts in the thinking block.
 
-Why the prefill? Without it, our 0.5B models rarely passed the format check. Our questions come from GSM8K, a set of school word problems whose answers are whole numbers. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
+Why the prefill? Without it, our 0.5B models rarely passed the format check. Our questions come from GSM8K, a set of school word problems whose answers are whole numbers, a few of them negative. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
 
 ```text
 Qwen/Qwen2.5-0.5B: 96 samples, accuracy reward 0.010, format reward 0.021, mean length 198 tokens, 45 s
@@ -151,18 +155,18 @@ The prefill does not tell the model how to reason, so it keeps the spirit of §2
 >
 > **What it means:**
 >
-> A maths question has one right answer, so a program can check it. The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
+> Many maths questions have one fixed answer, so a program can check it. (A proof has not, and the paper limits this reward to fixed results.) The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
 >
 > So the paper asks for the answer in a fixed place, for example inside a box. Our place is the answer tags. The rule reads the text between them and compares it with the known answer. No model judges anything.
 
 > [!PAPER] · §2.2.2 · page 6
 > [![Section 2.2.2, format rewards: a format reward model enforces the model to put its thinking process between think and close think tags](/img/papers/deepseek-r1/p8-format.png)](/img/papers/deepseek-r1/p8-format.png)
 >
-> **What it says:** a format reward "enforces the model to put its thinking process between '<think>' and '</think>' tags."
+> **What it says:** a format reward "enforces the model to put its thinking process between '`<think>`' and '`</think>`' tags."
 >
 > **What it means:**
 >
-> The second rule ignores whether the answer is right. It checks only the shape of the text: thinking in the think tags, then the answer in the answer tags. A regular expression is enough for that.
+> The second rule ignores whether the answer is right. It checks only the shape of the text. The paper names only the think tags here, and its template also asks for the answer tags. Our rule is stricter than that sentence: it checks both pairs, their order, that they hold text, and that nothing stands around them.
 >
 > The format rule is the easier one to earn, so it is often learned first. It also makes the accuracy rule usable, because the accuracy rule needs the answer tags to find the answer.
 
@@ -173,7 +177,7 @@ The prefill does not tell the model how to reason, so it keeps the spirit of §2
 >
 > **What it means:**
 >
-> A neural reward model is a network that guesses how good an answer is. A policy that trains against it for long enough finds answers that fool the guess. That is reward hacking. A rule has no learned guess to fool, but it can still have holes. A careless number parser can pay for a wrong answer, and a loose format check can pay for an empty block. [Part 3](part-3-rewards-and-the-template.md) shows such holes, and our first version of this package had some of them (see below).
+> A neural reward model is a network that guesses how good an answer is. A policy that trains against an imperfect one can find answers that score well but are poor. That is reward hacking. A rule has no learned guess to fool, but it can still have holes. A careless number parser can pay for a wrong answer, and a loose format check can pay for an empty block. [Part 3](part-3-rewards-and-the-template.md) shows such holes, and our first version of this package had some of them (see below).
 >
 > This choice also keeps our package small. The whole reward is a short file of plain Python.
 
@@ -201,12 +205,12 @@ def extract_answer(completion):
 
 
 def extract_boxed(text):
-    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed."""
-    start = text.rfind('\\boxed')
-    i = text.find('{', start) if start >= 0 else -1
-    if i < 0:
+    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed.
+    The brace must come right after \\boxed: '\\boxed words {18}' is not a box."""
+    boxes = list(re.finditer(r'\\boxed\s*\{', text))
+    if not boxes:
         return None
-    depth = 0
+    i, depth = boxes[-1].end() - 1, 0                    # i is the opening brace of the last box
     for j in range(i, len(text)):
         depth += {'{': 1, '}': -1}.get(text[j], 0)
         if depth == 0:                                   # the brace that closes the box
@@ -268,7 +272,9 @@ def total_reward(completion, gold):
 
 `extract_answer` takes the last answer pair. In our runs there is normally only one, because the sampler stops at the first `</answer>`. A change of mind must come before that tag.
 
-`to_number` reads the final value of the answer. If there is a `\boxed{...}`, it takes what is inside the last box, counting braces. It keeps only what comes after the last `=`, so "3 + 4 = 7" gives 7. It removes dollar signs and the commas of thousands, so a dollar price of 1,250.00 written with its sign gives 1250. A fraction counts as a fraction and `1e3` as a thousand. A sum or a power that was never worked out, such as "10 - 2", gives no number at all, and so no reward.
+`to_number` reads the final value of the answer. If there is a `\boxed{...}`, it takes what is inside the last box, counting braces. It keeps only what comes after the last `=`, so "3 + 4 = 7" gives 7. It removes dollar signs and the commas of thousands, so a dollar price of 1,250.00 written with its sign gives 1250. A fraction counts as a fraction and `1e3` as a thousand.
+
+The parser rejects some sums and powers that were never worked out, such as "10 - 2" and `2^3`. They give no number, and so no accuracy point. In the right shape they still earn the format point. Other spellings can still fool it, as the second note below shows.
 
 `format_reward` is the tag parser of [Part 3](part-3-rewards-and-the-template.md). It finds the four tags and asks for exactly `<think>`, `</think>`, `<answer>`, `</answer>`, once each and in this order. Both blocks must hold some text, and nothing may stand before, between or after them.
 
@@ -296,11 +302,13 @@ format 0: '<think> a <answer> 5 </answer>'
 ```
 
 > [!NOTE] The fixed number rule still has holes
-> A later review found more. `to_number` still takes the last number when the text holds several, so "20 or 18" and "2 x 18" both give 18. It also loses some signs: "18%" gives 18, and so does -18 written with the long Unicode minus.
+> A later review found more. `to_number` still takes the last number when the text holds several, so "20 or 18" and "2 x 18" both give 18. It misses some unworked sums and powers: "2 + ( 8 )" gives 8, and `2^{3}` gives 3. It also loses some signs: "18%" gives 18, and so does -18 written with the long Unicode minus.
 >
 > Scientific notation goes through a float, so `1e-1` is not exactly 1/10, and `1e999` raises an error. `Fraction(a)` alone would read `1e-1` exactly.
 >
-> We left the code as it is, because the saved runs used it. On the 400 held-out answers of each run, math_verify gave the same verdict every time. We did not save all training answers, so we cannot say how often a hole paid there.
+> We left these holes in the code, because the saved runs used it. We did close one after the runs: `\boxed words {18}` once counted as a box with 18 in it. Now the brace must come right after `\boxed`. No saved answer of either run contains `\boxed`, so no saved reward or score changes.
+>
+> On the 400 held-out answers of each run, our rule and the math_verify procedure below gave the same score every time. The library itself ran only where an answer had a complete pair of answer tags. We did not save all training answers, so we cannot say how often a hole paid there.
 
 Version 1 of the paper names the two rewards but does not say how they combine. The later, longer version adds them with the same weight (its Eq. 4). We do the same:
 
@@ -312,9 +320,9 @@ $$r_i$$ is the reward of answer $$i$$. $$r_i^{\text{acc}}$$ is 1 if the number i
 
 The equal weights are a choice, not a result. They have a side effect that the third page meets: a tidy wrong answer earns 1 point, half of the maximum. A model that rarely gets the number right can still collect that point.
 
-**Method 2, with libraries.** The math_verify library parses two maths expressions and checks if they are equal. It knows fractions, LaTeX and units.
+**Method 2, with libraries.** The math_verify library parses two maths expressions and checks if they are equal. It reads fractions and much of LaTeX. It can drop a unit without checking it: our version accepts "10 cm" when the answer is "10 m".
 
-We ran it and our accuracy rule on every answer of the held-out evaluation. Both read the text inside the last answer tags and compare it with the GSM8K answer. For the format rule we wrote a second, independent check. It is one regular expression: neither block may contain a tag, and each block must hold a non-space character.
+We scored every answer of the held-out evaluation in two ways: with our accuracy rule, and with math_verify. Both read the text inside the last answer tags and compare it with the GSM8K answer. For the format rule we wrote a second, independent check. It is one regular expression: neither block may contain a tag, and each block must hold a non-space character.
 
 ```text
 before: our accuracy rule and math_verify agree on 200 of 200 answers (both read the text inside the last answer tags)
@@ -325,7 +333,9 @@ after: our format parser and an independent regular expression agree on 200 of 2
 
 Both checks agree on all 400 answers of the Instruct run (200 before training, 200 after). They also agree on the 400 answers of the base run.
 
-Read these numbers for what they are. The math_verify check covers only the accuracy rule, and both sides read the same text: what `extract_answer` found inside the last answer tags. It does not test the extraction itself, and it says nothing about format. The format check is the separate second line. GSM8K answers are also whole numbers, which keeps the comparison easy: the fraction and power cases above barely occur here. For MATH or AIME problems, use math_verify, or a parser like it, as the accuracy rule.
+A few of these agreements are automatic. Without a complete pair of answer tags, math_verify does not run, and both sides give 0. Among the 160 answers with saved text, that is the case for 7. Five have neither tag, one has only the opening tag and one only the closing tag.
+
+Read these numbers for what they are. The math_verify check covers only the accuracy rule, and both sides read the same text: what `extract_answer` found inside the last answer tags. It does not test the extraction itself, and it says nothing about format. The format check is the separate second line. GSM8K answers are also whole numbers, a few of them negative, which keeps the comparison easy: the fraction and power cases above barely occur here. For MATH or AIME problems, use math_verify, or a parser like it, as the accuracy rule.
 
 ## Group Relative Policy Optimization {§2.2.1}
 
@@ -451,7 +461,7 @@ That is not obvious. Padding on the left shifts the position numbers of a row, a
 > - A group whose answers all get the same reward gives no reward signal. For independent answers and one pass-or-fail reward, that happens with probability $$p^G + (1-p)^G$$.
 > - One answer earns 0, 1 or 2 points: one for the right number and one for the right shape. The later version of the paper adds the two with equal weight.
 > - The format rule must reject empty and repeated blocks, and the number rule must not pay for "1/2" when the answer is 2. Our first version got both wrong.
-> - On 400 held-out answers of each run, our accuracy rule agrees with math_verify on the extracted answer. Our format parser agrees with an independent regular expression. Neither check tests the extraction itself.
+> - On 400 held-out answers of each run, our accuracy rule and the math_verify procedure give the same score. Without a complete tag pair, both give 0 and the library does not run. Our format parser agrees with an independent regular expression. Neither check tests the extraction itself.
 > - The mask must cover exactly the tokens the model wrote. The log-probability of each one is its logit minus the `logsumexp` of all logits.
 
 Next: [GRPO as code](r1-grpo-as-code.md) turns these rewards and log-probabilities into one loss.

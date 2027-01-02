@@ -1,0 +1,17 @@
+                                          V3.2      V4-Flash        V4-Pro
+layers                                      61            43            61
+width of a token (hidden size)           7,168         4,096         7,168
+largest position in the settings       163,840     1,048,576     1,048,576
+experts to choose from                     256           256           384
+chosen experts for each token                8             6             6
+shared experts in an expert layer            1             1             1
+first layers without experts                 3             -             -
+layers with a fixed expert table             -             3             3
+expert score                           sigmoid  sqrtsoftplus  sqrtsoftplus
+entries picked, at most                  2,048           512         1,024
+recent tokens kept in full                   -           128           128
+parallel streams past each layer             -             4             4
+format of the chosen experts                 -           fp4           fp4
+layers: an entry every 4 tokens              -            21            30
+layers: an entry every 128 tokens            -            20            31
+layers: the recent window only               -             2             0

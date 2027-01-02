@@ -1,0 +1,6 @@
+{"part-10-specialists-and-habits": {"centre": "Habits", "say": "The whole page: how long V4 thinks, what it keeps in mind, and how it calls a tool.", "branches": [
+ {"t": "Three ways to think", "c": 1, "n": ["no thinking, for quick tasks", "Think High, for hard ones", "Think Max, with an extra instruction"]},
+ {"t": "A judge that reasons", "c": 4, "n": ["used in training, with a list of criteria", "one network answers and judges"]},
+ {"t": "Calling a tool", "c": 2, "n": ["a special token stands in each mark", "plain text goes in directly"]},
+ {"t": "Keep the notes?", "c": 3, "n": ["with tools: send back and keep old thinking", "in a chat: drop the old thinking"]},
+ {"t": "Side questions", "c": 0, "n": ["a special token names the task", "the memory is used again"]}]}}

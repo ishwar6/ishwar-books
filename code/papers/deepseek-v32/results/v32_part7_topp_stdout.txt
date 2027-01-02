@@ -6,7 +6,7 @@ theiere   0.08   0.000   0.08      never drawn
 average ratio over the draws: plain 0.800, with the mask 1.000
 before any update (new = old): plain 0.800, with the mask 1.000
 
--- "cup" was wrong (advantage -0.5). Push on each word:
+-- "cup" was wrong (advantage -0.5). Push on each score from ratio x advantage, no clip:
 plain         ['+0.200', '-0.280', '+0.048', '+0.032']
 with the mask ['+0.312', '-0.312', '+0.000', '+0.000']
 
@@ -14,5 +14,5 @@ with the mask ['+0.312', '-0.312', '+0.000', '+0.000']
 words kept: median 3, mean 14, largest 1067 of 151,936
 plain ratio:          mean 0.933, smallest 0.900, largest 1.000
 ratio with the mask:  mean 1.000, smallest 1.000, largest 1.000
-drift of Equation 9 from the cut alone: 0.0700 for each token, with the mask 0.0000
+mean log(old / new) over all tokens, from the cut alone: 0.0700, with the mask 0.0000
 plain ratios multiplied over an answer of 128 tokens (42 answers): median 0.00007

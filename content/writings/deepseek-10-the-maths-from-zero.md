@@ -278,7 +278,7 @@ A score of 0 gives $$1 / (1 + 1) = 0.5$$. For a score of 2, $$e^{-2} = 1 / 7.389
 
 It is a softmax over two items, the score $$x$$ and a fixed score of 0. The share of the first is $$e^{x} / (e^{x} + 1)$$. Divide the top and the bottom by $$e^{x}$$, and that is $$1 / (1 + e^{-x})$$.
 
-**Where it comes from.** John Bridle brought this formula to neural networks and called it softmax, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html).
+**Where it comes from.** John Bridle gave softmax its name, as the last step of a neural network, in [a paper of 1989](https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html).
 
 **Why DeepSeek needs it.** Without shares there is no next token to pick and no loss to train on. Softmax makes the final shares of the 129,280 tokens in V3's vocabulary, and the weights inside attention (rung 6).
 

@@ -1,0 +1,6 @@
+prefill V3.1-Terminus  0: $0.0529  131,071: $0.6658
+prefill V3.2           0: $0.0611  6,747: $0.0999  131,071: $0.1871
+prefill the lines cross near 10,646
+decode  V3.1-Terminus  0: $0.0705  131,071: $2.1543
+decode  V3.2           0: $0.0952  2,105: $0.1457  104,046: $0.2274  131,071: $0.2491
+decode  the lines cross near 4,871

@@ -4,48 +4,48 @@
    "centre": "The road to R1",
    "say": "A model learns by guessing the next token, thinks better when it writes its steps, and can learn from a score alone.",
    "branches": [
-    {"t": "How does it learn text?", "c": 1, "n": ["guess the next token, pay −log p", "loss = the mean of −log p over all guesses", "0.5, 0.25, 0.9: loss 0.728", "perplexity = e to the loss: a fair choice among N"]},
-    {"t": "What does SFT change?", "c": 0, "n": ["the same loss, on the response tokens only", "turns a base model into a chat model", "price: somebody must write good answers first"]},
-    {"t": "Why write the steps?", "c": 2, "n": ["each step stays in the text: scratch paper", "a vote over samples finds the model's favourite answer", "my run, 30 questions: direct 0, steps 12, vote of 16: 14", "a wrong favourite stays wrong"]},
+    {"t": "How does it learn text?", "c": 1, "n": ["guess the next token, pay −log p", "loss = the mean of −log p over all guesses", "0.5, 0.25, 0.9: loss 0.728", "perplexity = e to the loss: same loss as an even guess over N"]},
+    {"t": "What does SFT change?", "c": 0, "n": ["the same loss, here on the response tokens only", "turns a base model into a chat model", "price: it needs good example answers first"]},
+    {"t": "Why write the steps?", "c": 2, "n": ["each step stays in the text: scratch paper", "my run, 30 questions: direct 0, steps 12, vote of 16: 14", "a vote: the most frequent readable answer wins", "as samples grow, it settles on the favourite, right or wrong"]},
     {"t": "How to learn from a score?", "c": 3, "n": ["REINFORCE: (reward − baseline) × slope of log π(y)", "sample an answer, push all its tokens by one weight", "the reward is only a number: any program can give it"]},
     {"t": "Why does that work?", "c": 4, "n": ["slope of π = π × slope of log π", "so the sum becomes a mean over samples", "all p add up to 1, so a baseline fixed over answers adds 0"]},
-    {"t": "What if there is no baseline?", "c": "bad", "n": ["rewards +5: wrong answers are pushed up too", "variance 19.5, with a baseline 0.0961", "112 of 200 runs end below 0.5, with one: 0", "the average push stays the same, only noise goes"]}
+    {"t": "What if there is no baseline?", "c": "bad", "n": ["rewards +5: wrong answers are pushed up too", "fixed policy: variance 19.5, with the exact mean as baseline 0.0961", "training: 112 of 200 runs end below 0.5, with a running baseline 0", "a baseline fixed over answers changes the noise, not the average"]}
    ]
   },
   "papers/deepseek-r1/r1-rlhf-and-ppo": {
    "centre": "RLHF and PPO",
-   "say": "People's rankings become a learned reward, a leash and a clip keep the steps safe, and R1 asks how much of this it can drop.",
+   "say": "People's rankings become a learned reward, a leash and a clip hold back the updates, and R1 asks how much of this it can drop.",
    "branches": [
     {"t": "How do rankings become a reward?", "c": 1, "n": ["people choose the better of two answers", "P(winner wins) = σ(score w − score l)", "loss = −log σ(difference)", "1.2 against 0.4: P 0.690, loss 0.371"]},
-    {"t": "What is the leash?", "c": 4, "n": ["reward − β × log(π ÷ π of the SFT model)", "a price for each token, β = 0.02 in InstructGPT", "one token can earn a bonus, the mean is never below 0"]},
+    {"t": "What is the leash?", "c": 4, "n": ["reward − β × log(π ÷ π of the SFT model)", "a price for each token, β = 0.02 in InstructGPT", "one token can earn a bonus, the expected cost is never below 0"]},
     {"t": "What does the critic do?", "c": 0, "n": ["predicts the reward still to come at each token", "advantage = what really came − the prediction", "it is a learned baseline"]},
-    {"t": "How does PPO limit a step?", "c": 2, "n": ["ratio r = new π ÷ old π of the token", "min(r · A, clip(r, 1 − ε, 1 + ε) · A)", "ε = 0.2: no more gain outside 0.8 to 1.2", "a term that went the wrong way keeps its slope"]},
-    {"t": "What is wrong with it?", "c": "bad", "n": ["four models: policy, critic, reference, reward", "7B estimate: 252 GB, the critic alone 112 GB", "a learned reward invites hacking, the leash is no cure", "process rewards: 800,000 step labels from people"]},
+    {"t": "How does PPO hold back a step?", "c": 2, "n": ["ratio r = new π ÷ old π of the token", "min(r · A, clip(r, 1 − ε, 1 + ε) · A)", "ε = 0.2: no more gain outside 0.8 to 1.2", "a term that went the wrong way keeps its slope"]},
+    {"t": "What is wrong with it?", "c": "bad", "n": ["four models: policy, critic, reference, reward", "7B estimate: 252 GB, the critic alone 112 GB", "a learned reward invites hacking, and the leash may not cure it", "process rewards: 800,000 step labels from people"]},
     {"t": "What does R1 ask?", "c": 3, "n": ["o1 showed that long thinking helps, without a recipe", "R1-Zero: base model, no SFT, no reward model", "GRPO drops the critic, rules give the reward", "can pure RL teach a model to think?"]}
    ]
   },
   "papers/deepseek-r1/part-1-the-big-idea": {
    "centre": "Reward the result",
-   "say": "Pay for a right answer and for the right format, and a strong base model learns long, careful reasoning without worked examples.",
+   "say": "Pay for a right answer and for the right format, and a strong base model gets much better at reasoning, with no fine-tuning on worked examples first.",
    "branches": [
-    {"t": "What is the idea?", "c": 2, "n": ["SFT shows the steps, and the model copies them", "RL marks only the result, like a worksheet", "all the new work is in post-training"]},
+    {"t": "What is the idea?", "c": 2, "n": ["SFT shows the steps, and the model copies them", "R1-Zero: RL scores the result and the format, no worked examples first", "R1: worked examples and RL", "all the new work is in post-training"]},
     {"t": "Which models came out?", "c": 1, "n": ["R1-Zero: RL straight on DeepSeek-V3-Base", "R1: two SFT and two RL stages, in turns", "six students, 1.5B to 70B, from about 800,000 samples"]},
-    {"t": "What is the evidence?", "c": 3, "n": ["R1-Zero on AIME 2024: 15.6% → 71.0% with RL", "R1 79.8%, o1-1217 79.2%", "V3, same base model: 39.2%", "MMLU, knowledge: only 88.5% → 90.8%"]},
+    {"t": "What is the evidence?", "c": 3, "n": ["R1-Zero on AIME 2024: 15.6% at step 200 → 71.0%", "R1 79.8%, o1-1217 79.2% (OpenAI's own report)", "V3, same base model: 39.2%", "MMLU, V3 against R1: only 88.5% and 90.8%"]},
     {"t": "What did R1-Zero do badly?", "c": "bad", "n": ["hard to read, and it mixed languages", "the reward never checked for that", "R1 starts from thousands of readable solutions"]},
-    {"t": "Why does a vote help?", "c": 4, "n": ["write many answers, take the most common one", "R1-Zero: 71.0% → 86.7% with 64 answers", "p = 0.6, 5 samples: 68% in the hardest case", "p = 0.4: 32%, the favourite is the wrong one"]},
-    {"t": "Copy, or learn alone?", "c": 0, "n": ["one 32B base model, two ways, AIME", "copy R1's answers: 72.6%", "large-scale RL: 47.0%", "big models find the patterns, small ones copy them"]}
+    {"t": "Why does a vote help?", "c": 4, "n": ["write many answers, take the most common one", "R1-Zero: 71.0% → 86.7% with 64 answers", "p = 0.6, 5 samples: 68% in the hardest case", "p = 0.4: 32%, now the wrong answer is the favourite"]},
+    {"t": "Copy, or learn alone?", "c": 0, "n": ["one 32B base model, two ways, AIME", "copy the examples of R1's third stage: 72.6%", "large-scale RL: 47.0%", "big models find the patterns, small ones copy them"]}
    ]
   },
   "papers/deepseek-r1/r1-running-a-distilled-model": {
    "centre": "R1 on a laptop",
-   "say": "The 1.5B student really checks its own work, but it checks too long, and that costs tokens on easy problems.",
+   "say": "The 1.5B student caught its own mistake in our run, but it checks too long, and that costs tokens on easy problems.",
    "branches": [
     {"t": "How is a token chosen?", "c": 1, "n": ["share of token i: e to the (zᵢ ÷ T), then ÷ the sum", "T divides every gap between two logits", "top-p: keep the top group that reaches 0.95", "the paper uses T = 0.6 and top-p 0.95"]},
     {"t": "The example", "c": 2, "n": ["logits 2, 1, 0.5, −1 at T = 0.6", "shares 0.783, 0.148, 0.064, 0.005", "the third crosses 0.95 and stays, the fourth goes", "÷ 0.995: the first becomes 0.787"]},
-    {"t": "Does the student reason?", "c": 3, "n": ["“Wait, hold on. That can't be right”", "36 eggs eaten, 16 laid: it starts again", "the habit came from R1's answers"]},
+    {"t": "Does the student reason?", "c": 3, "n": ["“That can't be right because she only has 16 eggs a day”", "36 eggs eaten, 16 laid: it starts again", "its training examples may have taught it: one sample is no proof"]},
     {"t": "When is it too much?", "c": "bad", "n": ["1,907 thinking tokens for an 18-dollar problem", "the base model: right in 377 tokens", "harder problem: 4 of 8 still thinking at 6,144 tokens"]},
     {"t": "How sure are 8 samples?", "c": 4, "n": ["student 4 of 8, but its vote is right", "base model 7 of 8 on the same problem", "typical error = √(q(1 − q) ÷ k): 0.18 for q = 0.5"]},
-    {"t": "What does the paper claim?", "c": 0, "n": ["first open proof that RL alone can bring out reasoning", "maths and contest code: level with o1-1217", "knowledge tests: a little behind o1-1217", "fixing real bugs: only slightly better than V3"]}
+    {"t": "What does the paper claim?", "c": 0, "n": ["first open evidence: RL without SFT first lifts reasoning", "maths and contest code: about level with o1-1217", "knowledge tests: a little behind o1-1217", "fixing real bugs: only slightly better than V3"]}
    ]
   },
   "papers/deepseek-r1/part-2-grpo": {
@@ -55,32 +55,32 @@
     {"t": "How does a score move weights?", "c": 2, "n": ["slope of J = mean of reward × slope of log π(answer)", "the log puts the chance back in front", "so sampled answers can estimate it", "the reward itself needs no slope"]},
     {"t": "Check it: p = 0.2", "c": 0, "n": ["true slope p(1 − p) = 0.16", "right answer: 0.2 × 1 × 0.8 = 0.16", "wrong answer: reward 0, so no push"]},
     {"t": "Why subtract a baseline?", "c": 4, "n": ["advantage = reward − the usual reward", "the average stays, as all chances add up to 1", "the noise falls: 0.1024 → 0.0576", "it must not depend on the answer it judges"]},
-    {"t": "Why drop PPO's critic?", "c": "bad", "n": ["a second network, often as large as the policy", "it must guess the final reward at every token", "hard when a model writes “wait” and repairs itself"]},
+    {"t": "Why drop PPO's critic?", "c": "bad", "n": ["a second network, often as large as the policy", "it must guess the reward still to come, at every token", "hard when a model writes “wait” and repairs itself"]},
     {"t": "What does GRPO do?", "c": 3, "n": ["sample G answers to one question", "baseline = their mean reward, measured, not guessed", "advantage = (reward − mean) ÷ std", "every token gets the grade of its whole answer"]},
-    {"t": "What does it save?", "c": 1, "n": ["7B policy, estimate: PPO 252 GB", "GRPO with rule rewards: 126 GB", "no critic, and no reward model for R1-Zero"]}
+    {"t": "What does it save?", "c": 1, "n": ["7B policy, estimate: PPO 252 GB", "GRPO with rule rewards: 126 GB", "no critic, and no neural reward model for R1-Zero"]}
    ]
   },
   "papers/deepseek-r1/r1-the-grpo-objective": {
    "centre": "The GRPO goal",
-   "say": "A ratio corrects for old samples, a clip keeps each batch a small step, and a KL term keeps the run near a reference.",
+   "say": "A ratio corrects for old samples, a clip takes away the reward for large changes, and a KL term pulls toward a reference. Neither is a hard limit.",
    "branches": [
-    {"t": "What is the whole formula?", "c": 1, "n": ["mean of min(ρ · A, clip(ρ, 1 − ε, 1 + ε) · A) − β · KL", "A: how much better than the group", "ε limits one batch, β limits the whole run"]},
-    {"t": "Why the ratio ρ?", "c": 2, "n": ["ρ = new chance ÷ old chance", "the answers were written by the old weights", "0.20 → 0.25: ρ = 1.25", "at ρ = 1 it is the plain policy gradient"]},
-    {"t": "What does the clip do?", "c": 4, "n": ["good answer: no more push above 1 + ε", "bad answer: no more push below 1 − ε", "the min keeps the full push on a mistake", "it stops the pay, it does not forbid the move"]},
-    {"t": "Per answer or per token?", "c": "bad", "n": ["the paper writes one ratio for the whole answer", "300 tokens, each × 1.01: the answer × 19.79", "so real code clips each token and takes the mean"]},
-    {"t": "How is the KL estimated?", "c": 3, "n": ["k3 = x − log x − 1, x = π reference ÷ π policy", "never negative, and 0 only at x = 1", "its average is the true KL, if the policy wrote the tokens", "its slope belongs to the KL with sides swapped"]},
+    {"t": "What is the whole formula?", "c": 1, "n": ["mean of min(ρ · A, clip(ρ, 1 − ε, 1 + ε) · A) − β · KL", "A: how much better than the group", "ε acts on one batch, β pulls toward the reference"]},
+    {"t": "Why the ratio ρ?", "c": 2, "n": ["ρ = new chance ÷ old chance", "the answers were written by the old weights", "0.20 → 0.25: ρ = 1.25", "whole answer, ρ = 1: REINFORCE form, with A as the weight"]},
+    {"t": "What does the clip do?", "c": 4, "n": ["good answer: this term is flat above 1 + ε", "bad answer: this term is flat below 1 − ε", "the min keeps the full push on a mistake", "it stops the pay, it does not forbid the move"]},
+    {"t": "Per answer or per token?", "c": "bad", "n": ["the paper writes one ratio for the whole answer", "300 tokens, each × 1.01: the answer × 19.79", "so code takes the min of both terms for each token, then the mean"]},
+    {"t": "How is the KL estimated?", "c": 3, "n": ["k3 = x − log x − 1, x = π reference ÷ π policy", "never negative, and 0 only at x = 1", "its average is the true KL, if the policy wrote the tokens", "then its average slope is that of the swapped KL; V3.2 uses ρ · k3"]},
     {"t": "Why is the KL in the loss?", "c": 0, "n": ["in PPO's reward the fees of all tokens add up", "so a long answer would pay more", "a mean over tokens takes the length away"]}
    ]
   },
   "papers/deepseek-r1/r1-the-group-baseline-and-the-code": {
    "centre": "The group baseline",
-   "say": "An answer is graded against its own group, so a rare right answer gets a big push and an all-equal group teaches nothing.",
+   "say": "An answer is graded against its own group, so a rare right answer gets a big push and an all-equal group gives no reward signal.",
    "branches": [
     {"t": "What is the advantage?", "c": 1, "n": ["A = (reward − group mean) ÷ group std", "the advantages of a group add up to 0", "rewards 1, 0, 0, 1 → +1, −1, −1, +1"]},
     {"t": "How loud is a rare success?", "c": 3, "n": ["1 right of 4: +1.732, each wrong one −0.577", "right answer: √((1 − p) ÷ p), p = pass rate", "a rare slip is just as loud, downwards"]},
     {"t": "Is the group mean a fair baseline?", "c": 0, "n": ["it contains the reward it judges", "mean alone: the average push is (G − 1) ÷ G of the true one", "same direction, only smaller"]},
-    {"t": "Why divide by the std?", "c": 4, "n": ["the unit of the reward no longer matters", "very easy and very hard questions get louder", "so DeepSeek-V3.2 dropped it"]},
-    {"t": "When does a group fail?", "c": "bad", "n": ["all rewards equal: 0 ÷ 0, code adds 0.0001", "every advantage is then 0: no lesson"]},
+    {"t": "Why divide by the std?", "c": 4, "n": ["the unit of the reward no longer matters", "very easy and very hard questions get louder", "DeepSeek-V3.2: reward − group mean, no division"]},
+    {"t": "When does a group fail?", "c": "bad", "n": ["all rewards equal: 0 ÷ 0, code adds 0.0001", "every advantage is then 0: no reward signal"]},
     {"t": "What did one real step do?", "c": 2, "n": ["my run: 8 answers, 2 right, +1.62 and −0.54", "first step: all ratios 1, loss 0, but a real slope", "one right answer: 5.861 times more likely", "R1-Zero used G = 16 and β = 0.001"]}
    ]
   },
@@ -90,9 +90,9 @@
    "branches": [
     {"t": "Why does the reward matter?", "c": 0, "n": ["it is the only word the model hears about its task", "what it pays for is what the model learns", "a rule has no weights: a person can read it"]},
     {"t": "What did RLHF use?", "c": 4, "n": ["a network that learns from pairs of answers", "loss = −log σ(score chosen − score rejected)", "it knows which is better, not how good"]},
-    {"t": "How is a right answer checked?", "c": 1, "n": ["maths: read the last box, compare with the key", "right 1, else 0, no points for nice working", "code: run it on tests it never sees"]},
-    {"t": "What does the format rule pay?", "c": 2, "n": ["1 point: thinking in its tags, then the answer", "so people can read and measure the thinking"]},
-    {"t": "How do they join?", "c": 3, "n": ["reward = accuracy + format, equal weight", "0, 1 or 2 points for each answer", "all wrong? the format still gives a difference", "2, 1, 1, 0 → +1.414, 0, 0, −1.414"]},
+    {"t": "How is a right answer checked?", "c": 1, "n": ["maths: our rule reads the last box, compares with the key", "right 1, else 0, no points for nice working", "code: run it on tests it never sees"]},
+    {"t": "What does the format rule pay?", "c": 2, "n": ["the paper asks for think tags", "our stricter check: a think block, then an answer, both with text", "it cannot judge if the text is real reasoning"]},
+    {"t": "How do they join?", "c": 3, "n": ["reward = accuracy + format, equal weight", "0, 1 or 2 points for each answer", "all wrong? different format scores can still give a signal", "2, 1, 1, 0 → +1.414, 0, 0, −1.414"]},
     {"t": "Where are the holes?", "c": "bad", "n": ["a simple pattern cuts a boxed fraction in half", "two good checkers disagree on 5 of 15 tricky pairs", "a loose pattern pays for an empty think block", "a program printed “ALL PASS” and ran no test"]}
    ]
   },
@@ -100,12 +100,12 @@
    "centre": "Hacks and prompt",
    "say": "A strong search finds the flaws of a learned score, so R1-Zero uses rules and a prompt that asks only for a shape.",
    "branches": [
-    {"t": "Why no learned reward?", "c": "bad", "n": ["it is a guess, and RL searches for its flaws", "a new flaw means new data and new training", "one more network makes the pipeline harder"]},
-    {"t": "What does hacking look like?", "c": 4, "n": ["the learned score climbs, the true one peaks and falls", "a fit: true gain = d(α − β log d), d = √KL from the start", "peak at d = e to the (α ÷ β − 1)", "a bigger reward model moves the peak, it stays"]},
+    {"t": "Why no learned reward?", "c": "bad", "n": ["it is a guess, and RL searches for its flaws", "retraining can need new data and more computing", "one more network makes the pipeline harder"]},
+    {"t": "What does hacking look like?", "c": 4, "n": ["the learned score climbs, the gold score peaks and falls", "a fit: gold gain = d(α − β log d), d = √KL from the start", "peak at d = e to the (α ÷ β − 1)", "a bigger reward model moves the peak, it stays"]},
     {"t": "Can a rule be hacked?", "c": 2, "n": ["“the answer appears somewhere”: list 0 to 1000", "that earns the point on 90.2% of GSM8K", "but a rule's hole is a line you can read and fix"]},
     {"t": "What does the prompt ask?", "c": 1, "n": ["first think, then answer, each in its tags", "no “check your work”, no worked example", "so later habits were not asked for"]},
     {"t": "When does a group teach?", "c": 3, "n": ["only when its rewards differ", "accuracy alone: 1 − chance all right − chance all wrong", "G = 16, right 1 in 4 times: 0.990", "right 1 in 100 times: 0.149, and p = 0 gives 0"]},
-    {"t": "What can a base model do?", "c": 0, "n": ["my run, 32 answers for each small model", "strict format: 1 of 32 for both", "right: 8 of 32 for the maths model, 0 for the other", "groups with a signal: 4 of 4 against 1 of 4"]}
+    {"t": "What can a base model do?", "c": 0, "n": ["my run, 32 answers for each small model", "strict format: 1 of 32 for both", "counted right: 8 of 32 for the maths model, 0 for the other", "groups with a signal: 4 of 4 against 1 of 4"]}
    ]
   },
   "papers/deepseek-r1/part-4-r1-zero-and-the-aha-moment": {
@@ -114,20 +114,20 @@
    "branches": [
     {"t": "What did RL alone reach?", "c": 3, "n": ["AIME 2024: 15.6% at step 200, 71.0% at step 8,400", "later version: 77.9% at the end of training", "no worked solutions, only right or wrong, and the tags"]},
     {"t": "How is it scored?", "c": 1, "n": ["pass@1 = right answers ÷ all k answers", "sampled at T = 0.6, as greedy text repeats itself", "cons@64: the most common of 64 answers"]},
-    {"t": "When does a vote win?", "c": 4, "n": ["the right value must beat each single wrong value", "p = 0.40, 20 wrong values share the rest: above 0.999", "p = 0.40, one wrong value at 0.45: 0.308", "R1-Zero: 71.0% → 86.7%, 26 of 30 problems"]},
-    {"t": "How noisy is a score?", "c": 0, "n": ["one answer has variance p(1 − p), at most 0.25", "30 problems, 1 answer each: error up to 9.1 points", "16 answers each: up to 2.3 points"]},
+    {"t": "When does a vote win?", "c": 4, "n": ["the right value must beat each single wrong value", "p = 0.40, 20 wrong values share the rest: above 0.999", "p = 0.40, one wrong value at 0.45: 0.308", "R1-Zero: 71.0% → 86.7%, worth 26 of 30 problems"]},
+    {"t": "How noisy is a score?", "c": 0, "n": ["one answer has variance p(1 − p), at most 0.25", "30 fixed problems, 1 answer each: standard error at most 9.1 points", "16 independent answers each: standard error at most 2.3 points"]},
     {"t": "Where is it still weak?", "c": "bad", "n": ["code: LiveCodeBench 50.0 against 63.4 for o1-0912", "Codeforces rating 1444 against 1843", "maths: MATH-500 95.9 against 94.8, a small win"]},
-    {"t": "What did my run teach?", "c": 2, "n": ["1.5B student, limit 2,048 tokens: pass@1 0.381", "its base model: 0.631", "the student finished only 64 of 160, and 61 were right", "a reasoning model needs room to think"]}
+    {"t": "What did my run teach?", "c": 2, "n": ["1.5B student, limit 2,048 tokens: pass@1 0.381", "its base model: 0.631", "the student finished only 64 of 160: 61 accepted", "a reasoning model needs room to think"]}
    ]
   },
   "papers/deepseek-r1/r1-zero-longer-answers": {
    "centre": "Longer answers",
-   "say": "No reward paid for length, but answers that check their steps win more often, and checking takes tokens.",
+   "say": "No reward paid for length, yet answers grew. In a simple model, they grow when the longer answers in a group win more often.",
    "branches": [
     {"t": "What grew?", "c": 1, "n": ["mean answer: about 530 → about 9,000 tokens", "almost one more token for each RL step", "no reward and no prompt asked for it"]},
-    {"t": "Why does length win?", "c": 3, "n": ["change of mean length ≈ step × Cov(advantage, length)", "long answers win more often in a group: they grow", "300, 450 wrong, 1,200, 1,500 right: +49 tokens"]},
-    {"t": "What else pushed?", "c": "bad", "n": ["step 8,200: the limit doubled to 65,536 tokens", "length and score both jumped", "loss ÷ length: each token of a long wrong answer pays less", "does R1-Zero's code do that? The paper does not say"]},
-    {"t": "Does my run agree?", "c": 2, "n": ["compare only answers to the same problem", "base model: right ones longer in 10 of 12 groups", "over all problems it looks reversed: hard = long", "a tight token limit pushes toward short answers"]},
+    {"t": "Why does length win?", "c": 3, "n": ["toy model: length change ≈ step × Cov(advantage, length)", "positive covariance: growth there, but real GRPO may differ", "300, 450 wrong, 1,200, 1,500 right: +48.6 tokens"]},
+    {"t": "What else pushed?", "c": "bad", "n": ["step 8,200: the limit doubled to 65,536 tokens", "in the next few hundred steps, length and score rose", "loss ÷ length: each token of a long wrong answer pays less", "does R1-Zero's code do that? The paper does not say"]},
+    {"t": "Does my run agree?", "c": 2, "n": ["compare only answers to the same problem", "base model: accepted ones longer in 10 of 12 groups", "over all problems it looks reversed: hard = long", "a tight token limit pushes toward short answers"]},
     {"t": "Did it reflect more?", "c": 4, "n": ["reflection words: 5 to 7 times more", "but the length grew 13.1 times", "“wait”: rare until step 4,000, often after 8,000", "student: in 159 of 160 answers, base model: 0"]}
    ]
   },
@@ -139,8 +139,8 @@
     {"t": "Where is the trap?", "c": "bad", "n": ["squaring twice gives a quartic without x³", "so its four roots add up to 0", "but squaring forgets signs and adds false roots"]},
     {"t": "What is the answer?", "c": 3, "n": ["as a quadratic in a: a = x² + x + 1 or a = x² − x", "test all four roots in the first equation", "a > 1: only x = (√(4a − 3) − 1) ÷ 2 is left", "a = 3: roots 2.3028, 1, −1.3028, −2, only 1 works"]},
     {"t": "A real “Wait” of my run", "c": 2, "n": ["(1 + 2i) · 6 − 3i: a wrong sign, a doubt, a repair", "right answer: 6 + 9i", "price: 1,579 tokens for a one-line sum"]},
-    {"t": "Did RL invent it?", "c": 4, "n": ["the base model already reflects now and then", "RL made the habit common", "more reflection did not go with more right answers"]},
-    {"t": "What went wrong?", "c": "bad", "n": ["hard to read, and languages mixed", "the reward never reads the thinking", "this is why DeepSeek built R1"]}
+    {"t": "Did RL invent it?", "c": 4, "n": ["the base model already reflects now and then", "RL made the habit common", "same question: reflection did not reliably help"]},
+    {"t": "What went wrong?", "c": "bad", "n": ["hard to read, and languages mixed", "no reward checked the language of the thinking", "this is why DeepSeek built R1"]}
    ]
   },
   "papers/deepseek-r1/part-5-the-r1-pipeline": {
@@ -148,11 +148,11 @@
    "say": "Two SFT stages plant a behaviour and two RL stages grow it, starting from a few thousand clean, readable solutions.",
    "branches": [
     {"t": "What are the four stages?", "c": 1, "n": ["1. SFT on a few thousand readable solutions", "2. RL on problems that a program can check", "3. keep its good answers, SFT of a fresh base on 800k", "4. RL on all kinds of prompts"]},
-    {"t": "Why not start with RL?", "c": "bad", "n": ["a group with equal rewards teaches nothing", "right 1 in 100, 16 answers: 0.149 of groups help", "right 1 in 10: 0.815"]},
-    {"t": "What if one answer is right?", "c": 4, "n": ["its advantage is √(G − 1): 3.873 for 16 answers", "the other fifteen get −0.258 each", "RL copies its odd habits too"]},
+    {"t": "Why not start with RL?", "c": "bad", "n": ["all right or all wrong: accuracy teaches nothing", "right 1 in 100, 16 answers: 0.149 of groups help", "right 1 in 10: 0.815"]},
+    {"t": "What if one answer is right?", "c": 4, "n": ["its advantage is √(G − 1): 3.873 for 16 answers", "the other fifteen get −0.258 each", "its odd habits can grow too"]},
     {"t": "Where is the first data from?", "c": 2, "n": ["mostly R1-Zero's own right, readable answers", "filtered, then rewritten by DeepSeek-V3", "people check the results at the end"]},
-    {"t": "What is the readable shape?", "c": 0, "n": ["thinking inside its tags, then a short summary", "the chat template opens the thinking itself", "old turns keep only the summary"]},
-    {"t": "Did the cold start help?", "c": 3, "n": ["Dev-1 follows formats: 71.7, R1-Zero 46.6", "but it reasons less: AIME 59.0 against 77.9", "stage 2 brings it to 74.0, the final R1 to 79.8"]}
+    {"t": "What is the readable shape?", "c": 0, "n": ["thinking inside its tags, then a short summary", "the chat template opens the thinking itself", "a finished old turn keeps only the summary"]},
+    {"t": "Did the cold start help?", "c": 3, "n": ["Dev-1 follows formats: 71.7, R1-Zero 46.6", "but it is lower on AIME: 59.0 against 77.9", "stage 2 brings it to 74.0, the final R1 to 79.8"]}
    ]
   },
   "papers/deepseek-r1/r1-reasoning-rl-and-rejection-sampling": {
@@ -160,22 +160,22 @@
    "say": "Pay for thinking in the language of the question, then let the trained model write many answers and keep only the good ones.",
    "branches": [
     {"t": "What is new in stage 2?", "c": 1, "n": ["the RL of R1-Zero, but from a readable model", "reward = accuracy + language share", "share = words in the question's language ÷ all words"]},
-    {"t": "How strong is that push?", "c": 4, "n": ["16 right answers, only one mixed: it gets −3.75", "a small slip counts almost like a large one", "because GRPO divides by the spread of the group"]},
-    {"t": "What does it cost?", "c": "bad", "n": ["scores drop slightly, text becomes readable", "right with language share 0 ties with wrong but clean", "a right answer can still be pushed down"]},
-    {"t": "What does ε = 10 mean?", "c": 0, "n": ["the ratio may go up to 11 before the clip acts", "the lower limit, −9, never acts", "ε = 0.2 would stop the push of many tokens"]},
+    {"t": "How strong is that push?", "c": 4, "n": ["16 right answers, one clearly mixed: it gets almost −3.75", "1 wrong word in 100 still gets −3.61", "because GRPO divides by the spread of the group"]},
+    {"t": "What does it cost?", "c": "bad", "n": ["7B test: code slightly lower, maths comparable", "right with language share 0 ties with wrong but clean", "a right answer can still be pushed down"]},
+    {"t": "What does ε = 10 mean?", "c": 0, "n": ["our code clips each token: a good one gets no more push above 11", "the lower limit, −9, never acts", "a small ε can stop the push of more tokens"]},
     {"t": "What is rejection sampling?", "c": 3, "n": ["sample many, check each, keep what passes", "kept share of an answer = its chance ÷ pass rate p", "1 ÷ p tries for one kept answer", "about 600k samples, graded by rules or by V3"]},
-    {"t": "What does the filter change?", "c": 2, "n": ["hard questions drop out, so the data gets easier", "30% right, judge errs 5%: 11% of kept ones are wrong", "my run: 80 answers, 39 kept, from 6 of 10 problems"]}
+    {"t": "What does the filter change?", "c": 2, "n": ["a low pass rate: the question is more often missing", "30% right, 5% false yes, 5% false no: 10.9% of kept are wrong", "my run: 80 answers, 39 kept, from 6 of 10 problems"]}
    ]
   },
   "papers/deepseek-r1/r1-data-mix-and-the-last-rl-stage": {
    "centre": "800k and a polish",
-   "say": "The data carries the skill into a fresh base model, and a short last RL stage teaches it what people like.",
+   "say": "The data carries much of the skill into a fresh base model, and a short last RL stage teaches it what people like.",
    "branches": [
     {"t": "What is in the 800k?", "c": 1, "n": ["about 600k reasoning samples, about 200k others", "maths and code: three quarters of the samples", "general: 22.1% of samples, 5.9% of tokens", "“hello” gets no chain of thought"]},
-    {"t": "Why start from the base again?", "c": 2, "n": ["the data carries the skill", "the old weights carry odd habits", "one clean run: reasoning and writing side by side", "this is our reading, the paper does not say"]},
-    {"t": "Who judges a letter?", "c": 4, "n": ["a reward model, trained on pairs of answers", "P(A beats B) = σ(score A − score B)", "a gap of 1: 73 wins in 100", "stage 4 reward = reasoning + general + language"]},
-    {"t": "What does each judge read?", "c": 0, "n": ["helpfulness: only the summary", "so the style of the thinking is never scored", "harmlessness: thinking and summary"]},
-    {"t": "Why only 400 steps?", "c": "bad", "n": ["the reward models act in the last 400 of 1,700 steps", "longer: reward 3.53 → 4.35, but code gets worse", "the model learns to please the judge"]},
+    {"t": "Why start from the base again?", "c": 2, "n": ["the data can carry much of the skill", "the old weights may carry odd habits", "one clean run: reasoning and writing side by side", "this is our reading, the paper does not say"]},
+    {"t": "Who judges a letter?", "c": 4, "n": ["a reward model, trained on pairs of answers", "P(A beats B) = σ(score A − score B)", "in that model, a gap of 1 means 73 wins in 100", "stage 4 reward = reasoning + general + language"]},
+    {"t": "What does each judge read?", "c": 0, "n": ["helpfulness prompt: only the summary", "so the style of the thinking is never scored", "safety prompt: thinking and summary"]},
+    {"t": "Why only 400 steps?", "c": "bad", "n": ["the reward models act in the last 400 of 1,700 steps", "longer test: reward 3.53 → 4.35, but code gets worse", "the model learns to please the judge"]},
     {"t": "What did stage 4 buy?", "c": 3, "n": ["AIME: only 78.1 → 79.8", "AlpacaEval, open requests: 62.1 → 87.6", "reasoning came before, manners came last"]}
    ]
   },
@@ -184,7 +184,7 @@
    "say": "The student learns the text of 800k samples with the plain next-token loss; the reasoning answers in it were kept only if right.",
    "branches": [
     {"t": "What is copied?", "c": 1, "n": ["soft labels: the teacher's whole list of chances", "R1's way: only the text that the teacher wrote", "the full lists would take 64,640 times the space"]},
-    {"t": "Why is text enough?", "c": 3, "n": ["one token: loss = −log p of the student", "teacher 0.7, 0.2, 0.1 and student 0.5, 0.3, 0.2", "mean over many samples = full-list loss, 0.887"]},
+    {"t": "Why can text be enough?", "c": 3, "n": ["one token: loss = −log p of the student", "teacher 0.7, 0.2, 0.1 and student 0.5, 0.3, 0.2", "at one position, the mean over samples = 0.887"]},
     {"t": "Can the loss reach 0?", "c": "bad", "n": ["loss = the teacher's own doubt + KL", "0.887 = 0.802 + 0.085", "only the KL part can be trained away"]},
     {"t": "What does temperature do?", "c": 4, "n": ["it divides the scores, so small chances show up", "scores 5, 3, 1: the last goes 0.016 → 0.090 at T = 2", "the slope shrinks like 1 ÷ T², so multiply by T²", "R1's students do not need it"]},
     {"t": "What does the filter change?", "c": 0, "n": ["keep right answers, ÷ the total chance of right ones", "0.5, 0.3 (wrong), 0.2 → 0.714, 0, 0.286", "the student copies only the teacher's good answers"]},
@@ -196,11 +196,11 @@
    "say": "Copying R1 makes small models strong at maths, and on the same 32B model it beats a long RL run.",
    "branches": [
     {"t": "How good are the students?", "c": 3, "n": ["AIME: 1.5B 28.9, 7B 55.5, 14B 69.7, 32B 72.6", "each step up in size adds less: 26.6, 14.2, 2.9", "14B beats QwQ-32B-Preview on all six columns"]},
-    {"t": "Where is the 1.5B weak?", "c": "bad", "n": ["maths: AIME 28.9, GPT-4o only 9.3", "science: GPQA 33.8, GPT-4o 49.9", "a small model has little room for facts"]},
-    {"t": "How to read an AIME score?", "c": 0, "n": ["standard error ≤ √(p(1 − p) ÷ n), for 30 other problems", "32B student: 8.1 points", "a gap of 3 points means little"]},
-    {"t": "What did the copy change?", "c": 4, "n": ["a real R1 text: loss 0.480 → 0.259", "“Wait”: 13.71 → 4.03 nats", "it moved to R1's style, away from plain answers"]},
+    {"t": "Where is the 1.5B weak?", "c": "bad", "n": ["strong at maths: AIME 28.9, GPT-4o only 9.3", "science: GPQA 33.8, GPT-4o 49.9", "perhaps less room for facts: not tested"]},
+    {"t": "How to read an AIME score?", "c": 0, "n": ["standard error ≈ √(score · (1 − score) ÷ n), for other problems", "32B student: about 8.1 points, an estimate", "a gap of 3 points says little"]},
+    {"t": "Who finds R1's text likely?", "c": 4, "n": ["a real R1 text: base loss 0.480, distilled 0.259", "“Wait”: base 13.71, distilled 4.03 nats", "the base's own plain answer: the base is lower", "each has its own prompt, so it is not training alone"]},
     {"t": "What did my test show?", "c": 1, "n": ["16 problems, limit 2,048 tokens: 0.484 against 0.328", "all 31 finished answers right, 33 were cut off", "gain 0.156, error 0.142: too small to prove it"]},
-    {"t": "Copy or RL on one 32B model?", "c": 2, "n": ["copy R1's answers: AIME 72.6", "over 10K steps of RL: 47.0, level with QwQ", "RL can only reward what the model already writes", "the gap is about twice its error"]}
+    {"t": "Copy or RL on one 32B model?", "c": 2, "n": ["copy R1's answers: AIME 72.6", "over 10K steps of RL: 47.0, level with QwQ", "RL can only reward what the model already writes", "the copy is ahead in all five columns"]}
    ]
   },
   "papers/deepseek-r1/part-7-results-failures-and-limits": {
@@ -208,35 +208,35 @@
    "say": "A score is an average over sampled answers, and with only 30 problems it can be off by many points.",
    "branches": [
     {"t": "What do the tests ask?", "c": 1, "n": ["maths, code, knowledge, facts, writing", "open requests: another model picks the better answer", "it sees only the summary, as judges like long text"]},
-    {"t": "Under which rules?", "c": 0, "n": ["mostly no solved examples in the prompt: they may hurt R1", "at most 32,768 tokens, a cut answer is wrong", "T = 0.6, top-p 0.95, 4 to 64 answers"]},
+    {"t": "Under which rules?", "c": 0, "n": ["mostly no solved examples in the prompt: they may hurt R1", "at most 32,768 tokens for each answer", "T = 0.6, top-p 0.95, 4 to 64 answers"]},
     {"t": "Why not greedy?", "c": 4, "n": ["a long answer can fall into a loop", "one early token can turn the whole answer", "pass@1 = right ÷ all answers: 5 of 8 = 0.625"]},
-    {"t": "How big is the error?", "c": 2, "n": ["standard error ≤ √(p(1 − p) ÷ n), for other questions", "R1 on AIME, 30 problems: 7.3 points", "more samples cannot remove the luck of the questions"]},
-    {"t": "Is R1 better than o1?", "c": 3, "n": ["79.8 against 79.2: far inside the noise, so level", "against V3: 40.6 points, 3.5 times the error", "o1-1217's numbers come from reports, another setup"]},
-    {"t": "Did my run see loops?", "c": "bad", "n": ["no: greedy 0.625, sampling 0.656", "every wrong answer was cut at 2,048 tokens", "only 8 problems, and a loop needs room"]}
+    {"t": "How big is the error?", "c": 2, "n": ["standard error ≈ √(score · (1 − score) ÷ n), for other questions", "R1 on AIME, 30 problems: about 7.3 points, an estimate", "more samples cannot remove the luck of the questions"]},
+    {"t": "Is R1 better than o1?", "c": 3, "n": ["79.8 against 79.2: these averages cannot decide", "against V3: 40.6 points, 3.5 errors if independent", "o1-1217's scores come from reports; settings may differ"]},
+    {"t": "Did my run see loops?", "c": "bad", "n": ["no: greedy 0.625, sampling 0.656", "every wrong answer was cut at 2,048 tokens", "only 8 problems: too few to settle it"]}
    ]
   },
   "papers/deepseek-r1/r1-pass-at-k-voting-and-table-4": {
    "centre": "Many tries, one vote",
    "say": "Pass@k asks if any answer is right, a vote asks if the most common one is, and Table 4 shows where R1 gained.",
    "branches": [
-    {"t": "What is pass@k?", "c": 1, "n": ["the chance that at least one of k answers is right", "1 − wrong-only picks ÷ all picks of k", "5 samples, 2 right, 2 tries: 1 − 3 ÷ 10 = 0.7"]},
+    {"t": "What is pass@k?", "c": 1, "n": ["the chance that at least one of k answers is right", "estimate: 1 − wrong-only picks ÷ all picks of k", "5 samples, 2 right: estimated pass@2 = 1 − 3 ÷ 10 = 0.7"]},
     {"t": "Which shortcut is wrong?", "c": "bad", "n": ["1 − (1 − share right) to the k: too low on average", "true pass@8 0.5695, shortcut 0.4898", "counting wrong-only picks: 0.5685, close to the truth"]},
     {"t": "When does a vote win?", "c": 4, "n": ["it finds the most likely answer, right or wrong", "right 0.4, three wrong values at 0.2: 0.957 with 64 votes", "right 0.4, one wrong value 0.6: 0.054"]},
     {"t": "Where did R1 gain over V3?", "c": 3, "n": ["AIME 39.2 → 79.8", "Codeforces percentile 58.7 → 96.3", "most where a program can check the answer", "knowledge: MMLU only 88.5 → 90.8"]},
     {"t": "Where does R1 lose?", "c": "bad", "n": ["format rules, IF-Eval: 83.3, V3 86.1", "facts, SimpleQA: 30.1, o1-1217 47.0", "Chinese facts: 63.7, V3 68.0, as it refuses more", "code edits, Aider: 53.3, o1-1217 61.7"]},
-    {"t": "What is a rating gap?", "c": 2, "n": ["P(A wins) = 1 ÷ (1 + 10 to the ((B − A) ÷ 400))", "400 points: ten to one", "R1 is 32 below o1-1217: 0.454, almost a fair coin"]}
+    {"t": "What is a rating gap?", "c": 2, "n": ["P(A wins) = 1 ÷ (1 + 10 to the ((B − A) ÷ 400))", "400 points: ten to one", "R1 is 32 below o1-1217: 0.454, if the chess model holds"]}
    ]
   },
   "papers/deepseek-r1/r1-failed-ideas-and-limits": {
    "centre": "What failed",
    "say": "Step rewards and tree search both need a judge for half a solution, and such a judge is hard to build.",
    "branches": [
-    {"t": "What is a process reward?", "c": 1, "n": ["a network scores each step, not only the end", "score = all step scores multiplied", "10 steps at 0.95: 0.599, one bad step: 0.063"]},
-    {"t": "Why did it fail?", "c": "bad", "n": ["where does a step start and end?", "is this step right? hard to label", "RL learns to fool the network", "300 good steps at 0.99: 0.049, so length is punished"]},
+    {"t": "What is a process reward?", "c": 1, "n": ["a network scores each step, not only the end", "Lightman et al. multiply all step scores", "10 steps at 0.95: 0.599, one bad step: 0.063"]},
+    {"t": "Why did it fail?", "c": "bad", "n": ["where does a step start and end?", "is this step right? hard to label", "RL can learn to fool the network", "my own worry: 300 good steps at 0.99 give only 0.049"]},
     {"t": "How does tree search choose?", "c": 2, "n": ["select, expand, score, back up", "largest Q + U: what it found + what it hardly tried", "U = c · P · √(all visits) ÷ (1 + own visits)"]},
-    {"t": "Why did it fail for text?", "c": "bad", "n": ["a tree shaped like one 1,997-token answer: 10 to the 182 paths", "71.9% of steps allow one token: narrow, but deep", "a cap on children can hide the right answer", "half a solution is hard to judge"]},
-    {"t": "What worked instead?", "c": 3, "n": ["GRPO: whole answers, compared inside a group", "a rule checks only the result and the format"]},
-    {"t": "What can R1 not do well?", "c": 0, "n": ["tools, JSON, long chats: behind V3", "other languages: it may think in English", "examples in the prompt, my run: 0.656 → 0.469", "real software: slow checks, so little RL"]}
+    {"t": "Why did it fail for text?", "c": "bad", "n": ["a tree shaped like one 1,997-token answer: 10 to the 182 paths", "my own count, by token: 71.9% have a nucleus of one", "a cap on children can hide the right answer", "half a solution is hard to judge"]},
+    {"t": "What worked instead?", "c": 3, "n": ["GRPO: whole answers, compared inside a group", "R1-Zero: rules for the result and the format", "R1's reasoning RL: the result + one language"]},
+    {"t": "What can R1 not do well?", "c": 0, "n": ["tools, JSON, long chats: behind V3", "other languages: it may think in English", "examples in the prompt, my run: 0.656 → 0.469, more cuts", "real software: slow checks, so little RL"]}
    ]
   },
   "papers/deepseek-r1/part-8-train-a-reasoner-from-scratch": {
@@ -255,24 +255,24 @@
    "centre": "GRPO in code",
    "say": "Each equation is one line of code with its own test, and on the same numbers the loss equals that of the TRL library.",
    "branches": [
-    {"t": "From rewards to advantages", "c": 1, "n": ["(reward − mean) ÷ (std + 0.0001), std with G − 1", "2, 0, 1, 0 → 1.31, −0.78, 0.26, −0.78", "1 right of 8: +2.475, each wrong one −0.354"]},
+    {"t": "From rewards to advantages", "c": 1, "n": ["(reward − mean) ÷ std, and the std divides by G − 1", "2, 0, 1, 0 → 1.31, −0.78, 0.26, −0.78", "one of 8 ahead, the others tie: +2.474 and −0.353"]},
     {"t": "Ratio and clip", "c": 2, "n": ["ρ = e to the (log new − log old)", "min(ρ · A, clip(ρ, 0.8, 1.2) · A)", "clipped only if it moved too far the right way", "a step in the wrong direction keeps its full bill"]},
     {"t": "The KL leash", "c": 4, "n": ["x = reference ÷ current, cost = x − log x − 1", "0.5 → 0.6 costs 0.016, 0.5 → 0.9 costs 0.143", "on old samples it is only close to the KL"]},
     {"t": "One number for the batch", "c": 0, "n": ["token loss = −(clipped part − β · cost)", "mean over the real tokens of each answer", "then the mean over answers, each counts the same"]},
-    {"t": "What does a token feel?", "c": 3, "n": ["slope = (−ρ · A + β(1 − x)) ÷ (answers in the mean · length)", "a clipped token feels only the KL part", "in a long answer each token is pushed less"]},
+    {"t": "What does a token feel?", "c": 3, "n": ["slope = (−ρ · A + β(1 − x)) ÷ (answers in the mean · length)", "a clipped token feels only the KL part", "equal push, no clip: less for each token if longer"]},
     {"t": "What can fool you?", "c": "bad", "n": ["in TRL 1.18 set GRPO loss, β above 0, KL correction off", "the test loss was 64.7, from 3 tokens", "the first AdamW step crushed the word “First”"]}
    ]
   },
   "papers/deepseek-r1/r1-the-laptop-run": {
    "centre": "The laptop run",
-   "say": "In 122 steps two rules taught a small chat model the format and more right answers, but a base model learned only the shape.",
+   "say": "In 122 steps of two rules, a small chat model improved its format and its accuracy. A base model improved only its format.",
    "branches": [
     {"t": "What is one step?", "c": 1, "n": ["4 questions, 8 answers each, up to 300 tokens", "score, compare inside each group", "two updates on 16 answers each"]},
     {"t": "What did the base model do?", "c": "bad", "n": ["35 steps: format 35.5% → 98.5%", "accuracy fell: 10% → 4%", "short tidy guesses are the cheapest point", "all tidy and wrong: equal rewards, no signal"]},
     {"t": "What did the chat model do?", "c": 3, "n": ["122 steps, 80 minutes on a laptop", "accuracy on 200 new questions: 16.5% → 39.0%", "format 55% → 98%, learned first", "part of the gain can be the tags, not the maths"]},
     {"t": "Is the gain real?", "c": 4, "n": ["same questions twice: compare one by one", "W became right, F became wrong: W − F = 45", "4.6 to 6.9 standard errors, more than luck", "but one run, one seed"]},
-    {"t": "Why is step 1 so wild?", "c": 2, "n": ["first AdamW move ≈ −learning rate × sign of the slope", "the size of the gradient cancels", "the likely reason why the largest KL came at step 1", "usual cure: start with a smaller rate"]},
-    {"t": "What did not happen?", "c": 0, "n": ["no aha moment, no twenty-fold growth", "answers 28% longer in training", "300-token limit, easy problems, few steps"]}
+    {"t": "Why is step 1 so wild?", "c": 2, "n": ["first AdamW move ≈ −learning rate × sign of the slope", "the size of the gradient cancels, unless it is tiny", "the likely reason why the largest KL came at step 1", "usual cure: start with a smaller rate"]},
+    {"t": "What did not happen?", "c": 0, "n": ["no aha moment in the saved answers", "answers 28% longer in training, not twenty-fold", "300-token limit, easy problems, few steps"]}
    ]
   }
  },
@@ -285,7 +285,7 @@
    "branches": [
     {"t": "Before R1, and the idea", "c": 1, "pages": {"papers/deepseek-r1/background-the-road-to-r1": "from next token to learning by score", "papers/deepseek-r1/r1-rlhf-and-ppo": "rankings, a leash, a clip, a critic", "papers/deepseek-r1/part-1-the-big-idea": "reward the result, not the steps", "papers/deepseek-r1/r1-running-a-distilled-model": "a 1.5B student that overthinks"}},
     {"t": "GRPO", "c": 2, "pages": {"papers/deepseek-r1/part-2-grpo": "a group replaces the critic", "papers/deepseek-r1/r1-the-grpo-objective": "ratio, clip and KL, term by term", "papers/deepseek-r1/r1-the-group-baseline-and-the-code": "a rare success gets a big push"}},
-    {"t": "Rewards and R1-Zero", "c": 3, "pages": {"papers/deepseek-r1/part-3-rewards-and-the-template": "two rules: result and shape", "papers/deepseek-r1/r1-reward-hacking-and-the-template": "why not a learned reward", "papers/deepseek-r1/part-4-r1-zero-and-the-aha-moment": "RL alone: 15.6% to 71.0% on AIME", "papers/deepseek-r1/r1-zero-longer-answers": "longer, because checking wins", "papers/deepseek-r1/r1-zero-aha-moment": "“Wait”: a trap with false roots"}},
+    {"t": "Rewards and R1-Zero", "c": 3, "pages": {"papers/deepseek-r1/part-3-rewards-and-the-template": "two rules: result and shape", "papers/deepseek-r1/r1-reward-hacking-and-the-template": "why not a learned reward", "papers/deepseek-r1/part-4-r1-zero-and-the-aha-moment": "RL alone: 15.6% to 71.0% on AIME", "papers/deepseek-r1/r1-zero-longer-answers": "longer, when the longer answers win", "papers/deepseek-r1/r1-zero-aha-moment": "“Wait”: a trap with false roots"}},
     {"t": "From R1-Zero to R1", "c": 4, "pages": {"papers/deepseek-r1/part-5-the-r1-pipeline": "four stages, and a clean first push", "papers/deepseek-r1/r1-reasoning-rl-and-rejection-sampling": "one language, keep good answers", "papers/deepseek-r1/r1-data-mix-and-the-last-rl-stage": "800k samples, a fresh start", "papers/deepseek-r1/part-6-distillation": "small models copy the text of R1", "papers/deepseek-r1/r1-distilled-models-tested": "copying beats RL on the same 32B"}},
     {"t": "Results and limits", "c": "bad", "pages": {"papers/deepseek-r1/part-7-results-failures-and-limits": "pass@1, sampling and error bars", "papers/deepseek-r1/r1-pass-at-k-voting-and-table-4": "many tries, a vote, and Table 4", "papers/deepseek-r1/r1-failed-ideas-and-limits": "step rewards, tree search"}},
     {"t": "Build it yourself", "c": 0, "pages": {"papers/deepseek-r1/part-8-train-a-reasoner-from-scratch": "prompt, rules, eight samples", "papers/deepseek-r1/r1-grpo-as-code": "each equation, its line and its test", "papers/deepseek-r1/r1-the-laptop-run": "122 steps: 16.5% to 39.0%"}}

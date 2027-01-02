@@ -1,7 +1,8 @@
 """Render a saved terminal log (results/<name>_stdout.txt) as a dark terminal screenshot PNG.
 Usage: python termshot.py <name> [<name> ...]   ->  public/img/papers/deepseek-r1/<name>-run.png
+--wrap folds lines that are wider than the picture, so nothing is cut off.
 Only the first MAX_LINES lines are drawn (with a "... N more lines" footer), so the picture stays readable."""
-import os, sys
+import os, sys, textwrap
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,8 +18,10 @@ def font(size):
     return ImageFont.load_default()
 
 
-def render(name, title=None, max_lines=MAX_LINES, scale=2):
+def render(name, title=None, max_lines=MAX_LINES, scale=2, wrap=False):
     lines = open(os.path.join(HERE, 'results', f'{name}_stdout.txt')).read().rstrip('\n').split('\n')
+    if wrap:
+        lines = [w for l in lines for w in (textwrap.wrap(l, 130, subsequent_indent=' ' * 8, replace_whitespace=False, drop_whitespace=True) or [''])]
     more = max(0, len(lines) - max_lines)
     lines = lines[:max_lines] + ([f'... {more} more lines'] if more else [])
     fs = 13 * scale
@@ -51,5 +54,5 @@ def render(name, title=None, max_lines=MAX_LINES, scale=2):
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1:]:
-        render(n)
+    for n in [a for a in sys.argv[1:] if a != '--wrap']:
+        render(n, wrap='--wrap' in sys.argv)

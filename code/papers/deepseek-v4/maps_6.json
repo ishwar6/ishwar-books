@@ -1,0 +1,6 @@
+{"part-6-the-memory-bill": {"centre": "The bill", "say": "The whole page: count the bytes of one card, multiply, add the window, and the paper's chart comes out.", "branches": [
+ {"t": "One card", "c": 3, "n": ["448 + 128 + 7 + 1 = 584 bytes", "in 16 bits only: 1,024", "a heading: 68 bytes"]},
+ {"t": "One token, on average", "c": 1, "n": ["V4-Pro: 5,031 bytes", "V4-Flash: 3,514 bytes", "V3.2: 48,068 bytes"]},
+ {"t": "A million tokens", "c": 2, "n": ["V3.2: 50.4 GB, if it could", "V4-Pro: 5.3 GB", "V4-Flash: 3.7 GB"]},
+ {"t": "Two places", "c": 4, "n": ["a tray of fixed size", "a cabinet with drawers", "smallest drawer: 128 tokens"]},
+ {"t": "On disk", "c": 0, "n": ["cards: store them all", "window: all, some or none", "none: 61 × 128 tokens are enough"]}]}}

@@ -26,12 +26,12 @@ log('1. MEMORY on one H100 (80 GB), Llama 3.1 8B in BF16')
 log(f'   usable: 80 GB x {util} = {H100["mem_bytes"] * util / 1e9:.1f} GB')
 log(f'   weights: {M["params"] / 1e9:.2f} B params x 2 bytes = {weights_bf16 / 1e9:.2f} GB')
 log(f'   reserve for activations and runtime (assumption): {reserve / 1e9:.1f} GB')
-log(f'   KV cache space: {kv_space / 1e9:.1f} GB / {kv_tok:,} bytes per token = {tokens_bf16:,.0f} tokens')
+log(f'   KV cache space: {kv_space / 1e9:.1f} GB / {kv_tok:,} bytes per token = {int(tokens_bf16):,} tokens')
 weights_fp8 = M['params'] * 1
 kv_space8 = H100['mem_bytes'] * util - weights_fp8 - reserve
 tokens_fp8 = kv_space8 / (kv_tok / 2)
 log(f'   with FP8 weights and FP8 KV: weights {weights_fp8 / 1e9:.2f} GB, KV space {kv_space8 / 1e9:.1f} GB '
-    f'/ {kv_tok // 2:,} B = {tokens_fp8:,.0f} tokens ({tokens_fp8 / tokens_bf16:.1f}x)')
+    f'/ {kv_tok // 2:,} B = {int(tokens_fp8):,} tokens ({tokens_fp8 / tokens_bf16:.1f}x)')
 OUT['memory'] = dict(util=util, reserve=reserve, weights_bf16=weights_bf16, kv_bytes_per_token=kv_tok,
                      kv_space=kv_space, kv_tokens=tokens_bf16, weights_fp8=weights_fp8, kv_space_fp8=kv_space8, kv_tokens_fp8=tokens_fp8)
 

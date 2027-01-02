@@ -1,5 +1,5 @@
 ---
-title: "Train a Reasoner from Scratch: the Prompt, the Rewards, the Samples"
+title: "GRPO from Scratch on a Pretrained Model: the Prompt, the Rewards, the Samples"
 description: "The first half of R1-Zero's recipe as Python: the prompt template, two rule-based rewards, and a sampler that measures every token it wrote."
 part: 8
 covers: "§2.2, §2.2.2, §2.2.3, Table 1"
@@ -7,7 +7,9 @@ date: 2026-11-21
 tags: [deepseek, grpo, reinforcement-learning, from-scratch, pytorch, trl]
 ---
 
-Parts 2 and 3 took R1-Zero's recipe apart, one equation and one rule at a time. Here we put it back together in about 330 lines of Python. The code takes a model, asks it maths questions, and makes it better at them with only two rule checks. Is the final answer right? Is it in the requested shape?
+Parts 2 and 3 took R1-Zero's recipe apart, one equation and one rule at a time. Here we put it back together in about 330 lines of Python. The code takes a pretrained model, asks it maths questions, and trains it with only two rule checks. Is the final answer right? Is it in the requested shape?
+
+We wrote the method from scratch, not the model. In our runs, both models learned the shape. One gave more right answers after training, and the other gave fewer.
 
 The work fills three pages. This one goes from a question to eight scored answers. [The next one](r1-grpo-as-code.md) turns the scores into a loss, and tests that loss against its equations and against TRL, a widely used library. [The third](r1-the-laptop-run.md) trains a small model on a laptop and reports what happened, including what did not.
 
@@ -22,7 +24,9 @@ The work fills three pages. This one goes from a question to eight scored answer
 >
 > **What it means:**
 >
-> No one shows R1-Zero a worked solution. It gets a question and writes an answer. Then it learns only from two checks: was the final answer right, and was it in the requested shape? Over thousands of rounds, answers that ended well become more likely and answers that ended badly become less likely.
+> During this training, no one shows R1-Zero a worked solution as a target to copy. (Its base model had read much text before, and that text can hold solutions.) It gets a question and writes an answer. Then it learns only from two checks: was the final answer right, and was it in the requested shape?
+>
+> Over thousands of rounds, answers that ended well become more likely and answers that ended badly become less likely.
 >
 > That loop has four parts, and each part is one file of our package. A template turns a question into a prompt. A sampler writes several answers. Two rules score them. GRPO, the update rule of [Part 2](part-2-grpo.md), turns the scores into a change of the weights. Everything else is bookkeeping.
 
@@ -47,7 +51,7 @@ The three pages walk through the files in the order a question meets them. For e
 > [!PAPER] · Table 1 · page 6
 > [![Table 1 of the paper, the template for DeepSeek-R1-Zero: a conversation between User and Assistant, the reasoning process and answer enclosed within think and answer tags, then User: prompt. Assistant:](/img/papers/deepseek-r1/p8-table1.png)](/img/papers/deepseek-r1/p8-table1.png)
 >
-> **What it says:** "The reasoning process and answer are enclosed within <think> </think> and <answer> </answer> tags, respectively", ending with "User: prompt. Assistant:".
+> **What it says:** "The reasoning process and answer are enclosed within `<think> </think>` and `<answer> </answer>` tags, respectively", ending with "User: prompt. Assistant:".
 >
 > **What it means:**
 >
@@ -98,7 +102,7 @@ The constant is Table 1 word for word. We made one addition, and the code says s
 > [!DEFINITION] Prefill
 > Text that we put at the start of the model's answer before it writes anything. The model continues from there. Here the prefill is the opening tag ` <think>`, so every answer starts in the thinking block.
 
-Why the prefill? Without it, our 0.5B models rarely passed the format check. Our questions come from GSM8K, a set of school word problems whose answers are whole numbers. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
+Why the prefill? Without it, our 0.5B models rarely passed the format check. Our questions come from GSM8K, a set of school word problems whose answers are whole numbers, a few of them negative. We sampled 4 answers to each of 24 training questions, at temperature 1, with at most 300 new tokens:
 
 ```text
 Qwen/Qwen2.5-0.5B: 96 samples, accuracy reward 0.010, format reward 0.021, mean length 198 tokens, 45 s
@@ -151,18 +155,18 @@ The prefill does not tell the model how to reason, so it keeps the spirit of §2
 >
 > **What it means:**
 >
-> A maths question has one right answer, so a program can check it. The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
+> Many maths questions have one fixed answer, so a program can check it. (A proof has not, and the paper limits this reward to fixed results.) The trick is to know where the answer is. A free text answer can hold ten numbers, and the last one is not always the result.
 >
 > So the paper asks for the answer in a fixed place, for example inside a box. Our place is the answer tags. The rule reads the text between them and compares it with the known answer. No model judges anything.
 
 > [!PAPER] · §2.2.2 · page 6
 > [![Section 2.2.2, format rewards: a format reward model enforces the model to put its thinking process between think and close think tags](/img/papers/deepseek-r1/p8-format.png)](/img/papers/deepseek-r1/p8-format.png)
 >
-> **What it says:** a format reward "enforces the model to put its thinking process between '<think>' and '</think>' tags."
+> **What it says:** a format reward "enforces the model to put its thinking process between '`<think>`' and '`</think>`' tags."
 >
 > **What it means:**
 >
-> The second rule ignores whether the answer is right. It checks only the shape of the text: thinking in the think tags, then the answer in the answer tags. A regular expression is enough for that.
+> The second rule ignores whether the answer is right. It checks only the shape of the text. The paper names only the think tags here, and its template also asks for the answer tags. Our rule is stricter than that sentence: it checks both pairs, their order, that they hold text, and that nothing stands around them.
 >
 > The format rule is the easier one to earn, so it is often learned first. It also makes the accuracy rule usable, because the accuracy rule needs the answer tags to find the answer.
 
@@ -173,7 +177,7 @@ The prefill does not tell the model how to reason, so it keeps the spirit of §2
 >
 > **What it means:**
 >
-> A neural reward model is a network that guesses how good an answer is. A policy that trains against it for long enough finds answers that fool the guess. That is reward hacking. A rule has no learned guess to fool, but it can still have holes. A careless number parser can pay for a wrong answer, and a loose format check can pay for an empty block. [Part 3](part-3-rewards-and-the-template.md) shows such holes, and our first version of this package had some of them (see below).
+> A neural reward model is a network that guesses how good an answer is. A policy that trains against an imperfect one can find answers that score well but are poor. That is reward hacking. A rule has no learned guess to fool, but it can still have holes. A careless number parser can pay for a wrong answer, and a loose format check can pay for an empty block. [Part 3](part-3-rewards-and-the-template.md) shows such holes, and our first version of this package had some of them (see below).
 >
 > This choice also keeps our package small. The whole reward is a short file of plain Python.
 
@@ -201,12 +205,12 @@ def extract_answer(completion):
 
 
 def extract_boxed(text):
-    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed."""
-    start = text.rfind('\\boxed')
-    i = text.find('{', start) if start >= 0 else -1
-    if i < 0:
+    """What is inside the last \\boxed{...}, counting braces so that '\\boxed{\\frac{1}{2}}' works. None if unclosed.
+    The brace must come right after \\boxed: '\\boxed words {18}' is not a box."""
+    boxes = list(re.finditer(r'\\boxed\s*\{', text))
+    if not boxes:
         return None
-    depth = 0
+    i, depth = boxes[-1].end() - 1, 0                    # i is the opening brace of the last box
     for j in range(i, len(text)):
         depth += {'{': 1, '}': -1}.get(text[j], 0)
         if depth == 0:                                   # the brace that closes the box
@@ -268,7 +272,9 @@ def total_reward(completion, gold):
 
 `extract_answer` takes the last answer pair. In our runs there is normally only one, because the sampler stops at the first `</answer>`. A change of mind must come before that tag.
 
-`to_number` reads the final value of the answer. If there is a `\boxed{...}`, it takes what is inside the last box, counting braces. It keeps only what comes after the last `=`, so "3 + 4 = 7" gives 7. It removes dollar signs and the commas of thousands, so a dollar price of 1,250.00 written with its sign gives 1250. A fraction counts as a fraction and `1e3` as a thousand. A sum or a power that was never worked out, such as "10 - 2", gives no number at all, and so no reward.
+`to_number` reads the final value of the answer. If there is a `\boxed{...}`, it takes what is inside the last box, counting braces. It keeps only what comes after the last `=`, so "3 + 4 = 7" gives 7. It removes dollar signs and the commas of thousands, so a dollar price of 1,250.00 written with its sign gives 1250. A fraction counts as a fraction and `1e3` as a thousand.
+
+The parser rejects some sums and powers that were never worked out, such as "10 - 2" and `2^3`. They give no number, and so no accuracy point. In the right shape they still earn the format point. Other spellings can still fool it, as the second note below shows.
 
 `format_reward` is the tag parser of [Part 3](part-3-rewards-and-the-template.md). It finds the four tags and asks for exactly `<think>`, `</think>`, `<answer>`, `</answer>`, once each and in this order. Both blocks must hold some text, and nothing may stand before, between or after them.
 
@@ -296,11 +302,13 @@ format 0: '<think> a <answer> 5 </answer>'
 ```
 
 > [!NOTE] The fixed number rule still has holes
-> A later review found more. `to_number` still takes the last number when the text holds several, so "20 or 18" and "2 x 18" both give 18. It also loses some signs: "18%" gives 18, and so does -18 written with the long Unicode minus.
+> A later review found more. `to_number` still takes the last number when the text holds several, so "20 or 18" and "2 x 18" both give 18. It misses some unworked sums and powers: "2 + ( 8 )" gives 8, and `2^{3}` gives 3. It also loses some signs: "18%" gives 18, and so does -18 written with the long Unicode minus.
 >
 > Scientific notation goes through a float, so `1e-1` is not exactly 1/10, and `1e999` raises an error. `Fraction(a)` alone would read `1e-1` exactly.
 >
-> We left the code as it is, because the saved runs used it. On the 400 held-out answers of each run, math_verify gave the same verdict every time. We did not save all training answers, so we cannot say how often a hole paid there.
+> We left these holes in the code, because the saved runs used it. We did close one after the runs: `\boxed words {18}` once counted as a box with 18 in it. Now the brace must come right after `\boxed`. No saved answer of either run contains `\boxed`, so no saved reward or score changes.
+>
+> On the 400 held-out answers of each run, our rule and the math_verify procedure below gave the same score every time. The library itself ran only where an answer had a complete pair of answer tags. We did not save all training answers, so we cannot say how often a hole paid there.
 
 Version 1 of the paper names the two rewards but does not say how they combine. The later, longer version adds them with the same weight (its Eq. 4). We do the same:
 
@@ -312,9 +320,9 @@ $$r_i$$ is the reward of answer $$i$$. $$r_i^{\text{acc}}$$ is 1 if the number i
 
 The equal weights are a choice, not a result. They have a side effect that the third page meets: a tidy wrong answer earns 1 point, half of the maximum. A model that rarely gets the number right can still collect that point.
 
-**Method 2, with libraries.** The math_verify library parses two maths expressions and checks if they are equal. It knows fractions, LaTeX and units.
+**Method 2, with libraries.** The math_verify library parses two maths expressions and checks if they are equal. It reads fractions and much of LaTeX. It can drop a unit without checking it: our version accepts "10 cm" when the answer is "10 m".
 
-We ran it and our accuracy rule on every answer of the held-out evaluation. Both read the text inside the last answer tags and compare it with the GSM8K answer. For the format rule we wrote a second, independent check. It is one regular expression: neither block may contain a tag, and each block must hold a non-space character.
+We scored every answer of the held-out evaluation in two ways: with our accuracy rule, and with math_verify. Both read the text inside the last answer tags and compare it with the GSM8K answer. For the format rule we wrote a second, independent check. It is one regular expression: neither block may contain a tag, and each block must hold a non-space character.
 
 ```text
 before: our accuracy rule and math_verify agree on 200 of 200 answers (both read the text inside the last answer tags)
@@ -325,7 +333,9 @@ after: our format parser and an independent regular expression agree on 200 of 2
 
 Both checks agree on all 400 answers of the Instruct run (200 before training, 200 after). They also agree on the 400 answers of the base run.
 
-Read these numbers for what they are. The math_verify check covers only the accuracy rule, and both sides read the same text: what `extract_answer` found inside the last answer tags. It does not test the extraction itself, and it says nothing about format. The format check is the separate second line. GSM8K answers are also whole numbers, which keeps the comparison easy: the fraction and power cases above barely occur here. For MATH or AIME problems, use math_verify, or a parser like it, as the accuracy rule.
+A few of these agreements are automatic. Without a complete pair of answer tags, math_verify does not run, and both sides give 0. Among the 160 answers with saved text, that is the case for 7. Five have neither tag, one has only the opening tag and one only the closing tag.
+
+Read these numbers for what they are. The math_verify check covers only the accuracy rule, and both sides read the same text: what `extract_answer` found inside the last answer tags. It does not test the extraction itself, and it says nothing about format. The format check is the separate second line. GSM8K answers are also whole numbers, a few of them negative, which keeps the comparison easy: the fraction and power cases above barely occur here. For MATH or AIME problems, use math_verify, or a parser like it, as the accuracy rule.
 
 ## Group Relative Policy Optimization {§2.2.1}
 
@@ -451,7 +461,7 @@ That is not obvious. Padding on the left shifts the position numbers of a row, a
 > - A group whose answers all get the same reward gives no reward signal. For independent answers and one pass-or-fail reward, that happens with probability $$p^G + (1-p)^G$$.
 > - One answer earns 0, 1 or 2 points: one for the right number and one for the right shape. The later version of the paper adds the two with equal weight.
 > - The format rule must reject empty and repeated blocks, and the number rule must not pay for "1/2" when the answer is 2. Our first version got both wrong.
-> - On 400 held-out answers of each run, our accuracy rule agrees with math_verify on the extracted answer. Our format parser agrees with an independent regular expression. Neither check tests the extraction itself.
+> - On 400 held-out answers of each run, our accuracy rule and the math_verify procedure give the same score. Without a complete tag pair, both give 0 and the library does not run. Our format parser agrees with an independent regular expression. Neither check tests the extraction itself.
 > - The mask must cover exactly the tokens the model wrote. The log-probability of each one is its logit minus the `logsumexp` of all logits.
 
 Next: [GRPO as code](r1-grpo-as-code.md) turns these rewards and log-probabilities into one loss.
@@ -482,7 +492,7 @@ A group of eight answers now has eight rewards, and every token has a log-probab
 >
 > Subtract the group average, and answers above average get a positive number while answers below get a negative one. Divide by the spread, and the numbers have the same size whether the rewards differ by 0.1 or by 2.
 >
-> If all G answers get the same reward, every advantage is 0. Then the group gives no reward signal, right or wrong: nothing pushes its answers up or down. Only the KL term of the loss still acts on it. This is why a good group size and questions of the right difficulty matter so much.
+> If all G answers get the same reward, the spread is 0, and the equation as printed gives 0 divided by 0. Our code adds a tiny number below the line, so every advantage is 0. Then the group gives no reward signal, right or wrong: nothing pushes its answers up or down. Only the KL term of the loss still acts on it.
 
 $$
 A_i = \frac{r_i - \text{mean}(r_1, \ldots, r_G)}{\text{std}(r_1, \ldots, r_G)}
@@ -492,7 +502,9 @@ This is Equation 3 of the paper, and [DeepSeekMath](https://arxiv.org/abs/2402.0
 
 Both parts are design choices. Subtracting a baseline is an old idea of reinforcement learning: a good one keeps the average direction of the push and makes it less noisy. [Part 2](part-2-grpo.md#equation-3-the-group-is-the-baseline) gives the reason.
 
-The group mean contains the answer itself, so the average push also shrinks by $$(G-1)/G$$, which is 0.875 for 8 answers. The direction stays the same. The division by the standard deviation is a further change: it also decides how much each question counts. The division makes the push independent of the unit of the reward. Pay 20 points in place of 2, and the advantages stay the same.
+The group mean contains the answer itself. So subtracting it gives $$(G-1)/G$$ times what the mean of the other answers would give, which is 0.875 for 8 answers. For the plain policy gradient of whole answers, the average direction stays the same. The loss of this page also divides by the length of each answer, and then that promise no longer holds exactly.
+
+The division by the standard deviation is a further change: it also decides how much each question counts. The division makes the push independent of the unit of the reward.
 
 The paper does not say which standard deviation. We use the sample one, which divides by $$G-1$$, as TRL does:
 
@@ -526,17 +538,21 @@ We also gave the function 1,000 random groups of 8. Its largest difference from 
 
 {{FIG:sk8_curve|In short: the four rewards of one group on a line. The group mean, 0.75, is the zero point. An answer to the right of it gets a positive advantage, and an answer to the left gets a negative one.}}
 
-**One right answer in a group.** Say one answer gets 1 point and the other $$G-1$$ get 0. The mean is $$1/G$$. The right answer lies $$(G-1)/G$$ above it, and each wrong one lies $$1/G$$ below it. The squares add up to $$\frac{(G-1)^2}{G^2} + \frac{G-1}{G^2} = \frac{G-1}{G}$$. Divide by $$G-1$$ and take the root: the standard deviation is $$1/\sqrt{G}$$. 
+**One answer ahead of its group.** Say one answer gets 1 point and the other $$G-1$$ get 0. The mean is $$1/G$$. The best answer lies $$(G-1)/G$$ above it, and each other one lies $$1/G$$ below it. The squares add up to $$\frac{(G-1)^2}{G^2} + \frac{G-1}{G^2} = \frac{G-1}{G}$$. Divide by $$G-1$$ and take the root: the standard deviation is $$1/\sqrt{G}$$.
 
 Divide the distances by it:
 
 $$
-A_{\text{right}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{wrong}} = -\frac{1}{\sqrt{G}}
+A_{\text{best}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{other}} = -\frac{1}{\sqrt{G}}
 $$
 
-For our $$G = 8$$ that is $$+2.475$$ against $$-0.354$$: one rare success gets seven times the push of one failure. For R1-Zero's 16 answers it would be $$+3.75$$ against $$-0.25$$. This is why a larger group helps on hard questions. It is more likely to hold a success, and that success then stands out more.
+For our $$G = 8$$ that is $$+2.475$$ against $$-0.354$$: the advantage of the best answer is seven times as large as that of each other one. The $$10^{-4}$$ of our code makes them 2.474 and -0.353.
 
-The last line of the output is the case of equal rewards: four zero advantages. Such a group gives no reward signal. It is not completely silent, though. The KL term of the next steps still pulls each token toward the reference model. With $$A = 0$$, $$\pi_\theta = 0.6$$, $$\pi_{ref} = 0.5$$ and $$\beta = 0.04$$, our loss still has a gradient:
+With two rules, a right answer is not always alone at the top. In a bad shape, it ties with a tidy wrong one.
+
+How hard each token is pushed also depends on the length of its answer, as shown below. For R1-Zero's 16 answers it would be $$+3.75$$ against $$-0.25$$. This is why a larger group helps on hard questions. It is more likely to hold a success, and that success then stands out more.
+
+The last line of the output is the case of equal rewards: four zero advantages. Such a group gives no reward signal. But the KL term of the next steps still pulls each token toward the reference model. With $$A = 0$$, $$\pi_\theta = 0.6$$, $$\pi_{ref} = 0.5$$ and $$\beta = 0.04$$, our loss still has a gradient:
 
 ```text
 A = 0, pi_theta 0.6, pi_ref 0.5, beta 0.04: gradient of the loss on log pi_theta = 0.006667
@@ -553,7 +569,7 @@ That is $$\beta(1 - \pi_{ref}/\pi_\theta) = 0.04 \times (1 - 0.5/0.6)$$: a small
 >
 > The reward comes once, at the end of an answer. GRPO does not try to say which token earned it. Every token of answer $$i$$ gets the same advantage $$A_i$$.
 >
-> That is crude but fair on average. A token that appears in many good answers is pushed up many times. A token that appears in good and bad answers alike is pushed both ways, and those pushes partly cancel.
+> That is crude. But a token that appears in good and bad answers alike is pushed both ways, and those pushes partly cancel.
 
 ### Step 4: the clipped ratio (Eq. 1)
 
@@ -581,7 +597,7 @@ That is $$\beta(1 - \pi_{ref}/\pi_\theta) = 0.04 \times (1 - 0.5/0.6)$$: a small
 >
 > The two forms are not equal. The ratio of a whole answer is the product of its token ratios. Take two tokens with ratio 1.1, advantage 1, $$\varepsilon = 0.2$$ and no KL term. The whole answer gives $$\min(1.21, 1.2) = 1.2$$, and the mean over tokens gives 1.1.
 >
-> The per-token form is also safer with numbers. The probability of a 300-token answer is a product of 300 small numbers. A small change of every token multiplies up, so the ratio of two such products can be huge or tiny. The ratio of one token usually stays much closer to 1. Not always: the check against TRL below meets three tokens where it does not.
+> The per-token form is also safer with numbers. Small changes of 300 tokens multiply up, so the ratio of a whole answer can be huge or tiny. The ratio of one token usually stays closer to 1. Not always: the check against TRL below meets three exceptions.
 
 **The ratio.** Its symbol here is $$\rho$$ (rho), and it belongs to token $$t$$ of answer $$i$$:
 
@@ -611,9 +627,9 @@ $$
 
 This is the loss our code minimises. $$G$$ is the number of answers in a group, and $$|o_i|$$ is the number of tokens in answer $$i$$. $$A_i$$ is the advantage of Step 3. $$\varepsilon$$ sets the width of the clip, and $$\beta$$ is the weight of the KL term. $$D_{i,t}$$ is the KL term of Step 5, for the same token. The minus sign turns "maximise the objective" into "minimise the loss", which is what an optimiser does.
 
-It is Equation 3 of DeepSeekMath with three changes of notation. We write $$\rho_{i,t}$$ for the quotient and $$A_i$$ for $$\hat{A}_{i,t}$$, because every token of an answer has the same advantage. The average over questions, $$\mathbb{E}$$ in the paper, becomes a mean over the answers of the batch.
+It is Equation 3 of DeepSeekMath in our notation. The average over questions, $$\mathbb{E}$$ in the paper, becomes a mean over the answers of the batch.
 
-**The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the result is never above the plain product $$\rho A$$. The clip can remove credit for a move, but it cannot add any.
+**The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the clip can remove credit for a move, but it cannot add any.
 
 Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](part-2-grpo.md) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
 
@@ -635,12 +651,12 @@ So a token counts as clipped only in two cases: ratio below $$1 - \varepsilon$$ 
   clipped? A = -1, ratio 1.3: no
 ```
 
-The ratios 0.7 and 1.3 lie outside the interval, but they are not clipped. Our first version counted every ratio outside the interval, so it reported these two as clipped too. That made the clipped share in our first logs too high.
+The ratios 0.7 and 1.3 lie outside the interval, but they are not clipped. Our first version counted every ratio outside the interval, so it reported these two as clipped too.
 
 > [!DEFINITION] Old policy and mini-batch
 > The old policy $$\pi_{\theta_{old}}$$ is the model at the moment it wrote the answers. A mini-batch is a slice of those answers used for one optimiser step. When one set of answers is split into several mini-batches, the model changes after the first step. The later steps then see a ratio different from 1.
 
-The ratio is not 1 only when the model changed since sampling. With one optimiser step per batch of answers, it is 1 and the clip never acts. That assumes both log-probabilities are computed in the same way, without dropout. TRL makes sure of it: for a single step it uses a fixed copy of the current log-probabilities as the old ones. The later version of the paper splits each batch into 16 mini-batches. We split ours into 2, so the second half of each step meets a real ratio.
+The ratio is not 1 only when the model changed since sampling. With one optimiser step per batch of answers, it is 1 and the clip never acts. The later version of the paper splits each batch into 16 mini-batches. We split ours into 2, so the second half of each step meets a real ratio.
 
 ### Step 5: the KL leash (Eq. 2)
 
@@ -704,7 +720,7 @@ def grpo_loss(logps, old_logps, ref_logps, advantages, mask, eps=0.2, beta=0.04)
     per_token = -(surrogate - beta * kl)                         # (B, T)
     m = mask.float()
     per_answer = (per_token * m).sum(1) / m.sum(1).clamp(min=1)  # 1/|o_i| sum over the tokens of answer i
-    loss = per_answer.mean()                                     # 1/G sum over answers (and over questions)
+    loss = per_answer.mean()                                     # 1/B sum over the answers in this call
     with torch.no_grad():   # sums and a token count, so the loop can take one token-weighted mean over a whole step
         # A token is clipped when the min of Eq. 1 picks the flat branch: ratio < 1 - eps with A < 0, or
         # ratio > 1 + eps with A > 0 (TRL's clip_ratio/region_mean counts the same tokens).
@@ -726,7 +742,7 @@ Each line is one piece of the equations. $$B$$ is the number of answers in the b
 | `kl = torch.exp(log_r) - log_r - 1` | $$D_{i,t}$$, Eq. 2 | $$B \times T$$ |
 | `per_token = -(surrogate - beta * kl)` | $$\ell_{i,t}$$: the bracket, with the minus sign | $$B \times T$$ |
 | `per_answer = ...` | $$\frac{1}{\lvert o_i \rvert}\sum_t$$ | $$B$$ |
-| `loss = per_answer.mean()` | $$\frac{1}{G}\sum_i$$ | one number |
+| `loss = per_answer.mean()` | $$\frac{1}{B}\sum_i$$; for one group, $$B = G$$ | one number |
 
 ### The masked mean
 
@@ -755,7 +771,7 @@ The loss is $$(-1.3914 + 0.7456 - 0.2737 + 1.0195)/4 = 0.0250$$. The last line s
 
 {{SCENE:ds_r8_mean|A table of 4 answers by 4 places, with one bar for the loss of each token. The mask removes the six padding places. Each row becomes one mean: -1.391, +0.746, -0.274 and +1.020. The mean of the four is the loss, 0.025. One mean over all ten tokens would give -0.276.}}
 
-The mean over tokens is a choice with a price. In a long answer, each token gets a smaller share of the push. So a token of a wrong answer with 200 tokens gets a tenth of the penalty that it would get in one with 20. That alone can make answers longer, with no better reasoning ([Liu et al., 2025](https://arxiv.org/abs/2503.20783)). [The maths page on learning to reason](/writings/deepseek-the-maths-of-learning-to-reason/) comes back to that.
+The mean over tokens is a choice with a price. In a long answer, each token gets a smaller share of the push. Take two answers with the same negative advantage, the same ratios and no clipping. In the one with 200 tokens, each token gets a tenth of the reward push that it gets in the one with 20. That alone can make answers longer, with no better reasoning ([Liu et al., 2025](https://arxiv.org/abs/2503.20783)). [The maths page on the GRPO objective](/writings/deepseek-the-maths-of-the-grpo-objective/#all-of-it-together) comes back to that.
 
 ### The slope: what one training step feels
 
@@ -764,13 +780,15 @@ Training never sees the loss itself. It sees the slope of the loss for every wei
 1. **The ratio.** $$\rho = e^{\,s - s_{old}}$$, and $$s_{old}$$ is a fixed number. The slope of $$e^s$$ is $$e^s$$, so the slope of $$\rho$$ is $$\rho$$ itself.
 2. **The min.** Where it picks the plain product, the slope of $$\rho A_i$$ is $$\rho A_i$$. Where it picks the clipped value, that value is a fixed number, so the slope is 0. Write $$c_{i,t} = 0$$ for a clipped token and $$c_{i,t} = 1$$ for any other.
 3. **The KL term.** $$x = e^{\,s_{ref} - s}$$, so the slope of $$x$$ is $$-x$$. And $$-\log x = s - s_{ref}$$ has the slope 1. Together the slope of $$x - \log x - 1$$ is $$1 - x$$.
-4. **The means.** Each token carries the factor $$1/(G\,|o_i|)$$, and the loss has a minus sign in front of the min. This is for a batch of one group. In general $$G$$ is the number of answers in the mean: our training loop uses mini-batches of 16, so there it is 16.
+4. **The means.** Each token carries the factor $$1/(B\,|o_i|)$$, and the loss has a minus sign in front of the min. $$B$$ is the number of answers in the mean. For one group it equals $$G$$. Our training loop keeps groups of $$G = 8$$ but takes the mean over mini-batches of 16 answers, so there $$B = 16$$.
 
 $$
-\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{G\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]
+\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{B\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]
 $$
 
-We derived this one ourselves; the paper does not print it. A training step goes against the slope. So a negative slope is a push up for this token, and a positive one is a push down.
+We derived this one ourselves; the paper does not print it. It holds away from the corner of the clip. The loss has a corner at $$1 + \varepsilon$$ when the advantage is positive, and at $$1 - \varepsilon$$ when it is negative. Exactly there, PyTorch follows its own convention for the slope.
+
+A training step goes against the slope. So a negative slope is a push up for this token, and a positive one is a push down.
 
 It is a push, not a promise. All tokens share the same weights, so the gradient for the weights $$\theta$$ adds up every push. With $$s_{i,t}$$ for the log-probability of token $$t$$ in answer $$i$$:
 
@@ -778,9 +796,9 @@ $$
 \nabla_\theta L = \sum_{i,t} \frac{\partial L}{\partial s_{i,t}}\, \nabla_\theta s_{i,t}
 $$
 
-This is the chain rule. Say two answers start with the same word, have the advantages $$+1$$ and $$-1$$, and have 2 and 4 tokens. At ratio 1 and without the KL term, that word gets $$-\frac{1}{2} + \frac{1}{4} = -\frac{1}{4}$$, times $$1/G$$. The two pushes do not cancel, and the shorter answer wins.
+This is the chain rule. Say two answers start with the same word, have the advantages $$+1$$ and $$-1$$, and have 2 and 4 tokens. At ratio 1 and without the KL term, that word gets $$-\frac{1}{2} + \frac{1}{4} = -\frac{1}{4}$$, times $$1/B$$. The two pushes do not cancel, and the shorter answer wins.
 
-By hand, take token 2 of answer 1 above: $$\rho = 1.1$$, $$A_1 = 1.3054$$, $$x = 1/1.1 = 0.909$$, $$G = 4$$ and $$|o_1| = 3$$. The first part is $$-1.1 \times 1.3054 = -1.4359$$. The second is $$0.04 \times 0.0909 = 0.0036$$. The sum is $$-1.4323$$, and a twelfth of it is $$-0.1194$$.
+By hand, take token 2 of answer 1 above: $$\rho = 1.1$$, $$A_1 = 1.3054$$, $$x = 1/1.1 = 0.909$$, $$B = 4$$ and $$|o_1| = 3$$. The first part is $$-1.1 \times 1.3054 = -1.4359$$. The second is $$0.04 \times 0.0909 = 0.0036$$. The sum is $$-1.4323$$, and a twelfth of it is $$-0.1194$$.
 
 The reward pushes the token up, and the KL term pulls back about 400 times more weakly. Token 1 of the same answer is clipped. Only its KL part is left, $$0.04 \times (1 - 0.667)/12 = +0.0011$$.
 
@@ -792,9 +810,11 @@ $$
 \frac{\partial \log \pi_\theta(o_t)}{\partial z_v} = \frac{1}{\tau}\big(y_v - \pi_\theta(v)\big)
 $$
 
-where $$y_v$$ is 1 for the token that was written and 0 for all others. It follows from the equation of Step 2. The first term, $$z_{o_t}/\tau$$, has the slope $$1/\tau$$ only for the written token. The slope of the `logsumexp` is $$1/\tau$$ times the softmax share. 
+where $$y_v$$ is 1 for the token that was written and 0 for all others. It follows from the equation of Step 2. The first term, $$z_{o_t}/\tau$$, has the slope $$1/\tau$$ only for the written token. The slope of the `logsumexp` is $$1/\tau$$ times the softmax share.
 
-So for the scores 2, 1, 0 and -1 with the second token written, the slopes are $$-0.644$$, $$+0.763$$, $$-0.087$$ and $$-0.032$$. The written token goes up, the others go down, and the four add up to 0. From the logits to the weights, backpropagation does the rest.
+So for the scores 2, 1, 0 and -1 with the second token written, the slopes are $$-0.644$$, $$+0.763$$, $$-0.087$$ and $$-0.032$$. They add up to 0. Raising the score of the written token raises its log-probability, and raising any other score lowers it.
+
+These slopes do not yet say which way training pushes. The sign of the loss slope decides that. Take a token that is not clipped. The reward term alone pushes it up when its advantage is positive, and down when it is negative. The KL term can weaken that push, or even reverse it. From the logits to the weights, backpropagation does the rest.
 
 **The test.** A slope says how much the loss changes for a small move. So make small moves and measure. We did that for `grpo_loss` alone, and for the whole path from the weights of a tiny random model to the loss:
 
@@ -804,7 +824,7 @@ its slope for each log-probability: from the formula 2.2e-16, from small moves 1
 gradient of the loss for all weights: size 1.3637; slopes along 20 random directions differ from small moves by at most 1.8e-05
 ```
 
-The first two lines compare our function with the equations, written as plain loops. The third moves all 5,488 weights at once, along random directions. Its error is larger because `per_token_logps` works in float32.
+The first two lines compare our function with the equations, written as plain loops. The comparison with the slope formula covers every log-probability. The one with small moves covers three places in each batch. The third moves all 5,488 weights at once, along random directions. Its error is larger because `per_token_logps` works in float32.
 
 ### What the log keeps
 
@@ -816,7 +836,7 @@ $$
 
 $$S_k$$ is the sum of the KL terms in slice $$k$$ (`kl_sum`), and $$n_k$$ is its number of real tokens (`tokens`). Take one slice of 100 tokens with a mean of 0.1 and one of 300 tokens with a mean of 0.3. The sums are 10 and 90, so the true mean is $$100/400 = 0.25$$. The average of the two slice means is 0.20.
 
-This number weights tokens equally, and the loss weights answers equally. So the logged KL is not exactly the KL part of the loss. TRL logs it the same way.
+This number weights tokens equally, and the loss weights answers equally. So the logged KL is not exactly the KL part of the loss. TRL also takes the mean over tokens inside one call of its loss. Over several calls it then averages those means.
 
 ## The loss against TRL
 
@@ -824,7 +844,7 @@ This number weights tokens equally, and the loss weights answers equally. So the
 
 The batch is 8 real answers of Qwen2.5-0.5B-Instruct to 2 GSM8K questions. Real rewards of 8 short answers are often all equal, and then every advantage is 0. Fixed rewards turn every term on. The three policies should also differ, so we took two optimiser steps first. The reference is the start, the old policy comes after one step, and the current one after two.
 
-This is a stress test of the formula, not a picture of training. The answers were written at the start, before both steps. In real training the old policy is always the model that wrote the answers.
+This is a stress test of the formula, not a picture of training. In real training the old policy is always the model that wrote the answers.
 
 ```text
 == (b) our loss against TRL on one fixed batch
@@ -884,15 +904,13 @@ Real training would divide by the probability at sampling: $$0.198 / 0.325 = 0.6
 
 {{FIG:rk8_dip|In short: the probability of the word " First" in answer 7. It was 0.325 when the answer was written, fell to about 0.00001 after one step, and came back to 0.198 after the next. The ratio compares the last two.}}
 
-Check the largest one by hand. Answer 7 has 96 tokens and the advantage $$-1.2246$$, and the batch has 8 answers. So its part is $$23{,}110 \times 1.2246 / 96 / 8 = 36.85$$. The advantage is negative and the ratio is far above 1, so the min keeps the huge value. This is the case of ratio 1.3 in the four-token example, at an extreme.
-
 Two lessons. The clip is one-sided: it limits the credit for a good move, never the bill for a bad one. And one optimiser step can move a single token very far, even at a learning rate of $$3 \times 10^{-6}$$. The next page shows why the first step of AdamW is such a large one.
 
 ### A default that changes the method
 
-The third setting is a surprise worth knowing. TRL 1.18 has a setting, `use_bias_correction_kl`, that is on by default. It multiplies each token's KL term by the ratio: the V3.2 form of Step 5. With it on, TRL's loss is 65.019 and ours is 64.698, and TRL's logged KL is 9.148457 instead of 0.273503. That is not Eq. 2 of the R1 paper, so for R1 we turn it off. A library default can quietly change the method you think you are running.
+The third setting is a surprise worth knowing. TRL 1.18 has a setting, `use_bias_correction_kl`, that is on by default. It multiplies each token's KL term by the ratio: the V3.2 form of Step 5. With it on, TRL's loss is 65.019 and ours is 64.698, and TRL's logged KL is 9.148457 instead of 0.273503. That is not Eq. 2 of the R1 paper, so for R1 we turn it off. A library default can quietly change your method.
 
-Two more defaults matter in this version. `loss_type` is `'dapo'`, a different average, and `beta` is 0, which switches the KL term off. For the loss of this page, set `loss_type='grpo'` and a `beta` above 0.
+Two more defaults matter: `loss_type` is `'dapo'`, a different average, and `beta` is 0, so there is no KL term. For our loss, set `loss_type='grpo'` and a `beta` above 0.
 
 The setting changes training even when every ratio is 1. The ratio is 1 there, but its slope is not 0. By the product rule, the slope of $$\rho\,(x - \log x - 1)$$ at $$\rho = 1$$ is
 
@@ -902,15 +920,15 @@ $$
 
 Without the factor the slope is $$1 - x$$. For $$x = 0.5$$ the two are 0.693 and 0.5. Near $$x = 1$$ they almost agree. Each slope is then multiplied by the gradient of the token's log-probability. With $$-\log x$$, the average of these products is the gradient of the true KL, for a fixed text before the token. With $$1 - x$$ it is not.
 
-Take the two tokens above, 0.6 and 0.4 against 0.5 and 0.5, and the slope for the first logit. The true one is $$0.6 \times 0.4 \times \log 1.5 = 0.0973$$, and the plain term gives $$0.6 - 0.5 = 0.1$$. [The maths page](/writings/deepseek-the-maths-of-the-grpo-objective/#the-kl-term) works another example. We measured only the loss here, not what the setting does to a long training run.
+[The maths page](/writings/deepseek-the-maths-of-the-grpo-objective/#the-kl-term) works an example. Our check also shows the effect on the gradient. With the setting off, the slopes of the output layer (`lm_head`) differ from TRL's by at most 0.013. With it on, the largest difference is 150. We did not compare long training runs.
 
 > [!TAKEAWAYS] Key takeaways
-> - GRPO needs no critic. Each answer is compared with its own group: $$A_i = (r_i - \text{mean})/\text{std}$$. A group of equal rewards gives no reward signal; only the KL term still acts on it.
-> - One right answer among $$G$$ gets the advantage $$(G-1)/\sqrt{G}$$, which is 2.475 for a group of 8.
+> - GRPO needs no critic. Each answer is compared with its own group: $$A_i = (r_i - \text{mean})/\text{std}$$. With the small number our code adds to the std, a group of equal rewards gives advantages of 0. Only the KL term still acts on it.
+> - When one of $$G$$ answers earns more and all the others tie, it gets the advantage $$(G-1)/\sqrt{G}$$, without that small number. That is 2.475 for a group of 8.
 > - The ratio is $$e$$ to a difference of log-probabilities. It corrects for samples that an older model wrote.
 > - The clip of Eq. 1 only acts when the model has changed since sampling, which is why the answers are split into mini-batches. It removes an incentive; it is not a hard bound on the change.
 > - The mask and the two means decide the weights. Each answer counts the same, and each real token counts $$1/|o_i|$$ of its answer.
-> - The slope for one token is $$-\rho A + \beta(1-x)$$, divided by $$G\,|o_i|$$. A clipped token keeps only the KL part. Small moves of the weights confirm it.
+> - The slope for one token is $$-\rho A + \beta(1-x)$$, divided by $$B\,|o_i|$$, where $$B$$ counts the answers in the mean. A clipped token keeps only the KL part. Small moves of the weights confirm it.
 > - On the same log-probabilities, our loss equals TRL 1.18's `GRPOTrainer._compute_loss` exactly. This holds once TRL's default `use_bias_correction_kl=True` (a later DeepSeek-V3.2 change) is turned off.
 > - The loss of 64.7 in that check came from three tokens whose probability collapsed after one step and came back after the next. The test used the model in between as its old policy, which training never does.
 
@@ -919,11 +937,11 @@ Next: [the laptop run](r1-the-laptop-run.md) puts this loss in a loop and trains
 <!--PAGE
 slug: r1-the-laptop-run
 title: "The Laptop Run: What 122 Steps of GRPO Did"
-description: "The training loop, a held-out test, a base model that learned only the format, an Instruct model that learned more, and the same recipe with TRL."
+description: "The training loop and a held-out test. Two models improved their format, but only one gave more right answers. Then the same recipe with TRL."
 covers: "§2.2, §2.2.4, Figure 3, §4.1"
 -->
 
-Can a laptop teach a small model to reason with nothing but two rule checks? This page runs the recipe twice and reports both results, the good one and the bad one.
+What can a laptop teach a small pretrained model with nothing but two rule checks? This page runs the recipe twice and reports both results, the good one and the bad one.
 
 [The first page](part-8-train-a-reasoner-from-scratch.md) wrote the prompt, the rewards and the sampler. [The second](r1-grpo-as-code.md) turned them into the GRPO loss and tested it. What is missing is the loop around them, and a fair test before and after.
 
@@ -1063,15 +1081,15 @@ $$
 \Delta w = -\eta\, \frac{g}{\sqrt{g^2} + \epsilon} \approx -\eta \times \text{sign}(g)
 $$
 
-$$\Delta w$$ is the change of one weight, $$\eta$$ is the learning rate, and $$\epsilon = 10^{-8}$$ only prevents a division by zero. It is not the $$\varepsilon$$ of the clip. These $$\beta_1$$ and $$\beta_2$$ are Adam's own settings, 0.9 and 0.99 here, not the KL weight. Our weight decay is 0, so AdamW and Adam are the same here.
+$$\Delta w$$ is the change of one weight, $$\eta$$ is the learning rate, and $$\epsilon = 10^{-8}$$ prevents a division by zero. It also makes the step smaller when a gradient is tiny. It is not the $$\varepsilon$$ of the clip. These $$\beta_1$$ and $$\beta_2$$ are Adam's own settings, 0.9 and 0.99 here, not the KL weight. Our weight decay is 0, so AdamW and Adam are the same here.
 
-So the size of the gradient cancels. Gradients of 0.5 and of 0.0005 give the same first move:
+So the size of the gradient cancels, as long as it is much larger than $$\epsilon$$. Gradients of 0.5 and of 0.0005 give the same first move:
 
 ```text
 first AdamW step for the gradients 0.5, -0.5, 0.0005, -0.0005: ['-3.000e-06', '3.000e-06', '-3.000e-06', '3.000e-06']
 ```
 
-Halving all gradients changes almost nothing, and so clipping hardly shrinks this step. Only gradients as small as $$\epsilon$$ itself move their weight less. Most weights move by about a full learning rate at once, each in the direction the first batch prefers. In the TRL check, 73% of the 494 million weights moved by 0.9 to 1.1 learning rates in the first step. 
+Halving all gradients changes almost nothing, and so clipping hardly shrinks this step. Only gradients near $$\epsilon$$ move their weight less: a gradient of $$10^{-8}$$ gives half a learning rate, and one of $$10^{-9}$$ about a tenth. Most weights move by about a full learning rate at once, each in the direction the first batch prefers. In the TRL check, 73% of the 494 million weights moved by 0.9 to 1.1 learning rates in the first step.
 
 Each move is tiny, but they all work together. That is how one step could take the word " First" from 0.325 to 0.00001. Later steps are calmer: gradients that change their sign from batch to batch cancel in $$m$$, but not in $$v$$.
 
@@ -1130,7 +1148,7 @@ We gave this run 20 minutes, to keep most of our time budget for the second mode
 
 ```text
 == base model: 35 steps in 20 minutes
-steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step  psutil RSS GB
+steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step     max RSS GB
   1- 10     0.044   0.762    47.5   2.654   0.0104                 0.35              34.3            1.5
  11- 20     0.050   0.894    54.2   0.209   0.0014                 0.42              36.8            1.3
  21- 30     0.041   0.872    43.7   0.224   0.0006                 0.28              37.4            1.3
@@ -1138,9 +1156,11 @@ steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds
 base model, largest KL of one step: 24.257 at step 1; median KL 0.204
 ```
 
-{{FIG:p8_reward_base|The base model run, 10-step averages. The format reward climbs to about 0.9 within 15 steps. The accuracy reward stays near 0.04 the whole time.}}
+Each number is a plain mean of the values of its steps, except the last column, which is the largest value. So a step with few tokens counts as much as one with many, also for the KL. One mean over all tokens of steps 1 to 10 would give a KL of 7.284. Step 1 had the longest answers and the largest KL.
 
-{{FIG:p8_length_base|Answer length in the base model run, 10-step averages. Answers get shorter, not longer: they drop from about 140 tokens at step 1 to between about 30 and 60 tokens.}}
+{{FIG:p8_reward_base|The base model run. Trailing 10-step averages: each of the first nine points averages the steps so far. The tables use separate windows, so their numbers differ. The format reward climbs to about 0.9 within 15 steps. The accuracy reward stays near 0.04 the whole time.}}
+
+{{FIG:p8_length_base|Answer length in the base model run, as trailing 10-step averages again, not the windows of the table. Answers get shorter, not longer: they drop from about 140 tokens at step 1 to between about 30 and 60 tokens.}}
 
 The format reward was 0.762 in the first 10 steps and 0.944 in the last 5. The accuracy reward stayed between 0.031 and 0.050. And the answers got much shorter, from 139.9 tokens at step 1 to 34.1 tokens on average in steps 31 to 35. The held-out test after training shows the same thing on new questions:
 
@@ -1150,7 +1170,7 @@ after: our accuracy rule and math_verify agree on 200 of 200 answers (both read 
 after: our format parser and an independent regular expression agree on 200 of 200 answers
 ```
 
-Format went from 35.5% to 98.5%, but accuracy fell from 10% to 4%, and the mean answer shrank from 98.9 to 37.3 tokens. On this model and in this short run, the rules taught the shape and nothing else.
+Format went from 35.5% to 98.5%, but accuracy fell from 10% to 4%, and the mean answer shrank from 98.9 to 37.3 tokens. On this model and in this short run, the shape improved and the accuracy did not. Neither number measures reasoning by itself.
 
 The samples show what the model writes. Here are three answers at step 2 and three at step 25:
 
@@ -1167,7 +1187,9 @@ Q: Mr. Wells has a garden of flowers with 50 rows. If each row has 400 flowers a
   [accuracy 0, format 1] '<think> Call us!</think> <answer> 400 </answer>'
 ```
 
-At step 2 one answer copies "reasoning process here", the placeholder text of Table 1, into the think tags. The second has an answer with no number at all. The third opens new tags inside the answer, gets the prices wrong and ends with a saving of $2, where the right one is $10.
+At step 2 one answer copies "reasoning process here", the placeholder text of Table 1, into the think tags. The second has an answer with no number at all. The third opens new tags inside the answer, gets the prices wrong and ends with a saving of 2 dollars. The right one is 10.
+
+The log cuts the question, so here is the rest. A burger meal costs 9.50 dollars and its three parts cost 11. A kid's meal costs 5 dollars and its parts cost 7. The family buys 4 burger meals and 2 kid's meals, so it saves $$4 \times (11 - 9.50) + 2 \times (7 - 5) = 10$$.
 
 By step 25 the answers are short and tidy: a sentence of thinking, then an expression or a number. The format rule cannot tell real thinking from a copied placeholder, so a short well-formed answer is the cheapest way to earn one point.
 
@@ -1175,9 +1197,11 @@ This is the problem behind "equal-reward groups" in the table. Suppose all 8 ans
 
 In steps 31 to 35, half of the groups had equal rewards. The log does not say how each of them looked. But accuracy was 0.031 and the format reward 0.944, so this case was very likely the common one.
 
-The model had learned the shape, and it almost never solved a problem, so there was little left for the rewards to teach.
+By then most answers had the right shape and almost none were right, so the rewards had few differences to work with.
 
-The table has one more surprise: a KL of 24.257 at step 1, against a median of 0.204. After a single optimiser step, the second mini-batch already met a few tokens whose probability had fallen far below the reference. We did not save which tokens they were. The first AdamW step is the likely reason. It moves most weights by about a full learning rate, and in the TRL check one such step crushed a common first word. The KL was back at 0.143 by step 2.
+The table has one more surprise: a KL of 24.257 at step 1, against a median of 0.204. After a single optimiser step, the second mini-batch already had a very large KL. A few tokens whose probability fell far below the reference would explain it, but we saved only the mean, not the values of the tokens. The first AdamW step is the likely reason. It moves most weights by about a full learning rate, and in the TRL check one such step crushed a common first word.
+
+The KL was back at 0.143 by step 2.
 
 > [!PAPER] · §4.1 · page 15
 > [![Section 4.1 of the paper: smaller models relying on the large-scale RL require enormous computational power and may not even achieve the performance of distillation; advancing further may require more powerful base models and larger-scale reinforcement learning](/img/papers/deepseek-r1/p8-small.png)](/img/papers/deepseek-r1/p8-small.png)
@@ -1188,7 +1212,7 @@ The table has one more surprise: a KL of 24.257 at step 1, against a median of 0
 >
 > The paper compares two ways to make a small model reason: RL on the small model itself, and distillation from a big one. For small models, it says, RL costs a lot and may still fall short. It does not say why, and it does not claim that RL can never find new behaviour.
 >
-> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, there is almost nothing to push up. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](part-4-r1-zero-and-the-aha-moment.md) weighs the evidence). [Part 6](part-6-distillation.md) shows the paper's own test on a 32B model.
+> One plausible reason is easy to see in code. GRPO learns from the answers that score better than their group. If a model almost never writes a right answer, the accuracy rule gives almost no signal. Differences in format can still give positive advantages. Whether RL mostly sharpens what a model can already do, or also finds new things, is an open question ([Part 4](part-4-r1-zero-and-the-aha-moment.md) weighs the evidence). [Part 6](part-6-distillation.md) shows the paper's own test on a 32B model.
 
 Our plan was to try the base model first. If it earned almost no accuracy reward, we would switch to the instruction-tuned model. It earned almost none, and its held-out accuracy fell.
 
@@ -1223,7 +1247,7 @@ And the 10-step windows:
 
 ```text
 == instruct model: 122 steps in 80 minutes
-steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step  psutil RSS GB
+steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step     max RSS GB
   1- 10     0.041   0.656   114.7   0.217   0.0077                 0.23              40.2            1.4
  11- 20     0.075   0.966    78.9   0.120   0.0021                 0.42              36.4            1.4
  21- 30     0.131   0.931   125.3   0.088   0.0003                 0.20              40.4            1.5
@@ -1241,7 +1265,7 @@ steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds
 
 [![Terminal output of the Instruct run: evaluation before, 122 GRPO steps, evaluation after](/img/papers/deepseek-r1/r1_part8_train_instruct-run.png)](/img/papers/deepseek-r1/r1_part8_train_instruct-run.png)
 
-{{FIG:p8_reward|The Instruct model run, 10-step averages. The format reward rises from below 0.5 to above 0.9 within about 15 steps. The accuracy reward rises from about 0.05 to about 0.3, and it moves a lot from step to step.}}
+{{FIG:p8_reward|The Instruct model run. Trailing 10-step averages: each of the first nine points averages the steps so far. The tables use separate windows, so their numbers differ. The format reward rises from below 0.5 to above 0.9 within about 15 steps. The accuracy reward rises from about 0.05 to about 0.3, and it moves a lot from step to step.}}
 
 Three things happened. The format was learned first: the format reward was 0.656 in the first 10 steps and 0.966 in the next 10. The accuracy reward rose more slowly. It was 0.041 in the first 10 steps, 0.338 in steps 41 to 50, and 0.359 in steps 111 to 120. On the way it dipped as low as 0.122.
 
@@ -1265,7 +1289,7 @@ Is the gain more than luck?
 
 ### Is the gain larger than the noise?
 
-Another 200 questions would give a slightly different score. How different? Each answer is right (1) or wrong (0). If the true accuracy is $$p$$, the squared distance from the mean is $$(1-p)^2$$ with probability $$p$$, and $$p^2$$ with probability $$1-p$$. 
+Another 200 questions would give a slightly different score. How different? Each answer is right (1) or wrong (0). If the true accuracy is $$p$$, the squared distance from the mean is $$(1-p)^2$$ with probability $$p$$, and $$p^2$$ with probability $$1-p$$.
 
 The average is $$p(1-p)^2 + (1-p)p^2 = p(1-p)$$. That is the variance of one answer. The mean of $$n$$ independent answers has a variance $$n$$ times smaller. For the gap between two scores from separate sets of questions, the two variances add up:
 
@@ -1319,7 +1343,9 @@ Q: James decides to run 3 sprints 3 times a week.  He runs 60 meters each sprint
   after  [accuracy 0, format 1, 63 tokens] '<think> First, we need to calculate the total distance James runs each sprint. Since he runs 60 meters each sprint and he runs 3 times a week, he runs 60 * 3 = 180 meters each week. </think> <answer> 180 meters </answer>'
 ```
 
-Training did not fix every answer, and it broke some. Question 2 went from wrong to right: the trained model now works out the cost, the new value and the profit step by step. Question 0 went the other way: right before, wrong after. Question 3 is wrong both times, with the same mistake (it multiplies only two of the three numbers).
+Training did not fix every answer, and it broke some. Question 2 went from wrong to right: the trained model now works out the cost, the new value and the profit step by step. The text above is cut before its end, "$200,000 - $130,000 = $70,000". It mixes up two words on the way: 120,000 dollars is the increase, and 200,000 is the new value, not the "total increase".
+
+Question 0 went the other way: right before, wrong after. Question 3 is wrong both times, with the same mistake (it multiplies only two of the three numbers).
 
 A held-out accuracy is a count of such wins and losses. On the 200 questions, the wins were 45 more than the losses (78 right answers against 33). We saved the full text of the first 40 only: there, 9 answers became right and 4 became wrong.
 
@@ -1346,7 +1372,7 @@ In both fixed runs the largest KL came at step 1, which fits the large first ste
 >
 > **What it means:**
 >
-> Over about 8,000 steps, R1-Zero's answers grow from a few hundred tokens to nearly 10,000. Nobody asked for longer answers. The authors read this as the model learning to think longer because it helps. The curve alone cannot prove that, and the smaller push on each token of a long wrong answer may add to it.
+> Over about 8,000 steps, R1-Zero's answers grow from a few hundred tokens to nearly 10,000. Nobody asked for longer answers. The authors read this as the model learning to think longer because it helps. The curve alone cannot prove that, and the loss may add to it. With the same negative advantage and ratios and no clipping, a longer answer gets a smaller penalty for each token.
 >
 > This is the curve everyone wants to reproduce. [Part 4](part-4-r1-zero-and-the-aha-moment.md) reads it in detail.
 
@@ -1361,19 +1387,23 @@ In both fixed runs the largest KL came at step 1, which fits the large first ste
 >
 > Why would length grow at all? Here is a likely story. The model sometimes solves harder problems by thinking longer. The length limit leaves room for that. And training runs long enough for a slow drift to add up. The paper shows the curve; it does not test which of these conditions are needed.
 
-{{FIG:p8_length|Answer length in the Instruct model run, 10-step averages. It dips to about 80 tokens around step 15, then climbs back to between about 125 and 150 tokens.}}
+{{FIG:p8_length|Answer length in the Instruct model run, as trailing 10-step averages again, not the windows of the table. It dips to about 80 tokens around step 15, then climbs back to between about 125 and 150 tokens.}}
 
-Our answers did get somewhat longer. On the held-out questions the mean went from 115 tokens before training to 160 after. During training, the 10-step mean was 115 in the first window. After a dip in steps 11 to 20, it stayed between 138 and 148 from step 81 to step 120.
+Our answers did get somewhat longer. On the held-out questions the mean went from 115 tokens before training to 160 after. During training, the mean of the first 10-step window of the table was 115. After a dip in steps 11 to 20, it stayed between 138 and 148 from step 81 to step 120.
 
 On the held-out questions, answered greedily, that is a rise of 39%. Figure 3 counts sampled training answers. The fair match is our training windows: 114.7 tokens in the first 10 steps and 147.1 in steps 111 to 120, a rise of 28%. Neither is near the twenty-fold growth of Figure 3. We cannot tell from one run why it happened. Longer answers may simply carry more of the arithmetic written out.
 
-Our setting is far from R1-Zero's in every way the box above lists, so we did not expect a Figure 3. Our limit is 300 new tokens, about 3% of R1-Zero's final mean length, so a long answer is cut off and earns nothing. We ran 122 rollouts with 244 optimiser steps. R1-Zero ran 650 rollouts with 10,400 optimiser steps. And GSM8K problems need only a few arithmetic steps. These are differences, not a tested explanation: we did not run the experiment that would separate them.
+Our setting is far from R1-Zero's in every way the box above lists, so we did not expect a Figure 3. Our limit is 300 new tokens. That is about 3% of the mean length at the end of Figure 3. The last mean in the later version is near 13,650 tokens, and our limit is about 2% of that. So a long answer is cut off and earns nothing.
 
-We did not see an aha moment either. The 0.5B model writes simple, linear arithmetic. It does not stop to say "Wait" and check itself. We did reproduce the first part of the story. Rules alone, with no example of good reasoning, taught the model the format in about 15 steps. They also raised its tagged-answer accuracy on new questions.
+We ran 122 rollouts with 244 optimiser steps. R1-Zero ran 650 rollouts with 10,400 optimiser steps. And GSM8K problems need only a few arithmetic steps. These are differences, not a tested explanation: we did not run the experiment that would separate them.
+
+We did not see an aha moment either. In the saved answers, the 0.5B model writes simple, linear arithmetic, and the word "Wait" never appears. But we saved only 56 of the 3,904 training answers of this run, and 80 of the 400 held-out ones. So we cannot say that it never happened.
+
+We did reproduce the first part of the story. Rules alone, with no example of good reasoning, taught the model the format in about 15 steps. They also raised its tagged-answer accuracy on new questions.
 
 ### What the laptop could and could not do
 
-The run used an Apple laptop with 64 GB of memory, through PyTorch's `mps` device. The policy, the frozen reference and the optimiser state are all full float32 copies of the model.
+The run used an Apple laptop with 64 GB of memory, through PyTorch's `mps` device. The policy and the frozen reference each hold one float32 number for each of the 494 million weights, about 2 GB for each model. AdamW keeps two more for each trained weight, $$m$$ and $$v$$, about 4 GB together.
 
 Our first run did not get far. After about 30 steps its steps slowed down sharply, because the process kept growing until the machine started to swap. Every step writes answers of a different length, so the `mps` allocator keeps freed blocks of many sizes and the cache grows.
 
@@ -1395,7 +1425,7 @@ Generation is the slow part of RL. Each of our rollouts writes 32 answers of up 
 
 Compare the most tokens one rollout may write: $$8{,}192 \times 32{,}768$$ against $$32 \times 300$$, almost 28,000 times more. After step 8,200 the limit doubles, and so does this number. That is a ratio of maximum rollout budgets, not of tokens actually written per optimiser step. Our run had 122 rollouts and 244 optimiser steps. The method is the same; the scale is not.
 
-{{FIG:rk8_scale|In short: our run next to R1-Zero's, with the bars of each pair drawn to scale. The number of rollouts is the closest pair. In optimiser steps, answers for each rollout and the token limit, our bar is a thin line. The bar for 32 is drawn a little too wide, or you would not see it.}}
+{{FIG:rk8_scale|In short: our run next to R1-Zero's, with the bars of each pair drawn to scale. The number of rollouts is the closest pair. In optimiser steps, answers for each rollout and the token limit, our bar is a thin line. The bar for 32 is drawn a little too wide, or you would not see it. The token limit of R1-Zero is the one before step 8,200; after that it was 65,536.}}
 
 ## Method 2: the same recipe with TRL
 
@@ -1442,7 +1472,7 @@ Without the stop string, TRL would keep sampling after `</answer>`. Those extra 
 
 Our loop also sets AdamW's $$\beta_2$$ to 0.99, and this script leaves it at the default, 0.999. Add `adam_beta2=0.99` to match it.
 
-With the stop string, one small difference in the tokens is left. After a stop on `</answer>`, TRL's mask keeps the first padding token. For Qwen, padding is the end-of-text token, and TRL reads it as a sampled end. Our `completion_lengths` leaves it out. So TRL's `completions/mean_length` counts one token more for each answer that stopped on `</answer>`.
+With the stop string, one small difference in the tokens is left. After a stop on `</answer>`, TRL's mask keeps the first padding token. For Qwen, padding is the end-of-text token, and TRL reads it as a sampled end. Our `completion_lengths` leaves it out. So TRL's `completions/mean_length` counts one token more for each answer that stopped on `</answer>` and has padding after it. The longest answer of a batch has no padding, so it gains none.
 
 TRL logs the same quantities as our loop:
 
@@ -1454,24 +1484,32 @@ step 4: reward 1.438  rewards/accuracy/mean 0.5  rewards/fmt/mean 0.9375  comple
 4 steps in 96 s on mps
 ```
 
-Four steps of 2 questions prove nothing about learning, and we do not read the rewards as a trend. One column is worth a look. `clip_ratio/region_mean` is 0 at every step. Here TRL takes one optimiser step per batch of answers, so the ratio is exactly 1, as Step 4 of the page before predicts.
+Four steps of 2 questions prove nothing about learning, and we do not read the rewards as a trend. The KL at step 1 is a tiny negative number, though Eq. 2 is never negative. That is rounding: the two models are still equal there, and the computer subtracts numbers that are almost the same.
+
+One more column is worth a look. `clip_ratio/region_mean` is 0 at every step. Here TRL takes one optimiser step per batch of answers, so the ratio is exactly 1, as Step 4 of the page before predicts.
 
 The library is the right tool for real work: it adds vLLM for fast sampling, many GPUs and many loss variants. Our package is the right tool to see what happens inside. The check on the page before shows that, on the same tensors, they compute the same loss.
 
 ## Run it yourself
 
-The code needs Python, `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. We ran it on a Mac with 64 GB of memory. The script chooses `mps` or the processor; for an NVIDIA card, change its `dev` line to `'cuda'`. We have not tested that.
+The code needs Python, `torch`, `transformers` and `datasets`, plus `psutil` for the log and `trl` for the checks. The training script also calls `math-verify` in its evaluation. Our versions are `torch` 2.14.1, `transformers` 5.18.0, `trl` 1.18.2 and `math-verify` 0.9.0. The TRL check calls an internal method, so another TRL version can break it. We ran it on a Mac with 64 GB of memory.
+
+The script chooses `mps` or the processor; for an NVIDIA card, change its `dev` line to `'cuda'`. We have not tested that.
+
+Each script writes its results into the folder `results/` and replaces the files of our runs there. Copy that folder first if you want to keep ours. The Instruct training script also replaces the model and the tokenizer in `~/.cache/minir1/part8-instruct`. Copy that folder too if you want to keep an earlier model.
 
 ```bash
 git clone https://github.com/ishwar6/ishwar-books
 cd ishwar-books/code/papers/deepseek-r1
-python r1_part8_probe.py prefill      # do the models earn any reward before training?
+python r1_part8_probe.py              # the plain template: do the models earn any reward before training?
+python r1_part8_probe.py prefill      # the same with the prefilled <think>
 python r1_part8_maths.py              # every function against its equation, and the slopes against small moves
 python r1_part8_check.py              # the equations on small numbers, and our loss against TRL
 python r1_part8_ratio.py              # which tokens make the loss of that check so large
 python r1_part8_train.py Qwen/Qwen2.5-0.5B-Instruct 400 80   # before eval, 80 minutes of GRPO, after eval
 python r1_part8_train.py Qwen/Qwen2.5-0.5B 400 20            # the base model, 20 minutes
-python r1_part8_memwatch.py <pid> instruct   # optional, in a second terminal: memory once a minute
+pgrep -f r1_part8_train.py                   # optional, in a second terminal: the process number of the training
+python r1_part8_memwatch.py 12345 instruct   # put that number in place of 12345: memory once a minute
 python r1_part8_trl.py                # Method 2: 4 steps of TRL's GRPOTrainer
 python r1_part8_stats.py              # the 10-step windows of the logs
 ```
@@ -1486,15 +1524,15 @@ Some good next experiments:
 > [!TAKEAWAYS] Key takeaways
 > - The loop is short: sample a group for each question, score it, compare inside the group, then take two optimiser steps on mini-batches.
 > - The first step of AdamW moves most weights by about a full learning rate, almost whatever the size of the gradient. Gradient clipping hardly changes that. In both runs the largest KL came at step 1.
-> - In 35 steps, the 0.5B base model learned the format: 35.5% to 98.5% on held-out questions. But its accuracy fell from 10% to 4%, as its answers shrank to short, tidy guesses.
+> - In 35 steps, the 0.5B base model improved its format: 35.5% to 98.5% on held-out questions. But its accuracy fell from 10% to 4%, as its answers shrank to short, tidy guesses.
 > - In 122 steps and 80 minutes on a laptop, the 0.5B Instruct model went from 16.5% to 39.0% on 200 held-out GSM8K questions. Its well-formed answers went from 55% to 98%. The gap is at least 4.6 standard errors, but this is one run with one seed, and part of it can be format.
-> - Answers grew by 28% in training and 39% on held-out questions, not twenty-fold, and there was no aha moment. With a 300-token limit, 122 steps and easy problems, this run cannot tell us what Figure 3 needs.
+> - Answers grew by 28% in training and 39% on held-out questions, not twenty-fold, and the saved answers show no aha moment. With a 300-token limit, 122 steps and easy problems, this run cannot tell us what Figure 3 needs.
 
 This is the last page of the series. The [interactive demo](/papers/deepseek-r1/demo) plays through this run step by step.
 
-Next: go back to [the big idea](part-1-the-big-idea.md) with the code in mind, or read how [the later DeepSeek models](/writings/deepseek-5-sparse-attention-and-v3-2/) changed the recipe.
+Next: go back to [the big idea](part-1-the-big-idea.md) with the code in mind, or read how [the later DeepSeek models](/writings/deepseek-distilling-r1-its-cost-and-what-came-after/#after-r1-thinking-modes-bigger-rl-and-distillation-again) changed the recipe.
 
 ## The paper and the code
 
-[Paper (arXiv 2501.12948)](https://arxiv.org/abs/2501.12948) · [Official repository](https://github.com/deepseek-ai/DeepSeek-R1) · [Our scripts and the minir1 package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)
+[The paper, version 1 (January 2025)](https://arxiv.org/abs/2501.12948v1) · [the later version](https://arxiv.org/abs/2501.12948v2) · [Official repository](https://github.com/deepseek-ai/DeepSeek-R1) · [Our scripts and the minir1 package](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-r1)
 

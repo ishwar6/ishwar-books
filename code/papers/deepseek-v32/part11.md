@@ -30,11 +30,11 @@ Both halves of that story matter. What made this model so strong? And what did i
 >
 > The paper does not tell us how much each change helped.
 
-What is a length penalty? Think of a taxi with a running meter. You look for a good restaurant. Every extra street may bring a better one, but the meter runs. With an expensive meter you stop early. With a cheap one you look longer.
+What is a length penalty? Say a model can add one more step of reasoning before it answers. That step may make the answer better. But in training, the reward also depends on how many **tokens**, the small pieces of text, the model writes.
 
-In training, the meter counts **tokens**, the small pieces of text that the model writes. A right answer brings a reward, and each token takes a little of it away. So the model learns a habit: how long to think. The meter runs only in training. When you use the model, nobody subtracts points, but a longer answer still takes more time and money.
+A right answer brings a reward, and a long answer loses some of it. So the model learns a habit: how long to think. With a large penalty it stops early, and with a small one it can think longer. The penalty exists only in training. When you use the model, a longer answer still takes more time and money.
 
-The V3.2 paper does not print its formula. A later DeepSeek paper does, and we use that one to see the idea.
+The V3.2 paper does not tell us its penalty. A later DeepSeek paper does, and we use that one to see the idea.
 
 > [!PAPER] DeepSeek-V4.1-Flash (2026) · Equation 9 · page 29
 > [![The length penalty that a later DeepSeek paper prints](/img/papers/deepseek-v32/p11-penalty-v41.png)](/img/papers/deepseek-v32/p11-penalty-v41.png)
@@ -53,7 +53,7 @@ $$
 P(\ell) = 0.9 - 0.8 \, e^{-\ell/s}
 $$
 
-With almost no thinking, the chance to solve a problem is 10%. With endless thinking it comes near 90%. The reward is this chance minus the meter:
+With almost no thinking, the chance to solve a problem is 10%. With endless thinking it comes near 90%. The reward is this chance minus the penalty:
 
 $$
 R(\ell) = 0.9 - 0.8 \, e^{-\ell/s} - k \, \frac{\ell}{L}
@@ -65,8 +65,8 @@ $$
 | $$P(\ell)$$, $$R(\ell)$$ | the chance to solve the problem, and the average reward | |
 | $$e$$ | the number 2.718..., used for things that fade away | |
 | $$s$$ | how slowly thinking pays off | 8,000 tokens |
-| $$k$$ | the price of thinking: the penalty | 0.2, then smaller |
-| $$L$$ | the unit of the meter | 10,000 tokens |
+| $$k$$ | the size of the penalty | 0.2, then smaller |
+| $$L$$ | the length that costs exactly $$k$$ | 10,000 tokens |
 
 We leave out the fixed maximum of Equation 9. The best length is where one more token brings exactly as much as it costs. For our values that is:
 
@@ -106,7 +106,7 @@ Look at the last column. Going from 0.2 to 0.1 buys 1.44 points for each 1,000 e
 So a smaller penalty gives longer and better answers, at a rising price. Does the real model look like that?
 
 > [!NOTE] What is real here
-> The curve and its numbers are ours, not DeepSeek's. A real model does not compute this formula when it stops. It learned a habit. And for a real model, more thinking can also do harm.
+> The shape of the curve follows Appendix C of the [V4.1-Flash paper](https://arxiv.org/abs/2609.19969). All its numbers are ours, not DeepSeek's. A real model does not compute this formula when it stops. It learned a habit. And for a real model, more thinking can also do harm.
 
 ## What the longer thinking brought {§4.2}
 
@@ -147,19 +147,19 @@ This compares two finished models. It does not promise that V3.2 gains a point i
 
 <details><summary>The answer</summary>
 
-$$14{,}000 / 5.5 \approx 2{,}545$$ tokens. A point on HLE costs a little more than one on AIME.
+$$14{,}000 / 5.5 \approx 2{,}545$$ tokens. AIME gave 2,414. The table is rounded, so this small difference cannot show which point is really dearer.
 
 </details>
 
 {{FIG:tokens|Six tests of Table 3. Every line goes from V3.2 up (better) and to the right (longer) to Speciale. Gemini 3.0 Pro stands left of Speciale each time. HLE and Codeforces do not fit on this scale.}}
 
-A second view is the cost of one *right* answer. Ask $$Q$$ questions. You pay $$Q \times n$$ tokens, and $$Q \times p/100$$ answers are right. Divide, and $$Q$$ goes away:
+A second view is the cost of one *right* answer. Ask $$Q$$ questions of the same kind. On average you pay $$Q \times n$$ tokens, and $$Q \times p/100$$ answers are right. Divide, and $$Q$$ goes away:
 
 $$
 \frac{Q \, n}{Q \, p / 100} = \frac{n}{p/100}, \qquad \text{for Speciale on AIME: } \frac{23{,}000}{0.96} \approx 23{,}958
 $$
 
-[![Terminal: points gained, tokens added and tokens for one right answer, for every test of Table 3](/img/papers/deepseek-v32/v32_part11_extra-run.png)](/img/papers/deepseek-v32/v32_part11_extra-run.png)
+[![Terminal: points gained and tokens added for the eight tests of Table 3. Below: tokens for one right answer, without Codeforces](/img/papers/deepseek-v32/v32_part11_extra-run.png)](/img/papers/deepseek-v32/v32_part11_extra-run.png)
 
 1. **The price of a point differs.** It is 1,194 tokens on HMMT February, and 2,903 on IMOAnswerBench.
 2. **Speciale always writes more.** It uses 1.4 to 2.3 times the tokens of V3.2.
@@ -176,7 +176,7 @@ The table rounds its numbers, so our prices are rough. For AIME, the true value 
 >
 > This is why there are two models. V3.2 is the one for daily use, and it was trained to be shorter. Speciale shows what the same body can do when time matters less. Footnote 5 adds that the Chinese olympiad was tried in its English version. It also says where the problems and the code are.
 
-**Did others see it too?** The site [MathArena](https://matharena.ai/models/deepseek_deepseek_v32_special) tested both models. On its hardest set, Apex, V3.2 got 2.08% and Speciale 9.38%. The answers grew from 43,901 to 73,369 tokens. So the gain is real, and so is the bill.
+**Did others see it too?** The site [MathArena](https://matharena.ai/models/deepseek_deepseek_v32_special) tested both models. On its hardest set, Apex, V3.2 got 2.08% and Speciale 9.38%. The answers grew from 43,901 to 73,369 tokens on average. But for V3.2 the site lists [a limit of 64,000 tokens](https://matharena.ai/models/deepseek_deepseek_v32_dec). So a part of the gain may come from more room to think.
 
 ## Did Speciale reach gold? {Table 4}
 
@@ -186,7 +186,8 @@ Also, the tries were counted in different ways:
 
 | Test | What counts |
 |---|---|
-| AIME and the others in Table 3 | the chance that one answer is right |
+| seven tests of Table 3, such as AIME | the chance that one answer is right |
+| Codeforces, also in Table 3 | a rating from programming contests |
 | IOI, ICPC | many programs are written, a filter picks which ones to send in |
 | IMO, CMO | a proof is written, checked and repaired many times |
 
@@ -199,7 +200,7 @@ Also, the tries were counted in different ways:
 >
 > The IMO and the CMO ask for written proofs. The IOI and the ICPC World Finals ask for programs. In the last table, the numbers under A to L are tries: 3 means two rejected programs and then a good one.
 
-DeepSeek put the [submitted answers](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/assets/olympiad_cases) online. We read those files, added up the marks, and compared them with the table.
+DeepSeek put the [submitted answers](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/tree/main/assets/olympiad_cases) online. For the IMO and the CMO, we added up the marks in those files. For the IOI and the ICPC, we checked the sums of the table itself. We also checked that the files hold programs for the same ten ICPC problems.
 
 [![Terminal: the marks in the released files, their sums, and the gold lines](/img/papers/deepseek-v32/v32_part11_medals-run.png)](/img/papers/deepseek-v32/v32_part11_medals-run.png)
 
@@ -214,7 +215,9 @@ All four sums are right. Now the medal lines, from the contests themselves:
 
 So 35 points is exactly the line: one point less, and the medal is silver. In the IOI, the ninth person had 502.78 and the tenth 491.65. With 492, Speciale fits between them, and that makes tenth place.
 
-The ICPC place is harder to check. Two human teams solved 10 problems, and then time decides. The contest adds the minutes until each solution, plus 20 for a rejected try on a solved problem. Speciale has 14 tries for 10 problems, so 4 were rejected: up to $$4 \times 20 = 80$$ minutes. The second team had 1,116 minutes in total. The paper does not give Speciale's minutes, so second place is DeepSeek's claim.
+The ICPC place is harder to check. Two human teams solved 10 problems, and then time decides.
+
+The contest adds the minutes until each solution, plus 20 for each rejected try before it. A program that does not compile [costs no minutes](https://docs.icpc.global/wp-content/uploads/2025/07/2025JudgingNotes.pdf). Speciale has 14 tries for 10 problems, so 4 were rejected: up to $$4 \times 20 = 80$$ minutes. The second team had 1,116 minutes in total. The paper does not give Speciale's minutes, so second place is DeepSeek's claim.
 
 One result stands out: problem C. No university team solved it, and Speciale did.
 
@@ -239,7 +242,7 @@ One result stands out: problem C. No university team solved it, and Speciale did
 3. Let V3.2-Exp read the rest, and throw out those where the model says that it gave up.
 4. Of what is left, send in the 50 with the longest thinking.
 
-For the ICPC they started with 32 programs instead of 500, and used the same filter.
+For the ICPC they wrote only 32 programs for each problem, and filtered them by the same rules. The paper does not say how many were left, or in which order they were sent.
 
 Why the *longest* thinking? The paper gives no reason. Our guess: among programs that pass the samples, a long trace may mean that the model checked more cases. We cannot test it, because only the final answers were released.
 
@@ -270,11 +273,13 @@ A program can be run on examples. These proofs were ordinary text, so there was 
 
 Now back to problem 6. In the released file, `average_automatic_rating` is 1.0. That is the average mark of the automatic checks, and 1 is the best. The human mark is 0. What went wrong?
 
-The problem: a board has 2,025 rows and 2,025 columns. Cover it with as few rectangles as you can, so that each row and each column keeps exactly one open square. Speciale's proof starts like this: we may swap the columns until all open squares lie on the diagonal, because the rectangles "remain rectangles".
+The problem: a board has 2,025 rows and 2,025 columns. Place rectangular tiles along the grid lines, and never let two overlap. Each row and each column must keep exactly one open square. What is the smallest number of tiles?
 
-They do not. Take three columns, and a tile that covers columns 1 and 2. Now swap columns 2 and 3. The tile covers columns 1 and 3, with a gap between them. That is two pieces, not one rectangle.
+Speciale's proof gives the columns new names, so that the open square of row 1 is in "column 1", and so on. That is allowed, because nothing moves. But later the proof says that a tile covers every column between two column numbers. That is true for places, not for names.
 
-After that step the proof is careful, but it solves an easier question. It answers 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
+Say the open square of row 1 is in the third column, and that of row 2 is in the first. Now the third column is called 1, and the first is called 2. The names are neighbours, but the columns are not.
+
+So the proof is right only when the open squares really lie on the diagonal. That is an easier question, and its answer is 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
 
 So a model that checks itself has a blind spot. We know that all its checks passed a false step. We do not know why.
 
@@ -282,20 +287,20 @@ So a model that checks itself has a blind spot. We know that all its checks pass
 
 Speciale only thinks. Its [model card](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Speciale) says that it "does not support the tool-calling functionality". So it cannot ask for a web search or a calculator in the middle of its thinking. Its special training was on reasoning data only.
 
-It also had a short life as a service. [DeepSeek's note](https://api-docs.deepseek.com/news/news251201) of 1 December 2025 offered it "until Dec 15th, 2025, 15:59 (UTC Time)", at the same price for a token as V3.2. That is two weeks. The weights stay open for anyone to download.
+DeepSeek's own service offered it only for a short time. [DeepSeek's note](https://api-docs.deepseek.com/news/news251201) of 1 December 2025 offers it "until Dec 15th, 2025, 15:59 (UTC Time)", at the same price for a token as V3.2. That is two weeks. The weights stay open for anyone to download.
 
 > [!TAKEAWAYS]
-> - A length penalty takes away reward for each token. Make it smaller, and the model learns to think longer.
+> - A length penalty takes reward away from long answers. Make it smaller, and the model can learn to think longer.
 > - Speciale gains 2.9 to 6.7 points on seven tests, for 1.4 to 2.3 times the tokens.
 > - All sums of Table 4 are right, and all four results reach the score for gold.
 > - The contest answers were chosen from many: 500 programs for an IOI problem, of which 50 were sent in.
-> - The proof of IMO problem 6 had a false first step, and all automatic checks passed it.
+> - The proof of IMO problem 6 mixed up names and places of columns, and all automatic checks passed it.
 
 ## Check yourself
 
 <details><summary>Why does a smaller length penalty make answers longer?</summary>
 
-In training, a long right answer now keeps more of its reward. So the habit of thinking longer is rewarded more often.
+In training, a long right answer now keeps more of its reward. So it pays more to think longer, when that helps to get the answer right.
 
 </details>
 
@@ -334,15 +339,15 @@ description: "When an agent's memory is full, forgetting everything can beat a c
 covers: "§4.4, Figure 6, §5"
 -->
 
-Mira finds a tiny stamp on her silver key. Who made it? She searches the web. She prints a page, follows a link, goes back, tries another word. Soon her desk is full of paper, and there is no room for the next page.
+A model searches the web for an answer. It opens a page, follows a link, goes back, and tries other words. Every page stays in its context, and soon there is no room for the next one.
 
-What should she do? She could write one page of notes. She could throw out the oldest pages. Or she could clear the whole desk and start again with only the question.
+What should it do? It could write a summary of what it found. It could throw out the oldest results. Or it could throw out all of them and start again with only the question.
 
 DeepSeek tested exactly these three. The winner may surprise you.
 
-## The desk is full {§4.4}
+## When the window is full {§4.4}
 
-This page is about V3.2 again, the model that can use tools. When it searches the web, it works in **steps**. In each step it calls a tool, such as a search, and reads what comes back. Everything lands in its **context window**, the text that it can see at one time. For V3.2 that is 128K tokens, or 131,072. Then the desk is full.
+This page is about V3.2 again, the model that can use tools. When it searches the web, it works in **steps**. In each step it calls a tool, such as a search, and reads what comes back. Everything lands in its **context window**, the text that it can see at one time. For V3.2 that is 128K tokens, or 131,072.
 
 > [!PAPER] · §4.4 · page 16
 > [![Three ways to clean up the context, and one to work in parallel](/img/papers/deepseek-v32/p11-strategies.png)](/img/papers/deepseek-v32/p11-strategies.png)
@@ -353,7 +358,7 @@ This page is about V3.2 again, the model that can use tools. When it searches th
 >
 > They do not wait until the window is full. At 80% a simple rule cleans up, and the search goes on. The model itself does not change, and it gets no new training for this.
 
-{{FIG:rk11_desks|The same full desk, cleaned in three ways. The question always stays.}}
+{{FIG:rk11_desks|The same window, just over 80% full, cleaned in three ways. The question always stays.}}
 
 - **Summary**: write a summary of the work so far, and start again with it.
 - **Discard-75%**: throw out the first 75% of the tool-call history.
@@ -373,7 +378,7 @@ $$
 n = \frac{0.8 \, W - q}{t} = \frac{104{,}858 - 1{,}000}{1{,}200} \approx 86.5
 $$
 
-So step 87 goes over the line, and the rule cleans up. After that, a rule that frees the part $$f$$ of the room gives $$f \times n$$ more steps each time. After $$r$$ clean-ups, the desk is full again at about:
+So step 87 goes over the line, and the rule cleans up. After that, a rule that frees the part $$f$$ of the room gives $$f \times n$$ more steps each time. After $$r$$ clean-ups, the window reaches 80% again at about:
 
 $$
 S_r \approx n \, (1 + f \, r)
@@ -386,9 +391,9 @@ $$
 | $$f$$ | the part that is freed | 1 for Discard-all, 0.75 for Discard-75% |
 | $$r$$ | how many clean-ups so far | |
 
-After two clean-ups, Discard-all is full again at about $$86.5 \times 3 = 259.5$$ steps, and Discard-75% at $$86.5 \times 2.5 = 216.25$$. Counted step by step, it is 261 and 217. Real steps are not all equally long, so this is only a feeling for the sizes. The formula is ours; the paper has none.
+After two clean-ups, Discard-all reaches 80% again at about $$86.5 \times 3 = 259.5$$ steps, and Discard-75% at $$86.5 \times 2.5 = 216.25$$. Counted step by step, it is 261 and 217. Real steps are not all equally long, so this is only a feeling for the sizes. The formula is ours; the paper has none.
 
-{{FIG:saw|The same search with three rules. A full desk, a clean-up, and again. Discard-75% must clean four times where the others clean three times.}}
+{{FIG:saw|The same search with three rules. The window fills, a rule cleans up, and it fills again. Discard-75% must clean four times where the others clean three times.}}
 
 ## Figure 6, dot by dot
 
@@ -401,7 +406,7 @@ The test is BrowseComp: questions whose answers are short, but very hard to find
 >
 > **What it means:**
 >
-> To the right is more work: the average number of steps. Up is better: the share of right answers. Each dot is one measurement. The lines are smooth curves through them, so trust the dots.
+> To the right are more steps, on average. Up is better: the share of right answers. Each dot is one measurement. The smooth lines only show the trend and miss some of the dots, so trust the dots.
 
 > [!PAPER] · §4.4 · page 17
 > [![The text about Figure 6](/img/papers/deepseek-v32/p11-figure6-text.png)](/img/papers/deepseek-v32/p11-figure6-text.png)
@@ -422,15 +427,15 @@ The text gives only two dots. But the figure in the PDF is a drawing, not a phot
 
 [![Terminal: every dot of Figure 6, read from the PDF](/img/papers/deepseek-v32/v32_part11_fig6-run.png)](/img/papers/deepseek-v32/v32_part11_fig6-run.png)
 
-{{FIG:fig6|All the dots of Figure 6, joined with straight lines. We read 365 and 67.7 where the text says 364 and 67.6, so our reading is good to about one step and 0.1 points.}}
+{{FIG:fig6|All the dots of Figure 6, joined with straight lines. We read 365 and 67.7 where the text says 364 and 67.6, so small errors are possible in the other dots too.}}
 
-Which method gets the same score with less work?
+Which method gets the same score with fewer steps?
 
-- **At the end, Discard-all wins on effort.** It gets 67.7 with 411 steps. Parallel needs about 700 steps for 67.8, which is 1.7 times as many.
+- **At the end, Discard-all needs fewer steps.** It gets 67.7 with 411 steps. Parallel needs about 700 steps for 67.8, which is 1.7 times as many.
 - **At the start, it does not.** With 175 steps, Parallel has 58.9. A straight line between the dots gives Discard-all about 57.5 there.
 - **Parallel has the highest dot of all**: 68.5, for 874 steps.
 - **Discard-75% stops early.** Its last dot is at 160 steps. The paper does not say why.
-- **Summary is the weakest.** At equal effort it stays below both Discard-all and Parallel from about 200 steps on.
+- **Summary is the weakest.** At an equal number of steps it stays below both Discard-all and Parallel from about 200 steps on.
 
 How much does one point cost? For Discard-all, from the first dot to the last:
 
@@ -441,7 +446,7 @@ $$
 For Parallel, from 87 steps to 700, it is $$613 / 16.3 \approx 37.6$$.
 
 > [!NOTE]
-> A step is not a fixed cost. Late steps read a longer context than early ones. Also, parallel searches can run at the same time, so you wait less, even if you pay more.
+> A step is not a fixed cost. The context grows between two clean-ups and shrinks after each one. Parallel searches can run at the same time, which can shorten the wait. The figure does not show computing work, money or time, so it cannot say which method is faster or cheaper.
 
 ## Why can forgetting win?
 
@@ -460,11 +465,11 @@ In world B, only Discard-all frees the agent from a false lead. We built that in
 
 [![Terminal: solved questions, steps and resets for four rules in two worlds](/img/papers/deepseek-v32/v32_part11_context-run.png)](/img/papers/deepseek-v32/v32_part11_context-run.png)
 
-{{FIG:worlds|The order turns around. With good leads, keeping notes is best. With false leads, clearing the desk is best. "Stop" means no clean-up at all.}}
+{{FIG:worlds|The order turns around. With good leads, keeping notes is best. With false leads, dropping everything is best. "Stop" means no clean-up at all.}}
 
 When every lead is good, Summary wins with 99.9%, and Discard-all comes last of the three with 97.0%. When half are false, Discard-all wins with 76.2%, and Summary gets 50.7%. It can hardly get more than half, because it never leaves a false lead. The bit above 50 is luck.
 
-Think of Mira. If she is sure that the key comes from Vienna, her notes say "Vienna" too. If Vienna is wrong, good notes keep her in the wrong city. But if Vienna is right, clearing the desk throws away her best clue.
+So a summary can keep a wrong idea alive. A fresh start can remove it, but it throws away good clues too.
 
 > [!WARNING] What this test does not show
 > It shows that false leads *can* make forgetting useful. We built the rules so that this could happen. Which case was more common in DeepSeek's searches? The paper does not tell us.
@@ -488,7 +493,7 @@ The idea lived on. The [V4 paper](https://arxiv.org/abs/2606.19348) says that fo
 
 <details><summary>The answer</summary>
 
-Take 67.7 and 67.8: Discard-all needs 411 steps, Parallel about 700. But the parallel searches can run at the same time. So fewer steps means less work, not always a shorter wait.
+Take 67.7 and 67.8: Discard-all needs 411 steps, Parallel about 700. But the parallel searches can run at the same time. So fewer steps do not always mean a shorter wait. To compare the computing work, we would need more measurements.
 
 </details>
 
@@ -516,7 +521,7 @@ Take 67.7 and 67.8: Discard-all needs 411 steps, Parallel about 700. But the par
 
 | Limit | What came later | Solved? |
 |---|---|---|
-| World knowledge | V4-Pro was trained on more than 32 trillion tokens. Its base model gets 55.2 on SimpleQA-Verified, a test of facts. The V3.2 base gets 28.3, and the smaller V4-Flash only 30.1. | Much better in the big model. The V4 paper still says "trailing" about Gemini 3.1 Pro. |
+| World knowledge | V4-Pro was trained on more than 32 trillion tokens. Its base model gets 55.2 on SimpleQA-Verified, a test of facts. The V3.2 base gets 28.3, and the smaller V4-Flash only 30.1. | The big base model knows much more. In other tests, after all training, V4-Pro still trails Gemini 3.1 Pro on knowledge. |
 | Token efficiency | V4-Pro "demonstrates higher token efficiency than DeepSeek-V3.2" on tasks like HLE. V4.1-Flash has a setting for effort. | Better |
 | Complex tasks | On reasoning tests, the V4 paper puts V4-Pro "approximately 3 to 6 months" behind the best models. For V4.1-Flash, its paper says "a performance gap remains on the most challenging tasks". | Still open |
 
@@ -538,24 +543,24 @@ The numbers are DeepSeek's own, from the [V4 paper](https://arxiv.org/abs/2606.1
 That was the last section of the paper. Here is the whole paper again, in six steps.
 
 1. **The problem.** Long text is costly to read, because each token looks at all earlier ones ([Part 1](part-1-the-big-idea.md)).
-2. **Read less.** A small scorer looks at every token so far and picks 2,048. The costly main reading uses only those ([Part 2](part-2-the-lightning-indexer.md), and our page on [sparse attention](/writings/deepseek-5-sparse-attention-and-v3-2)). The scores stayed close, and the cost fell ([Part 5](part-5-quality-and-cost.md)).
+2. **Read less.** A small scorer looks at every token so far and picks up to 2,048. The costly main reading uses only those ([Part 2](part-2-the-lightning-indexer.md), and our page on [sparse attention](/writings/deepseek-5-sparse-attention-and-v3-2)). The scores stayed close, and the cost fell ([Part 5](part-5-quality-and-cost.md)).
 3. **Practise more.** Much more reinforcement learning follows. Small repairs keep it stable ([Parts 6](part-6-grpo-and-the-kl-fix.md) and [7](part-7-keeping-rl-stable.md)).
 4. **Practise with tools.** The model learns to think between tool calls, with real tools and in 1,827 made-up worlds ([Parts 8](part-8-thinking-with-tools.md) and [9](part-9-practice-tasks-for-agents.md)).
 5. **The result.** V3.2 comes near the closed models of its time, at a low price ([Part 10](part-10-results.md)).
-6. **The edge.** [Speciale](part-11-speciale-long-searches-and-limits.md) thinks longer, and a clean desk lets a search go on. Three limits stay.
+6. **The edge.** [Speciale](part-11-speciale-long-searches-and-limits.md) thinks longer, and a cleaned window lets a search go on. Three limits stay.
 
 And one habit to take to the next paper. When a model gets a better score, ask what it cost: how much training, how many tokens, how many tries, how many steps?
 
 > [!TAKEAWAYS]
 > - At 80% of the window, a rule cleans up, and the search goes on.
-> - Discard-all lifts BrowseComp from 51.4 to 67.6. Parallel needs about 1.7 times the steps for the same score.
+> - Discard-all lifts BrowseComp from 51.4 to 67.6. Parallel needs about 1.7 times the steps for nearly the same score.
 > - Forgetting can win when old notes carry a wrong idea. That is our explanation, not the paper's.
 > - A score without its cost is half of the story.
-> - The three limits: knowledge, token efficiency, and the hardest tasks. V4 moved the first two most.
+> - The three limits: knowledge, token efficiency, and the hardest tasks. V4 improved on the first two, and hard tasks stay open.
 
 ## Check yourself
 
-<details><summary>What stays on the desk after Discard-all?</summary>
+<details><summary>What stays in the window after Discard-all?</summary>
 
 The question. All earlier tool calls and their results are gone.
 
@@ -563,7 +568,7 @@ The question. All earlier tool calls and their results are gone.
 
 <details><summary>Parallel has the highest score in Figure 6. Why does the paper still praise Discard-all?</summary>
 
-It reaches nearly the same score with far fewer steps: 411 against about 700.
+Parallel peaks at 68.5, after 874 steps. Discard-all reaches 67.7 after only 411. Even for 67.8, Parallel needs about 700.
 
 </details>
 

@@ -42,9 +42,9 @@ x, y = A['V3.2-Exp thinking'], A['V3.1-Terminus thinking']
 gap = x[0] - y[0]; half = math.hypot((x[2] - x[1]) / 2, (y[2] - y[1]) / 2)
 near(gap, 4.3, .05); near(half, 11.9, .05); near(gap - half, -7.6, .05); near(gap + half, 16.2, .05)
 near(100 * E(gap, 0), 50.6, .05); near(100 * E(gap - half, 0), 48.9, .05); near(100 * E(gap + half, 0), 52.3, .05)
-says('leads by 4.3 points', '50.6 points from 100 votes', 'margin of that 4.3 is 11.9', '7.6 points worse and 16.2 points better', '48.9% to 52.3%')
+says('leads by 4.3 points', '50.6 points from 100 votes', 'margin of that 4.3 is 11.9', '7.6 points worse to 16.2 points better', '48.9 to 52.3 points from 100 votes')
 
-near(400 * math.log10(1770 / 1730), 4.0, .05); says(r'400 \log_{10}(\text{wins}/\text{losses})', 'bad end is $$-7.6$$', 'a loss of 9')
+near(400 * math.log10(1770 / 1730), 4.0, .05); says(r'400 \log_{10}(\text{wins}/\text{losses})', 'bad end is $$-7.6$$', 'a loss of 9', '|400 ')
 
 # --- the margin
 m = lambda p, n: 196 * math.sqrt(p * (1 - p) / n)
@@ -60,29 +60,35 @@ sparse = lambda t, k=K: t + 17 * min(t, k)
 assert (full(10), sparse(10, 3), full(L), 17 * K, sparse(L)) == (170, 61, 2228224, 34816, 165888)
 near(full(L) / sparse(L), 13.4, .05); assert full(2176) == sparse(2176) and full(2177) > sparse(2177)
 near(17 * K / 5, 6963, .5)
-says('17 \\times 10 = 170', '17 \\times 3 = 61', '2{,}228{,}224', '165{,}888', '13.4 times fewer', 't = 2{,}176', 't = 6{,}963', '5t = 34{,}816', 'near 4,872')
+says('17 \\times 10 = 170', '17 \\times 3 = 61', '2{,}228{,}224', '165{,}888', '13.4 times fewer', 't = 2{,}176', 't = 6{,}963', '5t = 34{,}816', 'at about 4,870')
 
 whole_mha = lambda n: 5 * n * (n + 1) / 2
 whole_sp = lambda n: 17 * (K * n - K * (K - 1) / 2)
 root = next(n for n in range(K, L) if whole_mha(n) > whole_sp(n)); near(root, 12800, 50); says('about 12,800 tokens')
 
+glances = lambda n, each: sum(each * min(t, K) for t in range(1, n + 1))
+assert all(glances(n, 17) == whole_sp(n) for n in (K, K + 1, 5000)) and glances(1000, 17) == 17 * 1000 * 1001 // 2 == 8508500 and whole_mha(1000) < 8508500
+says('Once $$t$$ reaches $$k$$', 'If $$n$$ is at least $$k$$', 'If we treat the two ratings as independent')
+
 # --- Figure 3
-F = json.load(open(os.path.join(HERE, '..', '..', 'deepseek', 'results', 'part5_fig3.json')))
+F = R('v32_part5_fig3.json')
 end = {p: (F[p]['V3.1-Terminus'][-1][1], F[p]['V3.2'][-1][1]) for p in ('prefill', 'decode')}
 for p, a, b, r in (('prefill', .666, .187, 3.6), ('decode', 2.154, .249, 8.6)):
     near(end[p][0], a, 6e-4); near(end[p][1], b, 6e-4); near(end[p][0] / end[p][1], r, .05)
-assert F['prefill']['V3.2'][1][0] == 6746 and F['decode']['V3.2'][1][0] == 2107
-says('| Prefill | $0.666 | $0.187 | 3.6 times |', '| Decoding | $2.154 | $0.249 | 8.6 times |', 'bends at 2,107', 'bends at 6,746')
+near(F['prefill']['V3.2'][1][0], 6747, .5); near(F['decode']['V3.2'][1][0], 2105, .5); near(F['prefill']['cross'], 10646, .5); near(F['decode']['cross'], 4871, .5)
+old = json.load(open(os.path.join(HERE, '..', '..', 'deepseek', 'results', 'part5_fig3.json')))      # a second reading, with rounded grid lines
+assert all(abs(a[0] - b[0]) < 5 and abs(a[1] - b[1]) < 3e-4 for p in old for m in ('V3.1-Terminus', 'V3.2') for a, b in zip(F[p][m], old[p][m]))
+says('| Prefill | $0.666 | $0.187 | 3.6 times |', '| Decoding | $2.154 | $0.249 | 8.6 times |', 'bends at about 2,100', 'bends at about 6,750')
 
 # --- rent to price
 cost = lambda h, r: h / (3600 * r) * 1e6
-near(2e6 / (3600 * 2.154), 258, .5); near(2e6 / (3600 * .249), 2231, .5); near(2e6 / 3600 / end['decode'][1], 2229, .6)
-near(cost(2, 2229), .249, 5e-4); near(cost(3, 1000), 0.8333333333333334, 1e-12); near(cost(2, 500), 1.11, .005)
-says('= 258$$', '= 2{,}231$$', 'it is 2,229', '0.8333333333333334', '10^6 = 1.11', r'c = \frac{h}{3{,}600 \cdot r} \times 10^6')
+near(2e6 / (3600 * 2.154), 258, .5); near(2e6 / (3600 * .249), 2231, .5); near(2e6 / 3600 / end['decode'][1], 2230, .6)
+near(cost(2, 2230), .249, 5e-4); near(cost(3, 1000), 0.8333333333333334, 1e-12); near(cost(2, 500), 1.11, .005)
+says('= 258$$', '= 2{,}231$$', '0.8333333333333334', '10^6 = 1.11', r'c = \frac{h}{3{,}600 \cdot r} \times 10^6')
 mean = R('v32_part5_cost.json')['mean']['prefill'][str(L)]
 c = F['prefill']['V3.2']; trap = sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip(c, c[1:])) / L
-near(mean[1], trap, 1e-4); near(mean[0] / mean[1], 2.6, .05); near((.0529 + .6657) / 2, .3593, 1e-9); near(mean[0], .359, 5e-4)
-says('2.6 times cheaper, not 3.6', '(0.0529 + 0.6657)/2 = 0.359')
+near(mean[1], trap, 1e-4); near(mean[0] / mean[1], 2.6, .05); near((.0529 + .6658) / 2, .3593, 1e-4); near((6747 * (.0611 + .0999) + 124325 * (.0999 + .1871)) / (2 * L), .140, 5e-4); near(.359 / .140, 2.6, .05); near(mean[0], .359, 5e-4)
+says('2.6 times cheaper, not 3.6', '(0.0529 + 0.6658)/2 = 0.359', '6{,}747\\,(0.0611 + 0.0999) + 124{,}325\\,(0.0999 + 0.1871)', '128 \\times 320 = 40{,}960', '5n(n+1)/2', '17\\,(kn - k(k-1)/2)')
 
 # --- prices
 for a, b, cut in ((.07, .028, 60), (.56, .28, 50), (1.68, .42, 75)):

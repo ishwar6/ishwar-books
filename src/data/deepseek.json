@@ -204,6 +204,13 @@
           "to": "/writings/llm-inference-4-speculative-decoding",
           "text": "Speculative decoding"
         }
+      ],
+      "pages": [
+        {
+          "to": "/papers/deepseek-v4",
+          "title": "The DeepSeek-V4 paper, one short part at a time",
+          "line": "Fourteen short pages: cards for the far past, every byte of memory counted, a new optimizer, and what the results really show."
+        }
       ]
     },
     {

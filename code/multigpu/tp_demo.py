@@ -34,8 +34,8 @@ def part_a():
         A_parts = A.chunk(p, dim=1)                        # column split: each GPU gets ffn/p output columns
         B_parts = B.chunk(p, dim=0)                        # row split: each GPU gets the matching ffn/p rows
         partial = [F.gelu(X @ Ai) @ Bi for Ai, Bi in zip(A_parts, B_parts)]   # no communication needed here
-        Y = sum(partial)                                   # the all-reduce: add the p partial outputs
-        res[p] = float((Y - full).abs().max())
+        Z = sum(partial)                                   # the all-reduce: add the p partial outputs
+        res[p] = float((Z - full).abs().max())
         print(f'p={p}: each part A_i {tuple(A_parts[0].shape)}, B_i {tuple(B_parts[0].shape)}; '
               f'max |sum of parts - unsplit| = {res[p]:.1e}')
     # The wrong way: split A by rows (and X by columns). GeLU of a partial sum is not the sum of GeLUs.
@@ -43,7 +43,7 @@ def part_a():
     wrong = sum(F.gelu(Xi @ Ai) for Xi, Ai in zip(Xs, As)) @ B
     err = float((wrong - full).abs().max())
     print(f'row-split first matrix, GeLU applied before adding: max error {err:.3f} '
-          f'(output values are about {float(full.abs().mean()):.3f} on average) -> needs a sync before GeLU')
+          f'(mean absolute output {float(full.abs().mean()):.3f}) -> needs a sync before GeLU')
     return dict(max_err=res, wrong_split_err=err, mean_abs_output=float(full.abs().mean()))
 
 
@@ -178,7 +178,7 @@ def part_b():
                  layer_params_fraction=r['layer_params_per_rank'] / layer_params)
         res[world] = r
         pt = r['decode_allreduce_per_token']
-        print(f"TP={world}: rank 0 holds {r['layer_params_fraction']:.1%} of the layer weights and "
+        print(f"TP={world}: rank 0 uses {r['layer_params_fraction']:.1%} of the layer weights and holds "
               f"{r['kv_bytes_rank0']/1024:.0f} KiB of KV cache; max |logit diff vs HF| = {diff:.1e}; "
               f"same {NEW} greedy tokens as HF: {r['same_tokens_as_hf']}")
         print(f"      all-reduces: prefill of {r['prefill_tokens']} tokens = {r['prefill_allreduce_calls']} calls, "

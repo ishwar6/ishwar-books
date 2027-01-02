@@ -1,0 +1,6 @@
+FP4, above zero: [0.5, 1, 1.5, 2, 3, 4, 6]
+FP8: 126 numbers above zero, from 0.00195 to 448
+FP4 fits into FP8 without loss while the largest scale in a block is at most 2^14 = 16,384 times the smallest
+real weights: 19,152 blocks. Largest ratio of two scales: 2^6 = 64. Blocks inside the limit: 100%
+every FP4 weight is found again in FP8: True
+but rounding the BF16 weights to FP4 costs: relative RMS error 12.0%

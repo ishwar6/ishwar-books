@@ -8,7 +8,7 @@ from bench import eq, close
 R1 = pathlib.Path(__file__).resolve().parents[2] / 'papers/deepseek-r1'
 sys.path.insert(0, str(R1))
 from minir1.grpo import group_advantages, grpo_loss, per_token_logps      # noqa: E402
-from minir1.rewards import accuracy_reward, format_reward, total_reward   # noqa: E402
+from minir1.rewards import accuracy_reward, extract_boxed, format_reward, to_number, total_reward   # noqa: E402
 
 V1, LONG = 'https://arxiv.org/abs/2501.12948v1', 'https://arxiv.org/abs/2501.12948'
 DSM, PPO, V32 = 'https://arxiv.org/abs/2402.03300', 'https://arxiv.org/abs/1707.06347', 'https://arxiv.org/abs/2512.02556'
@@ -54,6 +54,18 @@ def _():
 def _():
     for text, want in [('<think>a</think><answer>5</answer>', 2), ('<think>a</think><answer>6</answer>', 1), ('<answer>5</answer>', 1), ('5', 0)]:
         assert total_reward(text, '5') == accuracy_reward(text, '5') + format_reward(text) == want
+    # a box needs its brace right after \boxed (the same rule as in Part 3)
+    assert extract_boxed(r'\boxed words {18}') is None and to_number(r'\boxed words {18}') is None
+    assert accuracy_reward(r'<answer>\boxed words {18}</answer>', '18') == 0 and accuracy_reward(r'<answer>\boxed {18}</answer>', '18') == 1
+    assert extract_boxed(r'\boxed{4}, no: \boxed{\frac{1}{2}}') == r'\frac{1}{2}' and extract_boxed(r'\boxed{\frac{1}{2}') is None
+    assert to_number('10 - 2') is None and to_number('2 + ( 8 )') == 8 and to_number('2^{3}') == 3          # the holes named on the page
+    assert total_reward('<think>a</think><answer>10 - 2</answer>', '8') == 1
+    seen = 0                                             # every saved answer of both runs keeps its saved reward under these rules
+    for tag in ('base', 'instruct'):
+        e, s = [json.loads((R1 / f'results/r1_part8_{k}_{tag}.json').read_text()) for k in ('eval', 'samples')]
+        for o in e['out_before'] + e['out_after'] + [dict(a, gold=g['gold']) for g in s for a in g['answers']]:
+            assert (accuracy_reward(o['text'], o['gold']), format_reward(o['text'])) == (o['acc'], o['fmt']); assert '\\boxed' not in o['text']; seen += 1
+    assert seen == 248
 
 
 @eq('softmax-token', 'The probability of one written token', tex=r'\pi_\theta(o_t \mid q, o_{\lt t}) = \frac{e^{z_{o_t}/\tau}}{\sum_{v} e^{z_v/\tau}}',
@@ -117,13 +129,13 @@ def _():
     close(math.sqrt(sum((v - m) ** 2 for v in r) / 3) / math.sqrt(sum((v - m) ** 2 for v in r) / 4), math.sqrt(4 / 3), 1e-12); close(math.sqrt(8 / 7), 1.069)
 
 
-@eq('one-right', 'The advantage of the only right answer', tex=r'A_{\text{right}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{wrong}} = -\frac{1}{\sqrt{G}}',
+@eq('one-right', 'The advantage of one answer ahead of its group', tex=r'A_{\text{best}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{other}} = -\frac{1}{\sqrt{G}}',
     kind='derived', source='our own, from Eq. 3 with the sample standard deviation', url='',
-    matters='It shows why a rare success on a hard question gives the strongest push.', at='step-3-the-group-advantage-eq-3')
+    matters='It shows why one answer that alone earns more than its group gets a large advantage.', at='step-3-the-group-advantage-eq-3')
 def _():
     for G in range(2, 65):
         a = adv([1] + [0] * (G - 1)); close(a[0], (G - 1) / math.sqrt(G), 1e-9); close(a[1], -1 / math.sqrt(G), 1e-9)
-    close(adv([1] + [0] * 7)[0], 2.475); close(adv([1] + [0] * 7)[1], -0.354); close(adv([1] + [0] * 15)[0], 3.75); close(adv([1] + [0] * 15)[1], -0.25)
+    close(adv([1] + [0] * 7)[0], 2.475); close(adv([1] + [0] * 7, 1e-4)[0], 2.474, 3e-4); close(adv([1] + [0] * 7)[1], -0.354); close(adv([1] + [0] * 15)[0], 3.75); close(adv([1] + [0] * 15)[1], -0.25)
 
 
 @eq('ratio', 'The probability ratio of one token',
@@ -211,7 +223,7 @@ def _():
 
 
 @eq('token-slope', 'The slope of the loss for one log-probability',
-    tex=r'\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{G\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]',
+    tex=r'\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{B\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]',
     kind='derived', source='our own, from the GRPO loss', url='',
     matters='It shows which force moves a token, and that a clipped token keeps only the weak pull of the KL term.', at='the-slope-what-one-training-step-feels', main=True)
 def _():
@@ -240,6 +252,8 @@ def _():
     z = [2, 1, 0, -1]; p = softmax(z); g = [(v == 1) - p[v] for v in range(4)]
     for a, b in zip(g, [-0.644, 0.763, -0.087, -0.032]): close(a, b)
     close(sum(g), 0, 1e-12)
+    s = torch.tensor([[2., 1, 0, -1]], dtype=D, requires_grad=True); lp = torch.log_softmax(s, -1)[:, 1:2]
+    grpo_loss(lp, lp.detach(), lp.detach(), T([-1.]), T([[1.]]))[0].backward(); close(s.grad[0, 1].item(), 0.763)   # A < 0: the written token is pushed down
     for tau in (1.0, 0.6, 2.0):
         for v in range(4):
             up, dn = [list(map(float, z)) for _ in range(2)]; up[v] += 1e-5; dn[v] -= 1e-5
@@ -299,7 +313,7 @@ def _():
     g = [.5, -.5, .0005, -.0005]
     for a, v in zip(first(g), g): close(a, -3e-6 * v / (abs(v) + 1e-8), 1e-15); close(a / -3e-6, math.copysign(1, v), 1e-4)
     for a, b in zip(first(g), first(g, 0.1)): close(a / 3e-6, b / 3e-6, 2e-4)
-    assert abs(first([1e-8])[0]) < 1.6e-6                # a gradient as small as epsilon moves half as far
+    close(first([1e-8])[0] / -3e-6, 0.5, 1e-6); close(first([1e-9])[0] / -3e-6, 1 / 11, 1e-6)      # tiny gradients move their weight less
 
 
 @eq('standard-error', 'The luck in the gap between two scores', tex=[r'\text{SE} = \sqrt{\frac{p_0(1-p_0)}{n} + \frac{p_1(1-p_1)}{n}}',
@@ -358,7 +372,7 @@ def _():
 
 
 @eq('huge-ratio', 'One token that makes half of a loss', tex=[], kind='count', source='results/r1_part8_ratio_stdout.txt', url='',
-    matters='A loss of 64.7 looks like a bug until one token is traced by hand.', at='why-is-this-loss-647')
+    matters='A loss of 64.7 looks like a bug until its largest tokens are traced.', at='why-is-this-loss-647')
 def _():
     log = (R1 / 'results/r1_part8_ratio_stdout.txt').read_text()
     top = re.findall(r'answer (\d), token 1 \' First\': advantage ([-+.\d]+), .*?after step 1 ([\de.-]+), after step 2 ([\d.]+), ratio ([\de.+]+)', log)

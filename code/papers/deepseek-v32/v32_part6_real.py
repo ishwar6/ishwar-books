@@ -48,20 +48,20 @@ with heavy('v32 part6 real'), torch.no_grad():
         for o, b in zip(old.parameters(), ref.parameters()):
             o.lerp_(b, 1 - mix)
         est, wt, low, top = study(old, new, ref, tok); m = est.mean(1); n = est.shape[1]
-        log(f'-- old policy = {mix:.0%} Instruct, {n:,} sampled tokens. True KL(new || ref) = {m[0]:.4f} for each token')
+        log(f'-- old policy = {mix:.0%} Instruct, {n:,} sampled tokens. Mean true KL(new || ref) over their places = {m[0]:.4f}')
         log('                                       k3      Equation 7')
         log(f'exact average under old          {m[1]:>8.4f} {m[2]:>12.4f}')
         log(f'error of the average             {m[1] / m[0] - 1:>+8.1%} {abs(m[2] / m[0] - 1):>12.1%}')
         log(f'error of the slope               {m[6] / m[5]:>8.1%} {m[7] / m[5]:>12.1%}')
         log(f'average over the sampled tokens  {m[3]:>8.4f} {m[4]:>12.4f}')
-        log(f'largest weight, all tokens       {wt[0].max():>8.1f} {wt[1].max():>12.1f}')
+        log(f'largest |weight|, sampled tokens {wt[0].max():>8.1f} {wt[1].max():>12.1f}')
         a = wt[:, low].mean(1); b = wt[:, low].max(1).values
-        log(f'tokens with new < ref / 10:  {int(low.sum())} of {n:,}')
-        log(f'    their mean weight            {a[0]:>8.1f} {a[1]:>12.1f}')
-        log(f'    their largest weight         {b[0]:>8.1f} {b[1]:>12.1f}')
+        log(f'sampled tokens with new < ref / 10:  {int(low.sum())} of {n:,}')
+        log(f'    their mean |weight|          {a[0]:>8.1f} {a[1]:>12.1f}')
+        log(f'    their largest |weight|       {b[0]:>8.1f} {b[1]:>12.1f}')
         for i, name in ((0, 'k3'), (1, 'Equation 7')):
             o, p, q = top[:, wt[i].argmax()].tolist()
-            log(f'largest {name} weight: old {o:.2g}, new {p:.2g}, ref {q:.2g}')
+            log(f'largest {name} |weight|: old {o:.2g}, new {p:.2g}, ref {q:.2g}')
             tops[name] = [o, p, q]
         log()
         res[str(mix)] = {'n': n, 'means': m.tolist(), 'tops': tops, 'low': int(low.sum()), 'low_mean': a.tolist(), 'low_max': b.tolist(), 'max': wt.max(1).values.tolist()}

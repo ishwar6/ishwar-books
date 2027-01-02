@@ -23,39 +23,44 @@ $ python code/serving/queueing.py
    SLO per request: TTFT <= 1000 ms and TPOT <= 50 ms
  rate  done/s  tok/s  TTFT p50     p99  TPOT p50    p99  ITL p99  E2E p50     p99  SLO ok  goodput  batch  busy
     1    0.96    171      57ms   255ms    20.3ms   24ms     46ms    2.7s  17.4s  100.0%     0.96    3.6   97%
-    2    1.92    342      60ms   271ms    22.7ms   29ms     72ms    3.0s  19.1s  100.0%     1.92    7.7  100%
-    4    3.82    680      72ms   307ms    29.6ms   42ms    118ms    4.0s  25.8s   99.9%     3.81   19.9  100%
-    6    5.67   1011      93ms   401ms    42.9ms   62ms    145ms    5.7s  37.1s   83.5%     4.74   42.2  100%
-    8    7.44   1326     150ms   566ms    75.3ms  101ms    173ms   10.1s  63.3s    0.8%     0.06   94.9  100%
-   10    8.44   1505   10777ms 20898ms   157.4ms  176ms    223ms   30.5s 129.4s    0.0%     0.00  187.1  100%
-   12    8.44   1504   41936ms 82838ms   158.0ms  176ms    222ms   67.4s 162.9s    0.0%     0.00  201.4  100%
-   14    8.38   1493   67004ms 130167ms   158.0ms  175ms    223ms   93.8s 192.5s    0.0%     0.00  201.3  100%
-   16    8.32   1484   86371ms 166114ms   158.0ms  174ms    224ms  113.9s 221.4s    0.0%     0.00  200.7  100%
-   18    8.28   1476  101669ms 194311ms   158.0ms  175ms    224ms  129.3s 244.1s    0.0%     0.00  200.4  100%
-   20    8.24   1469  114001ms 216935ms   158.0ms  175ms    224ms  140.9s 262.7s    0.0%     0.00  200.2  100%
-   22    8.21   1463  124160ms 235475ms   158.0ms  175ms    224ms  150.7s 275.5s    0.0%     0.00  200.1  100%
-   24    8.18   1459  132609ms 250947ms   158.0ms  175ms    224ms  159.4s 289.3s    0.0%     0.00  200.0  100%
-   highest tested rate with >= 90% of requests inside the SLO: 4 requests/s
+    2    1.92    342      61ms   277ms    22.7ms   29ms     72ms    3.0s  19.1s  100.0%     1.92    7.7  100%
+    4    3.82    680      72ms   307ms    29.6ms   42ms    118ms    4.0s  25.8s   99.9%     3.81   19.8  100%
+    6    5.67   1011      93ms   402ms    42.9ms   61ms    145ms    5.7s  37.1s   83.6%     4.74   42.2  100%
+    8    7.44   1326     148ms   570ms    75.2ms  101ms    173ms   10.1s  63.2s    0.8%     0.06   94.7  100%
+   10    8.45   1506   10691ms 20683ms   157.3ms  175ms    223ms   30.3s 129.3s    0.0%     0.00  187.0  100%
+   12    8.44   1505   41805ms 82595ms   157.9ms  176ms    223ms   67.2s 162.7s    0.0%     0.00  201.4  100%
+   14    8.38   1494   66943ms 129884ms   157.9ms  174ms    224ms   93.7s 192.2s    0.0%     0.00  201.3  100%
+   16    8.33   1485   86227ms 165854ms   157.9ms  175ms    224ms  113.8s 221.2s    0.0%     0.00  200.7  100%
+   18    8.28   1477  101541ms 194072ms   157.9ms  175ms    224ms  129.1s 243.8s    0.0%     0.00  200.4  100%
+   20    8.24   1470  113874ms 216696ms   157.9ms  175ms    224ms  140.7s 262.4s    0.0%     0.00  200.2  100%
+   22    8.21   1464  124032ms 235235ms   157.9ms  175ms    224ms  150.6s 275.2s    0.0%     0.00  200.1  100%
+   24    8.19   1460  132482ms 250707ms   157.9ms  175ms    224ms  159.2s 289.1s    0.0%     0.00  200.0  100%
+   highest tested rate with >= 99% of requests inside the SLO: 4 requests/s
 
 4. LITTLE'S LAW on the engine: L = lambda x W
  rate  lambda seen  W (mean E2E)  lambda x W  L measured
-    2       1.92/s        4.15 s        7.99        7.98
-    4       3.85/s        5.45 s       20.97       20.93
-    7       6.73/s        9.94 s       66.89       66.39
+    2       1.92/s        4.15 s        7.98        7.98
+    4       3.85/s        5.45 s       20.97       20.92
+    7       6.73/s        9.92 s       66.80       66.30
 
-5. AVERAGES LIE, rate 6/s: TTFT mean 115 ms, p50 93, p90 199, p99 401, max 818 ms
-   66% of requests are faster than the mean; E2E mean 7.82 s, p50 5.67 s, p99 37.08 s
+5. AVERAGES LIE, rate 6/s: TTFT mean 115 ms, p50 93, p90 198, p99 402, max 817 ms
+   67% of requests are faster than the mean; E2E mean 7.81 s, p50 5.66 s, p99 37.05 s
 
 6. BENCHMARKING. Same server, same load (5 requests/s, short answers: median 32 tokens), a 6-second stall at t = 120 s
-   no stall, open loop                n= 2400  p50  0.84 s  p99  1.81 s  p99.9  2.26 s  max  2.83 s  requests over 3 s: 0
-   closed loop, as recorded           n= 2400  p50  0.83 s  p99  1.71 s  p99.9  7.18 s  max  8.05 s  requests over 3 s: 10
-   closed loop, from intended send    n= 2400  p50  0.83 s  p99  5.16 s  p99.9  7.45 s  max  8.05 s  requests over 3 s: 48
-   open loop (Poisson)                n= 2400  p50  0.84 s  p99  3.29 s  p99.9  7.89 s  max  8.20 s  requests over 3 s: 26
+   no stall, open loop                n= 2400  p50  0.84 s  p99  1.80 s  p99.9  2.26 s  max  2.83 s  requests over 3 s: 0
+   no stall, closed loop              n= 2400  p50  0.82 s  p99  1.64 s  p99.9  1.81 s  max  1.85 s  requests over 3 s: 0
+   closed loop, as recorded           n= 2400  p50  0.83 s  p99  1.71 s  p99.9  7.17 s  max  8.06 s  requests over 3 s: 10
+   closed loop, from intended send    n= 2400  p50  0.83 s  p99  5.11 s  p99.9  7.45 s  max  8.06 s  requests over 3 s: 47
+   open loop (Poisson)                n= 2400  p50  0.84 s  p99  3.26 s  p99.9  7.90 s  max  8.21 s  requests over 3 s: 26
 
-   Bursty arrivals: same mean rate, gamma gaps (burstiness < 1 means clumpier traffic)
-   rate  3/s burstiness 1.00: TTFT p50    67 ms p99    294 ms, TPOT p99  38.0 ms, SLO met  99.9%
-   rate  3/s burstiness 0.50: TTFT p50    81 ms p99    409 ms, TPOT p99  39.9 ms, SLO met  99.9%
-   rate  3/s burstiness 0.25: TTFT p50   108 ms p99    471 ms, TPOT p99  44.6 ms, SLO met  99.7%
-   rate  5/s burstiness 1.00: TTFT p50    86 ms p99    374 ms, TPOT p99  60.1 ms, SLO met  91.2%
-   rate  5/s burstiness 0.50: TTFT p50   107 ms p99    476 ms, TPOT p99  60.7 ms, SLO met  89.6%
-   rate  5/s burstiness 0.25: TTFT p50   140 ms p99    579 ms, TPOT p99  73.5 ms, SLO met  85.6%
+   Bursty arrivals: same target rate, gamma gaps (burstiness < 1 means clumpier traffic)
+   rate  3/s burstiness 1.00: TTFT p50    68 ms p99    303 ms, TPOT p99  38.0 ms, SLO met 100.0%
+   rate  3/s burstiness 0.50: TTFT p50    81 ms p99    409 ms, TPOT p99  40.2 ms, SLO met  99.9%
+   rate  3/s burstiness 0.25: TTFT p50   109 ms p99    480 ms, TPOT p99  44.6 ms, SLO met  99.7%
+   rate  5/s burstiness 1.00: TTFT p50    87 ms p99    373 ms, TPOT p99  59.8 ms, SLO met  91.3%
+   rate  5/s burstiness 0.50: TTFT p50   106 ms p99    477 ms, TPOT p99  60.6 ms, SLO met  89.6%
+   rate  5/s burstiness 0.25: TTFT p50   141 ms p99    578 ms, TPOT p99  73.4 ms, SLO met  85.6%
+
+7. SUSTAINED RATE: 40,000 requests at 10 per second, finished requests counted from t = 600 s to 3,300 s
+   seed 3: 24,643 finished in 2,700 s = 9.13 per second; never fewer than 305 waiting
+   seed 6: 24,360 finished in 2,700 s = 9.02 per second; never fewer than 721 waiting

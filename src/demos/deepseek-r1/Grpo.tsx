@@ -14,7 +14,7 @@ const T = {
   group: <Tip tip={<><b>Group.</b> G answers sampled from the model for one question. GRPO compares each answer only with the others of its group.</>}>group</Tip>,
   rollout: <Tip tip={<><b>Rollout.</b> The part of RL where the model writes answers to be scored. It is the slow part: our run spent most of its time here.</>}>rollout</Tip>,
   policy: <Tip tip={<><b>Policy.</b> The model being trained, seen as a rule that picks the next token. π<sub>θ</sub> is the policy with weights θ.</>}>policy</Tip>,
-  adv: <Tip tip={<><b>Advantage.</b> How much better an answer did than the average of its group, in units of the group's spread (Eq. 3). Positive: make it more likely. Negative: less likely.</>}>advantage</Tip>,
+  adv: <Tip tip={<><b>Advantage.</b> How much better an answer did than the average of its group, in units of the group's spread (Eq. 3). Positive: push it up. Negative: push it down.</>}>advantage</Tip>,
   std: <Tip tip={<>The standard deviation of the G rewards, with n − 1 in the divisor, as PyTorch and the TRL library compute it. 0.0001 is added so an all-equal group does not divide by zero.</>}>std</Tip>,
   ratio: <Tip tip={<><b>Ratio.</b> π<sub>θ</sub> / π<sub>θold</sub>: how much more likely the token is now than when the answer was sampled. 1 means no change.</>}>ratio</Tip>,
   old: <Tip tip={<><b>Old policy</b> π<sub>θold</sub>: the model as it was when it wrote the answers. Its log-probabilities are computed once, before the update.</>}>old policy</Tip>,
@@ -112,7 +112,7 @@ export default function Grpo() {
           <RewardLine r={calc.r} adv={calc.adv} mean={calc.mean} std={calc.std} hot={f} onHot={setHot} onPick={setSel} />
         </Fig>
         <Legend items={[{ c: 1, label: 'accuracy reward', tip: <>1 if the number in the answer tags equals the gold answer. Click a blue chip in the table to flip it.</> }, { c: 5, label: 'format reward', tip: <>1 if the answer is exactly a think block and then an answer block.</> }]} />
-        <Fig n={2} caption={<>The {G} answers and their advantages. Green bars point right: better than the group, so GRPO makes the answer more likely. Red bars point left. Click a blue accuracy chip to flip that reward and watch every advantage change; click a row to study that answer in steps B to D. {calc.std === 0 ? <b>All rewards are equal, so every advantage is 0: this group teaches nothing.</b> : null}</>}>
+        <Fig n={2} caption={<>The {G} answers and their advantages. Green bars point right: better than the group, so GRPO pushes the answer up. Red bars point left: it pushes the answer down. Click a blue accuracy chip to flip that reward and watch every advantage change; click a row to study that answer in steps B to D. {calc.std === 0 ? <b>All rewards are equal, so every advantage is 0: this group gives no reward signal.</b> : null}</>}>
           <div className="r1-demo-tablewrap">
             <table className="r1-demo-advtab">
               <thead><tr><th>#</th><th>answer</th><th>acc</th><th>fmt</th><th>r</th><th className="is-wide">advantage A</th></tr></thead>

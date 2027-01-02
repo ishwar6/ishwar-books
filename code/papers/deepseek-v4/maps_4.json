@@ -1,0 +1,7 @@
+{"part-4-compressed-sparse-attention": {"centre": "CSA", "say": "The whole page: press four into one, pick the best cards, and read them together with up to 128 recent tokens.", "branches": [
+ {"t": "1. Press", "c": 3, "n": ["4 tokens become one card", "each number has its own weights", "from card 2 on, the block before helps too"]},
+ {"t": "2. Pick", "c": 2, "n": ["a small scorer rates every finished card", "at most 1,024 (Pro) or 512 (Flash)"]},
+ {"t": "3. Read", "c": 1, "n": ["one card is key and value", "all heads share it", "plus the last 128 tokens"]},
+ {"t": "4. Write back", "c": 4, "n": ["Pro: 65,536 numbers come out", "in groups: 2.5 times fewer weights"]},
+ {"t": "Pro at 1,048,576 tokens", "c": 0, "n": ["262,144 cards", "at most 1,152 entries read"]},
+ {"t": "The price", "c": "bad", "n": ["our lookup test, 4 facts on a card", "plain average: 28.5% right", "learned weights: 52.2% right"]}]}}

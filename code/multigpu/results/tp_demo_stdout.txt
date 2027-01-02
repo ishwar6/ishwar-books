@@ -2,12 +2,12 @@ PART A: split matrix multiplies (float64, CPU)
 p=2: each part A_i (896, 2432), B_i (2432, 896); max |sum of parts - unsplit| = 1.1e-14
 p=4: each part A_i (896, 1216), B_i (1216, 896); max |sum of parts - unsplit| = 1.3e-14
 p=8: each part A_i (896, 608), B_i (608, 896); max |sum of parts - unsplit| = 1.2e-14
-row-split first matrix, GeLU applied before adding: max error 0.909 (output values are about 0.533 on average) -> needs a sync before GeLU
+row-split first matrix, GeLU applied before adding: max error 0.909 (mean absolute output 0.533) -> needs a sync before GeLU
 
 PART B: Qwen2.5-0.5B, tensor parallel across real processes (float32, CPU, gloo)
-TP=1: rank 0 holds 100.0% of the layer weights and 912 KiB of KV cache; max |logit diff vs HF| = 4.9e-05; same 24 greedy tokens as HF: True
+TP=1: rank 0 uses 100.0% of the layer weights and holds 912 KiB of KV cache; max |logit diff vs HF| = 4.9e-05; same 24 greedy tokens as HF: True
       all-reduces: prefill of 14 tokens = 0 calls, 0 KiB; each decode token = 0 calls, 0.0 KiB; decode step median 49.2 ms
-TP=2: rank 0 holds 50.0% of the layer weights and 456 KiB of KV cache; max |logit diff vs HF| = 5.0e-05; same 24 greedy tokens as HF: True
+TP=2: rank 0 uses 50.0% of the layer weights and holds 456 KiB of KV cache; max |logit diff vs HF| = 5.0e-05; same 24 greedy tokens as HF: True
       all-reduces: prefill of 14 tokens = 48 calls, 2352 KiB; each decode token = 48 calls, 168.0 KiB; decode step median 73.4 ms
 generated: ' that the model can be trained on multiple GPUs simultaneously. This is useful for training models with large amounts of data, as'
 

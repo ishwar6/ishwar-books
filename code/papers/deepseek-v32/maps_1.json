@@ -7,7 +7,7 @@
     "t": "Problem 1: long texts",
     "c": "bad",
     "n": [
-     "each word looks at every earlier word",
+     "each token looks at itself and every earlier one",
      "131,072 tokens: 8.59 billion pairs"
     ]
    },
@@ -29,8 +29,8 @@
     "t": "Answer 1: read less",
     "c": 3,
     "n": [
-     "read only 2,048 chosen tokens",
-     "0.27 billion pairs: 32 times fewer"
+     "score every token cheaply, read at most 2,048",
+     "main reading: 0.27 billion pairs, 32 times fewer"
     ]
    },
    {

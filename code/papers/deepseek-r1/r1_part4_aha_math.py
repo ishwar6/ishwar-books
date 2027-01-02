@@ -35,14 +35,10 @@ def candidates(a):
     return out
 
 
-def satisfies_original(a, x, tol=1e-9):
-    """Plug x into sqrt(a - sqrt(a + x)) = x. Both square roots must exist and the result must equal x."""
-    if a + x < 0:
-        return False
-    inner = a - math.sqrt(a + x)
-    if inner < 0:
-        return False
-    return abs(math.sqrt(inner) - x) < tol
+def satisfies_original(a, x):
+    """x is a root of the quartic. It solves sqrt(a - sqrt(a + x)) = x if both squarings can be undone:
+    x >= 0 undoes the first one, and a - x^2 >= 0 undoes the second."""
+    return x >= 0 and a - x * x >= 0
 
 
 def method1(a):

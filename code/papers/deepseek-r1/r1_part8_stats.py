@@ -8,7 +8,7 @@ log = common.Log('r1_part8_stats')
 for tag in ['base', 'instruct']:
     rows = [json.loads(l) for l in open(os.path.join(common.RESULTS, f'r1_part8_log_{tag}.jsonl'))]
     log(f'== {tag} model: {len(rows)} steps in {rows[-1]["seconds"] / 60:.0f} minutes')
-    log('steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step  psutil RSS GB')
+    log('steps    accuracy  format  length  KL      clipped  equal-reward groups  seconds per step     max RSS GB')
     prev = 0.0
     for a in range(0, len(rows), 10):
         r = rows[a:a + 10]

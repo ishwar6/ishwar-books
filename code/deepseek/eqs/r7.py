@@ -52,6 +52,10 @@ def _():
     close(sd, 0.073)
     close(1.96 * sd * 100, 14, 0.5)
     close(0.867 ** 21, 0.05, 0.005)
+    gaps = np.array([0, 0, -0.25, 0, 0, 0, 0.5, 0])                            # our 8 problems, sampling minus greedy
+    close(gaps.mean(), 0.031)
+    close(gaps.std(ddof=1), 0.209)
+    close(gaps.std(ddof=1) / math.sqrt(8), 0.074)
 
 
 @eq('se-two-lucks', 'Question luck and answer luck', r'''\text{SE}^2 = \frac{1}{n}\left[\text{Var}(x) + \frac{\text{mean of } x(1 - x)}{k}\right]''', 'paper', 'Miller (2024), §3.1', MILLER,
@@ -91,7 +95,7 @@ def _():
         close((a - b) / gap(a, b), ratio, tol)
 
 
-@eq('pass-at-k', 'Unbiased pass@k', r'''\text{pass@}k = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}''', 'paper', 'Chen et al. (2021), Codex, Eq. 1, one problem', CODEX,
+@eq('pass-at-k', 'Unbiased pass@k', r'''\widehat{\text{pass@}k} = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}''', 'paper', 'Chen et al. (2021), Codex, Eq. 1, one problem', CODEX,
     'It scores a user who may try k times, with no bias from few samples.', 'passk-the-general-form', main=True)
 def _():
     def picks(n, c, k):                                                        # count the picks one by one
@@ -108,6 +112,8 @@ def _():
     close(sum(a * (1 - (1 - c / 2) ** 2) for c, a in enumerate(w)), 0.625, 1e-12)
     close(sum(a * float(picks(2, c, 2)) for c, a in enumerate(w)), 0.75, 1e-12)
     close(1 - (1 - q) ** 2, 0.75, 1e-12)
+    close(1 - (15 / 16) ** 8, 0.403)
+    close(float(picks(16, 1, 8)), 0.5, 1e-12)
     for q in (0.1, 0.37):                                                      # unbiased for another n and k
         close(sum(math.comb(7, c) * q ** c * (1 - q) ** (7 - c) * float(picks(7, c, 3)) for c in range(8)), 1 - (1 - q) ** 3, 1e-12)
 
@@ -147,6 +153,7 @@ def _():
     for ps, want in (((0.4, (0.2,) * 3), {1: 0.4, 8: 0.580, 64: 0.957}), ((0.4, (0.6,)), {1: 0.4, 8: 0.290, 64: 0.054})):
         for k, w in want.items():
             close(vote(*ps, k), w)
+    close(vote(0.4, (0.5, 0.05, 0.05), 64), 0.199)                             # three wrong values, but one is common
     win, tie = sum(math.comb(8, c) * 0.4 ** c * 0.6 ** (8 - c) for c in range(5, 9)), math.comb(8, 4) * 0.4 ** 4 * 0.6 ** 4
     close(win, 0.174)
     close(tie, 0.232)

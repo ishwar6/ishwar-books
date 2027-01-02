@@ -18,7 +18,7 @@ with a limit of 1,700 CNY: tool calls 86, whole trips tried 6, verifier says: ac
 == Searching by guessing, and checking
 version 2: 2 tidy guesses on average until the verifier accepts one (200 runs)
 version 3: 28,205 tidy guesses on average until the verifier accepts one (40 runs)
-one check: 12 database look-ups, 13 microseconds
+checking the accepted plan: 12 database look-ups, 19 microseconds (average of 20,000 checks)
 
 == Can wrong plans fool the verifier?
 the right plan                accepted

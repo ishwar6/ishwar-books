@@ -1,0 +1,14 @@
+Table 9: 5 rows add up; the last one: 869 = 536 + 159 + 174
+Table 11: 13 rows add up; the last one: 956 = 269 + 99 + 588
+Table 12: 43 rows add up; the last one: 3170 = 1986 + 1081 + 103
+Table 13: 16 rows add up; the last one: 2837 = 1703 + 1119 + 15 and 2198 + 634 + 5
+Table 14: 3 rows add up; the last one: 196 = 90 + 102 + 4
+Table 13, rows that do not: 836 printed, 832 counted, 662 printed, 661 counted, 410 printed, 406 counted
+
+                                 wins  losses  share of wins   a fair coin: this gap or a larger one
+search, against V3.2              269      99         73%               3e-19
+everyday writing, Gemini        1,986   1,081         65%               9e-61
+creative writing, wishes        1,703   1,119         60%               3e-28
+creative writing, quality       2,198     634         78%              2e-200
+hard writing, Opus 4.5             90     102         47%                 43%
+invented example, 16 to 11         16      11         59%                 44%

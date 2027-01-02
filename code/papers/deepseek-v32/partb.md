@@ -2,7 +2,7 @@
 title: "The Road to V3.2"
 label: Background
 order: 0
-description: "How DeepSeek went from V3 to V3.2 in a year: each release, each price, what open models were missing, and what other engineers and testers found."
+description: "How DeepSeek went from V3 to V3.2 in a year: the main releases and price changes, what open models were missing, and what other engineers and testers found."
 covers: "§1, and the releases before and after the paper"
 date: 2027-01-01
 tags: [deepseek, sparse-attention, history, inference, llm]
@@ -12,7 +12,7 @@ On 29 September 2025, DeepSeek cut its prices. In our worked example, one day of
 
 The new model scored about the same as the old one. In its published settings file, only three size numbers were new. What did those numbers do, and how did they get there?
 
-This page is the background to the paper, so you can read it first, or come back to it later. The little maths on it is school maths.
+The little maths here is school maths.
 
 Five words will help you:
 
@@ -30,7 +30,7 @@ Five words will help you:
 >
 > **What it means:**
 >
-> Open models were getting better. But the authors think that the closed models were getting better faster, above all on hard tasks. Note the careful word "appears". The paper gives no measurement at this point.
+> Open models were getting better. But the authors think that the closed models were getting better faster, above all on hard tasks. The paper gives no measurement at this point.
 
 Did others see the same? Partly.
 
@@ -38,7 +38,7 @@ Did others see the same? Partly.
 - Epoch's [later count](https://epoch.ai/data-insights/open-closed-eci-gap), for January to May 2026, gives 4 months.
 - A United States government centre, CAISI, tested R1 and V3.1 in [September 2025](https://www.nist.gov/news-events/news/2025/09/caisi-evaluation-deepseek-ai-models-finds-shortcomings-and-risks). It found that the best US model solved over 20% more of its software and security tasks.
 
-So the gap was real. How fast it grew is less certain.
+These studies found a gap on the tests that they used. They do not show whether it was growing.
 
 > [!PAPER] · §1 · page 2
 > [![Three critical deficiencies of open models](/img/papers/deepseek-v32/pb-deficiencies.png)](/img/papers/deepseek-v32/pb-deficiencies.png)
@@ -51,17 +51,15 @@ So the gap was real. How fast it grew is less certain.
 
 | The fault | What happens to the trip planner | The paper's answer | Where |
 |---|---|---|---|
-| Reading long text costs too much | it reads all earlier search results again and again | sparse attention | [Parts 1](part-1-the-big-idea.md) to [5](part-5-quality-and-cost.md) |
+| Reading long text costs too much | it reads all earlier search results again and again | sparse attention | Parts [1](part-1-the-big-idea.md), [2](part-2-the-lightning-indexer.md) and [5](part-5-quality-and-cost.md), and [our page on training the scorer](/writings/deepseek-sparse-attention-measured-and-trained#teaching-the-indexer-two-stages-of-continued-training) |
 | Too little practice after the first training | it has solved few hard plans | much more **reinforcement learning**: try, get a score, improve | Parts [6](part-6-grpo-and-the-kl-fix.md) and [7](part-7-keeping-rl-stable.md) |
-| Weak as agents | it uses its tools badly, or forgets a rule | practice with real tools and in made-up worlds | Parts [8](part-8-thinking-with-tools.md) and [9](part-9-practice-tasks-for-agents.md) |
-
-The whole paper is three answers to three faults.
+| Weak as agents: new tasks, exact instructions | it breaks a rule, or fails on a new kind of trip | practice with real tools and in made-up worlds | Parts [8](part-8-thinking-with-tools.md) and [9](part-9-practice-tasks-for-agents.md) |
 
 ## The road, stop by stop
 
 {{FIG:rkb_timeline|Six stops in sixteen months. Each date comes from DeepSeek's own release note.}}
 
-**V3, 26 December 2024.** [V3](https://api-docs.deepseek.com/news/news1226) is the base design for every model up to V3.2. It has 671 billion weights, but it uses only 37 billion of them for each token. Different tokens use different groups of weights. This design is called a mixture of experts.
+**V3, 26 December 2024.** [V3](https://api-docs.deepseek.com/news/news1226) is the base design for DeepSeek's main models up to V3.2. It has 671 billion weights, but it uses only 37 billion of them for each token. Different tokens use different groups of weights. This design is called a mixture of experts.
 
 **V3.1, 21 August 2025.** DeepSeek called [V3.1](https://api-docs.deepseek.com/news/news250821) "our first step toward the agent era". One model could now think first or answer at once. Before that you chose between two models, V3 and [R1](/papers/deepseek-r1).
 
@@ -69,7 +67,7 @@ The whole paper is three answers to three faults.
 
 **V3.2-Exp, 29 September 2025.** One week later came [V3.2-Exp](https://api-docs.deepseek.com/news/news250929). "Exp" stands for experimental. It was Terminus with one new part, DeepSeek Sparse Attention, or **DSA**.
 
-The model works in layers, one after the other. In each layer, DSA gives every token so far a quick score. Then the main reading uses only the best 2,048.
+The model works in layers, one after the other. In each layer, and for each token that it processes, DSA gives every token so far a quick score. Then the main reading for that one token uses only its best 2,048.
 
 **V3.2 and V3.2-Speciale, 1 December 2025.** [The final release](https://api-docs.deepseek.com/news/news251201) kept that design and changed the training. It brought the paper that this series reads. Speciale is a sister model that thinks longer; [Part 11](part-11-speciale-long-searches-and-limits.md) is about it.
 
@@ -84,28 +82,26 @@ The model works in layers, one after the other. In each layer, DSA gives every t
 
 ### We compared the five settings files
 
-Each open model comes with a small file, `config.json`, that lists its sizes. We downloaded five of them and compared them. We left out the names of three code files and one empty list.
+Each of these five releases has a small file, `config.json`, that lists its sizes. We downloaded and compared them. In the second step we left out three references to Python classes, and the removal of an empty list.
 
 [![Terminal: the settings that differ between V3.1, V3.1-Terminus, V3.2-Exp, V3.2 and Speciale](/img/papers/deepseek-v32/v32_partb_configs-run.png)](/img/papers/deepseek-v32/v32_partb_configs-run.png)
 
-Look at the second step. Two lines change the model's name, and one is a label for a number format. The other three are the new part:
+In the second step, three lines are the new part:
 
 | Number | What it controls |
 |---|---|
-| 64 | how many scoring **heads** judge the earlier tokens; each head looks for something else |
-| 128 | how many numbers each head compares |
+| 64 | how many scoring **heads** judge each token so far; each result gets a weight, and the sum is the score |
+| 128 | how many numbers each head compares for one pair of tokens |
 | 2,048 | how many tokens, at most, get the full reading |
 
-So the model does not skip blindly. It takes a quick look at everything, and then reads the best places with care.
-
-From V3.2-Exp to V3.2, and then to Speciale, the settings do not change at all. Settings describe how a model is built. Training changes the values of its weights. That is how models with one design can behave differently. V3.2 also got [a new format](https://huggingface.co/deepseek-ai/DeepSeek-V3.2) for messages and tool calls.
+From V3.2-Exp to V3.2, and then to Speciale, the settings do not change at all. Settings describe how a model is built. Training changes the values of its weights. V3.2 also got [a new format](https://huggingface.co/deepseek-ai/DeepSeek-V3.2) for messages and tool calls.
 
 > [!WARNING] A common mistake
 > "V3.2-Exp and V3.2 are the same model." No. Same settings, different weights. Results measured on V3.2-Exp are not results of V3.2.
 
 ## What happened to the price
 
-An agent sends its whole context again at every step. The service often still has the work for the repeated start of that text in a **cache**, and then it charges less. A hit is not guaranteed. That gives three prices: for cached input, for input not in the cache, and for output. The bill is a simple sum:
+Our agent sends the whole conversation again at every step, because [this service keeps no memory of it](https://api-docs.deepseek.com/guides/multi_round_chat/). The service often still has the work for the repeated start of that text in a **cache**, and then it charges less. A hit is not guaranteed. That gives three prices: for cached input, for input not in the cache, and for output. The bill is a simple sum:
 
 $$
 B = h \, p_h + m \, p_m + o \, p_o
@@ -119,7 +115,7 @@ $$
 | $$p_h, p_m, p_o$$ | the three prices, in dollars for a million tokens | see the picture below |
 | $$B$$ | the bill, in dollars | |
 
-The rule is DeepSeek's own: its [price page](https://api-docs.deepseek.com/quick_start/pricing) says that the cost is the number of tokens times the price. We only wrote it out. The day is our invention, and it assumes that 90% of the input is cached.
+The rule is from DeepSeek's [price page](https://api-docs.deepseek.com/quick_start/pricing): tokens times price. The day is our invention, and it assumes that 90% of the input is cached.
 
 Take [the prices of V3.1](https://web.archive.org/web/20250906202357/https://api-docs.deepseek.com/quick_start/pricing), from 5 September 2025, and [those of V3.2-Exp](https://web.archive.org/web/20251004112357/https://api-docs.deepseek.com/quick_start/pricing), from 29 September:
 
@@ -145,7 +141,7 @@ The bar for V4.1-Flash is the peak price. Outside peak hours it is half. Our pag
 >
 > **What it means:**
 >
-> The claim is "we are close, and much cheaper". Agents read a lot of text, so they gain most from cheap reading.
+> The authors say that V3.2 comes closer to the leading closed models, at a much lower cost. Our bill above compares something else: two price lists of DeepSeek.
 
 > [!TIP] Try it yourself
 > Change the day. Take a chat user with 1 million new tokens, 1 million of output and no cache. Work out the bill at both prices. Which part costs more, reading or writing?
@@ -169,13 +165,13 @@ The [V3.2-Exp repository](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp) comp
 | BrowseComp (long web search, with tools) | 38.5 | 40.1 |
 | SWE Verified (repairs to real code, with tools) | 68.4 | 67.8 |
 
-Some rows go up and some go down. These are DeepSeek's own measurements. [Part 5](part-5-quality-and-cost.md) asks how far you can trust them.
+These are DeepSeek's own measurements. [Part 5](part-5-quality-and-cost.md) asks how far you can trust them.
 
 ## How the engines learned to skip
 
-An **inference engine** loads a model and answers many users at once. Three big engines had to add DSA: vLLM, SGLang and TensorRT-LLM. Sparse attention is less work, so why was it hard?
+An **inference engine** loads a model and answers many users at once. Three big engines had to add DSA: vLLM, SGLang and TensorRT-LLM.
 
-An engine has a cache of its own. It is not the price discount from above, but the working memory behind it. For each token it stores a **key**, which says what the token is about, and a **value**, the information to pass on. It is called the KV cache, and it is stored in blocks. DSA adds three new jobs.
+An engine has a cache of its own. It is not the price discount from above, but the working memory behind it. Ordinary attention stores a **key** for each token, which says what it is about, and a **value**, the information to pass on. DeepSeek packs both into one shorter list for all heads, and adds a few numbers for the position. This is its KV cache, and it is stored in blocks. DSA adds three new jobs.
 
 {{FIG:rkb_engine|What one new token needs. The blue box, the scorer and the picker did not exist before. The reader changed: it must now jump to single tokens.}}
 
@@ -189,9 +185,11 @@ The report also shows when DSA matters. With a context of 2,048 tokens or fewer,
 
 ## The code ran, but the pairs were wrong
 
-On 17 November 2025, DeepSeek added [a note to the V3.2-Exp repository](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp). Its demo code had "an implementation discrepancy" in the scorer, "potentially leading to degraded model performance". The code ran without an error. So what was wrong?
+On 17 November 2025, DeepSeek added [a note to the V3.2-Exp repository](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp). Its demo code had "an implementation discrepancy" in the scorer, "potentially leading to degraded model performance". So what was wrong?
 
-The model must know where each token stands. It uses a method called [RoPE](/writings/attention-rope) ([Su et al., 2021](https://arxiv.org/abs/2104.09864)). RoPE takes the numbers of a token two at a time, and turns each pair like the hand of a clock. Later positions turn further. When two tokens are compared, only the difference of their turns counts, so the model sees how far apart they are.
+The model must know where each token stands. It uses a method called [RoPE](/writings/attention-rope) ([Su et al., 2021](https://arxiv.org/abs/2104.09864)). RoPE takes a list of numbers two at a time, and turns each pair like the hand of a clock. Later positions turn further.
+
+The current token makes a list too, its **query**: what it is looking for. The scorer compares that query with the key of each token so far. Say a pair turns by 5 radians in the query and by 3 in the key. The comparison then uses the numbers themselves and the difference, 2. So the model sees how far apart two tokens are. In the scorer, each query and each key has 128 numbers, and 64 of them turn.
 
 But which two numbers make a pair? There are two habits.
 
@@ -218,20 +216,18 @@ It is the school formula for turning a point around the centre. The point $$(1, 
 
 </details>
 
-[![Terminal: the two layouts on a list of four numbers, and the picks of a scorer with the wrong layout](/img/papers/deepseek-v32/v32_partb_rope-run.png)](/img/papers/deepseek-v32/v32_partb_rope-run.png)
+[![Terminal: the two layouts on a list of four numbers, and how rarely their picks agree](/img/papers/deepseek-v32/v32_partb_rope-run.png)](/img/papers/deepseek-v32/v32_partb_rope-run.png)
 
-In our small test, a scorer picks 128 of 4,096 random tokens. With the wrong layout it kept only 5.0% of the right picks. Pure luck gives $$128 / 4{,}096 \approx 3.1\%$$. Random numbers show the kind of harm, not its size in V3.2.
+In our small test, a scorer picks 128 of 4,096 random tokens. The two layouts agreed on only 5.0% of the picks. Two blind choices would agree on $$128 / 4{,}096 \approx 3.1\%$$. So the layout changes nearly every pick. Random numbers have no right answer, so this cannot show harm.
 
-The real size was measured by others. Engineers at Baidu had [found the problem](https://developer.baidu.com/article/detail.html?id=5285113) in their own service:
+The harm was measured by others. Engineers at Baidu had [found the problem](https://developer.baidu.com/article/detail.html?id=5285113) in their own service:
 
 | Baidu's test of V3.2-Exp | Wrong pairs | Right pairs |
 |---|---|---|
 | SWE Verified, with a small agent | 47.8 | 59.6 |
-| finding facts in a text of 128K tokens (RULER) | 12.5% | 100% |
+| one search task of the RULER test (`niah_multikey_3`), 128K tokens | 12.5% | 100% |
 
 For V3.1-Terminus they measured 59.2 on the first test. So the sparse model looked much worse than it was.
-
-A program without an error message can still be wrong.
 
 ## What came after
 
@@ -246,11 +242,13 @@ A program without an error message can still be wrong.
 >
 > FLOPs count the arithmetic, and the KV cache is the working memory of the section above. Both numbers are estimates for one million tokens. V3.2 cannot hold that much, only about an eighth of it. So this compares two designs on paper, not two test runs.
 
-[V4](https://api-docs.deepseek.com/news/news260424) came on 24 April 2026. It mixes two kinds of attention. One first presses several tokens into one, and then picks as DSA does. The other presses much harder and picks nothing. V4.1-Flash followed on [10 September 2026](https://arxiv.org/abs/2609.19969). Our page on [V4 and V4.1](/writings/deepseek-6-v4-and-v4-1) explains both.
+[V4](https://api-docs.deepseek.com/news/news260424) came on 24 April 2026. It mixes two kinds of attention. One first presses several tokens into one, and then picks as DSA does. The other presses many more together and reads all of them, without a picking step. Both also read the newest tokens unpressed.
+
+V4.1-Flash followed on [10 September 2026](https://api-docs.deepseek.com/news/news260910). Our page on [V4 and V4.1](/writings/deepseek-6-v4-and-v4-1) explains both.
 
 ### Papers that attack the scorer
 
-DSA made the reading cheap. But the scorer still looks at every earlier token, in every layer. Twice the prompt means about four times as many pairs to score. With a long context, that becomes the slow part. So researchers went after it.
+DSA made the reading cheap. But the scorer still looks at every earlier token, in every layer. Twice the prompt means about four times as many pairs to score. With a long context, that becomes the slow part.
 
 > [!PAPER] IndexCache (2026) · abstract · page 1
 > [![IndexCache: picks are highly similar across layers](/img/papers/deepseek-v32/pb-indexcache.png)](/img/papers/deepseek-v32/pb-indexcache.png)
@@ -259,16 +257,16 @@ DSA made the reading cheap. But the scorer still looks at every earlier token, i
 >
 > **What it means:**
 >
-> A model reads the text in many layers, one after the other. If layer 11 wants nearly the same tokens as layer 10, why score again? Let a few layers score, and let the others copy.
+> If layer 11 wants nearly the same tokens as layer 10, why score again? Let a few layers score, and let the others copy.
 
 | Paper | Its idea | What its authors report |
 |---|---|---|
 | [IndexCache](https://arxiv.org/abs/2603.12201), March 2026 | most layers copy the picks of an earlier layer | 75% of the scoring removed; reading a prompt up to 1.82 times faster, on a model of 30 billion weights and 200K tokens |
 | [LatentIndex](https://arxiv.org/abs/2610.04635), October 2026 | make the scorer's cache smaller | 61.1% less scorer cache on V3.2; the main cache stays |
 | [Multi-layer Indexer](https://arxiv.org/abs/2611.03768), November 2026 | a layer uses the picks of the layer before, so scoring and reading run at the same time | added to IndexCache, writing is up to 14.5% faster on V3.2 |
-| [Linear Indexer](https://arxiv.org/abs/2612.38694), December 2026 | fold the 64 heads into one | first token 1.73 times sooner on V3.2 with 128K tokens |
+| [Linear Indexer](https://arxiv.org/abs/2612.38694), December 2026 | fold the 64 heads into one, with no new training | first token 1.73 times sooner on V3.2 with 128K tokens |
 
-The last idea looks odd, because DeepSeek put a step between the heads that stops this. The step is called ReLU, and it turns negative scores into 0. Without it, 64 heads do the work of one, as [Part 2](part-2-the-lightning-indexer.md) shows. This paper removes the step on purpose, and then trains the one head to be good enough. We did not repeat these four results.
+The last idea looks odd, because a step called ReLU stops this. Inside each head, it turns a negative comparison into 0. Without it, 64 heads do the work of one, as [Part 2](part-2-the-lightning-indexer.md) shows. This paper removes the step on purpose, in a model that is already trained. Its authors then check that most picks stay the same. We did not repeat these four results.
 
 ## Could outsiders repeat the maths scores?
 
@@ -282,11 +280,11 @@ The last idea looks odd, because DeepSeek put a step between the heads that stop
 
 The results lie within about one point. MathArena gives its own numbers an uncertainty of 4 to 5 points, so they agree. The contests are older than the model, so this cannot rule out that it saw the questions in training. It also tells you nothing about the agent scores, which depend on the tools around the model.
 
-CAISI tested the next model, V4-Pro, in April 2026, and [put it about 8 months behind](https://www.nist.gov/news-events/news/2026/05/caisi-evaluation-deepseek-v4-pro) the best US models. Epoch's 4 months are about the best open models of each day, with other tests. So the two numbers do not measure the same thing. We found no CAISI report on V3.2 itself.
+CAISI tested the next model, V4-Pro, in April 2026, and [put it about 8 months behind](https://www.nist.gov/news-events/news/2026/05/caisi-evaluation-deepseek-v4-pro) the best US models. Epoch's 4 months are about the best open models of each day, with other tests. We found no CAISI report on V3.2 itself.
 
 > [!TAKEAWAYS]
-> - The paper names three faults of open models: slow reading, too little practice, and weak tool use.
-> - V3.2-Exp added a scorer: 64 heads, each comparing 128 numbers. It looks at every token so far, and the main reading uses the best 2,048.
+> - The paper names three faults of open models: slow reading, too little practice, and weakness on new agent tasks and exact instructions.
+> - V3.2-Exp added a scorer: 64 heads, each comparing 128 numbers. For each token it scores every token so far, and the main reading uses the best 2,048.
 > - Our example day of an agent fell from $4.06 to $1.48, and most scores stayed close.
 > - V3.2 kept that design and changed the training.
 > - The scorer still looks at everything. Later papers attack exactly that.
@@ -301,7 +299,7 @@ The training, and with it the weights. Their settings files are equal, so the de
 
 <details><summary>Why does a cheaper cached token matter so much for an agent?</summary>
 
-An agent sends its whole context again at each step. In our day, 18 of the 20 million input tokens came from the cache.
+Our agent sends the conversation again at each step. In our day, 18 of the 20 million input tokens came from the cache.
 
 </details>
 
@@ -311,7 +309,7 @@ It depends on the whole conversation. Earlier messages and tool results count to
 
 </details>
 
-Now you know why the paper exists. [Part 1](part-1-the-big-idea.md) opens it, and starts with the first fault: why does reading long text cost so much?
+[Part 1](part-1-the-big-idea.md) opens the paper, and starts with the first fault: why does reading long text cost so much?
 
 ## The page on one map
 

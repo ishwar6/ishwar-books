@@ -1,14 +1,14 @@
 {
  "part-2-the-lightning-indexer": {
   "centre": "The indexer",
-  "say": "The whole page: a cheap score for every earlier token, before any real reading.",
+  "say": "The whole page: a cheap score for every token so far, to choose what gets the real reading.",
   "branches": [
    {
     "t": "What is it?",
     "c": 1,
     "n": [
-     "a small scorer, the only change to the model",
-     "one score for each earlier token"
+     "the first half of DSA, the only change of design",
+     "one score for each token so far"
     ]
    },
    {
@@ -35,8 +35,8 @@
     "c": 3,
     "n": [
      "comparing: 8,192 multiplications",
-     "a full read: 139,264, or 17 times more",
-     "our timing: 2.03 ms against 10.80 ms"
+     "a full read while writing: 139,264, or 17 times more",
+     "score, pick and read: 2.03 ms against 10.80 ms"
     ]
    },
    {
@@ -45,7 +45,7 @@
     "n": [
      "best possible 64 hold 85.6%",
      "our small one: 84.9% (layer 12)",
-     "8 bits: 98% same picks"
+     "queries and keys in 8 bits: about 98% of picks stay"
     ]
    },
    {
@@ -53,7 +53,7 @@
     "c": "bad",
     "n": [
      "it still looks at every pair",
-     "recent words + the first: already 80.1%"
+     "recent tokens + the first: already 80.1% (layer 12)"
     ]
    }
   ]

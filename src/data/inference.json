@@ -1,56 +1,266 @@
 {
   "title": "Inference engineering",
   "series": "LLM Inference from the Ground Up",
-  "lead": "What happens between your question and the answer, and how one GPU answers many people at once. Read it in order. Each part is built on the one before.",
+  "lead": "What happens between your question and the answer, and how one GPU answers many people at once. Short lessons of 15 minutes at most. Read them in order: each is built on the one before.",
   "stages": [
     {
       "title": "How a model writes",
-      "text": "Reading a prompt is fast and writing an answer is slow. These two parts show why, down to the bytes.",
+      "text": "Reading a prompt is fast and writing an answer is slow. See why, and how many users share the work.",
       "parts": [
-        { "slug": "llm-inference-1-prefill-and-decode", "line": "Why the first word takes one kind of work and every later word takes another, and why batching pays." },
-        { "slug": "llm-inference-2-kv-cache", "line": "The notes a model keeps for each token, what they cost, and how to make them smaller." }
+        {
+          "slug": "llm-inference-1-prefill-and-decode",
+          "line": "Why reading 512 tokens takes 27 ms, and writing 512 takes 5.2 seconds, on the same GPU."
+        },
+        {
+          "slug": "inference-batching",
+          "line": "How 128 conversations share one step, and the two limits that stop the batch."
+        },
+        {
+          "slug": "inference-roofline",
+          "line": "One chart that shows what limits a job, memory or compute, and five GPUs compared with it."
+        },
+        {
+          "slug": "inference-inside-one-step",
+          "line": "One line of PyTorch, followed all the way into the GPU."
+        }
       ],
       "more": [
-        { "to": "/writings/attention-1-self-attention", "text": "Attention, from one head up" },
-        { "to": "/writings/attention-2-mqa-gqa-mla", "text": "MQA, GQA and MLA, built from scratch" },
-        { "to": "/writings/attention-3-sliding-window-sparse", "text": "Sliding-window and sparse attention" }
+        {
+          "to": "/writings/attention-1-self-attention",
+          "text": "Attention, from one head up"
+        }
       ]
     },
     {
-      "title": "The engines",
-      "text": "The ideas inside the software that serves models today, and what each one buys.",
+      "title": "The KV cache",
+      "text": "The notes a model keeps for each token decide how many people one GPU can serve.",
       "parts": [
-        { "slug": "llm-inference-3-vllm", "line": "Memory in small blocks, batches that refill at every step, and prompts that are read only once." },
-        { "slug": "llm-inference-4-speculative-decoding", "line": "A small model guesses, the big one checks, and every token keeps the odds it had." },
-        { "slug": "llm-inference-5-sglang-vs-vllm", "line": "A tree of shared beginnings, the order of requests, and how to choose between two engines." }
+        {
+          "slug": "llm-inference-2-kv-cache",
+          "line": "The notes a model keeps for each token, why it keeps them, and how big they get."
+        },
+        {
+          "slug": "inference-kv-cache-capacity",
+          "line": "How many chats fit on one GPU, worked out by hand."
+        },
+        {
+          "slug": "inference-smaller-kv-cache",
+          "line": "Four ways to make the notes smaller, and how many chats then fit."
+        },
+        {
+          "slug": "inference-kv-cache-waste",
+          "line": "Why old servers left most of the cache memory empty."
+        }
       ],
       "more": [
-        { "to": "/papers/vllm", "text": "The vLLM paper, section by section" },
-        { "to": "/papers/vllm/demo", "text": "Try the vLLM demo" },
-        { "to": "/writings/deepseek-9-deepinfer", "text": "DeepInfer, the engine DeepSeek uses" }
+        {
+          "to": "/writings/attention-2-mqa-gqa-mla",
+          "text": "MQA, GQA and MLA, built from scratch"
+        },
+        {
+          "to": "/writings/attention-3-sliding-window-sparse",
+          "text": "Sliding-window and sparse attention"
+        }
+      ]
+    },
+    {
+      "title": "Inside vLLM",
+      "text": "Memory in small blocks, batches that refill at every step, and prompts that are read only once.",
+      "parts": [
+        {
+          "slug": "llm-inference-3-vllm",
+          "line": "Memory in small blocks: how a block table fixes the waste."
+        },
+        {
+          "slug": "inference-paging-capacity",
+          "line": "How many more requests fit, and what the blocks cost."
+        },
+        {
+          "slug": "inference-continuous-batching",
+          "line": "Refill every free seat at once, and cut long prompts into slices."
+        },
+        {
+          "slug": "inference-sharing-kv-blocks",
+          "line": "Read a shared prompt once, and keep the work for the next user."
+        },
+        {
+          "slug": "inference-running-vllm",
+          "line": "The engine loop, full memory, the startup log, the settings and the metrics."
+        }
+      ],
+      "more": [
+        {
+          "to": "/papers/vllm",
+          "text": "The vLLM paper, section by section"
+        },
+        {
+          "to": "/papers/vllm/demo",
+          "text": "Try the vLLM demo"
+        }
+      ]
+    },
+    {
+      "title": "Guess ahead",
+      "text": "Checking several words is cheaper than writing them one by one.",
+      "parts": [
+        {
+          "slug": "llm-inference-4-speculative-decoding",
+          "line": "A small model guesses, the big one checks, and every token keeps the odds it had."
+        },
+        {
+          "slug": "inference-speculative-speedup",
+          "line": "How many guesses are worth it, and when guessing makes things slower."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/deepseek-multi-token-prediction-and-the-count",
+          "text": "Multi-token prediction in DeepSeek-V3"
+        }
+      ]
+    },
+    {
+      "title": "Reuse, and SGLang",
+      "text": "Many prompts begin the same way. Two engines find the shared part in two ways.",
+      "parts": [
+        {
+          "slug": "llm-inference-5-sglang-vs-vllm",
+          "line": "What is saved when two prompts begin the same, and what that makes faster."
+        },
+        {
+          "slug": "inference-radixattention",
+          "line": "A tree of shared beginnings, and what leaves when memory is full."
+        },
+        {
+          "slug": "inference-vllm-prefix-blocks",
+          "line": "How vLLM finds the same beginning with block fingerprints."
+        },
+        {
+          "slug": "inference-request-order",
+          "line": "Which request should run first, and who pays for that choice."
+        },
+        {
+          "slug": "inference-sglang-or-vllm",
+          "line": "What really differs between the two engines today, and how to test them fairly."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/deepseek-9-deepinfer",
+          "text": "DeepInfer, the engine DeepSeek uses"
+        }
       ]
     },
     {
       "title": "In production",
       "text": "Many users, many servers and a bill. How to plan for them, and what fails first.",
       "parts": [
-        { "slug": "llm-inference-6-serving-in-production", "line": "Latency targets, queues, capacity, cost, and the failures that keep going by themselves." },
-        { "slug": "llm-inference-7-beyond-one-gpu", "line": "How to cut a model across GPUs and servers, and when to split reading from writing." }
+        {
+          "slug": "llm-inference-6-serving-in-production",
+          "line": "The numbers that say \"fast\", and why waiting explodes near full load."
+        },
+        {
+          "slug": "inference-capacity-of-one-server",
+          "line": "How much traffic one server can take before it breaks its promise."
+        },
+        {
+          "slug": "inference-how-many-gpus",
+          "line": "From a traffic guess to a number of GPUs, and then to the price of a token."
+        },
+        {
+          "slug": "inference-what-breaks-in-production",
+          "line": "The failures that keep going by themselves, and the metric that shows each one."
+        },
+        {
+          "slug": "inference-quantization",
+          "line": "Fewer bits for each number: what you save and what quality you lose."
+        },
+        {
+          "slug": "inference-multi-lora",
+          "line": "A hundred fine-tunes on one base model."
+        },
+        {
+          "slug": "inference-routing-and-autoscaling",
+          "line": "Which copy should get a request, and when to start a new copy."
+        }
       ],
       "more": [
-        { "to": "/writings/deepseek-7-running-deepseek", "text": "Running DeepSeek on your own hardware" },
-        { "to": "/writings/deepseek-5-sparse-attention-and-v3-2", "text": "Sparse attention in DeepSeek" },
-        { "to": "/writings/nvidia-gpus-every-architecture-and-product", "text": "Every NVIDIA GPU, with prices" }
+        {
+          "to": "/writings/deepseek-7-running-deepseek",
+          "text": "Running DeepSeek on your own hardware"
+        }
+      ]
+    },
+    {
+      "title": "Beyond one GPU",
+      "text": "How to cut a model across GPUs and servers, and when to split reading from writing.",
+      "parts": [
+        {
+          "slug": "llm-inference-7-beyond-one-gpu",
+          "line": "Why a large model needs several GPUs, and what the wires between them cost."
+        },
+        {
+          "slug": "inference-tensor-parallelism",
+          "line": "Cut every layer across the GPUs of one server."
+        },
+        {
+          "slug": "inference-what-gpu-talk-costs",
+          "line": "How GPUs add up their results, and why 8 GPUs are not 4 times as fast as 2."
+        },
+        {
+          "slug": "inference-pipeline-parallelism-and-layouts",
+          "line": "Cut between layers for the slow wire, and choose a layout."
+        },
+        {
+          "slug": "inference-expert-parallelism",
+          "line": "Each expert on its own GPU, and why one popular expert makes all of them wait."
+        },
+        {
+          "slug": "inference-split-prefill-and-decode",
+          "line": "One group of GPUs reads, another writes, and the notes travel between them."
+        },
+        {
+          "slug": "inference-when-to-split-and-the-flags",
+          "line": "When that split pays, and the flags to turn it all on."
+        }
+      ],
+      "more": [
+        {
+          "to": "/writings/deepseek-5-sparse-attention-and-v3-2",
+          "text": "Sparse attention in DeepSeek"
+        },
+        {
+          "to": "/writings/nvidia-gpus-every-architecture-and-product",
+          "text": "Every NVIDIA GPU, with prices"
+        }
       ]
     },
     {
       "title": "Run it yourself",
       "text": "A free GPU and a real server. See the ideas above in its numbers.",
       "parts": [
-        { "slug": "llm-inference-8-vllm-on-colab", "line": "Start vLLM in a notebook, add users until it breaks, and read what the server tells you." }
+        {
+          "slug": "llm-inference-8-vllm-on-colab",
+          "line": "Start vLLM in a notebook and add users until each stream is slow."
+        },
+        {
+          "slug": "inference-overload-and-goodput",
+          "line": "Find the safe load of your server."
+        },
+        {
+          "slug": "inference-kv-cache-budget",
+          "line": "Work out the cache by hand, then make it too small on purpose."
+        },
+        {
+          "slug": "inference-break-and-ship-vllm",
+          "line": "Break it, start it again, and get it ready for real users."
+        }
       ],
       "more": [
-        { "to": "/books/gpu-programming", "text": "The GPU programming book" }
+        {
+          "to": "/books/gpu-programming",
+          "text": "The GPU programming book"
+        }
       ]
     }
   ]

@@ -21,7 +21,7 @@ LLAMA = {
 # DeepSeek-V3 (report Section 4.2): 61 layers, hidden 7168, MLA caches a 512-wide latent plus a 64-wide RoPE key
 # per token per layer; 1 shared + 256 routed experts (top-8), expert FFN width 2048; first 3 layers dense.
 DSV3 = dict(L=61, d=7168, kv_latent=512, rope=64, experts=256, topk=8, expert_ffn=2048, dense_layers=3,
-            total_params=671e9, active_params=37e9)
+            total_params=671e9, active_params=37e9, heads=128, d_qk=192, d_v=128)   # q and k are 128 content + 64 RoPE numbers wide
 
 # Peak numbers from NVIDIA spec pages (see README for links). Bandwidths in bytes/s.
 GPUS = {
@@ -52,6 +52,17 @@ def llama_params(c):
 def kv_bytes_per_token(c, bytes_per=2):
     """Dense GQA model: 2 (K and V) x layers x KV heads x head dim x bytes."""
     return 2 * c['L'] * c['Hkv'] * c['hd'] * bytes_per
+
+
+def prefill_s(P, L, heads, d_qk, d_v, T, gpus, flops, mfu=0.5):
+    """Seconds to read a prompt of T tokens: 2 P T for the weights, plus causal attention, L T^2 heads (d_qk + d_v)
+    for QK^T and AV with half of the pairs masked. mfu is the assumed part of the peak. With heads x d_h = d this is 2 L T^2 d."""
+    return (2 * P * T + L * T * T * heads * (d_qk + d_v)) / (gpus * flops * mfu)
+
+
+def dsv3_prefill_s(T, gpus=32, flops=GPUS['H100 SXM']['bf16']):
+    """DeepSeek-V3: its 128 heads are wider than d / heads = 56 numbers."""
+    return prefill_s(DSV3['active_params'], DSV3['L'], DSV3['heads'], DSV3['d_qk'], DSV3['d_v'], T, gpus, flops)
 
 
 def dsv3_kv_bytes_per_token(bytes_per=2):

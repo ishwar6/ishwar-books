@@ -1,14 +1,14 @@
 {
  "part-7-keeping-rl-stable": {
   "centre": "Old answers",
-  "say": "The whole page: a bad answer that the model would no longer write is put away.",
+  "say": "The whole page: a bad answer that drifted past the limit loses its reward part. Its mark still counts in the mean.",
   "branches": [
    { "t": "Why off-policy?", "c": 1, "n": ["one pile of answers, many steps", "two programs round in different ways"] },
    { "t": "What is drift?", "c": 2, "n": ["average of log(old ÷ new) over one answer", "0 if nothing changed", "0.69 if each token is half as likely"] },
    { "t": "When is it masked?", "c": "bad", "n": ["a bad answer: advantage below 0", "and drift above the limit", "C: -0.25 and 0.458, so mask 0"] },
-   { "t": "What stays?", "c": 3, "n": ["good answers, even old ones", "fresh mistakes: B, drift 0.020", "the KL leash, for all answers"] },
-   { "t": "Why only bad ones?", "c": 4, "n": ["good: push at most 1.2", "bad: push grows with the ratio, no limit"] },
-   { "t": "What did our run show?", "c": 0, "n": ["bad answers drift: 0.188", "good ones do not: -0.049", "the mask did not lower the drift"] }
+   { "t": "What stays?", "c": 3, "n": ["good answers, even old ones", "fresh mistakes: B, drift 0.020", "for all: the KL leash, and the mark in the mean"] },
+   { "t": "Why only bad ones?", "c": 4, "n": ["good: no push above ratio 1.2", "bad: push grows with the ratio, no limit"] },
+   { "t": "What did our run show?", "c": 0, "n": ["average drift, bad answers: 0.188", "good answers: -0.049", "the mask did not lower the drift"] }
   ]
  },
  "v32-keep-routing-and-mask": {
@@ -17,7 +17,7 @@
   "branches": [
    { "t": "What can flip?", "c": "bad", "n": ["a router takes the best 8 of 256 experts", "two scores almost tied", "a nudge of 0.0002 moved our output by 1.66"] },
    { "t": "Keep Routing", "c": 3, "n": ["save which experts worked", "training reads the list", "used since DeepSeek-V3-0324"] },
-   { "t": "Does it help?", "c": 1, "n": ["53.7% of tokens had a flip", "KL 0.00226 falls to 0.00124", "large errors: 1.98% falls to 0.26%"] },
+   { "t": "Does it help?", "c": 1, "n": ["53.7% of tokens had a flip", "average KL 0.00226 falls to 0.00124", "large errors: 1.98% falls to 0.26%"] },
    { "t": "What does top-p do?", "c": 2, "n": ["unlikely words are cut", "the rest is stretched to 1", "0.50 becomes 0.625"] },
    { "t": "Keep Sampling Mask", "c": 3, "n": ["not the mask of Equation 9", "save the list of allowed words", "cut the new model in the same way", "ratio 0.8 becomes 1"] },
    { "t": "What is not known", "c": 0, "n": ["no test removes one repair at a time", "why it keeps the language clean: our guess"] }

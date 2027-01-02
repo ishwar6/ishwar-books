@@ -76,7 +76,7 @@ c = LLAMA['Llama 3.1 70B']
 calls = 2 * c['L']                                                     # two all-reduces per layer (Megatron)
 print(f'   {calls} all-reduces per step; each carries N = batch x d x 2 bytes')
 print('   ring:      2(p-1) steps,  T = 2(p-1) * (alpha + N/(p B))')
-print('   two-step:  2 steps (reduce-scatter + all-gather done in one hop each, as in one-shot/MultiShot designs),'
+print('   two-step:  2 steps (reduce-scatter + all-gather done in one hop each, as in MultiShot),'
       '  T = 2 alpha + 2(p-1)/p * N/B')
 ring = lambda N, p, B, a: 2 * (p - 1) * (a + N / (p * B))
 two = lambda N, p, B, a: 2 * a + 2 * (p - 1) / p * N / B

@@ -8,7 +8,7 @@
   "kind": "derived",
   "source": "Our count for two possible answers (the binomial distribution); the vote is from Wang et al. 2022",
   "url": "https://arxiv.org/abs/2203.11171",
-  "matters": "It shows that a vote helps only when the right answer is already the favourite.",
+  "matters": "With two possible answers, it shows that a vote helps only when the right one is already the favourite.",
   "at": "why-a-vote-helps",
   "main": true,
   "ok": true

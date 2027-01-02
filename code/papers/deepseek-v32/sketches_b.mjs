@@ -4,8 +4,8 @@ import { Sketch } from '../sketch.mjs'
 const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
-draw('rkb_timeline', 590, 'A road from top to bottom. 26 December 2024: V3. 21 August 2025: V3.1, one model that can think or answer at once. 22 September: V3.1-Terminus, repairs. 29 September: V3.2-Exp, sparse attention, price cut. 1 December: V3.2 and Speciale. 24 April 2026: V4, a million tokens.', (s) => {
-  const stops = [['26 Dec 2024', 'V3', 'the body: 671B, 37B active', 0], ['21 Aug 2025', 'V3.1', 'one model, thinking on or off', 1], ['22 Sep 2025', 'V3.1-Terminus', 'repairs: fewer mixed languages', 1], ['29 Sep 2025', 'V3.2-Exp', 'sparse attention, lower prices', 2], ['1 Dec 2025', 'V3.2 and Speciale', 'more practice, tools, this paper', 3], ['24 Apr 2026', 'V4', 'one million tokens of context', 4]]
+draw('rkb_timeline', 590, 'A road from top to bottom. 26 December 2024: V3. 21 August 2025: V3.1, one model that can think or answer at once. 22 September: V3.1-Terminus, repairs. 29 September: V3.2-Exp, sparse attention, price cut. 1 December: V3.2 and Speciale, more practice; V3.2 also uses tools. 24 April 2026: V4, a million tokens.', (s) => {
+  const stops = [['26 Dec 2024', 'V3', 'the body: 671B, 37B active', 0], ['21 Aug 2025', 'V3.1', 'one model, thinking on or off', 1], ['22 Sep 2025', 'V3.1-Terminus', 'repairs: fewer mixed languages', 1], ['29 Sep 2025', 'V3.2-Exp', 'sparse attention, lower prices', 2], ['1 Dec 2025', 'V3.2 and Speciale', 'more practice; V3.2 also uses tools', 3], ['24 Apr 2026', 'V4', 'one million tokens of context', 4]]
   s.line(176, 40, 176, 552, 0, { thick: true })
   stops.forEach(([d, n, t, c], i) => {
     const y = 42 + i * 100

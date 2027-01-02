@@ -44,7 +44,7 @@ A computer keeps only so many digits. Next to a huge number, 0.1 is rounded away
 - **Number format.** Weights and results are often kept in 16 bits or fewer. [Qi et al. (2025)](https://arxiv.org/abs/2510.26788) trace much of the mismatch to the rounding of one common 16-bit format.
 - **Different code.** The writing program is built for speed, and the training program for gradients.
 
-Each difference is tiny. But the Thinking Machines study also trained a model with RL. Without a correction for this mismatch, the reward collapsed partway.
+Each rounding error is tiny. But after many operations, the chance of a word can differ a lot. Qi et al. saw cases near 1 in one program and near 0 in the other. The Thinking Machines study also trained a model with RL. Without a correction for this mismatch, the reward collapsed partway.
 
 ## Put a bad answer away if it is too old {§3.1}
 
@@ -63,15 +63,15 @@ Each difference is tiny. But the Thinking Machines study also trained a model wi
 
 ## Three answers by hand
 
-Mira's friends again. The question is "Where is the silver key?", and this time there are three answers of two tokens. The marks are given, and only A is right.
+Ask the model three times: "Where is the silver key?" Each answer has two tokens, and only A is right. A gets the mark 0.75, because it loses a little for its length. B and C get 0. The mean is $$0.75/3 = 0.25$$, and the advantage is the mark minus the mean.
 
 | Answer | Advantage | Old chances | New chances | New / old |
 |---|---|---|---|---|
 | A, "blue teapot" | +0.50 | 0.25, 0.4 | 0.20, 0.25 | 0.8, 0.625 |
-| B, "my cup" | -0.25 | 0.25, 0.8 | 0.24, 0.8 | 0.96, 1 |
+| B, "my cup" | -0.25 | 0.125, 0.8 | 0.12, 0.8 | 0.96, 1 |
 | C, "a drawer" | -0.25 | 0.5, 0.2 | 0.1, 0.4 | 0.2, 2 |
 
-The second chance is the chance of the second word **after** the first one. We say that an advantage below 0 is a "bad" answer: worse than its group.
+The second chance is the chance of the second word **after** the first one. Other first words take the rest of the chance. We say that an advantage below 0 is a "bad" answer: worse than its group.
 
 How far has the model moved from an answer? For this question we turn the fraction around. Take C:
 
@@ -134,11 +134,13 @@ We left out "after the question and the earlier words" to keep the line short.
 
 The paper does not give a value for $$\delta$$.
 
-<details><summary>Where does the drift come from? It is a KL estimate</summary>
+<details><summary>Where does the drift come from? It is built from KL estimates</summary>
 
 It is Schulman's simplest estimate, $$k_1$$, for the pair $$\mathrm{KL}(\pi_{old} \,\|\, \pi_\theta)$$. Do not mix it up with the leash, which compares the new model with the **reference**.
 
-For fresh words from the old model, and a fixed new model, $$k_1$$ is right on average. Here the new model was trained on these very words, so this promise is weaker. Read the drift as an alarm, not as an exact distance.
+At one fixed place in the text, average log(old / new) over words from the old model. In the long run, the result is exactly the KL for the next word. Equation 9 averages such values over one answer. Answers have different lengths, so this average need not be right for the KL between whole answers.
+
+There is a second reason for care. The model has already learned from other answers of the same batch, and in our test below from these very answers. Read the drift as an alarm, not as an exact distance.
 
 One answer can have a negative drift: the model now likes it more. Such an answer is never masked.
 
@@ -161,13 +163,13 @@ $$
 >
 > **What it means:**
 >
-> Put your finger on $$M$$. It is the only new symbol. It multiplies the reward part and not the KL part. So a masked answer stops teaching, but the leash still holds.
+> Put your finger on $$M$$. It is the only new symbol. It multiplies the reward part and not the KL part. So the marks of a masked answer no longer push its tokens, but the leash still holds. Its mark also stays in the group mean.
 
 $$
 \mathcal{J}(\theta) = \mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|} \Big(\min\big(r_{i,t}\hat{A}_{i,t},\ \mathrm{clip}(r_{i,t}, 1-\varepsilon, 1+\varepsilon)\,\hat{A}_{i,t}\big)\, M_{i,t} - \beta\, \mathbb{D}_{KL}\Big)\right]
 $$
 
-The rest is [Equation 5](part-6-grpo-and-the-kl-fix.md#equation-5-whole). $$\mathbb{E}$$ averages over questions and their groups, $$G$$ is the number of answers, and $$r$$ is new chance / old chance. The clip keeps $$r$$ between $$1-\varepsilon$$ and $$1+\varepsilon$$, and $$\beta$$ sets the strength of the KL part.
+The rest is [Equation 5](part-6-grpo-and-the-kl-fix.md#equation-5-whole). $$\mathbb{E}$$ averages over questions and their groups, $$G$$ is the number of answers, and $$r$$ is new chance / old chance. The clip limits one copy of $$r$$ to the range from $$1-\varepsilon$$ to $$1+\varepsilon$$, and the other copy stays free. $$\beta$$ sets the strength of the KL part.
 
 Work out the reward part of C, with $$\varepsilon = 0.2$$:
 
@@ -192,14 +194,16 @@ In the same way, A gives 0.3563 and B gives $$-0.2450$$. Without the mask, the g
 
 Take one token and ask how hard the reward part pushes it. The **push** is the slope of the reward part when the logarithm of the token's chance changes. Inside the limits this slope is $$r \times \hat{A}$$. Where the clip holds, it is 0. For an advantage of size 1:
 
-{{FIG:push|The size of the push. For a good answer it stops at a ratio of 1.2. For a bad answer it starts at 0.8 and grows without a limit. The two marks are the tokens of answer C.}}
+{{FIG:push|The size of the push. For a good answer it stops at a ratio of 1.2. For a bad answer it starts at 0.8 and grows without a limit. The two dots are the ratios of answer C, drawn for an advantage of -1.}}
 
 - **Good answer:** the push is at most 1.2. An old good answer can only push gently, and it pulls the model **back** to something that worked.
 - **Bad answer:** the push grows with the ratio. At ratio 10 its size is 10.
 
-Look at C again. The clip already stops the push on "a", with ratio 0.2. But "drawer" has ratio 2, so it is pushed down twice as hard as a fresh token. The model now likes that word more, perhaps for good reasons. The mask removes this push. This is our reading of the equation, not the paper's.
+Look at C again. Its advantage is -0.25, so each push is a quarter of the picture. The clip already stops the push on "a", with ratio 0.2. But "drawer" has ratio 2, so its push has size $$2 \times 0.25 = 0.5$$. That is twice as hard as for a fresh token.
 
-But the mask is no guarantee. A bad answer with ratios 0.2 and 10 has a drift of $$-0.35$$, because the two changes cancel. It is not masked, and its second token still gets a push of size 10.
+The model now likes that word more, perhaps for good reasons. The mask turns this push into 0. This is our reading of the equation, not the paper's.
+
+But the mask is no guarantee. Take a bad answer with ratios 0.2 and 10. The second change is larger than the first, so the drift is $$-\log(0.2 \times 10)/2 = -0.35$$. It is not masked, and for an advantage of -1 its second token still gets a push of size 10.
 
 There is a second asymmetry. A good answer says "go there", and that is one place. A bad answer only says "not there", and the chance must go somewhere, anywhere.
 
@@ -207,11 +211,13 @@ There is a second asymmetry. A good answer says "go there", and that is one plac
 
 Does drift really grow during training, and for which answers? We ran a tiny GRPO lesson with Qwen2.5-0.5B-Instruct. It wrote 64 answers to eight sums such as "17 + 26 - 9", eight for each. Then it took 48 update steps: six rounds through the same answers. There was no KL part, so the leash was off.
 
+We computed the old chances again from the finished answers, with the first weights. So this test shows only the drift from learning, not the difference between two programs.
+
 Of the 64 answers, 14 were good and 34 were bad. The other 16 came from groups where every answer was wrong, so their advantage is 0 and they teach nothing.
 
-{{FIG:drift|Without the mask. Bad answers move away from the model. Good answers become slightly more likely, so their drift falls below zero.}}
+{{FIG:drift|Averages without the mask. The bad answers drift away. The good ones become slightly more likely, so their average drift falls below zero.}}
 
-The bad answers drift away, and the good ones do not. That fits the rule: the lesson itself drives the bad answers off. Then we switched the mask on, with $$\delta = 0.05$$:
+On average the bad answers drift away, to 0.188, and the good ones do not: they end at -0.049. That fits the rule: the lesson itself drives the bad answers off. At the end, 27 of the 34 bad answers had a drift above 0.05. Then we switched the mask on, with $$\delta = 0.05$$:
 
 | After 48 steps | Average drift of the bad answers |
 |---|---|
@@ -229,17 +235,17 @@ That is a useful surprise. The mask is not a leash. It stops listening to an old
 </details>
 
 > [!NOTE] What this test does not show
-> This is one run with one small model, and it never became unstable. So we cannot confirm the paper's claim about stability. We chose the learning rate, 2e-7, after two higher ones (1e-5 and 1e-6). With those, all bad answers passed the limit by step 8. We also went through the same answers six times, to make the drift visible. R1-Zero did it [once](/papers/deepseek-r1/r1-the-group-baseline-and-the-code).
+> This is one run with one small model and a learning rate of 2e-7. We did not measure stability, or the quality of new answers. So we cannot confirm the paper's claim about stability. We also went through the same answers six times, to make the drift visible. R1-Zero did it [once](/papers/deepseek-r1/r1-the-group-baseline-and-the-code).
 
 > [!WARNING] A common mistake
 > Do not mask every answer that drifted. Answer A drifted a lot, and it is the best teacher in the group. The rule needs **both** conditions.
 
 > [!TAKEAWAYS]
-> - Answers are off-policy for two reasons: the model changes while it reuses them, and the writing program rounds differently from the training program.
+> - Answers are off-policy for two reasons: the model changes while it works through one batch, and the writing program rounds differently from the training program.
 > - Drift is the average of log(old chance / new chance) over one answer.
 > - Equation 9 masks an answer only if it is bad **and** its drift is above $$\delta$$.
-> - Equation 8 multiplies the reward part by the mask. The KL leash stays, if one is used.
-> - Bad answers are the risky ones: their push has no upper limit, and a good answer's push stops at $$1 + \varepsilon$$.
+> - Equation 8 multiplies the reward part by the mask. The KL leash stays, if one is used, and the mark still counts in the group mean.
+> - Bad answers are the risky ones: their push grows with the ratio, without a limit. A good answer gets no push above the ratio $$1 + \varepsilon$$.
 
 ## Check yourself
 
@@ -263,7 +269,7 @@ None. The drift of C is 0.458, which is below 0.5. This is the answer to the exe
 
 <details><summary>What still acts on a masked answer?</summary>
 
-The KL part, if $$\beta$$ is above 0. The mask multiplies only the reward part.
+The KL part, if $$\beta$$ is above 0. The mask multiplies only the reward part. And its mark still counts in the group mean.
 
 </details>
 
@@ -285,8 +291,6 @@ covers: "§3.1, Keep Routing and Keep Sampling Mask"
 -->
 
 [The last page](part-7-keeping-rl-stable.md) showed how to ignore an old mistake. Can we also prevent some of the disagreement that makes an answer look old?
-
-Think of a cook who wants to improve last night's soup. It helps to use the same pot and the same list of ingredients. Change those too, and nobody can tell what the extra salt did.
 
 DeepSeek saves two things while the model writes: which **experts** worked, and which **words** were allowed. Training then uses the same ones.
 
@@ -316,7 +320,7 @@ A change in the fourth decimal of a score moved the output by 1.66.
 >
 > **What it means:**
 >
-> The "active parameter subspace" is the set of weights that really worked on this token. If another expert works in training, two things go wrong. The new chance is computed by other weights, so the ratio is off. And the lesson goes to an expert that did not write the answer, as if you graded the wrong student.
+> The "active parameter subspace" is the set of weights that really worked on this token. If another expert works in training, two things go wrong. The new chance is computed by other weights, so it can jump. And the lesson goes to an expert that did not write the answer, as if you graded the wrong student.
 
 > [!PAPER] · §3.1, Keep Routing · page 8
 > [![Keep Routing: save the expert routes while sampling and use the same in training](/img/papers/deepseek-v32/p7-routing-fix.png)](/img/papers/deepseek-v32/p7-routing-fix.png)
@@ -327,7 +331,9 @@ A change in the fourth decimal of a score moved the output by 1.66.
 >
 > While the model writes, it also saves a list: for each token and each layer, which experts worked. In training, the router does not choose again. It reads the list.
 >
-> Only the **choice** is saved. In training, the model computes the scores and answers of these experts again. So it can still learn how much each one should count. The name V3-0324 tells us that DeepSeek did this from March 2025, long before this paper.
+> DeepSeek says only that the paths are kept.
+>
+> In our code, as in the R3 method below, only the **choice** is saved. Training computes the scores and answers of these experts again. So it can still learn how much each one should count. The name V3-0324 tells us that DeepSeek did this from March 2025, long before this paper.
 
 The change in code is one line:
 
@@ -340,23 +346,25 @@ return top, (score[top].softmax(-1) * OUT[top]).sum()
 
 Another team measured it in October 2025 on a model with 30 billion weights, Qwen3-30B-A3B.
 
-> [!PAPER] Ma et al. (2025), Rollout Routing Replay · §3.2 · page 6
+> [!PAPER] Ma et al. (2025), Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers, version 3 · §3.2 · page 6
 > [![About 10% of routers choose other experts, and 94% of tokens are affected](/img/papers/deepseek-v32/p7-r3-numbers.png)](/img/papers/deepseek-v32/p7-r3-numbers.png)
 >
 > **What it says:** "approximately 10% of the routers select different experts". And "94% of tokens select a different expert in at least one layer".
 >
 > **What it means:**
 >
-> One router is usually right. But a token passes through many layers, and each one is a new chance to flip. So almost every token meets at least one flip. Their method, called R3, is the same idea as Keep Routing.
+> In that test, the two programs chose the same experts in about 90% of the cases. But a token passes through many layers, and each one is a new chance to flip. So almost every token meets at least one flip. Their method, Rollout Routing Replay or R3, is the same idea as Keep Routing.
 
-We can see it on a laptop. We took granite-3.1-1b-a400m, a small open mixture of experts with 24 layers. It has 32 experts in each layer and uses 8. It wrote 10,240 tokens. Then it read them twice with the same weights: in 16-bit numbers (BF16), as the "writer", and in 32-bit numbers (FP32), as the "trainer".
+We can see it on a laptop. We took granite-3.1-1b-a400m, a small open mixture of experts with 24 layers. It has 32 experts in each layer and uses 8. It wrote 10,240 tokens.
+
+Then it read the finished text three times, with the same weights. The first reading is the "writer": it uses 16-bit numbers (BF16), and we save its routes. The other two are the "trainer", in 32-bit numbers (FP32): once with free routes, once with the saved ones.
 
 [![Terminal: rounding, the toy router, and the real mixture of experts with free and kept routes](/img/papers/deepseek-v32/v32_part7_routing-run.png)](/img/papers/deepseek-v32/v32_part7_routing-run.png)
 
-{{FIG:route|Kept routes cut the KL by almost half. Tokens with a ratio that is off by more than 1.2 times become more than seven times rarer.}}
+{{FIG:route|Kept routes cut the average KL by almost half. Tokens with a ratio that is off by more than 1.2 times become more than seven times rarer.}}
 
-- 4.2% of all router choices changed, and 53.7% of the tokens had at least one change.
-- With free routes, the KL between writer and trainer is 0.00226 for each token. With kept routes it is 0.00124.
+- One router choice is a set of 8 experts, for one token in one layer. 4.2% of these sets changed, and 53.7% of the tokens had at least one change.
+- With free routes, the average KL between writer and trainer is 0.00226. With kept routes it is 0.00124.
 - Count the tokens where one chance is more than 1.2 times the other. With free routes they are 1.98% of all tokens. With kept routes they are 0.26%.
 
 Nothing had been trained yet. These errors come from rounding alone. Kept routes do not remove them all, because the experts themselves still compute in another format.
@@ -366,7 +374,7 @@ Nothing had been trained yet. These errors come from rounding alone. Kept routes
 
 ## Keep Sampling Mask {§3.1}
 
-This mask has nothing to do with the mask of the last page. That one switched off a whole answer. This one is a list of allowed words, one list for each place in the text.
+This mask has nothing to do with the mask of the last page. That one switched off the reward part of a whole answer. This one is a list of allowed words, one list for each place in the text.
 
 Mira looks "inside the blue ...". The model gives chances to four words:
 
@@ -400,10 +408,10 @@ $$S$$ is the set of words that stay, and the wave over $$\pi$$ means "after the 
 
 ### The broken ratio
 
-Before any update, new and old are the same model. So every ratio must be 1. But the sampler used 0.625 for "teapot", and the trainer computes 0.50:
+Before any update, the weights are the same. If both sides also compute the same chances after the cut, every ratio is 1. But only the sampler made the cut. It used 0.625 for "teapot", and the trainer computes 0.50:
 
 $$
-r = \frac{0.50}{0.625} = 0.8 \quad \text{(wrong)}, \qquad \tilde{r} = \frac{0.50/0.80}{0.625} = 1 \quad \text{(cut kept)}
+r = \frac{0.50}{0.625} = 0.8 \quad \text{(cut forgotten)}, \qquad \tilde{r} = \frac{0.50/0.80}{0.625} = 1 \quad \text{(cut kept)}
 $$
 
 Now let training change the model to teapot 0.40, cup 0.40, box 0.12, théière 0.08. Importance sampling has a simple test: the **expected** ratio must be 1. "Expected" means the long-run average over many draws. We draw "teapot" more often than "cup", so its ratio counts more. Multiply each ratio by the chance of drawing that word, and add:
@@ -420,7 +428,9 @@ The 0.50 in the second line is the new chance after the cut: $$0.40/(0.40 + 0.40
 
 In general, the expected ratio without the cut is $$\sum_{w \in S} \pi_\theta(w)$$: the part of the new model that lies inside the list. With the cut kept, we divide by exactly this sum, so the result is 1.
 
-This has a price. We now train the model **inside the list** only. The cut words were never drawn, so the answers can teach nothing about them.
+This has a price. At this place, the marks now train the model **inside the list** only. A cut word gets no direct push. Its chance can still change, because all words share the same weights.
+
+The KL part needs care too. [Equation 7](v32-the-kl-fix.md) is right only if the new model can say every word of the reference. One way is to cut the reference with the same list, and rescale it. That measures the KL between the cut models. The paper does not say how DeepSeek handles this.
 
 > [!PAPER] · §3.1, Keep Sampling Mask · page 8
 > [![Save the truncation mask and apply it to the new policy](/img/papers/deepseek-v32/p7-sampling-fix.png)](/img/papers/deepseek-v32/p7-sampling-fix.png)
@@ -437,24 +447,24 @@ The paper gives no reason. Here is one that you can compute. The question was in
 
 Say "cup" was drawn and was a mistake, with advantage $$-0.5$$. "Cup" is pushed down. Who goes up?
 
-For a softmax, the push on the score of word $$j$$ is $$\hat{A}\, r\,(1 - \pi_j)$$ for the drawn word and $$-\hat{A}\, r\, \pi_j$$ for every other word. For "théière" with the cut forgotten, $$r = 0.8$$. So the push is $$0.5 \times 0.8 \times 0.08 = +0.032$$.
+We take only the plain term $$r\hat{A}$$, without the clip, the sequence mask and the KL part. For a softmax, its push on the score of word $$j$$ is $$\hat{A}\, r\,(1 - \pi_j)$$ for the drawn word and $$-\hat{A}\, r\, \pi_j$$ for every other word. For "théière" with the cut forgotten, $$r = 0.8$$. So the push is $$0.5 \times 0.8 \times 0.08 = +0.032$$. For the row "cut kept", use the values after the cut: $$\tilde{r} = 1$$, and the chances 0.625, 0.375, 0 and 0.
 
 | Push on the score of | teapot | cup | box | théière |
 |---|---|---|---|---|
 | cut forgotten | +0.200 | -0.280 | +0.048 | +0.032 |
 | cut kept | +0.312 | -0.312 | 0 | 0 |
 
-Without the saved list, a mistake with "cup" lifts the French word a little. Yet that word could never be drawn, so no reward ever corrects it. With the list, it gets no direct push. This is our explanation. We did not test it in a long run.
+Without the saved list, a mistake with "cup" lifts the French word a little. A good mark for "cup" would push it down. So a word that could never be drawn is moved by the marks of other words. With the list, it gets no direct push. This is our explanation. We did not test it in a long run.
 
 ### On a real model
 
-Qwen2.5-0.5B-Instruct wrote 6,044 tokens with top-p 0.9. We saved the chances that it really drew from, and the lists of allowed words. Then the same model read the text again, as the trainer would. Nothing was trained in between, so every ratio should be 1.
+Qwen2.5-0.5B-Instruct wrote 6,044 tokens with top-p 0.9. We saved the chances that it really drew from, and the lists of allowed words. Then the same model read the text again, as the trainer would. Nothing was trained in between, so with equal lists every ratio should be 1, up to rounding.
 
 [![Terminal: the four words by hand, the pushes, and the ratios on a real model](/img/papers/deepseek-v32/v32_part7_topp-run.png)](/img/papers/deepseek-v32/v32_part7_topp-run.png)
 
-The lists are short: the median is 3 allowed words, out of 151,936. With the saved lists, every ratio is 1.000. Without them, the average ratio is 0.933.
+The lists are short: the median is 3 allowed words, out of 151,936. With the saved lists, every ratio rounds to 1.000. Without them, the average ratio is 0.933.
 
-The drift of [Equation 9](part-7-keeping-rl-stable.md#equation-9-the-same-rule-in-symbols) is fooled as well. It shows 0.070 for each token, although the model did not move. This holds if the writing program reports the chance **after** the cut. Programs differ here, so check yours.
+The drift of [Equation 9](part-7-keeping-rl-stable.md#equation-9-the-same-rule-in-symbols) is fooled as well. Over all 6,044 tokens, the average of log(old / new) is 0.070, although the weights did not move. (Equation 9 takes this average for each answer alone.) This holds if the writing program reports the chance **after** the cut. Programs differ here, so check yours.
 
 > [!TIP] Try it yourself
 > Change the cut in `v32_part7_topp.py` from 0.8 to 0.9. Which words stay now? What is the plain ratio of "teapot" before any update?
@@ -466,12 +476,12 @@ The drift of [Equation 9](part-7-keeping-rl-stable.md#equation-9-the-same-rule-i
 
 | Problem | Repair | What is saved or switched |
 |---|---|---|
-| the leash pulls too hard on rare words | [Equation 7](v32-the-kl-fix.md) | nothing new, only the ratio |
+| the leash can pull too hard when the new chance is far below the reference | [Equation 7](v32-the-kl-fix.md) | nothing new, only the ratio |
 | an old bad answer misleads | [Equations 8 and 9](part-7-keeping-rl-stable.md) | one switch for each answer |
 | other experts work in training | Keep Routing | the experts, for each token and layer |
 | other words are allowed in training | Keep Sampling Mask | the allowed words, for each place |
 
-All four deal with the same gap: the model that wrote is not quite the model that learns. The paper does not show a test that removes one repair at a time. So we do not know how much each one adds.
+The last three deal with one gap: the model that wrote is not quite the model that learns. Equation 7 closes this gap too, and it also repairs a slope that is wrong even when the two models are equal. The paper does not show a test that removes one repair at a time. So we do not know how much each one adds.
 
 > [!TAKEAWAYS]
 > - A router picks experts at a sharp edge. A tiny rounding difference can swap two that are almost tied.
@@ -481,15 +491,15 @@ All four deal with the same gap: the model that wrote is not quite the model tha
 
 ## Check yourself
 
-<details><summary>Why does a small rounding error matter more in a mixture of experts?</summary>
+<details><summary>What can a small rounding error do in a mixture of experts?</summary>
 
-In an ordinary network, a tiny change in gives a tiny change out. A router makes a yes or no choice, so a tiny change can bring in a different expert.
+Rounding errors can grow in any network. A router adds one more way: it makes a yes or no choice, so a tiny change can bring in a different expert.
 
 </details>
 
 <details><summary>What exactly does Keep Routing freeze?</summary>
 
-Only the choice of experts for each token and layer. Their scores and outputs are computed again and can learn.
+The choice of experts for each token and layer. In our code and in R3, their scores and outputs are computed again and can learn.
 
 </details>
 
@@ -513,4 +523,4 @@ These are the safety rules of practice. What should the model practise? [Part 8]
 
 ## The paper and the code
 
-[The paper](https://arxiv.org/abs/2512.02556) · [Rollout Routing Replay](https://arxiv.org/abs/2510.11370) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-v32)
+[The paper](https://arxiv.org/abs/2512.02556) · [Ma et al., the R3 method](https://arxiv.org/abs/2510.11370) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-v32)

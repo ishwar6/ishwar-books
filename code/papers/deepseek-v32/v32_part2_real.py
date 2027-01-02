@@ -1,13 +1,14 @@
 """Part 2c: a small lightning indexer on a real model. Can cheap scores find the tokens that the model really reads?
 We take three layers of Qwen2.5-0.5B, save what goes into attention (h) and what attention does (the target), train an indexer
 for a few hundred steps, and test it on other text. Part 4 explains the training.
-Two versions of the same size: with the ReLU of Equation 1, and without it."""
-import time
+Two versions of the same size: with the ReLU of Equation 1, and without it.
+Usage: python v32_part2_real.py [--saved]   (--saved prints the saved results again, without training)"""
+import json, os, sys, time
 import torch
 import torch.nn.functional as F
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from common import Log, heavy, save
+from common import RESULTS, Log, heavy, save
 
 log = Log('v32_part2_real')
 DEV = 'mps' if torch.backends.mps.is_available() else 'cpu'
@@ -86,12 +87,23 @@ def grade(rank, p):
     return p.gather(-1, top).sum(-1)[:, L // 2:].mean().item(), top
 
 
+def report(rows):
+    log(f'{NAME}, {TRAIN} training texts and {TEST} test texts of {L:,} tokens, {STEPS} steps')
+    log(f'Each token keeps {KEEP} of the tokens so far. How much of its attention lands on them?')
+    log(f'{"how we pick":<26}' + ''.join(f'layer {l:>2}   ' for l in LAYERS))
+    for n, v in rows.items():
+        if n == 'same pick in 8 bits':
+            log()
+            log(f'Queries and keys rounded to 8 bits: how many of the {KEEP} picks stay, on average?')
+        log(f'{n:<26}' + ''.join(f'{x:>7.1%}    ' for x in v))
+
+
+if '--saved' in sys.argv:
+    report(json.load(open(os.path.join(RESULTS, 'v32_part2_real.json')))['rows'])
+    sys.exit()
 out, t0 = {}, time.time()
 with heavy('v32 part2 real'):
     data = collect()
-    log(f'{NAME}, {TRAIN} training texts and {TEST} test texts of {L:,} tokens, {STEPS} steps')
-    log(f'Each token keeps {KEEP} earlier tokens. How much of its attention lands on them?')
-    log(f'{"how we pick":<26}' + ''.join(f'layer {l:>2}   ' for l in LAYERS))
     rows = {n: [] for n in ('best possible', 'indexer with ReLU', 'indexer without ReLU', 'recent + first', 'random', 'same pick in 8 bits')}
     for l in LAYERS:
         h, p = data['test'][l]
@@ -112,10 +124,6 @@ with heavy('v32 part2 real'):
         pos = torch.arange(1, L + 1, device=DEV).float().expand(p.shape).clone(); pos[..., 0] = 2 * L
         rows['recent + first'].append(grade(pos, p)[0])
         rows['random'].append(grade(torch.rand(p.shape, device=DEV), p)[0])
-    for n, v in rows.items():
-        if n == 'same pick in 8 bits':
-            log()
-            log('Rounded to 8-bit numbers, the indexer still picks the same tokens:')
-        log(f'{n:<26}' + ''.join(f'{x:>7.1%}    ' for x in v))
+    report(rows)
     save('v32_part2_real', {'layers': LAYERS, 'rows': rows})
 print(f'{time.time() - t0:.0f} s')

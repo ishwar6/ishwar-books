@@ -1,0 +1,63 @@
+{
+ "think": 349,
+ "without": {
+  "sizes": [
+   20,
+   39,
+   58,
+   76,
+   96
+  ],
+  "new": [
+   20,
+   20,
+   19,
+   21
+  ]
+ },
+ "with": {
+  "sizes": [
+   278,
+   647,
+   1016,
+   1384,
+   1754
+  ],
+  "new": [
+   9,
+   9,
+   8,
+   10
+  ]
+ },
+ "slashes": [
+  4,
+  14,
+  4
+ ],
+ "call_tokens": [
+  34,
+  46
+ ],
+ "closing_mark": "ValueError",
+ "keeps": {
+  "system": true,
+  "user": false,
+  "nobody": false
+ },
+ "ids": {
+  "<\uff5ctitle\uff5c>": [
+   128836
+  ],
+  "<|title|>": [
+   30,
+   94,
+   10212,
+   94,
+   32
+  ],
+  "\uff5cDSML\uff5c": [
+   128825
+  ]
+ }
+}

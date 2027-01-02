@@ -10,5 +10,6 @@
    quantization_config.scale_fmt     (none)                     -> ue8m0
 == V3.2-Exp -> V3.2: 0 settings differ
 == V3.2 -> V3.2-Speciale: 0 settings differ
-(left out: the names of three code files, and one empty list)
-the same in all five: 61 layers, 256 experts in each expert layer, 128 main heads
+(left out of the second step: three references to Python classes, and the removal of an empty list)
+the same in all five: 61 layers, 128 main heads
+   and in each expert layer 256 routed experts and 1 shared expert

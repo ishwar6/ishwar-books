@@ -1,4 +1,4 @@
 the list (1, 0, 0, 0) at position 1
    interleaved      0.54 0.84 0.00 0.00
    not interleaved  0.54 0.00 0.84 0.00
-top 128 of 4,096 tokens, 200 questions: the wrong layout keeps 5.0% of the right picks (pure luck: 3.1%)
+top 128 of 4,096 tokens, 200 questions: the two layouts agree on 5.0% of the picks (two blind choices: 3.1%)

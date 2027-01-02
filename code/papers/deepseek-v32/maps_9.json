@@ -4,10 +4,10 @@
   "say": "A practice task needs a place to work, a question, and an examiner that no human has to help.",
   "branches": [
    { "t": "How many?", "c": 1, "n": ["85,267 in four piles", "search 50,275, code 24,667", "code interpreter 5,908, general 4,417"] },
-   { "t": "Search", "c": 2, "n": ["start from a rare thing", "keep: answer right, every try wrong", "example: 4 tries, solved half the time: 6.3% stay", "helpful questions: a judge with a rubric"] },
-   { "t": "Code", "c": 3, "n": ["issue + human patch + tests", "F2P above 0: the bug is repaired", "P2F = 0: nothing broke", "checked with the human patch first", "JUnit XML: one report for all languages"] },
+   { "t": "Search", "c": 2, "n": ["start from a rare thing", "keep: answer right, every try wrong", "example: 4 independent tries at 50%: 6.3% stay", "helpful questions: a judge with a rubric"] },
+   { "t": "Code", "c": 3, "n": ["issue + gold patch + tests", "F2P above 0: a failing test now passes", "P2F = 0: no passing test now fails", "checked with the gold patch first", "JUnit XML: one report for all languages"] },
    { "t": "Code interpreter", "c": 4, "n": ["a notebook as a calculator", "maths, logic, data science"] },
-   { "t": "Limits", "c": "bad", "n": ["no prompt from real users", "a skipped test is not a passed test"] }
+   { "t": "Limits", "c": "bad", "n": ["no prompt collected from real use", "a skipped test is not a passed test"] }
   ]
  },
  "v32-trip-planning-task": {
@@ -15,21 +15,21 @@
   "say": "A good practice task takes work to solve and little to check. A rare answer alone does not make it hard.",
   "branches": [
    { "t": "How is a world built?", "c": 1, "n": ["1. data in a database", "2. tools to look things up", "3. task + solution + checker"] },
-   { "t": "Why only the tools?", "c": 4, "n": ["the student has nothing else", "if it passes, the task can be solved"] },
-   { "t": "How is it made hard?", "c": 2, "n": ["start simple, add one rule, test again", "day-2 rules: 46% of tidy plans still right", "+ limit for the trip: 178,128 left"] },
+   { "t": "Why only the tools?", "c": 4, "n": ["the student has nothing else", "passes a correct checker: it can be solved"] },
+   { "t": "How is it made hard?", "c": 2, "n": ["start simple, make it harder, test again", "day-2 rules: 46% of tidy plans still right", "+ limit for the trip: 178,128 left"] },
    { "t": "To solve", "c": "bad", "n": ["blind: 1 tidy plan in 37,251 is right", "with care: 86 tool calls"] },
-   { "t": "To check", "c": 3, "n": ["12 look-ups", "look up every fact, trust nothing", "5 wrong plans: all caught"] }
+   { "t": "To check", "c": 3, "n": ["12 look-ups for a right plan", "look up every fact, trust nothing", "5 wrong plans: all caught"] }
   ]
  },
  "v32-do-the-tasks-work": {
   "centre": "Do they work?",
   "say": "The tasks are hard but possible, and practice on them also raised the scores on three other tests.",
   "branches": [
-   { "t": "Which tasks stay?", "c": 1, "n": ["at least 1 pass in 100 tries", "1 - (1 - p)^k", "p = 1%: 63.4% stay, p = 0: none"] },
+   { "t": "Which tasks stay?", "c": 1, "n": ["pass@100 above 0: at least 1 pass", "1 - (1 - p)^k", "100 tries, p = 1%: 63.4% stay, p = 0: none"] },
    { "t": "What slips through?", "c": "bad", "n": ["tasks that are too easy", "a checker that can be fooled"] },
-   { "t": "Hard enough?", "c": 2, "n": ["50 tasks, first try", "V3.2-Exp 12%, GPT-5 62%"] },
-   { "t": "Why do 4 tries help so little?", "c": 4, "n": ["formula 97.9%, measured 82%", "the formula needs equal tasks", "easy and hopeless ones gain nothing"] },
-   { "t": "Does it carry over?", "c": 3, "n": ["τ²-bench: about 0.55 → 0.83", "V3.2-Exp, search and code practice: no gain", "but: no error bars, and an early jump"] }
+   { "t": "Hard enough?", "c": 2, "n": ["50 sampled tasks, pass@1", "V3.2-Exp 12%, GPT-5 62%"] },
+   { "t": "Why do 4 tries help so little?", "c": 4, "n": ["formula 97.9%, measured 82%", "the formula needs equal tasks", "very easy and very hard ones gain little"] },
+   { "t": "Does it carry over?", "c": 3, "n": ["τ²-bench: about 0.55 → 0.83", "V3.2-Exp, search and code: no steady gain", "but: no error bars, and an early jump"] }
   ]
  }
 }

@@ -1,0 +1,9 @@
+one card: 584 bytes. In BF16 only: 1024. One heading for the scorer: 68 bytes
+model       bytes per token   at 1,048,576   smaller than V3.2   share of GQA8
+V3.2               48,068.0       50.40 GB
+V4-Pro              5,031.4        5.28 GB             9.545 x          2.02%
+V4-Flash            3,514.2        3.69 GB            13.666 x          2.00%
+the last three columns count the window too. V3.2 itself supports 128K (131,072): its 50.40 GB is only for comparison
+the window of V4-Pro: 4.6 MB, however long the text is
+V4-Pro, if all window entries were stored for every token: 35,624 bytes, 7.9 times the cards
+the paper, Figure 1: 9.5 x for V4-Pro and 13.7 x for V4-Flash. Text: about 2% of GQA8, and about 8 times

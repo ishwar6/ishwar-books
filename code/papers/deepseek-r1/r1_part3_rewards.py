@@ -10,12 +10,10 @@ from math_verify import parse, verify   # Method 2 of the maths reward (math-ver
 def extract_boxed(text):
     """Return what is inside the LAST \\boxed{...} of text, or None. Counts braces, so nested braces work:
     '\\boxed{\\frac{\\sqrt{3}}{2}}' -> '\\frac{\\sqrt{3}}{2}'."""
-    start = text.rfind('\\boxed')                  # the last box is the final answer
-    if start < 0:
+    boxes = list(re.finditer(r'(?<!\\)(?:\\\\)*\\boxed\s*\{', text))   # \boxed and its brace; \\boxed is a line break
+    if not boxes:
         return None
-    i = text.find('{', start)                      # the opening brace of the box
-    if i < 0:
-        return None
+    i = boxes[-1].end() - 1                        # the last box is the final answer; i is its opening brace
     depth = 0
     for j in range(i, len(text)):
         if text[j] == '{':
@@ -38,7 +36,7 @@ UNITS = r'(dollars?|cents?|cm|centimeters?|meters?|km|kg|grams?|inches|inch|feet
 
 
 def normalise(s):
-    """Turn an answer string into one standard spelling. Each line removes one harmless difference."""
+    """Turn an answer string into one standard spelling. Each line removes one difference; some are choices."""
     s = s.strip()
     s = re.sub(r'\\text\{\s*([^{}]*?)\s*\}', r' \1', s)        # \text{ cm} -> ' cm' (keep the words, drop the macro)
     s = s.replace('\\dfrac', '\\frac').replace('\\tfrac', '\\frac')   # display and text fractions are fractions
@@ -205,7 +203,7 @@ def answer_block(output):
 
 
 def strict_reward(output, gold):
-    """The strict format parser first, then exactly one boxed answer inside <answer>, then the accuracy check."""
+    """The strict format parser first, then exactly one well-formed box inside <answer>, then the accuracy check."""
     if format_reward_parser(output)[0] != 1.0:                       # the parser, not the loose regex
         return 0.0
     ans = answer_block(output)

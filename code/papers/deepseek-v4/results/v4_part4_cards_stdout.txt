@@ -1,0 +1,6 @@
+64 facts, each entry holds 128 numbers. Share of right answers, mean of 3 runs (lowest to highest)
+  no cards                                 100.0%   (100.0% to 100.0%)
+  4 facts on a card, plain average          28.5%   (28.4% to 28.8%)
+  4 facts on a card, learned weights        52.2%   (51.3% to 52.9%)
+  16 facts on a card, plain average         11.6%   (11.5% to 11.8%)
+  16 facts on a card, learned weights       10.7%   (10.1% to 11.1%)

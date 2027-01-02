@@ -7,7 +7,7 @@ log = Log('v32_part9_passk')
 T5 = {'V3.2-Exp': (12, 18, 26), 'Sonnet 4.5': (34, 47, 62), 'Gemini 3.0 Pro': (51, 65, 74), 'GPT-5-Thinking': (62, 75, 82)}
 passk = lambda p, k: 1 - (1 - p) ** k
 
-log('== The filter "at least one pass in 100 tries"')
+log('== The filter "at least one pass in 100 tries" (independent tries)')
 log('chance of one try    task is kept')
 keep = {p: passk(p, 100) for p in (0.0, 0.0001, 0.001, 0.01, 0.03, 0.05, 0.1)}
 for p, v in keep.items():
@@ -56,7 +56,7 @@ eq = [50 * comb(4, j) * 0.62 ** j * 0.38 ** (4 - j) for j in range(5)]
 assert round(eq[0]) == 1 and round(eq[4]) == 7
 
 log()
-log('== How sure is a score from 50 tasks?')
+log('== How sure is a score from 50 tasks? (95% range)')
 for m, (a, _, _) in T5.items():
     log(f'{m:<19}{a}% give or take {196 * (a / 100 * (1 - a / 100) / 50) ** 0.5:.0f} points (one try for each task)')
 save('v32_part9_passk', dict(keep={str(k): v for k, v in keep.items()}, limit=lim, table5=rows, mix=mix, equal=eq))

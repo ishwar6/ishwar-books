@@ -1,4 +1,4 @@
-== The filter "at least one pass in 100 tries"
+== The filter "at least one pass in 100 tries" (independent tries)
 chance of one try    task is kept
 0.00%                0.0%
 0.01%                1.0%
@@ -24,7 +24,7 @@ Gemini 3.0 Pro               13              21 to 29         8 to 16           
 GPT-5-Thinking                9              19 to 27        14 to 22               60
 equal tasks with GPT-5-Thinking's 62%: 1 task never solved, 7 solved 4 of 4 (average)
 
-== How sure is a score from 50 tasks?
+== How sure is a score from 50 tasks? (95% range)
 V3.2-Exp           12% give or take 9 points (one try for each task)
 Sonnet 4.5         34% give or take 13 points (one try for each task)
 Gemini 3.0 Pro     51% give or take 14 points (one try for each task)

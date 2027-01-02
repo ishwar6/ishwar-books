@@ -14,7 +14,7 @@ F = {}
 def node(x, y, w, h, s, cls='box', sub=None, tcls='t-note'):
     b = [box(x, y, w, h, cls, 8), text(x + w / 2, y + (h / 2 + 4 if not sub else h / 2 - 3), s, tcls, 'middle')]
     if sub:
-        b.append(text(x + w / 2, y + h / 2 + 13, sub, 't-muted', 'middle'))
+        b.append(text(x + w / 2, y + h / 2 + 13, sub, 't-tick', 'middle'))
     return b
 
 
@@ -33,7 +33,7 @@ stages = [('cold-start SFT', 'box'), ('RL with GRPO', 'box-on'), ('sampling + SF
           ('DeepSeek-R1', 'box')]
 for i, (s, cls) in enumerate(stages):
     xx = 20 + i * 132
-    b += node(xx, 140, 112, 42, s, cls)
+    b += node(xx, 140, 112, 42, s, cls, {0: 'from V3-Base', 2: 'V3-Base again'}.get(i))
     if i:
         b.append(arrow(xx - 20, 161, xx - 2, 161))
 F['p2_here'] = svg(680, 200, 'You are here: GRPO is the reinforcement learning step that turns DeepSeek-V3-Base into '

@@ -1,0 +1,15 @@
+one chain of thought: 349 tokens
+without tools: prompt for question 1 to 5: [20, 39, 58, 76, 96]   after the shared start: [20, 20, 19, 21]
+with tools: prompt for question 1 to 5: [278, 647, 1016, 1384, 1754]   after the shared start: [9, 9, 8, 10]
+
+the arguments of a tool call, in JSON:
+{"text": "print(\"Hello, \\\"Mira\\\"\")\nprint('C:\\\\new')\n", "lines": 2}
+the same arguments in the V4 format (its wide bars are drawn as | here, but counted as they are):
+<|DSML|parameter name="text" string="true">print("Hello, \"Mira\"")
+print('C:\\new')
+</|DSML|parameter>
+<|DSML|parameter name="lines" string="false">2</|DSML|parameter>
+backslashes in the code, in JSON, in the V4 format: 4 14 4
+tokens in JSON and in the V4 format: 34 46
+a text that contains the closing mark: ValueError
+old thought kept, if the tools are declared by: system yes, user no, nobody no

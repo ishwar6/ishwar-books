@@ -14,7 +14,7 @@ def probs(z, T=1.):
 
 @eq('vote-wins', 'The chance that a majority vote is right', r'''P(\text{vote right}) = \sum_{j=(k+1)/2}^{k} \binom{k}{j}\, p^{j}\, (1-p)^{k-j}''',
     'derived', 'Our count for two possible answers (the binomial distribution); the vote is from Wang et al. 2022', SC,
-    'It shows that a vote helps only when the right answer is already the favourite.', 'why-a-vote-helps', main=True)
+    'With two possible answers, it shows that a vote helps only when the right one is already the favourite.', 'why-a-vote-helps', main=True)
 def _():
     P = lambda p, k: sum(math.comb(k, j) * p ** j * (1 - p) ** (k - j) for j in range((k + 1) // 2, k + 1))
     for k in (1, 3, 5, 7):                                         # against a list of every possible outcome
@@ -24,8 +24,18 @@ def _():
     close(P(.6, 5), .683); close(P(.6, 63), .946); close(P(.4, 5), .317); half = math.comb(64, 32) * .24 ** 32
     close(half, .027); close(sum(math.comb(64, j) * .6 ** j * .4 ** (64 - j) for j in range(33, 65)), .933); assert P(.5, 63) - .5 < 1e-12
     r = np.random.default_rng(0); close(((r.random((400000, 5)) < .6).sum(1) > 2).mean(), .683, 3e-3)
-    right = r.random((100000, 15)) < .4; wrong = r.integers(1, 7, (100000, 15)); a = np.where(right, 0, wrong)   # scattered wrong answers
-    n = np.stack([(a == v).sum(1) for v in range(7)], 1); close((n[:, 0] > n[:, 1:].max(1)).mean(), .82, 5e-3)
+    def most(p, k):                                                # exact: the first answer has the most votes, with no tie
+        tot = 0
+        for a in range(1, k + 1):
+            ways = {0: 1.}                                         # wrong votes used so far -> weight, each wrong answer below a votes
+            for q in p[1:]:
+                new = {}
+                for u, w in ways.items():
+                    for j in range(min(a - 1, k - a - u) + 1): new[u + j] = new.get(u + j, 0) + w * q ** j / math.factorial(j)
+                ways = new
+            tot += math.factorial(k) * p[0] ** a / math.factorial(a) * ways.get(k - a, 0)
+        return tot
+    close(most([.4] + [.1] * 6, 15), .824); close(most([.4, .41, .19], 15), .407); close(most([.6, .4], 5), P(.6, 5), 1e-12)
 
 
 @eq('temperature', 'Softmax with a temperature', r'''p_i = \frac{\exp(z_i / T)}{\sum_{j} \exp(z_j / T)}''', 'paper', 'Hinton et al. 2015, Eq. 1; the value 0.6 is from R1, Section 3', 'https://arxiv.org/abs/1503.02531',
@@ -61,7 +71,7 @@ def _():
     r = np.random.default_rng(2)
     for _ in range(300): p = r.dirichlet(np.ones(7) * .5); assert set(keep(p, .9)) == set(ours(p, .9).tolist())
     p = probs(Z, .6); V = keep(p, .95); assert V == (0, 1, 2)
-    close(p[0] + p[1], .930, 6e-4); close(p[:3].sum(), .995)
+    close(p[0], .78266, 6e-6); close(p[1], .14782, 6e-6); close(p[0] + p[1], .93048, 6e-6); close(p[2], .06424, 6e-6); close(p[:3].sum(), .995)
     for a, b in zip(p[:3] / p[:3].sum(), (.787, .149, .065)): close(a, b, 6e-4)
     assert [len(keep(probs(Z, T), .95)) for T in (.2, .3, .6, 1, 1.5, 3)] == [1, 1, 3, 3, 4, 4]
 
@@ -108,4 +118,4 @@ def _():
     raw = (CODE / 'papers/deepseek-r1/paper_v1.txt').read_text().split('Accuracy / Percentile (%)')[1].split('DeepSeek-R1')[0].split()
     assert [float(x) for x in raw] == np.concatenate([r1, o1, s32, mini, v3]).tolist()
     d = r1 - o1; close(d[0], .6, 1e-9); close(d[3], .9, 1e-9); close(d[2], -4.2, 1e-9); close(d[4], -1, 1e-9); assert (s32 > mini).sum() == 4 and np.abs(d).max() < 4.3
-    assert round(.156 * 30) == 5 and round(.71 * 30) == 21 and 19 < 671 / 32 < 22
+    close(.156 * 30, 4.7, .05); close(804745 * 5355.3 / 1e9, 4.3, .05); assert round(.71 * 30) == 21 and 19 < 671 / 32 < 22

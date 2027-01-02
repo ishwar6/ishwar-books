@@ -6,8 +6,10 @@ The same engine, seed and traffic as the load sweep of queueing.py (section 3). 
   rows      every 2 seconds: in the batch, in the queue, median TTFT of the requests that arrived in the last
             10 seconds (ms), mean step time of the last 4 seconds (ms), which is the gap between two words
 Run: python code/serving/scene.py  -> results/scene.json and src/three/infer/loadTrace.ts
+(or loadTrace.ts in the folder named by the variable SCENE_OUT)
 """
-import json
+import json, os
+from pathlib import Path
 from bisect import bisect_right
 from engine import Engine, poisson_workload, run, pct
 from common import laptop_cost, RES, HERE
@@ -51,7 +53,7 @@ for rate in (4, 8, 10):
           'first wait over 1 s:', full and round(full / 1000))
 (RES / 'scene.json').write_text(json.dumps(out) + '\n')
 pack = lambda es: ';'.join(','.join(map(str, x)) for x in es)
-(HERE.parents[1] / 'src/three/infer/loadTrace.ts').write_text(
+(Path(os.environ.get('SCENE_OUT', HERE.parents[1] / 'src/three/infer')) / 'loadTrace.ts').write_text(
     '// Written by code/serving/scene.py: what the simulated engine of Part 6 did in its first four minutes.\n'
     '/** Every 2 seconds: in the batch, in the queue, wait for the first word (ms), gap between two words (ms). */\n'
     'export const ROWS: Record<number, number[][]> = ' + json.dumps({k: v['rows'] for k, v in out.items()}).replace('"', '').replace(' ', '') + '\n'

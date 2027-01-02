@@ -1,0 +1,7 @@
+{"part-7-the-muon-optimizer": {"centre": "Muon", "say": "The whole page: make most directions of a change about equally strong, then take the step.", "branches": [
+ {"t": "The problem", "c": "bad", "n": ["a few directions are very loud", "the others are hardly heard"]},
+ {"t": "The idea", "c": 3, "n": ["most singular values come close to 1", "extremely small ones can stay small", "the directions stay"]},
+ {"t": "How", "c": 2, "n": ["8 fast steps, then 2 calm ones", "only multiplications, no exact split"]},
+ {"t": "The size of a step", "c": 1, "n": ["rescaled to about 0.18", "so old settings still fit"]},
+ {"t": "Who uses it", "c": 4, "n": ["matrices inside the layers", "AdamW: first and last table, norms, biases and gates of mHC"]},
+ {"t": "On many GPUs", "c": 0, "n": ["a matrix must stay whole", "pack them like boxes", "16 bits: half the bytes for expert gradients"]}]}}

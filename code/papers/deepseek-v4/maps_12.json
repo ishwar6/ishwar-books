@@ -1,0 +1,7 @@
+{"part-12-small-numbers-and-interruptions": {"centre": "Small numbers, rough life", "say": "The whole page: weights with 4 bits, answers that survive a stop, and safe rooms for tools.", "branches": [
+ {"t": "Four bits", "c": 2, "n": ["only eight sizes, and a sign", "one scale for 32 weights"]},
+ {"t": "No loss to FP8", "c": 3, "n": ["one FP8 scale must fit all strips", "the old training code still works"]},
+ {"t": "Somebody stops it", "c": "bad", "n": ["a fresh answer favours short ones"]},
+ {"t": "The log", "c": 1, "n": ["write down each token at once", "then go on where it stopped"]},
+ {"t": "A million tokens", "c": 0, "n": ["shuffle with small records", "load the heavy data when needed"]},
+ {"t": "Safe rooms", "c": 4, "n": ["four kinds behind one door", "old results come from a diary"]}]}}

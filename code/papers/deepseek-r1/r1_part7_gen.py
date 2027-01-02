@@ -145,7 +145,7 @@ def pass_at_k_product(n, c, k):
 
 log(f'model {MODEL}, device {raw["greedy"]["device"]}, bfloat16')
 log(f'{N_PROBLEMS} MATH-500 problems (the first {N_PROBLEMS} without a drawing), max_new_tokens {MAX_NEW}')
-log(f'greedy: 1 answer each; sampling: {N_SAMPLES} answers each at T={TEMP}, top-p={TOP_P}')
+log(f'greedy: 1 answer each; sampling: {N_SAMPLES} answers each at T={TEMP}, top-p={TOP_P}, top-k=50 (the default of the library)')
 
 
 def answer_part(text):

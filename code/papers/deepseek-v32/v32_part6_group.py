@@ -46,7 +46,7 @@ for right in (1, 4, 8, 15):
     log(f'{right:>2} of 16 right: mean only {b[0]:.4f}   divided by std {b[0] / std:.4f}   ({1 / std:.2f} times larger)')
 
 log()
-log('-- DeepSeekMath-V2, a proof with a gap: true score 0.5 (format and self-check quality both 1)')
+log('-- DeepSeekMath-V2, a proof with a gap: verifier score 0.5 (format and self-check quality both 1)')
 for name, claim in (('says "there is a gap"', 0.5), ('says "it is perfect"', 1.0)):
     log(f'{name:<22} reward = 0.76 x 0.5 + 0.24 x {1 - abs(claim - 0.5)} = {0.76 * 0.5 + 0.24 * (1 - abs(claim - 0.5)):.2f}')
 save('v32_part6_group', {'rows': rows, 'J': slow})

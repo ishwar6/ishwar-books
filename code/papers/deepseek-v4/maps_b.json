@@ -1,0 +1,7 @@
+{"background-the-road-to-v4": {"centre": "Road to V4", "say": "The whole page: V3.2 made reading cheap, and V4 makes remembering cheap.", "branches": [
+ {"t": "What was missing?", "c": "bad", "n": ["V3.2 reads few tokens in full but stores a record of all", "stretched to a million tokens: about 50 GB"]},
+ {"t": "When?", "c": 1, "n": ["preview: 24 April 2026", "paper: 26 April 2026", "final models: July and August 2026"]},
+ {"t": "What is new?", "c": 2, "n": ["two kinds of compressed attention", "mHC: safer shortcuts", "Muon: another way to take a step"]},
+ {"t": "What stayed?", "c": 0, "n": ["the mixture of experts", "the prediction of more than one token"]},
+ {"t": "What does it cost?", "c": 3, "n": ["our day: $1.48 on V3.2", "$1.06, then $0.61 on V4-Flash"]},
+ {"t": "What came after?", "c": 4, "n": ["an outside test: about 8 months behind", "V4.1-Flash: 890 bytes of global cache per token"]}]}}

@@ -5,7 +5,7 @@ import numpy as np
 import sympy as sp
 from bench import eq, close
 
-LONG = 'https://arxiv.org/abs/2501.12948'
+LONG = 'https://arxiv.org/abs/2501.12948v2'
 GAO = 'https://arxiv.org/abs/2210.10760'
 IGPT = 'https://arxiv.org/abs/2203.02155'
 PART3 = pathlib.Path(__file__).resolve().parents[2] / 'papers/deepseek-r1/part3.md'
@@ -19,8 +19,9 @@ def article():
         src = (PART3.parent / 'r1_part3_rewards.py').read_text()
         names = 'UNITS NUM'.split()
         consts = [re.search(rf'^{n} = (?:.*\n)(?:[ )].*\n)*', src, flags=re.M)[0] for n in names]
-        blocks = [b for b in re.findall(r'```python\n(.*?)```', PART3.read_text(), flags=re.S) if re.search(r'def (extract_boxed|normalise|format_reward_regex|format_reward_parser)\b', b)]
-        assert len(blocks) == 4
+        blocks = [b for b in re.findall(r'```python\n(.*?)```', PART3.read_text(), flags=re.S) if re.search(r'def (extract_boxed|normalise|format_reward_regex|format_reward_parser|strict_reward)\b', b)]
+        consts.append(re.search(r'^def answer_block.*\n(?: .*\n)+', src, flags=re.M)[0])
+        assert len(blocks) == 5
         _code.update(re=re, Fraction=Fraction)
         exec('\n'.join(consts + blocks), _code)
     return _code
@@ -68,6 +69,8 @@ def _():
     for gold, pred, want in pairs: assert r(rf'The answer is \boxed{{{pred}}}.', gold) == want, (gold, pred)
     assert c['extract_boxed'](r'\boxed{\frac{3}{4}}') == r'\frac{3}{4}' and c['naive_boxed'](r'\boxed{\frac{3}{4}}') == r'\frac{3'
     assert r(r'\boxed{50}', r'50\%') == 1 and r(r'\boxed{18 cents}', '18') == 1 and r(r'\boxed{1,234,567}', '1234567') == 0     # its known gaps
+    assert r(r'\boxed{1 8}', '18') == 1 and c['same_answer']('y = 3', 'x = 3')                                                   # its choices
+    assert c['extract_boxed'](r'\boxed words {18}') is None and c['extract_boxed'](r'\boxed {18}') == '18'
     try: r(r'\boxed{1/0}', '1'); raise AssertionError('1/0 was read')
     except ZeroDivisionError: pass
     n, count = 0, []                                  # the running count of the sketch
@@ -92,7 +95,7 @@ def _():
 R = lambda d, a, b: d * (a - b * math.log(d))
 
 
-@eq('r3-gao', 'The true quality while RL chases a learned reward',
+@eq('r3-gao', 'The gold score while RL chases a learned reward',
     tex=r'R_{RL}(d) = d\,\big(\alpha - \beta \log d\big)', kind='paper', source='Gao et al. (2022), §1 (an empirical fit)', url=GAO,
     matters='It turns "too much RL on a proxy hurts" into a curve with a peak that can be computed.', at='the-peak-as-an-equation', main=True)
 def _():
@@ -104,7 +107,7 @@ def _():
 @eq('r3-gao-peak', 'Where the peak lies',
     tex=r"R_{RL}'(d) = \alpha - \beta \log d - \beta = 0 \quad\Rightarrow\quad d^\star = e^{\alpha/\beta - 1}, \qquad R_{RL}(d^\star) = \beta\, d^\star",
     kind='derived', source='Our derivation from the fit of Gao et al. (2022)', url=GAO,
-    matters='After this point each step of RL makes the model worse while its reward still rises.', at='the-peak-as-an-equation')
+    matters='After this point the gold score falls on average while the learned reward still rises.', at='the-peak-as-an-equation')
 def _():
     d, a, b = sp.symbols('d a b', positive=True); f = d * (a - b * sp.log(d)); top = sp.exp(a / b - 1)
     assert sp.simplify(sp.diff(f, d) - (a - b * sp.log(d) - b)) == 0
@@ -125,7 +128,8 @@ def _():
             got = sum(math.prod(p if v else 1 - p for v in g) for g in itertools.product([0, 1], repeat=G) if 0 < sum(g) < G)
             close(got, useful(p, G), 1e-12)
     close(useful(.5, 2), .5); close(useful(.25, 16), .990); close(useful(.01, 16), .149); close(useful(.01, 64), .474); close(useful(0, 64), 0)
-    close(1 / useful(.01, 16), 7, .5); close(.99 ** 32, .725)
+    assert useful(.99, 8) < .08 < .99 < useful(.5, 8)                   # more right answers can also mean fewer useful groups
+    close(1 / useful(.01, 16), 7, .5); close(.99 ** 16 + .01 ** 16, .851); close(.99 ** 32, .725)
     # both rewards: a group is useless when all sums are equal
     for q in ([.5, .3, .2], [0, 1, 0]):
         got = sum(math.prod(q[v] for v in g) for g in itertools.product(range(3), repeat=5) if len(set(g)) > 1)
@@ -140,3 +144,28 @@ def _():
     out = (PART3.parent / 'results/r1_part3_stdout.txt').read_text()
     n, hit = map(int, re.search(r'number spray on all (\d+) GSM8K test questions: naive reward 1 on (\d+)', out).groups())
     close(100 * hit / n, 90.2, .05)
+
+
+@eq('r3-holes', 'What the weak and the strict rule accept', tex=[], kind='count', source='The functions of the article', url='',
+    matters='A reward pays for what it checks and not for what we meant, so each rule needs tests with bad answers.', at='hacking-a-weak-reward-on-purpose')
+def _():
+    c = article(); naive, strict = (lambda o: c['naive_reward'](o, '18')), (lambda o: c['strict_reward'](o, '18'))
+    assert [naive(o) for o in ('18.', '-18', '18/3', '118', 'so 18 eggs')] == [0, 1, 1, 0, 1]
+    wrap = lambda a, t='x': f'<think>{t}</think><answer>{a}</answer>'
+    assert strict(wrap(r'\boxed{18}')) == 1 and strict(wrap(r'\boxed{18}', '.')) == 1                  # one dot passes as thinking
+    for bad in (r'\boxed words {18}', r'\boxed 18', '18', r'\boxed{18} \boxed{18}', r'\boxed{18'): assert strict(wrap(bad)) == 0, bad
+    assert strict(wrap(r'\\boxed{18}')) == 0 and strict(wrap(r'so \\ \boxed{18}')) == 1 and c['extract_boxed'](r'\\boxed{18}') is None      # \\ is a line break
+    def drops(n):
+        s = 0
+        while n > 9: s += n % 10; n //= 10
+        return s
+    tests = [0, 7, 1234, 99999, 10 ** 30]
+    assert [drops(n) for n in tests] == [0, 0, 9, 36, 0] and [sum(map(int, str(n))) for n in tests] == [0, 7, 10, 45, 1]
+    close(80_000 * 2.5 - 80_000 - 50_000, 70_000)
+
+
+@eq('r3-recheck', 'The saved answers of the base models, read in two ways', tex=[], kind='count', source='results/part3_run.json', url='',
+    matters='The same answers get another score when the library, and not our function, looks for the final answer.', at='our-run-what-a-raw-base-model-does-with-table-1')
+def _():
+    out = (PART3.parent / 'results/r1_part3_recheck_stdout.txt').read_text()
+    assert 'agree on 61 of 64' in out and '11/32' in out and '8/32' in out and 'nothing in 34, an empty text in 1' in out and '2632' in out and '4759' in out

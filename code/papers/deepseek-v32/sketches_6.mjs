@@ -4,7 +4,7 @@ import { Sketch } from '../sketch.mjs'
 const F = {}
 const draw = (key, h, label, f) => { const s = new Sketch(h, label); f(s); F[key] = s.svg() }
 
-draw('rk6_group', 372, 'Four answers to one question: where is the silver key? In the blue teapot gets reward 1, the other three get 0. The mean is 0.25. The first answer is 0.75 above it and is made more likely. The others are 0.25 below it and are made less likely.', (s) => {
+draw('rk6_group', 372, 'Four answers to one question: where is the silver key? In the blue teapot gets reward 1, the other three get 0. The mean is 0.25. The first answer is 0.75 above it and is pushed up. The others are 0.25 below it and are pushed down.', (s) => {
   s.text(300, 30, '"Where is the silver key?"', { size: 23, bold: true })
   const y = (r) => 290 - r * 210
   s.line(20, y(0.25), 580, y(0.25), 4, { dash: true, thick: true }).text(584, y(0.25) - 12, 'mean 0.25', { size: 20, bold: true, c: 4, anchor: 'end' })

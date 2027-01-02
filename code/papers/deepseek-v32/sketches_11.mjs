@@ -15,19 +15,19 @@ draw('rk11_funnel', 470, 'A funnel for one olympiad problem. 500 programs go in.
   s.arrow(280, 354, 412, 354, 'bad').lines(504, 354, ['out: the ones that', 'thought less'], { size: 19.5 })
 })
 
-draw('rk11_loop', 420, 'A loop of three boxes: write a proof, mark it yourself, repair it, and back. When the own mark is perfect, the proof leaves the loop. For problem 6 of the IMO the own mark was 1.0 and the human mark was 0.', (s) => {
+draw('rk11_loop', 420, 'A loop of three boxes: write a proof, mark it yourself, repair it, and back. When the own mark is perfect, or the limit of repairs is reached, the proof leaves the loop. For problem 6 of the IMO the own mark was 1.0 and the human mark was 0.', (s) => {
   s.box(20, 40, 160, 76, 1, ['*write', 'a proof'], { size: 21 }).box(220, 40, 170, 76, 2, ['*mark it', 'yourself'], { size: 21 }).box(220, 190, 170, 76, 4, ['*repair', 'the weak step'], { size: 21 })
   s.arrow(184, 78, 214, 78, 1, { thick: true }).arrow(276, 120, 276, 184, 2, { thick: true }).arrow(336, 186, 336, 122, 4, { thick: true })
-  s.text(196, 158, 'not perfect', { size: 19.5 })
-  s.arrow(394, 78, 444, 78, 3, { thick: true }).box(450, 40, 136, 76, 3, ['*perfect?', 'hand it in'], { size: 20 })
+  s.text(196, 158, 'not perfect yet', { size: 19.5 })
+  s.arrow(394, 78, 444, 78, 3, { thick: true }).box(450, 40, 136, 76, 3, ['*perfect, or', '*repair limit?', 'hand it in'], { size: 19.5 })
   s.line(20, 296, 580, 296, 0, { dash: true })
   s.text(20, 334, 'The trap: IMO problem 6', { size: 22, bold: true, anchor: 'start', c: 'bad' })
   s.text(20, 374, 'own mark: 1.0 of 1', { size: 21, anchor: 'start' }).text(310, 374, 'human mark: 0 of 7', { size: 21, anchor: 'start', bold: true })
   s.tick(246, 366).cross(550, 367)
 })
 
-draw('rk11_desks', 470, 'Three desks that are 80 percent full. Summary: one sheet with notes stays. Discard-75%: the newest quarter of the papers stays. Discard-all: the desk is empty and only the question stays.', (s) => {
-  const rows = [['Summary', 2, 'write a page of notes', 'keeps: what you thought mattered'], ['Discard-75%', 3, 'drop the oldest papers', 'keeps: newest quarter'], ['Discard-all', 1, 'clear the desk', 'keeps: only the question']]
+draw('rk11_desks', 470, 'Three windows that are 80 percent full. Summary: a short summary stays. Discard-75%: the newest quarter of the results stays. Discard-all: only the question stays.', (s) => {
+  const rows = [['Summary', 2, 'write a summary', 'keeps: what you thought mattered'], ['Discard-75%', 3, 'drop the oldest results', 'keeps: newest quarter'], ['Discard-all', 1, 'drop all results', 'keeps: only the question']]
   rows.forEach(([t, c, a, k], i) => {
     const y = 18 + i * 152
     s.box(14, y, 130, 104, 'bad', [], { hatch: false, r: 6 })
@@ -41,12 +41,12 @@ draw('rk11_desks', 470, 'Three desks that are 80 percent full. Summary: one shee
     s.lines(350, y + 62, [], {})
     s.text(350, y + 58, a, { size: 19.5, anchor: 'start' })
     const [p, q] = [k.slice(0, 6), k.slice(7)]
-    s.text(350, y + 88, i === 0 ? 'keeps: your notes' : `${p} ${q}`, { size: 19.5, anchor: 'start' })
+    s.text(350, y + 88, i === 0 ? 'keeps: the summary' : `${p} ${q}`, { size: 19.5, anchor: 'start' })
   })
 })
 
-draw('rk11_recap', 420, 'The whole paper in three rows. Read less: an indexer picks 2,048 tokens. Practise more: steadier reinforcement learning. Practise with tools: 1,827 small worlds. All lead to V3.2. Speciale is the branch that thinks longer.', (s) => {
-  s.box(14, 18, 260, 84, 1, ['*read less', 'pick 2,048 tokens'], { size: 21 }).box(14, 122, 260, 84, 2, ['*practise more', 'repairs that keep it stable'], { size: 19.5 }).box(14, 226, 260, 84, 4, ['*practise with tools', '1,827 made-up worlds'], { size: 20 })
+draw('rk11_recap', 420, 'The whole paper in three rows. Read less: an indexer picks up to 2,048 tokens. Practise more: steadier reinforcement learning. Practise with tools: 1,827 small worlds. All lead to V3.2. Speciale is the branch that thinks longer.', (s) => {
+  s.box(14, 18, 260, 84, 1, ['*read less', 'pick up to 2,048 tokens'], { size: 21 }).box(14, 122, 260, 84, 2, ['*practise more', 'repairs that keep it stable'], { size: 19.5 }).box(14, 226, 260, 84, 4, ['*practise with tools', '1,827 made-up worlds'], { size: 20 })
   s.arrow(280, 60, 356, 136, 1, { thick: true }).arrow(280, 164, 352, 164, 2, { thick: true }).arrow(280, 268, 356, 194, 4, { thick: true })
   s.box(360, 116, 226, 96, 3, ['*DeepSeek-V3.2', 'near GPT-5, cheaper'], { size: 21 })
   s.box(360, 300, 226, 96, 0, ['*Speciale', 'thinks longer,', 'no tools'], { size: 20 })

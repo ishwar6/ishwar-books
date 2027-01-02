@@ -51,7 +51,7 @@ draw('skb_skip', 440, 'The classic recipe has four stages: pre-training, supervi
 })
 
 // ------------------------------------------------------------------ part 1
-draw('sk1_ways', 420, 'Two ways to teach. Supervised fine-tuning shows the worked steps and the model copies them. Reinforcement learning lets the model try, and gives a reward of 1 only when the final answer is right.', (s) => {
+draw('sk1_ways', 420, 'Two ways to teach. Supervised fine-tuning shows the worked steps and the model copies them. Reinforcement learning lets the model try, and gives a reward of 1 when the final answer is right. R1-Zero had reinforcement learning only, with one more point for the format, on a base model that could already reason a little.', (s) => {
   s.box(14, 14, 278, 316, 0).box(308, 14, 278, 316, 1)
   s.text(153, 50, 'show the steps', { size: 23, bold: true }).text(447, 50, 'mark the result', { size: 23, bold: true, c: 1 })
   s.text(153, 78, 'supervised fine-tuning', { size: 19.5, c: 'q' }).text(447, 78, 'reinforcement learning', { size: 19.5, c: 'q' })
@@ -59,8 +59,8 @@ draw('sk1_ways', 420, 'Two ways to teach. Supervised fine-tuning shows the worke
   s.arrow(153, 190, 153, 222, 0).text(153, 252, 'the model copies').text(153, 278, 'this working')
   s.box(328, 100, 238, 84, 1, ['the model tries', 'its own way'], { dash: true })
   s.arrow(447, 190, 447, 222, 1).box(352, 228, 190, 76, 3, ['*answer 18', 'reward 1'], { hatch: true })
-  s.text(300, 372, 'R1-Zero got only the right side.', { size: 21, bold: true })
-  s.text(300, 402, 'The steps had to come by themselves.', { size: 20 })
+  s.text(300, 372, 'R1-Zero got only RL, plus a format point.', { size: 21, bold: true })
+  s.text(300, 402, 'Its base model already reasoned a little.', { size: 20 })
 })
 draw('sk1_time', 350, 'A timeline. 2022: chain of thought shows that written steps help. September 2024: o1 thinks for long, and its training recipe is secret. January 2025: R1 thinks for long, and its training method is published.', (s) => {
   const x = [102, 300, 498]
@@ -86,14 +86,14 @@ draw('sk1_vote', 470, 'One question goes to the model eight times. Four samples 
 })
 
 // ------------------------------------------------------------------ part 2
-draw('sk2_parts', 380, 'Equation 1 cut into its four pieces. The expectation and the sum sample a group. The ratio times the advantage raises good answers and lowers bad ones. The clip and the min keep each step small. The KL term keeps the model near the reference.', (s) => {
+draw('sk2_parts', 380, 'Equation 1 cut into its four pieces. The expectation and the sum sample a group. The ratio times the advantage raises good answers and lowers bad ones. The clip and the min take away the reward for large changes. The KL term pulls the model toward the reference.', (s) => {
   const x = [14, 157, 300, 443], w = 143, c = [1, 3, 2, 4]
   s.text(300, 30, 'Equation 1, piece by piece', { size: 22, bold: true })
   ;['E , 1/G Σ', 'ratio × A', 'clip , min', '− β · KL'].forEach((t, i) => { s.box(x[i], 50, w, 62, c[i], [`*${t}`], { r: 6 }); s.arrow(x[i] + w / 2, 116, x[i] + w / 2, 150, c[i]) })
-  ;[['sample', 'a group', 'of G'], ['good: up', 'bad: down'], ['small', 'steps'], ['stay near', 'the start']].forEach((t, i) => t.forEach((l, k) => s.text(x[i] + w / 2, 178 + k * 26, l, { size: 20 })))
+  ;[['sample', 'a group', 'of G'], ['good: up', 'bad: down'], ['no reward', 'for big jumps'], ['pull toward', 'a reference']].forEach((t, i) => t.forEach((l, k) => s.text(x[i] + w / 2, 178 + k * 26, l, { size: 20 })))
   s.box(14, 272, 572, 86, 0, ['*J: the number that training raises', '~one average over questions, answers and tokens'], { hatch: true })
 })
-draw('sk2_bars', 400, 'Advantages when one answer of four is right, drawn to scale. The right answer gets plus 1.732. Each of the three wrong answers gets minus 0.577. The pushes add up to zero.', (s) => {
+draw('sk2_bars', 400, 'Advantages when one answer of four is right, drawn to scale. The right answer gets plus 1.732. Each of the three wrong answers gets minus 0.577. The advantages add up to zero.', (s) => {
   const x = [96, 226, 356, 486], base = 236, k = 100
   s.text(584, 32, 'rewards 1, 0, 0, 0', { size: 22, bold: true, anchor: 'end' })
   s.line(60, base, 584, base, 0, { thick: true }).text(54, base + 7, '0', { anchor: 'end' })
@@ -101,10 +101,10 @@ draw('sk2_bars', 400, 'Advantages when one answer of four is right, drawn to sca
   ;[1, 2, 3].forEach((i) => { s.box(x[i], base, 84, 0.577 * k, 'bad', [], { r: 6 }); s.text(x[i] + 42, base + 0.577 * k + 26, '−0.577', { c: 'bad' }) })
   s.text(x[0] + 42, base + 26, 'right', { size: 19.5, c: 'q' })
   ;[1, 2, 3].forEach((i) => s.text(x[i] + 42, base - 12, 'wrong', { size: 19.5, c: 'q' }))
-  s.text(300, 372, 'One rare success gets the biggest push.', { size: 20 })
+  s.text(300, 372, 'One rare success gets the biggest advantage.', { size: 20 })
 })
 draw('sk2_scale', 400, 'A balance. On the left, two right answers with an advantage of plus 1.62 each. On the right, six wrong answers with minus 0.54 each. Two times 1.620 equals six times 0.540, so the beam is level.', (s) => {
-  s.text(300, 30, 'in a group, the pushes balance', { size: 22, bold: true })
+  s.text(300, 30, 'in a group, the advantages balance', { size: 22, bold: true })
   s.line(60, 110, 540, 110, 0, { thick: true })
   s.shape([[300, 112], [272, 300], [328, 300]], 0)
   s.line(120, 110, 120, 176, 0).line(462, 110, 462, 150, 0)
@@ -115,9 +115,9 @@ draw('sk2_scale', 400, 'A balance. On the left, two right answers with an advant
 })
 
 // ------------------------------------------------------------------ part 3
-draw('sk3_grid', 400, 'The reward of one output as a two by two grid. Right answer in the tags: 2. Right answer without tags: 1. Wrong answer in the tags: 1. Wrong answer without tags: 0.', (s) => {
-  s.text(300, 40, 'answer right', { bold: true }).text(488, 40, 'answer wrong', { bold: true })
-  s.text(196, 116, 'in the tags', { bold: true, anchor: 'end' }).text(196, 246, 'no tags', { bold: true, anchor: 'end' })
+draw('sk3_grid', 400, 'The reward of one output as a two by two grid. Accuracy check and format check passed: 2. Only accuracy: 1. Only format: 1. Neither: 0.', (s) => {
+  s.text(300, 40, 'accuracy: pass', { bold: true }).text(488, 40, 'accuracy: fail', { bold: true })
+  s.text(196, 116, 'format: pass', { bold: true, anchor: 'end' }).text(196, 246, 'format: fail', { bold: true, anchor: 'end' })
   s.box(210, 58, 180, 116, 3, [], { hatch: true }).text(300, 128, '2', { size: 40, bold: true })
   s.box(398, 58, 180, 116, 1).text(488, 128, '1', { size: 40, bold: true })
   s.box(210, 188, 180, 116, 1).text(300, 258, '1', { size: 40, bold: true })
@@ -125,22 +125,22 @@ draw('sk3_grid', 400, 'The reward of one output as a two by two grid. Right answ
   s.text(300, 350, 'reward = accuracy + format', { size: 22, bold: true })
   s.text(300, 380, 'Each rule pays 1 point by itself.', { size: 20 })
 })
-draw('sk3_curve', 400, 'Two curves against how far RL has moved the model. The score of the learned reward keeps rising. The true quality rises, reaches a peak and then falls.', (s) => {
+draw('sk3_curve', 400, 'Two curves against how far RL has moved the model. The score of the learned reward keeps rising. The score of the gold reward model rises, reaches a peak and then falls.', (s) => {
   s.line(50, 300, 572, 300, 0).head(580, 300, 0, 0).line(50, 300, 50, 30, 0).head(50, 22, -Math.PI / 2, 0)
   s.text(315, 332, 'how far RL has moved the model', { size: 19.5, c: 'q' })
   s.curve([[60, 284], [190, 206], [320, 146], [450, 100], [560, 66]], 2, { dash: true, thick: true })
   s.curve([[60, 284], [170, 216], [270, 176], [330, 168], [400, 180], [480, 222], [556, 280]], 3, { thick: true })
   s.circle(330, 168, 16, 3)
   s.text(300, 70, 'what the learned reward says', { c: 2, bold: true, size: 19.5 })
-  s.text(330, 244, 'the true quality', { c: 3, bold: true })
-  s.text(300, 378, 'After the peak, the reward rises and the model gets worse.', { size: 19.5 })
+  s.text(330, 244, 'the gold model’s score', { c: 3, bold: true })
+  s.text(300, 378, 'After the peak, one score rises and the other falls.', { size: 19.5 })
 })
-draw('sk3_funnel', 410, 'A funnel for the maths base model before any RL. Of 32 answers, 8 are right, and only 1 is right and in the strict format.', (s) => {
+draw('sk3_funnel', 410, 'A funnel for the maths base model before any RL. Of 32 answers, 8 are counted as right, and only 1 is counted as right and in the strict format.', (s) => {
   s.text(300, 30, 'the maths base model, before any RL', { size: 21, bold: true })
   s.shape([[20, 52], [580, 52], [510, 132], [90, 132]], 0).text(300, 100, '32 answers', { size: 22, bold: true })
   s.shape([[100, 150], [500, 150], [430, 230], [170, 230]], 1).text(300, 198, '8 counted as right', { size: 22, bold: true })
   s.shape([[180, 248], [420, 248], [384, 328], [216, 328]], 3).text(300, 284, '1 right', { size: 21, bold: true }).text(300, 310, 'and tidy', { size: 21, bold: true })
-  s.text(300, 372, 'RL turns that one answer into a habit.', { size: 20 })
+  s.text(300, 372, 'This one answer earns both points.', { size: 20 })
 })
 
 // ------------------------------------------------------------------ part 4
@@ -191,10 +191,10 @@ draw('sk5_bars', 410, 'Bars for five models: R1-Zero, Dev1, Dev2, Dev3 and R1. A
       s.text(x + 22, 316, names[i], { size: 19.5 })
     })
   }
-  panel(8, 'AIME 2024', 'reasoning', [77.9, 59.0, 74.0, 78.1, 79.8])
+  panel(8, 'AIME 2024', 'competition maths', [77.9, 59.0, 74.0, 78.1, 79.8])
   panel(312, 'IF-Eval', 'following instructions', [46.6, 71.7, 72.0, 78.1, 83.3])
-  s.text(300, 356, 'Dev1 follows instructions, but reasons less.', { size: 20 })
-  s.text(300, 386, 'The later stages win the reasoning back.', { size: 20, bold: true })
+  s.text(300, 356, 'Dev1: higher on IF-Eval, lower on AIME.', { size: 20 })
+  s.text(300, 386, 'Dev2 closes most of the AIME gap, Dev3 passes Zero.', { size: 20, bold: true })
 })
 
 draw('sk5_line', 320, 'A number line of the language reward from 0 to 1. Chinese question with English thinking: 0.000. English question that drifts into Chinese: 0.545. Chinese thinking with two English terms: 0.857. English question with English thinking: 1.000.', (s) => {
@@ -212,29 +212,29 @@ draw('sk5_line', 320, 'A number line of the language reward from 0 to 1. Chinese
   s.text(300, 300, 'It is "use the language of the question".', { size: 20, bold: true })
 })
 
-draw('sk5_zoom', 380, 'One answer has a long thinking part and a short summary. The harmlessness judge reads all of it. The helpfulness judge reads only the summary, drawn enlarged.', (s) => {
-  s.text(300, 26, 'harmlessness judge: reads all of it', { size: 21, bold: true, c: 2 })
+draw('sk5_zoom', 380, 'On a safety prompt, the harmlessness judge reads the thinking and the summary. On a helpfulness prompt, the helpfulness judge reads only the summary, drawn enlarged.', (s) => {
+  s.text(300, 26, 'safety prompt: its judge reads all of it', { size: 21, bold: true, c: 2 })
   s.line(14, 40, 586, 40, 2, { thick: true }).line(14, 40, 14, 52, 2, { thick: true }).line(586, 40, 586, 52, 2, { thick: true })
   s.box(14, 58, 396, 74, 4, ['*thinking', '~long, with false starts'])
   s.box(418, 58, 168, 74, 3, ['*summary'])
   s.line(418, 136, 96, 196, 3, { dash: true }).line(586, 136, 586, 196, 3, { dash: true })
-  s.box(96, 200, 490, 92, 3, ['*helpfulness judge', 'reads only the summary'], { hatch: true })
-  s.text(300, 332, 'The thinking is checked only for safety,', { size: 20 })
-  s.text(300, 360, 'never scored for style.', { size: 20, bold: true })
+  s.box(96, 200, 490, 92, 3, ['*helpfulness prompt', 'its judge reads only the summary'], { hatch: true })
+  s.text(300, 332, 'One prompt gets one of the two judges.', { size: 20 })
+  s.text(300, 360, 'Neither one scores the style of the thinking.', { size: 20, bold: true })
 })
 
 // ------------------------------------------------------------------ part 6
 // Part 6 sketches. Every number is in the text of Part 6.
-draw('sk6_zoom', 424, 'One training example of 957 tokens. The 85 prompt tokens give no loss. One response token, Okay, is enlarged: its loss is 12.07. The mean of the 872 response losses is 0.927.', (s) => {
+draw('sk6_zoom', 456, 'One training example of 957 tokens. The 85 prompt tokens give no loss. The first response token, Okay, at position 85, is enlarged: its loss is 12.07. The mean of the 872 response losses is 0.927.', (s) => {
   s.text(14, 30, 'one training example: 957 tokens', { size: 22, bold: true, anchor: 'start' })
-  s.box(14, 48, 52, 56, 0, [], { r: 6 }).box(70, 48, 516, 56, 1, ['response: 872 tokens'])
-  s.box(516, 53, 18, 46, 2, [], { r: 3 })
-  s.text(14, 136, 'prompt: 85 tokens', { size: 20, anchor: 'start' }).text(14, 162, 'no loss here', { size: 20, bold: true, c: 'bad', anchor: 'start' })
-  s.line(516, 102, 252, 194, 2, { dash: true }).line(534, 102, 584, 194, 2, { dash: true })
-  s.box(250, 196, 336, 112, 2, ['*one token: "Okay"', 'loss = \u2212log(its chance)', '= 12.07'])
-  s.text(14, 246, 'zoom in on', { size: 20, anchor: 'start', c: 'q' }).text(14, 272, 'one token', { size: 20, anchor: 'start', c: 'q' }).arrow(130, 252, 240, 252, 0)
-  s.arrow(418, 312, 340, 348, 0, { thick: true })
-  s.box(100, 352, 400, 60, 3, ['*mean of the 872 losses: 0.927'], { hatch: true })
+  s.text(14, 64, 'prompt: 85 tokens,', { size: 20, anchor: 'start' }).text(184, 64, 'no loss here', { size: 20, bold: true, c: 'bad', anchor: 'start' })
+  s.box(14, 78, 52, 56, 0, [], { r: 6 }).box(70, 78, 516, 56, 1, ['response: 872 tokens'])
+  s.box(73, 83, 18, 46, 2, [], { r: 3 })
+  s.line(73, 132, 202, 226, 2, { dash: true }).line(91, 132, 584, 226, 2, { dash: true })
+  s.box(200, 228, 386, 112, 2, ['*first response token: "Okay"', 'position 85, loss = \u2212log(its chance)', '= 12.07'])
+  s.text(14, 278, 'zoom in on', { size: 20, anchor: 'start', c: 'q' }).text(14, 304, 'the first one', { size: 20, anchor: 'start', c: 'q' }).arrow(136, 284, 192, 284, 0)
+  s.arrow(393, 344, 340, 380, 0, { thick: true })
+  s.box(100, 384, 400, 60, 3, ['*mean of the 872 losses: 0.927'], { hatch: true })
 })
 
 draw('sk6_line', 330, 'A number line of AIME 2024 scores from 0 to 100. The 1.5B student is at 28.9, the 7B at 55.5, the 14B at 69.7 and the 32B at 72.6. Each step adds less: 26.6, then 14.2, then 2.9 points.', (s) => {
@@ -263,13 +263,13 @@ draw('sk6_balance', 400, 'A balance. On the heavy side, the 32B model that copie
 
 // ------------------------------------------------------------------ part 7
 // Part 7 sketches. Every number is in the text of Part 7.
-draw('sk7_pairs', 392, 'Five answers: A and B are right, x, y and z are wrong. A grid of the ten possible pairs. Seven pairs hold a right answer and three do not, so pass at 2 is 0.7.', (s) => {
+draw('sk7_pairs', 392, 'Five answers: A and B are right, x, y and z are wrong. A grid of the ten possible pairs. Seven pairs hold a right answer and three do not, so the estimate of pass at 2 is 0.7.', (s) => {
   s.text(14, 30, '5 answers, 2 of them right', { size: 22, bold: true, anchor: 'start' })
   ;['A', 'B', 'x', 'y', 'z'].forEach((t, k) => s.circle(40 + k * 62, 72, 44, k < 2 ? 3 : 'bad', t))
   s.text(14, 134, 'every pair you could pick:', { size: 20, anchor: 'start' })
   const P = ['A B', 'A x', 'A y', 'A z', 'B x', 'B y', 'B z', 'x y', 'x z', 'y z']
   P.forEach((t, k) => { const bad = k > 6; s.box(16 + (k % 5) * 116, 150 + Math.floor(k / 5) * 64, 104, 52, bad ? 'bad' : 3, [t], { size: 22, r: 8 }) })
-  s.box(70, 300, 460, 80, 3, ['*7 of 10 pairs hold a right answer', 'pass@2 = 0.7'], { hatch: true })
+  s.box(70, 300, 460, 80, 3, ['*7 of 10 pairs hold a right answer', 'estimated pass@2 = 0.7'], { hatch: true })
 })
 
 draw('sk7_v3r1', 420, 'Before and after, from the same base model. AIME: 39.2 for DeepSeek-V3, 79.8 for DeepSeek-R1. Codeforces percentile: 58.7, then 96.3. MMLU: 88.5, then 90.8. C-SimpleQA: 68.0, then 63.7.', (s) => {
@@ -311,7 +311,7 @@ draw('sk8_curve', 400, 'A number line of rewards from 0 to 2. Two answers sit at
   s.text(X(1), 144, '+0.26', { c: 3, bold: true, size: 21 })
   s.text(X(2), 144, '+1.31', { c: 3, bold: true, size: 21 })
   s.arrow(X(0.75) - 12, 300, 60, 300, 'bad', { thick: true }).arrow(X(0.75) + 12, 300, 548, 300, 3, { thick: true })
-  s.text(150, 332, 'less likely', { c: 'bad', bold: true }).text(396, 332, 'more likely', { c: 3, bold: true })
+  s.text(150, 332, 'reward pushes down', { c: 'bad', bold: true }).text(396, 332, 'reward pushes up', { c: 3, bold: true })
   s.text(300, 380, 'advantage = distance from the mean, divided by the spread', { size: 19.5 })
 })
 draw('sk8_two_runs', 430, 'Before and after training on 200 held-out questions. Base model: right shape 35.5% to 98.5%, right answer 10% to 4%. Instruct model: right shape 55% to 98%, right answer 16.5% to 39.0%.', (s) => {

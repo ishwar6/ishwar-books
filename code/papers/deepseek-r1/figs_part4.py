@@ -134,7 +134,7 @@ b.append(text(x0, y0 + 4 * 44 + 26, 'mean reward 0.5, standard deviation 0.5, so
 F['p4_group'] = svg(x0 + 720, y0 + 4 * 44 + 44,
                     'A group of four sampled answers to one question: two short answers of 300 and 450 tokens are wrong and get '
                     'advantage minus 1; two long answers of 1,200 and 1,500 tokens are right and get advantage plus 1, so RL '
-                    'makes the long, careful answers more likely.', b)
+                    'makes the two long answers more likely.', b)
 
 # ---------- 6. the aha equation, step by step ----------
 b = []
@@ -215,7 +215,7 @@ b.append(f'<rect class="s3" x="{L}" y="{T - 30}" width="10" height="10" rx="2"/>
 b.append(text(L + 16, T - 21, 'Qwen2.5-Math-1.5B (base)', 't-note'))
 b.append(f'<rect class="s1" x="{L + 220}" y="{T - 30}" width="10" height="10" rx="2"/>')
 b.append(text(L + 236, T - 21, 'R1-Distill-Qwen-1.5B', 't-note'))
-b.append(text(L, T + 4 * rowh + 14, 'mean count per answer, same 20 problems x 8 samples for each model', 't-muted'))
+b.append(text(L, T + 4 * rowh + 14, 'mean count per answer, 20 problems x 8 samples', 't-muted'))
 F['p4_reflect'] = svg(L + bw + 80, T + 4 * rowh + 26,
                       'Reflection phrases per answer. ' + '; '.join(
                           f'{w}: base {R["base"]["reflect_per_answer"][w]:.2f}, distill {R["distill"]["reflect_per_answer"][w]:.2f}'

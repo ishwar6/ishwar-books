@@ -1,0 +1,5 @@
+                               mean length  over 3,000 tokens  mean tokens computed per answer
+no stops                             1,365               8.4%                            1,365
+start again, new answer                941               1.9%                            1,496
+start again, same dice               1,365               8.4%                            3,465
+log: go on, recovery is free         1,365               8.4%                            1,365

@@ -73,7 +73,7 @@
   "id": "pass-at-k",
   "name": "Unbiased pass@k",
   "tex": [
-   "\\text{pass@}k = 1 - \\frac{\\binom{n-c}{k}}{\\binom{n}{k}}"
+   "\\widehat{\\text{pass@}k} = 1 - \\frac{\\binom{n-c}{k}}{\\binom{n}{k}}"
   ],
   "kind": "paper",
   "source": "Chen et al. (2021), Codex, Eq. 1, one problem",

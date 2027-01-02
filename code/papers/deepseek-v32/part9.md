@@ -27,7 +27,7 @@ There are two different checks on this page. Keep them apart:
 >
 > The **environment** is the place where the model works, with its tools. The **prompt** is the question. Each of the two can be real or made up. The examiner is the third thing that a task needs.
 >
-> The last words are an honest limit. None of these questions came from people who used the product. So the model practises on what the authors could find or invent, not on what users ask.
+> The last words are an honest limit. The questions were not collected from real use of the product. They were found on the Internet or written by a model.
 
 > [!PAPER] · Table 1 · page 10
 > [![Table 1: number of tasks, environment and prompt source for four agents](/img/papers/deepseek-v32/p9-table1.png)](/img/papers/deepseek-v32/p9-table1.png)
@@ -88,14 +88,14 @@ If the agents are not equally good, each has its own $$p$$, and we multiply thei
 | 10 of 100 times | $$0.9^4 = 65.6\%$$ |
 | 1 of 100 times | $$0.99^4 = 96.1\%$$ |
 
-So easy questions almost vanish and hard ones stay. Practice on a question that you always get right teaches nothing.
+So easy questions almost vanish and hard ones stay. If every try gets the same total reward, no try is better than its group. Then the reward cannot show which try to copy.
 
-But there is a trap. Say that the written answer is **wrong**, and we only compare each try with it. Then every good try is marked wrong, and the question looks very hard. That is why the rule has two halves. The checker must first confirm the answer itself, with its own searches.
+But there is a trap. Say that the written answer is **wrong**, and we only compare each try with it. Then every good try is marked wrong. If no try repeats the wrong answer, the question looks very hard. That is why the rule has two halves. The checker must first confirm the answer itself, with its own searches.
 
 > [!PAPER] · §3.2.3, Search Agent · page 10
 > [![Helpful questions are scored by a model with rubrics](/img/papers/deepseek-v32/p9-rubrics.png)](/img/papers/deepseek-v32/p9-rubrics.png)
 >
-> **What it says:** They add "filtered instances from our existing helpful RL datasets", and "employ a generative reward model to score responses" with rubrics.
+> **What it says:** They add "filtered instances from our existing helpful RL datasets, for which the search tool provides measurable benefits", and "employ a generative reward model to score responses" with rubrics.
 >
 > **What it means:**
 >
@@ -105,7 +105,7 @@ But there is a trap. Say that the written answer is **wrong**, and we only compa
 > - Does it think of the family's needs?
 > - Does it give reasons for its choice?
 >
-> So the search pile has two examiners: a strict one for facts, and a judge with a checklist for helpfulness. The rule "all tries wrong" belongs to the facts only.
+> So the search pile has two kinds of question: facts with one right answer, and advice that a judge scores with a checklist. The rule "all tries wrong" belongs to the facts only.
 
 ## Code: the tests are the examiner
 
@@ -118,7 +118,7 @@ But there is a trap. Say that the written answer is **wrong**, and we only compa
 >
 > On GitHub, an **issue** is a report such as "the total is below zero". A **pull request** is a proposed change that repairs it. Together they make an exercise with its solution.
 >
-> The change is split in two. The **gold patch** is the part that a human wrote to repair the code. The **test patch** is the part that adds tests. The model gets the issue. The tests stay with the examiner.
+> The change is split in two. The **gold patch** is the reference repair that belongs to the issue. The **test patch** brings the tests that check it. The paper does not say which tests the model may see while it practises.
 >
 > Before anyone can repair a program, someone must get it to run. An agent does this. It installs packages, solves version problems, and runs the tests.
 
@@ -131,7 +131,7 @@ When is such an environment good? Two counts decide.
 >
 > **What it means:**
 >
-> This checks the exercise, with the human's repair. The order matters:
+> This checks the exercise, with the reference repair. The order matters:
 >
 > 1. Take the old code with the bug, and add the **new tests**.
 > 2. Run all tests.
@@ -140,7 +140,7 @@ When is such an environment good? Two counts decide.
 > At least one test must go from failing to passing, or the patch repaired nothing that we can see. No test may go from passing to failing, or the patch broke something.
 
 > [!NOTE] A small slip in the words
-> The paper writes "false-to-positive". The usual meaning of F2P is **fail-to-pass**. The [SWE-bench paper](https://arxiv.org/abs/2310.06770), which made the term common, speaks of a test whose "status changes from a fail to pass (henceforth referred to as fail-to-pass test)". The rule itself is the same.
+> The paper writes "false-to-positive". The usual meaning of F2P is **fail-to-pass**. The [SWE-bench paper](https://arxiv.org/abs/2310.06770), which made the term common, speaks of a test whose "status changes from a fail to pass (henceforth referred to as fail-to-pass test)". Both papers use the same idea. Their full recipes are not the same.
 
 ### Watch the rule work
 
@@ -159,7 +159,7 @@ We made a tiny shop with a bug. It takes the coupon off the sum, so a big coupon
 | the gold patch | 0, right | 6, right |
 | the bad patch | 0, right | **0**, wrong |
 
-Both patches repair the bug. But the bad one gives everything away for free as soon as there is a coupon.
+Both patches pass the new test. But the bad one gives everything away for free as soon as there is a coupon.
 
 {{FIG:rk9_tests|Both patches turn the new test green. Only the count of broken tests shows which one is bad.}}
 
@@ -173,10 +173,12 @@ The judge needs only three lines:
 
 The lower half of the picture is **JUnit XML**. JUnit is an old test tool for Java, and its report format became a common language. We used Python's pytest, and it writes the same form. So one program can read the results of Python, Java, Go or PHP tests. That is why the paper names the format. A reader must also notice tests that were skipped: they have not passed.
 
+So our judge also rejects a patch if an old test passed before and is skipped now. The paper does not say what it does with skipped tests.
+
 Later the **model** writes its own patch for the issue. Then all the tests that the gold patch repaired should pass, and no old test may break. The paper does not spell out this second check.
 
 > [!WARNING] A common mistake
-> "All tests pass, so the bug is fixed." Not if the same tests also passed **before** the patch. Then no test looks at the bug. This is why F2P must be more than zero.
+> "All tests pass, so the bug is fixed." Not if the same tests also passed **before** the patch. Then no test shows the bug. This is why F2P must be more than zero.
 
 The paper says that this made "tens of thousands" of environments. Table 1 lists 24,667 code tasks.
 
@@ -185,7 +187,7 @@ The paper says that this made "tens of thousands" of environments. Table 1 lists
 > [!PAPER] · §3.2.3, Code Interpreter Agent · page 11
 > [![The code interpreter tasks use a Jupyter Notebook](/img/papers/deepseek-v32/p9-jupyter.png)](/img/papers/deepseek-v32/p9-jupyter.png)
 >
-> **What it says:** "We utilize Jupyter Notebook as a code interpreter." The problems span "mathematics, logic, and data science", "each requiring the model to leverage code execution capabilities".
+> **What it says:** "We utilize Jupyter Notebook as a code interpreter to address complex reasoning tasks." The problems span "mathematics, logic, and data science", "each requiring the model to leverage code execution capabilities".
 >
 > **What it means:**
 >
@@ -201,12 +203,12 @@ The paper says that this made "tens of thousands" of environments. Table 1 lists
 
 | Pile | Before practice: which tasks stay? | During practice: who checks the answer? |
 |---|---|---|
-| Search, facts | the answer is right and every try is wrong | the stored answer |
-| Search, advice | taken from older data, and filtered | a model with a rubric |
-| Code | F2P above 0 and P2F = 0 for the human's patch | the project's tests |
+| Search, facts | the answer is right and every try is wrong | not stated, probably a comparison with the stored answer |
+| Search, advice | older helpful questions where the search tool measurably helps | a model with a rubric |
+| Code | F2P above 0 and P2F = 0 for the gold patch | not stated, probably the tests |
 | Code interpreter | not stated | not stated |
 
-For facts and code, the paper names the check of the exercise, and the last column is how we read it.
+For facts and code, the paper describes only the check of the exercise. "Probably" marks our own reading.
 
 ## Try it yourself
 
@@ -220,7 +222,11 @@ What does it return? Does the new test pass? The two old tests still pass. So wh
 
 <details><summary>What happens</summary>
 
-It returns 2, not 0. So the new test still fails: F2P = 0. The old tests still pass: P2F = 0. The exercise is rejected, because nothing was repaired. To see it run, put this line in the place of the gold patch in `v32_part9_junit.py`.
+It returns 2, not 0. So the new test still fails: F2P = 0. The old tests still pass: P2F = 0. The exercise is rejected, because nothing was repaired. To see it run, change the line that starts with `GOLD =` in `v32_part9_junit.py` to this, and start the script:
+
+```python
+GOLD = BEFORE.replace('return sum(prices) - coupon', 'return abs(sum(prices) - coupon)')
+```
 
 </details>
 
@@ -232,9 +238,9 @@ It returns 2, not 0. So the new test still fails: F2P = 0. The old tests still p
 
 </details>
 
-<details><summary>Why does a wrong stored answer look like a very hard question?</summary>
+<details><summary>Why can a wrong stored answer look like a very hard question?</summary>
 
-If tries are only compared with the stored answer, every correct try is marked as a failure. So nobody seems to solve it. An independent check of the answer can find this.
+If tries are only compared with the stored answer, every correct try is marked as a failure. If no try repeats the wrong answer, nobody seems to solve it. An independent check of the answer can find this.
 
 </details>
 
@@ -246,7 +252,7 @@ No. Two tests were repaired, but one that passed before is now broken.
 
 <details><summary>Why must we run the new test on the old code too?</summary>
 
-To see it fail there. If it already passes before the patch, it does not look at the bug.
+To see it fail there. If it already passes before the patch, it does not show the bug. Perhaps it runs the faulty line but checks too little: "the total is 0 or less" is also true for -2.
 
 </details>
 
@@ -254,9 +260,9 @@ To see it fail there. If it already passes before the patch, it does not look at
 > - A practice task is an environment, a prompt and an examiner that needs no human.
 > - Table 1 adds up to 85,267 tasks: 59.0% search, 28.9% code, 6.9% code interpreter and 5.2% general.
 > - A search question about facts stays only if its answer is confirmed and every test try is wrong.
-> - With four tries, a question that is solved half of the time stays in only 6.3% of cases.
-> - A code task stays only if the human's patch repairs at least one test and breaks none.
-> - None of the prompts came from real users of the product.
+> - With four independent tries, each with a 50% chance of success, a question stays in only 6.3% of cases.
+> - A code task stays only if the gold patch repairs at least one test and breaks none.
+> - The prompts come from the Internet or from a model. None was collected from real use of the product.
 
 ## The page on one map
 
@@ -301,11 +307,11 @@ The best practice tasks are like this lock. The student must work hard, and the 
 >
 > Step 1 makes the world. Step 2 makes the doors into it. Step 3 writes the exam, and it writes three things together: the task, one worked solution, and a checker.
 >
-> Why may the solution use only the tools? Because the student will have only the tools. If the builder's own solution looks into the database, the task may be impossible from outside. A solution that stays on the tools proves that the exam can be passed.
+> Why may the solution use only the tools? Because the student will have only the tools. If the builder's own solution looks into the database, the task may be impossible from outside. A right solution that stays on the tools proves that the exam can be passed. The checker must be right too: a faulty one can accept a wrong solution.
 
 {{FIG:steps|The solution and the checker test each other. If they disagree, one of them is repaired. If they agree, the task may grow harder.}}
 
-The order matters. They begin with a task that is almost too simple and get it to work. Then they add one rule, repair the solution and the checker, and add the next. If a new rule needs a new look-up, the agent writes a new tool.
+The order matters. They begin with a simple task and get it to work. Then they make it harder again and again, and each time they update the solution and the checker. Adding one rule at a time, as we do below, is one way. If a new rule needs a new look-up, the agent writes a new tool.
 
 ## The example from the paper
 
@@ -318,7 +324,7 @@ The order matters. They begin with a task that is almost too simple and get it t
 >
 > Read it as an examiner. Each wish can be checked with a look-up: is this hotel in this city, is this rating at least 4.0? The form is strict, so a program can read the answer.
 >
-> Now read it as a student. You see no prices. You must call `get_all_hotels_by_city`, then `get_infos_by_hotel` for each hotel, then the same for restaurants and sights. And if you change the hotel of day 2, the other rules of that day change too.
+> Now read it as a student. You see no prices. You can list the hotels of a city with `get_all_hotels_by_city`, and look up the promising ones with `get_infos_by_hotel`. Then do the same for restaurants and sights, until you have a valid plan. And if the new hotel of day 2 is in another price range, the other rules of that day change too.
 
 The rules of day 2 are easier as a table:
 
@@ -341,7 +347,7 @@ We followed the three steps, but our world is smaller and we built it by hand:
 | Tools | 15 | 10 of them, with the same names |
 | Start | "starting from Hangzhou" | left open: any city can be first |
 | Limit for the whole trip | none | 1,900 CNY, our own rule |
-| Who solves it | a language model | a program of ours, **no language model** |
+| Reference solution | a Python function, written by the agent | a Python function, written by us |
 
 - **The database** is SQLite, a small real database. We left out transport, weather, city facts and the submit button, because no rule needs them.
 - **The solution** gets the tools and the trip limit. It has its own copy of the rules, written a second time. So a slip in one copy can show up as a disagreement.
@@ -381,7 +387,11 @@ $$
 60 \times 480^3 = 6{,}635{,}520{,}000
 $$
 
-"Tidy" means that version 1 is already fulfilled. If you fill in names without care, there are about $$5.8 \times 10^{18}$$ forms.
+"Tidy" means that version 1 is already fulfilled. Without that rule there are far more. Keep the three dates. For each day take any of 5 cities, 20 hotels, 30 restaurants for lunch, 30 for dinner, and 20 sights. Repeats and wrong cities are allowed. That gives:
+
+$$
+(5 \times 20 \times 30 \times 30 \times 20)^3 \approx 5.8 \times 10^{18}
+$$
 
 {{FIG:levels|The day-2 rules alone remove about half of the tidy plans. The limit for the whole trip leaves 178,128 of 6.6 billion, far too few to see as a bar.}}
 
@@ -391,29 +401,29 @@ That is the lesson of step 3. You cannot see from the text how rare a right answ
 
 ### To search and to check
 
-{{FIG:rk9_lock|With blind guesses, a right plan takes many tries. Checking one plan takes 12 look-ups.}}
+{{FIG:rk9_lock|With blind guesses, a right plan takes many tries. Checking a whole right plan takes 12 look-ups.}}
 
 | Question | Our measurement |
 |---|---|
 | How rare is a right plan among tidy plans? | 1 in 37,251 |
 | How many tool calls did our careful solution use? | 86 |
-| How many look-ups does one check need? | $$3 \times 4 = 12$$, for 3 days with 4 places each |
+| How many look-ups does the check of a right plan need? | $$3 \times 4 = 12$$, for 3 days with 4 places each |
 
 Our solution asked once for the cities, 15 times for lists of places, and 70 times for the facts of one place. Then it put together all 480 days of each city and sorted them by price. Last, it joined the cheapest days that obey the rules. The first whole trip that it tried cost 1,746 CNY and was right.
 
-So a good method makes a rare answer easy to find, for a **program**. A language model must do the same with its own words. It must ask for 70 places, remember the prices, and make no slip. That is the skill which the task trains.
+So a good method makes a rare answer easy to find, for a **program**. A language model must plan its own search. It need not ask for all 70 places, and it can stop at the first right plan. With only three of the five cities, our program finds the same trip with 52 calls. But the model must choose what to ask, use the earlier results, and keep all the rules in view.
 
 <details><summary>Is 1 in 37,251 true in practice? We guessed until it worked</summary>
 
 If a guess is right with chance $$q$$, the average wait is $$1/q$$ guesses, here 37,251. We played 40 rounds of blind guessing, and it took 28,205 tidy guesses on average. Is that too far off? For 40 rounds, the average typically moves by about $$37{,}251 / \sqrt{40} = 5{,}890$$. We are 1.5 such steps away, so it is normal luck.
 
-One check took 13 millionths of a second on this Mac.
+One check of our right plan took 19 millionths of a second on this Mac, on average over 20,000 checks. Some wrong plans are thrown out after fewer look-ups.
 
 </details>
 
 ### Can the examiner be fooled?
 
-An examiner who can be fooled is dangerous. The model will find the hole, because the hole gives points. So we gave our checker five wrong plans. One had the same place for lunch and dinner. Others had a hotel in another city, a hotel that does not exist, only two days, or too high a price. It caught all five.
+An examiner who can be fooled is dangerous. The model may find the hole, because the hole gives points. So we gave our checker five wrong plans. One had the same place for lunch and dinner. Others had a hotel in another city, a hotel that does not exist, only two days, or too high a price. It caught all five.
 
 It also refuses an answer with a broken form, such as a list where a name should be.
 
@@ -427,7 +437,7 @@ And one cheating solution tried to read the database itself. It got an error, be
 
 ## Try it yourself
 
-Make the trip limit tighter, from 1,900 to 1,700 CNY. First guess: how many of the 178,128 right plans are left, about half, or far fewer? Then count them in Python:
+Make the trip limit tighter, from 1,900 to 1,700 CNY. First guess: how many of the 178,128 right plans are left, about half, or far fewer? Then count them. Start Python in the folder with our scripts, with NumPy installed. The third number of `counts` is the number of plans that obey all the rules:
 
 ```python
 from v32_part9_trip import build_db, counts
@@ -469,8 +479,8 @@ No. It shows that blind guessing is slow. Our program found a right plan with 86
 > [!TAKEAWAYS]
 > - For general skills, an agent built 1,827 small worlds with 4,417 tasks.
 > - It writes the data, the tools, and then the task with a solution and a checker.
-> - The solution may use only the tools. If it passes the checker, the task can be solved from outside.
-> - In our miniature, one tidy plan in 37,251 is right, and a check takes 12 look-ups.
+> - The solution may use only the tools. If it passes a **correct** checker, the task can be solved from outside.
+> - In our miniature, one tidy plan in 37,251 is right, and the check of a right plan takes 12 look-ups.
 > - The day-2 rules alone let 46% of our tidy plans through. A rare answer and a hard task are not the same.
 > - A good checker looks up every fact itself.
 
@@ -478,7 +488,7 @@ No. It shows that blind guessing is slow. Our program found a right plan with 86
 
 {{MAP:v32-trip-planning-task}}
 
-We know that our task can be solved, because we solved it. But does a **model** ever solve it? And does practice on invented trips help with real work? The next page has the paper's numbers.
+We know that our task can be solved, because we solved it. The paper gives no result for its own trip example. But it tested models on 50 tasks of this kind, and it asked if such practice helps on other tests. The next page has the numbers.
 
 ## The paper and the code
 
@@ -487,13 +497,13 @@ We know that our task can be solved, because we solved it. But does a **model** 
 <!--PAGE
 slug: v32-do-the-tasks-work
 title: "Do the Invented Tasks Work? Pass@k, Table 5 and Figure 5"
-description: "How 100 tries decide which tasks stay, what four tries tell about a set of tasks, and whether practice in invented worlds helps elsewhere."
+description: "How the pass@100 filter decides which tasks stay, what four tries tell about a set of tasks, and whether practice in invented worlds helps elsewhere."
 covers: "§3.2.3 (pass@100), §4.3, Table 5, Figure 5"
 -->
 
-A teacher writes a new exam and asks: is it any good? She gives it to a hundred students. If nobody passes, the exam may be broken. If everybody passes, it teaches nothing. And if students pass it but still fail in real life, it was the wrong exam.
+A teacher writes a new exam and asks: is it any good? She gives it to a hundred students. If nobody passes, the exam may be broken. If everybody passes, the pass marks alone cannot say whose answer was better. And if students pass it but still fail in real life, it was the wrong exam.
 
-The paper asks these three questions about its [invented tasks](v32-trip-planning-task.md).
+The paper asks such questions about its [invented tasks](v32-trip-planning-task.md).
 
 ## One pass in a hundred tries {§3.2.3}
 
@@ -504,9 +514,9 @@ The paper asks these three questions about its [invented tasks](v32-trip-plannin
 >
 > **What it means:**
 >
-> Think of 100 tries at each task. If none passes, throw the task away. Perhaps the task is impossible, or perhaps the checker has a mistake. In both cases it gives no reward and teaches nothing, like the group of failed tries in [the cold start](v32-cold-start.md#a-group-needs-one-good-try).
+> Think of 100 tries at each task. If none passes, throw the task away. Perhaps the task is impossible, or perhaps the checker has a mistake. In both cases no try gets the reward for success, so that reward cannot say which try is better. It is like the group of failed tries in [the cold start](v32-cold-start.md#a-group-needs-one-good-try).
 >
-> The paper does not describe the details, such as which model made the tries or if there were exactly 100.
+> The paper says that this step used DeepSeek-V3.2. It does not say how the tries were made, or if there were exactly 100 for each task. **From here on, we assume 100 independent tries.**
 
 > [!DEFINITION] Pass@k
 > The chance that **at least one** of $$k$$ tries passes. Pass@1 is the usual score. [The R1 series](/papers/deepseek-r1/r1-pass-at-k-voting-and-table-4) uses it for maths problems.
@@ -521,14 +531,14 @@ Work it out for a hard task with $$p = 1\%$$ and $$k = 100$$: $$0.99^{100} = 0.3
 
 What does this 63.4% count? Imagine that you repeat the **whole** experiment, 100 tries each time, again and again. In about 63 of 100 experiments at least one try passes, and the task stays. In the other 37 it is thrown away by bad luck.
 
-{{FIG:keep|Impossible tasks never stay. Tasks with a 3% chance almost always stay. In between, luck decides.}}
+{{FIG:keep|Tasks with no chance never stay. Tasks with a 3% chance almost always stay. In between, luck decides.}}
 
 What this filter can do, and what it cannot:
 
-- **It removes impossible tasks.** With $$p = 0$$, nothing passes.
+- **It removes tasks that no try passes.** With $$p = 0$$, nothing passes. An impossible task goes too, if the checker is correct.
 - **It also removes some good, very hard tasks.** At $$p = 0.1\%$$, only 9.5% of them stay.
 - **It does not remove easy tasks.** A task that always passes stays too.
-- **It does not see a fooled checker.** If a wrong plan passes by mistake, the task looks solvable. It stays, and it teaches the trick.
+- **It does not see a fooled checker.** If a wrong plan passes by mistake, the task looks solvable. It stays, and practice may reward the trick.
 
 ### Two filters that pull in opposite directions
 
@@ -537,7 +547,7 @@ On [the first page of this part](part-9-practice-tasks-for-agents.md#why-must-al
 | Task | It stays if | The filter removes |
 |---|---|---|
 | a search question about facts | the answer is right and **all** of a few tries fail | what is too easy |
-| a general task | **at least one** of 100 tries passes | what looks impossible |
+| a general task | **at least one** try passes (100 tries in our example) | what looks impossible |
 
 The best practice lies between the two. And remember: "no try passed" is not a proof that the task is impossible.
 
@@ -546,7 +556,7 @@ The best practice lies between the two. And remember: "no try passed" is not a p
 > [!PAPER] · §4.3 · page 15
 > [![The two questions of the experiment](/img/papers/deepseek-v32/p9-two-questions.png)](/img/papers/deepseek-v32/p9-two-questions.png)
 >
-> **What it says:** "First, are synthetic tasks sufficiently challenging for reinforcement learning? Second, how well do these synthetic tasks generalize?"
+> **What it says:** "First, are synthetic tasks sufficiently challenging for reinforcement learning? Second, how well do these synthetic tasks generalize, i.e., can they transfer to different downstream tasks or real-world environments?"
 >
 > **What it means:**
 >
@@ -559,9 +569,9 @@ The best practice lies between the two. And remember: "no try passed" is not a p
 >
 > **What it means:**
 >
-> The tasks are not too easy: even the best model fails 38 of 100 first tries. They are not impossible either. The model that helped to build these worlds passes only 12%. So you can build an exam that you cannot pass yourself, if a checker tells you what is right.
+> The tasks are not too easy: even the best model fails about 38 of 100 single tries. They are not impossible either. The model that helped to build these worlds passes only 12%. So a model can help to build tasks that it rarely solves in a single try.
 >
-> Keep the size in mind. If 50 tasks are tried once each, a score of 62% can be off by about 13 points by luck alone. More tries for each task make this smaller, but 50 tasks stay a small sample.
+> Keep the size in mind. Say that 50 random tasks are tried once each. Then the usual 95% range around a score of 62% is about 13 points up or down. More tries for each task remove only a part of this luck. The choice of just 50 tasks stays.
 
 ## What more tries tell us
 
@@ -584,7 +594,9 @@ Now the same comparison for Table 5:
 | Gemini 3.0 Pro | 76.0% | 65% | 94.2% | 74% |
 | GPT-5-Thinking | 85.6% | 75% | 97.9% | 82% |
 
-All eight values of the paper are lower. So the tasks are probably far from equal: some are solved nearly always, and some nearly never. More tries help with the middle group and do little for the rest. For practice the middle group is good news. Where tries sometimes pass and sometimes fail, a model has something to compare.
+All eight values of the paper are lower. So the tasks are probably far from equal: some are much easier than others. The table cannot tell us how the chances are spread. For example, 15 tasks with a chance of 12% and 35 tasks with 83% would also give 62%, 75% and 82%. Tries on one task that are not independent, and the luck of 50 tasks, can add to the gap.
+
+For practice, the tasks between "always" and "never" are good news. Where tries sometimes pass and sometimes fail, a model has something to compare.
 
 <details><summary>For readers who like mathematics: the gap at two tries is a variance</summary>
 
@@ -604,7 +616,7 @@ Now turn it around for GPT-5. The formula gives 85.6%, the table says 75%. So we
 
 <details><summary>How many tasks were never solved? A guess from Table 5</summary>
 
-Gemini's 51% of 50 tasks would be 25.5 tasks, and there are no half tasks. So each task was tried more than once. All four pass@4 values **are** whole numbers of tasks: 13, 31, 37 and 41. This fits exactly four tries for each task. That is **our guess**, not a statement of the paper.
+Gemini's 51% of 50 tasks would be 25.5 tasks, and there are no half tasks. So one yes or no for each task cannot give this number. Probably the authors took the average of several tries. All four pass@4 values **are** whole numbers of tasks: 13, 31, 37 and 41. This fits exactly four tries for each task. That is **our guess**, not a statement of the paper.
 
 Say that a task was solved in $$c$$ of 4 tries. Then pass@2 asks: if I pick 2 of the 4 tries, how often is at least one a success? There are 6 pairs, and $$\binom{4-c}{2}$$ of them hold only failures:
 
@@ -628,18 +640,20 @@ If our guess is right, GPT-5 never solved 9 of the 50 tasks. With equal tasks it
 </details>
 
 > [!WARNING] A common mistake
-> Never compute pass@4 from an average pass@1. It gives the best case, in which all tasks are equally hard and the tries are independent. Real sets are mixed, so the true value is lower.
+> Never compute pass@4 from an average pass@1. If the tries on each task are independent, the formula gives the highest possible value: the one for equally hard tasks. A mixed set of tasks lies below it.
 
 ## Does the practice help elsewhere? {§4.3}
 
 > [!PAPER] · §4.3 · page 15
 > [![The experiment: RL only on synthetic tasks, without thinking](/img/papers/deepseek-v32/p9-only-synthetic.png)](/img/papers/deepseek-v32/p9-only-synthetic.png)
 >
-> **What it says:** "We conduct RL only on synthetic agentic tasks in non-thinking mode." They compare with V3.2-SFT, the start, and with V3.2-Exp, "trained with RL only in search and code environments".
+> **What it says:** To keep other effects out, "we conduct RL only on synthetic agentic tasks in non-thinking mode". They compare with V3.2-SFT, the start, and with V3.2-Exp, "trained with RL only in search and code environments".
 >
 > **What it means:**
 >
 > RL, reinforcement learning, is practice with a score. SFT is the model before this practice. From there, it practises only in invented worlds, and then it takes other exams. They turn thinking off, so that longer thinking cannot explain a gain.
+>
+> "Only in search and code" is about the **agent** practice of V3.2-Exp. Section 3 says that this model also practised reasoning and human alignment.
 
 The exams are three public tests. [τ²-bench](https://arxiv.org/abs/2506.07982) plays customer service for an airline, a shop and a phone company. MCP-Mark and MCP-Universe give the model tools from real programs: files, a PostgreSQL database, finance data, maps, 3D design.
 
@@ -650,7 +664,7 @@ The exams are three public tests. [τ²-bench](https://arxiv.org/abs/2506.07982)
 >
 > **What it means:**
 >
-> Start with one chart, the overall score on τ²-bench. Higher is better: 0.8 means that 80 of 100 tasks are solved.
+> Start with one chart, the overall score on τ²-bench. Higher is better. Table 2 defines this score as the average of the three success rates for airline, shop and phone company. So 0.8 means 80% on average over the three.
 >
 > 1. The green dashes are the start, SFT. They lie near 0.55.
 > 2. The blue line is the model during practice. After about 1,900 steps it ends near 0.83.
@@ -669,20 +683,22 @@ We read some values from the charts by eye, so take them as rough:
 | MCP-Universe, finance | 0.47 | 0.46 | 0.63 |
 | MCP-Universe, 3D design | 0.13 | 0.15 | 0.38 |
 
+One thing does not add up. The three τ²-bench lines of V3.2-Exp average about 0.52 (0.505, 0.70 and 0.36), but its overall line is near 0.46. The paper does not explain the difference.
+
 > [!PAPER] · §4.3 · page 16
 > [![RL only on code and search does not help on these tests](/img/papers/deepseek-v32/p9-no-transfer.png)](/img/papers/deepseek-v32/p9-no-transfer.png)
 >
-> **What it says:** "Restricting RL to code and search scenarios does not improve performance on these benchmarks."
+> **What it says:** In contrast, "restricting RL to code and search scenarios does not improve performance on these benchmarks".
 >
 > **What it means:**
 >
-> In this experiment, practice on invented tasks raised the scores on other tests. The model with practice on search and code did not score higher there than the start.
+> In this experiment, practice on invented tasks raised the scores on other tests. V3.2-Exp, with agent practice on search and code, showed no steady gain over the start. It is a little higher in three charts (airline, location, 3D design), and equal or lower in the rest.
 >
 > Why? Perhaps the invented tasks taught it to combine strange tools and to follow several rules at once. That is a guess. The experiment does not test the reason.
 
 It is a strong result for the smallest pile of Table 1. But read it with four doubts in mind:
 
-1. **The black line is not a perfect control.** V3.2-Exp is another model. It differs in more than its practice tasks.
+1. **The black line is not a perfect control.** V3.2-Exp is another model. It differs in more than its agent tasks.
 2. **The first blue point is already high.** On τ²-bench it stands near 0.67, while the start is at 0.55. The paper does not explain this early jump.
 3. **The lines are noisy.** On 3D design, the score falls and rises by 0.1 between points. The charts show no error bars.
 4. **The authors ran the tests themselves.** For the two MCP tests, they used their own version of the environment (§4.1).
@@ -699,9 +715,9 @@ Pass@1 is 50%. For two tries, the tasks give 1, 0.75, 0.75 and 0, so pass@2 is 6
 
 ## Check yourself
 
-<details><summary>A task passes in 1 of 1,000 tries. Will the pass@100 filter keep it?</summary>
+<details><summary>Each try at a task passes with a chance of 0.1%. How often does at least one of the next 100 tries pass?</summary>
 
-Usually not. 1 - 0.999^100 = 9.5%.
+In 1 - 0.999^100 = 9.5% of cases. So the filter usually throws this task away.
 
 </details>
 
@@ -713,7 +729,7 @@ Tasks that are too easy, and tasks whose checker accepts a wrong answer.
 
 <details><summary>Why is the paper's pass@4 lower than the formula with the average?</summary>
 
-The tasks are not equally hard. Some are almost never solved, and more tries do not help there.
+The likely main reason: the tasks are not equally hard. For a very hard task, a few more tries help little. Luck, and tries that are not independent, may add to the gap.
 
 </details>
 
@@ -725,17 +741,17 @@ The search filter looks for questions that are not too easy, and its answer is c
 
 <details><summary>What does Figure 5 compare with the blue line?</summary>
 
-The model before practice (SFT), and V3.2-Exp, which practised only on search and code.
+The model before practice (SFT), and V3.2-Exp, whose agent practice was only on search and code.
 
 </details>
 
 > [!TAKEAWAYS]
 > - A general task stays only if its pass@100 is not zero: at least one try passes.
-> - The chance is $$1-(1-p)^k$$: with a 1% chance for each try, a task stays in 63.4% of cases.
-> - The filter removes impossible tasks. It does not see easy tasks or a fooled checker.
-> - On 50 sampled tasks, V3.2-Exp passes 12% and GPT-5-Thinking 62% at the first try.
-> - Four tries help less than the formula says, because the tasks differ: some are solved nearly always, some nearly never.
-> - Practice only in invented worlds raised the scores on three outside tests. The model with practice on search and code showed no such gain.
+> - The chance is $$1-(1-p)^k$$: with 100 independent tries and a 1% chance for each, a task stays in 63.4% of cases.
+> - The filter removes tasks that no try passes. It does not see easy tasks or a fooled checker.
+> - On 50 sampled tasks, V3.2-Exp passes 12% and GPT-5-Thinking 62% for a single try.
+> - Four tries help less than the formula says. Tasks of different difficulty can explain this.
+> - Practice only in invented worlds raised the scores on three outside tests. V3.2-Exp, with agent practice only on search and code, showed no steady gain.
 
 ## The page on one map
 
@@ -745,4 +761,4 @@ The training is complete: a fast reader, stable practice, and many worlds to pra
 
 ## The paper and the code
 
-[The paper](https://arxiv.org/abs/2512.02556) · [SWE-bench](https://arxiv.org/abs/2310.06770) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-v32)
+[The paper](https://arxiv.org/abs/2512.02556) · [Chen et al. (2021), how to estimate pass@k for code](https://arxiv.org/abs/2107.03374) · [our scripts for this series](https://github.com/ishwar6/ishwar-books/tree/main/code/papers/deepseek-v32)

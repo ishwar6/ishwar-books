@@ -1,0 +1,16 @@
+the bars of Figure 5, with plan (a) = 100
+  orders in 17.2, step 1 29.1, between 4.6, step 2 14.5, plates out 34.5
+  all computing 48.3, all travel 51.7
+plan (b): time 70.3, speedup 1.42
+plan (c): time 52.2, speedup 1.92
+our simulation with the same times, without gaps:
+    1 waves: time 100.0, speedup 1.00
+    2 waves: time  74.1, speedup 1.35
+    3 waves: time  65.5, speedup 1.53
+    4 waves: time  61.2, speedup 1.63
+    8 waves: time  54.7, speedup 1.83
+   16 waves: time  52.6, speedup 1.90
+   32 waves: time  52.2, speedup 1.92
+   64 waves: time  51.9, speedup 1.93
+  256 waves: time  51.8, speedup 1.93
+the limit, if the longer job never waits: 1.93

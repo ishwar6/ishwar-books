@@ -1,0 +1,9 @@
+Qwen/Qwen2.5-0.5B, 48 pieces of Wikipedia, 1,921 tokens read, 1 more given, then 64 tokens scored
+what it may remember                        entries    loss   worse than everything in
+everything                                    1,921   2.430
+first + newest 128 + averages of 4              577   2.785                46 of 48
+first + newest 128 + averages of 128            143   2.802                46 of 48
+only the first + newest 128                     129   2.802                46 of 48
+better than only first + newest 128 by (standard error over the pieces in brackets):
+  averages of   4: +0.016286 (0.004575)
+  averages of 128: -0.000004 (0.000164)

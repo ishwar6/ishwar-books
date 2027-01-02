@@ -4,15 +4,17 @@ No model runs here. It reads the saved answers of r1_part6_eval.py and does exac
 1. The standard error of a benchmark score, for the scores that the articles compare.
 2. The error bar of our own 16-problem run of Part 6, computed from the 16 per-problem scores.
 3. The chance that a majority vote over k samples is right, by exact sums over all vote counts.
-4. A search over a small tree of 27 answers, with a good and with a blind value model."""
-import itertools, json, math, os
+4. A search over a small tree of 27 answers, with a good and with a blind value model.
+5. The saved answers of r1_part7_gen.py, graded again with a looser rule."""
+import itertools, json, math, os, re
 from common import Log, save, RESULTS
 
 log = Log('r1_part7_stats')
 
 
 def se(p, n):
-    """Largest standard error of a mean score p over n questions: sqrt(p (1 - p) / n)."""
+    """Estimated standard error of a mean score over n independent questions: sqrt(p (1 - p) / n), with p the measured score.
+    With the true mean in place of p, it is the largest value the error can have."""
     return math.sqrt(p * (1 - p) / n)
 
 
@@ -79,16 +81,16 @@ def search(judge, rounds, width=3):
 
 if __name__ == '__main__':
     out = {}
-    log('== 1. largest standard error of a score, sqrt(p (1 - p) / n), in points')
+    log('== 1. estimated standard error of a score, sqrt(p (1 - p) / n) with the measured score p, in points')
     for name, p, n in [('R1, AIME 2024', .798, 30), ('o1-1217, AIME 2024', .792, 30), ('V3, AIME 2024', .392, 30),
                        ('Distill-Qwen-32B, AIME', .726, 30), ('R1-Zero-Qwen-32B, AIME', .470, 30), ('QwQ-32B-Preview, AIME', .500, 30),
                        ('Distill-Qwen-14B, AIME', .697, 30), ('Distill-Qwen-32B, MATH-500', .943, 500), ('R1-Zero-Qwen-32B, MATH-500', .916, 500)]:
         out[name] = round(100 * se(p, n), 2)
-        log(f'  {name:28s} {100 * p:5.1f}  n = {n:3d}  standard error at most {100 * se(p, n):.1f}  1.96 x = {196 * se(p, n):.1f}')
+        log(f'  {name:28s} {100 * p:5.1f}  n = {n:3d}  standard error about {100 * se(p, n):.1f}  1.96 x = {196 * se(p, n):.1f}')
     for a, pa, b, pb, n in [('R1', .798, 'o1-1217', .792, 30), ('R1', .798, 'V3', .392, 30), ('Distill-32B', .726, 'Zero-32B', .470, 30), ('QwQ', .5, 'Zero-32B', .470, 30),
                             ('Distill-32B', .726, 'Distill-14B', .697, 30), ('Distill-32B', .943, 'Zero-32B', .916, 500)]:
         d = math.hypot(se(pa, n), se(pb, n))
-        log(f'  {a} - {b} (n = {n}): gap {100 * (pa - pb):.1f} points, standard error at most {100 * d:.1f}, gap / error = {(pa - pb) / d:.2f}')
+        log(f'  {a} - {b} (n = {n}): gap {100 * (pa - pb):.1f} points, standard error if independent about {100 * d:.1f}, gap / error = {(pa - pb) / d:.2f}')
 
     from r1_part6_regrade import grade_answer
     rows = [json.loads(l) for l in open(os.path.join(RESULTS, 'part6_eval_gen.jsonl'))]
@@ -122,4 +124,25 @@ if __name__ == '__main__':
         hit = N.get(RIGHT, 0)
         out['tree'][f'{judge}{width}'] = dict(first=first, root=root, right_visits=hit)
         log(f'  judge {judge:5s}, {width} children allowed: right answer first reached in round {first}, visits of it in 60 rounds {hit}, visits of the three first steps {root}')
+
+    log('\n== 5. the saved answers of r1_part7_gen.py, graded again: a right box anywhere in the answer counts')
+    from math_verify import parse, verify
+    raw = json.load(open(os.path.join(RESULTS, 'r1_part7_gen_raw.json')))
+    graded = json.load(open(os.path.join(RESULTS, 'r1_part7_gen.json')))
+    out['boxes'] = {}
+
+    def right_box(text, gold):
+        """True if any closed \\boxed{...} in the text equals the gold answer."""
+        boxes = re.findall(r'\\boxed\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}', text)
+        return any(verify(gold, parse('$' + b + '$')) for b in boxes)
+
+    for mode in ('greedy', 'sample', 'fewshot'):
+        rows = [(parse('$' + r['problem']['answer'] + '$'), o) for r in raw[mode]['rows'] for o in r['outputs']]
+        n, strict = len(rows), round(graded[mode]['accuracy'] * len(rows))
+        loose = sum(right_box(o['text'], g) for g, o in rows)
+        boxed = sum('</think>' in o['text'] and right_box(o['text'].split('</think>')[-1], g) for g, o in rows)
+        cut = [(g, o) for g, o in rows if not o['finished']]
+        early = sum(right_box(o['text'].split('</think>')[0], g) for g, o in cut)
+        out['boxes'][mode] = dict(n=n, after_think=strict, after_think_boxed=boxed, anywhere=loose, cut=len(cut), cut_with_right_box=early)
+        log(f'  {mode:8s}  accepted after </think> {strict}/{n} (with a right box there {boxed}/{n}), right box anywhere {loose}/{n};   cut answers {len(cut)}, with a right box in the thinking {early}')
     save('r1_part7_stats', out)

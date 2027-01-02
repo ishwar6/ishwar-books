@@ -27,12 +27,12 @@ log('1. MEMORY on one H100 (80 GB), Llama 3.1 8B in BF16')
 log(f'   usable: 80 GB x {util} = {H100["mem_bytes"] * util / 1e9:.1f} GB')
 log(f'   weights: {M["params"] / 1e9:.2f} B params x 2 bytes = {weights_bf16 / 1e9:.2f} GB')
 log(f'   reserve for activations and runtime (assumption): {reserve / 1e9:.1f} GB')
-log(f'   KV cache space: {kv_space / 1e9:.1f} GB / {kv_tok:,} bytes per token = {tokens_bf16:,.0f} tokens')
+log(f'   KV cache space: {kv_space / 1e9:.2f} GB / {kv_tok:,} bytes per token = {int(tokens_bf16):,} tokens')
 weights_fp8 = M['params'] * 1
 kv_space8 = H100['mem_bytes'] * util - weights_fp8 - reserve
 tokens_fp8 = kv_space8 / (kv_tok / 2)
-log(f'   with FP8 weights and FP8 KV: weights {weights_fp8 / 1e9:.2f} GB, KV space {kv_space8 / 1e9:.1f} GB '
-    f'/ {kv_tok // 2:,} B = {tokens_fp8:,.0f} tokens ({tokens_fp8 / tokens_bf16:.1f}x)')
+log(f'   with FP8 weights and FP8 KV: weights {weights_fp8 / 1e9:.2f} GB, KV space {kv_space8 / 1e9:.2f} GB '
+    f'/ {kv_tok // 2:,} B = {int(tokens_fp8):,} tokens ({tokens_fp8 / tokens_bf16:.1f}x)')
 OUT['memory'] = dict(util=util, reserve=reserve, weights_bf16=weights_bf16, kv_bytes_per_token=kv_tok,
                      kv_space=kv_space, kv_tokens=tokens_bf16, weights_fp8=weights_fp8, kv_space_fp8=kv_space8, kv_tokens_fp8=tokens_fp8)
 
@@ -44,7 +44,7 @@ L = lam * W
 kv_need = L * (p_in + p_out / 2) * kv_tok
 log()
 log(f'2. TRAFFIC (assumed): {lam:.0f} requests/s at peak, {p_in} prompt and {p_out} output tokens on average')
-log(f'   prefill work: {lam * p_in:,.0f} tokens/s;  decode work: {lam * p_out:,.0f} tokens/s')
+log(f'   prefill work: {lam * p_in:,.0f} tokens/s;  output: {lam * p_out:,.0f} tokens/s, {lam * (p_out - 1):,.0f} of them in decode steps')
 log(f"   Little's law with W = 0.5 s + {p_out - 1} x {tpot_guess * 1000:.0f} ms = {W:.1f} s: L = {lam:.0f} x {W:.1f} = {L:.0f} requests in flight")
 log(f'   their KV cache (prompt + half the answer each): {L:.0f} x {p_in + p_out // 2} x {kv_tok // 1024} KiB = {kv_need / 1e9:.1f} GB '
     f'({kv_need / kv_space * 100:.0f}% of the KV space)')
@@ -141,19 +141,21 @@ best = next(r for r in cap['BF16']['rows'] if r['rate'] == cap['BF16']['max_rate
 pf_s = best['prefill_tokens'] * pf_flops / H100['bf16_flops']      # prefill share of busy time, at the roofline
 dec_s = best['busy_s'] - pf_s
 in_us, out_us = pf_s / best['prefill_tokens'] * 1e6, dec_s / best['decode_tokens'] * 1e6
-log(f'   GPU busy {best["busy_s"]:.0f} s for {best["prefill_tokens"]:,} prompt tokens and {best["decode_tokens"]:,} generated tokens')
-log(f'   prompt tokens: {pf_s:.0f} s -> {in_us:.1f} us each;  generated tokens: {dec_s:.0f} s -> {out_us:.1f} us each '
+log(f'   GPU busy {best["busy_s"]:.0f} s for {best["prefill_tokens"]:,} prompt tokens and {best["decode_tokens"]:,} decode tokens (the first token of each answer comes from its prefill)')
+log(f'   prompt tokens: {pf_s:.0f} s -> {in_us:.1f} us each;  decode tokens: {dec_s:.0f} s -> {out_us:.1f} us each '
     f'(ratio {out_us / in_us:.1f}x)')
 cost_rows = []
 for price in (2.0, 3.0, 4.0):
     usd_us = price / 3600 / 1e6
     row = {'price': price, 'input_per_M': in_us * usd_us * 1e6, 'output_per_M': out_us * usd_us * 1e6}
     cost_rows.append(row)
-    log(f'   ${price:.2f}/GPU-hour: ${row["input_per_M"]:.3f} per 1M prompt tokens, ${row["output_per_M"]:.3f} per 1M generated tokens '
+    log(f'   ${price:.2f}/GPU-hour: ${row["input_per_M"]:.3f} per 1M prompt tokens, ${row["output_per_M"]:.3f} per 1M decode tokens '
         '(at the roofline, full utilisation)')
 per_req = 2.0 / 3600 / best['throughput_rps']
-log(f'   per request at $2/GPU-hour: ${per_req:.7f} (${per_req * 1000:.4f} per 1,000 requests)')
-log(f'   GPU time of an average request, 1,000 prompt + 250 generated tokens: 1,000 x {in_us:.1f} + 250 x {out_us:.1f} = {1000 * in_us + 250 * out_us:,.0f} us')
+log(f'   this simulated traffic at $2/GPU-hour, with the slow end of the run: ${per_req * 1000:.4f} per 1,000 requests')
+log(f'   GPU time of an average request, 1,000 prompt + 250 generated tokens (the prefill gives the first): '
+    f'1,000 x {in_us:.1f} + 249 x {out_us:.1f} = {1000 * in_us + 249 * out_us:,.0f} us,')
+log(f'      at $2/GPU-hour ${(1000 * in_us + 249 * out_us) * 2 / 3600 / 1e6 * 1000:.4f} per 1,000 such requests')
 # The average price per generated token does not hold for long answers: every step reads all the notes written so far.
 for n_out in (250, 4000):
     reads = (n_out - 1) * 1000 + (n_out - 1) * (n_out - 2) / 2
@@ -162,4 +164,18 @@ for n_out in (250, 4000):
 for util_ in (0.5, 0.3):
     log(f'   at {util_ * 100:.0f}% average utilisation (traffic is not always at peak): costs x {1 / util_:.1f}')
 OUT['cost'] = {'busy_s': best['busy_s'], 'prefill_s': pf_s, 'decode_s': dec_s, 'in_us': in_us, 'out_us': out_us, 'rows': cost_rows}
+
+# ---------------------------------------------------------------- 7. the same rates with other random requests
+log()
+log('7. OTHER SAMPLES: share of requests inside the SLO (evictions), seeds 11, 12, 13, 14; seed 12 is the one of section 4')
+OUT['samples'] = []
+for fp8, rate in ((False, 30), (True, 75), (True, 80)):
+    got = []
+    for seed in (11, 12, 13, 14):
+        reqs = poisson_workload(rate, max(3000, rate * 120), seed=seed, **WL)
+        e = Engine(cost_for(fp8), budget=8192, max_seqs=1024, kv_capacity=int(tokens_fp8 if fp8 else tokens_bf16))
+        e.cost.engine = e; run(reqs, [e])
+        got.append({'seed': seed, 'slo': summarize(reqs, **SLO)['slo_attainment'], 'preemptions': e.preemptions})
+    OUT['samples'].append({'fp8': fp8, 'rate': rate, 'seeds': got})
+    log(f'   {"FP8" if fp8 else "BF16":>4} {rate} requests/s: ' + '  '.join(f'{g["slo"] * 100:5.1f}% ({g["preemptions"]})' for g in got))
 log.save(OUT)

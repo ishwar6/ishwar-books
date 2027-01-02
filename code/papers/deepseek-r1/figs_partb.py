@@ -91,7 +91,7 @@ def rlhf():
               text(x + 80, 336, out, 't-note', 'middle')]
         b.append(line(415, 164, x + 80, 248, 'edge', 'ah'))
     b += [box(560, 108, 180, 74, 'box-2'), text(650, 134, 'PPO update', 't-title', 'middle'),
-          text(650, 154, 'advantage = reward', 't-muted', 'middle'), text(650, 170, 'minus baseline, clipped', 't-muted', 'middle')]
+          text(650, 154, 'the smaller of r x A', 't-muted', 'middle'), text(650, 170, 'and clip(r) x A', 't-muted', 'middle')]
     b.append(arrow(472, 145, 558, 145))
     b.append(line(650, 106, 650, 70, 'path'))
     b.append(line(650, 70, 235, 70, 'path'))
@@ -99,7 +99,8 @@ def rlhf():
     b.append(text(440, 62, 'new weights for the policy', 't-tick', 'middle'))
     b += legend(20, 30, [('box-on', 'trained (two big models)'), ('box-1', 'frozen (two more models)')])
     return svg(760, 350, 'RLHF with PPO. The policy writes a response. A frozen reference model gives a KL penalty, a frozen '
-               'reward model gives a score, and a trained critic gives a baseline. PPO uses them to update the policy.', b)
+               'reward model gives a score, and a trained critic gives a baseline. For each token, PPO takes the smaller of ratio times '
+               'advantage and clipped ratio times advantage, and updates the policy.', b)
 
 
 F['pb_rlhf'] = rlhf()
@@ -157,7 +158,8 @@ def cot():
     b = hbars(20, 40, items, 470, row_h=34, cls='s2', label_w=130, fmt=lambda v: f'{100 * v:.0f}%', vmax=1.0,
               title=f'Qwen2.5-0.5B-Instruct, first {n} GSM8K test questions', hi='vote of 16')
     return svg(760, 260, f'Accuracy of Qwen2.5-0.5B-Instruct on {n} GSM8K questions: a direct answer, one greedy chain of '
-               'thought, one sampled chain, and majority votes over 4, 8 and 16 sampled chains.', b)
+               'thought, one sampled chain, and votes over 4, 8 and 16 sampled chains. The most frequent extracted answer wins, and '
+               'unreadable replies are left out.', b)
 
 
 F['pb_cot'] = cot()

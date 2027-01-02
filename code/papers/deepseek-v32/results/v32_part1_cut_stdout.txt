@@ -1,4 +1,4 @@
-== Let Qwen/Qwen2.5-0.5B read only k earlier tokens ==
+== Let Qwen/Qwen2.5-0.5B read at most k tokens ==
 text: Wikipedia (WikiText-2 test), 8 pieces of 2,048 tokens; scored on the second half of each piece
 check: library attention 2.3498, our attention with nothing cut 2.3498
      k  share read         best       recent recent + 1st       random

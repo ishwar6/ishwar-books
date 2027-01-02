@@ -30,7 +30,7 @@ draw('rk6_split', 390, 'One stacked bar drawn to scale. The lower part is the do
   s.text(84, 200, 'the loss', { size: 21, bold: true }).text(84, 230, '0.887', { size: 24, bold: true })
 })
 
-draw('rk6_bars', 330, 'Three scores on AIME 2024 with one standard error on each side. The RL model at 47.0 and QwQ-32B-Preview at 50.0 overlap. The distilled model at 72.6 does not touch them.', (s) => {
+draw('rk6_bars', 330, 'Three scores on AIME 2024 with one estimated standard error on each side. The RL model at 47.0 and QwQ-32B-Preview at 50.0 overlap. The distilled model at 72.6 does not touch them.', (s) => {
   const X = (v) => 210 + (v - 30) * 7.2
   ;[['RL alone', 47.0, 9.1, 2], ['QwQ', 50.0, 9.1, 0], ['copies R1', 72.6, 8.1, 3]].forEach(([n, v, e, c], i) => {
     const y = 62 + i * 74
@@ -40,7 +40,7 @@ draw('rk6_bars', 330, 'Three scores on AIME 2024 with one standard error on each
   })
   s.line(X(30), 262, X(82), 262, 0)
   ;[30, 40, 50, 60, 70, 80].forEach((v) => s.line(X(v), 255, X(v), 269, 0).text(X(v), 294, String(v), { size: 19.5, c: 'q' }))
-  s.text(396, 322, 'AIME 2024, points', { size: 19.5, c: 'q' })
+  s.text(396, 322, 'AIME 2024 points, bar = estimated error', { size: 19.5, c: 'q' })
 })
 fs.writeFileSync(new URL('./results/sketches_6.json', import.meta.url), JSON.stringify(F))
 console.log(Object.keys(F).length, 'sketches')

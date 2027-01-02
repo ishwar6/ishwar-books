@@ -51,47 +51,44 @@ def hbar(x, y, w, h, cls, title):
 # ---------------------------------------------------------------- 1. the "you are here" pipeline
 def pipeline():
     W, H = 720, 440
-    b = [text(20, 24, 'Where distillation sits: R1 writes the data, six small models copy it', 't-title')]
-    # the R1 pipeline (Part 5), compressed into one column
-    stages = [('DeepSeek-V3-Base', 'box'), ('cold start SFT', 'box-1'), ('reasoning RL', 'box-1'),
-              ('rejection sampling', 'box-1'), ('SFT + RL for all', 'box-1'), ('DeepSeek-R1', 'box-on')]
-    y = 46
-    for i, (s, c) in enumerate(stages):
-        b += token(20, y, 170, s, c, h=34, tcls='t-note')
-        if i < len(stages) - 1:
-            b.append(line(105, y + 34, 105, y + 52, 'edge', 'ah'))
-        y += 54
-    b.append(text(105, y + 14, 'Part 5 (§2.3)', 't-muted', 'middle'))
-    # the data
-    b += token(250, 156, 170, '800k samples', 'box-on', h=34, tcls='t-note')
-    b.append(text(335, 210, '600k reasoning traces', 't-muted', 'middle'))
-    b.append(text(335, 226, '(rejection sampled)', 't-muted', 'middle'))
-    b.append(text(335, 246, '200k other: writing,', 't-muted', 'middle'))
-    b.append(text(335, 262, 'factual QA, translation', 't-muted', 'middle'))
-    b.append(line(190, 173, 246, 173, 'edge-on', 'ah-on'))
-    b.append(text(218, 165, '§2.3.3', 't-tick', 'middle'))
-    # SFT only
-    b += token(460, 156, 90, 'SFT only', 'box-1', h=34, tcls='t-note')
-    b.append(line(420, 173, 456, 173, 'edge-on', 'ah-on'))
-    b.append(text(505, 210, 'no RL stage', 't-muted', 'middle'))
-    b.append(text(505, 226, '(§2.4)', 't-muted', 'middle'))
-    # six students
+    b = [text(20, 24, 'Where distillation sits: one data set, used twice', 't-title')]
+    # the R1 pipeline (Part 5) up to the checkpoint that writes the reasoning data
+    b += token(20, 46, 150, 'DeepSeek-V3-Base', 'box', h=34, tcls='t-note')
+    b += token(206, 46, 130, 'cold start SFT', 'box-1', h=34, tcls='t-note')
+    b += token(372, 46, 150, 'reasoning RL', 'box-1', h=34, tcls='t-note')
+    b += [line(170, 63, 202, 63, 'edge', 'ah'), line(336, 63, 368, 63, 'edge', 'ah'), line(447, 80, 447, 110, 'edge', 'ah')]
+    b.append(text(540, 68, 'Part 5 (§2.3)', 't-muted'))
+    # the two sources of the data
+    b += token(20, 114, 150, 'DeepSeek-V3 pipeline', 'box', h=34, tcls='t-note')
+    b += token(372, 114, 150, 'rejection sampling', 'box-1', h=34, tcls='t-note')
+    b.append(text(20, 166, 'about 200k other samples', 't-muted'))
+    b.append(text(372, 166, 'about 600k reasoning samples', 't-muted'))
+    b += token(186, 190, 170, '800k samples', 'box-on', h=34, tcls='t-note')
+    b += [line(170, 131, 232, 187, 'edge-on', 'ah-on'), line(372, 131, 310, 187, 'edge-on', 'ah-on')]
+    b.append(text(366, 212, '§2.3.3', 't-tick'))
+    # use 1: a fresh V3-Base on the way to R1
+    b += token(20, 262, 190, 'a fresh DeepSeek-V3-Base', 'box', h=34, tcls='t-note')
+    b += token(20, 316, 190, 'SFT, then RL for all', 'box-1', h=34, tcls='t-note')
+    b += token(20, 370, 190, 'DeepSeek-R1', 'box-on', h=34, tcls='t-note')
+    b += [line(226, 224, 130, 259, 'edge-on', 'ah-on'), line(115, 296, 115, 313, 'edge', 'ah'), line(115, 350, 115, 367, 'edge', 'ah')]
+    # use 2: six students
+    b.append(box(262, 262, 440, 150, 'box', 10))
+    b.append(line(316, 224, 400, 259, 'edge-on', 'ah-on'))
+    b.append(text(482, 282, 'six students: SFT only, no RL stage (§2.4)', 't-note', 'middle'))
     studs = [('Qwen2.5-Math-1.5B', 'R1-Distill-Qwen-1.5B'), ('Qwen2.5-Math-7B', 'R1-Distill-Qwen-7B'),
              ('Qwen2.5-14B', 'R1-Distill-Qwen-14B'), ('Qwen2.5-32B', 'R1-Distill-Qwen-32B'),
              ('Llama-3.1-8B', 'R1-Distill-Llama-8B'), ('Llama-3.3-70B-Instruct', 'R1-Distill-Llama-70B')]
-    y0 = 52
     for i, (base, out) in enumerate(studs):
-        yy = y0 + i * 52
+        x, yy = 272 + (i % 3) * 142, 296 + (i // 3) * 56
         b.append(f'<g class="mark"><title>{esc(base)} fine-tuned on the 800k samples gives {esc(out)}</title>')
-        b += token(575, yy, 130, base.replace('-Instruct', '-Inst.'), 'box', h=22, tcls='t-tick')
-        b.append(text(640, yy + 36, out, 't-tick', 'middle'))
+        b += token(x, yy, 136, base.replace('-Instruct', '-Inst.'), 'box', h=22, tcls='t-tick')
+        b.append(text(x + 68, yy + 37, out, 't-tick', 'middle'))
         b.append('</g>')
-        b.append(line(550, 173, 573, yy + 11, 'edge', 'ah'))
-    b.append(text(575, 382, 'student base model, and the', 't-muted'))
-    b.append(text(575, 398, 'released model it becomes', 't-muted'))
-    return svg(W, H, 'Pipeline diagram. DeepSeek-V3-Base goes through the four R1 stages to become DeepSeek-R1. '
-               'The 800k samples of the rejection sampling stage then train six smaller open models with SFT only: '
-               'four Qwen2.5 models and two Llama models.', b)
+    b.append(text(262, 430, 'in the box: the base model; below it: the released model', 't-muted'))
+    return svg(W, H, 'Pipeline diagram. DeepSeek-V3-Base goes through cold start SFT and reasoning RL. Rejection sampling from '
+               'that checkpoint gives about 600k reasoning samples, and the DeepSeek-V3 pipeline adds about 200k others. The 800k '
+               'samples are used twice: for SFT of a fresh DeepSeek-V3-Base, which becomes DeepSeek-R1 after one more RL stage, and '
+               'for SFT alone of six smaller open models, four Qwen2.5 models and two Llama models.', b)
 
 
 F['p6_pipeline'] = pipeline()
@@ -214,7 +211,7 @@ def small_vs_big():
     cols = [('AIME 2024', 1), ('MATH-500', 3), ('GPQA Diamond', 4), ('LiveCodeBench', 5)]
     cls = ['s3', 's4', 's1']
     W, H = 720, 320
-    b = [text(20, 24, 'The 1.5B student wins on maths and loses on science and code', 't-title')]
+    b = [text(20, 24, 'The 1.5B student: ahead on two maths tests, behind on GPQA and LiveCodeBench', 't-title')]
     b += legend(20, 50, [(c, r[0]) for c, r in zip(cls, rows)])
     pw, L, top, gh = 140, 30, 80, 170
     for k, (name, idx) in enumerate(cols):
@@ -287,7 +284,7 @@ def our_loss():
             yy = y + 6 + j * 17
             b.append(hbar(Lx, yy, pw * v / vmax, 14, cls, f'{r["name"]}, {nm}: loss {v:.3f}, perplexity {r["ppl_" + nm.replace("distilled", "distill")]:.2f}'))
             b.append(text(Lx + pw * v / vmax + 5, yy + 12, f'{v:.3f}', 't-val'))
-    b.append(text(20, H - 14, 'Each text is at most 1,024 tokens. The last row is an answer the base model wrote itself.',
+    b.append(text(20, H - 14, 'Each text is at most 1,024 tokens. The last row is an answer the base model wrote. Each model has its own prompt.',
                   't-muted'))
     return svg(W, H, 'Bars of the mean per-token loss of five texts under the base model and the distilled model. On the '
                'four R1-style texts the distilled model has a much lower loss; on the base model\'s own answer the base '
@@ -326,6 +323,8 @@ def loss_curve():
     for k in range(0, n, 256):
         b.append(text(X(k), T + ph + 18, str(k), 't-tick', 'middle'))
     b.append(text(Lx + pw / 2, H - 8, 'token position in the trace', 't-tick', 'middle'))
+    first = smooth(r['curve_base'])[0], smooth(r['curve_distill'])[0]
+    b.append(text(Lx + 16, T + 12, f'base starts at {first[0]:.2f}, above the scale; distilled at {first[1]:.2f}', 't-note'))
     for v, cls, nm in [(cb, 'l3', 'base'), (cd, 'l1', 'distilled')]:
         step = max(1, n // 300)
         pts = ' '.join(f'{X(i):.1f},{Y(v[i]):.1f}' for i in range(0, n, step))
@@ -334,7 +333,7 @@ def loss_curve():
         b.append(f'<rect class="{cls.replace("l", "s")}" x="{X(n - 1) - 4:.1f}" y="{yl - 9}" width="10" height="10" rx="2"/>')
         b.append(text(X(n - 1) + 10, yl, f'{nm}: mean {sum(r["curve_base" if nm == "base" else "curve_distill"]) / n:.3f}', 't-note'))
     return svg(W, H, 'Two lines of per-token loss along the first real R1 trace. The base model line is above the '
-               'distilled model line on average, and the two lines cross in places.', b)
+               'distilled model line on average, and the two lines cross in places. The base line starts above the scale.', b)
 
 
 # ---------------------------------------------------------------- 8. our run: accuracy and length, base vs distilled

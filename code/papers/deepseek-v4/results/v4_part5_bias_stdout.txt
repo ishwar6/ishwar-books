@@ -1,0 +1,11 @@
+V4-Flash: 20 HCA layers. Weight of each place in a block of 128 (1.00 = equal share)
+  token   1: 1.06
+  token   2: 1.05
+  token  32: 0.99
+  token  64: 0.98
+  token  96: 1.00
+  token 127: 1.07
+  token 128: 1.08
+these averages: lowest 0.98, highest 1.08
+average of one layer only: highest 1.44, for token 1 in layer 37 (counted from 0)
+single shares, one layer and one number: 9 of 10 lie between 0.94 and 1.06, the smallest is 0.28, the largest 1.96

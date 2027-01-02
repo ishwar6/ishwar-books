@@ -233,7 +233,7 @@ def _():
 
 
 @eq('table5-se', 'Largest standard error of a score in Table 5', r'''\text{SE} \le \sqrt{\frac{p\,(1 - p)}{n}}''',
-    'standard', 'Miller (2024), Eq. 2, used as an upper limit', MILLER, 'On 30 problems a gap of 3 points between two students is noise.',
+    'standard', 'Miller (2024), Eq. 2, an upper limit for the true mean accuracy p', MILLER, 'On 30 problems a gap of 3 points between two students is too small to rank them.',
     'how-much-of-table-5-is-noise', main=True)
 def _():
     close(math.sqrt(0.726 * 0.274 / 30), 0.081)

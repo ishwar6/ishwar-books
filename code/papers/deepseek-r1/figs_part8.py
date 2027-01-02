@@ -29,7 +29,7 @@ def pkg_map(on=None):
         b += [box(x, y, 200, 90, 'box-on' if hit else 'box', 10), text(x + 100, y + 30, title, 't-title', 'middle'),
               text(x + 100, y + 52, n1, 't-tick', 'middle'), text(x + 100, y + 70, n2, 't-tick', 'middle')]
         if hit:
-            b.append(text(x + 100, y - 8, 'you are here', 't-note', 'middle'))
+            b.append(text(x + 100, y + 106 if key == 'train' else y - 8, 'you are here', 't-note', 'middle'))   # the arrow leaves from the top of train
     b += [arrow(220, 75, 248, 75), arrow(450, 75, 478, 75), arrow(580, 120, 580, 168), arrow(480, 215, 452, 215),
           arrow(350, 170, 350, 122, on=True), arrow(250, 215, 222, 215)]
     b.append(text(358, 150, 'next step', 't-tick'))
@@ -50,7 +50,7 @@ def curves(tag, suffix, who):
     if not os.path.exists(logp):
         return
     rows = [json.loads(l) for l in open(logp)]
-    W = 10                                                       # moving average over 10 steps
+    W = 10                                                       # trailing average over 10 steps, fewer at the start
 
     def smooth(key):
         return [sum(r[key] for r in rows[max(0, i - W + 1): i + 1]) / len(rows[max(0, i - W + 1): i + 1])
@@ -65,17 +65,17 @@ def curves(tag, suffix, who):
     step = 10 if last <= 60 else 25 if last <= 150 else 50
     ticks = [1] + list(range(step, last + 1, step))
     F[f'p8_reward{suffix}'] = lines_chart(
-        800, 330, f'Training rewards of {who}, averaged over 10 steps. Format reward goes from {fmt[0]:.2f} to '
+        800, 330, f'Training rewards of {who}, trailing 10-step averages. Format reward goes from {fmt[0]:.2f} to '
         f'{fmt[-1]:.2f}; accuracy reward from {acc[0]:.2f} to {acc[-1]:.2f}, over {last} steps.',
         xs, [('format reward', [fmt[i] for i in idx], 'l2', 's2'), ('accuracy reward', [acc[i] for i in idx], 'l1', 's1')],
-        'training step', 'mean reward (10-step average)', 0, 1, [0, 0.25, 0.5, 0.75, 1.0], xticks=ticks,
+        'training step', 'mean reward (trailing 10 steps)', 0, 1, [0, 0.25, 0.5, 0.75, 1.0], xticks=ticks,
         fmt=lambda v: f'{v:.2f}' if isinstance(v, float) else f'{v}', right=230)
     top = round(max(ln) * 1.15, -1)
     F[f'p8_length{suffix}'] = lines_chart(
-        800, 300, f'Mean answer length in tokens of {who}, averaged over 10 steps: {ln[0]:.0f} at the start '
+        800, 300, f'Mean answer length in tokens of {who}, trailing 10-step averages: {ln[0]:.0f} at the start '
         f'and {ln[-1]:.0f} at step {last}.',
         xs, [('mean length (tokens)', [ln[i] for i in idx], 'l3', 's3')],
-        'training step', 'tokens per answer (10-step average)', 0, top, [0, round(top / 2, -1), top], xticks=ticks,
+        'training step', 'tokens per answer (trailing 10 steps)', 0, top, [0, round(top / 2, -1), top], xticks=ticks,
         fmt=lambda v: f'{v:.0f}' if isinstance(v, float) else f'{v}', right=220)
 
 

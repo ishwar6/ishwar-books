@@ -26,7 +26,7 @@ def turns():
             it += [('thought 3: gone', 'gone'), ('answer 1', C), ('question 2', 'box')]
         return it
     b = []
-    for r, (title, keep) in enumerate([('The R1 rule: throw old thoughts away at every new message', False), ('The V3.2 rule: throw them away only when the user speaks again', True)]):
+    for r, (title, keep) in enumerate([('The R1 rule: throw old thoughts away at every new message', False), ('The V3.2 rule: throw them away only at a new user message', True)]):
         y = 26 + r * 310
         b.append(text(12, y, title, 't-title'))
         for n, name in enumerate(['request 1.1', 'request 1.2', 'request 1.3', 'request 2.1'], 1):
@@ -79,7 +79,7 @@ def cold():
         b.append(f'<polyline class="{lc}" points="' + ' '.join(f'{X(x):.1f},{Y(p):.1f}' for x, p in zip(xs, v)) + '"/>')
         b += [f'<rect class="{dc}" x="{L + pw + 14}" y="{ly - 9}" width="10" height="10" rx="2"/>', text(L + pw + 30, ly, lab, 't-note')]
     b += [f'<line class="axis" x1="{L}" y1="{T + ph}" x2="{L + pw}" y2="{T + ph}"/>', text(L + pw / 2, T + ph + 42, 'steps of practice, 16 tries in each', 't-tick', 'middle')]
-    return svg(720, 322, 'Four curves. A model that starts at 5 percent or 1 percent learns the habit in under 200 steps, one that starts at 0.1 percent needs about 1,100, and one that starts at zero never learns it.', b)
+    return svg(720, 322, 'Four curves. A model that starts at 5 percent or 1 percent learns the habit in under 200 steps. One that starts at 0.1 percent has an average chance of about 48 percent after 1,100 steps, and above 90 percent after 1,400. One that starts at zero never learns it.', b)
 
 
 F = {'turns': turns(), 'written': written(), 'rethink': rethink(), 'cold': cold()}

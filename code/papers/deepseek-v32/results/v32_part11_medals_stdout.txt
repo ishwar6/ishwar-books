@@ -3,7 +3,7 @@ IMO2025  own    1.00  1.00  1.00  1.00  1.00  1.00
 IMO2025  human     7     7     7     7     7     0   sum 35 of 42   (gold line 35)
 CMO2025  own    1.00  1.00  0.97  1.00  1.00  1.00
 CMO2025  human    18    18     9    21    18    18   sum 102 of 126   (gold line 78, from a news report)
-== programs
+== programs: the numbers of Table 4, added up
 IOI 2025   100 + 82 + 72 + 100 + 55 + 83 = 492 of 600   (gold line 438.30)
-ICPC 2025  10 of 12 solved in 14 tries   (fourth gold team: 9 solved)
+ICPC 2025  10 of 12 solved, 14 tries on these 10; tries on the other 2 not reported   (fourth gold team: 9 solved)
            released programs for A C D E F H I J K L: same letters as Table 4: True

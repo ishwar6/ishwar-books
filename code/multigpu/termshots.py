@@ -24,6 +24,8 @@ parts = {
     'tp_demo_b': ('python tp_demo.py', ['$ python code/multigpu/tp_demo.py   # parts A and B'] + between(tp, 'PART A', 'PART C')),
     'tp_demo_c': ('python tp_demo.py', ['$ python code/multigpu/tp_demo.py   # part C'] + between(tp, 'PART C')),
     'collectives': ('python collectives.py', ['$ python code/multigpu/collectives.py   # sections 1-2'] + between(col, '1. RING', '3. COST')),
+    'collectives_sums': ('python collectives.py', ['$ python code/multigpu/collectives.py   # section 3'] + between(col, '3. COST', '4. EXPERT')),
+    'collectives_moe': ('python collectives.py', ['$ python code/multigpu/collectives.py   # section 4'] + between(col, '4. EXPERT')),
     'collectives_cost': ('python collectives.py', ['$ python code/multigpu/collectives.py   # sections 3-4'] + between(col, '3. COST')),
     'layout_model': ('python layout_model.py', ['$ python code/multigpu/layout_model.py'] + between(log('layout_model_stdout.txt'), '1. TENSOR', '4. A PIPELINE')),
     'measure_mps': ('python measure_mps.py', ['$ python code/multigpu/measure_mps.py'] + log('measure_mps_stdout.txt')),
@@ -31,6 +33,8 @@ parts = {
     'kv_transfer': ('python kv_transfer.py', ['$ python code/multigpu/kv_transfer.py'] + log('kv_transfer_stdout.txt')),
     'disagg_sim': ('python disagg_sim.py', ['$ python code/multigpu/disagg_sim.py   # selected rates'] + dis_short),
 }
+if sys.argv[1:]:                             # only the pictures named on the command line
+    parts = {k: parts[k] for k in sys.argv[1:]}
 with tempfile.TemporaryDirectory() as tmp:
     (Path(tmp) / 'results').mkdir()
     termshot.HERE = tmp                      # termshot reads HERE/results/<name>_stdout.txt
@@ -40,4 +44,4 @@ with tempfile.TemporaryDirectory() as tmp:
             ind = len(l) - len(l.lstrip())
             wrapped += textwrap.wrap(l, 118, subsequent_indent=' ' * (ind + 4), drop_whitespace=False) or ['']
         (Path(tmp) / 'results' / f'{name}_stdout.txt').write_text('\n'.join(wrapped) + '\n')
-        termshot.render(name, title=title, max_lines=70)
+        termshot.render(name, title=title, max_lines=90)

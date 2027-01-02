@@ -178,7 +178,7 @@ def nucleus_fig():
     ymax = math.ceil(vmax * 10) / 10
     cw = pw / len(labels)
     Y = lambda v: top + ph - v / ymax * ph
-    b = [text(10, 18, 'How many tokens are in the top-p 0.95 nucleus at each step?', 't-title')]
+    b = [text(10, 18, 'How many tokens are in the top-p 0.95 nucleus at each position? (no top-k)', 't-title')]
     for i, (cls, name) in enumerate((('s1', 'T = 0.6 (the paper)'), ('s2', 'T = 1.0'))):
         b.append(f'<rect class="{cls}" x="{L + i * 180}" y="28" width="10" height="10" rx="2"/>')
         b.append(text(L + i * 180 + 16, 37, name, 't-note'))
@@ -191,13 +191,13 @@ def nucleus_fig():
             v = arr[i]
             bw = cw * 0.38
             bx = x + cw * 0.1 + j * (bw + 2)
-            b.append(f'<g class="mark"><title>nucleus of {lab} tokens, {name}: {v:.1%} of steps</title>'
+            b.append(f'<g class="mark"><title>nucleus of {lab} tokens, {name}: {v:.1%} of positions</title>'
                      f'<rect class="{cls}" x="{bx:.1f}" y="{Y(v):.1f}" width="{bw:.1f}" height="{max(0.5, Y(0) - Y(v)):.1f}" rx="2"/></g>')
         b.append(text(x + cw / 2, top + ph + 18, lab, 't-tick', 'middle'))
     b.append(f'<line class="axis" x1="{L}" y1="{Y(0):.1f}" x2="{L + pw}" y2="{Y(0):.1f}"/>')
-    b.append(text(L + pw / 2, H - 8, 'tokens in the nucleus (the choices sampling can make at that step)', 't-tick', 'middle'))
-    return svg(W, H, f'Histogram of nucleus sizes over every step of our sampled answers. At temperature 0.6, '
-               f'{t["one"]:.0%} of steps have a single token; a few steps have many.', b)
+    b.append(text(L + pw / 2, H - 8, 'tokens in the nucleus at that token position', 't-tick', 'middle'))
+    return svg(W, H, f'Histogram of nucleus sizes at every token position of our sampled answers, without top-k. At temperature 0.6, '
+               f'{t["one"]:.0%} of positions have a single token; a few have many.', b)
 
 
 def tree_fig():

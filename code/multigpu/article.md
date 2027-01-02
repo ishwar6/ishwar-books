@@ -902,7 +902,7 @@ Splitwise measured the effect on real hardware:
 >
 > [Read Section VI-A](https://arxiv.org/pdf/2311.18677#page=9)
 
-For DeepSeek-V3 the script uses the simple formula for attention and gives 42.0 ms of prefill. Its heads are wider than that formula assumes: 128 heads with 192 numbers for queries and keys and 128 for values. The figure above uses these sizes and shows 48.9 ms.
+For DeepSeek-V3 the script counts attention with its real head sizes: 128 heads with 192 numbers for queries and keys and 128 for values. That gives 48.9 ms of prefill for 8,192 tokens.
 
 [![Terminal output of kv_transfer.py. The DistServe check gives 1.125 GiB and 90 Gibit/s. For three models it lists KV size, prefill time and transfer time at 1,024, 8,192 and 32,768 tokens. The links are NVLink, eight 400G cards, one 400G card and 100G Ethernet. The last table gives the extra delay before the second token, sending at the end or layer by layer.](/img/multigpu/kv_transfer-run.png)](/img/multigpu/kv_transfer-run.png)
 

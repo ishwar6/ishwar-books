@@ -22,7 +22,7 @@ draw('rk9_tests', 400, 'Three tests before and after two patches. Before: the ne
     s.box(16, 56 + r * 76, 200, 56, r ? 0 : 1, [t], { size: 20 })
     v.forEach((ok, i) => ok ? s.tick(col[i], 84 + r * 76, 13) : s.cross(col[i], 84 + r * 76, 12))
   })
-  s.text(20, 318, 'fail → pass: the bug is fixed', { size: 20, anchor: 'start', c: 3 }).text(20, 346, 'pass → fail: something broke', { size: 20, anchor: 'start', c: 'bad' })
+  s.text(20, 318, 'fail → pass: this test now passes', { size: 20, anchor: 'start', c: 3 }).text(20, 346, 'pass → fail: this test is now broken', { size: 20, anchor: 'start', c: 'bad' })
   s.text(20, 382, 'Keep: at least one of the first, none of the second.', { size: 20, anchor: 'start', bold: true })
 })
 draw('rk9_lock', 380, 'A bunch of keys and one lock. Finding the right key among 37,251 takes long. Turning one key in the lock takes a moment.', (s) => {

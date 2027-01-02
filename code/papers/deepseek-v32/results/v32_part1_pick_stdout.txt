@@ -1,5 +1,5 @@
 text: Mira hid the silver key inside the blue teapot. Then she fed the cat, watered the plants, washed two cups, read a letter from her brother and closed the curtains. In the morning she needed the silver key, so she looked inside the blue
-53 tokens. The model says the next word is' te' with probability 0.95
+53 tokens. The most likely next token is' te' with probability 0.95
 the first token takes 31% of the attention, the last token itself 9%
 the other 51 tokens share the rest. The most read:
   place  11  'apot'        11.5%  ###########

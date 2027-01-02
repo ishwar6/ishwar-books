@@ -48,7 +48,9 @@ class Axes:
             return (math.log10(v) - math.log10(r[0])) / (math.log10(r[1]) - math.log10(r[0]))
         return (v - r[0]) / (r[1] - r[0])
     def X(self, v): return self.x0 + self.w * self._t(v, self.xr, self.xlog)
-    def Y(self, v): return self.y0 + self.h - self.h * self._t(min(max(v, self.yr[0]), self.yr[1]), self.yr, self.ylog)
+    def Y(self, v):
+        assert v <= self.yr[1] * 1.001, f'{v} is above the top of the axis, {self.yr[1]}'      # never flatten a curve in silence
+        return self.y0 + self.h - self.h * self._t(min(max(v, self.yr[0]), self.yr[1]), self.yr, self.ylog)
     def frame(self, xt, yt, xfmt=str, yfmt=str, xtitle='', ytitle=''):
         b = ''
         for v in yt:
@@ -139,10 +141,10 @@ def fig_capacity():
             if name and name != 'reserve' and w > 7 * len(lab_) + 8:
                 b += text(x + w / 2, y + 20, lab_, 't-tick')
             x += w
-        b += text(30, y + 50, f'KV space holds {toks:,.0f} tokens ({m["kv_bytes_per_token"] // (1 if i == 0 else 2) // 1024} KiB each)', 't-tick', 'start')
+        b += text(30, y + 50, f'KV space holds {int(toks):,} tokens ({m["kv_bytes_per_token"] // (1 if i == 0 else 2) // 1024} KiB each)', 't-tick', 'start')
     b += text(30 + 600 * m['util'] - 6, 200, f'{m["util"]:.0%} of 80 GB', 't-tick', 'end') + line(30 + 600 * m['util'], 30, 30 + 600 * m['util'], 206, 'drop')
     b += legend([('weights', 's2', 'box'), (f'reserve {m["reserve"] / 1e9:.0f} GB (assumed)', 's3', 'box'), ('KV cache', 's1', 'box'), ('left unused', 'waste', 'box')], 30, 230)
-    out['memory_budget'] = svg(244, b, f'H100 80 GB budget for Llama 3.1 8B: BF16 leaves {m["kv_space"] / 1e9:.1f} GB for KV ({m["kv_tokens"]:,.0f} tokens); FP8 weights and KV leave {m["kv_space_fp8"] / 1e9:.1f} GB ({m["kv_tokens_fp8"]:,.0f} tokens).')
+    out['memory_budget'] = svg(244, b, f'H100 80 GB budget for Llama 3.1 8B: BF16 leaves {m["kv_space"] / 1e9:.1f} GB for KV ({int(m["kv_tokens"]):,} tokens); FP8 weights and KV leave {m["kv_space_fp8"] / 1e9:.1f} GB ({int(m["kv_tokens_fp8"]):,} tokens).')
 
     # roofline decode cost per token vs batch
     d = c['roofline']['decode']
@@ -180,15 +182,15 @@ def fig_capacity():
     tot = k['busy_s']
     w1, w2 = 600 * k['prefill_s'] / tot, 600 * k['decode_s'] / tot
     b += rect(40, 44, w1, 34, 's2', 3) + rect(40 + w1, 44, w2, 34, 's1', 3)
-    b += text(40 + w1 / 2, 66, f'prompt tokens {k["prefill_s"] / tot:.0%}', 't-tick') + text(40 + w1 + w2 / 2, 66, f'generated tokens {k["decode_s"] / tot:.0%}', 't-tick')
-    b += text(40, 106, f'Per token: prompt {k["in_us"]:.1f} us, generated {k["out_us"]:.1f} us ({k["out_us"] / k["in_us"]:.1f}x)', 't-note', 'start')
+    b += text(40 + w1 / 2, 66, f'prompt tokens {k["prefill_s"] / tot:.0%}', 't-tick') + text(40 + w1 + w2 / 2, 66, f'decode tokens {k["decode_s"] / tot:.0%}', 't-tick')
+    b += text(40, 106, f'Per token: prompt {k["in_us"]:.1f} us, decode {k["out_us"]:.1f} us ({k["out_us"] / k["in_us"]:.1f}x)', 't-note', 'start')
     for i, r in enumerate(k['rows']):
         y = 140 + i * 26
         b += text(40, y, f'${r["price"]:.2f} per GPU-hour:', 't-tick', 'start')
         b += text(220, y, f'${r["input_per_M"]:.3f} per 1M prompt tokens', 't-tick', 'start')
-        b += text(450, y, f'${r["output_per_M"]:.3f} per 1M generated tokens', 't-tick', 'start')
+        b += text(450, y, f'${r["output_per_M"]:.3f} per 1M decode tokens', 't-tick', 'start')
     b += text(40, 140 + 3 * 26 + 6, 'Best-case prices: 100% busy and at the roofline. Divide by your real utilisation and efficiency.', 't-tick', 'start')
-    out['cost_split'] = svg(140 + 3 * 26 + 20, b, f'At the operating point the GPU spends {k["prefill_s"] / tot:.0%} of its time on prompt tokens and {k["decode_s"] / tot:.0%} on generated tokens; a generated token costs {k["out_us"] / k["in_us"]:.1f} times a prompt token.')
+    out['cost_split'] = svg(140 + 3 * 26 + 20, b, f'At the operating point the GPU spends {k["prefill_s"] / tot:.0%} of its time on prompt tokens and {k["decode_s"] / tot:.0%} on decode tokens; a decode token costs {k["out_us"] / k["in_us"]:.1f} times a prompt token.')
     return out
 f.update(fig_capacity())
 
@@ -230,18 +232,18 @@ def fig_queueing():
     counts = [0] * nb
     for x in xs: counts[min(nb - 1, int(x / bw))] += 1
     ax = Axes(70, 50, 620, 170, (0, mx), (0, max(counts) * 1.1))
-    b = ax.frame([0, 200, 400, 600], [], ms, str, f'time to first token (simulated, {a["rate"]} requests/s)')
+    b = ax.frame([0, 200, 400, 600], [], ms, str, f'time to first token (simulated, target {a["rate"]} requests/s)')
     for k, c in enumerate(counts):
         b += rect(ax.X(k * bw) + 1, ax.Y(c), ax.X(bw) - ax.X(0) - 2, ax.y0 + ax.h - ax.Y(c), 's1', 1)
     for key, top, side in (('p50', 36, 'end'), ('mean', 18, 'start'), ('p90', 36, 'start'), ('p99', 36, 'start')):
         v = a[key]; x = ax.X(v)
         b += line(x, top + 4, x, ax.y0 + ax.h, 'base-line') + text(x + (4 if side == 'start' else -4), top, f'{key} {v:.0f} ms', 't-val', side)
-    out['averages'] = svg(270, b, f'Histogram of simulated TTFT at {a["rate"]} requests per second: p50 {a["p50"]:.0f} ms, mean {a["mean"]:.0f} ms, p90 {a["p90"]:.0f} ms, p99 {a["p99"]:.0f} ms, maximum {a["max"]:.0f} ms. The tail is long.')
+    out['averages'] = svg(270, b, f'Histogram of simulated TTFT at a target of {a["rate"]} requests per second: p50 {a["p50"]:.0f} ms, mean {a["mean"]:.0f} ms, p90 {a["p90"]:.0f} ms, p99 {a["p99"]:.0f} ms, maximum {a["max"]:.0f} ms. The tail is long.')
 
     # M/M/1
     rows = q['mm1']
-    ax = Axes(90, 66, 600, 200, (0, 1), (100, 50000), ylog=True)
-    b = ax.frame([0, 0.2, 0.4, 0.6, 0.8, 1.0], [100, 300, 1000, 3000, 10000, 30000], lambda v: f'{v:.0%}', ms,
+    ax = Axes(90, 66, 600, 200, (0, 1), (100, 60000), ylog=True)
+    b = ax.frame([0, 0.2, 0.4, 0.6, 0.8, 1.0], [100, 300, 1000, 3000, 10000, 30000, 60000], lambda v: f'{v:.0%}', ms,
                  'utilisation rho = arrival rate / service rate', 'time in the system (service time 100 ms)')
     for key, fkey, cls, lab in (('mean_ms', 'mean_formula_ms', 'l1', 'mean'), ('p99_ms', 'p99_formula_ms', 'l2', 'p99')):
         pts = [(ax.X(r_), ax.Y(1000 / (10 * (1 - r_)) * (1 if key == 'mean_ms' else 4.60517))) for r_ in [k / 200 for k in range(0, 199)]]
@@ -249,15 +251,15 @@ def fig_queueing():
         for r in rows:
             b += mark(f'rho {r["rho"]}: {lab} simulated {r[key]:.0f} ms, formula {r[fkey]:.0f} ms', dot(ax.X(r['rho']), ax.Y(r[key]), 's' + cls[1], 4))
     b += legend([('mean: 1/(mu - lambda)', 'l1', 'line'), ('p99: ln(100)/(mu - lambda)', 'l2', 'line')], 90, 24) + text(690, 24, 'lines: formula   dots: simulated', 't-tick', 'end')
-    out['mm1'] = svg(326, b, 'M/M/1 queue: mean and p99 time in the system against utilisation. Simulated points sit on the formulas. At 90% utilisation the mean is 10 times the service time and the p99 is 46 times.')
+    out['mm1'] = svg(326, b, 'M/M/1 queue: mean and p99 time in the system against utilisation. The simulation follows the formulas closely at moderate loads and drifts away near saturation. At 90% utilisation the mean is 10 times the service time and the p99 is 46 times.')
 
     # sweep: TTFT p99 and TPOT p99 vs rate (two panels)
     sw = q['sweep']; slo = (1000, 50)
     b = ''
-    for panel, (key, lim, ytl, title) in enumerate((('ttft', slo[0], [30, 100, 300, 1000, 3000, 10000, 100000], 'TTFT'),
+    for panel, (key, lim, ytl, title) in enumerate((('ttft', slo[0], [30, 100, 300, 1000, 3000, 10000, 100000, 300000], 'TTFT'),
                                                      ('tpot', slo[1], [10, 20, 50, 100, 200], 'TPOT'))):
         x0 = 70 + panel * 370
-        ax = Axes(x0, 50, 290, 190, (0, 24), ((30, 200000) if panel == 0 else (10, 200)), ylog=True)
+        ax = Axes(x0, 50, 290, 190, (0, 24), ((30, 300000) if panel == 0 else (10, 200)), ylog=True)
         b += ax.frame([0, 6, 12, 18, 24], ytl, str, ms, 'requests per second', f'{title} (simulated)')
         for p_, cls in (('p50', 'l1'), ('p99', 'l2')):
             pts = [(ax.X(r['rate']), ax.Y(r[key][p_])) for r in sw]
@@ -274,7 +276,7 @@ def fig_queueing():
         pts = [(ax.X(r['rate']), ax.Y(r[key])) for r in sw]
         b += poly(pts, cls) + ''.join(mark(f'{r["rate"]}/s offered: {key} {r[key]:.2f}', dot(x, y, 's' + cls[1], 3.5)) for (x, y), r in zip(pts, sw))
     b += legend([('throughput: requests finished', 'l1', 'line'), ('goodput: finished inside the SLO', 'l2', 'line')], 80, 24)
-    out['goodput'] = svg(320, b, 'Simulated throughput keeps rising to about 8.4 requests per second and then stays flat, while goodput peaks near 6 and falls to zero: past that point the server is busy finishing requests that already missed the SLO.')
+    out['goodput'] = svg(320, b, 'Simulated throughput, with the slow end of each run, rises to about 8.4 requests per second and then stays flat, while goodput peaks near 6 and falls to zero: past that point the server is busy finishing requests that already missed the SLO.')
 
     # coordinated omission: p99 and p99.9 bars per method
     co = q['coordinated_omission']
@@ -289,7 +291,7 @@ def fig_queueing():
             b += mark(f'{n_}: {key} {co[n_][key] / 1000:.2f} s', rect(260, y + j * 18, w, 15, cls, 3))
             b += text(266 + w, y + j * 18 + 12, f'{co[n_][key] / 1000:.2f} s', 't-tick', 'start')
     b += legend([('p99', 's1', 'box'), ('p99.9', 's2', 'box')], 260, 30 + len(names) * 52 + 6)
-    out['omission'] = svg(30 + len(names) * 52 + 20, b, 'Simulated end-to-end latency percentiles reported by four ways of measuring the same server with a 6-second stall. The closed-loop client that records from its actual send time reports a p99 as if nothing happened.')
+    out['omission'] = svg(30 + len(names) * 52 + 20, b, 'Simulated end-to-end latency percentiles for the same server: an open and a closed loop without a stall, then three ways of measuring a 6-second stall. The closed-loop client that records from its actual send time reports a p99 as if nothing happened.')
     return out
 f.update(fig_queueing())
 
@@ -302,7 +304,7 @@ def fig_routing():
     b = ''
     for panel, scen in enumerate(('zipf', 'hot')):
         y0 = 40 + panel * 272
-        b += text(20, y0 - 14, 'Zipf popularity over 200 prefixes' if scen == 'zipf' else 'one hot prefix takes 50% of traffic', 't-title', 'start')
+        b += text(20, y0 - 14, 'Zipf popularity over 200 prefixes' if scen == 'zipf' else 'one hot prefix takes about 60% of traffic', 't-title', 'start')
         for i, p_ in enumerate(pols):
             v = r[scen][p_]; y = y0 + i * 30
             b += text(170, y + 14, labels.get(p_, p_), 't-tick', 'end')
@@ -342,8 +344,8 @@ f['coldstart'] = fig_cold()
 def fig_autoscale():
     a = J('autoscale'); out = {}
     keys = [('static', 'l3'), ('load, cold 180s', 'l2'), ('load, cold 20s', 'l1')]
-    ax = Axes(80, 80, 610, 140, (0, 600), (30, 100000), ylog=True)
-    b = ax.frame([0, 120, 240, 360, 480, 600], [100, 1000, 10000, 100000], lambda v: f'{v} s', ms, 'time (traffic jumps from 6 to 24 requests/s at 120 s)', 'TTFT p99 per 20 s window (simulated)')
+    ax = Axes(80, 80, 610, 140, (0, 600), (30, 200000), ylog=True)
+    b = ax.frame([0, 120, 240, 360, 480, 600], [100, 1000, 10000, 50000, 200000], lambda v: f'{v} s', ms, 'time (traffic jumps from 6 to 24 requests/s at 120 s)', 'TTFT p99 per 20 s window (simulated)')
     for k, cls in keys:
         w = [x for x in a[k]['windows'] if x['p99'] == x['p99']]
         pts = [(ax.X(x['t'] + 10), ax.Y(x['p99'])) for x in w]
@@ -370,11 +372,11 @@ def fig_failures():
     rt = d['retry']
     ax = Axes(80, 70, 610, 170, (0, 300), (0, 100))
     b = ax.frame([0, 60, 120, 180, 240, 300], [0, 25, 50, 75, 100], lambda v: f'{v} s', lambda v: f'{v}%', 'arrival time (the engine freezes for 10 s at 60 s)', 'users who got an answer (simulated)')
-    for k, cls in (('no retries', 'l3'), ('retry at once, no cancel', 'l2'), ('retry at once, cancel', 'l1')):
+    for k, cls in (('no retries', 'l3'), ('retry at once, no cancel', 'l2'), ('cancel, refuse at 64', 'l1')):
         pts = [(ax.X(w['t'] + 5), ax.Y(w['success'] * 100)) for w in rt[k]['windows']]
         b += poly(pts, cls)
-    b += legend([('no retries', 'l3', 'line'), ('retry at once, server keeps working', 'l2', 'line'), ('retry, server cancels abandoned', 'l1', 'line')], 80, 24, gap=14)
-    out['retry'] = svg(300, b, 'Simulated share of users answered within the timeout, by arrival time, after a 10-second freeze. Without retries the server recovers about 10 seconds after the freeze; with immediate retries and no cancellation it never recovers; with cancellation it recovers at once.')
+    b += legend([('no retries', 'l3', 'line'), ('retry at once, server keeps working', 'l2', 'line'), ('retry, server cancels and refuses', 'l1', 'line')], 80, 24, gap=14)
+    out['retry'] = svg(300, b, 'Simulated share of users answered within the timeout, by arrival time, after a 10-second freeze. Without retries the server recovers about 10 seconds after the freeze; with immediate retries and no cancellation it never recovers; when it cancels old copies and refuses new work at a long queue, it recovers soon.')
 
     pr = d['preemption']
     ax = Axes(80, 50, 270, 170, (2, 6), (0, max(r['preemptions'] for r in pr) * 1.15))
@@ -382,7 +384,7 @@ def fig_failures():
     pts = [(ax.X(r['rate']), ax.Y(r['preemptions'])) for r in pr]
     b += poly(pts, 'l2') + ''.join(dot(x, y, 's2', 3.5) for x, y in pts)
     ax2 = Axes(450, 50, 270, 170, (2, 6), (0, max(r['itl_max'] for r in pr) * 1.1))
-    b += ax2.frame([2, 3, 4, 5, 6], [0, 1000, 2000, 3000, 4000, 5000], str, ms, 'requests per second', 'longest pause in a stream (ITL max)')
+    b += ax2.frame([2, 3, 4, 5, 6], [0, 1000, 2000, 3000, 4000], str, ms, 'requests per second', 'longest pause in a stream (ITL max)')
     pts = [(ax2.X(r['rate']), ax2.Y(r['itl_max'])) for r in pr]
     b += poly(pts, 'l1') + ''.join(dot(x, y, 's1', 3.5) for x, y in pts)
     out['preempt'] = svg(280, b, 'Simulated with a deliberately small KV cache: no preemptions up to 3 requests per second, then about a thousand, and the longest pause inside a streamed answer jumps from 0.2 seconds to several seconds.')

@@ -1,11 +1,11 @@
-"""Part 1b: let every token of a real model read only k earlier tokens, and measure how much worse it predicts the next one.
+"""Part 1b: let every token of a real model read at most k of the tokens so far, and measure how much worse it predicts the next one.
 Four ways to choose the k tokens:
   best           the k tokens with the most attention, by the model's own full attention
   recent         the k most recent tokens
   recent + 1st   the same, but the first token of the text always stays (models lean on it: Xiao et al., 2023)
   random         any k tokens
 "Best" is an oracle: it computes full attention first and then throws most of it away, so it saves no time.
-The paper's lightning indexer (Part 2) is the cheap way to make the same choice."""
+The paper's lightning indexer (Part 2) is a cheap way to estimate which tokens to keep."""
 import torch
 import torch.nn.functional as F
 from datasets import load_dataset
@@ -57,7 +57,7 @@ def cut_the_reading():
     ids = tok(text, return_tensors='pt').input_ids[0]
     W, N = 2048, 8
     batch = ids[:W * N].view(N, W)
-    log(f'== Let {name} read only k earlier tokens ==')
+    log(f'== Let {name} read at most k tokens ==')
     log(f'text: Wikipedia (WikiText-2 test), {N} pieces of {W:,} tokens; scored on the second half of each piece')
 
     def loss(model):

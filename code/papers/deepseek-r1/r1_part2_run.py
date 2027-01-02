@@ -47,8 +47,8 @@ def final_answer(text):
 
 
 def reward(text, gold):
-    """1.0 if the whole final expression equals the reference answer (math-verify compares the expressions,
-    so 3/2 is 1.5, not 3), else 0.0."""
+    """1.0 if math-verify says that the whole final expression matches the reference answer (3/2 is 1.5, not 3), else 0.0.
+    It can be wrong: for an equation it compares the right-hand side, so the false 19=18 matches 18."""
     ans = final_answer(text)
     if not ans:
         return 0.0

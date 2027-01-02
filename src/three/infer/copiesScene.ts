@@ -20,22 +20,22 @@ export function createCopiesScene(host: HTMLElement, o: OptimOptions<CopiesStatu
   const X = (s: number, h: number) => (s ? 1 : -1) * (SIDE - 0.26) + (h - (HEADS - 1) / 2) * PITCH, Y = (l: number) => LOW + TALL - (l + 0.5) * (TALL / LAYERS), Z = (t: number) => ((TOKENS - 1) / 2 - t) * DEEP
   const column = (s: number) => (s ? 1 : -1) * 1.68
   /** does server s store this part? */
-  const holds = (s: number, l: number, t: number) => way === 'tp16' || (way === 'both' ? Math.floor(l / (LAYERS / 2)) === s : Math.floor(t / (TOKENS / 2)) === s)
+  const holds = (s: number, l: number, h: number) => way === 'tp16' || (way === 'both' ? Math.floor(l / (LAYERS / 2)) === s : Math.floor(h / (HEADS / 2)) === s)
   const most = () => fits(way), chats = () => Math.min(most(), Math.max(0, Math.floor((time - ARRIVE) * PER_SECOND))), done = () => chats() >= most()
   function draw() {
-    const col = new Color(), pale = new Color().copy(c.muted).lerp(c.bg, 0.5), n = chats(), hue = (s: number) => (way === 'tp16' && s ? c.amber : c.blue)
+    const col = new Color(), pale = new Color().copy(c.muted).lerp(c.bg, 0.5), n = chats(), hue = (second: boolean) => (way === 'tp16' && second ? c.amber : c.blue)   // amber: the second copy of a head
     for (let s = 0; s < 2; s++) {
       let i = s * ALL
       for (let l = 0; l < LAYERS; l++) for (let h = 0; h < HEADS; h++) for (let t = 0; t < TOKENS; t++, i++) {
-        const own = holds(s, l, t), here = own && time > (t + 0.4) * (ARRIVE / (TOKENS + 1)), k = here ? 1 : 0.2
-        parts.set(i, X(s, h), Y(l), Z(t), PITCH * 0.84 * k, (TALL / LAYERS) * 0.84 * k, DEEP * 0.84 * k, here ? col.copy(hue(s)).lerp(c.bg, h % 2 ? 0.26 : 0.06) : pale)
+        const own = holds(s, l, h), here = own && time > (t + 0.4) * (ARRIVE / (TOKENS + 1)), k = here ? 1 : 0.2
+        parts.set(i, X(s, h), Y(l), Z(t), PITCH * 0.84 * k, (TALL / LAYERS) * 0.84 * k, DEEP * 0.84 * k, here ? col.copy(hue(h % 2 === 1)).lerp(c.bg, (way === 'tp16' ? h >> 1 : h) % 2 ? 0.26 : 0.06) : pale)
       }
       const x = column(s), w = (HALF_WEIGHTS / ROOM) * TALL, f = (Math.max(n * share(way), 0.5) / ROOM) * TALL
       bars.set(s * 3, x, LOW + w / 2, 0, BAR, w - 0.01, BAR, col.copy(c.muted).lerp(c.bg, 0.15))
-      bars.set(s * 3 + 1, x, LOW + w + f / 2, 0, BAR, f, BAR, hue(s))
+      bars.set(s * 3 + 1, x, LOW + w + f / 2, 0, BAR, f, BAR, c.blue)
       bars.set(s * 3 + 2, x, LOW + TALL + 0.012, 0, BAR * 1.5, 0.016, BAR * 1.5, done() ? c.amber : c.text)
     }
-    names.forEach((el, i) => { if (i < 2) { el.textContent = WAYS[way].names[i]; paint(el, hue(i)) } else paint(el, c.text) })
+    names.forEach((el, i) => { if (i < 2) { el.textContent = WAYS[way].names[i]; paint(el, c.blue) } else paint(el, c.text) })
     const line = `${way} ${n}`
     if (line !== told) { told = line; o.onStatus({ way, chats: n, most: most(), used: HALF_WEIGHTS + n * share(way), done: done() }) }
     if (still) { parts.jump(); bars.jump() }

@@ -26,7 +26,7 @@ def steps():
     b += [arrow(603, 112, 603, 165, True), arrow(508, 199, 457, 199, True)]
     b += node(20, 168, 190, 62, 'accepted?', 'what the verifier says') + [arrow(264, 199, 213, 199, True)]
     b += ['<path class="path" d="M115,168 L115,140 L560,140 L560,165" fill="none" style="fill:none" marker-end="url(#ah-on)"/>', text(300, 133, 'no: repair the solution or the verifier, test again', 't-strong', 'middle')]
-    b += node(264, 288, 190, 62, 'make it harder', 'add a rule, maybe a tool', 'box-on') + [arrow(115, 230, 261, 312, True), text(150, 290, 'yes', 't-strong')]
+    b += node(264, 288, 190, 62, 'make it harder', 'new rules, maybe a tool', 'box-on') + [arrow(115, 230, 261, 312, True), text(150, 290, 'yes', 't-strong')]
     b.append('<path class="path" d="M454,319 C680,330 728,260 728,150 C728,110 720,92 701,86" fill="none" style="fill:none" marker-end="url(#ah-on)"/>')
     b += [text(600, 344, 'repeat', 't-strong', 'middle')]
     return svg(740, 366, 'The workflow: fill a database, write tools, propose a simple task, write a solution that uses only the tools, and check it with a verifier. If it fails, repair. If it passes, make the task harder and repeat.', b)
@@ -66,7 +66,7 @@ def keep():
     xs = [10 ** (-4 + i / 20) for i in range(61)]
     f = lambda p: 1 - (1 - p) ** 100
     pts = [(p, f(p)) for p in (0.001, 0.01, 0.03)]
-    b = chart('The task is kept if 1 try in 100 passes', xs, [('', [(p, f(p)) for p in xs], 'l1', None, False)], 'chance that one try passes', 'The chance to keep a task: 1 percent at a pass rate of 0.01 percent, 9.5 percent at 0.1 percent, 63 percent at 1 percent, 95 percent at 3 percent.',
+    b = chart('The task is kept if at least 1 of 100 tries passes', xs, [('', [(p, f(p)) for p in xs], 'l1', None, False)], 'chance that one try passes', 'The chance to keep a task: 1 percent at a pass rate of 0.01 percent, 9.5 percent at 0.1 percent, 63 percent at 1 percent, 95 percent at 3 percent.',
               [(1e-4, '0.01%'), (1e-3, '0.1%'), (1e-2, '1%'), (1e-1, '10%')], logx=True, right=40)
     extra = ''
     for p, v in pts:

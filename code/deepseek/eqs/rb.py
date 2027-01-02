@@ -88,12 +88,12 @@ def _():
     'https://en.wikipedia.org/wiki/Perplexity', 'It turns a loss, which has no feel, into a number of equally likely choices.', 'the-loss-in-code')
 def _():
     for n in (2, 6, 151936): close(math.exp(-sum(1 / n * math.log(1 / n) for _ in range(n))), n, n * 1e-9)
-    close(math.exp(1.7773), 5.91, 5e-3); close(math.log(151936), 11.93, 5e-3)
+    close(1 / 5.91, .169); close(math.exp(-9.317), .00009, 1e-6); close(math.exp(1.7773), 5.91, 5e-3); close(math.log(151936), 11.93, 5e-3)
 
 
 @eq('sft-loss', 'The fine-tuning loss, on the response only', r'''\mathcal{L}_{\text{SFT}} = -\frac{\sum_{t=1}^{T-1} m_{t+1} \log p_\theta(x_{t+1} \mid x_1, \dots, x_t)}{\sum_{t=1}^{T-1} m_{t+1}}''',
     'derived', 'Our formula for the usual masked loss (PyTorch ignore_index)', 'https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html',
-    'Without the mask, a long prompt takes most of the training signal away from the answer.', 'supervised-fine-tuning-from-base-model-to-chat-model')
+    'The mask is a choice. Without it, a long prompt takes most of the training signal away from the answer.', 'supervised-fine-tuning-from-base-model-to-chat-model')
 def _():
     import torch, torch.nn.functional as F
     r = np.random.default_rng(2)
@@ -114,6 +114,9 @@ def _():
     s = [None, None, '320', None, None, '460', '230', None, None, '240', None, None, '230', '150', '230', None]
     got = [x for x in s if x]; assert len(got) == 7 and max(set(got), key=got.count) == '230' and got.count('230') == 3
     assert sorted(got.count(v) for v in set(got)) == [1, 1, 1, 1, 3]
+    p, k3 = (.4, .41, .19), 0                                       # a wrong favourite: 3 samples still beat 1 (first seen wins a tie)
+    for s in itertools.product(range(3), repeat=3): k3 += math.prod(p[i] for i in s) * (max(s, key=s.count) == 0)
+    close(k3, .414); assert k3 > .4
 
 
 @eq('sum-over-paths', 'An answer collects all the paths that lead to it', r'''P(a \mid x) = \sum_{z} P(z, a \mid x)''',
@@ -174,7 +177,7 @@ def _():
 
 @eq('move-3', 'Move 3: a baseline adds zero on average', r'''\sum_y \pi_\theta(y \mid x)\, b\, \nabla_\theta \log \pi_\theta(y \mid x) = b \sum_y \nabla_\theta \pi_\theta(y \mid x) = b\, \nabla_\theta \sum_y \pi_\theta(y \mid x) = b\, \nabla_\theta 1 = 0''',
     'standard', 'Sutton and Barto, Section 13.4, after Eq. 13.10', SB,
-    'It is the licence to subtract a baseline: the noise changes and the direction does not.', 'where-the-formula-comes-from')
+    'It is the licence to subtract a baseline that does not depend on the answer: the noise changes, the average does not.', 'where-the-formula-comes-from')
 def _():
     m = Tiny(7); b = 3.7
     assert np.abs(sum(m.p(m.w, y) * b * m.dlog(m.w, y) for y in m.all())).max() < 1e-12
@@ -317,14 +320,14 @@ def _():
 
 
 @eq('ppo-ratio', 'The probability ratio of PPO', r'''r_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{old}}(a_t \mid s_t)}''', 'paper', 'Schulman et al. 2017 (PPO), Section 3', PPO,
-    'It lets one batch of samples serve several update steps.', 'ppo-small-safe-steps')
+    'It lets one batch of samples serve several update steps.', 'ppo-several-steps-from-one-batch')
 def _():
     for a in range(4):                                             # at the old weights its slope is the slope of log pi
         g = num_grad(lambda t: soft(t)[a] / soft(TH)[a], TH); assert np.abs(g - (np.eye(4)[a] - soft(TH))).max() < 1e-8
 
 
 @eq('importance-sampling', 'Why the ratio corrects old samples', r'''\sum_a \pi_{\theta_{old}}(a \mid s_t)\, \frac{\pi_\theta(a \mid s_t)}{\pi_{\theta_{old}}(a \mid s_t)}\, A(a) = \sum_a \pi_\theta(a \mid s_t)\, A(a)''',
-    'standard', 'Importance sampling; used in PPO, Eq. 6', PPO, 'Without it, an average over old samples describes the old policy, not the new one.', 'ppo-small-safe-steps')
+    'standard', 'Importance sampling; used in PPO, Eq. 6', PPO, 'Without it, an average over old samples describes the old policy, not the new one.', 'ppo-several-steps-from-one-batch')
 def _():
     close(.5 * 1.2 - .5 * .8, .2, 1e-12); close(.6 - .4, .2, 1e-12)
     r = np.random.default_rng(16); o, n, A = soft(r.normal(size=5)), soft(r.normal(size=5)), r.normal(size=5)
@@ -333,7 +336,7 @@ def _():
 
 
 @eq('ppo-clip', 'The PPO clip, for one token', r'''L_t = \min\big(r_t(\theta)\, \hat{A}_t,\ \text{clip}(r_t(\theta), 1 - \epsilon, 1 + \epsilon)\, \hat{A}_t\big), \qquad \text{clip}(r, l, h) = \min(\max(r, l), h)''',
-    'paper', 'Schulman et al. 2017 (PPO), Eq. 7, before the mean', PPO, 'Without it, repeated steps on one batch can wreck the policy.', 'ppo-small-safe-steps', main=True)
+    'paper', 'Schulman et al. 2017 (PPO), Eq. 7, before the mean', PPO, 'Without it, repeated steps on one batch can wreck the policy.', 'ppo-several-steps-from-one-batch', main=True)
 def _():
     clip = lambda r, l, h: min(max(r, l), h); L = lambda r, A, e=.2: min(r * A, clip(r, 1 - e, 1 + e) * A); h = 1e-6
     for A, r, v, g in ((1, .5, .5, 1), (1, .9, .9, 1), (1, 1.1, 1.1, 1), (1, 1.5, 1.2, 0), (-1, .5, -.8, 0), (-1, .9, -.9, -1), (-1, 1.1, -1.1, -1), (-1, 1.5, -1.5, -1)):
@@ -368,7 +371,7 @@ def _():
     'It shows that the mean reward is a good baseline and not the best one.', 'why-a-baseline-helps')
 def _():
     pi = soft(TH); w = pi * ((np.eye(4) - pi) ** 2).sum(1); b = w @ RW / w.sum()
-    close(w @ RW, .1419, 6e-5); close(w.sum(), .7191, 6e-5); close(b, .1974, 6e-5); close(variance(0, b), .0937, 6e-5)
+    close(w @ RW, .14194, 6e-6); close(w.sum(), .71911, 6e-6); close(.14194 / .71911, .1974, 5e-5); close(b, .1974, 6e-5); close(variance(0, b), .0937, 6e-5)
     for d in (.3, .01, -.01, -.3): assert variance(0, b + d) > variance(0, b)
     close((variance(0, b + 1e-4) - variance(0, b - 1e-4)) / 2e-4, 0, 1e-8)
 
@@ -388,7 +391,7 @@ def _():
 
 
 @eq('group-mean', 'The factor of a group mean that holds the answer itself', [], 'derived', 'Our expansion of GRPO, without the division by the spread', DSM,
-    'It tells when the free-baseline proof fails, and that here the harm is only a shorter step.', 'why-a-baseline-helps')
+    'It tells when the free-baseline proof fails. With the mean alone, the harm is only a shorter step.', 'why-a-baseline-helps')
 def _():
     pi = soft(TH); g = pi * (RW - pi @ RW)
     for G in (2, 3, 4):                                            # every possible group, exactly
@@ -396,6 +399,11 @@ def _():
         for ys in itertools.product(range(4), repeat=G):
             r = RW[list(ys)]; got += math.prod(pi[y] for y in ys) * sum((r[i] - r.mean()) * (np.eye(4)[y] - pi) for i, y in enumerate(ys)) / G
         assert np.abs(got - (G - 1) / G * g).max() < 1e-12
+    pi, r3, got = np.ones(3) / 3, np.array([0., 1, 10]), np.zeros(3)   # with the division by the spread, the direction can turn
+    for ys in itertools.product(range(3), repeat=2):
+        r = r3[list(ys)]
+        if r.std(): got += sum((r[i] - r.mean()) / r.std() * (np.eye(3)[y] - pi) for i, y in enumerate(ys)) / 2 / 9
+    true = pi * (r3 - pi @ r3); assert got @ true / np.linalg.norm(got) / np.linalg.norm(true) < .95
 
 
 @eq('kl-reward-slope', 'A reward that contains the policy', [], 'derived', 'The slope of the RLHF reward, with move 3', IGPT,

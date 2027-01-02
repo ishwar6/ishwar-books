@@ -1,0 +1,48 @@
+{
+  "wikitext": {
+    "copies": {
+      "EP8": {
+        "most": 8,
+        "mean": 5.1875,
+        "lowest": 1,
+        "highest": 8
+      },
+      "EP16": {
+        "most": 16,
+        "mean": 11.25,
+        "lowest": 5,
+        "highest": 16
+      },
+      "EP64": {
+        "most": 64,
+        "mean": 58.625,
+        "lowest": 47,
+        "highest": 64
+      }
+    },
+    "same_busiest_8": 3.5625
+  },
+  "python_code": {
+    "copies": {
+      "EP8": {
+        "most": 8,
+        "mean": 6.8125,
+        "lowest": 3,
+        "highest": 8
+      },
+      "EP16": {
+        "most": 16,
+        "mean": 15.25,
+        "lowest": 15,
+        "highest": 16
+      },
+      "EP64": {
+        "most": 64,
+        "mean": 61.0,
+        "lowest": 56,
+        "highest": 64
+      }
+    },
+    "same_busiest_8": 7.1875
+  }
+}

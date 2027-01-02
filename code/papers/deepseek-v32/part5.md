@@ -1,21 +1,19 @@
 ---
 title: "Just as Good, and Cheaper? How to Check Both"
-description: "How do you show that a cheaper model is not worse? We learn Elo from zero, check the paper's sources, and turn a GPU's rent into the price of a token."
+description: "How do you show that a cheaper model is not worse? We learn Elo from zero, check the paper's sources, and turn a GPU's hourly rent into the cost of a million tokens."
 part: 5
 covers: "§2.2, §2.3, Figure 3"
 date: 2027-01-01
 tags: [deepseek, sparse-attention, evaluation, elo, inference-cost, llm]
 ---
 
-A café changes to cheaper coffee beans. The owner says: "Nobody will taste the difference, and we save a lot." You should ask two questions. Who did the tasting? And how much is "a lot"?
-
-DeepSeek did the same. It changed the beans of its model: full attention became sparse attention. Then it made both claims. This page checks them, one at a time.
+DeepSeek replaced full attention with sparse attention. Then it made two claims. The answers stay about as good, and the cost falls a lot. This page checks them, one at a time.
 
 Full attention reads every earlier token in detail. Sparse attention gives each one a quick score, then reads only the best ones in detail.
 
-Three names will come up. **V3.1-Terminus** is the old recipe, with full attention. **V3.2-Exp** is the first model with the new beans, and the quality tests use it. **V3.2** is the later, final model with the same attention, and the cost figure uses that name.
+Three names will come up. **V3.1-Terminus** is the old model, with full attention. **V3.2-Exp** is the first one with sparse attention, and the quality tests use it. **V3.2** is the later, final model with the same attention, and the cost figure uses that name.
 
-## Taste test 1: the exams {§2.2}
+## Test 1: the exams {§2.2}
 
 > [!PAPER] · §2.2 · page 5
 > [![Standard benchmarks: no substantial performance degradation](/img/papers/deepseek-v32/p5-benchmarks.png)](/img/papers/deepseek-v32/p5-benchmarks.png)
@@ -26,7 +24,7 @@ Three names will come up. **V3.1-Terminus** is the old recipe, with full attenti
 >
 > Both models sat the same exams, and the marks were close. The paper prints no table here. But DeepSeek published one in September 2025, on the [model card of V3.2-Exp](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp).
 >
-> Read the sentence once more. "We do not observe" is careful. It does not say "there is none".
+> "We do not observe" is careful. It does not say "there is none".
 
 Here are all the percentages of that card, as changes:
 
@@ -34,19 +32,19 @@ Here are all the percentages of that card, as changes:
 
 Read one bar first: on HMMT 2025, a maths contest, the new model scored 2.5 points lower. Over all 13 tests, the mean change is only $$-0.1$$ points.
 
-But a mean can hide a pattern. Among the seven thinking tests, five went down and one went up, with a mean of $$-1.0$$. Among the six tool tests, five went up, with a mean of $$+0.9$$. Each change is small, so this may be chance. A careful owner would taste again there.
+Among the seven thinking tests, five went down and one went up, with a mean of $$-1.0$$. Among the six tool tests, five went up, with a mean of $$+0.9$$. Each change is small, so this may be chance.
 
-## Taste test 2: let people choose {§2.2}
+## Test 2: let people choose {§2.2}
 
-Exams do not tell you what people like. So the paper uses a public blind tasting, Chatbot Arena. You type a question, two hidden models answer, and you vote for one. Only then do you see the names.
+Exams do not tell you what people like. So the paper uses a public blind test, Chatbot Arena. You type a question, two hidden models answer, and you vote for one.
 
-Thousands of votes must become one number for each model. That number is an **Elo score**. It was made for chess.
+Thousands of votes must become one number for each model. That number is an **Elo score**.
 
 ### Elo from zero
 
-The idea fits in one sentence: **the difference between two ratings tells you how often one beats the other.**
+The idea fits in one sentence: **the difference between two ratings tells you what score to expect when the two meet.**
 
-{{FIG:rk5_ladder|Only the gap counts. Ratings of 1400 and 1600 mean the same as 2400 and 2600: 76 wins in 100.}}
+{{FIG:rk5_ladder|Only the gap counts. Ratings of 1400 and 1600 mean the same as 2400 and 2600: 76 wins in 100, if there are no draws.}}
 
 The scale that the arena uses is built so that 400 points mean odds of 10 to 1. Each further 400 points multiply the odds by 10 again. Forget draws for a moment. Then for any gap, the odds are:
 
@@ -75,7 +73,7 @@ $$
 
 $$S_A$$ is the real result: 1 for a win, 0.5 for a draw, 0 for a loss. $$K$$ says how far one game may move you, for example 32.
 
-If A wins, it gains $$32 \times (1 - 0.76) = 7.7$$ points. Everybody expected that. If A loses, it drops $$32 \times 0.76 = 24.3$$ points. A surprise teaches more, so it moves more. In Python:
+If A wins, it gains $$32 \times (1 - 0.76) = 7.7$$ points. If A loses, it drops $$32 \times 0.76 = 24.3$$ points. A surprise teaches more, so it moves more. In Python:
 
 ```python
 def expected(a, b):
@@ -95,9 +93,9 @@ def expected(a, b):
 >
 > **What it means:**
 >
-> The paper gives no numbers here. But the arena publishes its [old tables](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset), so we looked. The last one before that date is from 9 November. We use the overall text table without style control.
+> The paper gives no numbers here. But the arena publishes its old tables, so we looked. The last one before that date is from 9 November. We use the overall text table without style control. The arena's [default](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) was the one with it, and the paper does not say which one it used.
 
-{{FIG:arena|The dot is the rating. The bar is the range where the true rating probably lies. Few votes make a long bar.}}
+{{FIG:arena|The dot is the rating. The bar is its 95% interval: a method that catches the true value in about 95 of 100 repeats. Few votes make a long bar.}}
 
 [![Terminal: false gaps between two equal models, and the real arena ratings with their margins](/img/papers/deepseek-v32/v32_part5_elo-run.png)](/img/papers/deepseek-v32/v32_part5_elo-run.png)
 
@@ -107,29 +105,26 @@ With thinking on, the new model leads by 4.3 points. What does that mean in vote
 print(round(100 * expected(1421.6, 1417.3), 1))      # 50.6
 ```
 
-So it gets 50.6 points from 100 votes, if a tie counts as half a point. You would never notice.
+So it gets 50.6 points from 100 votes, if a tie counts as half a point.
 
-But is the lead real? Look at the middle of the picture. We let two **exactly equal** models play 3,500 votes, 1,000 times. We turned each result back into a gap with $$400 \log_{10}(\text{wins}/\text{losses})$$. In half of these arenas the gap was 4 points or more, by luck alone.
+But is the lead real? Look at the middle of the picture. We let two **exactly equal** models play 3,500 votes, 1,000 times. We turned each result back into the size of a gap with $$|400 \log_{10}(\text{wins}/\text{losses})|$$. In about half of these arenas it was 4 points or more, by luck alone.
 
 ### What "on par" can and cannot mean
 
-Each rating has its own bar of doubt. Put the two bars together, and the margin of that 4.3 is 11.9 points. (The next section shows how to add two margins. It is an estimate, because the arena fits all ratings together.)
+Each rating has its own bar of doubt. If we treat the two ratings as independent, the margin of that 4.3 is 11.9 points. (The next section shows how to add two margins.) The arena fits them together, so the true margin may differ.
 
 {{FIG:range|This bar is about the difference, not about one model. Zero means "equal", and zero is inside.}}
 
-So the truth probably lies somewhere between 7.6 points worse and 16.2 points better. As votes, that is 48.9% to 52.3%.
+So our range goes from 7.6 points worse to 16.2 points better. As an expected score, that is 48.9 to 52.3 points from 100 votes.
 
-- **It can mean:** any difference is too small for this tasting to see, and it is at most a few votes in 100.
+- **It can mean:** this test sees no clear difference, and its range reaches only a few points in 100 to each side.
 - **It cannot mean:** the two models are equal. It also cannot promise that your own task did not get worse.
 
-To show "not worse", first choose how much worse you would accept. Then look at the **bad end** of the range. Say that you accept a loss of 10 rating points. The bad end is $$-7.6$$, so the new model passes. If you accept only 5, it does not pass, and you need more votes.
+To show "not worse", first choose how much worse you would accept. Then look at the **bad end** of the range. Say that you accept a loss of 10 rating points. By our estimate the bad end is $$-7.6$$, which would pass. If you accept only 5, it would not. To be sure, you need the margin of the difference from the arena's own joint fit.
 
-> [!WARNING] A common mistake
-> "No clear difference" and "clearly no difference" are two different sentences. A small test gives you the first one for free.
+## Test 3: long texts {§2.2}
 
-## Taste test 3: long texts {§2.2}
-
-Sparse attention skips most of a long text. If it breaks something, it should break here. Think of a guest who says "no sugar" at the start of a long talk. Does the model still know it at the end?
+Sparse attention skips most of a long text. If it breaks something, it should break here. Can the model still join a fact from the start of 100,000 tokens with one from the end?
 
 > [!PAPER] · §2.2 · page 5
 > [![Long context: four points higher on AA-LCR, better on Fiction.liveBench](/img/papers/deepseek-v32/p5-long.png)](/img/papers/deepseek-v32/p5-long.png)
@@ -159,9 +154,9 @@ For 69% of 100 questions: $$m = 1.96 \times \sqrt{0.69 \times 0.31 / 100} = 0.09
 
 So the gap is $$4 \pm 13$$ points, and the bad end is a loss of 9. This test alone cannot rule out a real loss, and it does not prove "better".
 
-Our 13 is a rough estimate. It treats the two scores as independent, but both models saw the same questions. Only the answers, question by question, would give the exact margin.
+Our 13 is a rough estimate. It treats all answers as independent. But both models saw the same questions, and the 100 questions share only 30 [sets of documents](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR). A better estimate needs the answers, question by question.
 
-**The verdict on quality:** three kinds of tests, and none shows a clear loss. That is encouraging, and it is not proof of equality.
+**The verdict on quality:** three kinds of tests, and none shows a clear loss. That is not proof of equality.
 
 ## Now the bill {§2.3}
 
@@ -178,17 +173,17 @@ Both jobs look back at earlier tokens. We measure that work in glances, with the
 >
 > **What it means:**
 >
-> $$L$$ is the length of the whole text. $$O(\cdot)$$ tells how work grows, and ignores fixed factors. With $$O(L^2)$$, a text twice as long costs four times as much. With $$O(Lk)$$ it costs twice as much, because $$k$$ stays at 2,048.
+> $$L$$ is the length of the whole text. $$O(\cdot)$$ tells how work grows, and ignores fixed factors. Take texts much longer than $$k = 2{,}048$$. Twice the length then means about four times the work with $$O(L^2)$$, and about twice the work with $$O(Lk)$$. Below 2,048 tokens, both read everything.
 >
-> This is only the detailed reading. The scoring still looks at every pair, as the paper also says. It is just much cheaper.
+> This is only the detailed reading. The scoring still looks at every pair, as the paper also says.
 
-Now zoom in from the whole text to one new token. It has $$t$$ tokens to look back at. Its work in glances is:
+Now take one new token. It has $$t$$ tokens to read, itself included. Its work in glances is:
 
 $$
 W_{\text{full}}(t) = 17\,t \qquad\qquad W_{\text{sparse}}(t) = t + 17 \cdot \min(t, k)
 $$
 
-$$k$$ is how many tokens may be read in full. The sparse side first scores all $$t$$, then reads at most $$k$$. So the dear part stops growing, and the cheap part goes on.
+$$k$$ is how many tokens may be read in full. The sparse side first scores all $$t$$, then reads at most $$k$$.
 
 **By hand, a small text.** Take $$t = 10$$ and $$k = 3$$. Full: $$17 \times 10 = 170$$. Sparse: $$10 + 17 \times 3 = 61$$.
 
@@ -197,7 +192,7 @@ $$k$$ is how many tokens may be read in full. The sparse side first scores all $
 - Full: $$17 \times 131{,}072 = 2{,}228{,}224$$ glances.
 - Sparse: $$131{,}072 + 34{,}816 = 165{,}888$$ glances, 13.4 times fewer.
 
-Sparse wins only when $$17t > t + 34{,}816$$, so after $$t = 2{,}176$$. Before that, the scoring costs more than the skipping saves. This count is ours. It covers attention only, and the clock has the last word.
+Sparse wins only when $$17t > t + 34{,}816$$, so after $$t = 2{,}176$$. Before that, the scoring costs more than the skipping saves. This count is ours, and it covers attention only.
 
 ## Reading Figure 3 {§2.3, Figure 3}
 
@@ -210,34 +205,42 @@ Sparse wins only when $$17t > t + 34{,}816$$, so after $$t = 2{,}176$$. Before t
 >
 > Go along the bottom: this is the place of a token in the text. Go up: this is what a million tokens at that place would cost. Blue keeps climbing, because each new token looks back at more. Orange climbs, then almost lies down.
 
-The lines are stored in the PDF as exact points, so nobody has to read them by eye. At the right end:
+The PDF stores the lines as points, so we read them from the file and round them. At the right end:
 
-| At place 131,072 | V3.1-Terminus | V3.2 | Cheaper by |
+| At the last of 131,072 tokens | V3.1-Terminus | V3.2 | Cheaper by |
 |---|---|---|---|
 | Prefill | $0.666 | $0.187 | 3.6 times |
 | Decoding | $2.154 | $0.249 | 8.6 times |
 
-Our count said 13.4 for decoding, and the real gain is 8.6. That is no surprise. We counted multiplications in attention only. A real service also runs the other layers and moves a lot of data.
+Our count said 13.4 for decoding, and the real gain is 8.6. We counted multiplications in attention only. A real service also runs the other layers and moves a lot of data.
 
 ### The last token is not the whole text
 
 "3.6 times cheaper" is true for a token at the very end. But a prompt also has a beginning. The mean cost of a whole text is the mean height of the line:
 
-{{FIG:whole|A full prompt of 131,072 tokens becomes 2.6 times cheaper, not 3.6 times. Short texts become a little dearer. Decoding is counted from place 0 here. After a long prompt, every new token starts far to the right.}}
+{{FIG:whole|A full prompt of 131,072 tokens becomes 2.6 times cheaper, not 3.6 times. Short texts become a little dearer. Decoding is counted from the first token here. After a long prompt, every new token starts far to the right.}}
 
-For a straight line, that is halfway between its ends. Prefill on V3.1-Terminus starts at $0.0529 and ends at $0.6657, so the mean is $$(0.0529 + 0.6657)/2 = 0.359$$.
+For a straight line, that is halfway between its ends. Prefill on V3.1-Terminus starts at $0.0529 and ends at $0.6658, so the mean is $$(0.0529 + 0.6658)/2 = 0.359$$.
+
+The line of V3.2 has a bend, at place 6,747. So we take the mean of each piece and weigh it by its length:
+
+$$
+\frac{6{,}747\,(0.0611 + 0.0999) + 124{,}325\,(0.0999 + 0.1871)}{2 \times 131{,}072} = 0.140
+$$
+
+And $$0.359 / 0.140 = 2.6$$.
 
 ### Why do the orange lines bend?
 
-The bends are at the far left. Let us zoom in:
+Zoom in at the far left:
 
 {{FIG:curves|The colours are those of Figure 3. The orange dot is the bend, the yellow one is the crossing. Left of the crossing, the old model is the cheaper one.}}
 
-A bend and a crossing are two different things. At the bend, the cost of V3.2 starts to grow more slowly. Only at the crossing does it become cheaper than the old model. Between the two, it still costs more.
+At the bend, the cost of V3.2 starts to grow more slowly. Only at the crossing does it become cheaper than the old model.
 
-**Decoding bends at 2,107.** Up to $$k = 2{,}048$$ tokens, V3.2 reads everything and scores everything. After that, the reading stops growing and only the cheap scoring grows.
+**Decoding bends at about 2,100.** Up to $$k = 2{,}048$$ tokens, V3.2 reads everything and scores everything. After that, the reading stops growing and only the cheap scoring grows.
 
-**Prefill bends at 6,746.** This one needs another cause, and the next lines of the paper suggest it.
+**Prefill bends at about 6,750.** This one needs another cause, and the next lines of the paper suggest it.
 
 > [!PAPER] · §2.3 · page 5
 > [![A masked MHA mode is used for short prompts](/img/papers/deepseek-v32/p5-masked.png)](/img/papers/deepseek-v32/p5-masked.png)
@@ -246,24 +249,28 @@ A bend and a crossing are two different things. At the bend, the cost of V3.2 st
 >
 > **What it means:**
 >
-> For a short prompt, reading everything together can be faster than fetching chosen tokens one by one. So V3.2 reads **everything**, then covers the tokens that were not chosen. That cover is the mask. It sets their scores to minus infinity **before** the softmax, so they get no share at all. The answer is the same.
+> For a short prompt, reading everything together can be faster than fetching chosen tokens one by one. So V3.2 reads **everything**, then covers the tokens that were not chosen.
 >
-> "MHA mode" is the quick way to read when many tokens ask at once: each head unpacks the keys once, and all questions use them. By our count, a read then costs 5 glances, not 17.
+> That cover is the mask. Each head has its own attention score for every token, apart from the score of the indexer. The mask sets the attention scores of the hidden tokens to minus infinity. Softmax then turns the scores into shares, so hidden tokens get none. The answer is the same.
+>
+> MHA means multi-head attention. "MHA mode" is the quick way to read when many tokens ask at once. Each of the 128 heads unpacks the keys once, and all questions use them. A head then compares 192 numbers and collects 128. So a read costs $$128 \times 320 = 40{,}960$$ multiplications. A glance costs 8,192, so that is 5 glances, not 17.
 
-When does it pay to change? Masked costs $$t + 5t$$, the scores plus all reads. Sparse costs $$t + 34{,}816$$. They meet at $$5t = 34{,}816$$, so at $$t = 6{,}963$$.
+When does it pay to change? Masked costs $$t + 5t$$, the scores plus all reads. Once $$t$$ reaches $$k$$, sparse costs $$t + 34{,}816$$. They meet at $$5t = 34{,}816$$, so at $$t = 6{,}963$$.
 
-The line in the figure bends at 6,746. The two numbers are close, so we think that the bend is the change of mode. The paper does not say where it switches.
+The figure bends nearby, at about 6,750. So we think that the bend is the change of mode. The paper does not say where it switches.
 
-Our count is for one token. If one mode must serve a whole prompt, the same count gives about 12,800 tokens.
+For a whole prompt of $$n$$ tokens, add up all its tokens. The scoring is the same in both ways, so we leave it out. Masked reading costs $$5n(n+1)/2$$. If $$n$$ is at least $$k$$, sparse reading costs $$17\,(kn - k(k-1)/2)$$, because the first $$k$$ tokens have fewer to read.
 
-You can see the same effect on a laptop. Both ways get the same picks, and we time them:
+These meet at about 12,800 tokens. A prompt shorter than $$k$$ has nothing to skip, so there the masked way costs less.
+
+You can see such a crossing on a laptop. Both ways get the same picks, and we time them:
 
 [![Terminal: masked against sparse reading for 256 to 8,192 tokens](/img/papers/deepseek-v32/v32_part5_masked-run.png)](/img/papers/deepseek-v32/v32_part5_masked-run.png)
 
-Up to 2,048 tokens, the masked way is 1.8 to 2.8 times as fast. At 4,096 the two are almost level. At 8,192 the sparse way wins, 35 ms against 72. The last column shows that the answers agree to about one part in a million.
+Up to 2,048 tokens, the masked way is 1.8 to 2.8 times as fast. At 4,096 the two are almost level. At 8,192 the sparse way wins, 35 ms against 72. The last column is the largest difference between two output numbers, about $$10^{-6}$$.
 
 > [!WARNING] What this test does not show
-> We used random numbers, 8 small heads and $$k = 64$$. So our crossing is not DeepSeek's crossing. Only the pattern is the same: cover when the text is short, fetch when it is long.
+> We used random numbers, 8 small heads and $$k = 64$$. The picks come for free and may lie later in the text, and both ways use ordinary attention. So our crossing is not DeepSeek's. It only shows that a crossing can happen.
 
 ## From rent to cost, by hand {§2.3}
 
@@ -274,7 +281,7 @@ Up to 2,048 tokens, the masked way is 1.8 to 2.8 times as fast. At 4,096 the two
 >
 > **What it means:**
 >
-> They measured how fast the service runs, then assumed a rent. An H800 is the version of NVIDIA's H100 that was made for China. If your rent is 4 dollars, double every number in the figure.
+> They measured how fast the service runs on NVIDIA H800 GPUs, then assumed a rent.
 
 $$
 c = \frac{h}{3{,}600 \cdot r} \times 10^6
@@ -287,7 +294,7 @@ $$c$$ is the cost in dollars per million tokens, and $$h$$ is the rent in dollar
 Turn it around, and the figure tells you the speed: $$r = h \times 10^6 / (3{,}600\,c)$$.
 
 - V3.1-Terminus: $$2{,}000{,}000 / (3{,}600 \times 2.154) = 258$$ tokens per second.
-- V3.2: $$2{,}000{,}000 / (3{,}600 \times 0.249) = 2{,}231$$ tokens per second. With the unrounded cost it is 2,229.
+- V3.2: $$2{,}000{,}000 / (3{,}600 \times 0.249) = 2{,}231$$ tokens per second. Without rounding it is 2,230.
 
 This is one GPU's share while it serves many people at once. It is not the speed that you see in a chat.
 
@@ -297,7 +304,7 @@ This is one GPU's share while it serves many people at once. It is not the speed
 
 </details>
 
-**Try it yourself.** Your GPU costs 3 dollars an hour and writes 1,000 tokens a second. What does a million tokens cost? Change the numbers and run it:
+**Try it yourself.** Your GPU costs 3 dollars an hour and writes 1,000 tokens a second. What does a million tokens cost? Run it:
 
 ```python
 rent, speed = 3, 1000
@@ -316,19 +323,19 @@ On 29 September 2025 DeepSeek [announced](https://api-docs.deepseek.com/news/new
 
 Do not mix this table with Figure 3. A **cost** is what DeepSeek pays, here by its own estimate. A **price** is what you pay, and it is a business decision. The price is also flat: a token at place 100 costs you the same as one at place 100,000.
 
-Still, they point the same way. The line that fell most in the figure, decoding, belongs to the price that fell most.
+The price cut came with V3.2-Exp, and the figure shows the final V3.2.
 
 > [!TAKEAWAYS]
-> - On DeepSeek's own table, six scores rose, six fell and one stayed.
-> - Elo turns a rating gap into a chance: 400 points are odds of 10 to 1.
-> - The arena lead of V3.2-Exp was 4.3 points, with a margin of 11.9. "On par" means "too close to tell".
+> - Of the 13 percentages on DeepSeek's card, six rose, six fell and one stayed. Its Codeforces rating rose too.
+> - Elo turns a rating gap into an expected score. Without draws, 400 points are odds of 10 to 1.
+> - With thinking, V3.2-Exp led by 4.3 points in the arena table that we used. Our rough margin is 11.9, so it is too close to tell.
 > - We confirmed the four points on AA-LCR, 65% to 69%. We could not confirm the Fiction.liveBench claim.
-> - At place 131,072, V3.2 is 3.6 times cheaper in prefill and 8.6 times cheaper in decoding. On short texts it is not cheaper.
+> - At the last of 131,072 tokens, V3.2 is 3.6 times cheaper in prefill and 8.6 times cheaper in decoding. On short texts it is not cheaper.
 > - Decoding bends where $$k$$ is full. Prefill probably bends where V3.2 changes from masked to sparse reading.
 
 ## Check yourself
 
-1. Two models have a gap of 400 points. How often does the weaker one win?
+1. Two models have a gap of 400 points. How often does the weaker one win, if there are no draws?
 2. Why is V3.2 not cheaper for a text of 1,000 tokens?
 3. A GPU for 2 dollars an hour handles 500 tokens a second. What does a million tokens cost?
 4. A test with 100 questions shows 65% and 69%. Is the second model better?
@@ -339,12 +346,12 @@ Still, they point the same way. The line that fell most in the figure, decoding,
 1. About 9 times in 100. The odds are 10 to 1, and $$1/11 = 0.09$$.
 2. It may read 2,048 tokens, so it skips nothing. It still pays for the scores.
 3. $$2 / (3{,}600 \times 500) \times 10^6 = 1.11$$ dollars.
-4. You cannot tell. The gap is 4 points and its margin is about 13.
-5. Yes. After the bend it grows more slowly, but it can still be higher. In decoding, the bend is at 2,107 and the crossing near 4,872.
+4. You cannot tell from this. If all answers were independent, the margin of the 4 points would be about 13. A better estimate needs the answers, question by question, and the document sets.
+5. Yes. After the bend it grows more slowly, but it can still be higher. In decoding, the bend is at about 2,100 and the crossing at about 4,870.
 
 </details>
 
-The tests found no big drop in quality, and the large savings come with long texts. Next comes the practice. Part 6 shows how DeepSeek kept its training stable.
+Next comes the practice. Part 6 shows how DeepSeek kept its training stable.
 
 ## The page on one map
 

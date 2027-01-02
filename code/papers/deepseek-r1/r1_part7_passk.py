@@ -125,7 +125,7 @@ def cons_at_k_own(answers, gold, ties='fraction'):
     counts, first_seen = {}, {}
     for i, a in enumerate(answers):
         if a is None:
-            continue                            # an answer that never finished does not vote
+            continue                            # an answer with no result does not vote
         counts[a] = counts.get(a, 0) + 1
         first_seen.setdefault(a, i)
     if not counts:

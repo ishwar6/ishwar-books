@@ -56,9 +56,9 @@ draw('s7_msg', 380, 'A van on a road. The drive is the fixed cost of a message, 
   s.text(300, 345, 'about 140 times shorter', { size: 20, c: 'q' })
 })
 
-draw('s7_tp', 390, 'One step of Llama 3.1 70B. On 2 GPUs: 21.3 ms of reading and 1.6 ms of talking, 22.9 ms. On 8 GPUs: 5.3 ms of reading and still 1.6 ms of talking, 6.9 ms.', (s) => {
+draw('s7_tp', 390, 'One step of Llama 3.1 70B. On 2 GPUs: 21.3 ms of reading weights and KV cache and 1.6 ms of talking, 22.9 ms. On 8 GPUs: 5.3 ms of reading and still 1.6 ms of talking, 6.9 ms.', (s) => {
   s.text(14, 34, '2 GPUs', { size: 22, bold: true, anchor: 'start' }).text(586, 34, '22.9 ms', { size: 23, bold: true, anchor: 'end' })
-  s.box(14, 50, 528, 62, 2, ['*reading the weights: 21.3 ms'], { r: 7 }).box(544, 50, 40, 62, 'bad', ['*1.6'], { r: 7, size: 19.5 })
+  s.box(14, 50, 528, 62, 2, ['*reading weights and KV cache: 21.3 ms'], { r: 7 }).box(544, 50, 40, 62, 'bad', ['*1.6'], { r: 7, size: 19.5 })
   s.text(14, 170, '8 GPUs', { size: 22, bold: true, anchor: 'start' }).text(586, 170, '6.9 ms', { size: 23, bold: true, anchor: 'end', c: 3 })
   s.box(14, 186, 132, 62, 2, ['*5.3 ms'], { r: 7 }).box(148, 186, 40, 62, 'bad', ['*1.6'], { r: 7, size: 19.5 })
   s.arrow(560, 118, 200, 206, 'bad', { dash: true }).text(446, 192, 'the same', { size: 20, bold: true, c: 'bad' })
@@ -120,13 +120,13 @@ draw('s7_teams', 640, 'Two timelines on one clock. Sent at the end: reading take
   s.line(14, 208, 586, 208, 0, { dash: true })
   s.text(14, 244, 'send each layer as soon as it is ready', { size: 22, bold: true, anchor: 'start' })
   s.box(X(0), 260, X(read) - X(0), 46, 1, ['*prefill reads 80 layers: 314 ms'], { r: 6, size: 20 })
-  // 80 layers drawn as 16 groups of 5: a group is ready after 5/80 of the reading, and its trip takes 5/80 of 53.7 ms
-  for (let g = 1; g <= 16; g++) s.box(X((read * g) / 16) - (g === 16 ? 1 : 0), 314, 4.8, 46, 3, [], { r: 1 })
+  // one line for each of the 80 layers, at the moment it is ready; its trip takes 0.67 ms, about one pixel
+  for (let g = 1; g <= 80; g++) s.line(X((read * g) / 80), 318, X((read * g) / 80), 358, 3)
   s.line(X(read + 0.7) + 6, 260, X(read + 0.7) + 6, 376, 2, { dash: true }).text(586, 400, 'decode starts: 315 ms', { size: 20, bold: true, c: 2, anchor: 'end' })
-  s.text(14, 400, '16 trips of 5 layers each', { size: 19.5, c: 'q', anchor: 'start' })
+  s.text(14, 400, '80 trips, one for each layer', { size: 19.5, c: 'q', anchor: 'start' })
   s.line(14, 424, 586, 424, 0, { dash: true })
   s.text(14, 462, 'wait after the reading', { size: 21, bold: true, anchor: 'start' }).text(410, 462, 'at the end', { size: 20, c: 'q', anchor: 'end' }).text(586, 462, 'by layer', { size: 20, bold: true, c: 3, anchor: 'end' })
-  ;[['NVLink, same server', '6.0 ms', '0.07 ms'], ['one 400 Gb/s card', '53.7 ms', '0.67 ms'], ['100 Gb/s Ethernet', '214.7 ms', '2.7 ms']].forEach(([n, a, b], i) => {
+  ;[['one NVLink path', '6.0 ms', '0.07 ms'], ['one 400 Gb/s card', '53.7 ms', '0.67 ms'], ['100 Gb/s Ethernet', '214.7 ms', '2.7 ms']].forEach(([n, a, b], i) => {
     const y = 506 + i * 48
     s.text(14, y, n, { size: 20, anchor: 'start' }).text(410, y, a, { size: 21, bold: true, anchor: 'end' }).text(586, y, b, { size: 21, bold: true, c: 3, anchor: 'end' })
     if (i < 2) s.line(14, y + 16, 586, y + 16, 0)

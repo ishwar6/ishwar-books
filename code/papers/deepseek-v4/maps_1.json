@@ -1,0 +1,7 @@
+{"part-1-the-big-idea": {"centre": "The big idea", "say": "The whole page: remember a long text on small cards, and a million tokens fit.", "branches": [
+ {"t": "Two models", "c": 1, "n": ["Pro: 1.6T weights, 49B at work", "Flash: 284B weights, 13B at work"]},
+ {"t": "The problem", "c": "bad", "n": ["in our small model, the cache grows with every token", "12,288 bytes for each token", "drawn on to 1,048,576 tokens: 12.9 GB"]},
+ {"t": "The idea", "c": 3, "n": ["one card every 4 or 128 tokens", "the newest 128 tokens: also in full"]},
+ {"t": "Also new", "c": 4, "n": ["mHC: safer shortcuts", "Muon: another optimizer", "many teachers, one student"]},
+ {"t": "The claim", "c": 2, "n": ["Pro: 27% of the arithmetic of V3.2, in 8-bit steps", "Pro: 10% of its KV cache", "an estimate, at a million tokens"]},
+ {"t": "The scores", "c": 0, "n": ["best open model in many tests", "behind the best closed models"]}]}}

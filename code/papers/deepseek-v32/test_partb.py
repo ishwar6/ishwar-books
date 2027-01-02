@@ -54,7 +54,7 @@ def rope(x, pos, pairs):
 has('(0.54, **0.84**, 0, 0)', rope([1, 0, 0, 0], 1, [(0, 1), (2, 3)]) == [.54, .84, 0, 0])
 has('(0.54, 0, **0.84**, 0)', rope([1, 0, 0, 0], 1, [(0, 2), (1, 3)]) == [.54, 0, .84, 0])
 r = json.load(open(os.path.join(HERE, 'results', 'v32_partb_rope.json')))
-has('kept only 5.0% of the right picks', f"{r['same']:.1%}" == '5.0%'); has('128 / 4{,}096 \\approx 3.1\\%', f'{128 / 4096:.1%}' == '3.1%')
+has('agreed on only 5.0% of the picks', f"{r['same']:.1%}" == '5.0%'); has('128 / 4{,}096 \\approx 3.1\\%', f'{128 / 4096:.1%}' == '3.1%')
 
 # other numbers
 has('about 7.4 times faster', round(106.067 / 14.327, 1) == 7.4); has('14.3 millionths'); has('against 106.1')   # the report prints 7.411 from unrounded times

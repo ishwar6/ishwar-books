@@ -11,7 +11,7 @@ accent: "#e0a96d"
 
 A bat and a ball cost $1.10 together. The bat costs a dollar more than the ball. How much is the ball?
 
-Many people say ten cents, and that is wrong. The right answer is five cents, and a few seconds with a pencil are enough to see it.
+Ten cents looks right at first. But then the bat costs $1.10, and the two together cost $1.20. The right answer is five cents, and a few seconds with a pencil are enough to see it.
 
 Language models had the same weakness, and a stronger reason for it. This page tells how they got a pencil, then tools, and then work that lasts for hours.
 

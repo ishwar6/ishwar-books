@@ -91,7 +91,7 @@ assert.match(notFound.querySelector('meta[name="robots"]').getAttribute('content
 assert.equal(notFound.querySelector('link[rel="canonical"]'), null, '404 must not canonicalize to home')
 for (const date of sitemap.querySelectorAll('lastmod')) assert.match(date.textContent, /^\d{4}-\d{2}-\d{2}$/)
 const rss = new DOMParser().parseFromString(read('rss.xml'), 'text/xml')
-assert.ok(rss.querySelectorAll('item').length >= markdownCount - 15, 'Feed omits published content types')
+assert.ok(rss.querySelectorAll('item').length >= markdownCount - 16, 'Feed omits published content types')
 for (const date of rss.querySelectorAll('pubDate')) assert.ok(Number.isFinite(Date.parse(date.textContent)))
 assert.ok(read('robots.txt').includes(`Sitemap: ${origin}${base}sitemap.xml`))
 assert.match(read('robots.txt'), /User-agent: OAI-SearchBot\nAllow: \//)

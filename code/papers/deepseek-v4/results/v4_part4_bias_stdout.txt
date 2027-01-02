@@ -1,0 +1,6 @@
+V4-Flash: position biases of 21 CSA layers, 512 numbers on each card
+average weight of each of the 8 tokens, if the text itself said nothing (equal: 12.5%)
+  block before:  12.0%  12.9%  13.5%  13.8%   own block:  12.9%  12.3%  11.7%  10.9%
+the strongest of the 8 tokens gets 14.4% of the weight for one number, on average
+single shares: 9 of 10 lie between 9.7% and 14.6%, the smallest is 0.6%, the largest 42.0%
+how often each token is the strongest:  5.3%  2.5% 21.9% 49.8%  8.1%  0.8%  5.3%  6.3%

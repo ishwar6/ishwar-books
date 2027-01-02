@@ -1,5 +1,5 @@
 Qwen/Qwen2.5-0.5B, 40 training texts and 6 test texts of 1,024 tokens, 300 steps
-Each token keeps 64 earlier tokens. How much of its attention lands on them?
+Each token keeps 64 of the tokens so far. How much of its attention lands on them?
 how we pick               layer  6   layer 12   layer 18   
 best possible               85.8%      85.6%      92.9%    
 indexer with ReLU           85.1%      84.9%      91.5%    
@@ -7,5 +7,5 @@ indexer without ReLU        84.5%      84.5%      91.1%
 recent + first              81.3%      80.1%      88.9%    
 random                       8.5%       8.6%       8.4%    
 
-Rounded to 8-bit numbers, the indexer still picks the same tokens:
+Queries and keys rounded to 8 bits: how many of the 64 picks stay, on average?
 same pick in 8 bits         97.7%      98.0%      97.5%    

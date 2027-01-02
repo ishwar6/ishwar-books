@@ -73,9 +73,9 @@ with heavy('v32 part7 routing'), torch.no_grad():
 acc = torch.stack(acc).view(len(START), 2, 3)
 kl, far, worst = acc[..., 0].mean(0), acc[..., 1].mean(0), acc[..., 2].max(0).values
 flip = torch.stack(flips).mean(0)
-log(f'{n:,} written tokens. Router choices that changed: {flip.mean():.1%}')
-log(f'tokens with a changed choice in at least one of the 24 layers: {torch.stack(tokflip).mean():.1%}')
-log('                          KL for each token   ratio off by 1.2 times   worst ratio')
+log(f'{n:,} written tokens. Sets of 8 experts (one token, one layer) that changed: {flip.mean():.1%}')
+log(f'tokens with a changed set in at least one of the 24 layers: {torch.stack(tokflip).mean():.1%}')
+log('                            mean KL, tokens   ratio off by 1.2 times   worst ratio')
 for name, i in (('32-bit, routes free', 0), ('32-bit, routes kept', 1)):
     log(f'{name:<25} {kl[i]:>17.6f} {far[i]:>22.3%} {worst[i]:>13.2f}')
 save('v32_part7_routing', {'toy': toy, 'flip': flip.tolist(), 'kl': kl.tolist(), 'far': far.tolist(), 'worst': worst.tolist(), 'n': n})

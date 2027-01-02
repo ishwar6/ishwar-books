@@ -1,563 +1,2056 @@
 {
- "pages": {
-  "writings/llm-inference-1-prefill-and-decode": {
-   "centre": "Prefill and decode",
-   "say": "Reading is one pass over the whole prompt, writing is one pass per token, so a server writes for many conversations in the same step.",
-   "branches": [
-    {
-     "t": "What are the two phases?",
-     "c": 1,
-     "n": [
-      "prefill: the whole prompt in one pass, gives the first token",
-      "decode: one token per step, needs the token before it",
-      "time = TTFT + (N − 1) × TPOT",
-      "my run, 512 tokens: read 27 ms, write 5.2 s"
-     ]
+  "pages": {
+    "writings/llm-inference-1-prefill-and-decode": {
+      "centre": "Prefill and decode",
+      "say": "Reading is one pass over the whole prompt and writing is one pass per token, so for one user it waits for memory.",
+      "branches": [
+        {
+          "t": "What are the two phases?",
+          "c": 1,
+          "n": [
+            "prefill: the whole prompt in one pass",
+            "decode: one token per step, needs the one before",
+            "my run: read 512 in 27 ms, write 512 more in 5.2 s"
+          ]
+        },
+        {
+          "t": "What does a user feel?",
+          "c": 4,
+          "n": [
+            "TTFT: the pause before the first token",
+            "TPOT: the time for each token after that",
+            "time = TTFT + (N − 1) × TPOT"
+          ]
+        },
+        {
+          "t": "Why two speeds?",
+          "c": 2,
+          "n": [
+            "cores calculate, memory delivers",
+            "H100 SXM: 989 TFLOP/s, but 3.35 TB/s",
+            "295 operations in the time of one byte"
+          ]
+        },
+        {
+          "t": "Why is writing so slow?",
+          "c": "bad",
+          "n": [
+            "every step brings nearly all the weights again",
+            "one token uses them: memory-bound",
+            "calculated: read 3.8 ms, arithmetic 0.07 ms"
+          ]
+        },
+        {
+          "t": "Why is reading fast?",
+          "c": 3,
+          "n": [
+            "the same weights serve 512 tokens",
+            "a long prefill is usually compute-bound",
+            "each token looks only at numbers that are ready"
+          ]
+        }
+      ]
     },
-    {
-     "t": "Why is writing so slow?",
-     "c": "bad",
-     "n": [
-      "every step brings nearly all the weights from memory again",
-      "prefill shares them among 512 tokens: compute-bound",
-      "decode uses them for one: memory-bound, the cores wait",
-      "10 ms step; alone, the read takes 3.8 ms, arithmetic 0.07 ms"
-     ]
+    "writings/inference-batching": {
+      "centre": "Batching",
+      "say": "One read of the weights serves many conversations, until steps get too slow or their notes fill the memory.",
+      "branches": [
+        {
+          "t": "What is a batch?",
+          "c": 1,
+          "n": [
+            "the newest token of many conversations, in one step",
+            "they share the weights, each has its own notes",
+            "like a bus: one trip, and each rider has luggage"
+          ]
+        },
+        {
+          "t": "What does it gain?",
+          "c": 3,
+          "n": [
+            "1 conversation: 100 tokens/s in all",
+            "128 together: 4,367 tokens/s, 44 times more",
+            "each step is only 2.9 times longer"
+          ]
+        },
+        {
+          "t": "How does a step grow?",
+          "c": 2,
+          "n": [
+            "step = 10.6 ms + 0.146 ms × batch",
+            "a line fitted to my runs, its parts not measured",
+            "the shared start matters less in a big batch"
+          ]
+        },
+        {
+          "t": "What stops the batch?",
+          "c": "bad",
+          "n": [
+            "everyone waits for the whole step",
+            "each conversation keeps its own notes, the KV cache",
+            "largest batch = (memory − weights) ÷ notes of one",
+            "8B on an H100: at most 119 chats of 4,096 tokens"
+          ]
+        },
+        {
+          "t": "Where should you stop?",
+          "c": 4,
+          "n": [
+            "latency: how long one user waits",
+            "throughput: tokens per second for all",
+            "50 tokens/s each: a 20 ms step, batch 32 met it twice"
+          ]
+        }
+      ]
     },
-    {
-     "t": "The fix: a batch",
-     "c": 3,
-     "n": [
-      "one read of the weights serves many conversations",
-      "like a bus: one trip, and each rider brings luggage",
-      "my run: step = 10.6 ms + 0.146 ms × batch",
-      "128 together: step 2.9× longer, 44× the tokens per second"
-     ]
+    "writings/inference-roofline": {
+      "centre": "The roofline",
+      "say": "The work per byte decides whether memory or compute limits a job, and so which GPU suits it.",
+      "branches": [
+        {
+          "t": "What is intensity?",
+          "c": 1,
+          "n": [
+            "FLOPs done ÷ bytes moved",
+            "weights only: about 1 for each token in the pass",
+            "decode for one user: 1. Prefill of 512 tokens: 512"
+          ]
+        },
+        {
+          "t": "How is the chart built?",
+          "c": 4,
+          "n": [
+            "slope: bandwidth × intensity",
+            "roof: peak FLOP/s",
+            "H100: they meet at 295 FLOPs per byte"
+          ]
+        },
+        {
+          "t": "What did my runs show?",
+          "c": 2,
+          "n": [
+            "decode 0.10 TFLOP/s, prefill 13.4 TFLOP/s",
+            "188 = 1.38 times the work × 136 times slower",
+            "counting weights only; the cause is not measured"
+          ]
+        },
+        {
+          "t": "Can a batch reach the roof?",
+          "c": "bad",
+          "n": [
+            "the weights are shared, the notes are not",
+            "8B model, chats of 4,096 tokens: at most 32",
+            "long, separate chats never get there"
+          ]
+        },
+        {
+          "t": "Which GPU?",
+          "c": 3,
+          "n": [
+            "capacity: what fits",
+            "bandwidth: one user's limit, H100 223 tokens/s",
+            "ridge point: how much sharing it needs",
+            "H200: same compute, one-user limit 43% higher"
+          ]
+        }
+      ]
     },
-    {
-     "t": "What is the roofline?",
-     "c": 4,
-     "n": [
-      "intensity = FLOPs done ÷ bytes moved",
-      "top speed = min(peak FLOP/s, bandwidth × intensity)",
-      "H100: the slope meets the roof at 295 FLOPs per byte",
-      "weights alone: decode has about 1 per sequence in the batch"
-     ]
+    "writings/inference-inside-one-step": {
+      "centre": "Inside one step",
+      "say": "A step reads the weights and launches hundreds of small kernels. Graphs and fusion cut launches, not that read.",
+      "branches": [
+        {
+          "t": "What does one line do?",
+          "c": 1,
+          "n": [
+            "the CPU picks a kernel and launches it",
+            "thread blocks spread over 132 SMs (H100 SXM5)",
+            "read from HBM, compute, write back"
+          ]
+        },
+        {
+          "t": "Why read HBM every step?",
+          "c": "bad",
+          "n": [
+            "fast memory on the chip: about 122 MB",
+            "Llama 3.1 8B: 16.1 GB, 132 times more",
+            "so the weights cannot stay near the cores"
+          ]
+        },
+        {
+          "t": "What do launches cost?",
+          "c": 2,
+          "n": [
+            "880 operations counted at batch 1",
+            "3.4 µs each: about 3.0 ms, a rough scale",
+            "launches can overlap with memory reads"
+          ]
+        },
+        {
+          "t": "What helps?",
+          "c": 3,
+          "n": [
+            "CUDA graph: record a step, launch it with one call",
+            "kernel fusion: small kernels become one",
+            "neither cuts the read of the weights"
+          ]
+        },
+        {
+          "t": "Can idle cores guess?",
+          "c": 4,
+          "n": [
+            "16 tokens in one pass: 10.8 ms. One: 10.0 ms",
+            "a helper guesses, the big model checks",
+            "this is speculative decoding"
+          ]
+        }
+      ]
     },
-    {
-     "t": "What stops the batch?",
-     "c": "bad",
-     "n": [
-      "each step gets slower for everyone",
-      "each conversation keeps its own notes, the KV cache",
-      "largest batch = (memory − weights) ÷ notes per conversation",
-      "notes are read too: long chats never reach the roof"
-     ]
+    "writings/llm-inference-2-kv-cache": {
+      "centre": "KV cache",
+      "say": "Old keys and values never change, so a model computes them once and keeps them, at 128 KiB for each token of Llama 3.1 8B.",
+      "branches": [
+        {
+          "t": "How does a model look back?",
+          "c": 1,
+          "n": [
+            "query: what the new token asks",
+            "key: what an old token is. Value: what it gives",
+            "softmax(qᵀ · Kᵀ ÷ √d) · V"
+          ]
+        },
+        {
+          "t": "Why keep notes?",
+          "c": 3,
+          "n": [
+            "old keys and values never change",
+            "8,192 tokens: step 486 ms without, 12.2 ms with",
+            "that is 40 times faster"
+          ]
+        },
+        {
+          "t": "How much work is saved?",
+          "c": 4,
+          "n": [
+            "without: N × P + N(N − 1) ÷ 2 columns",
+            "with: P + N − 1",
+            "8 in, 10 out: 125 without, 17 with"
+          ]
+        },
+        {
+          "t": "How big is one note?",
+          "c": 2,
+          "n": [
+            "2 × layers × KV heads × head dim × bytes",
+            "Llama 3.1 8B: 2 × 32 × 8 × 128 × 2",
+            "= 128 KiB per token"
+          ]
+        },
+        {
+          "t": "What does a chat cost?",
+          "c": "bad",
+          "n": [
+            "128K tokens: 16 GiB",
+            "about as much as the weights",
+            "Llama 2 7B needs 4 times as much: 32 KV heads"
+          ]
+        }
+      ]
     },
-    {
-     "t": "Inside a step, and which GPU?",
-     "c": 2,
-     "n": [
-      "880 operations per step, each launch has a fixed cost",
-      "CUDA graphs and fusion cut launches, not the read",
-      "one user: tokens/s ≤ bandwidth ÷ weight bytes read",
-      "capacity: what fits; ridge: how much sharing it needs"
-     ]
+    "writings/inference-kv-cache-capacity": {
+      "centre": "How many chats fit",
+      "say": "The notes get what the weights leave free, and every step must also read all of them.",
+      "branches": [
+        {
+          "t": "What shares the memory?",
+          "c": 1,
+          "n": [
+            "weights: 16.1 GB for the 8B model",
+            "working memory: 10%, our assumption",
+            "notes: the rest, 55.9 GB on an H100"
+          ]
+        },
+        {
+          "t": "How many chats fit?",
+          "c": 3,
+          "n": [
+            "room ÷ (tokens × bytes per token), rounded down",
+            "426,784 tokens: 104 chats of 4,096",
+            "13 chats of 32,768, or 3 full ones of 128K"
+          ]
+        },
+        {
+          "t": "What can go wrong?",
+          "c": "bad",
+          "n": [
+            "every chat keeps growing",
+            "800 free slots: 7 more steps for 104 chats",
+            "in blocks of 16: no full step left",
+            "then one must wait or leave"
+          ]
+        },
+        {
+          "t": "What must a step read?",
+          "c": 2,
+          "n": [
+            "the weights once, for all",
+            "the notes of every conversation",
+            "time ≥ bytes read ÷ bandwidth, a best case"
+          ]
+        },
+        {
+          "t": "How long is that?",
+          "c": 4,
+          "n": [
+            "weights 4.5 ms, notes of 104 chats 16.7 ms",
+            "at least 21.1 ms on an H100 SXM",
+            "my run, 16 chats: 10.7 ms grows to 50.6 ms"
+          ]
+        }
+      ]
+    },
+    "writings/inference-smaller-kv-cache": {
+      "centre": "A smaller KV cache",
+      "say": "Share the heads, compress the vectors, round the numbers or forget old tokens: each one lets more people fit.",
+      "branches": [
+        {
+          "t": "Share: GQA and MQA",
+          "c": 1,
+          "n": [
+            "query heads share keys and values",
+            "Llama 3.1 8B: 8 KV heads for 32 query heads",
+            "a quarter of the cache of MHA"
+          ]
+        },
+        {
+          "t": "Compress: MLA",
+          "c": 4,
+          "n": [
+            "per layer: one short vector and a position key",
+            "DeepSeek-V3: 61 × 576 × 2 bytes",
+            "= 68.6 KiB per token"
+          ]
+        },
+        {
+          "t": "Round: FP8",
+          "c": 2,
+          "n": [
+            "1 byte per number instead of 2",
+            "works on a model that is already trained",
+            "a risk to accuracy: measure it"
+          ]
+        },
+        {
+          "t": "Forget: a window",
+          "c": 0,
+          "n": [
+            "keep only the last S tokens",
+            "Mistral 7B v0.1: notes stop at 512 MiB",
+            "a layer cannot look at older text directly"
+          ]
+        },
+        {
+          "t": "What fits on real GPUs?",
+          "c": 3,
+          "n": [
+            "8B, 4,096 tokens: H100 104, H200 206, B200 271",
+            "an FP8 cache fits twice as many",
+            "70B needs several GPUs: 109 chats on 4 H100"
+          ]
+        }
+      ]
+    },
+    "writings/inference-kv-cache-waste": {
+      "centre": "The wasted room",
+      "say": "Old servers booked one slab for the longest answer, and most of it stayed empty.",
+      "branches": [
+        {
+          "t": "Why is it hard to plan?",
+          "c": 1,
+          "n": [
+            "nobody knows the length of an answer",
+            "one question, 20 answers: 2 to 200 tokens",
+            "longest = min(C, P + G)"
+          ]
+        },
+        {
+          "t": "What did old servers do?",
+          "c": 2,
+          "n": [
+            "one unbroken slab for each request",
+            "as long as the longest possible answer",
+            "143 of 2,048 slots used: 7%"
+          ]
+        },
+        {
+          "t": "Where does room go?",
+          "c": "bad",
+          "n": [
+            "reserved: used later",
+            "internal: booked and never used",
+            "external: free gaps, too small for the next request"
+          ]
+        },
+        {
+          "t": "How bad was it?",
+          "c": 4,
+          "n": [
+            "vLLM paper: 20.4% to 38.2% held tokens",
+            "booking rule alone: batch 7.00 to 13.62",
+            "vLLM: 96.3%"
+          ]
+        },
+        {
+          "t": "What must change?",
+          "c": 3,
+          "n": [
+            "give memory only when a token needs it",
+            "use free memory wherever it is",
+            "then attention must find the pieces: paging"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-3-vllm": {
+      "centre": "Paged KV cache",
+      "say": "vLLM gives out memory in small blocks as an answer grows, so the empty space of a request stays inside its last block.",
+      "branches": [
+        {
+          "t": "What is the problem?",
+          "c": "bad",
+          "n": [
+            "nobody knows how long an answer will be",
+            "so some servers booked room for the longest one",
+            "paper, maximum booked: 20.4% held real tokens"
+          ]
+        },
+        {
+          "t": "Where is the idea from?",
+          "c": 1,
+          "n": [
+            "paging in operating systems, since the 1960s",
+            "page → KV block, page table → block table",
+            "any free block fits, neighbours or not"
+          ]
+        },
+        {
+          "t": "How does a request grow?",
+          "c": 2,
+          "n": [
+            "the cache is cut into blocks of B = 16 tokens",
+            "a new block only when the last one is full",
+            "30 tokens: 2 blocks, token 33 gets a third"
+          ]
+        },
+        {
+          "t": "Where is token t?",
+          "c": 4,
+          "n": [
+            "blocks(n) = n ÷ B, rounded up",
+            "t counts from 0: table[t ÷ B rounded down]",
+            "slot = t mod B"
+          ]
+        },
+        {
+          "t": "What is still wasted?",
+          "c": 3,
+          "n": [
+            "at most B − 1 slots for each request",
+            "about 7.5 on average with 16-token blocks",
+            "no gaps between requests"
+          ]
+        }
+      ]
+    },
+    "writings/inference-paging-capacity": {
+      "centre": "Is paging worth it?",
+      "say": "Blocks make attention a little slower and make room for many more requests. The gain depends on whether memory limits the batch.",
+      "branches": [
+        {
+          "t": "How many requests fit?",
+          "c": 3,
+          "n": [
+            "N ≈ blocks × B ÷ slots held by one request",
+            "my simulation, 80 GB: 48 requests → about 415",
+            "paper: vLLM fills 96.3% with real tokens"
+          ]
+        },
+        {
+          "t": "What is the catch?",
+          "c": "bad",
+          "n": [
+            "415 is an estimate: 245 of 481 groups needed more",
+            "long answers stay longer: then about 350 fit",
+            "so a plan for full memory is needed"
+          ]
+        },
+        {
+          "t": "What does the kernel do?",
+          "c": 1,
+          "n": [
+            "looks up each block in the block table",
+            "one softmax over the scores of all blocks",
+            "same result as one unbroken array"
+          ]
+        },
+        {
+          "t": "What does it cost?",
+          "c": 2,
+          "n": [
+            "paper: attention kernel 20 to 26% slower",
+            "the other work in a step does not change",
+            "example: a quarter of the step, so 6.5% longer"
+          ]
+        },
+        {
+          "t": "How large is a block?",
+          "c": 4,
+          "n": [
+            "small: less waste, more lookups",
+            "16 tokens: 415 requests, 64 tokens: 404",
+            "vLLM default: 64 since v0.34.0, 16 before"
+          ]
+        }
+      ]
+    },
+    "writings/inference-continuous-batching": {
+      "centre": "Keep every step full",
+      "say": "A free seat can be taken at the next step, and a long prompt is read in slices, so the GPU stays busy and nobody freezes.",
+      "branches": [
+        {
+          "t": "What is wrong with static?",
+          "c": "bad",
+          "n": [
+            "all seats wait for the longest answer",
+            "my simulation: only 21% of the seats did useful work"
+          ]
+        },
+        {
+          "t": "Continuous batching",
+          "c": 3,
+          "n": [
+            "a finished request leaves after any step",
+            "the next one joins if memory and budget allow",
+            "64 seats: 114,566 → 25,127 steps, 4.6× fewer"
+          ]
+        },
+        {
+          "t": "What is the limit?",
+          "c": 1,
+          "n": [
+            "steps ≥ all tokens ÷ seats",
+            "steps ≥ the longest answer"
+          ]
+        },
+        {
+          "t": "Why cut long prompts?",
+          "c": 2,
+          "n": [
+            "one big prefill stops every running answer",
+            "each step = all decodes + one slice",
+            "longest pause 463 → 40 ms (estimate)"
+          ]
+        },
+        {
+          "t": "What is the price?",
+          "c": 4,
+          "n": [
+            "the long prompt waits 643 ms, not 463",
+            "the token budget is a vLLM setting",
+            "small budget: smooth, large: fast first token"
+          ]
+        }
+      ]
+    },
+    "writings/inference-sharing-kv-blocks": {
+      "centre": "Shared KV blocks",
+      "say": "Text that is the same from the start has the same keys and values, so its full blocks can be computed and stored once.",
+      "branches": [
+        {
+          "t": "Several answers, one prompt",
+          "c": 1,
+          "n": [
+            "their block tables point at the same blocks",
+            "a reference count says how many point there",
+            "saved = (k − 1) × p blocks"
+          ]
+        },
+        {
+          "t": "When one wants to write",
+          "c": 2,
+          "n": [
+            "paper: copy a shared block first",
+            "vLLM today: share only full blocks, by name"
+          ]
+        },
+        {
+          "t": "How is a match found?",
+          "c": 4,
+          "n": [
+            "name = hash(name before, tokens, extras)",
+            "look up the names in order, stop at the first miss",
+            "a change at the start changes every later name"
+          ]
+        },
+        {
+          "t": "What must still run?",
+          "c": "bad",
+          "n": [
+            "at least the last prompt token",
+            "n − B × min(m, (n − 1) ÷ B rounded down)",
+            "only whole blocks are reused"
+          ]
+        },
+        {
+          "t": "What does it save?",
+          "c": 3,
+          "n": [
+            "prefill 100.4 ms → 13.2 ms, 7.6× faster",
+            "writing the answer is not faster",
+            "blocks that nobody uses go back to the pool"
+          ]
+        }
+      ]
+    },
+    "writings/inference-running-vllm": {
+      "centre": "Running vLLM",
+      "say": "One loop plans, runs and tidies up; the log, the settings and the metrics tell you whether its memory is large enough.",
+      "branches": [
+        {
+          "t": "One step of the loop",
+          "c": 1,
+          "n": [
+            "plan: running answers, then prompt slices",
+            "run the model once for the whole batch",
+            "tidy up: free blocks that nobody uses now"
+          ]
+        },
+        {
+          "t": "Memory is full",
+          "c": "bad",
+          "n": [
+            "normally the newest running request gives way",
+            "vLLM computes its lost blocks again later",
+            "4,096 tokens by PCIe and back: at least 17 ms"
+          ]
+        },
+        {
+          "t": "How big is the cache?",
+          "c": 2,
+          "n": [
+            "(share × memory − weights − working) ÷ block",
+            "80 GB H100, computed: 25,529 blocks",
+            "3.12 requests of 131,072 tokens"
+          ]
+        },
+        {
+          "t": "Which settings?",
+          "c": 4,
+          "n": [
+            "--max-model-len: longest request allowed",
+            "--max-num-seqs: most requests in one step",
+            "--kv-cache-dtype fp8: twice as many tokens"
+          ]
+        },
+        {
+          "t": "What to watch?",
+          "c": 3,
+          "n": [
+            "does the queue keep growing?",
+            "cache near 1 and preemptions rising",
+            "gaps between tokens, not only the average"
+          ]
+        },
+        {
+          "t": "More than one GPU",
+          "c": 0,
+          "n": [
+            "one block table, same block numbers everywhere",
+            "each GPU stores its own heads"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-4-speculative-decoding": {
+      "centre": "Guess, then check",
+      "say": "A small model guesses several tokens, the big one checks them in one pass, and every token keeps the chance it had.",
+      "branches": [
+        {
+          "t": "Why can it work?",
+          "c": 1,
+          "n": [
+            "writing is one by one, checking is all at once",
+            "a short pass can share one read of the weights",
+            "3B model: 1 token 30.9 ms, 16 guesses 38.2 ms"
+          ]
+        },
+        {
+          "t": "One round",
+          "c": 2,
+          "n": [
+            "draft: the small model writes K tokens",
+            "verify: the big model reads them in one pass",
+            "keep up to the first mistake, add its own token"
+          ]
+        },
+        {
+          "t": "What does a round give?",
+          "c": 3,
+          "n": [
+            "1 to K + 1 tokens, never zero",
+            "both caches forget the dropped guesses"
+          ]
+        },
+        {
+          "t": "Greedy: same text",
+          "c": 4,
+          "n": [
+            "each kept guess is the big model’s own choice",
+            "a wrong one is replaced by its choice",
+            "limit: near-ties can swap in 16-bit"
+          ]
+        },
+        {
+          "t": "Sampling: same odds",
+          "c": 3,
+          "n": [
+            "keep with chance min(1, p ÷ q)",
+            "refused: draw from max(0, p − q), scaled to add up to 1",
+            "min(p, q) + max(0, p − q) = p"
+          ]
+        }
+      ]
+    },
+    "writings/inference-speculative-speedup": {
+      "centre": "When does guessing pay?",
+      "say": "A round pays when its tokens would have taken longer one by one, so the text, the drafter and the load decide.",
+      "branches": [
+        {
+          "t": "Tokens per pass",
+          "c": 1,
+          "n": [
+            "(1 − αᴷ⁺¹) ÷ (1 − α) on average, if α is steady",
+            "α: a guess is right if all before it were",
+            "each extra guess adds less"
+          ]
+        },
+        {
+          "t": "Time of a round",
+          "c": 2,
+          "n": [
+            "K draft steps + one check",
+            "4 guesses: 73.3 ms, as long as 2.4 plain steps",
+            "so it needs more than 2.4, about 2.6 with extra costs"
+          ]
+        },
+        {
+          "t": "What did it buy?",
+          "c": 3,
+          "n": [
+            "code 1.89× with 8 guesses",
+            "story 1.14× with 1, but 0.72× with 8",
+            "rewrite with prompt lookup 3.49× (earlier run)"
+          ]
+        },
+        {
+          "t": "When does it hurt?",
+          "c": "bad",
+          "n": [
+            "open text: few guesses are kept",
+            "a large batch can use up the idle compute",
+            "EAGLE: 1.40× at 2 users, 0.93× at 24"
+          ]
+        },
+        {
+          "t": "Cheaper, better guesses",
+          "c": 4,
+          "n": [
+            "prompt lookup: copy from the text, no second model",
+            "Medusa, EAGLE: start from the big model’s features",
+            "a tree of guesses, checked in one pass"
+          ]
+        },
+        {
+          "t": "In vLLM",
+          "c": 0,
+          "n": [
+            "--speculative-config sets the method",
+            "its log shows the share kept, not α",
+            "fewer guesses when the load grows"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-5-sglang-vs-vllm": {
+      "centre": "A saved prompt",
+      "say": "An engine keeps the work done on a shared beginning. For one request alone, that shortens the pause before the first token, not the writing.",
+      "branches": [
+        {
+          "t": "What is saved?",
+          "c": 1,
+          "n": [
+            "keys and values of the shared beginning",
+            "not the answer, and not a similar text",
+            "same model, and token IDs equal from the first one"
+          ]
+        },
+        {
+          "t": "Why is it safe?",
+          "c": 4,
+          "n": [
+            "no token sees later ones",
+            "so a new question changes no handbook note",
+            "each new token brings its own query"
+          ]
+        },
+        {
+          "t": "How big is it?",
+          "c": 2,
+          "n": [
+            "2 × layers × KV heads × head length × bytes",
+            "Llama 3.1 8B: 128 KiB for each token",
+            "6,000 tokens: 750 MiB"
+          ]
+        },
+        {
+          "t": "What does it save?",
+          "c": 3,
+          "n": [
+            "2,048 shared tokens: 100.4 → 13.2 ms",
+            "8,192 shared tokens: 20.7× faster reading",
+            "the next token stayed the same in nine tests"
+          ]
+        },
+        {
+          "t": "What stays slow?",
+          "c": "bad",
+          "n": [
+            "the shortest warm passes: about 13 ms",
+            "estimate: 1 token 7.63× faster, 200 tokens 1.03×",
+            "the question still looks at every saved token"
+          ]
+        },
+        {
+          "t": "What should I do?",
+          "c": 3,
+          "n": [
+            "shared text first, changing question last",
+            "measure first token and total time separately"
+          ]
+        }
+      ]
+    },
+    "writings/inference-radixattention": {
+      "centre": "A tree of saved work",
+      "say": "SGLang keeps old prompts as paths in a tree and reuses the longest beginning that is still in memory.",
+      "branches": [
+        {
+          "t": "How is it found?",
+          "c": 1,
+          "n": [
+            "walk from the root, token by token",
+            "stop at the first difference, keep whole pages",
+            "a split changes the index, not the notes"
+          ]
+        },
+        {
+          "t": "Three small requests",
+          "c": 4,
+          "n": [
+            "reused: 0, then 6, then 7 tokens",
+            "one tree needs 11 places, not 24"
+          ]
+        },
+        {
+          "t": "What does sharing save?",
+          "c": 3,
+          "n": [
+            "every shared part is stored once",
+            "32 requests: 8,704 places, not 67,584",
+            "ideal case: 7.8× less memory"
+          ]
+        },
+        {
+          "t": "What goes when it is full?",
+          "c": "bad",
+          "n": [
+            "the leaf that was unused the longest",
+            "never a part that a running request uses",
+            "the handbook sits above, so it goes last",
+            "SGLang drops the whole leaf at once"
+          ]
+        },
+        {
+          "t": "Does it work for me?",
+          "c": 2,
+          "n": [
+            "hit rate: prompt tokens reused ÷ all prompt tokens",
+            "nine hits in ten: 21.9 ms mean reading time",
+            "Chatbot Arena: 52.4% and 74.1% hits"
+          ]
+        }
+      ]
+    },
+    "writings/inference-vllm-prefix-blocks": {
+      "centre": "Blocks with names",
+      "say": "vLLM hashes full blocks in a chain. It finds nearly the same work as a tree, and drops smaller pieces.",
+      "branches": [
+        {
+          "t": "How is it found?",
+          "c": 1,
+          "n": [
+            "fingerprint = hash(one before, tokens, extras)",
+            "one match stands for the whole prompt so far",
+            "only full blocks are saved"
+          ]
+        },
+        {
+          "t": "What does rounding cost?",
+          "c": 2,
+          "n": [
+            "random ends: (B − 1) ÷ 2 tokens on average",
+            "blocks of 16: 7.5 tokens, blocks of 64: 31.5",
+            "the last prompt token is always computed again"
+          ]
+        },
+        {
+          "t": "What goes when it is full?",
+          "c": "bad",
+          "n": [
+            "the last block of a request goes first",
+            "need 128 places: blocks keep 1,408 of 1,536",
+            "a whole leaf would lose all 1,536"
+          ]
+        },
+        {
+          "t": "Tree or blocks?",
+          "c": 3,
+          "n": [
+            "simulated, 4,096 places: tree 52.5%, blocks of 16 58.0%",
+            "a tree that cuts leaves: 58.3%",
+            "enough memory: within 1.3 points"
+          ]
+        },
+        {
+          "t": "Notes outside the GPU",
+          "c": 4,
+          "n": [
+            "SGLang HiCache, or vLLM CPU offloading",
+            "1 GiB at an assumed 25 GB/s: 43 ms",
+            "useful if the wait is shorter than computing again"
+          ]
+        }
+      ]
+    },
+    "writings/inference-request-order": {
+      "centre": "Who runs first?",
+      "say": "To group requests that share a beginning saves work, but someone else may wait much longer.",
+      "branches": [
+        {
+          "t": "Why does order matter?",
+          "c": 1,
+          "n": [
+            "32 questions, 4 sections, room for 2",
+            "arrival order: each section is gone too soon",
+            "23.5% hits, last one done after 2,630 ms"
+          ]
+        },
+        {
+          "t": "Longest prefix match",
+          "c": 3,
+          "n": [
+            "most saved tokens first",
+            "87.1% hits, last one done after 740 ms",
+            "8,704 tokens: no order can compute less"
+          ]
+        },
+        {
+          "t": "What does it cost?",
+          "c": "bad",
+          "n": [
+            "one question waits 987 ms, not 187 ms",
+            "new matches can push it back without end",
+            "fix: after a limit, the oldest goes next"
+          ]
+        },
+        {
+          "t": "What do the engines do?",
+          "c": 2,
+          "n": [
+            "both start with arrival order",
+            "SGLang: lpm is a setting to turn on",
+            "vLLM 0.36: can sort the front, off by default"
+          ]
+        },
+        {
+          "t": "Keep the GPU busy",
+          "c": 4,
+          "n": [
+            "prepare the next batch while this one runs",
+            "example, 100 batches: 1,000 ms → 802 ms",
+            "the slower of CPU and GPU sets the pace"
+          ]
+        }
+      ]
+    },
+    "writings/inference-sglang-or-vllm": {
+      "centre": "SGLang or vLLM",
+      "say": "Both reuse shared prompts by default, so your own traffic must decide, not an old benchmark.",
+      "branches": [
+        {
+          "t": "What is the same?",
+          "c": 1,
+          "n": [
+            "prefix caching is on by default",
+            "generated tokens are cached too",
+            "a salt can keep customers apart"
+          ]
+        },
+        {
+          "t": "What differs?",
+          "c": 4,
+          "n": [
+            "SGLang: a tree, pages of 1 token to start with",
+            "vLLM: hashed blocks, 64 tokens by default",
+            "whole leaf or last block goes first"
+          ]
+        },
+        {
+          "t": "What does 6.4× mean?",
+          "c": "bad",
+          "n": [
+            "a test of 2023 against several systems",
+            "its vLLM had no automatic prefix caching",
+            "shows which workloads gain, not who wins today"
+          ]
+        },
+        {
+          "t": "Faster JSON, an idea",
+          "c": 2,
+          "n": [
+            "add a whole forced run in one step",
+            "example: 22 steps → 11 groups",
+            "not in the GPU versions I checked"
+          ]
+        },
+        {
+          "t": "How do I choose?",
+          "c": 3,
+          "n": [
+            "same model, hardware, requests and settings",
+            "cache off, then on, for each engine alone",
+            "then compare the two, slowest requests too"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-6-serving-in-production": {
+      "centre": "Fast, and why it stops",
+      "say": "Fast is a promise about the slow requests too, and a nearly full server breaks it because the waiting time explodes.",
+      "branches": [
+        {
+          "t": "Four numbers",
+          "c": 1,
+          "n": [
+            "TTFT: first token. E2E: the whole answer",
+            "TPOT: average gap. ITL: one single gap",
+            "TPOT = (E2E − TTFT) ÷ (tokens − 1)"
+          ]
+        },
+        {
+          "t": "Averages lie",
+          "c": 2,
+          "n": [
+            "p50: the typical request. p99: 1 in 100 is slower",
+            "simulated TTFT: mean 115 ms, p99 402 ms",
+            "never average percentiles of two servers"
+          ]
+        },
+        {
+          "t": "The promise",
+          "c": 3,
+          "n": [
+            "SLO: limits for TTFT and TPOT, for 99% of requests",
+            "goodput = requests on time, per second",
+            "all answers late: high throughput, zero goodput"
+          ]
+        },
+        {
+          "t": "How many are inside?",
+          "c": 4,
+          "n": [
+            "Little: requests inside = arrival rate × time inside",
+            "10 per second × 8 s = 80 conversations in memory"
+          ]
+        },
+        {
+          "t": "Why waiting explodes",
+          "c": "bad",
+          "n": [
+            "one job at a time, average: job ÷ (1 − utilisation)",
+            "90% busy: 10 times the job. 99%: 100 times",
+            "arrivals are random, and free time cannot be saved up"
+          ]
+        }
+      ]
+    },
+    "writings/inference-capacity-of-one-server": {
+      "centre": "What one server can take",
+      "say": "A server is worth the highest traffic that keeps the promise, which is far below the most it can finish.",
+      "branches": [
+        {
+          "t": "How a batch reacts",
+          "c": 1,
+          "n": [
+            "each step writes one token for every running request",
+            "more traffic, bigger batch, more notes to read",
+            "20 requests with 800 tokens each: a step of 25 ms"
+          ]
+        },
+        {
+          "t": "Two stages",
+          "c": "bad",
+          "n": [
+            "first every stream gets slower",
+            "then the batch is full and the queue grows without end",
+            "best throughput in the sweep: 8.4 per second"
+          ]
+        },
+        {
+          "t": "The capacity",
+          "c": 3,
+          "n": [
+            "4 per second: 99.9% on time. 6 per second: 83.6%",
+            "the promise is 99%, so 4 is the best tested rate",
+            "busy alone says little: 97% at 1 request per second"
+          ]
+        },
+        {
+          "t": "An honest test",
+          "c": 2,
+          "n": [
+            "open loop: requests arrive on a schedule",
+            "report p50, p99 and goodput at rising rates",
+            "test bursts too: p99 TTFT 55% higher in one sample"
+          ]
+        },
+        {
+          "t": "The test that hides it",
+          "c": "bad",
+          "n": [
+            "closed loop: users wait, so a slow server gets less traffic",
+            "a 6-second freeze: p99 1.71 s closed, 3.26 s open",
+            "repair: measure from the time each user wanted to send"
+          ]
+        }
+      ]
+    },
+    "writings/inference-how-many-gpus": {
+      "centre": "How many GPUs, what price",
+      "say": "Five steps turn a traffic guess into a number of GPUs, and the same numbers give the price of a token.",
+      "branches": [
+        {
+          "t": "What fits?",
+          "c": 1,
+          "n": [
+            "memory − weights − reserve = room for the KV cache",
+            "8B in BF16 on 80 GB: 53.5 GB, about 408,000 tokens"
+          ]
+        },
+        {
+          "t": "What is needed?",
+          "c": 4,
+          "n": [
+            "100 per second × 8 s = 800 requests in flight",
+            "memory asks for 3 GPUs, prefill arithmetic for 1.44",
+            "prefill waits for arithmetic, decode for memory"
+          ]
+        },
+        {
+          "t": "How many GPUs?",
+          "c": 3,
+          "n": [
+            "peak ÷ (0.7 × what one GPU holds on time), + spare",
+            "one H100 passed at 30 per second in BF16, 80 in FP8",
+            "100 per second: 6 GPUs in BF16, 3 in FP8",
+            "simulated at the chip's limits, so a best case"
+          ]
+        },
+        {
+          "t": "What does a token cost?",
+          "c": 2,
+          "n": [
+            "GPU price × GPU time of the token ÷ busy share",
+            "a token from a decode step: 5.2 times a prompt token",
+            "the whole plan: 3.3 cents for 1,000 requests"
+          ]
+        },
+        {
+          "t": "Four ways to pay less",
+          "c": 3,
+          "n": [
+            "bigger batches: 4,524 to 114 µs per token",
+            "fewer bits: 6 GPUs become 3",
+            "reused prefixes: 462.3 to 22.3 ms of prefill",
+            "fewer idle hours: 30% busy costs 3.3 times more"
+          ]
+        }
+      ]
+    },
+    "writings/inference-what-breaks-in-production": {
+      "centre": "What breaks",
+      "say": "Many failures push a server past its capacity by accident, and some keep it there after the cause is gone.",
+      "branches": [
+        {
+          "t": "Retry storm",
+          "c": "bad",
+          "n": [
+            "a 10-second freeze, clients retry, old copies still run",
+            "18.7% of users answered. With cancelling: 21.1%",
+            "cancel and refuse early: 99.6%",
+            "always timing out with 3 retries: 4 times the traffic"
+          ]
+        },
+        {
+          "t": "Cache too small",
+          "c": "bad",
+          "n": [
+            "requests are evicted and read again",
+            "up to 3 per second: none. At 4: 945 preemptions",
+            "more room: FP8 cache, fewer sequences, more replicas"
+          ]
+        },
+        {
+          "t": "A long prompt",
+          "c": 2,
+          "n": [
+            "16,000 tokens in one step: others stop for 1.9 s",
+            "cut into chunks: 341 ms"
+          ]
+        },
+        {
+          "t": "A noisy neighbour",
+          "c": 2,
+          "n": [
+            "one tenant's burst: median TTFT 6.8 s, not 65 ms",
+            "limits, priorities or own replicas for each tenant"
+          ]
+        },
+        {
+          "t": "What to watch",
+          "c": 3,
+          "n": [
+            "alert on TTFT, TPOT and errors, as users feel them",
+            "explain with queue, batch and KV memory",
+            "counters grow until a restart: look at the rate"
+          ]
+        }
+      ]
+    },
+    "writings/inference-quantization": {
+      "centre": "Fewer bits",
+      "say": "Rounding to 8 bits costs almost no quality for the weights, and lower or wider rounding needs care.",
+      "branches": [
+        {
+          "t": "The ruler",
+          "c": 1,
+          "n": [
+            "a short code for each number, and a shared scale",
+            "scale = largest value ÷ largest code",
+            "one large weight harms all that share its scale"
+          ]
+        },
+        {
+          "t": "Weights, measured",
+          "c": 3,
+          "n": [
+            "perplexity 14.65 in BF16, lower is better",
+            "8 bits: +0.03 (INT8), +0.12 (FP8)",
+            "4 bits: 33.2, groups of 128 and a zero point: 17.5"
+          ]
+        },
+        {
+          "t": "AWQ",
+          "c": 4,
+          "n": [
+            "some channels carry large inputs, so protect them",
+            "weights up, inputs down: the product is the same",
+            "INT4 in groups: 17.46 to 16.76"
+          ]
+        },
+        {
+          "t": "Activations",
+          "c": "bad",
+          "n": [
+            "a few channels are very large: outliers",
+            "INT8, one scale for a whole window: 79.8",
+            "one scale per token: 15.00"
+          ]
+        },
+        {
+          "t": "KV cache in FP8",
+          "c": 2,
+          "n": [
+            "twice as many tokens fit",
+            "each step reads fewer bytes: 19.7 GB, not 24.4",
+            "it added about 0.5 to the perplexity"
+          ]
+        }
+      ]
+    },
+    "writings/inference-multi-lora": {
+      "centre": "Many tunes, one model",
+      "say": "One copy of the weights serves many versions of a model, if each version is only a thin correction.",
+      "branches": [
+        {
+          "t": "The idea",
+          "c": 1,
+          "n": [
+            "the base weights stay as they are",
+            "each version adds two thin matrices: an adapter",
+            "rank 16: 128 times fewer numbers than the layer"
+          ]
+        },
+        {
+          "t": "The memory",
+          "c": 3,
+          "n": [
+            "8B model, rank 16: 80 MiB for each adapter",
+            "100 adapters: 24.4 GB with the base, before the KV cache",
+            "100 full copies: 1.61 TB"
+          ]
+        },
+        {
+          "t": "One batch, many adapters",
+          "c": 4,
+          "n": [
+            "the large product runs once for all requests",
+            "then each request adds its own small correction",
+            "merging is free only if all use one adapter"
+          ]
+        },
+        {
+          "t": "What it costs",
+          "c": 2,
+          "n": [
+            "measured on a 0.5B model, 32 adapters",
+            "gathered, two products per layer: 2.59 times the base step",
+            "one after another: 168 times"
+          ]
+        }
+      ]
+    },
+    "writings/inference-routing-and-autoscaling": {
+      "centre": "Many copies of one model",
+      "say": "Send a request to the copy that knows its beginning, unless that copy is too busy, and add copies before you need them.",
+      "branches": [
+        {
+          "t": "Two wishes",
+          "c": 1,
+          "n": [
+            "the least busy replica: a short queue",
+            "the warm replica: no need to read the prompt again"
+          ]
+        },
+        {
+          "t": "The mixed rule",
+          "c": 3,
+          "n": [
+            "balanced: the longest matching beginning wins",
+            "out of balance: the least busy replica wins",
+            "simulated: 73% hits and the lowest E2E p99"
+          ]
+        },
+        {
+          "t": "One popular prefix",
+          "c": "bad",
+          "n": [
+            "each prefix tied to one replica: TTFT p99 66 s",
+            "threshold 64: E2E p99 18.3 s. Threshold 8: 10.3 s",
+            "with random ties both give about 9.5 s"
+          ]
+        },
+        {
+          "t": "The cold start",
+          "c": 2,
+          "n": [
+            "start software, read weights, copy them, warm up",
+            "0.5B model: 13.9 s to the first forward pass",
+            "70B over 10 Gbit/s: 113 s for the weights alone"
+          ]
+        },
+        {
+          "t": "When to add a copy",
+          "c": 4,
+          "n": [
+            "watch the queue, requests in progress and KV use",
+            "GPU busy is a poor signal",
+            "cold start 20 s: p99 TTFT 0.4 s. 180 s: 37.0 s"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-7-beyond-one-gpu": {
+      "centre": "Beyond one GPU",
+      "say": "A second GPU gives a model room and speed, but then the GPUs must talk, and a small message is almost all waiting.",
+      "branches": [
+        {
+          "t": "What must fit?",
+          "c": 1,
+          "n": [
+            "the weights, plus the KV cache of every chat",
+            "70B + 32 chats of 8,192 tokens: 227 GB, so 4 H100s",
+            "405B: 812 GB of weights, more than one server holds"
+          ]
+        },
+        {
+          "t": "Why is it also faster?",
+          "c": 3,
+          "n": [
+            "step time ≥ weights read ÷ (GPUs × bandwidth)",
+            "70B: at least 20.7 ms on 2 GPUs, 5.2 ms on 8",
+            "it fits on one GPU and is fast enough? Try copies"
+          ]
+        },
+        {
+          "t": "How wide are the wires?",
+          "c": 2,
+          "n": [
+            "own memory: 3,350 GB/s",
+            "NVLink inside a server: 450 GB/s each way",
+            "network card between servers: 50 GB/s, 9× slower"
+          ]
+        },
+        {
+          "t": "What does a message cost?",
+          "c": "bad",
+          "n": [
+            "time = fixed cost + bytes ÷ bandwidth",
+            "16 KiB: 5 µs of waiting (assumed), 0.036 µs of data",
+            "the two parts are equal at 2.25 MB",
+            "count the messages first, then the bytes"
+          ]
+        }
+      ]
+    },
+    "writings/inference-tensor-parallelism": {
+      "centre": "Cut every layer",
+      "say": "Every GPU holds a slice of every layer, and a good cut needs only two sums between the GPUs in each layer.",
+      "branches": [
+        {
+          "t": "What is the idea?",
+          "c": 1,
+          "n": [
+            "all GPUs work on the same token at the same time",
+            "p GPUs: each stores and reads about 1/p of the weights",
+            "the price: talking inside every layer"
+          ]
+        },
+        {
+          "t": "How to cut the MLP?",
+          "c": 2,
+          "n": [
+            "first matrix by columns, second by rows",
+            "each GPU has whole hidden units",
+            "one all-reduce adds the partial outputs"
+          ]
+        },
+        {
+          "t": "How to cut attention?",
+          "c": 4,
+          "n": [
+            "whole heads for each GPU, then one all-reduce",
+            "each GPU keeps the KV cache of its own heads",
+            "70B has 8 KV heads: at TP=16 they are stored twice"
+          ]
+        },
+        {
+          "t": "Does it work?",
+          "c": 3,
+          "n": [
+            "Qwen2.5-0.5B in two processes: the same 24 tokens",
+            "each holds 456 KiB of KV cache, not 912",
+            "48 all-reduces for each new token"
+          ]
+        },
+        {
+          "t": "What does it cost?",
+          "c": "bad",
+          "n": [
+            "two all-reduces per layer, for any number of GPUs",
+            "70B: 160 stops in every step",
+            "one user: only 16 KiB in each call"
+          ]
+        }
+      ]
+    },
+    "writings/inference-what-gpu-talk-costs": {
+      "centre": "What GPU talk costs",
+      "say": "More GPUs shorten the reading but not the waiting, so the number of steps in each sum matters more than its bytes.",
+      "branches": [
+        {
+          "t": "How do GPUs exchange data?",
+          "c": 1,
+          "n": [
+            "all-reduce: everyone gets the whole sum",
+            "it is a reduce-scatter, then an all-gather",
+            "all-to-all: piece r of every GPU goes to GPU r"
+          ]
+        },
+        {
+          "t": "What is a ring?",
+          "c": 4,
+          "n": [
+            "each GPU passes one piece to its neighbour",
+            "2(p − 1) steps: 14 on 8 GPUs",
+            "bytes sent: at most 2 times the vector"
+          ]
+        },
+        {
+          "t": "Why is a ring slow here?",
+          "c": "bad",
+          "n": [
+            "70B, one user: 16 KiB in each of 160 all-reduces",
+            "ring on 8 GPUs: 4.5 to 22.4 ms per token",
+            "the bytes alone need 0.01 ms"
+          ]
+        },
+        {
+          "t": "The fix: two steps",
+          "c": 3,
+          "n": [
+            "every GPU sends to every other at once",
+            "two steps, whatever the number of GPUs",
+            "on 8 GPUs, 7 times less waiting than a ring"
+          ]
+        },
+        {
+          "t": "What does TP buy on 70B?",
+          "c": 2,
+          "n": [
+            "2 GPUs: 21.3 ms reading + 1.6 talking = 22.9 ms",
+            "8 GPUs: 5.3 + 1.6 = 6.9 ms, so 3.3× faster",
+            "keep it where the wires are fast"
+          ]
+        }
+      ]
+    },
+    "writings/inference-pipeline-parallelism-and-layouts": {
+      "centre": "Pipelines and layouts",
+      "say": "Cut every layer inside a server, cut between layers across servers, and count the room for chats before you choose.",
+      "branches": [
+        {
+          "t": "What is a pipeline?",
+          "c": 1,
+          "n": [
+            "each GPU takes a group of layers, a stage",
+            "one trip per cut, good between servers",
+            "a token is not faster: it visits every stage"
+          ]
+        },
+        {
+          "t": "Where is time lost?",
+          "c": "bad",
+          "n": [
+            "one chat on 4 stages: 75% idle",
+            "fill the line with micro-batches: 20% idle",
+            "idle = (stages − 1) ÷ (passes + stages − 1)"
+          ]
+        },
+        {
+          "t": "405B on two servers",
+          "c": 4,
+          "n": [
+            "TP=8 inside, PP=2 across: about 160 chats",
+            "ordinary TP=16 keeps two KV caches: about 80",
+            "64 chats: 36.4 ms against 35.8 ms, nearly equal"
+          ]
+        },
+        {
+          "t": "Which layout?",
+          "c": 3,
+          "n": [
+            "fits on one GPU: try copies first",
+            "fits on one server: split every layer",
+            "bigger: both cuts together"
+          ]
+        },
+        {
+          "t": "70B on 8 GPUs",
+          "c": 2,
+          "n": [
+            "one copy at TP=8: room for 324 chats",
+            "two copies at TP=4: 218, the weights are stored twice",
+            "128 chats: 14.6 ms against 19.1 ms per token"
+          ]
+        }
+      ]
+    },
+    "writings/inference-expert-parallelism": {
+      "centre": "Spread the experts",
+      "say": "Keep each expert whole on one GPU and move the tokens, then share out the popular experts, because all GPUs wait for the busiest.",
+      "branches": [
+        {
+          "t": "What is the idea?",
+          "c": 1,
+          "n": [
+            "DeepSeek-V3: 256 experts in 58 layers, 8 for each token",
+            "each expert stays whole on one GPU",
+            "the tokens travel: out, and back"
+          ]
+        },
+        {
+          "t": "How many bytes?",
+          "c": 2,
+          "n": [
+            "experts × width × (1 byte out + 2 bytes back)",
+            "8 chosen experts: 10.0 MB per token over 58 layers",
+            "from published tests: 11.1 ms at EP8, 32.1 at EP256"
+          ]
+        },
+        {
+          "t": "What goes wrong?",
+          "c": "bad",
+          "n": [
+            "a layer waits for its busiest GPU",
+            "OLMoE, busiest GPU: 1.3 to 6.8 times the average tokens",
+            "bigger batches hardly help, wider EP is worse"
+          ]
+        },
+        {
+          "t": "How to fix it?",
+          "c": 3,
+          "n": [
+            "several experts per GPU: place them by load",
+            "code at EP=8: 1.81 → 1.12",
+            "one expert per GPU: only copies help, 6.75 → 1.67"
+          ]
+        },
+        {
+          "t": "What does DeepSeek do?",
+          "c": 4,
+          "n": [
+            "prefill: 32 GPUs, 8 experts + 1 copy on each",
+            "decode: 320 GPUs, one expert on each",
+            "64 of them hold copies and the shared expert"
+          ]
+        }
+      ]
+    },
+    "writings/inference-split-prefill-and-decode": {
+      "centre": "Split prefill and decode",
+      "say": "One group of GPUs reads prompts and another writes answers, and the trip of the KV cache between them can hide behind the reading.",
+      "branches": [
+        {
+          "t": "Why split?",
+          "c": "bad",
+          "n": [
+            "a long prompt freezes the other answers",
+            "2,000-token prompt: one token takes 79.2 ms, not 11.4",
+            "a GPU that only writes feels nothing"
+          ]
+        },
+        {
+          "t": "How many of each?",
+          "c": 1,
+          "n": [
+            "the slower side sets the rate",
+            "2 prefill + 1 decode: 10 requests ÷ 3 GPUs = 3.3 each",
+            "1 prefill + 2 decode: only 1.9 each"
+          ]
+        },
+        {
+          "t": "What must travel?",
+          "c": 2,
+          "n": [
+            "the KV cache of the prompt, and the first token",
+            "70B, 8,192 tokens: 2.5 GiB",
+            "one 400 Gb/s card: 54 ms"
+          ]
+        },
+        {
+          "t": "How to hide the trip?",
+          "c": 3,
+          "n": [
+            "send each layer as soon as it is ready",
+            "the reading takes 314 ms and covers the trip",
+            "only 0.67 ms is left, in the ideal case"
+          ]
+        },
+        {
+          "t": "What limits it?",
+          "c": "bad",
+          "n": [
+            "requests per second × bytes must stay below the link",
+            "one card: at most 18.6 such prompts per second"
+          ]
+        },
+        {
+          "t": "What comes next?",
+          "c": 4,
+          "n": [
+            "Mooncake: a shared pool of KV caches",
+            "pool in spare CPU memory and on SSDs",
+            "a prompt that was read before has less to read"
+          ]
+        }
+      ]
+    },
+    "writings/inference-when-to-split-and-the-flags": {
+      "centre": "When to split",
+      "say": "Sharing GPUs is simpler and often serves more, but the chunk size and the hardware can turn the result around, so measure both.",
+      "branches": [
+        {
+          "t": "What is compared?",
+          "c": 1,
+          "n": [
+            "4 H100s that serve Llama 3.1 8B, simulated",
+            "shared GPUs, or some read and some write",
+            "goodput: the rate at which 90% are on time"
+          ]
+        },
+        {
+          "t": "Why share?",
+          "c": 2,
+          "n": [
+            "relaxed chat: chunks of 512 serve 48, the best split 28",
+            "one step can write answers and read a prompt",
+            "simpler for one or two servers"
+          ]
+        },
+        {
+          "t": "Chunks or split?",
+          "c": 3,
+          "n": [
+            "fast streaming: at most 12 ms per token",
+            "chat: a 2 + 2 split serves 20 requests/s",
+            "chunks of 512 serve 18, chunks of 256 serve 42",
+            "with no overlap the split wins: 14 against 10"
+          ]
+        },
+        {
+          "t": "What can go wrong?",
+          "c": "bad",
+          "n": [
+            "the ratio: 12, 28 or 24 with the same four GPUs",
+            "one group of GPUs has time to spare",
+            "a slow network for the KV cache"
+          ]
+        },
+        {
+          "t": "Which flags?",
+          "c": 4,
+          "n": [
+            "vLLM: tensor-parallel-size inside a server",
+            "vLLM: pipeline-parallel-size across servers",
+            "SGLang: disaggregation-mode prefill or decode",
+            "Dynamo and llm-d choose the engine for a request"
+          ]
+        }
+      ]
+    },
+    "writings/llm-inference-8-vllm-on-colab": {
+      "centre": "From 1 user to 128",
+      "say": "More users in one step slow the streams only a little at first. The first wait grows from the start.",
+      "branches": [
+        {
+          "t": "What does the log say?",
+          "c": 1,
+          "n": [
+            "weights: 2.98 GiB",
+            "KV cache: 8.38 GiB, or 313,920 tokens",
+            "an old T4 gets a fallback attention kernel"
+          ]
+        },
+        {
+          "t": "One user",
+          "c": 2,
+          "n": [
+            "first token after about 32 ms",
+            "then 14.7 ms for each token",
+            "reading all the weights: about 9.7 ms"
+          ]
+        },
+        {
+          "t": "The free lunch",
+          "c": 3,
+          "n": [
+            "1 → 8 users: 61 → 307 tokens/s",
+            "time per token: only 15.6 → 20.9 ms",
+            "but the median first wait: 118 → 667 ms"
+          ]
+        },
+        {
+          "t": "The bill",
+          "c": "bad",
+          "n": [
+            "128 users: 668 tokens/s in total",
+            "but a typical stream gets only 6",
+            "slowest first tokens: 14.40 s"
+          ]
+        },
+        {
+          "t": "Where does it come from?",
+          "c": 4,
+          "n": [
+            "each request holds its place to the last token",
+            "output/s ≈ places × tokens ÷ time per request",
+            "16× more places, each held 7.3× longer"
+          ]
+        },
+        {
+          "t": "Where to run it?",
+          "c": 3,
+          "n": [
+            "the most users that still meet the targets",
+            "under 1 s and 100 ms: 4 in flight here"
+          ]
+        }
+      ]
+    },
+    "writings/inference-overload-and-goodput": {
+      "centre": "Too much load",
+      "say": "A server finishes more than it finishes on time. Plan with the load at which every answer is still fast enough.",
+      "branches": [
+        {
+          "t": "What is counted?",
+          "c": 1,
+          "n": [
+            "goodput: answers per second that meet both limits",
+            "first token within 1 second",
+            "at most 100 ms per token after that"
+          ]
+        },
+        {
+          "t": "How much is safe?",
+          "c": 3,
+          "n": [
+            "75% load: all on time, 3.91 requests/s",
+            "90% load: 71% on time",
+            "120% load: none, with 5.01 finished each second"
+          ]
+        },
+        {
+          "t": "What breaks first?",
+          "c": "bad",
+          "n": [
+            "the typical stream: 146 ms per token at 100% load",
+            "its first token still came in half a second",
+            "at 120%, both are too slow"
+          ]
+        },
+        {
+          "t": "Where is the queue?",
+          "c": 4,
+          "n": [
+            "inside the batch: it grew to 256",
+            "the cache never passed 48.0%",
+            "longer steps → longer stays → a larger batch"
+          ]
+        },
+        {
+          "t": "What to watch?",
+          "c": 2,
+          "n": [
+            "running requests against max-num-seqs",
+            "p99 of both times, and the share that meets both limits",
+            "not the queue alone, and not GPU use"
+          ]
+        },
+        {
+          "t": "What to do?",
+          "c": 3,
+          "n": [
+            "stay below the load where goodput falls",
+            "add replicas before you reach it",
+            "or lower max-num-seqs: wait first, then stream fast"
+          ]
+        }
+      ]
+    },
+    "writings/inference-kv-cache-budget": {
+      "centre": "The KV cache budget",
+      "say": "The cache is a fixed budget. Work it out first, share what you can, and know how a full cache looks.",
+      "branches": [
+        {
+          "t": "How big is it?",
+          "c": 1,
+          "n": [
+            "12.38 − 3.23 − 0.76 = 8.39 GiB",
+            "28 KiB for each token",
+            "by hand 313,824 tokens, the log said 313,920"
+          ]
+        },
+        {
+          "t": "Does my traffic fit?",
+          "c": 2,
+          "n": [
+            "add the longest requests, in whole blocks",
+            "640 tokens each: room for 490",
+            "here 256 at once was the first limit"
+          ]
+        },
+        {
+          "t": "The same start each time?",
+          "c": 3,
+          "n": [
+            "first token: 3.71 s → 735 ms",
+            "hit rate 93.5%, at best 94.1%",
+            "shared part first, changing part last"
+          ]
+        },
+        {
+          "t": "What if it is too small?",
+          "c": "bad",
+          "n": [
+            "70 preemptions: lost work is done again",
+            "output fell to 44.8%",
+            "first token 36 s, yet the streams look fast"
+          ]
+        },
+        {
+          "t": "How to fix it?",
+          "c": 4,
+          "n": [
+            "give the cache more memory",
+            "fewer requests at once, shorter answers",
+            "smaller weights, or more replicas"
+          ]
+        }
+      ]
+    },
+    "writings/inference-break-and-ship-vllm": {
+      "centre": "Break it, then ship it",
+      "say": "Know how your server fails, how long it takes to come back, and what to watch.",
+      "branches": [
+        {
+          "t": "Bad requests",
+          "c": 1,
+          "n": [
+            "too long: 400, wrong key: 401",
+            "the server says why",
+            "fix the request, do not retry it"
+          ]
+        },
+        {
+          "t": "The server is gone",
+          "c": "bad",
+          "n": [
+            "all its requests and their caches are lost",
+            "several replicas and a load balancer",
+            "retry with backoff and a limit, and limit the queue"
+          ]
+        },
+        {
+          "t": "How long is a start?",
+          "c": 2,
+          "n": [
+            "cold: 295 s, warm: 79 s",
+            "the download alone: 142 s",
+            "keep weights and compile cache on a local disk"
+          ]
+        },
+        {
+          "t": "What an old GPU lacks",
+          "c": 4,
+          "n": [
+            "no bfloat16",
+            "a slower attention kernel",
+            "FP8 for weights only"
+          ]
+        },
+        {
+          "t": "Six steps to production",
+          "c": 3,
+          "n": [
+            "log, memory, closed loop, open loop",
+            "watch batch, queue, cache and preemptions",
+            "break it before your users do"
+          ]
+        }
+      ]
     }
-   ]
   },
-  "writings/llm-inference-2-kv-cache": {
-   "centre": "KV cache",
-   "say": "Old keys and values never change, so a model keeps them, and the room for these notes decides how many people one GPU can serve.",
-   "branches": [
-    {
-     "t": "Why keep notes?",
-     "c": 1,
-     "n": [
-      "a new query meets every old key, and mixes the values",
-      "attention = softmax(q · Kᵀ ÷ √d) · V",
-      "old keys and values never change: compute them once",
-      "my run, 8,192 tokens: step 486 ms without, 12.2 ms with"
-     ]
-    },
-    {
-     "t": "How big is one note?",
-     "c": 2,
-     "n": [
-      "2 × layers × KV heads × head dim × bytes per number",
-      "Llama 3.1 8B: 2 × 32 × 8 × 128 × 2 = 128 KiB per token",
-      "128K tokens: 16 GiB, about as much as the weights"
-     ]
-    },
-    {
-     "t": "How many chats fit?",
-     "c": 3,
-     "n": [
-      "(memory − working memory − weights) ÷ (tokens × note)",
-      "H100, 8B model, 10% kept free: 426,784 tokens",
-      "that is 104 chats of 4,096 tokens, or 3 of 128K",
-      "this number caps the batch"
-     ]
-    },
-    {
-     "t": "What does reading them cost?",
-     "c": 4,
-     "n": [
-      "a step reads the weights once, and the notes of every chat",
-      "step time ≥ (weights read + all notes) ÷ bandwidth",
-      "104 chats on an H100: 4.5 ms weights + 16.7 ms notes"
-     ]
-    },
-    {
-     "t": "Where did the room go?",
-     "c": "bad",
-     "n": [
-      "old systems booked one unbroken slab for the longest answer",
-      "reserved: used later. Internal: never used",
-      "external: free gaps, each too small for a request",
-      "Orca in the vLLM paper: only 20.4% to 38.2% held tokens"
-     ]
-    },
-    {
-     "t": "How to make notes smaller?",
-     "c": 3,
-     "n": [
-      "GQA: query heads share KV heads, 8 for 32 = a quarter",
-      "MLA: one short vector for all heads, plus a position key",
-      "FP8: 1 byte per number instead of 2",
-      "sliding window: keep only the last S tokens"
-     ]
+  "series": {
+    "inference": {
+      "centre": "Inference",
+      "say": "The 38 short lessons in reading order, one line each. Tap a line to open its page.",
+      "branches": [
+        {
+          "t": "How a model writes",
+          "c": 1,
+          "pages": {
+            "writings/llm-inference-1-prefill-and-decode": "reading is one pass, writing is one pass per token",
+            "writings/inference-batching": "many users share one step",
+            "writings/inference-roofline": "one chart: memory limit or compute limit",
+            "writings/inference-inside-one-step": "from PyTorch to the GPU"
+          }
+        },
+        {
+          "t": "The KV cache",
+          "c": 2,
+          "pages": {
+            "writings/llm-inference-2-kv-cache": "old keys and values are kept",
+            "writings/inference-kv-cache-capacity": "how many chats fit, by hand",
+            "writings/inference-smaller-kv-cache": "shared heads, MLA, FP8, a window",
+            "writings/inference-kv-cache-waste": "three kinds of waste"
+          }
+        },
+        {
+          "t": "The engines",
+          "c": 3,
+          "pages": {
+            "writings/llm-inference-3-vllm": "memory in small blocks",
+            "writings/inference-paging-capacity": "more requests fit, at a small price",
+            "writings/inference-continuous-batching": "refill at every step, slice long prompts",
+            "writings/inference-sharing-kv-blocks": "compute a shared prompt once",
+            "writings/inference-running-vllm": "log, settings and metrics",
+            "writings/llm-inference-4-speculative-decoding": "a small model guesses, the big one checks",
+            "writings/inference-speculative-speedup": "when it pays, and when it hurts"
+          }
+        },
+        {
+          "t": "Reuse, and SGLang",
+          "c": 4,
+          "pages": {
+            "writings/llm-inference-5-sglang-vs-vllm": "what a saved beginning buys",
+            "writings/inference-radixattention": "a tree finds the shared beginning",
+            "writings/inference-vllm-prefix-blocks": "block fingerprints find it too",
+            "writings/inference-request-order": "who runs first, and who waits",
+            "writings/inference-sglang-or-vllm": "what differs, and a fair test"
+          }
+        },
+        {
+          "t": "In production",
+          "c": 1,
+          "pages": {
+            "writings/llm-inference-6-serving-in-production": "what is fast, and why waiting explodes",
+            "writings/inference-capacity-of-one-server": "the traffic one server can take",
+            "writings/inference-how-many-gpus": "from traffic to GPUs to a price",
+            "writings/inference-what-breaks-in-production": "failures, and how to see them",
+            "writings/inference-quantization": "fewer bits, and their price",
+            "writings/inference-multi-lora": "100 fine-tunes, one model",
+            "writings/inference-routing-and-autoscaling": "which copy, and when to add one"
+          }
+        },
+        {
+          "t": "Many GPUs, and a real server",
+          "c": 2,
+          "pages": {
+            "writings/llm-inference-7-beyond-one-gpu": "why several GPUs, and their wires",
+            "writings/inference-tensor-parallelism": "cut every layer",
+            "writings/inference-what-gpu-talk-costs": "how GPUs add up results",
+            "writings/inference-pipeline-parallelism-and-layouts": "cut between layers, choose a layout",
+            "writings/inference-expert-parallelism": "each expert on its own GPU",
+            "writings/inference-split-prefill-and-decode": "one group reads, another writes",
+            "writings/inference-when-to-split-and-the-flags": "when it pays, and the flags",
+            "writings/llm-inference-8-vllm-on-colab": "a free T4, from 1 user to 128",
+            "writings/inference-overload-and-goodput": "find the safe load",
+            "writings/inference-kv-cache-budget": "does the cache fit?",
+            "writings/inference-break-and-ship-vllm": "break it, then ship it"
+          }
+        }
+      ]
     }
-   ]
-  },
-  "writings/llm-inference-3-vllm": {
-   "centre": "vLLM",
-   "say": "vLLM gives out memory in small blocks as answers grow, and refills the batch at every step, so one GPU serves many more people.",
-   "branches": [
-    {
-     "t": "How does paging work?",
-     "c": 1,
-     "n": [
-      "the cache is cut into blocks of B = 16 tokens (64 since v0.34)",
-      "a new block only when the last one is full",
-      "block table: logical block → physical block, anywhere",
-      "token t, from 0: table[t ÷ B rounded down], slot t mod B"
-     ]
-    },
-    {
-     "t": "What does it save?",
-     "c": 3,
-     "n": [
-      "waste at most B − 1 slots per request, and no gaps between",
-      "on average, requests that fit = blocks × B ÷ slots held by one",
-      "my simulation, 80 GB: 48 requests → about 415",
-      "paper: 96.3% of the cache holds tokens, Orca 20.4% to 38.2%"
-     ]
-    },
-    {
-     "t": "What does it cost?",
-     "c": "bad",
-     "n": [
-      "attention reads block by block, one softmax over all",
-      "paper: attention kernel 20 to 26% slower",
-      "the other work in a step does not change",
-      "pool empty: the newest request stops, recomputed later"
-     ]
-    },
-    {
-     "t": "Continuous batching",
-     "c": 3,
-     "n": [
-      "static: all seats wait for the longest answer",
-      "continuous: a finished request leaves, the next one joins",
-      "my simulation, 64 seats: 4.6× fewer steps"
-     ]
-    },
-    {
-     "t": "How are blocks shared?",
-     "c": 4,
-     "n": [
-      "samples of one prompt point at the same blocks",
-      "copy-on-write (paper): copy a shared block, then write in it",
-      "block name = hash(name before, its tokens, extras)",
-      "same start: first token 100.4 ms → 13.2 ms"
-     ]
-    },
-    {
-     "t": "Why cut long prompts?",
-     "c": 2,
-     "n": [
-      "one big prefill freezes every running answer",
-      "so each step = all decodes + one slice of the prompt",
-      "longest pause 463 → 40 ms (estimate)",
-      "price: the long prompt waits 643 ms, not 463"
-     ]
-    }
-   ]
-  },
-  "writings/llm-inference-4-speculative-decoding": {
-   "centre": "Guess, then check",
-   "say": "A small model guesses several tokens, the big one checks them in one pass, and every token keeps the chance it had.",
-   "branches": [
-    {
-     "t": "Why can it work?",
-     "c": 1,
-     "n": [
-      "writing is one by one, checking is all at once",
-      "one pass reads the weights once either way",
-      "my run, 3B model: 1 token 30.9 ms, check of 16 guesses 38.2 ms"
-     ]
-    },
-    {
-     "t": "One round",
-     "c": 2,
-     "n": [
-      "draft: the small model writes K tokens",
-      "verify: the big model reads them all in one pass",
-      "keep up to the first mistake, then its own token",
-      "so 1 to K + 1 tokens per round, never zero"
-     ]
-    },
-    {
-     "t": "Why the same odds?",
-     "c": 3,
-     "n": [
-      "top token: each kept guess is the big model's own choice",
-      "sampling, p = big, q = draft: keep with chance min(1, p ÷ q)",
-      "refused: draw again from max(0, p − q), scaled to 1",
-      "min(p, q) + max(0, p − q) = p"
-     ]
-    },
-    {
-     "t": "When does a round pay?",
-     "c": 4,
-     "n": [
-      "average tokens per pass = (1 − αᴷ⁺¹) ÷ (1 − α)",
-      "α: chance that a guess is right, if all before it were",
-      "speedup ≈ tokens × plain step ÷ (K draft steps + one check)",
-      "4 guesses: 73.3 ms, so a round must give over 2.4 tokens"
-     ]
-    },
-    {
-     "t": "What did it buy?",
-     "c": 3,
-     "n": [
-      "my run: code 1.89× with 8 guesses, story 1.14× with 1",
-      "story with 8 guesses: 0.72×, slower than plain",
-      "prompt lookup copies guesses from the text, no draft model",
-      "rewrite with lookup: 3.49× (earlier run)"
-     ]
-    },
-    {
-     "t": "When does it hurt?",
-     "c": "bad",
-     "n": [
-      "open text: few guesses are kept",
-      "a large batch already uses the idle compute",
-      "a costly drafter: here ⅓ of a big step per guess",
-      "EAGLE: 1.40× at 2 users, 0.93× at 24"
-     ]
-    }
-   ]
-  },
-  "writings/llm-inference-5-sglang-vs-vllm": {
-   "centre": "SGLang and vLLM",
-   "say": "Both engines keep the work done on a shared beginning. They differ in how they find it, what they drop and who runs first.",
-   "branches": [
-    {
-     "t": "What can be reused?",
-     "c": 1,
-     "n": [
-      "keys and values of the same first tokens, not the answer",
-      "no token sees later ones, so the question changes nothing",
-      "shared text first, the changing question last",
-      "32 requests in an ideal tree: 7.8× less memory for notes"
-     ]
-    },
-    {
-     "t": "What does it save?",
-     "c": 3,
-     "n": [
-      "only prefill, so only the wait for the first token",
-      "my run, 2,048 shared tokens: 100.4 → 13.2 ms",
-      "whole request: 7.63× for 1 token, 1.03× for 200",
-      "30× less arithmetic, but a pass has a floor of 13 ms"
-     ]
-    },
-    {
-     "t": "How is it found?",
-     "c": 4,
-     "n": [
-      "SGLang: a radix tree, in pages of 1 token by default",
-      "vLLM: block hash = H(hash before, tokens, extras)",
-      "blocks lose (B − 1) ÷ 2 tokens on average, 31.5 for 64",
-      "the last prompt token is always computed again"
-     ]
-    },
-    {
-     "t": "What goes when memory is full?",
-     "c": "bad",
-     "n": [
-      "the leaf unused the longest, never one in use",
-      "the handbook sits above the questions, so it goes last",
-      "SGLang drops a whole leaf, vLLM single blocks",
-      "simulated, small cache: tree 52.5% hits, blocks of 16 58.0%"
-     ]
-    },
-    {
-     "t": "Who runs first?",
-     "c": 2,
-     "n": [
-      "longest prefix match, a SGLang option: most saved tokens first",
-      "simulated, 32 requests: 23.5% → 87.1% hits",
-      "price: a request with no match can starve",
-      "default of both engines: arrival order"
-     ]
-    },
-    {
-     "t": "Which one to choose?",
-     "c": 3,
-     "n": [
-      "both reuse prefixes by default",
-      "the paper's 6.4× was against a vLLM without prefix caching",
-      "test your own traffic, cache off and then on",
-      "watch the hit rate: prompt tokens found ÷ all prompt tokens"
-     ]
-    }
-   ]
-  },
-  "writings/llm-inference-6-serving-in-production": {
-   "centre": "Serving real users",
-   "say": "A server is worth the highest traffic at which almost every request is still on time, and most failures push it past that point.",
-   "branches": [
-    {
-     "t": "What is fast?",
-     "c": 1,
-     "n": [
-      "TTFT: first token. TPOT: average gap. ITL: one gap",
-      "report p50 and p99, a mean hides the slow ones",
-      "goodput = throughput × share of requests on time"
-     ]
-    },
-    {
-     "t": "Why does waiting explode?",
-     "c": "bad",
-     "n": [
-      "Little: requests inside = arrival rate × time inside",
-      "random jobs, one at a time: time = job ÷ (1 − utilisation)",
-      "90% busy: 10 times the job. 99%: 100 times",
-      "a batching engine: streams slow first, then the queue grows"
-     ]
-    },
-    {
-     "t": "How many GPUs?",
-     "c": 3,
-     "n": [
-      "peak ÷ (0.7 × what one GPU holds on time), round up, + spare",
-      "8B, 100 requests/s: memory needs 3 H100s, prefill 2, queue 4",
-      "the largest wins, then room to spare: 6 in BF16, 3 in FP8",
-      "simulated at the chip's limits, so a best case"
-     ]
-    },
-    {
-     "t": "What does a token cost?",
-     "c": 2,
-     "n": [
-      "GPU price per second × GPU time of the token ÷ busy share",
-      "a written token costs 5.2 × a prompt token (simulated)",
-      "cheaper: big batches, fewer bits, reuse, no idle hours"
-     ]
-    },
-    {
-     "t": "What breaks?",
-     "c": "bad",
-     "n": [
-      "retry storm, simulated: 18.7% answered, 100% with cancelling",
-      "cache too small: requests are evicted and computed twice",
-      "a long prompt stops the others: cut it into chunks",
-      "one tenant's burst: limits or queues per tenant"
-     ]
-    },
-    {
-     "t": "Tools for a busy service",
-     "c": 4,
-     "n": [
-      "test with an open loop: a closed one hides a freeze",
-      "8-bit weights: quality almost the same, 4-bit needs groups",
-      "router: the warm replica, unless its queue is too long",
-      "scale on queue and KV use, never on GPU busy"
-     ]
-    }
-   ]
-  },
-  "writings/llm-inference-7-beyond-one-gpu": {
-   "centre": "Beyond one GPU",
-   "say": "Cut every layer where the wires are fast, cut between layers where they are slow, and count how often the GPUs must talk.",
-   "branches": [
-    {
-     "t": "Why more GPUs?",
-     "c": 1,
-     "n": [
-      "room: 70B in BF16 + 32 chats of 8,192 tokens need 4 H100s",
-      "speed: step time ≥ weights read ÷ (GPUs × bandwidth)",
-      "70B: at least 20.7 ms on 2 GPUs, 5.2 ms on 8",
-      "it fits on one GPU? Do not split it, add copies"
-     ]
-    },
-    {
-     "t": "What does talking cost?",
-     "c": "bad",
-     "n": [
-      "message time = fixed cost + bytes ÷ bandwidth",
-      "16 KiB: the fixed 5 µs (assumed) is 140 × the data time",
-      "so count the messages first, then the bytes"
-     ]
-    },
-    {
-     "t": "Cut every layer: tensor parallel",
-     "c": 2,
-     "n": [
-      "each GPU: whole heads and whole hidden units",
-      "two all-reduces per layer, 160 stops per token on 70B",
-      "TP=8, one user: 6.9 ms, 23% of it talking (calculated)",
-      "keep it inside one server"
-     ]
-    },
-    {
-     "t": "Cut between layers: pipeline",
-     "c": 4,
-     "n": [
-      "one trip per cut, good between servers",
-      "a token is not faster: it still visits every stage",
-      "passes in a row: idle = (stages − 1) ÷ (passes + stages − 1)",
-      "405B on two servers: TP=8 inside, PP=2 across"
-     ]
-    },
-    {
-     "t": "Spread the experts",
-     "c": 3,
-     "n": [
-      "each expert stays whole, the tokens travel to it",
-      "a layer waits for its busiest GPU",
-      "measured: 1.3 to 6.8 times the average load",
-      "fix: place experts by load, copy the popular ones"
-     ]
-    },
-    {
-     "t": "Split reading and writing?",
-     "c": 0,
-     "n": [
-      "prefill GPUs send the cache to decode GPUs",
-      "send it layer by layer: 0.67 ms of wait, not 54",
-      "pays for fast streams on a large cluster",
-      "4 GPUs, simulated: chunked prefill usually serves more"
-     ]
-    }
-   ]
-  },
-  "writings/llm-inference-8-vllm-on-colab": {
-   "centre": "vLLM on a free T4",
-   "say": "A server can write much more than it can write on time, so plan with the load at which every user still finds it fast.",
-   "branches": [
-    {
-     "t": "How much does batching give?",
-     "c": 3,
-     "n": [
-      "1 → 8 users: 61 → 307 tokens/s, almost free",
-      "128 users: 668 tokens/s, but a typical stream gets only 6",
-      "output/s ≈ users × tokens per answer ÷ time per answer"
-     ]
-    },
-    {
-     "t": "How much load is safe?",
-     "c": 1,
-     "n": [
-      "goodput: answers per second that meet both limits",
-      "limits here: first token in 1 s, average gap at most 100 ms",
-      "75% load: all on time. 90%: 71%. 120%: none",
-      "so plan for 3.91 requests/s, not the full 5.22"
-     ]
-    },
-    {
-     "t": "How does overload look?",
-     "c": "bad",
-     "n": [
-      "slow streams first, while the queue is still short",
-      "the batch grew to 256, the max-num-seqs limit",
-      "longer steps → longer stays → a larger batch",
-      "watch the running batch and TPOT, not only the queue"
-     ]
-    },
-    {
-     "t": "Does the cache fit?",
-     "c": 2,
-     "n": [
-      "budget − weights and libraries − scratch space = 8.39 GiB",
-      "2 × 28 × 2 × 128 × 2 = 28 KiB per token",
-      "by hand 313,824 tokens, the log said 313,920",
-      "room for 490 requests of 640 tokens"
-     ]
-    },
-    {
-     "t": "Same start in every prompt?",
-     "c": 4,
-     "n": [
-      "put the shared part first, the changing part last",
-      "2,048 shared tokens: first token 3.71 s → 735 ms",
-      "hit rate ≤ tokens in full shared blocks ÷ all prompt tokens"
-     ]
-    },
-    {
-     "t": "What if the cache is too small?",
-     "c": "bad",
-     "n": [
-      "requests lose their blocks and are computed again",
-      "70 preemptions, output fell to 44.8%",
-      "first token 36 s, yet the streams look fast",
-      "fix: more cache, fewer seats, shorter answers"
-     ]
-    }
-   ]
   }
- },
- "series": {
-  "inference": {
-   "centre": "Inference",
-   "say": "The eight parts in reading order, one line each. Tap a line to open its page.",
-   "branches": [
-    {
-     "t": "How a model writes",
-     "c": 1,
-     "pages": {
-      "writings/llm-inference-1-prefill-and-decode": "reading is one pass, writing is one pass per token, so share each pass",
-      "writings/llm-inference-2-kv-cache": "old keys and values are kept, and their size sets how many chats fit"
-     }
-    },
-    {
-     "t": "The engines",
-     "c": 3,
-     "pages": {
-      "writings/llm-inference-3-vllm": "memory in small blocks, and a batch that refills at every step",
-      "writings/llm-inference-4-speculative-decoding": "a small model guesses, the big one checks all guesses in one pass",
-      "writings/llm-inference-5-sglang-vs-vllm": "a shared beginning is kept, and a tree or block hashes find it"
-     }
-    },
-    {
-     "t": "In production",
-     "c": 2,
-     "pages": {
-      "writings/llm-inference-6-serving-in-production": "how much traffic is still on time, how many GPUs, and what breaks",
-      "writings/llm-inference-7-beyond-one-gpu": "cut layers inside a server, cut between layers across servers"
-     }
-    },
-    {
-     "t": "Run it yourself",
-     "c": 4,
-     "pages": {
-      "writings/llm-inference-8-vllm-on-colab": "vLLM on a free T4: add users until the streams are too slow"
-     }
-    }
-   ]
-  }
- }
 }

@@ -26,7 +26,7 @@ A group of eight answers now has eight rewards, and every token has a log-probab
 >
 > Subtract the group average, and answers above average get a positive number while answers below get a negative one. Divide by the spread, and the numbers have the same size whether the rewards differ by 0.1 or by 2.
 >
-> If all G answers get the same reward, every advantage is 0. Then the group gives no reward signal, right or wrong: nothing pushes its answers up or down. Only the KL term of the loss still acts on it. This is why a good group size and questions of the right difficulty matter so much.
+> If all G answers get the same reward, the spread is 0, and the equation as printed gives 0 divided by 0. Our code adds a tiny number below the line, so every advantage is 0. Then the group gives no reward signal, right or wrong: nothing pushes its answers up or down. Only the KL term of the loss still acts on it.
 
 $$
 A_i = \frac{r_i - \text{mean}(r_1, \ldots, r_G)}{\text{std}(r_1, \ldots, r_G)}
@@ -36,7 +36,9 @@ This is Equation 3 of the paper, and [DeepSeekMath](https://arxiv.org/abs/2402.0
 
 Both parts are design choices. Subtracting a baseline is an old idea of reinforcement learning: a good one keeps the average direction of the push and makes it less noisy. [Part 2](r1-the-group-baseline-and-the-code.md#equation-3-the-group-is-the-baseline) gives the reason.
 
-The group mean contains the answer itself, so the average push also shrinks by $$(G-1)/G$$, which is 0.875 for 8 answers. The direction stays the same. The division by the standard deviation is a further change: it also decides how much each question counts. The division makes the push independent of the unit of the reward. Pay 20 points in place of 2, and the advantages stay the same.
+The group mean contains the answer itself. So subtracting it gives $$(G-1)/G$$ times what the mean of the other answers would give, which is 0.875 for 8 answers. For the plain policy gradient of whole answers, the average direction stays the same. The loss of this page also divides by the length of each answer, and then that promise no longer holds exactly.
+
+The division by the standard deviation is a further change: it also decides how much each question counts. The division makes the push independent of the unit of the reward.
 
 The paper does not say which standard deviation. We use the sample one, which divides by $$G-1$$, as TRL does:
 
@@ -68,19 +70,23 @@ Eq. 3, rewards of one group: [2.0, 0.0, 1.0, 0.0]
 
 We also gave the function 1,000 random groups of 8. Its largest difference from the equation, with the $$10^{-4}$$, was 0.
 
-<figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="A number line of rewards from 0 to 2. Two answers sit at 0, one at 1 and one at 2. The group mean is 0.75. Answers right of the mean get a positive advantage, answers left of it a negative one."><text class="sk-t sk-b" x="300" y="30" font-size="22" text-anchor="middle">one group of 4 answers, by reward</text><path class="sk-l0 sk-thick" d="M39.1 199.4 C144.8 201.7, 248.1 201.5, 559.3 199.4 M39.8 199.9 C221.3 202.6, 403.7 202.6, 560 199.7"/><path class="sk-l0" d="M70.8 192.7 C69.5 193.9, 71.6 198.4, 69.7 210.1 M69.8 190.1 C70.3 197.2, 69.5 205.3, 70.4 208"/><text class="sk-t" x="70" y="236" font-size="21" text-anchor="middle">0</text><path class="sk-l0" d="M299.7 191.7 C301.2 193.1, 299.1 198.6, 300.8 208.5 M300.2 191.4 C299.9 197.4, 300.8 205.3, 300.8 209.8"/><text class="sk-t" x="300" y="236" font-size="21" text-anchor="middle">1</text><path class="sk-l0" d="M528.6 190.6 C529 196.2, 530.6 198.9, 528.1 210.9 M530.5 190.6 C529.6 194, 530 198.1, 529.2 209.5"/><text class="sk-t" x="530" y="236" font-size="21" text-anchor="middle">2</text><text class="sk-t sk-cq" x="300" y="264" font-size="19.5" text-anchor="middle">reward</text><circle class="sk-fbad" cx="53" cy="174" r="15"/><path class="sk-lbad" d="M48.7 160 C51.2 158.5, 54.4 158.4, 57 159.2 C59.6 160.1, 62.5 162.1, 64.3 165.1 C66.1 168.1, 68 173.6, 67.9 177.1 C67.7 180.7, 65.7 184.3, 63.5 186.6 C61.3 188.9, 57.6 190.9, 54.5 190.8 C51.5 190.6, 47.5 188, 45 186 C42.5 183.9, 40 181.4, 39.4 178.3 C38.9 175.2, 39.4 170.4, 41.5 167.2 C43.6 163.9, 49.7 160, 52.1 158.8 C54.4 157.5, 55.7 159.3, 55.6 159.7 M49.4 157.8 C52.2 156.6, 55.7 157, 58.7 158.9 C61.6 160.8, 66 165.8, 67.3 169.2 C68.6 172.7, 67.3 176.6, 66.3 179.6 C65.2 182.6, 63.5 185.4, 61.1 187.3 C58.7 189.1, 54.9 191.5, 52 191 C49.1 190.4, 45.7 186.9, 43.8 184 C41.8 181.1, 40.2 176.9, 40.2 173.8 C40.1 170.6, 41.9 167.9, 43.5 165.3 C45.2 162.8, 49.1 159.7, 50.2 158.7 C51.3 157.8, 50.1 159.4, 50 159.5"/><circle class="sk-fbad" cx="87" cy="174" r="15"/><path class="sk-lbad" d="M92.5 161.8 C95.4 162.7, 98.8 164.5, 100.1 167.2 C101.4 169.9, 101 175, 100.2 177.9 C99.5 180.8, 97.8 183, 95.4 184.7 C93 186.5, 89 188.6, 86 188.5 C83.1 188.4, 80.1 186.3, 77.9 184.1 C75.7 182, 73.2 178.6, 72.8 175.4 C72.4 172.2, 73.7 167.5, 75.4 164.9 C77 162.4, 79.4 160.4, 82.7 160 C85.9 159.6, 92.8 162, 95 162.6 C97.1 163.3, 95.9 164, 95.7 163.9 M83.3 160.6 C86.1 159.4, 90 158.4, 92.6 159.6 C95.3 160.8, 97.6 165.3, 99 167.9 C100.5 170.5, 101.8 172.6, 101.3 175.2 C100.8 177.8, 98.2 181.3, 96 183.5 C93.9 185.7, 91.4 188.4, 88.6 188.4 C85.9 188.5, 82.1 186.1, 79.5 183.9 C76.8 181.7, 73.5 177.8, 72.6 175.3 C71.8 172.7, 72.7 171, 74.4 168.5 C76.1 166.1, 81.5 162, 82.9 160.7 C84.4 159.5, 83.1 160.8, 83 161.2"/><circle class="sk-f3" cx="300" cy="174" r="15"/><path class="sk-l3" d="M302.5 160.6 C305.5 161.1, 309.6 163.1, 311.5 165.1 C313.4 167.1, 314.1 169.6, 313.9 172.5 C313.8 175.4, 312.6 179.9, 310.7 182.4 C308.7 185, 305 187.2, 302.2 187.7 C299.4 188.3, 296.6 187, 293.9 185.7 C291.2 184.3, 287.2 182.6, 285.9 179.8 C284.6 177, 285.2 171.5, 286.3 168.7 C287.4 165.9, 289.6 164.1, 292.6 162.8 C295.5 161.5, 301.9 161.2, 303.9 160.9 C305.9 160.6, 304.8 161.1, 304.7 161.1 M293 162.1 C295.3 160.4, 299.4 158.6, 302.2 159.2 C304.9 159.9, 307.3 163.5, 309.4 166.1 C311.5 168.6, 314.9 171.5, 314.9 174.5 C315 177.5, 312.1 182, 309.7 184.1 C307.4 186.2, 303.5 186.5, 300.9 187.1 C298.4 187.7, 296.6 189, 294.4 187.9 C292.2 186.7, 288.8 183.5, 287.7 180.1 C286.6 176.8, 287.2 170.7, 287.9 167.6 C288.5 164.5, 290.9 162.5, 291.5 161.5 C292.2 160.5, 291.4 161.6, 292 161.6"/><circle class="sk-f3" cx="530" cy="174" r="15"/><path class="sk-l3" d="M527 160.6 C529.6 160.1, 534.2 160, 536.9 161.4 C539.6 162.9, 542.6 166.3, 543.5 169.3 C544.3 172.3, 543.1 176.6, 542.1 179.3 C541.1 182.1, 539.9 184.4, 537.4 185.9 C535 187.4, 530.5 188.7, 527.5 188.4 C524.5 188.1, 521.3 186.5, 519.3 183.9 C517.3 181.3, 515.2 176.1, 515.3 172.9 C515.5 169.7, 517.9 166.6, 520.1 164.5 C522.2 162.4, 526.7 161.3, 528.3 160.4 C529.9 159.6, 529.9 159.4, 529.9 159.4 M534.6 161.9 C536.8 162.7, 539.6 164.3, 541.3 167.1 C542.9 170, 544.7 176, 544.4 178.9 C544.2 181.8, 542 183, 539.7 184.6 C537.3 186.2, 533.8 188.2, 530.4 188.4 C526.9 188.5, 521.2 187.7, 519 185.7 C516.8 183.7, 517.6 179.5, 517.3 176.3 C517.1 173.1, 516 169.4, 517.3 166.4 C518.6 163.5, 522.3 159.8, 525.3 158.8 C528.3 157.8, 533.6 160.2, 535.3 160.4 C537.1 160.7, 535.9 159.9, 535.7 160.3"/><path class="sk-l4 sk-dash sk-thick" d="M243.4 74.3 C240.8 104.8, 241.3 128.3, 242.6 214.1 M242.8 76 C244.2 119.8, 242.8 162.7, 241.7 211.2"/><text class="sk-t sk-c4 sk-b" x="242.5" y="64" font-size="20" text-anchor="middle">mean 0.75</text><text class="sk-t sk-cbad sk-b" x="70" y="118" font-size="21" text-anchor="middle">-0.78</text><text class="sk-t sk-cq" x="70" y="144" font-size="19.5" text-anchor="middle">each</text><text class="sk-t sk-c3 sk-b" x="300" y="144" font-size="21" text-anchor="middle">+0.26</text><text class="sk-t sk-c3 sk-b" x="530" y="144" font-size="21" text-anchor="middle">+1.31</text><path class="sk-lbad sk-thick" d="M230.2 301.6 C197.4 301.2, 163.4 298.7, 61.4 300.3 M231.2 299.2 C172.3 299.8, 114.4 300.8, 59.7 298.9"/><path class="sk-lbad" d="M59.4 300.2 C61.7 298.6, 63.9 296.8, 70.6 292.8 M60.4 300.2 C63.8 297.6, 67.9 295.2, 71.2 293.6"/><path class="sk-lbad" d="M60.6 299.7 C62.3 300.9, 64.4 302.2, 71 307.1 M59.7 299.9 C64.7 302.4, 68.8 304.9, 71.4 306.9"/><path class="sk-l3 sk-thick" d="M254.7 298.6 C314.8 298.9, 373.1 299.7, 548.8 299.6 M254.2 299.2 C315.2 299, 374.9 299.9, 548.8 300.2"/><path class="sk-l3" d="M547.7 300.5 C545.6 301.8, 543.1 302.4, 536.1 307.4 M548 300.1 C545.4 301.2, 543.2 303, 536.6 306.7"/><path class="sk-l3" d="M547.2 300.1 C546.2 298.8, 543.6 297.2, 536.6 293.4 M548.1 299.8 C545 297.9, 542.4 296.3, 536.8 293.2"/><text class="sk-t sk-cbad sk-b" x="150" y="332" font-size="20" text-anchor="middle">less likely</text><text class="sk-t sk-c3 sk-b" x="396" y="332" font-size="20" text-anchor="middle">more likely</text><text class="sk-t" x="300" y="380" font-size="19.5" text-anchor="middle">advantage = distance from the mean, divided by the spread</text></svg><figcaption>In short: the four rewards of one group on a line. The group mean, 0.75, is the zero point. An answer to the right of it gets a positive advantage, and an answer to the left gets a negative one.</figcaption></figure>
+<figure class="fig sketch"><svg viewBox="0 0 600 400" role="img" aria-label="A number line of rewards from 0 to 2. Two answers sit at 0, one at 1 and one at 2. The group mean is 0.75. Answers right of the mean get a positive advantage, answers left of it a negative one."><text class="sk-t sk-b" x="300" y="30" font-size="22" text-anchor="middle">one group of 4 answers, by reward</text><path class="sk-l0 sk-thick" d="M39.1 199.4 C144.8 201.7, 248.1 201.5, 559.3 199.4 M39.8 199.9 C221.3 202.6, 403.7 202.6, 560 199.7"/><path class="sk-l0" d="M70.8 192.7 C69.5 193.9, 71.6 198.4, 69.7 210.1 M69.8 190.1 C70.3 197.2, 69.5 205.3, 70.4 208"/><text class="sk-t" x="70" y="236" font-size="21" text-anchor="middle">0</text><path class="sk-l0" d="M299.7 191.7 C301.2 193.1, 299.1 198.6, 300.8 208.5 M300.2 191.4 C299.9 197.4, 300.8 205.3, 300.8 209.8"/><text class="sk-t" x="300" y="236" font-size="21" text-anchor="middle">1</text><path class="sk-l0" d="M528.6 190.6 C529 196.2, 530.6 198.9, 528.1 210.9 M530.5 190.6 C529.6 194, 530 198.1, 529.2 209.5"/><text class="sk-t" x="530" y="236" font-size="21" text-anchor="middle">2</text><text class="sk-t sk-cq" x="300" y="264" font-size="19.5" text-anchor="middle">reward</text><circle class="sk-fbad" cx="53" cy="174" r="15"/><path class="sk-lbad" d="M48.7 160 C51.2 158.5, 54.4 158.4, 57 159.2 C59.6 160.1, 62.5 162.1, 64.3 165.1 C66.1 168.1, 68 173.6, 67.9 177.1 C67.7 180.7, 65.7 184.3, 63.5 186.6 C61.3 188.9, 57.6 190.9, 54.5 190.8 C51.5 190.6, 47.5 188, 45 186 C42.5 183.9, 40 181.4, 39.4 178.3 C38.9 175.2, 39.4 170.4, 41.5 167.2 C43.6 163.9, 49.7 160, 52.1 158.8 C54.4 157.5, 55.7 159.3, 55.6 159.7 M49.4 157.8 C52.2 156.6, 55.7 157, 58.7 158.9 C61.6 160.8, 66 165.8, 67.3 169.2 C68.6 172.7, 67.3 176.6, 66.3 179.6 C65.2 182.6, 63.5 185.4, 61.1 187.3 C58.7 189.1, 54.9 191.5, 52 191 C49.1 190.4, 45.7 186.9, 43.8 184 C41.8 181.1, 40.2 176.9, 40.2 173.8 C40.1 170.6, 41.9 167.9, 43.5 165.3 C45.2 162.8, 49.1 159.7, 50.2 158.7 C51.3 157.8, 50.1 159.4, 50 159.5"/><circle class="sk-fbad" cx="87" cy="174" r="15"/><path class="sk-lbad" d="M92.5 161.8 C95.4 162.7, 98.8 164.5, 100.1 167.2 C101.4 169.9, 101 175, 100.2 177.9 C99.5 180.8, 97.8 183, 95.4 184.7 C93 186.5, 89 188.6, 86 188.5 C83.1 188.4, 80.1 186.3, 77.9 184.1 C75.7 182, 73.2 178.6, 72.8 175.4 C72.4 172.2, 73.7 167.5, 75.4 164.9 C77 162.4, 79.4 160.4, 82.7 160 C85.9 159.6, 92.8 162, 95 162.6 C97.1 163.3, 95.9 164, 95.7 163.9 M83.3 160.6 C86.1 159.4, 90 158.4, 92.6 159.6 C95.3 160.8, 97.6 165.3, 99 167.9 C100.5 170.5, 101.8 172.6, 101.3 175.2 C100.8 177.8, 98.2 181.3, 96 183.5 C93.9 185.7, 91.4 188.4, 88.6 188.4 C85.9 188.5, 82.1 186.1, 79.5 183.9 C76.8 181.7, 73.5 177.8, 72.6 175.3 C71.8 172.7, 72.7 171, 74.4 168.5 C76.1 166.1, 81.5 162, 82.9 160.7 C84.4 159.5, 83.1 160.8, 83 161.2"/><circle class="sk-f3" cx="300" cy="174" r="15"/><path class="sk-l3" d="M302.5 160.6 C305.5 161.1, 309.6 163.1, 311.5 165.1 C313.4 167.1, 314.1 169.6, 313.9 172.5 C313.8 175.4, 312.6 179.9, 310.7 182.4 C308.7 185, 305 187.2, 302.2 187.7 C299.4 188.3, 296.6 187, 293.9 185.7 C291.2 184.3, 287.2 182.6, 285.9 179.8 C284.6 177, 285.2 171.5, 286.3 168.7 C287.4 165.9, 289.6 164.1, 292.6 162.8 C295.5 161.5, 301.9 161.2, 303.9 160.9 C305.9 160.6, 304.8 161.1, 304.7 161.1 M293 162.1 C295.3 160.4, 299.4 158.6, 302.2 159.2 C304.9 159.9, 307.3 163.5, 309.4 166.1 C311.5 168.6, 314.9 171.5, 314.9 174.5 C315 177.5, 312.1 182, 309.7 184.1 C307.4 186.2, 303.5 186.5, 300.9 187.1 C298.4 187.7, 296.6 189, 294.4 187.9 C292.2 186.7, 288.8 183.5, 287.7 180.1 C286.6 176.8, 287.2 170.7, 287.9 167.6 C288.5 164.5, 290.9 162.5, 291.5 161.5 C292.2 160.5, 291.4 161.6, 292 161.6"/><circle class="sk-f3" cx="530" cy="174" r="15"/><path class="sk-l3" d="M527 160.6 C529.6 160.1, 534.2 160, 536.9 161.4 C539.6 162.9, 542.6 166.3, 543.5 169.3 C544.3 172.3, 543.1 176.6, 542.1 179.3 C541.1 182.1, 539.9 184.4, 537.4 185.9 C535 187.4, 530.5 188.7, 527.5 188.4 C524.5 188.1, 521.3 186.5, 519.3 183.9 C517.3 181.3, 515.2 176.1, 515.3 172.9 C515.5 169.7, 517.9 166.6, 520.1 164.5 C522.2 162.4, 526.7 161.3, 528.3 160.4 C529.9 159.6, 529.9 159.4, 529.9 159.4 M534.6 161.9 C536.8 162.7, 539.6 164.3, 541.3 167.1 C542.9 170, 544.7 176, 544.4 178.9 C544.2 181.8, 542 183, 539.7 184.6 C537.3 186.2, 533.8 188.2, 530.4 188.4 C526.9 188.5, 521.2 187.7, 519 185.7 C516.8 183.7, 517.6 179.5, 517.3 176.3 C517.1 173.1, 516 169.4, 517.3 166.4 C518.6 163.5, 522.3 159.8, 525.3 158.8 C528.3 157.8, 533.6 160.2, 535.3 160.4 C537.1 160.7, 535.9 159.9, 535.7 160.3"/><path class="sk-l4 sk-dash sk-thick" d="M243.4 74.3 C240.8 104.8, 241.3 128.3, 242.6 214.1 M242.8 76 C244.2 119.8, 242.8 162.7, 241.7 211.2"/><text class="sk-t sk-c4 sk-b" x="242.5" y="64" font-size="20" text-anchor="middle">mean 0.75</text><text class="sk-t sk-cbad sk-b" x="70" y="118" font-size="21" text-anchor="middle">-0.78</text><text class="sk-t sk-cq" x="70" y="144" font-size="19.5" text-anchor="middle">each</text><text class="sk-t sk-c3 sk-b" x="300" y="144" font-size="21" text-anchor="middle">+0.26</text><text class="sk-t sk-c3 sk-b" x="530" y="144" font-size="21" text-anchor="middle">+1.31</text><path class="sk-lbad sk-thick" d="M230.2 301.6 C197.4 301.2, 163.4 298.7, 61.4 300.3 M231.2 299.2 C172.3 299.8, 114.4 300.8, 59.7 298.9"/><path class="sk-lbad" d="M59.4 300.2 C61.7 298.6, 63.9 296.8, 70.6 292.8 M60.4 300.2 C63.8 297.6, 67.9 295.2, 71.2 293.6"/><path class="sk-lbad" d="M60.6 299.7 C62.3 300.9, 64.4 302.2, 71 307.1 M59.7 299.9 C64.7 302.4, 68.8 304.9, 71.4 306.9"/><path class="sk-l3 sk-thick" d="M254.7 298.6 C314.8 298.9, 373.1 299.7, 548.8 299.6 M254.2 299.2 C315.2 299, 374.9 299.9, 548.8 300.2"/><path class="sk-l3" d="M547.7 300.5 C545.6 301.8, 543.1 302.4, 536.1 307.4 M548 300.1 C545.4 301.2, 543.2 303, 536.6 306.7"/><path class="sk-l3" d="M547.2 300.1 C546.2 298.8, 543.6 297.2, 536.6 293.4 M548.1 299.8 C545 297.9, 542.4 296.3, 536.8 293.2"/><text class="sk-t sk-cbad sk-b" x="150" y="332" font-size="20" text-anchor="middle">reward pushes down</text><text class="sk-t sk-c3 sk-b" x="396" y="332" font-size="20" text-anchor="middle">reward pushes up</text><text class="sk-t" x="300" y="380" font-size="19.5" text-anchor="middle">advantage = distance from the mean, divided by the spread</text></svg><figcaption>In short: the four rewards of one group on a line. The group mean, 0.75, is the zero point. An answer to the right of it gets a positive advantage, and an answer to the left gets a negative one.</figcaption></figure>
 
-**One right answer in a group.** Say one answer gets 1 point and the other $$G-1$$ get 0. The mean is $$1/G$$. The right answer lies $$(G-1)/G$$ above it, and each wrong one lies $$1/G$$ below it. The squares add up to $$\frac{(G-1)^2}{G^2} + \frac{G-1}{G^2} = \frac{G-1}{G}$$. Divide by $$G-1$$ and take the root: the standard deviation is $$1/\sqrt{G}$$. 
+**One answer ahead of its group.** Say one answer gets 1 point and the other $$G-1$$ get 0. The mean is $$1/G$$. The best answer lies $$(G-1)/G$$ above it, and each other one lies $$1/G$$ below it. The squares add up to $$\frac{(G-1)^2}{G^2} + \frac{G-1}{G^2} = \frac{G-1}{G}$$. Divide by $$G-1$$ and take the root: the standard deviation is $$1/\sqrt{G}$$.
 
 Divide the distances by it:
 
 $$
-A_{\text{right}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{wrong}} = -\frac{1}{\sqrt{G}}
+A_{\text{best}} = \frac{(G-1)/G}{1/\sqrt{G}} = \frac{G-1}{\sqrt{G}}, \qquad A_{\text{other}} = -\frac{1}{\sqrt{G}}
 $$
 
-For our $$G = 8$$ that is $$+2.475$$ against $$-0.354$$: one rare success gets seven times the push of one failure. For R1-Zero's 16 answers it would be $$+3.75$$ against $$-0.25$$. This is why a larger group helps on hard questions. It is more likely to hold a success, and that success then stands out more.
+For our $$G = 8$$ that is $$+2.475$$ against $$-0.354$$: the advantage of the best answer is seven times as large as that of each other one. The $$10^{-4}$$ of our code makes them 2.474 and -0.353.
 
-The last line of the output is the case of equal rewards: four zero advantages. Such a group gives no reward signal. It is not completely silent, though. The KL term of the next steps still pulls each token toward the reference model. With $$A = 0$$, $$\pi_\theta = 0.6$$, $$\pi_{ref} = 0.5$$ and $$\beta = 0.04$$, our loss still has a gradient:
+With two rules, a right answer is not always alone at the top. In a bad shape, it ties with a tidy wrong one.
+
+How hard each token is pushed also depends on the length of its answer, as shown below. For R1-Zero's 16 answers it would be $$+3.75$$ against $$-0.25$$. This is why a larger group helps on hard questions. It is more likely to hold a success, and that success then stands out more.
+
+The last line of the output is the case of equal rewards: four zero advantages. Such a group gives no reward signal. But the KL term of the next steps still pulls each token toward the reference model. With $$A = 0$$, $$\pi_\theta = 0.6$$, $$\pi_{ref} = 0.5$$ and $$\beta = 0.04$$, our loss still has a gradient:
 
 ```text
 A = 0, pi_theta 0.6, pi_ref 0.5, beta 0.04: gradient of the loss on log pi_theta = 0.006667
@@ -97,7 +103,7 @@ That is $$\beta(1 - \pi_{ref}/\pi_\theta) = 0.04 \times (1 - 0.5/0.6)$$: a small
 >
 > The reward comes once, at the end of an answer. GRPO does not try to say which token earned it. Every token of answer $$i$$ gets the same advantage $$A_i$$.
 >
-> That is crude but fair on average. A token that appears in many good answers is pushed up many times. A token that appears in good and bad answers alike is pushed both ways, and those pushes partly cancel.
+> That is crude. But a token that appears in good and bad answers alike is pushed both ways, and those pushes partly cancel.
 
 ### Step 4: the clipped ratio (Eq. 1)
 
@@ -125,7 +131,7 @@ That is $$\beta(1 - \pi_{ref}/\pi_\theta) = 0.04 \times (1 - 0.5/0.6)$$: a small
 >
 > The two forms are not equal. The ratio of a whole answer is the product of its token ratios. Take two tokens with ratio 1.1, advantage 1, $$\varepsilon = 0.2$$ and no KL term. The whole answer gives $$\min(1.21, 1.2) = 1.2$$, and the mean over tokens gives 1.1.
 >
-> The per-token form is also safer with numbers. The probability of a 300-token answer is a product of 300 small numbers. A small change of every token multiplies up, so the ratio of two such products can be huge or tiny. The ratio of one token usually stays much closer to 1. Not always: the check against TRL below meets three tokens where it does not.
+> The per-token form is also safer with numbers. Small changes of 300 tokens multiply up, so the ratio of a whole answer can be huge or tiny. The ratio of one token usually stays closer to 1. Not always: the check against TRL below meets three exceptions.
 
 **The ratio.** Its symbol here is $$\rho$$ (rho), and it belongs to token $$t$$ of answer $$i$$:
 
@@ -155,9 +161,9 @@ $$
 
 This is the loss our code minimises. $$G$$ is the number of answers in a group, and $$|o_i|$$ is the number of tokens in answer $$i$$. $$A_i$$ is the advantage of Step 3. $$\varepsilon$$ sets the width of the clip, and $$\beta$$ is the weight of the KL term. $$D_{i,t}$$ is the KL term of Step 5, for the same token. The minus sign turns "maximise the objective" into "minimise the loss", which is what an optimiser does.
 
-It is Equation 3 of DeepSeekMath with three changes of notation. We write $$\rho_{i,t}$$ for the quotient and $$A_i$$ for $$\hat{A}_{i,t}$$, because every token of an answer has the same advantage. The average over questions, $$\mathbb{E}$$ in the paper, becomes a mean over the answers of the batch.
+It is Equation 3 of DeepSeekMath in our notation. The average over questions, $$\mathbb{E}$$ in the paper, becomes a mean over the answers of the batch.
 
-**The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the result is never above the plain product $$\rho A$$. The clip can remove credit for a move, but it cannot add any.
+**The clip.** The clip and the min come from [PPO](https://arxiv.org/abs/1707.06347), Equation 7. $$\text{clip}(\rho, 1-\varepsilon, 1+\varepsilon)$$ keeps a ratio inside the interval: below it, the result is $$1-\varepsilon$$, and above it, $$1+\varepsilon$$. The min then takes the lower of the two products. So the clip can remove credit for a move, but it cannot add any.
 
 Version 1 of the paper gives no value for $$\varepsilon$$. We use 0.2, the usual value of PPO and the default of TRL. The later version reports a much larger one, 10, but for the first RL stage of DeepSeek-R1, not for R1-Zero. [Part 2](part-2-grpo.md) discusses it. Four tokens show what the min and the clip do, with $$\varepsilon = 0.2$$:
 
@@ -179,12 +185,12 @@ So a token counts as clipped only in two cases: ratio below $$1 - \varepsilon$$ 
   clipped? A = -1, ratio 1.3: no
 ```
 
-The ratios 0.7 and 1.3 lie outside the interval, but they are not clipped. Our first version counted every ratio outside the interval, so it reported these two as clipped too. That made the clipped share in our first logs too high.
+The ratios 0.7 and 1.3 lie outside the interval, but they are not clipped. Our first version counted every ratio outside the interval, so it reported these two as clipped too.
 
 > [!DEFINITION] Old policy and mini-batch
 > The old policy $$\pi_{\theta_{old}}$$ is the model at the moment it wrote the answers. A mini-batch is a slice of those answers used for one optimiser step. When one set of answers is split into several mini-batches, the model changes after the first step. The later steps then see a ratio different from 1.
 
-The ratio is not 1 only when the model changed since sampling. With one optimiser step per batch of answers, it is 1 and the clip never acts. That assumes both log-probabilities are computed in the same way, without dropout. TRL makes sure of it: for a single step it uses a fixed copy of the current log-probabilities as the old ones. The later version of the paper splits each batch into 16 mini-batches. We split ours into 2, so the second half of each step meets a real ratio.
+The ratio is not 1 only when the model changed since sampling. With one optimiser step per batch of answers, it is 1 and the clip never acts. The later version of the paper splits each batch into 16 mini-batches. We split ours into 2, so the second half of each step meets a real ratio.
 
 ### Step 5: the KL leash (Eq. 2)
 
@@ -248,7 +254,7 @@ def grpo_loss(logps, old_logps, ref_logps, advantages, mask, eps=0.2, beta=0.04)
     per_token = -(surrogate - beta * kl)                         # (B, T)
     m = mask.float()
     per_answer = (per_token * m).sum(1) / m.sum(1).clamp(min=1)  # 1/|o_i| sum over the tokens of answer i
-    loss = per_answer.mean()                                     # 1/G sum over answers (and over questions)
+    loss = per_answer.mean()                                     # 1/B sum over the answers in this call
     with torch.no_grad():   # sums and a token count, so the loop can take one token-weighted mean over a whole step
         # A token is clipped when the min of Eq. 1 picks the flat branch: ratio < 1 - eps with A < 0, or
         # ratio > 1 + eps with A > 0 (TRL's clip_ratio/region_mean counts the same tokens).
@@ -270,7 +276,7 @@ Each line is one piece of the equations. $$B$$ is the number of answers in the b
 | `kl = torch.exp(log_r) - log_r - 1` | $$D_{i,t}$$, Eq. 2 | $$B \times T$$ |
 | `per_token = -(surrogate - beta * kl)` | $$\ell_{i,t}$$: the bracket, with the minus sign | $$B \times T$$ |
 | `per_answer = ...` | $$\frac{1}{\lvert o_i \rvert}\sum_t$$ | $$B$$ |
-| `loss = per_answer.mean()` | $$\frac{1}{G}\sum_i$$ | one number |
+| `loss = per_answer.mean()` | $$\frac{1}{B}\sum_i$$; for one group, $$B = G$$ | one number |
 
 ### The masked mean
 
@@ -299,7 +305,7 @@ The loss is $$(-1.3914 + 0.7456 - 0.2737 + 1.0195)/4 = 0.0250$$. The last line s
 
 <figure class="scene3d"><div class="scene3d-box" data-scene="ds_r8_mean"></div><figcaption>A table of 4 answers by 4 places, with one bar for the loss of each token. The mask removes the six padding places. Each row becomes one mean: -1.391, +0.746, -0.274 and +1.020. The mean of the four is the loss, 0.025. One mean over all ten tokens would give -0.276.</figcaption></figure>
 
-The mean over tokens is a choice with a price. In a long answer, each token gets a smaller share of the push. So a token of a wrong answer with 200 tokens gets a tenth of the penalty that it would get in one with 20. That alone can make answers longer, with no better reasoning ([Liu et al., 2025](https://arxiv.org/abs/2503.20783)). [The maths page on learning to reason](/writings/deepseek-the-maths-of-learning-to-reason/) comes back to that.
+The mean over tokens is a choice with a price. In a long answer, each token gets a smaller share of the push. Take two answers with the same negative advantage, the same ratios and no clipping. In the one with 200 tokens, each token gets a tenth of the reward push that it gets in the one with 20. That alone can make answers longer, with no better reasoning ([Liu et al., 2025](https://arxiv.org/abs/2503.20783)). [The maths page on the GRPO objective](/writings/deepseek-the-maths-of-the-grpo-objective/#all-of-it-together) comes back to that.
 
 ### The slope: what one training step feels
 
@@ -308,13 +314,15 @@ Training never sees the loss itself. It sees the slope of the loss for every wei
 1. **The ratio.** $$\rho = e^{\,s - s_{old}}$$, and $$s_{old}$$ is a fixed number. The slope of $$e^s$$ is $$e^s$$, so the slope of $$\rho$$ is $$\rho$$ itself.
 2. **The min.** Where it picks the plain product, the slope of $$\rho A_i$$ is $$\rho A_i$$. Where it picks the clipped value, that value is a fixed number, so the slope is 0. Write $$c_{i,t} = 0$$ for a clipped token and $$c_{i,t} = 1$$ for any other.
 3. **The KL term.** $$x = e^{\,s_{ref} - s}$$, so the slope of $$x$$ is $$-x$$. And $$-\log x = s - s_{ref}$$ has the slope 1. Together the slope of $$x - \log x - 1$$ is $$1 - x$$.
-4. **The means.** Each token carries the factor $$1/(G\,|o_i|)$$, and the loss has a minus sign in front of the min. This is for a batch of one group. In general $$G$$ is the number of answers in the mean: our training loop uses mini-batches of 16, so there it is 16.
+4. **The means.** Each token carries the factor $$1/(B\,|o_i|)$$, and the loss has a minus sign in front of the min. $$B$$ is the number of answers in the mean. For one group it equals $$G$$. Our training loop keeps groups of $$G = 8$$ but takes the mean over mini-batches of 16 answers, so there $$B = 16$$.
 
 $$
-\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{G\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]
+\frac{\partial L}{\partial \log \pi_\theta(o_{i,t} \mid q, o_{i,\lt t})} = \frac{1}{B\,|o_i|}\Big[-c_{i,t}\,\rho_{i,t}\,A_i + \beta\,(1 - x_{i,t})\Big]
 $$
 
-We derived this one ourselves; the paper does not print it. A training step goes against the slope. So a negative slope is a push up for this token, and a positive one is a push down.
+We derived this one ourselves; the paper does not print it. It holds away from the corner of the clip. The loss has a corner at $$1 + \varepsilon$$ when the advantage is positive, and at $$1 - \varepsilon$$ when it is negative. Exactly there, PyTorch follows its own convention for the slope.
+
+A training step goes against the slope. So a negative slope is a push up for this token, and a positive one is a push down.
 
 It is a push, not a promise. All tokens share the same weights, so the gradient for the weights $$\theta$$ adds up every push. With $$s_{i,t}$$ for the log-probability of token $$t$$ in answer $$i$$:
 
@@ -322,9 +330,9 @@ $$
 \nabla_\theta L = \sum_{i,t} \frac{\partial L}{\partial s_{i,t}}\, \nabla_\theta s_{i,t}
 $$
 
-This is the chain rule. Say two answers start with the same word, have the advantages $$+1$$ and $$-1$$, and have 2 and 4 tokens. At ratio 1 and without the KL term, that word gets $$-\frac{1}{2} + \frac{1}{4} = -\frac{1}{4}$$, times $$1/G$$. The two pushes do not cancel, and the shorter answer wins.
+This is the chain rule. Say two answers start with the same word, have the advantages $$+1$$ and $$-1$$, and have 2 and 4 tokens. At ratio 1 and without the KL term, that word gets $$-\frac{1}{2} + \frac{1}{4} = -\frac{1}{4}$$, times $$1/B$$. The two pushes do not cancel, and the shorter answer wins.
 
-By hand, take token 2 of answer 1 above: $$\rho = 1.1$$, $$A_1 = 1.3054$$, $$x = 1/1.1 = 0.909$$, $$G = 4$$ and $$|o_1| = 3$$. The first part is $$-1.1 \times 1.3054 = -1.4359$$. The second is $$0.04 \times 0.0909 = 0.0036$$. The sum is $$-1.4323$$, and a twelfth of it is $$-0.1194$$.
+By hand, take token 2 of answer 1 above: $$\rho = 1.1$$, $$A_1 = 1.3054$$, $$x = 1/1.1 = 0.909$$, $$B = 4$$ and $$|o_1| = 3$$. The first part is $$-1.1 \times 1.3054 = -1.4359$$. The second is $$0.04 \times 0.0909 = 0.0036$$. The sum is $$-1.4323$$, and a twelfth of it is $$-0.1194$$.
 
 The reward pushes the token up, and the KL term pulls back about 400 times more weakly. Token 1 of the same answer is clipped. Only its KL part is left, $$0.04 \times (1 - 0.667)/12 = +0.0011$$.
 
@@ -336,9 +344,11 @@ $$
 \frac{\partial \log \pi_\theta(o_t)}{\partial z_v} = \frac{1}{\tau}\big(y_v - \pi_\theta(v)\big)
 $$
 
-where $$y_v$$ is 1 for the token that was written and 0 for all others. It follows from the equation of Step 2. The first term, $$z_{o_t}/\tau$$, has the slope $$1/\tau$$ only for the written token. The slope of the `logsumexp` is $$1/\tau$$ times the softmax share. 
+where $$y_v$$ is 1 for the token that was written and 0 for all others. It follows from the equation of Step 2. The first term, $$z_{o_t}/\tau$$, has the slope $$1/\tau$$ only for the written token. The slope of the `logsumexp` is $$1/\tau$$ times the softmax share.
 
-So for the scores 2, 1, 0 and -1 with the second token written, the slopes are $$-0.644$$, $$+0.763$$, $$-0.087$$ and $$-0.032$$. The written token goes up, the others go down, and the four add up to 0. From the logits to the weights, backpropagation does the rest.
+So for the scores 2, 1, 0 and -1 with the second token written, the slopes are $$-0.644$$, $$+0.763$$, $$-0.087$$ and $$-0.032$$. They add up to 0. Raising the score of the written token raises its log-probability, and raising any other score lowers it.
+
+These slopes do not yet say which way training pushes. The sign of the loss slope decides that. Take a token that is not clipped. The reward term alone pushes it up when its advantage is positive, and down when it is negative. The KL term can weaken that push, or even reverse it. From the logits to the weights, backpropagation does the rest.
 
 **The test.** A slope says how much the loss changes for a small move. So make small moves and measure. We did that for `grpo_loss` alone, and for the whole path from the weights of a tiny random model to the loss:
 
@@ -348,7 +358,7 @@ its slope for each log-probability: from the formula 2.2e-16, from small moves 1
 gradient of the loss for all weights: size 1.3637; slopes along 20 random directions differ from small moves by at most 1.8e-05
 ```
 
-The first two lines compare our function with the equations, written as plain loops. The third moves all 5,488 weights at once, along random directions. Its error is larger because `per_token_logps` works in float32.
+The first two lines compare our function with the equations, written as plain loops. The comparison with the slope formula covers every log-probability. The one with small moves covers three places in each batch. The third moves all 5,488 weights at once, along random directions. Its error is larger because `per_token_logps` works in float32.
 
 ### What the log keeps
 
@@ -360,7 +370,7 @@ $$
 
 $$S_k$$ is the sum of the KL terms in slice $$k$$ (`kl_sum`), and $$n_k$$ is its number of real tokens (`tokens`). Take one slice of 100 tokens with a mean of 0.1 and one of 300 tokens with a mean of 0.3. The sums are 10 and 90, so the true mean is $$100/400 = 0.25$$. The average of the two slice means is 0.20.
 
-This number weights tokens equally, and the loss weights answers equally. So the logged KL is not exactly the KL part of the loss. TRL logs it the same way.
+This number weights tokens equally, and the loss weights answers equally. So the logged KL is not exactly the KL part of the loss. TRL also takes the mean over tokens inside one call of its loss. Over several calls it then averages those means.
 
 ## The loss against TRL
 
@@ -368,7 +378,7 @@ This number weights tokens equally, and the loss weights answers equally. So the
 
 The batch is 8 real answers of Qwen2.5-0.5B-Instruct to 2 GSM8K questions. Real rewards of 8 short answers are often all equal, and then every advantage is 0. Fixed rewards turn every term on. The three policies should also differ, so we took two optimiser steps first. The reference is the start, the old policy comes after one step, and the current one after two.
 
-This is a stress test of the formula, not a picture of training. The answers were written at the start, before both steps. In real training the old policy is always the model that wrote the answers.
+This is a stress test of the formula, not a picture of training. In real training the old policy is always the model that wrote the answers.
 
 ```text
 == (b) our loss against TRL on one fixed batch
@@ -428,15 +438,13 @@ Real training would divide by the probability at sampling: $$0.198 / 0.325 = 0.6
 
 <figure class="fig sketch"><svg viewBox="0 0 600 430" role="img" aria-label="Three moments. When the token was written its probability was 0.325. After step 1 it was about 0.00001. After step 2 it was 0.198. A bracket marks the last two: the ratio is about 23,000."><text class="sk-t sk-b" x="300" y="32" font-size="23" text-anchor="middle">how likely is the word "First"?</text><path class="sk-l0 sk-thick" d="M29.1 285.4 C138.8 287.7, 246.1 287.6, 569.3 285.4 M29.8 285.9 C218.3 288.7, 407.7 288.7, 570 285.7"/><path class="sk-f1" d="M76 78L144 78Q148 78 148 82L148 282Q148 286 144 286L76 286Q72 286 72 282L72 82Q72 78 76 78Z"/><path class="sk-l1" d="M76.9 79.9 C89 76.7, 104.9 77.6, 143.6 79.3 M75.8 77 C101.8 77.1, 126.1 78.6, 144.4 76.9 M144 78 C148.5 76.1, 148 78, 148.9 80.5 M143.8 78.4 C145.5 79.2, 146.8 80, 149.1 83.4 M148.2 80.3 C147.9 130.1, 149.1 177.8, 146.2 283.8 M148.2 82.3 C148.4 126.6, 147.7 169.5, 147.1 281.9 M148 282 C148.7 282.7, 145.3 288.1, 142.8 285.7 M149.1 280.5 C149.3 285, 146.3 286.1, 143.9 288 M142.6 286.4 C117.8 285.6, 90.3 287.4, 78.2 287.7 M144.6 287 C125.8 286.6, 105.4 286.1, 76 285.9 M76 286 C75.5 285.9, 74 282.5, 73.5 280.1 M74.3 284.4 C74.3 287.3, 71.9 285.6, 70.6 280.8 M70.7 280.6 C71 224, 71.7 163.9, 72.7 83.6 M72.2 281.6 C71.3 225.6, 70.7 170.1, 71.9 81.3 M72 82 C73.1 77.2, 74.9 77.1, 74.6 77.9 M73.2 82.9 C73.4 77.5, 72.4 76.4, 76 77.5 M76 78 C76 78, 76 78, 76 78 M76 78 C76 78, 76 78, 76 78"/><path class="sk-f1" d="M456 159.28L524 159.28Q528 159.28 528 163.28L528 282Q528 286 524 286L456 286Q452 286 452 282L452 163.28Q452 159.28 456 159.28Z"/><path class="sk-l1" d="M455.7 160 C470.8 157.8, 482.1 159.9, 524.9 158.8 M456.2 159.7 C482.6 158.6, 510.2 159.6, 524.9 160.1 M524 159.3 C526.8 161.3, 528.3 162.7, 529.3 162.9 M523 159.4 C526.9 157.1, 530.1 162.3, 529.6 163.9 M528.6 161.9 C529.8 206.2, 527.4 251.5, 528.8 284 M527 163.7 C527.2 207.9, 526.7 252.9, 527.9 280.9 M528 282 C526.3 285.5, 524.8 285.8, 522.9 287.6 M529 282.8 C526.6 286.6, 528.5 285.2, 526.1 287.3 M525.5 287.3 C509 285.7, 495 286.6, 458.2 283.8 M524 287 C503.7 285.2, 482.4 286.1, 455.1 286.1 M456 286 C451.6 284, 454 285.3, 452.4 284 M455.4 284.4 C454.7 286.5, 452.8 285.4, 452.1 283.5 M453.9 281.7 C448.9 250.7, 450.9 222.5, 453.2 161.2 M452.9 282.2 C452.5 235.7, 452.9 189.4, 451.5 163.4 M452 163.3 C453.5 159, 451.5 159.1, 456.4 161.1 M453.7 163.5 C453.2 162.6, 455.8 160.4, 454.4 161.5 M456 159.3 C456 159.3, 456 159.3, 456 159.3 M456 159.3 C456 159.3, 456 159.3, 456 159.3"/><path class="sk-lbad sk-thick" d="M260.4 282.6 C275.9 285.8, 292.8 284.7, 335.9 285.1 M262.6 282.6 C277.6 282.7, 294.3 283.1, 337.1 283.6"/><text class="sk-t sk-b" x="110" y="66" font-size="22" text-anchor="middle">0.325</text><text class="sk-t sk-cbad sk-b" x="300" y="268" font-size="21" text-anchor="middle">about 0.00001</text><text class="sk-t sk-b" x="490" y="147.28" font-size="22" text-anchor="middle">0.198</text><text class="sk-t" x="110" y="316" font-size="20" text-anchor="middle">written</text><text class="sk-t" x="300" y="316" font-size="20" text-anchor="middle">after step 1</text><text class="sk-t" x="490" y="316" font-size="20" text-anchor="middle">after step 2</text><path class="sk-l2" d="M301.3 330.8 C300.6 335.9, 301.8 339.3, 299.4 348.3 M300.8 332.8 C300.6 336.6, 300.7 340.1, 299.7 348.2"/><path class="sk-l2 sk-thick" d="M300.3 349.7 C336 349.4, 375.2 350.8, 490.5 346.6 M299.1 348.2 C349 348.4, 397.4 347.5, 490 348"/><path class="sk-l2" d="M489.2 348.5 C490 344, 490.8 342.9, 491.5 333 M489.6 347.5 C490 344.1, 489.4 338.4, 490.4 331.8"/><text class="sk-t sk-c2 sk-b" x="395" y="380" font-size="21" text-anchor="middle">this ratio is about 23,000</text><text class="sk-t sk-cq" x="300" y="416" font-size="19.5" text-anchor="middle">the clip does not limit it, because the advantage is negative</text></svg><figcaption>In short: the probability of the word " First" in answer 7. It was 0.325 when the answer was written, fell to about 0.00001 after one step, and came back to 0.198 after the next. The ratio compares the last two.</figcaption></figure>
 
-Check the largest one by hand. Answer 7 has 96 tokens and the advantage $$-1.2246$$, and the batch has 8 answers. So its part is $$23{,}110 \times 1.2246 / 96 / 8 = 36.85$$. The advantage is negative and the ratio is far above 1, so the min keeps the huge value. This is the case of ratio 1.3 in the four-token example, at an extreme.
-
 Two lessons. The clip is one-sided: it limits the credit for a good move, never the bill for a bad one. And one optimiser step can move a single token very far, even at a learning rate of $$3 \times 10^{-6}$$. The next page shows why the first step of AdamW is such a large one.
 
 ### A default that changes the method
 
-The third setting is a surprise worth knowing. TRL 1.18 has a setting, `use_bias_correction_kl`, that is on by default. It multiplies each token's KL term by the ratio: the V3.2 form of Step 5. With it on, TRL's loss is 65.019 and ours is 64.698, and TRL's logged KL is 9.148457 instead of 0.273503. That is not Eq. 2 of the R1 paper, so for R1 we turn it off. A library default can quietly change the method you think you are running.
+The third setting is a surprise worth knowing. TRL 1.18 has a setting, `use_bias_correction_kl`, that is on by default. It multiplies each token's KL term by the ratio: the V3.2 form of Step 5. With it on, TRL's loss is 65.019 and ours is 64.698, and TRL's logged KL is 9.148457 instead of 0.273503. That is not Eq. 2 of the R1 paper, so for R1 we turn it off. A library default can quietly change your method.
 
-Two more defaults matter in this version. `loss_type` is `'dapo'`, a different average, and `beta` is 0, which switches the KL term off. For the loss of this page, set `loss_type='grpo'` and a `beta` above 0.
+Two more defaults matter: `loss_type` is `'dapo'`, a different average, and `beta` is 0, so there is no KL term. For our loss, set `loss_type='grpo'` and a `beta` above 0.
 
 The setting changes training even when every ratio is 1. The ratio is 1 there, but its slope is not 0. By the product rule, the slope of $$\rho\,(x - \log x - 1)$$ at $$\rho = 1$$ is
 
@@ -446,15 +454,15 @@ $$
 
 Without the factor the slope is $$1 - x$$. For $$x = 0.5$$ the two are 0.693 and 0.5. Near $$x = 1$$ they almost agree. Each slope is then multiplied by the gradient of the token's log-probability. With $$-\log x$$, the average of these products is the gradient of the true KL, for a fixed text before the token. With $$1 - x$$ it is not.
 
-Take the two tokens above, 0.6 and 0.4 against 0.5 and 0.5, and the slope for the first logit. The true one is $$0.6 \times 0.4 \times \log 1.5 = 0.0973$$, and the plain term gives $$0.6 - 0.5 = 0.1$$. [The maths page](/writings/deepseek-the-maths-of-the-grpo-objective/#the-kl-term) works another example. We measured only the loss here, not what the setting does to a long training run.
+[The maths page](/writings/deepseek-the-maths-of-the-grpo-objective/#the-kl-term) works an example. Our check also shows the effect on the gradient. With the setting off, the slopes of the output layer (`lm_head`) differ from TRL's by at most 0.013. With it on, the largest difference is 150. We did not compare long training runs.
 
 > [!TAKEAWAYS] Key takeaways
-> - GRPO needs no critic. Each answer is compared with its own group: $$A_i = (r_i - \text{mean})/\text{std}$$. A group of equal rewards gives no reward signal; only the KL term still acts on it.
-> - One right answer among $$G$$ gets the advantage $$(G-1)/\sqrt{G}$$, which is 2.475 for a group of 8.
+> - GRPO needs no critic. Each answer is compared with its own group: $$A_i = (r_i - \text{mean})/\text{std}$$. With the small number our code adds to the std, a group of equal rewards gives advantages of 0. Only the KL term still acts on it.
+> - When one of $$G$$ answers earns more and all the others tie, it gets the advantage $$(G-1)/\sqrt{G}$$, without that small number. That is 2.475 for a group of 8.
 > - The ratio is $$e$$ to a difference of log-probabilities. It corrects for samples that an older model wrote.
 > - The clip of Eq. 1 only acts when the model has changed since sampling, which is why the answers are split into mini-batches. It removes an incentive; it is not a hard bound on the change.
 > - The mask and the two means decide the weights. Each answer counts the same, and each real token counts $$1/|o_i|$$ of its answer.
-> - The slope for one token is $$-\rho A + \beta(1-x)$$, divided by $$G\,|o_i|$$. A clipped token keeps only the KL part. Small moves of the weights confirm it.
+> - The slope for one token is $$-\rho A + \beta(1-x)$$, divided by $$B\,|o_i|$$, where $$B$$ counts the answers in the mean. A clipped token keeps only the KL part. Small moves of the weights confirm it.
 > - On the same log-probabilities, our loss equals TRL 1.18's `GRPOTrainer._compute_loss` exactly. This holds once TRL's default `use_bias_correction_kl=True` (a later DeepSeek-V3.2 change) is turned off.
 > - The loss of 64.7 in that check came from three tokens whose probability collapsed after one step and came back after the next. The test used the model in between as its old policy, which training never does.
 

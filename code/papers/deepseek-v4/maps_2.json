@@ -1,0 +1,7 @@
+{"part-2-the-whole-machine": {"centre": "The machine", "say": "The whole page: a tower of 61 floors, and on each floor an archive and a few advisers.", "branches": [
+ {"t": "One floor", "c": 1, "n": ["attention: look back at the text", "experts: change each token by itself", "mHC: the way up"]},
+ {"t": "Which attention?", "c": 2, "n": ["Pro: two HCA layers, then CSA and HCA in turn", "Flash: two window layers, then in turn"]},
+ {"t": "Which experts?", "c": 3, "n": ["6 of 256 in Flash, 6 of 384 in Pro, plus 1 shared", "first 3 layers: one fixed table for each", "later: the six highest corrected scores"]},
+ {"t": "A new score", "c": 4, "n": ["Sigmoid comes very close to 1", "Sqrt(Softplus) still tells 8 from 2"]},
+ {"t": "Our count", "c": 3, "n": ["Flash: 284.3 billion", "Pro: 1,573 billion", "experts: 98.6% of Pro, 97.8% of Flash"]},
+ {"t": "What stayed?", "c": 0, "n": ["one extra layer guesses one token more", "a vocabulary of about 129,000"]}]}}

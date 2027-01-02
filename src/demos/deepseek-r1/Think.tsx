@@ -85,9 +85,9 @@ export default function Think() {
 
       <Step n="D" title="Why would RL make answers longer?">
         <p>
-          The paper's reading: a correctness reward pays for right answers, and on hard problems the answers that check a step
-          or try a second method are right more often. Each GRPO update makes those answers a little more likely, with all their
-          extra tokens. Over thousands of steps the typical answer gets long.
+          One likely reading: a correctness reward pays for right answers. If, on hard problems, the answers that check a step
+          or try a second method are right more often, each GRPO update pushes those answers up, with all their
+          extra tokens. Over thousands of steps the typical answer can get long.
         </p>
         <p>
           Our snapshot does not show this inside one group. In Part 4's groups with mixed results, the answers GRPO would reward

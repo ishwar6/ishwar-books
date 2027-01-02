@@ -3,7 +3,8 @@ multiply-adds to score one earlier token:    8,192
 reading costs 17 times more
 
 one new token, one layer, on mps (median of 25 runs, ms)
-  tokens  read all | score all  pick+read 2,048  together |  faster
+  tokens  read all | score all   est. pick+read  together |  faster
    8,192      1.23 |      0.25             0.43      0.67 |    1.8x
   32,768      1.88 |      0.36             0.68      1.04 |    1.8x
  131,072     10.80 |      1.56             0.46      2.03 |    5.3x
+est. pick+read = together minus score all; it was not timed alone

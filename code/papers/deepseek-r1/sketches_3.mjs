@@ -20,9 +20,9 @@ draw('rk3_braces', 380, 'The text box, open brace, frac, open brace, 3, close br
 })
 
 // 2. rows of dots: three groups of sixteen answers
-draw('rk3_groups', 400, 'Three groups of 16 answers as dots. First group: all wrong, no push. Second group: 4 right and 12 wrong, it teaches. Third group: all right, no push.', (s) => {
+draw('rk3_groups', 400, 'With the accuracy reward alone: three groups of 16 answers as dots. First group: all wrong, no push. Second group: 4 right and 12 wrong, it teaches. Third group: all right, no push.', (s) => {
   const rows = [['all wrong', 0, 'no push', 0], ['some of each', 4, 'it teaches', 3], ['all right', 16, 'no push', 0]]
-  s.text(300, 30, 'three groups of 16 answers', { size: 22, bold: true })
+  s.text(300, 30, 'accuracy reward alone, 16 answers each', { size: 22, bold: true })
   rows.forEach(([name, k, say, c], r) => {
     const y = 54 + r * 104
     s.box(10, y, 580, 88, c, [], { dash: !c })

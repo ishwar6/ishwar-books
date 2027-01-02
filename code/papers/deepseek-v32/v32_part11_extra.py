@@ -37,5 +37,6 @@ if __name__ == '__main__':
     log(f'Speciale writes {min(r):.1f} to {max(r):.1f} times the tokens of V3.2')
     wins = sum(s[0] > g[0] for _, s, g in T.values()) + (RATING[1][0] > RATING[2][0])
     log(f'Speciale scores above Gemini 3.0 Pro on {wins} of 8 tests, and writes more tokens than it on all 8')
-    log(f'price of one AIME answer: V3.2 ${16_000 * PRICE / 1e6:.4f}, Speciale ${23_000 * PRICE / 1e6:.4f}')
+    log(f'output charge for one AIME answer, at ${PRICE} a million (December 2025), input not counted:')
+    log(f'   V3.2 ${16_000 * PRICE / 1e6:.4f}, Speciale ${23_000 * PRICE / 1e6:.4f}')
     save('v32_part11_extra', {'rows': out, 'ratio': [min(r), max(r)], 'wins': wins, 'codeforces': per_point(*RATING[:2])})

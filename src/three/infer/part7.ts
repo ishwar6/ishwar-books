@@ -48,9 +48,9 @@ export type Way = 'tp16' | 'both' | 'tokens'
 /** gigabytes: usable in one server, half of the weights, the cache of one chat of 4,096 tokens */
 export const ROOM = 576, HALF_WEIGHTS = 811.7 / 2, CHAT = 2.11395
 export const WAYS: Record<Way, { copies: number; stores: string; names: [string, string] }> = {
-  tp16: { copies: 2, stores: 'the whole cache', names: ['whole cache', 'a second copy'] },
+  tp16: { copies: 2, stores: '4 of 8 heads, twice', names: ['heads 1 to 4, twice', 'heads 5 to 8, twice'] },
   both: { copies: 1, stores: 'half of the layers', names: ['layers 1 to 63', 'layers 64 to 126'] },
-  tokens: { copies: 1, stores: 'half of the tokens', names: ['half the tokens', 'the other half'] },
+  tokens: { copies: 1, stores: '4 of 8 heads, once', names: ['heads 1 to 4, once', 'heads 5 to 8, once'] },
 }
 /** Gigabytes of cache in one server for one chat. */
 export const share = (w: Way) => (CHAT * WAYS[w].copies) / 2

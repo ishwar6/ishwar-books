@@ -1,0 +1,7 @@
+Chat workload, no overlap of arithmetic and memory reads. 20 samples of traffic at each rate. Goodput in requests per second:
+colocated, prefill first (4 GPUs): loose 26, tight 14, strict 10
+colocated, chunked prefill (4 GPUs): loose 28, tight 14, strict 10
+colocated, 256-token chunks (4 GPUs): loose 22, tight 14, strict 10
+disaggregated 1P + 3D: loose 12, tight 10, strict 12
+disaggregated 2P + 2D: loose 26, tight 22, strict 14
+disaggregated 3P + 1D: loose 20, tight 10, strict 6
