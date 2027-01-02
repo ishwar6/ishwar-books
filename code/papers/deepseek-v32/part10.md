@@ -114,6 +114,8 @@ print(scores[:5])      # your numbers will differ
 
 Now send a second student, whose true level is 94.6%. That is GPT-5's score on AIME. If their answers do not depend on each other, the weaker student wins about 30 exams of 100.
 
+{{SCENE:ds_v32_exams|Every pair of results in one exam with 30 questions. The height is how often the pair comes. One side of the diagonal belongs to the student at 93.1%, the other to the student at 94.6%. Pick a result and see how many towers light up: the weaker student wins 30 exams of 100, 22 are ties, and the stronger one wins 48.}}
+
 A short formula gives a rough margin without simulation:
 
 | What do we estimate? | Score | Rough margin |

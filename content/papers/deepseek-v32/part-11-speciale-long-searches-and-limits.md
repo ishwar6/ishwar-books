@@ -279,6 +279,10 @@ Speciale's proof gives the columns new names, so that the open square of row 1 i
 
 Say the open square of row 1 is in the third column, and that of row 2 is in the first. Now the third column is called 1, and the first is called 2. The names are neighbours, but the columns are not.
 
+A small board shows the trap:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_columns"></div><figcaption>A board of 5 by 5 in place of 2,025 by 2,025. Each column carries the number of the row whose open square it holds. Sort the columns by these names, and one tile covers columns 1 and 2. Put them back in their places: the tile is torn, and between its halves lies an open square. A real tile cannot do that.</figcaption></figure>
+
 So the proof holds when the open squares really lie on one of the two diagonals, but not for every arrangement. That is an easier question, and its answer is 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
 
 So a model that checks itself has a blind spot. We know that all its checks passed a false step. We do not know why.

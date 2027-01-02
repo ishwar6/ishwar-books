@@ -206,6 +206,10 @@ Which one wins? Make a guess before you read on.
 | recent | 4.874 |
 | random | 8.145 |
 
+Here are the four ways to choose, with 64 tokens in a field of 1,536:
+
+{{SCENE:ds_v32_field|Each tile is a token, from the first at the back to the newest at the front. Only the 64 tiles that rise may be read, and the column beside the field is the loss. Pick a rule and compare the columns. The places of the best and the random tokens are only an example.}}
+
 {{FIG:cut|The lowest line barely moves. With the 64 best tokens, the model predicts almost as well as with all of them. With random tokens, it is lost.}}
 
 Two lessons.

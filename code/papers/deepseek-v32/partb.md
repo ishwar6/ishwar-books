@@ -200,6 +200,10 @@ Now take the list (1, 0, 0, 0) at position 1. RoPE turns the first pair by 1 rad
 - Neighbours are a pair: the result is (0.54, **0.84**, 0, 0).
 - First half with second half: the result is (0.54, 0, **0.84**, 0).
 
+Watch the hand turn:
+
+{{SCENE:ds_v32_pairs|RoPE turns a pair of numbers like the hand of a clock. Here the hand of pair 1 turns by 1 radian, and its 1 becomes 0.54 and 0.84. Change the habit: the numbers stay the same, but the 0.84 lands in place 3 and not in place 2.}}
+
 The same number lands in another place. A scorer that was trained with one habit then compares the wrong numbers.
 
 <details><summary>The formula for one turn, and where it comes from</summary>

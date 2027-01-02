@@ -88,6 +88,10 @@ If the agents are not equally good, each has its own $$p$$, and we multiply thei
 | 10 of 100 times | $$0.9^4 = 65.6\%$$ |
 | 1 of 100 times | $$0.99^4 = 96.1\%$$ |
 
+Send 100 questions of each kind through the filter:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_gates"></div><figcaption>A wall of 100 questions passes four gates. Each gate is one agent, and a question that it solves falls to the floor. If one try solves a question half of the time, 50, 25, 13 and then 6 are left. Pick harder questions and watch the wall stay whole. We assume four independent tries and right written answers.</figcaption></figure>
+
 So easy questions almost vanish and hard ones stay. If every try gets the same total reward, no try is better than its group. Then the reward cannot show which try to copy.
 
 But there is a trap. Say that the written answer is **wrong**, and we only compare each try with it. Then every good try is marked wrong. If no try repeats the wrong answer, the question looks very hard. That is why the rule has two halves. The checker must first confirm the answer itself, with its own searches.

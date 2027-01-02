@@ -88,6 +88,10 @@ Say that the limit is 0.1:
 2. **B**: $$(0.041 + 0)/2 = 0.020$$. It is bad, but the model would still say it. It **stays**.
 3. **A**: $$(0.223 + 0.470)/2 = 0.347$$. It is far away, but it is a good answer. It **stays**.
 
+The same three answers, with the limit as a glass plate:
+
+{{SCENE:ds_v32_drift|Each bar is log(old / new) for one token. The two bars of an answer melt into their average, the drift. An answer turns grey only if it is bad and its drift is above the plate. Raise the limit to 0.5 and nothing is masked. With the drift alone, the good answer A is lost too.}}
+
 You can run the whole rule:
 
 ```python
@@ -312,6 +316,10 @@ $$
 2. In training, rounding adds 0.0002 to the score of expert 3. Now experts 1 and 3 work: $$0.668 \times 1 + 0.332 \times (-2) = 0.00$$.
 
 A change in the fourth decimal of a score moved the output by 1.66.
+
+Follow the token through the three cases. The third one is the repair, which comes next:
+
+{{SCENE:ds_v32_experts|One token and four experts. The height of a tower is its router score, and only the best two work. Experts 2 and 3 look equally tall. In training with a free choice, expert 3 wins by a hair and the output falls from 1.66 to 0.00. With the saved choice it is 1.66 again.}}
 
 > [!PAPER] · §3.1, Keep Routing · page 8
 > [![Inconsistent expert routing causes abrupt shifts](/img/papers/deepseek-v32/p7-routing.png)](/img/papers/deepseek-v32/p7-routing.png)

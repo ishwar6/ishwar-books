@@ -88,6 +88,10 @@ If the agents are not equally good, each has its own $$p$$, and we multiply thei
 | 10 of 100 times | $$0.9^4 = 65.6\%$$ |
 | 1 of 100 times | $$0.99^4 = 96.1\%$$ |
 
+Send 100 questions of each kind through the filter:
+
+{{SCENE:ds_v32_gates|A wall of 100 questions passes four gates. Each gate is one agent, and a question that it solves falls to the floor. If one try solves a question half of the time, 50, 25, 13 and then 6 are left. Pick harder questions and watch the wall stay whole. We assume four independent tries and right written answers.}}
+
 So easy questions almost vanish and hard ones stay. If every try gets the same total reward, no try is better than its group. Then the reward cannot show which try to copy.
 
 But there is a trap. Say that the written answer is **wrong**, and we only compare each try with it. Then every good try is marked wrong. If no try repeats the wrong answer, the question looks very hard. That is why the rule has two halves. The checker must first confirm the answer itself, with its own searches.
@@ -395,6 +399,10 @@ $$
 
 {{FIG:levels|The day-2 rules alone remove about half of the tidy plans. The limit for the whole trip leaves 178,128 of 6.6 billion, far too few to see as a bar.}}
 
+A bar cannot show one in 37,251. A block of points can:
+
+{{SCENE:ds_v32_plans|Each point is one tidy plan, and the block holds 37,251 of them. Version 2 puts out a little more than half of the lights. Version 3 leaves one. Turn the block to find it. The block stands for an average sample of the 6.6 billion plans, and the places of the points mean nothing.}}
+
 This was a surprise for us. In our little country, the day-2 rules are easy to meet by luck: 46% of tidy plans fulfil them. The limit for the whole trip is tight for our prices, and it ties all three days together. Then only one tidy plan in 37,251 is right.
 
 That is the lesson of step 3. You cannot see from the text how rare a right answer is. You must measure. And a rare answer is still not the same as a hard task, as the next part shows.
@@ -580,6 +588,10 @@ Here is a small puzzle in Table 5. GPT-5 passes 62% at one try. If you allow fou
 Look at two small sets of tasks first. Which one gains more from a second try?
 
 {{FIG:rk9_mix|Both sets have a score of 50% at one try. Only the coin flips gain from a second try.}}
+
+Now with 50 tasks, and up to four tries:
+
+{{SCENE:ds_v32_tasks|Two sets of 50 tasks. The height of a tower is the chance that at least one try passes. At one try, both sets have an average of 62%. At four tries the equal tasks reach 98%, but the mixed set stops at 82%: its easy tasks are full and its 15 hard ones stay low. The mix is our example, and it fits the scores of GPT-5 in Table 5.}}
 
 The formula is right, but we used it wrongly. It is true for **one** task with one chance $$p$$. We put in the average of 50 different tasks. An average of 50% can hide ten coin flips, or five easy tasks and five hopeless ones.
 

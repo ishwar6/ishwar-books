@@ -88,6 +88,10 @@ Say that the limit is 0.1:
 2. **B**: $$(0.041 + 0)/2 = 0.020$$. It is bad, but the model would still say it. It **stays**.
 3. **A**: $$(0.223 + 0.470)/2 = 0.347$$. It is far away, but it is a good answer. It **stays**.
 
+The same three answers, with the limit as a glass plate:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_drift"></div><figcaption>Each bar is log(old / new) for one token. The two bars of an answer melt into their average, the drift. An answer turns grey only if it is bad and its drift is above the plate. Raise the limit to 0.5 and nothing is masked. With the drift alone, the good answer A is lost too.</figcaption></figure>
+
 You can run the whole rule:
 
 ```python

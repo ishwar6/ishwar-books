@@ -232,6 +232,10 @@ Take "cup" under plain $$k_3$$, with words from the old model. Its own weight is
 
 Look at the "cup" row. The true KL raises its score, and the plain $$k_3$$ lowers it. (Its chance depends on all three scores, so the chance need not fall.)
 
+Roll down both slopes:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_leash"></div><figcaption>The true KL as a valley over the scores of "cup" and "box". The ball starts at the new model and rolls to the reference. With Equation 7 it first climbs towards a higher score for "cup", as the true KL asks. With plain k3 it leaves the thin line on the other side from the first step. This is our small descent with exact averages.</figcaption></figure>
+
 The paper's claim holds: the slope of Equation 7 is unbiased. The printout shows two more facts that the paper does not spell out.
 
 1. **Fresh words do not save k3.** Even with words from the new model, its slope is $$+0.2, 0, -0.2$$. That is the slope of the **other** KL, the one with the two models swapped. The value was right, but the slope was not.

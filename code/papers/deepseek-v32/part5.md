@@ -194,6 +194,8 @@ $$k$$ is how many tokens may be read in full. The sparse side first scores all $
 
 Sparse wins only when $$17t > t + 34{,}816$$, so after $$t = 2{,}176$$. Before that, the scoring costs more than the skipping saves. This count is ours, and it covers attention only.
 
+{{SCENE:ds_v32_cross|The work of one new token, as two sheets. Left to right is its place in the text, and front to back is how many tokens may be read in full. The sparse sheet first lies just above the full one. It bends where the limit k is full, and it passes below the full sheet only a little later. Move the two balls along k = 2,048 and read the glances.}}
+
 ## Reading Figure 3 {§2.3, Figure 3}
 
 > [!PAPER] · Figure 3 · page 6

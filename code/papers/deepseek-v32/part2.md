@@ -136,6 +136,10 @@ Now "silver". Its key is $$(-2, 2)$$: judge 1 finds a bad match, -2, and judge 2
 
 Judge 2 found a useful clue. Without ReLU, the bad match of judge 1 drowns it. With ReLU, a bad match counts as silence.
 
+You can see both rules as a landscape, with our three words on it:
+
+{{SCENE:ds_v32_judges|The score of Equation 1 as a height, over the match with judge 1 and the match with judge 2. With ReLU it is a folded roof that never goes below zero: teapot 6, silver 2, "and" 0. Switch ReLU off and the folds vanish. Then silver falls to -2. Turn the picture to see that the slope is now one flat sheet.}}
+
 > [!TIP] Try it yourself
 > What does "teapot" score without ReLU? Work it out, then run `index_score(q, w, (3, -1), relu=False)`.
 

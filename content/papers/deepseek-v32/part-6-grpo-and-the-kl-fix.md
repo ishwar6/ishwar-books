@@ -194,6 +194,10 @@ The clip replaces a ratio outside the limits with the limit itself. The paper do
 
 Both results stay the same if the ratio moves a little more. So these tokens get no more push from their marks in this step.
 
+Walk along both rows of the table:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_credit"></div><figcaption>The credit of a token against its ratio. For the right answer it climbs to 0.9 and then stays flat. For a wrong answer it is flat at -0.2 below the ratio 0.8, but there is no flat part on the other side. Pick a token, and compare the grey part with the thin line, which has no clip.</figcaption></figure>
+
 The ratio itself is not locked, and it can pass the limit. Only the **credit** for going further stops. And if a wrong answer rises to ratio 1.5, the smaller value is $$1.5 \times (-0.25) = -0.375$$. No clip there: it is still pushed down.
 
 ### Equation 5, whole

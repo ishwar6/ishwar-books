@@ -227,6 +227,10 @@ So the rule changed twice:
 | V3.2 | at the next **user** message (the released code also counts a `developer` message) |
 | V4 with tools | never |
 
+Play the three rules on Mira's talk:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_notes"></div><figcaption>The pile is the text that the model reads at each of the four requests. Blue blocks are thoughts. Under the R1 rule, each thought leaves as soon as the next message comes. Under the V3.2 rule, they leave together at question 2. With tools, V4 keeps them all. Calls and results never leave. The blocks are not drawn to scale.</figcaption></figure>
+
 Check the rule of the model that you use.
 
 ## Try it yourself

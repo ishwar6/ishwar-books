@@ -279,6 +279,10 @@ Speciale's proof gives the columns new names, so that the open square of row 1 i
 
 Say the open square of row 1 is in the third column, and that of row 2 is in the first. Now the third column is called 1, and the first is called 2. The names are neighbours, but the columns are not.
 
+A small board shows the trap:
+
+{{SCENE:ds_v32_columns|A board of 5 by 5 in place of 2,025 by 2,025. Each column carries the number of the row whose open square it holds. Sort the columns by these names, and one tile covers columns 1 and 2. Put them back in their places: the tile is torn, and between its halves lies an open square. A real tile cannot do that.}}
+
 So the proof holds when the open squares really lie on one of the two diagonals, but not for every arrangement. That is an easier question, and its answer is 4,048. The [right answer](https://web.evanchen.cc/exams/IMO-2025-notes.pdf) is 2,112.
 
 So a model that checks itself has a blind spot. We know that all its checks passed a false step. We do not know why.
@@ -392,6 +396,10 @@ $$
 | $$r$$ | how many clean-ups so far | |
 
 After two clean-ups, Discard-all reaches 80% again at about $$86.5 \times 3 = 259.5$$ steps, and Discard-75% at $$86.5 \times 2.5 = 216.25$$. Counted step by step, it is 261 and 217. Real steps are not all equally long, so this is only a feeling for the sizes. The formula is ours; the paper has none.
+
+Watch three windows fill at the same speed:
+
+{{SCENE:ds_v32_window|The same search with three rules, 1,200 tokens in each step. At 80% a rule cleans up: a summary leaves 9,000 tokens, Discard-75% about a quarter, and Discard-all only the question. Stop at step 87 to see the three rests side by side. After 300 steps, Discard-75% has cleaned four times and the others three times.}}
 
 {{FIG:saw|The same search with three rules. The window fills, a rule cleans up, and it fills again. Discard-75% must clean four times where the others clean three times.}}
 

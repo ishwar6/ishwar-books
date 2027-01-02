@@ -120,6 +120,10 @@ $$
 
 With $$p = 0.01$$ and $$G = 16$$: $$0.99^{16} = 0.851$$, so the answer is $$0.149$$. So about one group in seven has a good try, although 99 of 100 tries fail. (All 16 good at once almost never happens here, so nearly all these groups are mixed.) With $$p = 0$$ the answer is always 0. Remember this formula, because it comes back twice in [Part 9](part-9-practice-tasks-for-agents.md).
 
+Here are 100 such groups at once:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_start"></div><figcaption>Each square is one group of 16 tries. A good try lights up, and its group rises, because now there is something to compare. At a chance of 0 the floor stays flat. At 1% only a few tries are good, but about one group in seven rises. Change the chance and count. We picked one draw that lies close to the formula.</figcaption></figure>
+
 ### Then the snowball rolls
 
 A mixed group makes the good try a little more likely. Then the next good try comes sooner, and makes the one after it more likely too. We can watch this on a laptop. Our toy model has one habit: it uses a tool inside its thinking, or it does not. One good try in 16 moves a chance of 1% to 1.06%. That is a tiny step, but the steps add up.

@@ -30,6 +30,10 @@ $$
 
 A change in the fourth decimal of a score moved the output by 1.66.
 
+Follow the token through the three cases. The third one is the repair, which comes next:
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_v32_experts"></div><figcaption>One token and four experts. The height of a tower is its router score, and only the best two work. Experts 2 and 3 look equally tall. In training with a free choice, expert 3 wins by a hair and the output falls from 1.66 to 0.00. With the saved choice it is 1.66 again.</figcaption></figure>
+
 > [!PAPER] · §3.1, Keep Routing · page 8
 > [![Inconsistent expert routing causes abrupt shifts](/img/papers/deepseek-v32/p7-routing.png)](/img/papers/deepseek-v32/p7-routing.png)
 >

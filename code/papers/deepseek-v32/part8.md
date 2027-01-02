@@ -227,6 +227,10 @@ So the rule changed twice:
 | V3.2 | at the next **user** message (the released code also counts a `developer` message) |
 | V4 with tools | never |
 
+Play the three rules on Mira's talk:
+
+{{SCENE:ds_v32_notes|The pile is the text that the model reads at each of the four requests. Blue blocks are thoughts. Under the R1 rule, each thought leaves as soon as the next message comes. Under the V3.2 rule, they leave together at question 2. With tools, V4 keeps them all. Calls and results never leave. The blocks are not drawn to scale.}}
+
 Check the rule of the model that you use.
 
 ## Try it yourself
@@ -409,6 +413,10 @@ P(\text{at least one good try}) = 1 - (1-p)^{G}
 $$
 
 With $$p = 0.01$$ and $$G = 16$$: $$0.99^{16} = 0.851$$, so the answer is $$0.149$$. So about one group in seven has a good try, although 99 of 100 tries fail. (All 16 good at once almost never happens here, so nearly all these groups are mixed.) With $$p = 0$$ the answer is always 0. Remember this formula, because it comes back twice in [Part 9](part-9-practice-tasks-for-agents.md).
+
+Here are 100 such groups at once:
+
+{{SCENE:ds_v32_start|Each square is one group of 16 tries. A good try lights up, and its group rises, because now there is something to compare. At a chance of 0 the floor stays flat. At 1% only a few tries are good, but about one group in seven rises. Change the chance and count. We picked one draw that lies close to the formula.}}
 
 ### Then the snowball rolls
 

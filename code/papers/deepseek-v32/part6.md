@@ -194,6 +194,10 @@ The clip replaces a ratio outside the limits with the limit itself. The paper do
 
 Both results stay the same if the ratio moves a little more. So these tokens get no more push from their marks in this step.
 
+Walk along both rows of the table:
+
+{{SCENE:ds_v32_credit|The credit of a token against its ratio. For the right answer it climbs to 0.9 and then stays flat. For a wrong answer it is flat at -0.2 below the ratio 0.8, but there is no flat part on the other side. Pick a token, and compare the grey part with the thin line, which has no clip.}}
+
 The ratio itself is not locked, and it can pass the limit. Only the **credit** for going further stops. And if a wrong answer rises to ratio 1.5, the smaller value is $$1.5 \times (-0.25) = -0.375$$. No clip there: it is still pushed down.
 
 ### Equation 5, whole
@@ -555,6 +559,10 @@ Take "cup" under plain $$k_3$$, with words from the old model. Its own weight is
 {{FIG:slopes|Equation 7 has the same slopes as the true KL. The plain k3 pushes too hard, and it moves the score of "cup" in the wrong direction.}}
 
 Look at the "cup" row. The true KL raises its score, and the plain $$k_3$$ lowers it. (Its chance depends on all three scores, so the chance need not fall.)
+
+Roll down both slopes:
+
+{{SCENE:ds_v32_leash|The true KL as a valley over the scores of "cup" and "box". The ball starts at the new model and rolls to the reference. With Equation 7 it first climbs towards a higher score for "cup", as the true KL asks. With plain k3 it leaves the thin line on the other side from the first step. This is our small descent with exact averages.}}
 
 The paper's claim holds: the slope of Equation 7 is unbiased. The printout shows two more facts that the paper does not spell out.
 
