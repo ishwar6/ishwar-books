@@ -85,6 +85,8 @@ $$M$$ is the number of computed tokens, which is the length of the last request.
 
 Now put the time of day at token 51. Only the 50 tokens before it match in each later request. That is $$19 \times 50 = 950$$ hits in 590,000, or 0.2%.
 
+{{SCENE:ds_p11_prefix|The 20 requests of the example, one behind the other. Blue text is found in the cache, pink text must be processed. Press “A clock at token 51” and almost everything turns pink, although only a few tokens changed.}}
+
 {{SK:d11_prefix|In short: a cache can reuse only the part before the first change. A change at the end keeps almost the whole prompt; the same change near the top loses it.}}
 
 ### Our run: one prompt, four orders
@@ -273,7 +275,7 @@ The [next page](#deepselect-the-top-k-kernel-of-the-lightning-indexer) goes unde
 <!--PAGE
 slug: deepseek-late-2026-kernels-chips-and-sandboxes
 title: "Under the Late-2026 Models: The Top-k Kernel, Huawei Chips and Training Sandboxes"
-tags: [deepseek, releases, agents, tool-calls, computer-use, api, pricing]
+tags: [deepseek, sparse-attention, kernels, top-k, agents, sandboxes]
 description: "DeepSelect and its bound worked by hand, a trick that folds 64 indexer heads into one, DeepSeek's ports to Huawei Ascend, and the DSec sandbox system."
 -->
 
@@ -292,7 +294,7 @@ The second step has a name of its own.
 
 That sounds like a small job. It is not, at this size. V3.2 keeps $$k = 2{,}048$$ single tokens. V4-Flash keeps $$k = 512$$ entries and V4-Pro 1,024, where one entry stands for four tokens, so a million tokens give about 250,000 scores. The choice is made again for every new token, in every layer that runs an indexer. In V4.1 fewer layers do: some reuse the choice of a layer before them, and the later indexers search a short list of 16,384 candidates. The scoring is matrix arithmetic, which graphics chips do very well. The selection is comparing and moving numbers, which they do less well. So the selection can become the slow step.
 
-DeepSelect is DeepSeek's answer, released on 10 September 2026 under the MIT license. Its README says it is "the TopK kernel used in DeepSeek Sparse Attention" for V3.2, V4 and V4.1, and for the sampler, and that it "achieves 2 ~ 20x speedup compared to vanilla `torch.topk`".
+DeepSelect is DeepSeek's answer, released on 10 September 2026. Its README says it is "the TopK kernel used in DeepSeek Sparse Attention" for V3.2, V4 and V4.1, and for the sampler, and that it "achieves 2 ~ 20x speedup compared to vanilla `torch.topk`".
 
 ### The idea: a bar that only rises
 
@@ -321,6 +323,8 @@ block 0:  5  1  9  3        block 1:  2  8  4  7        block 2:  6  0  10  2
 **Block 2.** Only 10 is above 8. The buffer is 9, 8, 10. The input is finished, so one last small top-k returns 10 and 9.
 
 The answer is right: 10 and 9 are the two largest of the twelve. Now count the work. Every number was read once: 12 reads. The numbers that entered the buffer were 4 + 2 + 1 = 7. The three small top-k calls received 4 + 4 + 3 = 11 numbers in total. We call that last count $$W$$, as the design note does.
+
+{{SCENE:ds_p11_bar|The worked example in motion. Columns above the glass bar enter the buffer, and a small top-k then lifts the bar. Change the order of the three blocks: the answer stays 10 and 9, and the work changes only a little.}}
 
 {{SK:d11_scan|In short: the worked example. The bar starts at minus infinity, rises to 5 and then to 8, so fewer numbers pass from each block: four, then two, then one.}}
 
@@ -418,7 +422,7 @@ The design note also describes two tricks that make each piece run fast.
 
 ### What is open, and the limits
 
-The code is on GitHub under MIT, with kernels for NVIDIA chips and, since 30 September, for Huawei Ascend. Version 1.1.0 (26 November) added 32-bit float input on Ascend.
+The code is on GitHub, with kernels for NVIDIA chips and, since 30 September, for Huawei Ascend. Version 1.1.0 (26 November) added 32-bit float input on Ascend.
 
 The README is narrow on purpose: "This repository only focuses on the following cases". There are two. The indexer case takes 16-bit `bfloat16` scores and is tuned for $$k = 512$$. The sampler case takes 32-bit scores over a vocabulary of about 128,000 tokens. In both, $$k$$ can be at most 4,096. We did not run the kernel.
 
@@ -529,13 +533,13 @@ A sixth library holds the others together.
 > [!DEFINITION] JIT compilation
 > **JIT** (just in time) compilation builds a kernel while the program runs, not before. The kernel can then be fitted to the exact sizes in use, for example the true matrix shape. The cost is a wait at first use, so the result is kept in a cache.
 
-**DeepJIT** (8 September, MIT) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others.
+**DeepJIT** (8 September) is that machinery, for both vendors, as one header-only C++ library. A kernel library hands it source code. DeepJIT compiles it with the vendor's compiler, stores the result on disk, loads it onto the chip and starts it. Many machines can share one cache folder, so a kernel that one machine compiled is ready for the others.
 
 ### What the ports do and do not show
 
 DeepSeek's open engine lists Ascend 950 as supported hardware for V4.1-Flash, and the kernels come close to the chip's limits. The [page on running DeepSeek](deepseek-7-running-deepseek.md) has the hardware background, and the [page on DeepInfer](deepseek-9-deepinfer.md) shows the engine that uses these libraries.
 
-The limits are in the same README files. DeepEP-Ascend was measured with a test version of Huawei's driver package "supplied to DeepSeek", not a public release. It says that support on other Ascend generations "has not been established". Its repository had no license file on 1 January 2027, so its terms of reuse are not stated. And the README says that larger groups and the return step, combine, "remain under optimization".
+The limits are in the same README files. DeepEP-Ascend was measured with a test version of Huawei's driver package "supplied to DeepSeek", not a public release. It says that support on other Ascend generations "has not been established". And the README says that larger groups and the return step, combine, "remain under optimization".
 
 > [!WARNING] FlashMLA dropped the older chips and the older models
 > The FlashMLA README states: "In the 2026.09.30 release, we removed support for the Hopper architecture and for earlier models (including DeepSeek V3 / V3.2 / V4.0), and we changed the FP8 / FP4 KV cache format." Hopper is the generation of the H100 and H800. If you serve V3.2 or V4 with FlashMLA, pin a version from before that date.
@@ -589,7 +593,7 @@ Both divisions are ours: 3,000,000 / 160 = 18,750, and 380,000 / 30,000 = 12.7. 
 DSec is described, not released. There is no DSec repository in the `deepseek-ai` account. The paper states one exception: its storage components "have been open sourced" in a repository of another account, `kvcache-ai/AgentENV`.
 
 > [!TAKEAWAYS]
-> - DeepSelect (10 September 2026, MIT) is the top-k kernel of the lightning indexer. It reads every score once and keeps a threshold that only rises.
+> - DeepSelect (10 September 2026) is the top-k kernel of the lightning indexer. It reads every score once and keeps a threshold that only rises.
 > - Its design note bounds the expected work of the small top-k calls by $$(1 + k/B_2)\,L\,H_m$$. With $$k = 512$$ and $$B = B_2 = 1024$$, that is 28,655 numbers for one million scores.
 > - In our NumPy copy, the small top-k calls handled 10,815 entries for one million random scores, 1.08% of the input size.
 > - The harmonic number is real: when equal blocks of at least $$k + B_2$$ numbers do not overlap, the average work is exactly $$(B + k)\,H_m$$.

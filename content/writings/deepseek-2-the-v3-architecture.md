@@ -149,6 +149,8 @@ It counts the ways to choose $$k$$ things from $$n$$ when order does not matter.
 
 The formula comes from picking the team one expert at a time. There are $$n$$ choices for the first, $$n - 1$$ for the second, and so on for $$k$$ picks. That product is $$n!/(n-k)!$$. But it counts AB and BA as two teams. A team of $$k$$ can be picked in $$k!$$ orders, so divide by $$k!$$. By hand, 2 of 4 experts: $$4 \times 3 = 12$$ ordered picks, each team counted twice, so 6 teams: AB, AC, AD, BC, BD, CD.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p2_split"></div><figcaption>One layer of 16 experts, seen from above. Raised blocks work for one token. Cutting each expert into four changes neither the size of the layer nor the work, only the number of possible teams. Press the three buttons and watch which blocks rise. Turn it with the mouse or a finger.</figcaption></figure>
+
 > [!PAPER] Dai et al. (2024), DeepSeekMoE · §3.1 · page 6
 > [![The combinatorial argument: top-2 of 16 experts gives 120 combinations; top-8 of 64 smaller experts gives 4,426,165,368](/img/deepseek/papers/p2-moe-combos.png)](/img/deepseek/papers/p2-moe-combos.png)
 >

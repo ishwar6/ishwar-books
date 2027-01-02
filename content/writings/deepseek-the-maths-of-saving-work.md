@@ -194,6 +194,8 @@ $$\min(t, k)$$ is the smaller of the two numbers. The first $$k$$ queries make t
 
 For $$L = 8$$ and $$k = 2$$: $$2 \times 3 / 2 + 6 \times 2 = 3 + 12 = 15$$ pairs, against 36.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p10_pairs"></div><figcaption>Each row is a new token, and each raised tile is an older token that it reads. Switch from all to the top 2 and most of the triangle lies flat. Then double the length: all pairs grow from 36 to 136, the top 2 only from 15 to 31.</figcaption></figure>
+
 **Why DeepSeek needs it.** Long texts are where the price of a token comes from. V3.2 uses $$k = 2{,}048$$ ([the page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md)). At $$L = 131{,}072$$:
 
 $$

@@ -346,6 +346,8 @@ $$
 
 Pair 0 made 652 turns, so its angles cover the whole circle closely. A longer input adds only angles between the known ones. Pair 31 made only 0.087 of a turn. Two tokens 131,072 apart differ by 2.78 turns, far outside the small arc the model saw. So the slow pairs must be slowed further, and the fast ones left alone, because they tell near tokens apart.
 
+{{SCENE:ds_p3_clocks|The fastest and the slowest of the 32 rotating pairs, as hands of two clocks. Blue is what training covered. Press the second button: in a window of 131,072 tokens the slow hand runs into angles it never saw. Press the third to see YaRN slow it down by 40 times.}}
+
 YaRN writes that rule with a weight $$\gamma_k$$ that says how much of the old speed to keep:
 
 $$
@@ -1078,6 +1080,8 @@ A tiny version, with decimal digits. Say the register keeps 3 significant digits
 
 - **All in the narrow register.** $$100 + 0.4 = 100.4$$, which is cut to 100. The same happens ten times. The result is 100. The true sum is 104, so the error is $$4 / 104 = 3.8\%$$.
 - **In pieces.** Add the ten small products in a fresh register: 0.4, 0.8, 1.2, up to 4.0. Every one fits in 3 digits. Then add that subtotal to a wide total: $$100 + 4 = 104$$. The error is zero.
+
+{{SCENE:ds_p3_pieces|The tiny version in 3D: a running sum of 100 and ten products of 0.4. Add them one at a time and each one vanishes. Then press “In pieces”: they are added to each other first, and the sum is 104. The plates are not to scale.}}
 
 How much can one addition lose? Take a simple register that keeps the top 14 bits of each result and cuts the rest. If the running sum $$y$$ lies between $$2^{e}$$ and $$2^{e+1}$$, the last bit it keeps is worth $$2^{e-13}$$. Everything below that bit is cut:
 

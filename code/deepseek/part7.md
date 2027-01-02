@@ -646,8 +646,6 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 
 | Goal | Setup | Memory | Reported speed |
 |---|---|---|---|
-| Try current DeepSeek | API: `deepseek-flash` (V4.1-Flash-1214) | none | n/a; peak price $0.006 / $0.30 / $1.20 per 1M tokens (cache-hit input / input / output), half off-peak |
-| Try the biggest model | API: `deepseek-v4-pro` (V4-Pro-0813) | none | n/a; peak $0.044 / $1.32 / $3.96 per 1M |
 | Learn reasoning on a laptop | R1 distill 7B or 8B, Ollama | about 5 GB + cache | measure it yourself |
 | Better laptop reasoning | R1 distill 14B or 32B, 4-bit | 9 or 20 GB + cache | measure it yourself |
 | Modern DeepSeek at home | V4-Flash at 2 bits with ds4, 128 GB Mac or DGX Spark | about 87 GB file (81 GiB, ds4's own format) | 39.35 tok/s (M5 Max), 18.05 (Spark), at 2K context (ds4 project) |
@@ -658,14 +656,13 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 | V4.1-Flash at home | ds4 with SSD streaming on a 128 GB machine, or the Unsloth GGUF | 341 GiB of disk for ds4; 233.0 GB for UD-IQ1_S | about 9.3 tok/s on one DGX Spark (ds4 project); none from Unsloth |
 
 > [!TIP] In production
-> Pick by the job, not by the model's fame. For a product, start with the API and compare its bill with the cost of hardware at your own volume. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
+> Pick by the job, not by the model's fame. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
 
 <details><summary>Research notes: what we could not verify on this page</summary>
 
 - We found no tokens-per-second result for V4.1-Flash from Unsloth as of 1 January 2027. Its "64GB of RAM + VRAM" for the 1-bit file is a memory claim with no speed beside it.
 - Unsloth's January 2025 blog post and the TweakTown article (448 GB of RAM, under 200 W for R1 on an M3 Ultra) block automated readers. We quote Unsloth's speeds through secondary pages and leave out the TweakTown numbers.
 - The KTransformers numbers for V3 and R1 are from its own tutorial of 2025. We found no independent test of the same setup.
-- In September 2026 an announcement said `deepseek-v4-pro` calls would be routed to V4.1-Flash for a time. The pricing page of 1 January 2027 lists DeepSeek-V4-Pro-0813 for that name.
 
 </details>
 
@@ -689,7 +686,6 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 - Model cards and guides: [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [Unsloth R1 GGUF](https://huggingface.co/unsloth/DeepSeek-R1-GGUF), [Unsloth V4.1-Flash guide](https://unsloth.ai/docs/models/deepseek-v4.1-flash)
 - Consumer engines: [llama.cpp MLA PR #12801](https://github.com/ggml-org/llama.cpp/pull/12801), [V4 PR #24162](https://github.com/ggml-org/llama.cpp/pull/24162), [V4.1-Flash PR #31086](https://github.com/ggml-org/llama.cpp/pull/31086), [external table PR #31185](https://github.com/ggml-org/llama.cpp/pull/31185), [KTransformers V3/R1 tutorial](https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/DeepseekR1_V3_tutorial.md), [KTransformers V4-Flash](https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/DeepSeek-V4-Flash.md), [ds4](https://github.com/antirez/ds4), [ds4 performance](https://github.com/antirez/ds4/blob/main/docs/PERFORMANCE.md), [ds4 test records](https://github.com/antirez/ds4/blob/main/QA_BEFORE_RELEASES.md), [ds4 on two machines](https://github.com/antirez/ds4/blob/main/docs/DISTRIBUTED.md), [ds4 models](https://github.com/antirez/ds4/blob/main/docs/MODELS.md), [Ollama deepseek-r1 tags](https://ollama.com/library/deepseek-r1/tags), [Ollama deepseek-v4.1-flash tags](https://ollama.com/library/deepseek-v4.1-flash/tags)
 - Apple Silicon reports: [Apple Mac Studio announcement](https://www.apple.com/newsroom/2025/03/apple-unveils-new-mac-studio-the-most-powerful-mac-ever/), [Mac Studio specifications](https://www.apple.com/mac-studio/specs/), [M3 Ultra specifications](https://support.apple.com/en-gb/122211), [MacRumors on the R1 review](https://www.macrumors.com/2025/03/17/apples-m3-ultra-runs-deepseek-r1-efficiently/), [M3 Ultra prompt and write speeds](https://dev.to/someoddcodeguy/m3-ultra-mac-studio-512gb-prompt-and-write-speeds-for-deepseek-v3-0-671b-gguf-q4km-for-those-47hi)
-- API: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), [V4.1-Flash-1214 release note](https://api-docs.deepseek.com/news/news261214)
 
 <!--PAGE
 slug: deepseek-gpu-recipes-and-open-libraries
@@ -788,6 +784,8 @@ M_{\text{GPU}} = A + \frac{S - A}{p}
 $$
 
 $$M_{\text{GPU}}$$ is the weights on one GPU, $$S$$ is the whole file, $$A$$ is the copied part, and $$p$$ is the number of GPUs. Every GPU holds all of $$A$$, and the rest, $$S - A$$, is cut into $$p$$ equal pieces. With $$A = 0$$ it is the plain split $$S / p$$ from above. A tiny example: a 10 GB file with 2 GB copied over 4 GPUs gives $$2 + 8/4 = 4$$ GB. V3 has 11.4 billion attention weights, about 11.4 GB at 8 bits. So each GPU holds $$11.4 + (688.6 - 11.4)/8 = 96.1$$ GB, and about 45 GB is left. These sums are our own estimate, before the engine takes its share.
+
+{{SCENE:ds_p7_spread|The three ways on one node of eight H200 GPUs, with the real size of V3. The glass sheet is the memory of one GPU. Slice everything, copy only the small attention part, or try to copy the whole model and watch the towers break through the glass.}}
 
 vLLM's recipe uses the same hardware:
 
@@ -909,7 +907,7 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 | Serve on Chinese hardware | Ascend A3 with vLLM-Ascend or SGLang images; DeepInfer on Ascend 950 | V3.2 W8A8: 16 NPUs | CloudMatrix384: 1,943 decode tok/s per NPU (Huawei) |
 
 > [!TIP] In production
-> For a real service, start with one 8-GPU node and the engine's recipe. Move to separate prefill and decode groups only when one node is full. Before that, compare with the API: `deepseek-flash` costs $0.30 for a million input tokens and $1.20 for a million output tokens at peak hours.
+> For a real service, start with one 8-GPU node and the engine's recipe. Move to separate prefill and decode groups only when one node is full.
 
 <details><summary>Research notes: what we could not verify on this page</summary>
 
@@ -940,7 +938,6 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 - DeepSeek libraries: [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [DeepEP](https://github.com/deepseek-ai/DeepEP) and its [v1.2.1 tables](https://github.com/deepseek-ai/DeepEP/blob/v1.2.1/README.md), [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [EPLB](https://github.com/deepseek-ai/EPLB), [3FS](https://github.com/deepseek-ai/3FS), [DeepSelect](https://github.com/deepseek-ai/DeepSelect), [DeepJIT](https://github.com/deepseek-ai/DeepJIT), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend), [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepInfer](https://github.com/deepseek-ai/DeepInfer)
 - Model cards: [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813), [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
 - Engine recipes: [SGLang DeepSeek V3](https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V3), [SGLang DeepSeek V4](https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V4), [vLLM DeepSeek V3](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3.html), [vLLM V3.2-Exp](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3_2-Exp.html), [vLLM V4-Pro](https://recipes.vllm.ai/deepseek-ai/DeepSeek-V4-Pro), [vLLM V4.1-Flash-1214](https://recipes.vllm.ai/deepseek-ai/DeepSeek-V4.1-Flash-1214), [vLLM-Ascend V3.2](https://docs.vllm.ai/projects/ascend/en/v0.13.0/tutorials/DeepSeek-V3.2.html)
-- API: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing)
 
 <!--PAGE
 slug: deepseek-serving-at-scale
@@ -1013,6 +1010,8 @@ On the last day of its "Open Source Week", DeepSeek published an overview of its
 > The overview also explains how both stages hide communication. Each batch is split into two micro-batches. While one micro-batch computes, the other one sends or receives tokens. In decode, the attention layer is split into two steps to make a 5-stage pipeline.
 
 The 32 redundant experts are spare copies. Experts are not equally popular, and a GPU that holds a popular expert gets more tokens than the others. So DeepSeek copies the busiest experts, which makes 256 + 32 = 288 expert slots. In prefill they sit 9 to a GPU on 32 GPUs. In decode they sit 2 to a GPU on 144 GPUs, so each GPU reads little for each small step.
+
+{{SCENE:ds_p7_hand|One request passes two groups of machines. Tall towers are GPUs with 9 experts each, low towers are GPUs with 2. Press the three moments: the prompt is read in one batch, the cache moves over once, and the answer is written token by token.}}
 
 ```text
 == 3. Where the 256 routed experts go ==
@@ -1115,7 +1114,7 @@ A tiny example: a node that writes 100 tokens per second for users who each get 
 
 ### The famous sum
 
-The overview ends with a sum about money. If every token had been billed at R1's API prices, the day's revenue would have been $562,027 against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
+The overview ends with a sum about money, and it is a good lesson in reading a percentage. If every token had been billed at the price of R1, the day would have brought in $562,027, against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
 
 $$
 m = \frac{R - C}{C}
@@ -1123,7 +1122,7 @@ $$
 
 $$m$$ is DeepSeek's number, $$R$$ is the theoretical revenue for the day and $$C$$ is the cost. A tiny example: a lemonade stand that spends $10 and takes $30 gives $$(30 - 10)/10 = 200\%$$.
 
-DeepSeek does not print the formula. We found it by trying: with its own inputs, only profit over cost gives 545%. The revenue is [the API bill](deepseek-1-every-model-and-what-is-open.md#how-a-bill-is-counted) of the whole day.
+DeepSeek does not print the formula. We found it by trying: with its own inputs, only profit over cost gives 545%.
 
 This compares profit with cost, which most people call a markup. The usual profit margin divides by revenue instead, and it can never pass 100%. One turns into the other:
 
@@ -1131,7 +1130,7 @@ $$
 \frac{R - C}{R} = \frac{m}{1 + m}
 $$
 
-The reason: $$m = R/C - 1$$, so $$R = (1 + m)\,C$$. The profit $$R - C$$ is then $$m\,C$$. Divide the two, and $$C$$ cancels. The lemonade stand has $$m = 2$$ and a margin of $$2/3 = 66.7\%$$. DeepSeek's day has $$5.45 / 6.45 = 84.5\%$$. The real inputs, recomputed:
+The reason: $$m = R/C - 1$$, so $$R = (1 + m)\,C$$. The profit $$R - C$$ is then $$m\,C$$. Divide the two, and $$C$$ cancels. The lemonade stand has $$m = 2$$ and a margin of $$2/3 = 66.7\%$$. DeepSeek's day has $$5.45 / 6.45 = 84.5\%$$. The inputs, recomputed:
 
 ```text
 == 4. Feb 27-28 2025, 24 hours of V3 + R1 on H800 ==
@@ -1145,16 +1144,14 @@ output share of the theoretical revenue: 65%
 decode: 14.8k output tok/s per node = 1,850 per H800; at 20-22 tok/s per user, 673 to 740 streams per node
 ```
 
-Our revenue is $73 higher than DeepSeek's because the token counts in the overview are rounded to billions. The 545% follows exactly from the published inputs.
-
 {{FIG:day6|The 545% sum: a daily cost of $87,072 against a theoretical revenue of $562,027, of which $367,920 would come from output tokens at R1's price.}}
 
 > [!WARNING]
-> The 545% is a theoretical number, and DeepSeek says so. Its own caveats: V3 is priced well below R1, web and app use are free, and night-time discounts apply, so "actual revenue is substantially lower". Our own caveats: $2 per GPU-hour is an assumed rental price, not DeepSeek's real cost. And the sum leaves out training, research, staff, storage and the network. Read it as "serving at this scale is cheap per token", not as a company profit.
+> The 545% is a theoretical number, and DeepSeek says so: many users pay less or nothing, so "actual revenue is substantially lower". The $2 per GPU-hour is an assumed rental price. The sum also leaves out training, research, staff, storage and the network. So it says "serving at this scale is cheap per token", and not how much the company earns.
 
 For anyone planning a service, the most useful number is per GPU. Decode gave about 1,850 output tokens per second per H800, while a user got 20 to 22 tokens per second on average. That is roughly 700 conversations being written at once on every 8-GPU node.
 
-Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. The team tested the two jobs one at a time. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims. The SGLang team also wrote that this serving costs $0.20 for a million output tokens on its rented cluster.
+Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. The team tested the two jobs one at a time. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims.
 
 ## V4 and V4.1: a smaller cache on disk
 
@@ -1186,7 +1183,7 @@ The V4 report says DeepSeek's inference framework "largely inherits" from V3's, 
 
 ## DeepInfer: the production engine, opened
 
-In April 2025, DeepSeek wrote that its internal engine was "an early fork of vLLM" and that it would not release it. In October 2026 it changed course and released **DeepInfer** under the Apache 2.0 license. The README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services".
+In April 2025, DeepSeek wrote that its internal engine was "an early fork of vLLM" and that it would not release it. In October 2026 it changed course and released **DeepInfer**. The README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services".
 
 The open release is limited. It supports one model, V4.1-Flash, and one mode, offline inference. It runs on NVIDIA SM100 GPUs and Huawei Ascend 950 NPUs. The README lists what a complete service still needs and the release leaves out: "A KV cache system", "VE/Prefill/Decode disaggregation", and load balancing across replicas. An update of 28 November 2026 reports "substantial decode performance gains on SM100 GPUs" and adds benchmarks for the Ascend 950DT. [The page on DeepInfer](deepseek-9-deepinfer.md) reads this engine piece by piece.
 
@@ -1205,7 +1202,7 @@ The open release is limited. It supports one model, V4.1-Flash, and one mode, of
 > - The wire sets the limit of expert parallelism: 14.76 ms per token at 50 GB/s, which is 67 tokens per second. Users got 20 to 22.
 > - In one day of February 2025, 56.3% of 608 billion input tokens hit the cache on disk. Their prefill was skipped.
 > - One 8-GPU decode node wrote about 14,800 tokens per second, shared by about 700 conversations. That is 1,850 for each H800.
-> - The 545% is profit over cost; over revenue it is 84.5%. It assumes every token was billed at R1 prices and $2 per GPU-hour. DeepSeek itself says real revenue was "substantially lower".
+> - The 545% is profit over cost; over revenue it is 84.5%. Both assume that every token was billed at the full price, which was not so.
 > - DeepSeek has kept caches on disk since August 2024. V4 stores the compressed entries. V4.1 cuts that stored cache to 1/8 and is designed to keep it for over 72 hours.
 > - DeepInfer, the production engine, is open since October 2026, for one model and for offline inference only.
 

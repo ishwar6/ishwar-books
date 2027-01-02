@@ -1,10 +1,9 @@
-"""The equations of code/deepseek/part1.md: the two sizes of a model, the share, the API bill and the training cost."""
+"""The equations of code/deepseek/part1.md: the two sizes of a model, the share, the cache hit rate and the training cost."""
 import json, pathlib, random
 from bench import eq, close
 
 RES = pathlib.Path(__file__).resolve().parent.parent / 'results'
 V3 = 'https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json'
-PRICE = 'https://api-docs.deepseek.com/quick_start/pricing'
 
 
 def tensors(c):
@@ -79,17 +78,19 @@ def _():
     for a, b, s in ((21, 236, 8.9), (37, 671, 5.5), (13, 284, 4.6), (49, 1600, 3.1), (8, 552, 1.4), (16, 552, 2.9)): close(100 * a / b, s, 0.05)
 
 
-@eq('api-bill', 'The bill for calling a model',
-    tex=r'''C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}''',
-    kind='paper', source='DeepSeek API docs, Models & Pricing, Deduction Rules', url=PRICE,
-    matters='Three kinds of tokens have prices up to 200 times apart, so the mix decides the bill.', at='how-a-bill-is-counted', main=True)
+@eq('hit-rate', 'The share of the input that a cache serves',
+    tex=r'''h = \frac{T_{\text{hit}}}{T_{\text{hit}} + T_{\text{miss}}}''',
+    kind='standard', source='The definition of a hit rate; DeepSeek API docs, Context Caching', url='https://api-docs.deepseek.com/guides/kv_cache',
+    matters='A hit is text the model does not have to read again, so this share decides how much reading is left.', at='count-what-is-read-and-what-is-written')
 def _():
-    price = dict(hit=0.006, miss=0.30, out=1.20)            # deepseek-flash, peak, 1 January 2027
-    def day(requests, inp, cached, out):                    # charge request by request
-        return sum(cached * price['hit'] / 1e6 + (inp - cached) * price['miss'] / 1e6 + out * price['out'] / 1e6 for _ in range(requests))
-    close(day(10_000, 2000, 1500, 500), 7.59, 1e-6); close(day(1, 2_000_000, 0, 1_000_000), 1.80, 1e-9)
-    close(day(10_000, 2000, 0, 500), 12.00, 1e-6)
-    close(day(10_000, 2000, 1500, 500) / 2, 3.80, 6e-3); close(price['out'] / price['hit'], 200, 1e-9)
+    def day(requests, prompt, shared):                      # serve the requests one by one: the shared start is a hit
+        hit = miss = 0
+        for _ in range(requests):
+            for t in range(prompt): hit, miss = (hit + 1, miss) if t < shared else (hit, miss + 1)
+        return hit, miss
+    hit, miss = day(100, 2000, 1500); hit, miss = hit * 100, miss * 100      # 100 requests counted, 10,000 in the text
+    assert (hit, miss, hit + miss, 10_000 * 500) == (15_000_000, 5_000_000, 20_000_000, 5_000_000)
+    close(hit / (hit + miss), 0.75, 1e-12); h, m = day(1, 10, 8); close(h / (h + m), 0.8, 1e-12); assert m == 2
 
 
 @eq('training-cost', 'GPU hours times the price of an hour (inline)', tex=[], kind='count',

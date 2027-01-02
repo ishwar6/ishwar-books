@@ -17,7 +17,7 @@
         },
         {
           "slug": "deepseek-open-code-data-and-api",
-          "line": "What was released, what stays in-house, and the API names and prices."
+          "line": "What was released, what stays in-house, and why a server reuses a prompt."
         }
       ],
       "more": [
@@ -65,7 +65,7 @@
     },
     {
       "title": "Training V3",
-      "text": "14.8 trillion tokens on 2,048 GPUs, and a bill you can work out by hand.",
+      "text": "14.8 trillion tokens on 2,048 GPUs, and a training cost you can work out by hand.",
       "parts": [
         {
           "slug": "deepseek-3-training-v3",
@@ -91,7 +91,7 @@
         },
         {
           "to": "/writings/nvidia-gpus-every-architecture-and-product",
-          "text": "Every NVIDIA GPU, with prices"
+          "text": "Every NVIDIA GPU architecture"
         }
       ]
     },
@@ -157,7 +157,7 @@
         },
         {
           "slug": "deepseek-sparse-attention-measured-and-trained",
-          "line": "Measured cost, the price cut, a larger cache, and how the scorer learns."
+          "line": "Measured cost, a larger cache, and how the scorer learns."
         },
         {
           "slug": "deepseek-nsa-the-parent-of-sparse-attention",
@@ -241,7 +241,7 @@
         },
         {
           "to": "/writings/nvidia-gpus-every-architecture-and-product",
-          "text": "Every NVIDIA GPU, with prices"
+          "text": "Every NVIDIA GPU architecture"
         }
       ]
     },

@@ -216,13 +216,5 @@ F['toy'] = lines_chart(
     'k, tokens kept out of 4,096 (log scale)', '% of attention kept', 0, 100, [0, 20, 40, 60, 80, 100],
     xlog=True, fmt=lambda v: f'{v:.1f}%', right=215)
 
-# 13. API prices -----------------------------------------------------------------------------------------
-rows = [('Input, cache hit: V3.1', 0.07, 'box-1'), ('V3.2-Exp', 0.028, 'box-2'),
-        ('Input, cache miss: V3.1', 0.56, 'box-1'), ('V3.2-Exp', 0.28, 'box-2'),
-        ('Output: V3.1', 1.68, 'box-1'), ('V3.2-Exp', 0.42, 'box-2')]
-F['prices'] = hbars(680, 'DeepSeek API prices per million tokens before and after the V3.2-Exp launch on 29 September 2025', rows,
-                    lambda v: f'${v:.3f}'.rstrip('0').rstrip('.') if v < 0.1 else f'${v:.2f}', 1.8, left=200, bar_h=20, gap=8,
-                    note='USD per 1M tokens, from the archived pricing pages (Sept 2025 vs Oct 2025).')
-
 json.dump(F, open(os.path.join(RESULTS, 'figs_part5.json'), 'w'))
 print(f'wrote {len(F)} figures:', ', '.join(F))

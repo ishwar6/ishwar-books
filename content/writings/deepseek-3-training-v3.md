@@ -346,6 +346,8 @@ $$
 
 Pair 0 made 652 turns, so its angles cover the whole circle closely. A longer input adds only angles between the known ones. Pair 31 made only 0.087 of a turn. Two tokens 131,072 apart differ by 2.78 turns, far outside the small arc the model saw. So the slow pairs must be slowed further, and the fast ones left alone, because they tell near tokens apart.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p3_clocks"></div><figcaption>The fastest and the slowest of the 32 rotating pairs, as hands of two clocks. Blue is what training covered. Press the second button: in a window of 131,072 tokens the slow hand runs into angles it never saw. Press the third to see YaRN slow it down by 40 times.</figcaption></figure>
+
 YaRN writes that rule with a weight $$\gamma_k$$ that says how much of the old speed to keep:
 
 $$

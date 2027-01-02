@@ -9,7 +9,7 @@
     { "t": "V3 by hand", "c": 3, "n": ["one expert: 3 × 7,168 × 2,048 = 44.04M weights", "stored: 14.6B always on + 257 × 58 × one expert = 671B", "active: 9 experts run, about 37B, or 5.5%", "V4-Pro: 49B of 1.6T, or 3.1%"] },
     { "t": "What is public?", "c": 0, "n": ["the weights, the code to run them, the papers", "many fast kernels and systems", "so you can run, study, fine-tune and distill"] },
     { "t": "What is missing?", "c": "bad", "n": ["the training data, the training code, R1's RL code", "so nobody outside can rebuild a main model", "open weights, not open source AI by the OSI definition"] },
-    { "t": "What did R1 change?", "c": 4, "n": ["before: DeepSeek License, with a list of forbidden uses", "its rules also covered students trained on the answers", "R1, January 2025: MIT, and distillation is allowed", "V3 followed with V3-0324; read the file, not the label"] }
+    { "t": "Can a student learn from it?", "c": 4, "n": ["distillation: a small model trained on a large one's answers", "anyone with open weights can run the teacher", "R1 became the teacher of many small reasoning models"] }
    ]
   },
   "writings/deepseek-every-release-in-order": {
@@ -18,22 +18,22 @@
    "branches": [
     { "t": "The lab, and 2023", "c": 1, "n": ["founded in 2023, grew out of the hedge fund High-Flyer", "Fire-Flyer 2: 10,000 PCIe A100s, half the cost of DGX", "first models: Coder and LLM 67B, both dense"] },
     { "t": "2024: the experts", "c": 2, "n": ["DeepSeekMoE 16B: small experts and shared experts", "DeepSeekMath 7B: brings GRPO, used for R1 a year later", "V2: 236B stored, 21B active, and the small MLA cache", "V3 in December: 671B stored, 37B active"] },
-    { "t": "2025: reasoning", "c": 3, "n": ["January: R1 and R1-Zero, with V3's shape, under MIT", "August: V3.1, chat and reasoning with one switch", "September: V3.2-Exp reads at most 2,048 tokens of the past"] },
-    { "t": "2026: a million tokens", "c": 4, "n": ["V4-Pro: 1.6T stored, 49B active; V4-Flash: 284B, 13B", "V4.1-Flash: 552B, plus 196B of looked-up Engram tables", "V4.1-Flash active: 8B to read, 16B to write", "newest on 1 January 2027: V4.1-Flash-1214"] },
+    { "t": "2025: reasoning", "c": 3, "n": ["January: R1 and R1-Zero, with V3's shape", "August: V3.1, chat and reasoning with one switch", "September: V3.2-Exp reads at most 2,048 tokens of the past"] },
+    { "t": "2026: a million tokens", "c": 4, "n": ["V4-Pro: 1.6T stored, 49B active; V4-Flash: 284B, 13B", "V4.1-Flash: 552B, plus 196B of looked-up Engram tables", "V4.1-Flash active: 8B to read, 16B to write", "the two later V4.1 models: same shape, more training"] },
     { "t": "Numbers to read with care", "c": "bad", "n": ["V3's 5.576M dollars = 2.788M GPU hours × 2 dollars", "only the final run: no research, no trial runs", "50,000 GPUs is an analyst's estimate, not DeepSeek's number"] },
     { "t": "Names and sizes", "c": 0, "n": ["V4.1-Flash-1214: generation, size, date of the update", "-Base: before chat training; -Exp: experimental", "my count from the configs fits; V3.2 has 0.85B more", "side models flow back: code into V2.5, reasoning into V3.1"] }
    ]
   },
   "writings/deepseek-open-code-data-and-api": {
-   "centre": "Code, data and API",
+   "centre": "Open code, closed data",
    "say": "You get the weights, the code to run them and the papers; the training code and the data stay in-house.",
    "branches": [
-    { "t": "What is open?", "c": 3, "n": ["weights of every main model, MIT since R1 and V3-0324", "reference code to run them, and a prompt encoder from V3.2 on", "more than 30 papers, with costs and failures"] },
+    { "t": "What is open?", "c": 3, "n": ["weights of every main model: run, fine-tune, distill", "reference code to run them, and a prompt encoder from V3.2 on", "more than 30 papers, with costs and failures"] },
     { "t": "What is closed?", "c": "bad", "n": ["HAI-LLM, the in-house training program", "the data: 2T tokens in 2023, 45T for V4.1-Flash", "small exceptions: Coder fine-tuning, ESFT, DeepSpec", "OSI asks for training code, filter code, data detail: no"] },
     { "t": "The fast pieces", "c": 1, "n": ["February 2025: Open Source Week, one release each day", "FlashMLA: attention; DeepGEMM: FP8 matrix products", "DeepEP: moves tokens between GPUs; EPLB: copies busy experts", "DualPipe: V3's training schedule; 3FS: the file system"] },
-    { "t": "The engine: a reversal", "c": 4, "n": ["April 2025: the engine stays closed, too tied to inside tools", "October 2026: DeepInfer is released, under Apache-2.0", "only V4.1-Flash, and only offline inference"] },
-    { "t": "How is a bill counted?", "c": 2, "n": ["hits, misses and output: tokens × price, each on its own", "then ÷ 1 million, because prices are per million tokens", "a hit is text the server has already worked on: far cheaper", "thinking tokens count as output"] },
-    { "t": "Prices on 1 January 2027", "c": 0, "n": ["deepseek-flash, peak: 0.006 hit, 0.30 miss, 1.20 output", "these are dollars per million tokens; off-peak is half", "10,000 × (1,500 hit + 500 miss + 500 output): 7.59 dollars", "the same day with no hit: 12.00 dollars"] }
+    { "t": "The engine: a reversal", "c": 4, "n": ["April 2025: the engine stays closed, too tied to inside tools", "October 2026: DeepInfer is released", "only V4.1-Flash, and only offline inference"] },
+    { "t": "Why reuse a prompt?", "c": 2, "n": ["many requests start with the same text", "hit: the work is already done; miss: the model must read it", "hit rate = hits ÷ all input tokens", "output always needs new work, one token at a time"] },
+    { "t": "One day, counted", "c": 0, "n": ["10,000 requests: 1,500 shared tokens and 500 new ones", "15M hits and 5M misses: a hit rate of 75%", "20M tokens sent, only 5M read"] }
    ]
   },
   "writings/deepseek-2-the-v3-architecture": {
@@ -208,7 +208,7 @@
    "centre": "DSA in use",
    "say": "Long contexts cost far less to run, the cache does not shrink, and the scorer learns by copying the attention.",
    "branches": [
-    { "t": "What did they measure?", "c": 3, "n": ["at position 128K: reading 3.6 times cheaper, writing 8.6", "the writing curve bends near 2,100 tokens, close to k", "the two prompt curves cross near 10,600 tokens", "prices fell: output by 75%, new input by 50%"] },
+    { "t": "What did they measure?", "c": 3, "n": ["at position 128K: reading 3.6 times cheaper, writing 8.6", "the writing curve bends near 2,100 tokens, close to k", "the two prompt curves cross near 10,600 tokens", "small gain on short chats, large on long ones"] },
     { "t": "What is not saved?", "c": "bad", "n": ["storage: any token may be needed later", "the scorer adds 132 bytes to a row of 656", "48,068 bytes a token, 20% more at the same format", "the scorer still reads a key for every token"] },
     { "t": "What is saved?", "c": 1, "n": ["bytes read in a layer = 132 × t + 656 × min(t, 2,048)", "at 128K: 1,137 MB, not 5,245 MB", "93% of these reads are the scorer's keys"] },
     { "t": "Stage 1: copy the teacher", "c": 2, "n": ["freeze the model, train only the scorer", "target p = mean attention of the 128 heads", "loss = Σ p × ln(p ÷ q), with q = softmax of the scores", "short: 1,000 steps, 2.1B tokens"] },
@@ -225,7 +225,7 @@
     { "t": "How much is read?", "c": 4, "n": ["keys = t ÷ 16 + 16 × 64 + 512", "at 65,536 tokens: 5,632 keys, 11.6 times fewer", "that is a count; timed in training: 9.0 times forward", "the saving never passes 16 times"] },
     { "t": "From NSA to DSA", "c": 0, "n": ["kept: one choice shared by the heads", "dropped: blocks, the three branches", "added: a separate scorer for single tokens", "why: to fit a trained 671B model, not start again"] },
     { "t": "My test on a laptop", "c": 3, "n": ["keep 64 of 4,096 tokens, 1.56%", "random choice: 1.5% of the attention is kept", "trained scorer: 77.1%; best possible: 90.1%", "random data: it shows the mechanism, not the quality"] },
-    { "t": "V3.2 and after", "c": 2, "n": ["December 2025: V3.2 and Speciale, same architecture", "Speciale thinks long: about 23,000 tokens a problem on AIME", "the API moved to V4 in April 2026; V4 still uses DSA"] }
+    { "t": "V3.2 and after", "c": 2, "n": ["December 2025: V3.2 and Speciale, same architecture", "Speciale thinks long: about 23,000 tokens a problem on AIME", "V4 runs the same kind of scorer over a compressed cache"] }
    ]
   }
  }

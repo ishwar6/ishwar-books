@@ -149,6 +149,8 @@ It counts the ways to choose $$k$$ things from $$n$$ when order does not matter.
 
 The formula comes from picking the team one expert at a time. There are $$n$$ choices for the first, $$n - 1$$ for the second, and so on for $$k$$ picks. That product is $$n!/(n-k)!$$. But it counts AB and BA as two teams. A team of $$k$$ can be picked in $$k!$$ orders, so divide by $$k!$$. By hand, 2 of 4 experts: $$4 \times 3 = 12$$ ordered picks, each team counted twice, so 6 teams: AB, AC, AD, BC, BD, CD.
 
+{{SCENE:ds_p2_split|One layer of 16 experts, seen from above. Raised blocks work for one token. Cutting each expert into four changes neither the size of the layer nor the work, only the number of possible teams. Press the three buttons and watch which blocks rise. Turn it with the mouse or a finger.}}
+
 > [!PAPER] Dai et al. (2024), DeepSeekMoE · §3.1 · page 6
 > [![The combinatorial argument: top-2 of 16 experts gives 120 combinations; top-8 of 64 smaller experts gives 4,426,165,368](/img/deepseek/papers/p2-moe-combos.png)](/img/deepseek/papers/p2-moe-combos.png)
 >
@@ -1093,6 +1095,8 @@ Why bother? The paper says MTP "densifies the training signals" and "may enable 
 > The module was built to improve training. Throwing it away costs nothing: the main model is complete without it. But it already predicts the token after next, which is exactly what a **draft** model in speculative decoding does ([LLM Inference, Part 4](llm-inference-4-speculative-decoding.md)).
 >
 > So at each step, the main model writes token $$n$$ and the MTP module guesses token $$n+1$$. In the next pass, the main model checks that guess while it computes the following token. If the guess is accepted, two tokens come out of one pass. If it is rejected, the main model's own token is used and only the guess is lost. The report does not give its exact acceptance rule. When tokens are sampled, a rejected guess needs a corrected draw, which the same Part 4 explains.
+
+{{SCENE:ds_p2_drafts|How guesses save passes. Each stair is one pass of the main model. A tall block is a settled word, a flat block is a guess. Compare no guesses, good guesses, and a wrong first guess: even then, nothing but the guess is lost.}}
 
 Let $$p$$ be the chance that the draft token is accepted. A step then gives 2 tokens with chance $$p$$ and 1 token with chance $$1 - p$$. The mean is $$2p + (1 - p)$$:
 

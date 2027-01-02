@@ -9,11 +9,11 @@ motif: grid
 accent: "#5fb3a1"
 ---
 
-On 29 September 2025, DeepSeek released a model called V3.2-Exp and announced "API prices cut by 50%+". Output tokens went from $1.68 to $0.42 per million. The experts were the same as before, and so was the size class: about 671 billion parameters.
+A model has read 128,000 tokens and is about to write the next word. In normal attention, that one word looks back at all 128,000 of them, in every layer. Then the next word does it again. Most of those looks find almost nothing.
 
-The only change to the architecture was in one place: how each new token looks back at the tokens before it.
+In September 2025, DeepSeek released V3.2-Exp, with one change to the architecture: how each new token looks back at the tokens before it. The experts stayed the same, and so did the size class of about 671 billion parameters. A token now reads at most 2,048 of the earlier tokens.
 
-That change is called **DeepSeek Sparse Attention**, or DSA. It grew out of a research paper from February 2025, **Native Sparse Attention** (NSA). Both answer one question. When a model has read 128,000 tokens, which of them does the next token really need to look at?
+That change is called **DeepSeek Sparse Attention**, or DSA. It grew out of a research paper from February 2025, **Native Sparse Attention** (NSA). Both answer one question: which of the earlier tokens does the next one really need to look at?
 
 {{SK:d5_map|The path of this page and the three after it. This page covers stops 1 to 3. Stops 4 and 5 are the next page. The training of the indexer is on the third page, and the other three boxes are on the fourth.}}
 
@@ -253,6 +253,8 @@ $$
 The first step moves the number $$w_j$$ inside the dot product. The second adds up the vectors before the dot product, because every head uses the same key $$k$$. What is left is one query. So 64 heads would do no more than a single head of 128 numbers.
 
 In the example that single query is $$2 \times (1, 0) + 1 \times (0, 1) = (2, 1)$$. It gives A, B and C the scores 5, -2 and 3. With ReLU, B has 2: the "no" of head 1 cannot cancel the "yes" of head 2. So different heads can look for different things.
+
+{{SCENE:ds_v32_judges|The example in 3D, with a word on each key: “teapot” is token A, “silver” is token B, and the third word is a new one. The height is the score. With ReLU the surface is a folded roof and silver keeps its 2. Take ReLU away and it is one flat slope, as from a single head.}}
 
 **The real thing.** In V3.2 the sum has 64 heads, and each dot product has 128 numbers. So the dot products of one score cost $$64 \times 128 = 8{,}192$$ multiply-adds. The 64 weights $$w$$ add less than 1% to that, and our counts leave them out. The V3.2-Exp reference code on Hugging Face shows how each piece is built. This is the core of its `Indexer.forward`, unchanged:
 
@@ -586,7 +588,7 @@ This count charges the sparse pass at every position. If V3.2 could choose the c
 > - The main attention drops from $$O(L^2)$$ to $$O(Lk)$$: 266 million pairs, not 8.6 billion, for a 128K prompt. The indexer stays $$O(L^2)$$.
 > - By our count, a token after position 8,704 costs less than with dense attention, and a whole prompt wins from 16,315 tokens. Short prompts run a masked dense mode.
 
-**Next:** [the measured cost and the training](deepseek-5-sparse-attention-and-v3-2.md#what-it-costs-the-measured-curves). DeepSeek's own cost curves, the price cut, the larger cache, and how the indexer learned what to pick.
+**Next:** [the measured cost and the training](deepseek-5-sparse-attention-and-v3-2.md#what-it-costs-the-measured-curves). DeepSeek's own cost curves, the larger cache, and how the indexer learned what to pick.
 
 ## References
 
@@ -602,7 +604,7 @@ This count charges the sparse pass at every position. If V3.2 could choose the c
 <!--PAGE
 slug: deepseek-sparse-attention-measured-and-trained
 title: "DSA in Practice: Measured Cost, a Larger Cache, and a Trained Indexer"
-description: "DeepSeek's own cost curves for V3.2, the price cut, why the cache grows, and the KL loss that teaches the indexer, derived and worked by hand."
+description: "DeepSeek's own cost curves for V3.2, why the cache grows, and the KL loss that teaches the indexer, derived and worked by hand."
 -->
 
 [The page before](deepseek-5-sparse-attention-and-v3-2.md#part-2-top-k-selection-shared-by-all-heads) counted what DeepSeek Sparse Attention (DSA) saves. A small **lightning indexer** scores every earlier token, and the 128 attention heads read only the best $$k = 2{,}048$$. By our count that is 13.4 times less attention arithmetic for one new token at 128K.
@@ -611,7 +613,7 @@ This page compares the count with DeepSeek's measured costs, and looks at what D
 
 ## What it costs: the measured curves
 
-The calculator counts operations. DeepSeek measured money.
+The calculator counts operations. DeepSeek measured GPU time, and wrote it as rental cost.
 
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-V3.2 · Figure 3 · page 6
 > [![Figure 3 of the DeepSeek-V3.2 paper: cost per million tokens against token position from 0K to 128K; in prefilling, V3.1-Terminus rises in a straight line to about 0.67 dollars and V3.2 to about 0.19; in decoding, V3.1-Terminus rises to about 2.15 dollars and V3.2 stays near 0.25](/img/deepseek/papers/p5-v32-figure3.png)](/img/deepseek/papers/p5-v32-figure3.png)
@@ -651,21 +653,7 @@ For a token at position 128K, our count gives 13.4 times for decode. For prefill
 
 {{FIG:fig3_ratio|How many times cheaper a token is on V3.2 than on V3.1-Terminus, by its position, read from the vector data of the paper's Figure 3. Prefill crosses 1x near 10,600 tokens; decode gains much more at long positions.}}
 
-### What happened to the price
-
-DeepSeek's release note for V3.2-Exp says it plainly: "DeepSeek API prices drop 50%+, effective immediately". DeepSeek also kept V3.1-Terminus on a temporary endpoint until 15 October 2025, so users could compare the two. The archived pricing pages give the exact prices in USD per million tokens:
-
-| | V3.1 (from 5 Sep 2025) | V3.2-Exp (from 29 Sep 2025) | Cut |
-|---|---|---|---|
-| Input, cache hit | $0.07 | $0.028 | 60% |
-| Input, cache miss | $0.56 | $0.28 | 50% |
-| Output | $1.68 | $0.42 | 75% |
-
-{{FIG:prices|DeepSeek API prices per million tokens for V3.1 and for V3.2-Exp, from the archived pricing pages before and after the launch on 29 September 2025.}}
-
-The output price fell the most, and decode is where Figure 3 shows the biggest saving. That fits, but keep the two things apart. A price is a business decision; Figure 3 is DeepSeek's own cost estimate at an assumed rental price.
-
-The price is flat across positions, while DeepSeek's own saving depends on context length. It saves little on short chats, and a lot on long agent sessions and long reasoning chains.
+The saving depends on the length of the context. It is small on short chats, and large on long agent sessions and long reasoning chains.
 
 ### DSA saves compute and reads, not storage
 
@@ -771,6 +759,8 @@ $$
 
 The last step uses that the shares $$p_r$$ add up to 1. For the first token the slope is $$0.5 - 0.7 = -0.2$$. Training moves against the slope, so that score is pushed up. The other two slopes are $$+0.1$$ each, and those scores are pushed down. The push is 0 only where the indexer's share equals the target.
 
+{{SCENE:ds_p5_teach|Learning from the teacher as a walk down a bowl. Each point of the triangle shares 1 between three tokens, and the height is the KL distance to the teacher. Press 1, 5 and 20 steps: each step moves the shares against the slope q − p, and the steps get shorter near the goal.}}
+
 {{SK:d5_teach|In short: the teacher gives the first token 0.7 and the indexer gives it 0.5, so its score is pushed up. The other two have too much, so their scores are pushed down.}}
 
 **Why $$p$$ stands first.** Take a target $$(0.5, 0.5)$$ and an indexer that almost misses the second token, $$q = (0.99, 0.01)$$. With $$p$$ first the loss is 1.61. With the two swapped it would be 0.64. So this order punishes a missed token hard, and a little score on an unneeded token costs little. For a selector that keeps 2,048 tokens, that is the right bias. This reading is ours; the paper does not discuss the order.
@@ -819,7 +809,6 @@ In this stage a token outside $$S_t$$ gets no signal from that query. That is on
 
 > [!TAKEAWAYS]
 > - DeepSeek's measured cost at position 128K fell 3.6x in prefill and 8.6x in decode. The measured prefill curves cross near 10,600 tokens.
-> - API prices fell on 29 September 2025: 50% for new input, 60% for cached input and 75% for output.
 > - At the same FP8 format, DSA makes the KV cache 20% larger (48,068 bytes per token). It saves compute and reads, not storage.
 > - For the KL loss, the slope for each score is $$q_s - p_s$$: the indexer's share minus the target.
 > - Training starts from V3.1-Terminus. A dense warm-up trains the indexer alone with a KL loss (2.1B tokens). Sparse training then trains the whole model (943.7B tokens).
@@ -833,9 +822,8 @@ In this stage a token outside $$S_t$$ gets no signal from that query. That is on
 3. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969), Figure 1(b). 2026.
 4. Hugging Face: [DeepSeek-V3.2-Exp](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp), the reference code with the indexer's cache.
 5. Kernels: [FlashMLA](https://github.com/deepseek-ai/FlashMLA).
-6. DeepSeek API: [V3.2-Exp release, 29 Sep 2025](https://api-docs.deepseek.com/news/news250929). Pricing captures: [6 Sep 2025](https://web.archive.org/web/20250906202357/https://api-docs.deepseek.com/quick_start/pricing), [4 Oct 2025](https://web.archive.org/web/20251004112357/https://api-docs.deepseek.com/quick_start/pricing).
-7. Our code, in `code/deepseek/`: `part5_cost.py` (the calculator), `part5_fig3_read.py` (Figure 3 from the PDF's vectors).
-8. Learning by imitation: G. Hinton et al. [*Distilling the Knowledge in a Neural Network*](https://arxiv.org/abs/1503.02531), 2015. W. Wang et al. [*MiniLM*](https://arxiv.org/abs/2002.10957), 2020. Y. Gao et al. [*SeerAttention*](https://arxiv.org/abs/2410.13276), 2024. S. Kullback and R. Leibler. [*On Information and Sufficiency*](https://doi.org/10.1214/aoms/1177729694), 1951.
+6. Our code, in `code/deepseek/`: `part5_cost.py` (the calculator), `part5_fig3_read.py` (Figure 3 from the PDF's vectors).
+7. Learning by imitation: G. Hinton et al. [*Distilling the Knowledge in a Neural Network*](https://arxiv.org/abs/1503.02531), 2015. W. Wang et al. [*MiniLM*](https://arxiv.org/abs/2002.10957), 2020. Y. Gao et al. [*SeerAttention*](https://arxiv.org/abs/2410.13276), 2024. S. Kullback and R. Leibler. [*On Information and Sufficiency*](https://doi.org/10.1214/aoms/1177729694), 1951.
 
 <!--PAGE
 slug: deepseek-nsa-the-parent-of-sparse-attention
@@ -962,6 +950,8 @@ N_t = \frac{8{,}192}{16} + 16 \times 64 + 512 = 512 + 1{,}024 + 512 = 2{,}048
 $$
 
 Full attention reads 8,192 keys there, so NSA reads 4 times fewer. Now the longest, $$t = 65{,}536$$:
+
+{{SCENE:ds_p5_three|The same count in 3D, for a text of 8,192 tokens. Each tile is a block of 64 tokens. Press the three branches one by one, then “All three”. The places of the 13 chosen blocks are an example.}}
 
 $$
 N_t = \frac{65{,}536}{16} + 16 \times 64 + 512 = 4{,}096 + 1{,}024 + 512 = 5{,}632
@@ -1152,7 +1142,7 @@ Why only 3.8 times, against 13.4 for V3.2 at 128K by our count? Our toy indexer 
 
 ## DeepSeek-V3.2 and V3.2-Speciale (December 2025)
 
-On 1 December 2025 DeepSeek released **V3.2** and **V3.2-Speciale**, both under the MIT license, and the arXiv paper followed the next day. The architecture is the same as V3.2-Exp: DSA on MLA, 671B parameters, 37B active, 128K context. The difference is post-training. The paper says post-training also "employs sparse attention in the same way as the sparse continued pre-training stage".
+On 1 December 2025 DeepSeek released **V3.2** and **V3.2-Speciale**, and the arXiv paper followed the next day. The architecture is the same as V3.2-Exp: DSA on MLA, 671B parameters, 37B active, 128K context. The difference is post-training. The paper says post-training also "employs sparse attention in the same way as the sparse continued pre-training stage".
 
 Specialist models for maths, coding, reasoning and agent tasks generate training data. Then one mixed reinforcement-learning stage with GRPO trains reasoning, agent skills and alignment together. DeepSeek says its RL budget now "exceeds 10% of the pre-training cost". [The page on R1 and reasoning by RL](deepseek-4-r1-and-reasoning-by-rl.md) covers that training in detail.
 
@@ -1171,13 +1161,9 @@ The paper reports Speciale at gold-medal level in four 2025 competitions. It sco
 
 The competition scores came with a large budget at test time. For the IOI, the team sampled 500 solutions per problem and filtered them down to the 50 submissions that the rules allow. For the ICPC it sampled 32 per problem. For the IMO and the CMO, the model ran a loop of generate, verify and refine.
 
-Speciale had no tool calls. It was served only through a temporary API endpoint until 15 December 2025, at the same price as V3.2.
+### Where DSA went next
 
-### Where V3.2 and DSA are today
-
-From 1 December 2025, the API names `deepseek-chat` and `deepseek-reasoner` served V3.2 without and with thinking. On 24 April 2026 DeepSeek moved both names to V4-Flash, by its own change log. In January 2027 the pricing page lists only `deepseek-flash` (V4.1-Flash) and `deepseek-v4-pro`. So DeepSeek's API no longer lists V3.2.
-
-The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under the MIT license. And DSA itself lives on. On 10 September 2026 DeepSeek released DeepSelect, a library of top-k kernels. Its README names V3.2, V4 and V4.1 as models that use DeepSeek Sparse Attention. [The page on V4](deepseek-6-v4-and-v4-1.md) shows how V4 runs the same kind of indexer over a compressed cache. [The page on DeepSelect](deepseek-late-2026-releases.md#deepselect-the-top-k-kernel-of-the-lightning-indexer) works through that kernel by hand.
+DSA itself lives on. [The page on V4](deepseek-6-v4-and-v4-1.md) shows how V4 runs the same kind of indexer over a compressed cache. Picking the best scores then became the slow step, so DeepSeek wrote a faster way to do it, DeepSelect. [The page on DeepSelect](deepseek-late-2026-releases.md#deepselect-the-top-k-kernel-of-the-lightning-indexer) works through that kernel by hand.
 
 > [!TIP] In production
 > DeepSeek's V3.2-Exp page lists SGLang images for H200, AMD MI350 and NPUs, launched with `--tp 8 --dp 8 --enable-dp-attention`. The vLLM recipe uses 8 H200, H20 or B200 GPUs with `-dp 8 --enable-expert-parallel` and an FP8 KV cache. Each GPU runs the attention of its own requests, and the experts are spread across GPUs. [The page on running DeepSeek](deepseek-7-running-deepseek.md) explains these setups.
@@ -1193,8 +1179,6 @@ The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under 
 - **The demo code fix.** The V3.2-Exp model card notes on 17 November 2025 that earlier demo code applied RoPE in the indexer with an interleaved layout, where a non-interleaved layout is needed. The card says this could lower quality and is now fixed.
 - **Figure 3 values.** Read from the PDF's vector paths, not by eye. The strokes of the decode panel stop 2 tokens short of the axis ends; we clamp to the drawn range.
 - **Our calculator's limits.** It counts the attention core only, in multiply-adds. It ignores the indexer's projections, softmax, top-k sorting, and kernel efficiency. It treats FP8 and BF16 operations as equal unless stated. "Weights" uses 2 x 37B FLOPs per token.
-- **The API cut.** Verified on DeepSeek's release note (news250929): "API prices cut by 50%+". The exact prices come from Wayback Machine captures of the pricing page on 6 September 2025 and 4 October 2025.
-- **The API names.** From DeepSeek's change log (api-docs.deepseek.com/updates), read on 1 January 2027: V3.2-Exp from 29 September 2025, V3.2 from 1 December 2025, V4-Flash from 24 April 2026. The log planned to end the two old names on 24 July 2026; we could not confirm that it happened.
 - **DeepSelect.** Version 1.0.0 is dated 10 September 2026 and version 1.1.0 is dated 26 November 2026 in its README. The "2 ~ 20x" speed claim is DeepSeek's own.
 
 </details>
@@ -1205,7 +1189,7 @@ The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under 
 > - DSA kept the shared selection, dropped the blocks and the branches, and added a separate indexer, so that an existing model could learn it.
 > - In our toy, a trained indexer that keeps 1.56% of the tokens keeps 77.1% of the attention; the best possible choice keeps 90.1%.
 > - V3.2 and V3.2-Speciale (December 2025) keep the V3.2-Exp architecture. Speciale's very long reasoning is the kind of decode that DSA makes cheap.
-> - DeepSeek's API moved on to V4 on 24 April 2026, and V4 still uses DSA.
+> - V4 still uses the idea of DSA, over a compressed cache.
 
 **Next:** [V4 and V4.1](deepseek-6-v4-and-v4-1.md). DSA did not make the cache itself smaller, and the indexer still reads every token. V4 compresses the cache itself with hybrid compressed and sparse attention, and reaches a million tokens of context.
 
@@ -1215,7 +1199,7 @@ The weights of V3.2-Exp, V3.2 and V3.2-Speciale are still on Hugging Face under 
 2. DeepSeek-AI. [*DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*](https://arxiv.org/abs/2512.02556). 2025.
 3. DeepSeek-AI. [*DeepSeek-V3.2-Exp technical report (PDF)*](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf) and [repository](https://github.com/deepseek-ai/DeepSeek-V3.2-Exp). 2025.
 4. Hugging Face: [DeepSeek-V3.2-Exp](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp), [DeepSeek-V3.2](https://huggingface.co/deepseek-ai/DeepSeek-V3.2), [DeepSeek-V3.2-Speciale](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Speciale).
-5. DeepSeek API: [V3.2 release, 1 Dec 2025](https://api-docs.deepseek.com/news/news251201), [change log](https://api-docs.deepseek.com/updates) and [pricing](https://api-docs.deepseek.com/quick_start/pricing).
+5. DeepSeek API Docs: [V3.2 release, 1 Dec 2025](https://api-docs.deepseek.com/news/news251201).
 6. Kernels: [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [DeepSelect](https://github.com/deepseek-ai/DeepSelect).
 7. vLLM recipe: [DeepSeek-V3.2-Exp](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3_2-Exp.html).
 8. Our code, in `code/deepseek/`: `part5_indexer.py` (the from-scratch indexer), `part5_cost.py` (the NSA key counts).

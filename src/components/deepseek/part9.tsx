@@ -3,6 +3,8 @@ import type { LbStatus } from '../../three/deepseek/p9_eplbScene'
 import type { PoolStatus } from '../../three/deepseek/p9_poolScene'
 import { BLOCK_BYTES, BLOCK_TOKENS, blocksOf, bytesOf, COPIES, CUBE_BLOCKS, GPUS, gpuLoads, MEAN, mib, POOL, ratio, SLOT_BYTES, THREE_STEPS, TOKEN_BYTES, type LbMode, type PoolMode } from '../../three/deepseek/p9'
 import { Modes, Scene } from '../SceneBox'
+import { PLAN } from '../../three/deepseek/p_sums'
+import { V32Scene } from './v32_panel'
 
 const n = (x: number) => x.toLocaleString('en-US')
 const POOL_OPTIONS: [PoolMode, string][] = [['c8k', '8,192'], ['c32k', '32,768'], ['c131k', '131,072'], ['c1m', '1,048,576']]
@@ -62,5 +64,19 @@ function Eplb() {
   )
 }
 
+const SORT_SAY: Record<string, string> = {
+  g8: 'Safe, but too careful. Good guesses are left out, and the pass takes almost as long.',
+  g16: 'The best plan. Every guess that is checked has a chance of at least 0.59.',
+  g24: 'The last eight guesses bring little, and each pass takes longer.',
+}
+const Sorted = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p9_sortedScene')).createSortedScene} first="g16" title="Sort the guesses, then cut" group="Tokens in the pass"
+    label="Twenty bars in four rows, one row for each request. The height is the chance that a guess survives. The bars move into one row, from high to low. Then a wall cuts the row: the bars in front of it are checked and the others turn grey."
+    options={[['g8', '8'], ['g16', '16'], ['g24', '24']]}
+    rows={(m) => [['Real tokens + guesses', `4 + ${PLAN[m].checked}`], ['Expected tokens', PLAN[m].expected], ['Time of the pass', `${PLAN[m].ms} ms`], ['Tokens for each ms', PLAN[m].rate, m === 'g16' ? 'good' : 'bad']]}
+    say={(m) => SORT_SAY[m]}
+    note="The toy of the text: A (blue) is code, D (green) is JSON, B (violet) and C (pink) are chat. The chances and the times are invented." />
+)
+
 /** The 3D scenes of DeepSeek Part 9. Key: the name in {{SCENE:key|caption}}; every key starts with ds_p9_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p9_pool: Pool, ds_p9_eplb: Eplb }
+export const SCENES: Record<string, () => ReactNode> = { ds_p9_pool: Pool, ds_p9_eplb: Eplb, ds_p9_sorted: Sorted }

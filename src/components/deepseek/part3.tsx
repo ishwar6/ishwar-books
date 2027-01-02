@@ -3,6 +3,8 @@ import type { PipeStatus } from '../../three/deepseek/p3_pipeScene'
 import type { ScaleStatus } from '../../three/deepseek/p3_scaleScene'
 import { PIPE, SCALE, type Flow, type Group } from '../../three/deepseek/p3'
 import { Key, Modes, Scene } from '../SceneBox'
+import { turns } from '../../three/deepseek/p_sums'
+import { V32Scene, num } from './v32_panel'
 
 function Pipe() {
   return (
@@ -60,5 +62,28 @@ function Scale() {
   )
 }
 
+const CLOCK_SAY: Record<string, string> = {
+  train: 'The fast pair saw the whole circle. The slow pair saw only a small arc.',
+  old: 'The slow hand runs far past its small arc, to angles that it never saw in training.',
+  yarn: 'Forty times slower, the hand stays inside the arc that it knows. The fast pair is left alone.',
+}
+const Clocks = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p3_clocksScene')).createClocksScene} first="train" title="Two hands of 32" group="Window"
+    label="Two dials. The hand of pair 0 turns fast and covers its whole circle. The hand of pair 31 moves over a small arc in training. In a window of 131,072 tokens it turns almost three times and climbs as a spiral. With YaRN it stays inside the small arc."
+    options={[['train', '4,096 tokens'], ['old', '131,072, as before'], ['yarn', '131,072, YaRN']]}
+    rows={(m) => { const t = m === 'train' ? 4096 : 131072; return [['Turns of pair 0', num(Math.round(turns(0, t)))], ['Turns of pair 31', turns(31, t, m === 'yarn' ? 40 : 1).toFixed(m === 'train' ? 3 : 2), m === 'old' ? 'bad' : 'good'], ['Pair 31 in training', turns(31, 4096).toFixed(3)]] }}
+    say={(m) => CLOCK_SAY[m]}
+    note="Blue is what training covered, and green is the arc with YaRN. The spiral climbs only so that its turns do not hide each other. The fast hand makes far fewer turns here than in the table." />
+)
+
+const Pieces = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p3_piecesScene')).createPiecesScene} first="narrow" title="Ten small products meet a big sum" group="How to add"
+    label="A tall tower stands for a running sum of 100. Ten thin plates of 0.4 wait in front of it. Added one at a time, each plate touches the tower and vanishes. Collected on a second pile, they make 4.0, and the pile then goes on the tower: 104."
+    options={[['narrow', 'One at a time'], ['pieces', 'In pieces']]}
+    rows={(m, step) => { const k = Math.min(10, step), end = step > 11; return [['Products added', k], ['Running sum', m === 'pieces' && end ? '104' : '100', end ? (m === 'pieces' ? 'good' : 'bad') : undefined], ['Fresh register', m === 'pieces' ? (end ? 'empty' : (k * 0.4).toFixed(1)) : 'none'], ['True sum', '104']] }}
+    say={(m) => (m === 'narrow' ? '100.4 is cut to 100, ten times. All ten products are lost, an error of 3.8%.' : 'The small numbers first meet each other. Then 4.0 joins a wide total, and nothing is lost.')}
+    note="The register keeps 3 digits, as in the example. The plates are drawn too thick for a tower of 100. The real chip works with bits and with pieces of 128 products." />
+)
+
 /** The 3D scenes of DeepSeek Part 3. Key: the name in {{SCENE:key|caption}}; every key starts with ds_p3_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p3_pipe: Pipe, ds_p3_scale: Scale }
+export const SCENES: Record<string, () => ReactNode> = { ds_p3_pipe: Pipe, ds_p3_scale: Scale, ds_p3_clocks: Clocks, ds_p3_pieces: Pieces }

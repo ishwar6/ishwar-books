@@ -56,17 +56,17 @@
   "ok": true
  },
  {
-  "id": "api-bill",
-  "name": "The bill for calling a model",
+  "id": "hit-rate",
+  "name": "The share of the input that a cache serves",
   "tex": [
-   "C = \\frac{T_{\\text{hit}}\\, p_{\\text{hit}} + T_{\\text{miss}}\\, p_{\\text{miss}} + T_{\\text{out}}\\, p_{\\text{out}}}{10^{6}}"
+   "h = \\frac{T_{\\text{hit}}}{T_{\\text{hit}} + T_{\\text{miss}}}"
   ],
-  "kind": "paper",
-  "source": "DeepSeek API docs, Models & Pricing, Deduction Rules",
-  "url": "https://api-docs.deepseek.com/quick_start/pricing",
-  "matters": "Three kinds of tokens have prices up to 200 times apart, so the mix decides the bill.",
-  "at": "how-a-bill-is-counted",
-  "main": true,
+  "kind": "standard",
+  "source": "The definition of a hit rate; DeepSeek API docs, Context Caching",
+  "url": "https://api-docs.deepseek.com/guides/kv_cache",
+  "matters": "A hit is text the model does not have to read again, so this share decides how much reading is left.",
+  "at": "count-what-is-read-and-what-is-written",
+  "main": false,
   "ok": true
  },
  {

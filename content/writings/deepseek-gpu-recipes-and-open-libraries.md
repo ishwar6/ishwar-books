@@ -101,6 +101,8 @@ $$
 
 $$M_{\text{GPU}}$$ is the weights on one GPU, $$S$$ is the whole file, $$A$$ is the copied part, and $$p$$ is the number of GPUs. Every GPU holds all of $$A$$, and the rest, $$S - A$$, is cut into $$p$$ equal pieces. With $$A = 0$$ it is the plain split $$S / p$$ from above. A tiny example: a 10 GB file with 2 GB copied over 4 GPUs gives $$2 + 8/4 = 4$$ GB. V3 has 11.4 billion attention weights, about 11.4 GB at 8 bits. So each GPU holds $$11.4 + (688.6 - 11.4)/8 = 96.1$$ GB, and about 45 GB is left. These sums are our own estimate, before the engine takes its share.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p7_spread"></div><figcaption>The three ways on one node of eight H200 GPUs, with the real size of V3. The glass sheet is the memory of one GPU. Slice everything, copy only the small attention part, or try to copy the whole model and watch the towers break through the glass.</figcaption></figure>
+
 vLLM's recipe uses the same hardware:
 
 ```bash
@@ -221,7 +223,7 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 | Serve on Chinese hardware | Ascend A3 with vLLM-Ascend or SGLang images; DeepInfer on Ascend 950 | V3.2 W8A8: 16 NPUs | CloudMatrix384: 1,943 decode tok/s per NPU (Huawei) |
 
 > [!TIP] In production
-> For a real service, start with one 8-GPU node and the engine's recipe. Move to separate prefill and decode groups only when one node is full. Before that, compare with the API: `deepseek-flash` costs $0.30 for a million input tokens and $1.20 for a million output tokens at peak hours.
+> For a real service, start with one 8-GPU node and the engine's recipe. Move to separate prefill and decode groups only when one node is full.
 
 <details><summary>Research notes: what we could not verify on this page</summary>
 
@@ -252,5 +254,4 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 - DeepSeek libraries: [FlashMLA](https://github.com/deepseek-ai/FlashMLA), [DeepEP](https://github.com/deepseek-ai/DeepEP) and its [v1.2.1 tables](https://github.com/deepseek-ai/DeepEP/blob/v1.2.1/README.md), [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM), [EPLB](https://github.com/deepseek-ai/EPLB), [3FS](https://github.com/deepseek-ai/3FS), [DeepSelect](https://github.com/deepseek-ai/DeepSelect), [DeepJIT](https://github.com/deepseek-ai/DeepJIT), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend), [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepInfer](https://github.com/deepseek-ai/DeepInfer)
 - Model cards: [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [DeepSeek-V4-Pro-0813](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813), [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
 - Engine recipes: [SGLang DeepSeek V3](https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V3), [SGLang DeepSeek V4](https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V4), [vLLM DeepSeek V3](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3.html), [vLLM V3.2-Exp](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3_2-Exp.html), [vLLM V4-Pro](https://recipes.vllm.ai/deepseek-ai/DeepSeek-V4-Pro), [vLLM V4.1-Flash-1214](https://recipes.vllm.ai/deepseek-ai/DeepSeek-V4.1-Flash-1214), [vLLM-Ascend V3.2](https://docs.vllm.ai/projects/ascend/en/v0.13.0/tutorials/DeepSeek-V3.2.html)
-- API: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing)
 

@@ -90,6 +90,8 @@ reward: 0
 
 The wrong step is caught at once, with the exact difference ($$2ab$$). The sketch with a hole gets reward 0 even though the rest is fine. There is no partial credit to game.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p8_stones"></div><figcaption>The three runs of the checker as a walk over stones. Press each proof. A wrong step stops the walk, and a hole lets it go on but never opens the last stone. Only the proof without gaps earns the reward 1.</figcaption></figure>
+
 > [!DEFINITION] miniF2F
 > A benchmark of 244 test problems (and 244 validation problems) from maths competitions such as AMC, AIME and IMO, stated formally. A problem counts as solved only if the proof assistant accepts the proof.
 
@@ -132,7 +134,7 @@ That is the main idea of this page, complete. A checker that is hard to fool mak
 
 Answer-checking rewards have a blind spot. A model can reach the right number by a wrong argument, and the reward still says "correct". For a proof, that is fatal: a proof with a hole proves nothing.
 
-DeepSeekMath-V2 (November 2025) attacks this directly. It is built on DeepSeek-V3.2-Exp-Base, so it is a 671B-class MoE model, and its weights are Apache 2.0. The plan has three roles, all played in the end by one model.
+DeepSeekMath-V2 (November 2025) attacks this directly. It is built on DeepSeek-V3.2-Exp-Base, so it is a 671B-class MoE model. The plan has three roles, all played in the end by one model.
 
 > [!DEFINITION] Verifier
 > A model that reads a problem and a proposed proof, lists the issues it finds, and gives a score. In DeepSeekMath-V2 the score is 0 (wrong), 0.5 (sound, with minor errors or missing details) or 1 (complete and rigorous).
@@ -300,7 +302,7 @@ A sum is not a count of wins. Say three judgements give answer A the scores 6, 6
 A second "meta" reward model can rate the judgements first. Then only the best half is added up: 16 of 32. On the paper's combined benchmark (RewardBench, PPE and RMB), DeepSeek-GRM-27B went from 67.9 (one sample) to 71.0 (32 samples) and 72.8 (32 samples, best 16 kept). With greedy decoding, which always takes the likeliest token, one judgement scored 69.9. GPT-4o scored 71.3 and Nemotron-4-340B-Reward 70.5 in the same table.
 
 > [!WARNING] Where the GRM weights live
-> The GRM-27B is post-trained from Google's Gemma-2-27B, not from a DeepSeek model. The weights are not in the deepseek-ai organisation (checked 1 January 2027). The first page of the paper links to a collection under the Hugging Face user BBQGOD. So that collection is the authors' own release, only hosted outside the DeepSeek account. The 27B model there has a Gemma license.
+> The GRM-27B is post-trained from Google's Gemma-2-27B, not from a DeepSeek model. The authors released the weights themselves, outside the DeepSeek account.
 
 DeepSeek-V4 uses a generative reward model for hard-to-check tasks, and the policy model itself acts as the judge (V4 report, pages 29 to 30). The V4 report does not cite SPCT by name in that passage, so the link from GRM to V4 is our reading.
 
@@ -319,7 +321,6 @@ DeepSeek-V4 uses a generative reward model for hard-to-check tasks, and the poli
 <summary>Research notes: sources, versions and things we could not confirm</summary>
 
 - Paper versions used: DeepSeekMath-V2 2511.22570v1, Prover 2405.14333v1, Prover-V1.5 2408.08152v1, Prover-V2 2504.21801v2, GRM 2504.02495v3. Page numbers in the boxes are 1-based PDF pages of these versions.
-- Prover-V2 licenses are mixed: the Hugging Face LICENSE file is MIT, but the card says the model is subject to the DeepSeek Model License. Janus repositories carry an MIT tag while their cards point to the DeepSeek Model License. We treat both as DeepSeek License.
 - The Lean snippets were not compiled here. `sq_nonneg` and `linarith` are standard Mathlib names, but the exact form may need small changes across Mathlib versions.
 
 </details>

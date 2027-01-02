@@ -3,6 +3,8 @@ import type { AbsorbStatus } from '../../three/deepseek/p2_absorbScene'
 import type { RouteStatus } from '../../three/deepseek/p2_routeScene'
 import { CACHED, EXPERTS, FAIR, HEADS, KEPT, LOAD, NODES, NOTE, PICK, PLACE, READ, SCALE, SHARED, stats, TOKEN } from '../../three/deepseek/p2'
 import { Modes, Scene } from '../SceneBox'
+import { PASSES, SPLIT } from '../../three/deepseek/p_sums'
+import { V32Scene, num } from './v32_panel'
 
 const n = (x: number) => x.toLocaleString('en-US')
 const ROUTE_SAY = {
@@ -90,5 +92,33 @@ function Absorb() {
   )
 }
 
+const SPLIT_SAY: Record<string, string> = {
+  big: 'Two large experts do all the work. Each one must know many things.',
+  small: 'The same amount of work, spread over eight narrow experts.',
+  shared: 'One small expert now runs for every token. The router picks the other seven.',
+}
+const Split = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p2_splitScene')).createSplitScene} first="big" title="Cut the experts, keep the work" group="Shape of the layer"
+    label="Sixteen large blocks stand in a square. Two of them rise, because one token uses them. Then each block is cut into four small blocks, and eight small blocks rise. In the last state one small block is always raised, and seven others are picked."
+    options={[['big', 'Big'], ['small', 'Small'], ['shared', 'Small + shared']]}
+    rows={(m) => [['Experts in the layer', SPLIT[m].stored], ['One token uses', SPLIT[m].used], ['Work for one token', 'the same', 'opt-words'], ['Possible teams', num(SPLIT[m].teams), m === 'big' ? 'bad' : 'good']]}
+    say={(m) => SPLIT_SAY[m]}
+    note="The size of a block is its share of the weights. Which blocks rise is only an example. The last count is ours: 7 experts from the 63 that the router may pick." />
+)
+
+const DRAFT_SAY: Record<string, string> = {
+  plain: 'One pass, one word. Five words need five passes.',
+  good: 'Each pass checks the old guess and writes the next word itself.',
+  miss: 'The first guess was wrong. The main model writes its own word, and only the guess is lost.',
+}
+const Drafts = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p2_draftsScene')).createDraftsScene} first="good" title="Write one word, guess the next" group="Guesses"
+    label="Stairs, one for each pass of the main model. On each stair stand the words of that pass: a tall block for a word that is settled and a flat block for a guess. Without guesses the sentence takes five stairs, with good guesses three, and with one wrong guess four."
+    options={[['plain', 'No guesses'], ['good', 'All right'], ['miss', 'First one wrong']]}
+    rows={(m, step) => { const seen = PASSES[m].slice(0, step + 1); return [['Passes so far', seen.length], ['Words settled', seen.flat().filter(([, g]) => g === 'main' || g === 'kept').length, 'good'], ['Guesses lost', m === 'miss' ? 1 : 0, m === 'miss' ? 'bad' : undefined]] }}
+    say={(m) => DRAFT_SAY[m]}
+    note="Blue: written by the main model. Flat: a guess of the MTP module, pink if it turns out wrong. Green: a guess that the next pass accepted. Our example, after the first word “The”." />
+)
+
 /** The 3D scenes of DeepSeek Part 2. Key: the name in {{SCENE:key|caption}}; every key starts with ds_p2_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p2_route: Route, ds_p2_load: Load, ds_p2_absorb: Absorb }
+export const SCENES: Record<string, () => ReactNode> = { ds_p2_route: Route, ds_p2_load: Load, ds_p2_absorb: Absorb, ds_p2_split: Split, ds_p2_drafts: Drafts }

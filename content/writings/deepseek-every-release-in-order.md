@@ -2,7 +2,7 @@
 title: "Every DeepSeek Release in Order, 2023 to 2026"
 description: "The lab behind DeepSeek and each release from 2023 to December 2026, with sizes counted from the real config files and a guide to which model to use."
 date: 2026-11-10
-tags: [deepseek, llm, open-weights, licenses]
+tags: [deepseek, llm, open-weights, mixture-of-experts]
 series: "DeepSeek, From the Ground Up"
 series_part: 2
 motif: timeline
@@ -11,7 +11,7 @@ accent: "#5b8cff"
 
 DeepSeek has released a model, an update or a paper almost every month since late 2023. [Part 1](deepseek-1-every-model-and-what-is-open.md) reduced that to seven steps. Here is the longer record: the lab, then each release with the passage of the paper that announced it, then all of them in one table.
 
-The list is checked against the lab's own pages. On 1 January 2027 the Hugging Face page of DeepSeek has 107 model repositories, and the newest is V4.1-Flash-1214.
+For each release, ask one question: what idea did it bring that the later models kept?
 
 ## The lab behind the models
 
@@ -41,7 +41,7 @@ The V3 paper names a different cluster: 2,048 NVIDIA H800 GPUs. DeepSeek's later
 
 The timeline shows the main line with its dates and sizes.
 
-<figure class="fig"><svg viewBox="0 0 860 400" role="img" aria-label="A timeline of the main DeepSeek language models from DeepSeek LLM 67B in November 2023 to V4.1-Flash-1214 in December 2026, with a license band under it"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="axis" x1="30" y1="300" x2="830" y2="300"/><line class="axis" x1="90.4" y1="300" x2="90.4" y2="306"/><text class="t-tick" x="90.4" y="322.0" text-anchor="middle">2024</text><line class="axis" x1="330.8" y1="300" x2="330.8" y2="306"/><text class="t-tick" x="330.8" y="322.0" text-anchor="middle">2025</text><line class="axis" x1="570.6" y1="300" x2="570.6" y2="306"/><text class="t-tick" x="570.6" y="322.0" text-anchor="middle">2026</text><line class="axis" x1="810.3" y1="300" x2="810.3" y2="306"/><text class="t-tick" x="810.3" y="322.0" text-anchor="middle">2027</text><rect class="box-2" x="42.5" y="334.0" width="300.8" height="26.0" rx="4"/><text class="t-note" x="192.9" y="352.0" text-anchor="middle">DeepSeek License (use restrictions)</text><rect class="box-1" x="343.3" y="334.0" width="467.0" height="26.0" rx="4"/><text class="t-note" x="576.8" y="352.0" text-anchor="middle">MIT for R1 at once; for the V3 line from V3-0324</text><text class="t-muted" x="30.0" y="384.0" text-anchor="start">Weight license of the flagship models. The first V3 repo still carries the DeepSeek License.</text><line class="grid" x1="68.8" y1="286.0" x2="68.8" y2="300"/><circle class="s1 ring" cx="68.8" cy="300" r="6"/><text class="t-title" x="64.8" y="256.0" text-anchor="start">LLM 67B</text><text class="t-muted" x="64.8" y="272.0" text-anchor="start">dense 67B</text><line class="grid" x1="173.8" y1="286.0" x2="173.8" y2="300"/><circle class="s1 ring" cx="173.8" cy="300" r="6"/><text class="t-title" x="169.8" y="256.0" text-anchor="start">V2</text><text class="t-muted" x="169.8" y="272.0" text-anchor="start">236B / 21B</text><line class="grid" x1="253.3" y1="228.0" x2="253.3" y2="300"/><circle class="s1 ring" cx="253.3" cy="300" r="6"/><text class="t-title" x="249.3" y="198.0" text-anchor="start">V2.5</text><text class="t-muted" x="249.3" y="214.0" text-anchor="start">236B / 21B</text><line class="grid" x1="326.9" y1="286.0" x2="326.9" y2="300"/><circle class="s1 ring" cx="326.9" cy="300" r="6"/><text class="t-title" x="322.9" y="256.0" text-anchor="start">V3</text><text class="t-muted" x="322.9" y="272.0" text-anchor="start">671B / 37B</text><line class="grid" x1="343.3" y1="170.0" x2="343.3" y2="300"/><circle class="s1 ring" cx="343.3" cy="300" r="6"/><text class="t-title" x="339.3" y="140.0" text-anchor="start">R1</text><text class="t-muted" x="339.3" y="156.0" text-anchor="start">671B / 37B</text><line class="grid" x1="384.7" y1="228.0" x2="384.7" y2="300"/><circle class="s1 ring" cx="384.7" cy="300" r="6"/><text class="t-title" x="380.7" y="198.0" text-anchor="start">V3-0324</text><text class="t-muted" x="380.7" y="214.0" text-anchor="start">MIT now</text><line class="grid" x1="427.4" y1="112.0" x2="427.4" y2="300"/><circle class="s1 ring" cx="427.4" cy="300" r="6"/><text class="t-title" x="423.4" y="82.0" text-anchor="start">R1-0528</text><text class="t-muted" x="423.4" y="98.0" text-anchor="start">671B / 37B</text><line class="grid" x1="483.2" y1="286.0" x2="483.2" y2="300"/><circle class="s1 ring" cx="483.2" cy="300" r="6"/><text class="t-title" x="479.2" y="256.0" text-anchor="start">V3.1</text><text class="t-muted" x="479.2" y="272.0" text-anchor="start">think + non-think</text><line class="grid" x1="508.8" y1="170.0" x2="508.8" y2="300"/><circle class="s1 ring" cx="508.8" cy="300" r="6"/><text class="t-title" x="504.8" y="140.0" text-anchor="start">V3.2-Exp</text><text class="t-muted" x="504.8" y="156.0" text-anchor="start">sparse attention</text><line class="grid" x1="550.2" y1="228.0" x2="550.2" y2="300"/><circle class="s1 ring" cx="550.2" cy="300" r="6"/><text class="t-title" x="546.2" y="198.0" text-anchor="start">V3.2</text><text class="t-muted" x="546.2" y="214.0" text-anchor="start">671B / 37B</text><line class="grid" x1="644.8" y1="286.0" x2="644.8" y2="300"/><circle class="s1 ring" cx="644.8" cy="300" r="6"/><text class="t-title" x="640.8" y="256.0" text-anchor="start">V4 preview</text><text class="t-muted" x="640.8" y="272.0" text-anchor="start">Pro 1.6T/49B, Flash 284B/13B</text><line class="grid" x1="709.1" y1="170.0" x2="709.1" y2="300"/><circle class="s1 ring" cx="709.1" cy="300" r="6"/><text class="t-title" x="705.1" y="140.0" text-anchor="start">V4-Flash-0731</text><line class="grid" x1="717.7" y1="112.0" x2="717.7" y2="300"/><circle class="s1 ring" cx="717.7" cy="300" r="6"/><text class="t-title" x="713.7" y="82.0" text-anchor="start">V4-Pro-0813</text><line class="grid" x1="736.1" y1="228.0" x2="736.1" y2="300"/><circle class="s1 ring" cx="736.1" cy="300" r="6"/><text class="t-title" x="732.1" y="198.0" text-anchor="start">V4.1-Flash</text><text class="t-muted" x="732.1" y="214.0" text-anchor="start">552B + 196B / 16B</text><line class="grid" x1="798.5" y1="54.0" x2="798.5" y2="300"/><circle class="s1 ring" cx="798.5" cy="300" r="6"/><text class="t-title" x="802.5" y="24.0" text-anchor="end">V4.1-Flash-1214</text><text class="t-muted" x="802.5" y="40.0" text-anchor="end">same shape, new training</text><text class="t-tick" x="30.0" y="18.0" text-anchor="start">Main DeepSeek language models (total / active parameters)</text></svg><figcaption>The main DeepSeek language models from November 2023 to December 2026, with total and active parameters. The band underneath shows the weight license of the flagship models: the DeepSeek License until R1, then MIT.</figcaption></figure>
+<figure class="fig"><svg viewBox="0 0 860 334" role="img" aria-label="A timeline of the main DeepSeek language models from DeepSeek LLM 67B in November 2023 to V4.1-Flash-1214 in December 2026"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="axis" x1="30" y1="300" x2="830" y2="300"/><line class="axis" x1="90.4" y1="300" x2="90.4" y2="306"/><text class="t-tick" x="90.4" y="322.0" text-anchor="middle">2024</text><line class="axis" x1="330.8" y1="300" x2="330.8" y2="306"/><text class="t-tick" x="330.8" y="322.0" text-anchor="middle">2025</text><line class="axis" x1="570.6" y1="300" x2="570.6" y2="306"/><text class="t-tick" x="570.6" y="322.0" text-anchor="middle">2026</text><line class="axis" x1="810.3" y1="300" x2="810.3" y2="306"/><text class="t-tick" x="810.3" y="322.0" text-anchor="middle">2027</text><line class="grid" x1="68.8" y1="286.0" x2="68.8" y2="300"/><circle class="s1 ring" cx="68.8" cy="300" r="6"/><text class="t-title" x="64.8" y="256.0" text-anchor="start">LLM 67B</text><text class="t-muted" x="64.8" y="272.0" text-anchor="start">dense 67B</text><line class="grid" x1="173.8" y1="286.0" x2="173.8" y2="300"/><circle class="s1 ring" cx="173.8" cy="300" r="6"/><text class="t-title" x="169.8" y="256.0" text-anchor="start">V2</text><text class="t-muted" x="169.8" y="272.0" text-anchor="start">236B / 21B</text><line class="grid" x1="253.3" y1="228.0" x2="253.3" y2="300"/><circle class="s1 ring" cx="253.3" cy="300" r="6"/><text class="t-title" x="249.3" y="198.0" text-anchor="start">V2.5</text><text class="t-muted" x="249.3" y="214.0" text-anchor="start">236B / 21B</text><line class="grid" x1="326.9" y1="286.0" x2="326.9" y2="300"/><circle class="s1 ring" cx="326.9" cy="300" r="6"/><text class="t-title" x="322.9" y="256.0" text-anchor="start">V3</text><text class="t-muted" x="322.9" y="272.0" text-anchor="start">671B / 37B</text><line class="grid" x1="343.3" y1="170.0" x2="343.3" y2="300"/><circle class="s1 ring" cx="343.3" cy="300" r="6"/><text class="t-title" x="339.3" y="140.0" text-anchor="start">R1</text><text class="t-muted" x="339.3" y="156.0" text-anchor="start">671B / 37B</text><line class="grid" x1="384.7" y1="228.0" x2="384.7" y2="300"/><circle class="s1 ring" cx="384.7" cy="300" r="6"/><text class="t-title" x="380.7" y="198.0" text-anchor="start">V3-0324</text><text class="t-muted" x="380.7" y="214.0" text-anchor="start">671B / 37B</text><line class="grid" x1="427.4" y1="112.0" x2="427.4" y2="300"/><circle class="s1 ring" cx="427.4" cy="300" r="6"/><text class="t-title" x="423.4" y="82.0" text-anchor="start">R1-0528</text><text class="t-muted" x="423.4" y="98.0" text-anchor="start">671B / 37B</text><line class="grid" x1="483.2" y1="286.0" x2="483.2" y2="300"/><circle class="s1 ring" cx="483.2" cy="300" r="6"/><text class="t-title" x="479.2" y="256.0" text-anchor="start">V3.1</text><text class="t-muted" x="479.2" y="272.0" text-anchor="start">think + non-think</text><line class="grid" x1="508.8" y1="170.0" x2="508.8" y2="300"/><circle class="s1 ring" cx="508.8" cy="300" r="6"/><text class="t-title" x="504.8" y="140.0" text-anchor="start">V3.2-Exp</text><text class="t-muted" x="504.8" y="156.0" text-anchor="start">sparse attention</text><line class="grid" x1="550.2" y1="228.0" x2="550.2" y2="300"/><circle class="s1 ring" cx="550.2" cy="300" r="6"/><text class="t-title" x="546.2" y="198.0" text-anchor="start">V3.2</text><text class="t-muted" x="546.2" y="214.0" text-anchor="start">671B / 37B</text><line class="grid" x1="644.8" y1="286.0" x2="644.8" y2="300"/><circle class="s1 ring" cx="644.8" cy="300" r="6"/><text class="t-title" x="640.8" y="256.0" text-anchor="start">V4 preview</text><text class="t-muted" x="640.8" y="272.0" text-anchor="start">Pro 1.6T/49B, Flash 284B/13B</text><line class="grid" x1="709.1" y1="170.0" x2="709.1" y2="300"/><circle class="s1 ring" cx="709.1" cy="300" r="6"/><text class="t-title" x="705.1" y="140.0" text-anchor="start">V4-Flash-0731</text><line class="grid" x1="717.7" y1="112.0" x2="717.7" y2="300"/><circle class="s1 ring" cx="717.7" cy="300" r="6"/><text class="t-title" x="713.7" y="82.0" text-anchor="start">V4-Pro-0813</text><line class="grid" x1="736.1" y1="228.0" x2="736.1" y2="300"/><circle class="s1 ring" cx="736.1" cy="300" r="6"/><text class="t-title" x="732.1" y="198.0" text-anchor="start">V4.1-Flash</text><text class="t-muted" x="732.1" y="214.0" text-anchor="start">552B + 196B / 16B</text><line class="grid" x1="798.5" y1="54.0" x2="798.5" y2="300"/><circle class="s1 ring" cx="798.5" cy="300" r="6"/><text class="t-title" x="802.5" y="24.0" text-anchor="end">V4.1-Flash-1214</text><text class="t-muted" x="802.5" y="40.0" text-anchor="end">same shape, new training</text><text class="t-tick" x="30.0" y="18.0" text-anchor="start">Main DeepSeek language models (total / active parameters)</text></svg><figcaption>The main DeepSeek language models from November 2023 to December 2026, with total and active parameters.</figcaption></figure>
 
 ### How to read a model name
 
@@ -52,7 +52,7 @@ DeepSeek's names look like part numbers, and they follow a pattern.
 > [!DEFINITION] Version suffixes like -0324
 > DeepSeek names many updates by date. **V3-0324** is a V3 update from 24 March 2025; **R1-0528** is an R1 update from 28 May 2025. A suffix like **-Base** means the model before chat training, and **-Exp** means experimental. **-Lite** and **-Flash** mean smaller, cheaper versions, and **-Pro** means the large one.
 
-So `DeepSeek-V4.1-Flash-1214` is the lab, generation V4.1, the small size, and the update of 14 December. It is the newest main model on 1 January 2027.
+So `DeepSeek-V4.1-Flash-1214` is the lab, generation V4.1, the small size, and the update of 14 December.
 
 ### 2023: a dense start
 
@@ -120,7 +120,7 @@ The GPU-hour number became famous. The cost is the hours times the price of one 
 >
 > $5.576M is the rental price of the final training run only. The paper excludes the earlier research and the trial runs. A rental price also does not show what DeepSeek paid to buy GPUs, pay its people or prepare its data; that second list is ours. It is like quoting the fuel for a rocket's last flight as the cost of the space programme. The number is honest, because the paper says exactly what it covers; many headlines dropped that sentence. [The page on training V3](deepseek-3-training-v3.md) breaks down the 2.788M GPU hours.
 
-### 2025: reasoning, the MIT switch and sparse attention
+### 2025: reasoning and sparse attention
 
 On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small supervised start, and later a second supervised stage and more reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
 
@@ -135,11 +135,11 @@ R1 came with six small distilled models: smaller open models fine-tuned on answe
 >
 > **What it means:**
 >
-> The "smaller models" are not DeepSeek architectures. They are other companies' dense models, Qwen2.5 (1.5B, 7B, 14B, 32B) and Llama 3.1 and 3.3 (8B, 70B), fine-tuned on 800K samples. About 600K are reasoning answers, written by an earlier checkpoint of R1. The rest are general answers, partly from V3's training data. Each one keeps its base model's license, so the Llama students also follow Meta's Llama license, not only MIT.
+> The "smaller models" are not DeepSeek architectures. They are other companies' dense models, Qwen2.5 (1.5B, 7B, 14B, 32B) and Llama 3.1 and 3.3 (8B, 70B), fine-tuned on 800K samples. About 600K are reasoning answers, written by an earlier checkpoint of R1. The rest are general answers, partly from V3's training data.
 >
 > This matters for "which model should I look at". If you want R1-style reasoning on a laptop or one GPU, a distilled model is the practical choice. If you want to study DeepSeek's own architecture, a distill teaches you nothing about it.
 
-The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) improved V3 and moved the V3 line to the MIT license. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
+The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) was an update of V3. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
 
 On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, scores all the text so far, and each token then reads at most 2,048 tokens of it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
 
@@ -177,62 +177,50 @@ On 10 September 2026 came **V4.1-Flash**.
 >
 > It is also multimodal: it reads images natively. It was pre-trained on 45T tokens of text and images.
 
-Two updates of V4.1-Flash followed. **V4.1-Flash-1017** came on 17 October 2026. **V4.1-Flash-1214** came on 14 December 2026, and it is the newest main model on 1 January 2027. Its `config.json` file is the same, byte for byte, as the file of the September model. So the shape did not change; the training did.
+Two updates of V4.1-Flash followed, in October and in December 2026. Their `config.json` files are the same, byte for byte, as the file of the September model. So the shape did not change; the training did. The December model also learned to call several tools at once.
 
-DeepSeek's change log says the model "was jointly trained on NVIDIA and Ascend 950DT GPUs". Its card says it uses parallel tool calls to shorten long tasks.
+### The ideas of late 2026
 
-Two things have not appeared as of 1 January 2027. DeepSeek's news page of September 2026 refers to a coming "V4.1-Pro", but we found no public weights. Press reports about a vision model called "Thinking with Visual Primitives" cite a GitHub repository that returns "not found"; this series treats it as unconfirmed.
+The last months of 2026 brought few new shapes and many new ideas around the model:
 
-### September to December 2026, release by release
+| Model or system | The idea it brought |
+|---|---|
+| V4.1-Flash | Two halves, so that reading a prompt costs half the work of writing; lookup tables for memory |
+| V4.1-Flash-1017 | The same network gets better with more reinforcement learning |
+| V4.1-Flash-1214 | Independent tool calls share one turn, and the model learns to use a computer |
+| DeepSelect | Pick the best scores while reading the list once, with a bar that only rises |
+| DSec | Agents practise inside sandboxes, millions of them each day |
 
-The last four months of 2026 were the busiest of all. The table lists every public release we found in DeepSeek's own sources for those months, one line each. [The page on the late-2026 models](deepseek-late-2026-releases.md) teaches the main ideas in the models among them.
-
-| Date | Release | What it is | Source |
-|---|---|---|---|
-| 8 and 9 Sep | DeepJIT, DeepSelect | A runtime that compiles kernels for NVIDIA and Ascend chips; top-k kernels for sparse attention | [DeepJIT](https://github.com/deepseek-ai/DeepJIT), [DeepSelect](https://github.com/deepseek-ai/DeepSelect) |
-| 10 Sep | V4.1-Flash, `deepseek-recipe` | The new main model, with a prompt encoder library; the API name `deepseek-flash` and lower prices | [release note](https://api-docs.deepseek.com/news/news260910), [deepseek-recipe](https://github.com/deepseek-ai/deepseek-recipe) |
-| 17 Sep | The V4.1-Flash paper | The technical report of the model | [arXiv 2609.19969](https://arxiv.org/abs/2609.19969) |
-| 19 Sep | The DSec paper | DeepSeek Elastic Compute, the sandbox system that agents train in | [arXiv 2609.22978](https://arxiv.org/abs/2609.22978) |
-| 29 and 30 Sep | DeepGEMM-Ascend, DeepEP-Ascend | Ports of two core libraries to Huawei Ascend chips | [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend) |
-| 30 Sep | Two `dsh-` repositories | Internal components of DeepSeek Harness, the lab's agent tool | [GitHub](https://github.com/deepseek-ai) |
-| 16 Oct | DeepInfer | The production inference engine, for V4.1-Flash and offline inference | [DeepInfer](https://github.com/deepseek-ai/DeepInfer) |
-| 17 Oct | V4.1-Flash-1017; Search and Fetch APIs | A model update; DeepSeek's own search engine opened to developers | [change log](https://api-docs.deepseek.com/updates) |
-| 31 Oct | `dsh-superagent-prototype` | A research prototype of a more autonomous coding agent | [GitHub](https://github.com/deepseek-ai/dsh-superagent-prototype) |
-| 12 and 13 Nov | `chat-demo`; the application APIs | A demo chat client; web search, file input, URL reading, OCR and speech in the API | [chat-demo](https://github.com/deepseek-ai/chat-demo), [change log](https://api-docs.deepseek.com/updates) |
-| 28 Nov | DeepInfer update | Faster decode on NVIDIA chips and tuning for Ascend 950DT | [DeepInfer README](https://github.com/deepseek-ai/DeepInfer) |
-| 14 Dec | V4.1-Flash-1214 | A model update: parallel tool calls and control of a computer | [release note](https://api-docs.deepseek.com/news/news261214) |
-| 25 Dec | Image search | The Search API finds images by text or by image | [change log](https://api-docs.deepseek.com/updates) |
-
-The dates of the code repositories are the days GitHub says they were created. The other dates are DeepSeek's own, from its change log, its news pages and arXiv. We read all of them on 1 January 2027.
+[The page on the late-2026 models](deepseek-late-2026-releases.md) teaches the first three, and [the page after it](deepseek-late-2026-kernels-chips-and-sandboxes.md) opens the last two.
 
 ## The catalog in one table
 
-Here is the main line, plus the most useful small models, in one table. Sizes come from the papers and model cards; contexts are the lengths the cards state. The license is the license of the weights. We checked the list against the Hugging Face page of the lab on 1 January 2027.
+Here is the main line, plus the most useful small models, in one table. Sizes come from the papers and model cards; contexts are the lengths the cards state.
 
-| Date | Model | Total / active | Context | Weight license |
-|---|---|---|---|---|
-| Nov 2023 | DeepSeek-Coder 1.3B to 33B | dense | 16K | DeepSeek License |
-| Nov 2023 | DeepSeek LLM 7B, 67B | dense | 4K | DeepSeek License |
-| Jan 2024 | DeepSeekMoE 16B | 16.4B / 2.8B (our count) | 4K | DeepSeek License |
-| Feb 2024 | DeepSeekMath 7B | dense | 4K | DeepSeek License |
-| May 2024 | DeepSeek-V2 | 236B / 21B | 128K | DeepSeek License |
-| May 2024 | DeepSeek-V2-Lite | 15.7B / 2.4B | 32K | DeepSeek License |
-| Jun 2024 | DeepSeek-Coder-V2 (and Lite) | 236B / 21B (16B / 2.4B) | 128K | DeepSeek License |
-| Sep 2024 | DeepSeek-V2.5 (and -1210) | 236B / 21B | 128K | DeepSeek License |
-| Dec 2024 | DeepSeek-V3 | 671B / 37B | 128K | DeepSeek License |
-| Jan 2025 | DeepSeek-R1, R1-Zero | 671B / 37B | 128K | MIT |
-| Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) | MIT plus the base model's license |
-| Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K | MIT |
-| Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K | unclear (MIT file, card cites DeepSeek License) |
-| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K | MIT |
-| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) | MIT (built on Qwen3-8B-Base, Apache-2.0) |
-| Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K | MIT |
-| Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K | MIT |
-| Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) | Apache-2.0 |
-| Dec 2025 | DeepSeek-V3.2, V3.2-Speciale | 671B / 37B | 128K | MIT |
-| Apr 2026 | DeepSeek-V4-Flash, V4-Pro (preview, with Base models) | 284B / 13B; 1.6T / 49B | 1M | MIT |
-| Jul, Aug 2026 | DeepSeek-V4-Flash-0731, V4-Pro-0813 | 284B / 13B; 1.6T / 49B | 1M | MIT |
-| Sep 2026 | DeepSeek-V4.1-Flash (Oct: -1017, Dec: -1214) | 552B + 196B Engram / 8B prefill, 16B decode | 1M | MIT |
+| Date | Model | Total / active | Context |
+|---|---|---|---|
+| Nov 2023 | DeepSeek-Coder 1.3B to 33B | dense | 16K |
+| Nov 2023 | DeepSeek LLM 7B, 67B | dense | 4K |
+| Jan 2024 | DeepSeekMoE 16B | 16.4B / 2.8B (our count) | 4K |
+| Feb 2024 | DeepSeekMath 7B | dense | 4K |
+| May 2024 | DeepSeek-V2 | 236B / 21B | 128K |
+| May 2024 | DeepSeek-V2-Lite | 15.7B / 2.4B | 32K |
+| Jun 2024 | DeepSeek-Coder-V2 (and Lite) | 236B / 21B (16B / 2.4B) | 128K |
+| Sep 2024 | DeepSeek-V2.5 (and -1210) | 236B / 21B | 128K |
+| Dec 2024 | DeepSeek-V3 | 671B / 37B | 128K |
+| Jan 2025 | DeepSeek-R1, R1-Zero | 671B / 37B | 128K |
+| Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) |
+| Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K |
+| Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K |
+| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K |
+| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) |
+| Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K |
+| Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K |
+| Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) |
+| Dec 2025 | DeepSeek-V3.2, V3.2-Speciale | 671B / 37B | 128K |
+| Apr 2026 | DeepSeek-V4-Flash, V4-Pro (preview, with Base models) | 284B / 13B; 1.6T / 49B | 1M |
+| Jul, Aug 2026 | DeepSeek-V4-Flash-0731, V4-Pro-0813 | 284B / 13B; 1.6T / 49B | 1M |
+| Sep 2026 | DeepSeek-V4.1-Flash (Oct: -1017, Dec: -1214) | 552B + 196B Engram / 8B prefill, 16B decode | 1M |
 
 The last row has two totals. The V4.1 paper counts 552B "backbone" parameters plus 196B in Engram memory tables. Do not add them into one figure without saying so; the tables are looked up, not multiplied like normal weights.
 
@@ -297,7 +285,7 @@ Second, the `max_position_embeddings` field is not the context length: V2-Lite's
 
 ## The families: main line and specialists
 
-The catalog has two kinds of models. The **main line** is the general chat model that DeepSeek serves through its API. The **specialists** are the side models, and most of them start from a main-line model.
+The catalog has two kinds of models. The **main line** is the general chat model. The **specialists** are the side models, and most of them start from a main-line model.
 
 <figure class="fig"><svg viewBox="0 0 900 476" role="img" aria-label="A map of DeepSeek model families in six lanes against time, with arrows where one model was built on another"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><line class="axis" x1="170" y1="434" x2="880" y2="434"/><line class="grid" x1="223.6" y1="28" x2="223.6" y2="434"/><line class="axis" x1="223.6" y1="434" x2="223.6" y2="440"/><text class="t-tick" x="223.6" y="456.0" text-anchor="middle">2024</text><line class="grid" x1="437.0" y1="28" x2="437.0" y2="434"/><line class="axis" x1="437.0" y1="434" x2="437.0" y2="440"/><text class="t-tick" x="437.0" y="456.0" text-anchor="middle">2025</text><line class="grid" x1="649.7" y1="28" x2="649.7" y2="434"/><line class="axis" x1="649.7" y1="434" x2="649.7" y2="440"/><text class="t-tick" x="649.7" y="456.0" text-anchor="middle">2026</text><line class="grid" x1="862.5" y1="28" x2="862.5" y2="434"/><line class="axis" x1="862.5" y1="434" x2="862.5" y2="440"/><text class="t-tick" x="862.5" y="456.0" text-anchor="middle">2027</text><line class="grid" x1="10" y1="98" x2="880" y2="98"/><text class="t-title" x="12.0" y="71.0" text-anchor="start">Main line</text><rect class="box-on" x="171.8" y="40.0" width="65.1" height="24.0" rx="6"/><text class="t-note" x="204.4" y="56.5" text-anchor="middle">LLM 67B</text><rect class="box-on" x="277.7" y="40.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="297.7" y="56.5" text-anchor="middle">V2</text><rect class="box-on" x="346.6" y="40.0" width="43.2" height="24.0" rx="6"/><text class="t-note" x="368.2" y="56.5" text-anchor="middle">V2.5</text><rect class="box-on" x="413.5" y="40.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="433.5" y="56.5" text-anchor="middle">V3</text><rect class="box-on" x="550.6" y="40.0" width="43.2" height="24.0" rx="6"/><text class="t-note" x="572.2" y="56.5" text-anchor="middle">V3.1</text><rect class="box-on" x="558.8" y="68.0" width="72.4" height="24.0" rx="6"/><text class="t-note" x="595.0" y="84.5" text-anchor="middle">V3.2-Exp</text><rect class="box-on" x="610.1" y="40.0" width="43.2" height="24.0" rx="6"/><text class="t-note" x="631.7" y="56.5" text-anchor="middle">V3.2</text><rect class="box-on" x="695.6" y="40.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="715.6" y="56.5" text-anchor="middle">V4</text><rect class="box-on" x="775.0" y="40.0" width="43.2" height="24.0" rx="6"/><text class="t-note" x="796.6" y="56.5" text-anchor="middle">V4.1</text><line class="grid" x1="10" y1="164" x2="880" y2="164"/><text class="t-note" x="12.0" y="137.0" text-anchor="start">Reasoning</text><rect class="box-1" x="393.6" y="106.0" width="108.9" height="24.0" rx="6"/><text class="t-note" x="448.1" y="122.5" text-anchor="middle">R1 + distills</text><rect class="box-1" x="490.1" y="134.0" width="65.1" height="24.0" rx="6"/><text class="t-note" x="522.7" y="150.5" text-anchor="middle">R1-0528</text><line class="grid" x1="10" y1="230" x2="880" y2="230"/><text class="t-note" x="12.0" y="203.0" text-anchor="start">Code</text><rect class="box-1" x="162.8" y="172.0" width="50.5" height="24.0" rx="6"/><text class="t-note" x="188.1" y="188.5" text-anchor="middle">Coder</text><rect class="box-1" x="197.8" y="200.0" width="79.7" height="24.0" rx="6"/><text class="t-note" x="237.6" y="216.5" text-anchor="middle">Coder 1.5</text><rect class="box-1" x="285.4" y="172.0" width="72.4" height="24.0" rx="6"/><text class="t-note" x="321.6" y="188.5" text-anchor="middle">Coder-V2</text><line class="grid" x1="10" y1="296" x2="880" y2="296"/><text class="t-note" x="12.0" y="269.0" text-anchor="start">Math and proofs</text><rect class="box-1" x="211.5" y="238.0" width="65.1" height="24.0" rx="6"/><text class="t-note" x="244.0" y="254.5" text-anchor="middle">Math 7B</text><rect class="box-1" x="278.1" y="266.0" width="57.8" height="24.0" rx="6"/><text class="t-note" x="307.0" y="282.5" text-anchor="middle">Prover</text><rect class="box-1" x="312.5" y="238.0" width="87.0" height="24.0" rx="6"/><text class="t-note" x="356.0" y="254.5" text-anchor="middle">Prover-1.5</text><rect class="box-1" x="466.5" y="238.0" width="79.7" height="24.0" rx="6"/><text class="t-note" x="506.3" y="254.5" text-anchor="middle">Prover-V2</text><rect class="box-1" x="596.8" y="238.0" width="65.1" height="24.0" rx="6"/><text class="t-note" x="629.3" y="254.5" text-anchor="middle">Math-V2</text><line class="grid" x1="10" y1="362" x2="880" y2="362"/><text class="t-note" x="12.0" y="335.0" text-anchor="start">Vision and documents</text><rect class="box-2" x="242.1" y="304.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="262.1" y="320.5" text-anchor="middle">VL</text><rect class="box-2" x="368.0" y="304.0" width="50.5" height="24.0" rx="6"/><text class="t-note" x="393.3" y="320.5" text-anchor="middle">Janus</text><rect class="box-2" x="405.9" y="332.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="425.9" y="348.5" text-anchor="middle">VL2</text><rect class="box-2" x="421.5" y="304.0" width="79.7" height="24.0" rx="6"/><text class="t-note" x="461.4" y="320.5" text-anchor="middle">Janus-Pro</text><rect class="box-2" x="585.4" y="304.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="605.4" y="320.5" text-anchor="middle">OCR</text><rect class="box-2" x="639.7" y="304.0" width="50.5" height="24.0" rx="6"/><text class="t-note" x="664.9" y="320.5" text-anchor="middle">OCR 2</text><rect class="box-2" x="730.5" y="304.0" width="108.9" height="24.0" rx="6"/><text class="t-note" x="785.0" y="320.5" text-anchor="middle">V4-Vision-Exp</text><line class="grid" x1="10" y1="428" x2="880" y2="428"/><text class="t-note" x="12.0" y="401.0" text-anchor="start">Architecture research</text><rect class="box" x="195.7" y="370.0" width="65.1" height="24.0" rx="6"/><text class="t-note" x="228.3" y="386.5" text-anchor="middle">MoE 16B</text><rect class="box" x="309.9" y="370.0" width="43.2" height="24.0" rx="6"/><text class="t-note" x="331.5" y="386.5" text-anchor="middle">ESFT</text><rect class="box" x="443.8" y="370.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="463.8" y="386.5" text-anchor="middle">NSA</text><rect class="box" x="629.2" y="370.0" width="40.0" height="24.0" rx="6"/><text class="t-note" x="649.2" y="386.5" text-anchor="middle">mHC</text><rect class="box" x="627.3" y="398.0" width="57.8" height="24.0" rx="6"/><text class="t-note" x="656.2" y="414.5" text-anchor="middle">Engram</text><rect class="box" x="729.3" y="370.0" width="57.8" height="24.0" rx="6"/><text class="t-note" x="758.2" y="386.5" text-anchor="middle">DSpark</text><line class="edge" x1="433.5" y1="64.0" x2="448.1" y2="104.0" marker-end="url(#ah)"/><line class="edge" x1="297.7" y1="64.0" x2="321.6" y2="170.0" marker-end="url(#ah)"/><line class="edge" x1="321.6" y1="172.0" x2="368.2" y2="66.0" marker-end="url(#ah)"/><line class="edge" x1="433.5" y1="64.0" x2="506.3" y2="236.0" marker-end="url(#ah)"/><line class="edge" x1="595.0" y1="92.0" x2="629.3" y2="236.0" marker-end="url(#ah)"/><line class="edge" x1="715.6" y1="64.0" x2="785.0" y2="302.0" marker-end="url(#ah)"/><line class="edge" x1="656.2" y1="398.0" x2="796.6" y2="66.0" marker-end="url(#ah)"/><text class="t-muted" x="10.0" y="470.0" text-anchor="start">Arrows: "built on" or "fed into". Dates are first public release.</text></svg><figcaption>DeepSeek models in six lanes. The main line runs along the top; reasoning, code, maths, vision and research models sit below it. Arrows show where one model was built on another, for example the 671B Prover-V2 on V3 and Math-V2 on V3.2-Exp.</figcaption></figure>
 
@@ -308,24 +296,23 @@ Which model should you look at? It depends on what you want to do.
 | You want to... | Look at | Why |
 |---|---|---|
 | Learn DeepSeek's architecture | V3 (paper and reference code), then V2-Lite to run it | V3 is the base of most later models; V2-Lite has the same ideas at 16B |
-| Run the newest model yourself | V4.1-Flash-1214 or V4-Pro-0813 | Both MIT; V4.1-Flash uses 8B to 16B per token, V4-Pro is the largest |
+| Run the newest model yourself | V4.1-Flash-1214 or V4-Pro-0813 | V4.1-Flash uses 8B to 16B per token, V4-Pro is the largest |
 | Get R1-style reasoning on one GPU | R1-Distill-Qwen 7B to 32B, or R1-0528-Qwen3-8B | Dense, small, fine-tuned on R1's answers |
 | Study reinforcement learning for reasoning | R1 and R1-Zero, with the R1 paper | The reference case; [the page on R1](deepseek-4-r1-and-reasoning-by-rl.md) |
 | Study long context and sparse attention | V3.2, then V4 | [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) and [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) |
 | Prove theorems in Lean | Prover-V2 (7B or 671B) | Trained for formal proofs |
-| Read documents from images | DeepSeek-OCR 2 | Small (about 3B), Apache-2.0 |
+| Read documents from images | DeepSeek-OCR 2 | Small (about 3B) |
 | Generate and understand images | Janus-Pro 7B | One model for both directions |
-| Call a model over the internet | `deepseek-flash` in the API | V4.1-Flash-1214, the cheapest current option |
 
 > [!TAKEAWAYS]
 > - Every main DeepSeek model from V2 on is a mixture of experts; R1 and V3.1 have the same shape as V3 and differ only in training. V3.2 adds a small attention scorer.
 > - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives. V3.2 has 0.85B more for its scorer.
 > - V4-Pro (1.6T / 49B) is the largest DeepSeek model; V4.1-Flash has a 552B backbone plus 196B of Engram tables.
 > - V3's famous cost, $5.576M, is 2.788M GPU hours at $2 each. It covers the final training run only.
-> - The newest main model on 1 January 2027 is V4.1-Flash-1214, with the same `config.json` as the September model. No V4.1-Pro weights are public.
+> - The two later V4.1-Flash models have the same `config.json` as the first. Only the training changed.
 > - The side models flow back into the main line: code into V2.5, reasoning into V3.1, memory tables and vision into V4.1.
 
-**Next:** [Open code, closed data and API prices](deepseek-open-code-data-and-api.md#what-was-released-model-by-model) takes each released piece in turn: weights, inference code, training code, data, papers, infrastructure and the API.
+**Next:** [Open code and closed data](deepseek-open-code-data-and-api.md#what-was-released-model-by-model) takes each released piece in turn: inference code, training code, data, papers and infrastructure.
 
 ## References
 
@@ -338,6 +325,6 @@ Which model should you look at? It depends on what you want to do.
 7. DeepSeek-AI. [*DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*](https://arxiv.org/abs/2606.19348). 2026.
 8. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969). 2026.
 9. Model weights, cards and config files: [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai); code: [deepseek-ai on GitHub](https://github.com/deepseek-ai). Both read on 1 January 2027.
-10. DeepSeek API [change log](https://api-docs.deepseek.com/updates), read on 1 January 2027.
+10. DeepSeek API [change log](https://api-docs.deepseek.com/updates), for the 2026 updates. Read on 1 January 2027.
 11. SemiAnalysis. [*DeepSeek Debates*](https://semianalysis.com/2025/01/31/deepseek-debates/). 2025 (third-party estimate, cited only as such).
 

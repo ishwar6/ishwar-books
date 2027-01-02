@@ -35,16 +35,6 @@ $$
 
 Our own step, from [Our own count; the V3 weight notes give 36.6B without the embedding](https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md). [See each step](deepseek-1-every-model-and-what-is-open.md#how-671b-becomes-37b).
 
-### The bill for calling a model
-
-$$
-C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}
-$$
-
-**Why it matters.** Three kinds of tokens have prices up to 200 times apart, so the mix decides the bill.
-
-From [DeepSeek API docs, Models & Pricing, Deduction Rules](https://api-docs.deepseek.com/quick_start/pricing). [See each step](deepseek-1-every-model-and-what-is-open.md#how-a-bill-is-counted).
-
 
 ## Inside V3: experts and memory
 

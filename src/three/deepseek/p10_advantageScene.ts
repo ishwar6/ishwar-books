@@ -17,7 +17,7 @@ export function createAdvantageScene(host: HTMLElement, o: OptimOptions<Advantag
   const sheet = new Mesh(new PlaneGeometry(N * GAP + 0.5, 1.0).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0, side: DoubleSide, depthWrite: false }))
   root.add(sheet)
   let sheetY = FLOOR
-  const marks = Array.from({ length: N }, () => tag('', 'is-focus')), names = Array.from({ length: N }, (_, i) => tag(`answer ${i + 1}`)), avg = tag('', 'is-focus')
+  const marks = Array.from({ length: N }, () => tag('')), names = Array.from({ length: N }, (_, i) => tag(`answer ${i + 1}`)), avg = tag('')
   o.labels.replaceChildren(...marks, ...names, avg)
   const report = () => o.onStatus({ r: [...r], judged })
   const sign = (v: number) => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(3)}`
@@ -59,7 +59,7 @@ export function createAdvantageScene(host: HTMLElement, o: OptimOptions<Advantag
       pin(marks[i], stage, at.set(X(i), FLOOR + r[i] * UNIT, 0), 0, -16)
       pin(names[i], stage, at.set(X(i), FLOOR, 0.26), 0, 20)
     }
-    pin(avg, stage, at.set(X(N - 1) + 0.42, sheetY, 0.5), 0, -14)
+    pin(avg, stage, at.set(X(N - 1) + 0.42, sheetY, -0.5), 18, -20)
     return busy
   }
   place()

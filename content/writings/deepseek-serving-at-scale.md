@@ -75,6 +75,8 @@ On the last day of its "Open Source Week", DeepSeek published an overview of its
 
 The 32 redundant experts are spare copies. Experts are not equally popular, and a GPU that holds a popular expert gets more tokens than the others. So DeepSeek copies the busiest experts, which makes 256 + 32 = 288 expert slots. In prefill they sit 9 to a GPU on 32 GPUs. In decode they sit 2 to a GPU on 144 GPUs, so each GPU reads little for each small step.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p7_hand"></div><figcaption>One request passes two groups of machines. Tall towers are GPUs with 9 experts each, low towers are GPUs with 2. Press the three moments: the prompt is read in one batch, the cache moves over once, and the answer is written token by token.</figcaption></figure>
+
 ```text
 == 3. Where the 256 routed experts go ==
 V3 paper, prefill unit (4 nodes)  : 256 + 32 redundant = 288 = 32 GPUs x 9 routed experts
@@ -176,7 +178,7 @@ A tiny example: a node that writes 100 tokens per second for users who each get 
 
 ### The famous sum
 
-The overview ends with a sum about money. If every token had been billed at R1's API prices, the day's revenue would have been $562,027 against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
+The overview ends with a sum about money, and it is a good lesson in reading a percentage. If every token had been billed at the price of R1, the day would have brought in $562,027, against a cost of $87,072. The overview calls this a "cost profit margin of 545%".
 
 $$
 m = \frac{R - C}{C}
@@ -184,7 +186,7 @@ $$
 
 $$m$$ is DeepSeek's number, $$R$$ is the theoretical revenue for the day and $$C$$ is the cost. A tiny example: a lemonade stand that spends $10 and takes $30 gives $$(30 - 10)/10 = 200\%$$.
 
-DeepSeek does not print the formula. We found it by trying: with its own inputs, only profit over cost gives 545%. The revenue is [the API bill](deepseek-open-code-data-and-api.md#how-a-bill-is-counted) of the whole day.
+DeepSeek does not print the formula. We found it by trying: with its own inputs, only profit over cost gives 545%.
 
 This compares profit with cost, which most people call a markup. The usual profit margin divides by revenue instead, and it can never pass 100%. One turns into the other:
 
@@ -192,7 +194,7 @@ $$
 \frac{R - C}{R} = \frac{m}{1 + m}
 $$
 
-The reason: $$m = R/C - 1$$, so $$R = (1 + m)\,C$$. The profit $$R - C$$ is then $$m\,C$$. Divide the two, and $$C$$ cancels. The lemonade stand has $$m = 2$$ and a margin of $$2/3 = 66.7\%$$. DeepSeek's day has $$5.45 / 6.45 = 84.5\%$$. The real inputs, recomputed:
+The reason: $$m = R/C - 1$$, so $$R = (1 + m)\,C$$. The profit $$R - C$$ is then $$m\,C$$. Divide the two, and $$C$$ cancels. The lemonade stand has $$m = 2$$ and a margin of $$2/3 = 66.7\%$$. DeepSeek's day has $$5.45 / 6.45 = 84.5\%$$. The inputs, recomputed:
 
 ```text
 == 4. Feb 27-28 2025, 24 hours of V3 + R1 on H800 ==
@@ -206,16 +208,14 @@ output share of the theoretical revenue: 65%
 decode: 14.8k output tok/s per node = 1,850 per H800; at 20-22 tok/s per user, 673 to 740 streams per node
 ```
 
-Our revenue is $73 higher than DeepSeek's because the token counts in the overview are rounded to billions. The 545% follows exactly from the published inputs.
-
 <figure class="fig"><svg viewBox="0 0 760 236" role="img" aria-label="Bar chart: a daily cost of 87,072 dollars against a theoretical revenue of 562,027 dollars split into cache-hit input, cache-miss input and output."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0L10,5L0,10z"/></marker><marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-on" d="M0,0L10,5L0,10z"/></marker><marker id="ah-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-2" d="M0,0L10,5L0,10z"/></marker></defs><text class="t-title" x="20.0" y="24.0" text-anchor="start">One day of V3 + R1 (27-28 Feb 2025): cost versus theoretical revenue</text><text class="t-tick" x="150.0" y="76.0" text-anchor="end">cost</text><rect class="s3" x="160" y="58" width="75.5" height="30" rx="4"/><text class="t-val" x="243.5" y="78.0" text-anchor="start">$87,072 (226.75 nodes x 8 x 24 h x $2)</text><text class="t-tick" x="150.0" y="136.0" text-anchor="end">if all billed</text><text class="t-tick" x="150.0" y="152.0" text-anchor="end">at R1 prices</text><g class="mark"><title>cache-hit input: $47,880</title><rect class="s1" x="160.0" y="120" width="41.5" height="30" rx="2"/></g><g class="mark"><title>cache-miss input: $146,300</title><rect class="s2" x="201.5" y="120" width="126.8" height="30" rx="2"/></g><g class="mark"><title>output: $367,920</title><rect class="s3" x="328.3" y="120" width="318.9" height="30" rx="2"/></g><rect class="s1" x="160" y="166" width="12" height="12" rx="2"/><text class="t-tick" x="178.0" y="177.0" text-anchor="start">cache-hit input: $47,880</text><rect class="s2" x="340" y="166" width="12" height="12" rx="2"/><text class="t-tick" x="358.0" y="177.0" text-anchor="start">cache-miss input: $146,300</text><rect class="s3" x="520" y="166" width="12" height="12" rx="2"/><text class="t-tick" x="538.0" y="177.0" text-anchor="start">output: $367,920</text><text class="t-val" x="655.2" y="140.0" text-anchor="start">$562,027</text><text class="t-muted" x="20.0" y="222.0" text-anchor="start">(562,027 - 87,072) / 87,072 = 5.45, the "545%". Real revenue is lower: web and app are free, V3 is cheaper, night discounts.</text></svg><figcaption>The 545% sum: a daily cost of $87,072 against a theoretical revenue of $562,027, of which $367,920 would come from output tokens at R1's price.</figcaption></figure>
 
 > [!WARNING]
-> The 545% is a theoretical number, and DeepSeek says so. Its own caveats: V3 is priced well below R1, web and app use are free, and night-time discounts apply, so "actual revenue is substantially lower". Our own caveats: $2 per GPU-hour is an assumed rental price, not DeepSeek's real cost. And the sum leaves out training, research, staff, storage and the network. Read it as "serving at this scale is cheap per token", not as a company profit.
+> The 545% is a theoretical number, and DeepSeek says so: many users pay less or nothing, so "actual revenue is substantially lower". The $2 per GPU-hour is an assumed rental price. The sum also leaves out training, research, staff, storage and the network. So it says "serving at this scale is cheap per token", and not how much the company earns.
 
 For anyone planning a service, the most useful number is per GPU. Decode gave about 1,850 output tokens per second per H800, while a user got 20 to 22 tokens per second on average. That is roughly 700 conversations being written at once on every 8-GPU node.
 
-Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. The team tested the two jobs one at a time. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims. The SGLang team also wrote that this serving costs $0.20 for a million output tokens on its rented cluster.
+Others have rebuilt this design in the open. The SGLang team ran V3 on 96 H100 GPUs with prefill/decode disaggregation and large EP. It reported 52.3k input and 22.3k output tokens per second per node for 2,000-token inputs. The team tested the two jobs one at a time. That is up to 5 times the output throughput of plain TP16 on the same hardware. The vLLM team reported "2.2k tokens/s per H200 GPU" in multi-node wide-EP deployments in December 2025. Both are engine-team claims.
 
 ## V4 and V4.1: a smaller cache on disk
 
@@ -247,7 +247,7 @@ The V4 report says DeepSeek's inference framework "largely inherits" from V3's, 
 
 ## DeepInfer: the production engine, opened
 
-In April 2025, DeepSeek wrote that its internal engine was "an early fork of vLLM" and that it would not release it. In October 2026 it changed course and released **DeepInfer** under the Apache 2.0 license. The README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services".
+In April 2025, DeepSeek wrote that its internal engine was "an early fork of vLLM" and that it would not release it. In October 2026 it changed course and released **DeepInfer**. The README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services".
 
 The open release is limited. It supports one model, V4.1-Flash, and one mode, offline inference. It runs on NVIDIA SM100 GPUs and Huawei Ascend 950 NPUs. The README lists what a complete service still needs and the release leaves out: "A KV cache system", "VE/Prefill/Decode disaggregation", and load balancing across replicas. An update of 28 November 2026 reports "substantial decode performance gains on SM100 GPUs" and adds benchmarks for the Ascend 950DT. [The page on DeepInfer](deepseek-9-deepinfer.md) reads this engine piece by piece.
 
@@ -266,7 +266,7 @@ The open release is limited. It supports one model, V4.1-Flash, and one mode, of
 > - The wire sets the limit of expert parallelism: 14.76 ms per token at 50 GB/s, which is 67 tokens per second. Users got 20 to 22.
 > - In one day of February 2025, 56.3% of 608 billion input tokens hit the cache on disk. Their prefill was skipped.
 > - One 8-GPU decode node wrote about 14,800 tokens per second, shared by about 700 conversations. That is 1,850 for each H800.
-> - The 545% is profit over cost; over revenue it is 84.5%. It assumes every token was billed at R1 prices and $2 per GPU-hour. DeepSeek itself says real revenue was "substantially lower".
+> - The 545% is profit over cost; over revenue it is 84.5%. Both assume that every token was billed at the full price, which was not so.
 > - DeepSeek has kept caches on disk since August 2024. V4 stores the compressed entries. V4.1 cuts that stored cache to 1/8 and is designed to keep it for over 72 hours.
 > - DeepInfer, the production engine, is open since October 2026, for one model and for offline inference only.
 

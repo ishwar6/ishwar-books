@@ -1,5 +1,5 @@
 """Figures for Part 1 (every DeepSeek model, and what is open). Writes results/figs_part1.json (key -> SVG).
-Sizes come from results/part1_configs.json (run part1_configs.py first); dates, licenses and prices come from the
+Sizes come from results/part1_configs.json (run part1_configs.py first); dates come from the
 research dossier 01-catalog-and-openness.md (each with its primary source there)."""
 import json, math, os
 from datetime import date
@@ -26,14 +26,14 @@ def year_axis(b, x0, x1, y, start=date(2023, 10, 1), end=date(2027, 1, 31), top=
 
 # 1. Timeline of the main line ------------------------------------------------------------------------------------
 def timeline():
-    W, H, x0, x1, ay = 860, 400, 30, 830, 300
+    W, H, x0, x1, ay = 860, 334, 30, 830, 300
     main = [  # date, label, size, level (0 = lowest label row)
         (date(2023, 11, 29), 'LLM 67B', 'dense 67B', 0),
         (date(2024, 5, 7), 'V2', '236B / 21B', 0),
         (date(2024, 9, 5), 'V2.5', '236B / 21B', 1),
         (date(2024, 12, 26), 'V3', '671B / 37B', 0),
         (date(2025, 1, 20), 'R1', '671B / 37B', 2),
-        (date(2025, 3, 24), 'V3-0324', 'MIT now', 1),
+        (date(2025, 3, 24), 'V3-0324', '671B / 37B', 1),
         (date(2025, 5, 28), 'R1-0528', '671B / 37B', 3),
         (date(2025, 8, 21), 'V3.1', 'think + non-think', 0),
         (date(2025, 9, 29), 'V3.2-Exp', 'sparse attention', 2),
@@ -47,13 +47,6 @@ def timeline():
     ]
     b = []
     year_axis(b, x0, x1, ay)
-    lic = [(date(2023, 10, 20), date(2025, 1, 20), 'box-2', 'DeepSeek License (use restrictions)'),
-           (date(2025, 1, 20), date(2027, 1, 1), 'box-1', 'MIT for R1 at once; for the V3 line from V3-0324')]
-    for d0, d1, cls, lab in lic:
-        xa, xb = X(d0, x0, x1), X(d1, x0, x1)
-        b.append(box(xa, ay + 34, xb - xa, 26, cls, rx=4))
-        b.append(text((xa + xb) / 2, ay + 52, lab, 't-note', 'middle'))
-    b.append(text(x0, ay + 84, 'Weight license of the flagship models. The first V3 repo still carries the DeepSeek License.', 't-muted'))
     for d, lab, size, lvl in main:
         x = X(d, x0, x1)
         if lvl < 0:
@@ -70,7 +63,7 @@ def timeline():
         if extra:
             b.append(text(x + (4 if anchor == 'end' else dx), ty, extra, 't-muted', anchor))
     b.append(text(x0, 18, 'Main DeepSeek language models (total / active parameters)', 't-tick'))
-    F['timeline'] = svg(W, H, 'A timeline of the main DeepSeek language models from DeepSeek LLM 67B in November 2023 to V4.1-Flash-1214 in December 2026, with a license band under it', b)
+    F['timeline'] = svg(W, H, 'A timeline of the main DeepSeek language models from DeepSeek LLM 67B in November 2023 to V4.1-Flash-1214 in December 2026', b)
 
 
 # 2. Family map ---------------------------------------------------------------------------------------------------
@@ -204,18 +197,18 @@ def release_pipeline():
 
 # 6. Openness matrix -----------------------------------------------------------------------------------------------
 def matrix():
-    cols = ['Paper', 'Weights', 'License', 'Inference code', 'Training code', 'Training data']
-    # 2 = open, 1 = partial, 0 = not released; text for the license column
-    rows = [('LLM 67B (2023)', [2, 2, 'DeepSeek', 1, 0, 0]),
-            ('Coder (2023)', [2, 2, 'DeepSeek', 1, 1, 0]),
-            ('V2 / V2.5 (2024)', [2, 2, 'DeepSeek', 2, 0, 0]),
-            ('V3 (Dec 2024)', [2, 2, 'DeepSeek', 2, 0, 0]),
-            ('R1 (Jan 2025)', [2, 2, 'MIT', 2, 0, 0]),
-            ('V3-0324, V3.1', [1, 2, 'MIT', 2, 0, 0]),
-            ('V3.2 (Dec 2025)', [2, 2, 'MIT', 2, 0, 0]),
-            ('V4 (Apr 2026)', [2, 2, 'MIT', 2, 1, 0]),
-            ('V4.1-Flash (2026)', [2, 2, 'MIT', 2, 0, 0])]
-    W, L, cw, rh, T = 860, 190, 110, 32, 70
+    cols = ['Paper', 'Weights', 'Inference code', 'Training code', 'Training data']
+    # 2 = open, 1 = partial, 0 = not released
+    rows = [('LLM 67B (2023)', [2, 2, 1, 0, 0]),
+            ('Coder (2023)', [2, 2, 1, 1, 0]),
+            ('V2 / V2.5 (2024)', [2, 2, 2, 0, 0]),
+            ('V3 (Dec 2024)', [2, 2, 2, 0, 0]),
+            ('R1 (Jan 2025)', [2, 2, 2, 0, 0]),
+            ('V3-0324, V3.1', [1, 2, 2, 0, 0]),
+            ('V3.2 (Dec 2025)', [2, 2, 2, 0, 0]),
+            ('V4 (Apr 2026)', [2, 2, 2, 1, 0]),
+            ('V4.1-Flash (2026)', [2, 2, 2, 0, 0])]
+    W, L, cw, rh, T = 860, 190, 130, 32, 70
     H = T + len(rows) * rh + 70
     b = []
     for j, c in enumerate(cols):
@@ -226,10 +219,7 @@ def matrix():
         b.append(text(L - 12, y + 21, name, 't-note', 'end'))
         for j, v in enumerate(vals):
             cx, cy = L + j * cw + cw / 2, y + rh / 2
-            if isinstance(v, str):
-                b.append(box(cx - 42, cy - 11, 84, 22, 'box-1' if v == 'MIT' else 'box-2', rx=11))
-                b.append(text(cx, cy + 4.5, v, 't-tick', 'middle'))
-            elif v == 2:
+            if v == 2:
                 b.append(f'<circle class="s1" cx="{cx}" cy="{cy}" r="8"/>')
             elif v == 1:
                 b.append(f'<circle class="box" cx="{cx}" cy="{cy}" r="8"/><path class="s1" d="M{cx},{cy - 8} A8,8 0 0,1 {cx},{cy + 8} Z"/>')
@@ -240,36 +230,13 @@ def matrix():
     b.append(f'<circle class="box" cx="140" cy="{ly - 4}" r="7"/><path class="s1" d="M140,{ly - 11} A7,7 0 0,1 140,{ly + 3} Z"/>'); b.append(text(154, ly, 'partial (see the text)', 't-tick'))
     b.append(f'<circle class="box" cx="330" cy="{ly - 4}" r="7"/>'); b.append(text(344, ly, 'not released', 't-tick'))
     b.append(text(20, ly + 26, 'Paper partial: V3.1 and V3-0324 have model cards and change logs, but no new paper.', 't-muted'))
-    F['matrix'] = svg(W, H, 'A matrix of nine DeepSeek releases against six things that can be open: paper, weights, license, inference code, training code and training data', b)
-
-
-# 7. License history ------------------------------------------------------------------------------------------------
-def licenses():
-    W, H, x0, x1 = 860, 250, 30, 830
-    start, end = date(2023, 10, 1), date(2027, 1, 31)
-    b = []
-    year_axis(b, x0, x1, 200, start, end)
-    ev = [(date(2023, 10, 23), 'DeepSeek License v1.0', 'commercial use allowed, use list in Attachment A', 0),
-          (date(2025, 1, 20), 'R1: MIT', '"including ... distillation"', 1),
-          (date(2025, 3, 24), 'V3-0324: MIT', 'the V3 line follows', 2),
-          (date(2025, 11, 27), 'Math-V2: Apache-2.0', 'then OCR 2, Engram code, DeepInfer', 0),
-          (date(2026, 4, 24), 'V4: MIT', 'base models too', 2)]
-    for d, a, c, lvl in ev:
-        x = X(d, x0, x1, start, end)
-        y = 60 + lvl * 44
-        b.append(f'<line class="grid" x1="{x:.1f}" y1="{y + 8}" x2="{x:.1f}" y2="200"/>')
-        b.append(f'<circle class="s1 ring" cx="{x:.1f}" cy="200" r="6"/>')
-        anc = 'end' if x > 700 else 'start'
-        b.append(text(x + (6 if anc == 'start' else -6), y, a, 't-title', anc))
-        b.append(text(x + (6 if anc == 'start' else -6), y + 17, c, 't-muted', anc))
-    b.append(text(x0, 22, 'Weight licenses: the dates when each kind first appeared on a DeepSeek model', 't-tick'))
-    F['licenses'] = svg(W, H, 'A timeline of DeepSeek weight licenses: DeepSeek License from October 2023, MIT from R1 in January 2025, Apache-2.0 from late 2025', b)
+    F['matrix'] = svg(W, H, 'A matrix of nine DeepSeek releases against five things that can be open: paper, weights, inference code, training code and training data', b)
 
 
 # 8. Open infrastructure map --------------------------------------------------------------------------------------
 def infra():
     layers = [
-        ('Serving', [('DeepInfer', 'box-2', 'Oct 2026'), ('DeepSpec', 'box-2', 'Jun 2026'), ('deepseek-recipe', 'box-2', 'Sep 2026'), ('chat-demo', 'box-2', 'Nov 2026')]),
+        ('Serving', [('DeepInfer', 'box-2', 'Oct 2026'), ('DeepSpec', 'box-2', 'Jun 2026'), ('deepseek-recipe', 'box-2', 'Sep 2026')]),
         ('Parallelism and balance', [('DualPipe', 'box-1', 'Feb 2025'), ('EPLB', 'box-1', 'Feb 2025'), ('LPLB', 'box-2', 'Nov 2025')]),
         ('Communication', [('DeepEP', 'box-1', 'Feb 2025'), ('DeepEP-Ascend', 'box-3', 'Sep 2026')]),
         ('GPU kernels', [('FlashMLA', 'box-1', 'Feb 2025'), ('DeepGEMM', 'box-1', 'Feb 2025'), ('TileKernels', 'box-2', 'Apr 2026'),
@@ -296,61 +263,7 @@ def infra():
     F['infra'] = svg(W, H, 'Five layers of open DeepSeek infrastructure: storage, kernels, communication, parallelism and serving, with the repos in each', b)
 
 
-# 9. API price history ------------------------------------------------------------------------------------------
-def prices():
-    W, H, L, R, T, B = 884, 380, 60, 650, 40, 320
-    start, end = date(2024, 11, 1), date(2027, 1, 1)
-    Xd = lambda d: L + (d - start).days / (end - start).days * (R - L)
-    Y = lambda v: B - v / 4.2 * (B - T)
-    default_out = [(date(2024, 11, 1), 0.28), (date(2025, 2, 8), 1.10), (date(2025, 9, 5), 1.68), (date(2025, 9, 29), 0.42),
-                   (date(2026, 4, 24), 0.28), (date(2026, 8, 16), 1.32), (date(2026, 9, 10), 1.20), (end, 1.20)]
-    default_in = [(date(2024, 11, 1), 0.14), (date(2025, 2, 8), 0.27), (date(2025, 9, 5), 0.56), (date(2025, 9, 29), 0.28),
-                  (date(2026, 4, 24), 0.14), (date(2026, 8, 16), 0.44), (date(2026, 9, 10), 0.30), (end, 0.30)]
-    premium_out = [(date(2025, 1, 20), 2.19), (date(2025, 9, 5), 1.68), (date(2025, 9, 29), 0.42), (date(2026, 4, 24), 0.87),
-                   (date(2026, 5, 22), 0.87)]
-    premium_out2 = [(date(2026, 8, 16), 3.96), (end, 3.96)]
-
-    def step(pts, cls, dash=False):
-        d = f'M{Xd(pts[0][0]):.1f},{Y(pts[0][1]):.1f}'
-        for (d0, v0), (d1, v1) in zip(pts, pts[1:]):
-            d += f' H{Xd(d1):.1f} V{Y(v1):.1f}'
-        extra = ' stroke-dasharray="5 4"' if dash else ''
-        return f'<path class="{cls}" d="{d}"{extra}/>'
-    b = []
-    for v in [0, 1, 2, 3, 4]:
-        b.append(f'<line class="grid" x1="{L}" y1="{Y(v):.1f}" x2="{R}" y2="{Y(v):.1f}"/>')
-        b.append(text(L - 8, Y(v) + 4, f'${v}', 't-tick', 'end'))
-    for yr, m in [(2025, 1), (2026, 1), (2027, 1)]:
-        x = Xd(date(yr, m, 1)); b.append(text(x, B + 20, str(yr), 't-tick', 'middle'))
-        b.append(f'<line class="axis" x1="{x:.1f}" y1="{B}" x2="{x:.1f}" y2="{B + 6}"/>')
-    b.append(f'<line class="axis" x1="{L}" y1="{B}" x2="{R}" y2="{B}"/>')
-    gap0, gap1 = date(2026, 5, 22), date(2026, 8, 16)   # no archived price page in this window: dashed
-    for pts, cls in ((default_out, 'l1'), (default_in, 'l2')):
-        k = next(i for i, (d, _) in enumerate(pts) if d == gap1); v = pts[k - 1][1]
-        b.append(step(pts[:k] + [(gap0, v)], cls)); b.append(step(pts[k:], cls))
-        b.append(f'<path class="{cls}" stroke-dasharray="4 5" d="M{Xd(gap0):.1f},{Y(v):.1f} H{Xd(gap1):.1f} V{Y(pts[k][1]):.1f}"/>')
-    b.append(step(premium_out, 'l3'))
-    b.append(f'<path class="l3" stroke-dasharray="4 5" d="M{Xd(date(2026, 5, 22)):.1f},{Y(0.87):.1f} H{Xd(date(2026, 8, 16)):.1f} V{Y(3.96):.1f}"/>')
-    b.append(step(premium_out2, 'l3'))
-    notes = [(date(2025, 2, 8), 1.10, 'V3 list price'), (date(2025, 9, 29), 0.42, 'V3.2-Exp'),
-             (date(2026, 4, 24), 0.28, 'V4-Flash'), (date(2026, 9, 10), 1.20, 'V4.1-Flash'), (date(2026, 4, 24), 0.87, 'V4-Pro, 75% off'), (date(2026, 8, 16), 3.96, 'V4-Pro-0813'),
-             (date(2025, 1, 20), 2.19, 'R1')]
-    for d, v, lab in notes:
-        b.append(f'<circle class="s1 ring" cx="{Xd(d):.1f}" cy="{Y(v):.1f}" r="4"/>')
-        left = lab in ('V3.2-Exp', 'V4-Pro-0813', 'V4-Pro, 75% off')
-        b.append(text(Xd(d) + (-6 if left else 6), Y(v) + (20 if lab == 'V3.2-Exp' else 18 if lab == 'V4.1-Flash' else -8), lab, 't-muted', 'end' if left else 'start'))
-    lx = R + 18
-    for k, (cls, lab) in enumerate([('l1', 'default model, output'), ('l2', 'default model, input (cache miss)'), ('l3', 'reasoner, then V4-Pro, output')]):
-        y = 70 + k * 26
-        b.append(f'<line class="{cls}" x1="{lx}" y1="{y - 4}" x2="{lx + 22}" y2="{y - 4}"/>')
-        b.append(text(lx + 28, y, lab, 't-tick'))
-    b.append(text(lx, 170, 'Dashed: no archived', 't-muted')); b.append(text(lx, 186, 'price page found.', 't-muted'))
-    b.append(text(lx, 214, 'From Aug 2026: peak', 't-muted')); b.append(text(lx, 230, 'prices; off-peak is half.', 't-muted'))
-    b.append(text(L, 22, 'US dollars per 1 million tokens, DeepSeek API', 't-tick'))
-    F['prices'] = svg(W, H, 'Step lines of DeepSeek API prices per million tokens from November 2024 to 1 January 2027 for the default model and the premium model', b)
-
-
-for fn in (timeline, families, sizes, dense_vs_moe, release_pipeline, matrix, licenses, infra, prices):
+for fn in (timeline, families, sizes, dense_vs_moe, release_pipeline, matrix, infra):
     fn()
 json.dump(F, open(os.path.join(HERE, 'results', 'figs_part1.json'), 'w'))
 print(f'figs_part1: {len(F)} figures: {", ".join(F)}')

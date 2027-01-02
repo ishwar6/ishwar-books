@@ -170,6 +170,8 @@ $$
 
 The streams changed; their mean is still 3.000. Each output is a weighted average of the inputs, with weights that sum to 1, so no output can be bigger than the biggest input. The length also obeys the proof: the sum of squares falls from $$16 + 4 = 20$$ to $$7.46 + 10.68 = 18.14$$.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p6_streams"></div><figcaption>Two streams of 4 and 2 pass 40 mixing layers. One step up is a factor of ten. With rows that sum to 1.2 both streams reach about 4,400. With rows and columns that sum to 1 they meet at their mean, 3. Press both buttons. The layer outputs are left out.</figcaption></figure>
+
 ### Getting a doubly stochastic matrix: Sinkhorn-Knopp
 
 The network produces a raw matrix of any numbers. It is a learned table plus a small part computed from the current state (V4 paper, equation 4). An algorithm published by [Sinkhorn and Knopp in 1967](https://msp.org/pjm/1967/21-2/p14.xhtml) turns it into a doubly stochastic one:

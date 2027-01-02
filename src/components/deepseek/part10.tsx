@@ -7,6 +7,8 @@ import type { SlopeStatus } from '../../three/deepseek/p10_slopeScene'
 import type { SoftmaxStatus } from '../../three/deepseek/p10_softmaxScene'
 import { A, ARROWS, EPS, FIRST, GROUPS, Q, RATES, RATIOS, STEPS, V3, advantage, clip, dot, full, len, loss, scores, softmax, strips, term, walk } from '../../three/deepseek/p10'
 import { Modes, Scene } from '../SceneBox'
+import { pairs } from '../../three/deepseek/p_sums'
+import { V32Scene } from './v32_panel'
 
 const signed = (v: number, d = 3) => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(d)}`
 
@@ -177,5 +179,14 @@ function Slope() {
   )
 }
 
+const Pairs = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p10_pairsScene')).createPairsScene} first="a8" title="From a full triangle to two in a row" group="Attention and length"
+    label="A triangle of tiles. Each row is a new token, and each tile in it is an older token or the token itself. With plain attention all tiles are raised: 36 for 8 tokens and 136 for 16. With a top-2 at most two tiles in each row are raised: 15 and 31."
+    options={[['a8', 'All, 8 tokens'], ['k8', 'Top 2, 8'], ['a16', 'All, 16'], ['k16', 'Top 2, 16']]}
+    rows={(m) => { const n = Number(m.slice(1)); return [['Tokens', n], ['Pairs, all', pairs(n), m[0] === 'a' ? 'bad' : undefined], ['Pairs, top 2', pairs(n, 2), m[0] === 'k' ? 'good' : undefined]] }}
+    say={(m) => ({ a8: 'Every token reads itself and everything before it.', k8: 'At most two tiles in each row are left.', a16: 'Twice the text, almost four times the pairs.', k16: 'Twice the text, about twice the pairs.' })[m]}
+    note="Which two tiles win is only an example here. The scorer must still look at every flat tile, but that look is much cheaper." />
+)
+
 /** The 3D scenes of the six maths pages (source part 10). Key: the name in {{SCENE:key|caption}}; every key starts with ds_p10_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p10_shadow: Shadow, ds_p10_softmax: Softmax, ds_p10_slope: Slope, ds_p10_lowrank: Lowrank, ds_p10_advantage: Advantage, ds_p10_clip: Clip }
+export const SCENES: Record<string, () => ReactNode> = { ds_p10_shadow: Shadow, ds_p10_softmax: Softmax, ds_p10_slope: Slope, ds_p10_lowrank: Lowrank, ds_p10_advantage: Advantage, ds_p10_clip: Clip, ds_p10_pairs: Pairs }

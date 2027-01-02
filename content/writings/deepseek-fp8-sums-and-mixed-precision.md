@@ -40,6 +40,8 @@ A tiny version, with decimal digits. Say the register keeps 3 significant digits
 - **All in the narrow register.** $$100 + 0.4 = 100.4$$, which is cut to 100. The same happens ten times. The result is 100. The true sum is 104, so the error is $$4 / 104 = 3.8\%$$.
 - **In pieces.** Add the ten small products in a fresh register: 0.4, 0.8, 1.2, up to 4.0. Every one fits in 3 digits. Then add that subtotal to a wide total: $$100 + 4 = 104$$. The error is zero.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p3_pieces"></div><figcaption>The tiny version in 3D: a running sum of 100 and ten products of 0.4. Add them one at a time and each one vanishes. Then press “In pieces”: they are added to each other first, and the sum is 104. The plates are not to scale.</figcaption></figure>
+
 How much can one addition lose? Take a simple register that keeps the top 14 bits of each result and cuts the rest. If the running sum $$y$$ lies between $$2^{e}$$ and $$2^{e+1}$$, the last bit it keeps is worth $$2^{e-13}$$. Everything below that bit is cut:
 
 $$

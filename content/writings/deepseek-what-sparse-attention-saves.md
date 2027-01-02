@@ -286,7 +286,7 @@ This count charges the sparse pass at every position. If V3.2 could choose the c
 > - The main attention drops from $$O(L^2)$$ to $$O(Lk)$$: 266 million pairs, not 8.6 billion, for a 128K prompt. The indexer stays $$O(L^2)$$.
 > - By our count, a token after position 8,704 costs less than with dense attention, and a whole prompt wins from 16,315 tokens. Short prompts run a masked dense mode.
 
-**Next:** [the measured cost and the training](deepseek-sparse-attention-measured-and-trained.md#what-it-costs-the-measured-curves). DeepSeek's own cost curves, the price cut, the larger cache, and how the indexer learned what to pick.
+**Next:** [the measured cost and the training](deepseek-sparse-attention-measured-and-trained.md#what-it-costs-the-measured-curves). DeepSeek's own cost curves, the larger cache, and how the indexer learned what to pick.
 
 ## References
 

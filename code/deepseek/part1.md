@@ -1,26 +1,26 @@
 ---
 title: "Every DeepSeek Model, and What Is Really Open"
-description: "A map of DeepSeek's work from 2023 to 2026: each model with its size, context and license, and exactly what you can download, run or rebuild."
+description: "DeepSeek's models in seven steps, why each has a stored size and an active size, and what open weights let you do, or not do."
 date: 2026-11-10
-tags: [deepseek, llm, open-weights, licenses]
+tags: [deepseek, llm, open-weights, mixture-of-experts]
 series: "DeepSeek, From the Ground Up"
 series_part: 1
 motif: timeline
 accent: "#5b8cff"
 ---
 
-On 20 January 2025, a small lab in Hangzhou put a reasoning model with 671 billion numbers in it on a public website. Anyone could download it. The license was MIT, one of the shortest and most permissive licenses in common use. It allowed commercial use, changes, and even training other models on its answers.
+On 20 January 2025, a small lab in Hangzhou put a reasoning model with 671 billion numbers in it on a public website. Anyone could download it, change it, and train other models on its answers.
 
-That model was DeepSeek-R1. Its release started a long argument about what "open" means for an AI model. On 1 January 2027, DeepSeek has 107 model repositories on Hugging Face and 47 public code repositories on GitHub. Yet you cannot download the program that trained any of its main models, or the data it was trained on.
+That model was DeepSeek-R1. Its release started a long argument about what "open" means for an AI model. You can download the weights of every main DeepSeek model. Yet you cannot download the program that trained any of them, or the data it was trained on.
 
-This part is the map of the lab's work. It shows the main line of models first, then the one idea you need to read their sizes. Then it takes the word "open" apart, piece by piece. Two more pages hold the reference: every release in order, then the open code and the API prices. Each fact that can change carries the date we checked it.
+This part is the map of the lab's work. It shows the main line of models first, then the one idea you need to read their sizes. Then it takes the word "open" apart, piece by piece. Two more pages go deeper: every release in order, then the open code and the closed data.
 
 > [!TIP] The whole idea in one minute
 > DeepSeek has one **main line** of general chat models: V2 and V3 (2024), R1, V3.1 and V3.2 (2025), V4 and V4.1 (2026). Around it sit **specialised** models for code, maths proofs, vision and reading documents.
 >
-> Since V2, the main models are **mixtures of experts**. They are huge in total, but each token uses only a small part: 37B of V3's 671B parameters. DeepSeek publishes the **weights** (under MIT since R1), the code to **run** them, the papers, and many fast **kernels and systems**. It does not publish the code that **trains** its main models or the **data**. So the models are "open weights": you can use, study and change them, but you cannot reproduce them.
+> Since V2, the main models are **mixtures of experts**. They are huge in total, but each token uses only a small part: 37B of V3's 671B parameters. DeepSeek publishes the **weights**, the code to **run** them, the papers, and many fast **kernels and systems**. It does not publish the code that **trains** its main models or the **data**. So the models are "open weights": you can use, study and change them, but you cannot reproduce them.
 
-{{SK:d1_map|The path of this page. The five stops are the main idea. The two boxes under the line are the two reference pages that follow.}}
+{{SK:d1_map|The path of this page. The four stops are the main idea. The two boxes under the line are the two reference pages that follow.}}
 
 ## The main line in seven steps
 
@@ -158,56 +158,32 @@ When the model writes its answer, each new token goes through both halves, so it
 
 "DeepSeek is open source" is a common sentence, and it is partly wrong. To see why, follow a model from raw data to an answer on your screen.
 
-{{FIG:release_pipeline|Six steps from training data to answers. DeepSeek publishes the last three for its main models: the weights, the code to run them, and the answers through its API. The first three, the data, the training code and the training run itself, stay in-house; papers describe them.}}
+{{FIG:release_pipeline|Six steps from training data to answers. DeepSeek publishes the last three for its main models: the weights, the code to run them, and the answers. The first three, the data, the training code and the training run itself, stay in-house; papers describe them.}}
 
 An analogy helps. A compiled program is a file that runs, but you cannot easily read or rebuild it. Its source code is what programmers edit, and anyone with the source can rebuild the program. Model weights are like the compiled program. The training data and training code are like the source.
 
 There is a twist. With ordinary software, a program cannot be changed much without its source. With a model, you can change the weights directly: fine-tune them, prune them or quantize them. You can also train a smaller model on its answers. So weights alone give you far more freedom than a compiled program does. That is why open weights are so useful, even without the full recipe.
 
 > [!DEFINITION] Open weights
-> A model has **open weights** when anyone can download its trained parameters and use them under a published license. Open weights let you run, study and fine-tune the model. They do not let you rebuild it from scratch.
+> A model has **open weights** when anyone can download its trained parameters and use them. Open weights let you run, study and fine-tune the model. They do not let you rebuild it from scratch.
 
 > [!DEFINITION] Open source (for AI)
 > The Open Source Initiative published its **Open Source AI Definition 1.0** in October 2024. It asks for three things under open terms. The first is the **parameters** (weights), and the second is the **complete code** to train and run the system. The third is **data information** detailed enough "so that a skilled person can build a substantially equivalent system". The raw data itself need not be shared, but its sources, selection and processing must be described in full.
 
 With these definitions, the question "is DeepSeek open?" becomes a few smaller questions. The grid answers them for three models, two years apart.
 
-{{SK:d1_grid|In short: the weights, the code to run them and the paper are always there. The code to train and the data never are. The one row that changed is the license.}}
-
-The grid has the same answers in every column except the last row. So the next section takes that row.
-
-## The license changed in January 2025
-
-A license is the text that says what you may do with the weights. DeepSeek has used two main ones, and the difference between them is larger than it looks.
-
-> [!DEFINITION] Source-available and responsible-AI licenses
-> Some licenses let you read and use a model but add rules about how you may use it, such as a list of forbidden uses. These are not open source licenses in the classic sense, because open source licenses forbid such use restrictions. DeepSeek's first license was of this kind.
-
-The **DeepSeek License Agreement, Version 1.0**, is dated 23 October 2023. It covered all models up to and including the first V3. It allows commercial use. But its Attachment A lists forbidden uses, starting with "For military use in any way" and use to harm minors.
-
-Two clauses matter more than they look. First, you must pass the same restrictions on to all of your own users. Second, the license defines "Derivatives of the Model" to include "distillation methods" and models trained on "synthetic data by the Model".
+{{SK:d1_grid|In short: the weights, the code to run them and the paper are always there. The code to train and the data never are.}}
 
 > [!DEFINITION] Distillation
 > **Distillation** trains a small model, the student, on answers that a large model, the teacher, wrote. The student learns to copy the teacher's behaviour at a fraction of the size.
 
-So under the DeepSeek License, a small model trained on DeepSeek-V3's answers also carries V3's restrictions.
-
-R1 changed this. Its model card says: "This code repository and the model weights are licensed under the MIT License." It adds that the R1 series supports "commercial use, allow for any modifications and derivative works, including, but not limited to, distillation for training other LLMs."
-
-{{SK:d1_license|In short: both licenses let you sell a product. The old one adds a list of forbidden uses, and a student model keeps that list. MIT has no list, and the R1 model card says that distillation is allowed.}}
-
-The MIT text itself has one condition: a copy of the model must keep the copyright and license notice. It does not mention distillation; that sentence comes from the model card.
-
-That one change made R1 the default teacher for many small reasoning models in 2025. The V3 line followed two months later. DeepSeek's release note for V3-0324 says: "Models are now released under the MIT License, just like DeepSeek-R1!" Every main model since then, V3.1, V3.2, V4 and V4.1, uses MIT, including the V4 Base models. We read the license file of the newest one, V4.1-Flash-1214, on 1 January 2027: it is MIT.
-
-> [!WARNING] Check the license file, not the label
-> Hugging Face shows a license tag on every model page, and DeepSeek's tags are sometimes wrong. The original DeepSeek-V3 repository still ships the DeepSeek License as its `LICENSE-MODEL` file; only V3-0324 and later are MIT. Janus is tagged MIT, but its card says it is "subject to DeepSeek Model License". Prover-V2 ships an MIT file, but its card points to the DeepSeek License. The R1 distills on Llama keep Meta's Llama license. Read the license file and the card text before you ship a product.
+Open weights also make distillation easy, because anyone can run the teacher. Since R1, DeepSeek's terms allow it, and R1 became the teacher of many small reasoning models.
 
 ## What you can download, run and rebuild
 
 Now put the pieces together: what DeepSeek gives you, and what it keeps.
 
-You **can** download the weights of every main DeepSeek model, from LLM 67B to V4.1-Flash-1214, plus most side models. Since R1 (and since V3-0324 for the V3 line), almost all of them are MIT, so commercial use, fine-tuning and distillation are allowed. Read the license file of older models and of the few with mixed labels.
+You **can** download the weights of every main DeepSeek model, from LLM 67B to V4.1-Flash-1214, plus most side models. You can fine-tune them, quantize them and distill them. A few older models and side models have extra rules, so read the terms in the repository first.
 
 You **can** run them with DeepSeek's reference code, with DeepInfer (V4.1-Flash only), or with open engines such as vLLM, SGLang and llama.cpp. The big ones need many GPUs; [the page on running DeepSeek](deepseek-7-running-deepseek.md) does the memory arithmetic.
 
@@ -218,15 +194,14 @@ You **cannot** download the pre-training data, the data filters, the HAI-LLM tra
 So DeepSeek's main models are **open-weight models with open inference and an open low-level stack**. They are not open source AI by the OSI definition; [the scorecard](deepseek-1-every-model-and-what-is-open.md#open-weights-or-open-source-a-scorecard) checks that definition line by line.
 
 > [!TIP] In production
-> For almost every practical use, open weights under MIT are what you need. You can run the model on your own hardware, fine-tune it, quantize it, distill it and sell a product built on it. You cannot audit exactly what went into training, and you cannot retrain it with one part of the data removed. If your use needs those two things, for example a strict legal audit of training data, open weights are not enough.
+> For almost every practical use, open weights are what you need. You can run the model on your own hardware, fine-tune it, quantize it and distill it. You cannot audit exactly what went into training, and you cannot retrain it with one part of the data removed.
 
-That is the main idea, complete: one line of models in seven steps, two sizes for each model, and open weights without the recipe. Two reference pages go deeper. [Every release in order](deepseek-1-every-model-and-what-is-open.md#the-lab-behind-the-models) has the lab, each model with the passage that announced it, and the sizes counted from the real files. [Open code, closed data and API prices](deepseek-1-every-model-and-what-is-open.md#what-was-released-model-by-model) takes the released pieces one at a time.
+That is the main idea, complete: one line of models in seven steps, two sizes for each model, and open weights without the recipe. Two reference pages go deeper. [Every release in order](deepseek-1-every-model-and-what-is-open.md#the-lab-behind-the-models) has the lab, each model with the passage that announced it, and the sizes counted from the real files. [Open code and closed data](deepseek-1-every-model-and-what-is-open.md#what-was-released-model-by-model) takes the released pieces one at a time.
 
 > [!TAKEAWAYS]
 > - DeepSeek's main line has seven steps: V2 and V3 (2024), R1, V3.1 and V3.2 (2025), V4 and V4.1 (2026). The newest model on 1 January 2027 is V4.1-Flash-1214.
 > - From V2 on, the main models are mixtures of experts: V3 stores 671B parameters but uses 37B per token, 5.5% of the weights.
 > - The share that works on one token falls with each generation. V4-Pro uses 49B of 1.6T. V4.1-Flash uses 8B to read a token and 16B to write one.
-> - Weights were under the DeepSeek License, whose use restrictions even cover distilled models. R1 moved to MIT in January 2025, and the V3 line followed with V3-0324.
 > - DeepSeek publishes weights, inference code, papers and much of its low-level infrastructure.
 > - It has never published the pre-training data, the HAI-LLM training framework, or R1's reinforcement learning code. So its models are open weights, not open source AI by the OSI definition.
 
@@ -238,8 +213,8 @@ That is the main idea, complete: one line of models in seven steps, two sizes fo
 2. DeepSeek-AI. [*DeepSeek-V3 Technical Report*](https://arxiv.org/abs/2412.19437). 2024.
 3. DeepSeek-AI. [*DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*](https://arxiv.org/abs/2606.19348). 2026.
 4. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969). 2026.
-5. The [notes on the V3 weights](https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md), the [DeepSeek License Agreement](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/LICENSE-MODEL), the [R1 model card](https://huggingface.co/deepseek-ai/DeepSeek-R1) and the [V3-0324 release note](https://api-docs.deepseek.com/news/news250325).
-6. [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai) and [on GitHub](https://github.com/deepseek-ai), counted on 1 January 2027; the [V4.1-Flash-1214 model card](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
+5. The [notes on the V3 weights](https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/README_WEIGHTS.md), and the [R1 model card](https://huggingface.co/deepseek-ai/DeepSeek-R1).
+6. [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai) and [on GitHub](https://github.com/deepseek-ai), read on 1 January 2027; the [V4.1-Flash-1214 model card](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
 7. Open Source Initiative. [*The Open Source AI Definition 1.0*](https://opensource.org/ai/open-source-ai-definition). 2024.
 
 <!--PAGE
@@ -250,7 +225,7 @@ description: "The lab behind DeepSeek and each release from 2023 to December 202
 
 DeepSeek has released a model, an update or a paper almost every month since late 2023. [Part 1](deepseek-1-every-model-and-what-is-open.md) reduced that to seven steps. Here is the longer record: the lab, then each release with the passage of the paper that announced it, then all of them in one table.
 
-The list is checked against the lab's own pages. On 1 January 2027 the Hugging Face page of DeepSeek has 107 model repositories, and the newest is V4.1-Flash-1214.
+For each release, ask one question: what idea did it bring that the later models kept?
 
 ## The lab behind the models
 
@@ -280,7 +255,7 @@ The V3 paper names a different cluster: 2,048 NVIDIA H800 GPUs. DeepSeek's later
 
 The timeline shows the main line with its dates and sizes.
 
-{{FIG:timeline|The main DeepSeek language models from November 2023 to December 2026, with total and active parameters. The band underneath shows the weight license of the flagship models: the DeepSeek License until R1, then MIT.}}
+{{FIG:timeline|The main DeepSeek language models from November 2023 to December 2026, with total and active parameters.}}
 
 ### How to read a model name
 
@@ -291,7 +266,7 @@ DeepSeek's names look like part numbers, and they follow a pattern.
 > [!DEFINITION] Version suffixes like -0324
 > DeepSeek names many updates by date. **V3-0324** is a V3 update from 24 March 2025; **R1-0528** is an R1 update from 28 May 2025. A suffix like **-Base** means the model before chat training, and **-Exp** means experimental. **-Lite** and **-Flash** mean smaller, cheaper versions, and **-Pro** means the large one.
 
-So `DeepSeek-V4.1-Flash-1214` is the lab, generation V4.1, the small size, and the update of 14 December. It is the newest main model on 1 January 2027.
+So `DeepSeek-V4.1-Flash-1214` is the lab, generation V4.1, the small size, and the update of 14 December.
 
 ### 2023: a dense start
 
@@ -359,7 +334,7 @@ The GPU-hour number became famous. The cost is the hours times the price of one 
 >
 > $5.576M is the rental price of the final training run only. The paper excludes the earlier research and the trial runs. A rental price also does not show what DeepSeek paid to buy GPUs, pay its people or prepare its data; that second list is ours. It is like quoting the fuel for a rocket's last flight as the cost of the space programme. The number is honest, because the paper says exactly what it covers; many headlines dropped that sentence. [The page on training V3](deepseek-3-training-v3.md) breaks down the 2.788M GPU hours.
 
-### 2025: reasoning, the MIT switch and sparse attention
+### 2025: reasoning and sparse attention
 
 On 20 January 2025 DeepSeek released **R1** and **R1-Zero**. Both have V3's architecture: 671B total, 37B active. R1-Zero learned to reason with reinforcement learning alone; R1 added a small supervised start, and later a second supervised stage and more reinforcement learning. [The page on R1](deepseek-4-r1-and-reasoning-by-rl.md) explains how.
 
@@ -374,11 +349,11 @@ R1 came with six small distilled models: smaller open models fine-tuned on answe
 >
 > **What it means:**
 >
-> The "smaller models" are not DeepSeek architectures. They are other companies' dense models, Qwen2.5 (1.5B, 7B, 14B, 32B) and Llama 3.1 and 3.3 (8B, 70B), fine-tuned on 800K samples. About 600K are reasoning answers, written by an earlier checkpoint of R1. The rest are general answers, partly from V3's training data. Each one keeps its base model's license, so the Llama students also follow Meta's Llama license, not only MIT.
+> The "smaller models" are not DeepSeek architectures. They are other companies' dense models, Qwen2.5 (1.5B, 7B, 14B, 32B) and Llama 3.1 and 3.3 (8B, 70B), fine-tuned on 800K samples. About 600K are reasoning answers, written by an earlier checkpoint of R1. The rest are general answers, partly from V3's training data.
 >
 > This matters for "which model should I look at". If you want R1-style reasoning on a laptop or one GPU, a distilled model is the practical choice. If you want to study DeepSeek's own architecture, a distill teaches you nothing about it.
 
-The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) improved V3 and moved the V3 line to the MIT license. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
+The rest of 2025 moved fast. **Janus-Pro** (27 January) was a better version of Janus. **V3-0324** (March) was an update of V3. **Prover-V2** (April) was the large version of the theorem provers. **R1-0528** (May) improved R1, with a distilled Qwen3-8B student. **V3.1** (August) joined chat and reasoning into one model with a "thinking" switch. **V3.1-Terminus** (September) was a polish of it.
 
 On 29 September, **V3.2-Exp** added DeepSeek Sparse Attention: a small scorer, the **lightning indexer**, scores all the text so far, and each token then reads at most 2,048 tokens of it. The final **V3.2** and **V3.2-Speciale** followed on 1 December. Between them came **DeepSeek-OCR** (October), which reads documents from images, and **DeepSeekMath-V2** (November), which checks its own proofs. [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) covers the sparse attention.
 
@@ -416,62 +391,50 @@ On 10 September 2026 came **V4.1-Flash**.
 >
 > It is also multimodal: it reads images natively. It was pre-trained on 45T tokens of text and images.
 
-Two updates of V4.1-Flash followed. **V4.1-Flash-1017** came on 17 October 2026. **V4.1-Flash-1214** came on 14 December 2026, and it is the newest main model on 1 January 2027. Its `config.json` file is the same, byte for byte, as the file of the September model. So the shape did not change; the training did.
+Two updates of V4.1-Flash followed, in October and in December 2026. Their `config.json` files are the same, byte for byte, as the file of the September model. So the shape did not change; the training did. The December model also learned to call several tools at once.
 
-DeepSeek's change log says the model "was jointly trained on NVIDIA and Ascend 950DT GPUs". Its card says it uses parallel tool calls to shorten long tasks.
+### The ideas of late 2026
 
-Two things have not appeared as of 1 January 2027. DeepSeek's news page of September 2026 refers to a coming "V4.1-Pro", but we found no public weights. Press reports about a vision model called "Thinking with Visual Primitives" cite a GitHub repository that returns "not found"; this series treats it as unconfirmed.
+The last months of 2026 brought few new shapes and many new ideas around the model:
 
-### September to December 2026, release by release
+| Model or system | The idea it brought |
+|---|---|
+| V4.1-Flash | Two halves, so that reading a prompt costs half the work of writing; lookup tables for memory |
+| V4.1-Flash-1017 | The same network gets better with more reinforcement learning |
+| V4.1-Flash-1214 | Independent tool calls share one turn, and the model learns to use a computer |
+| DeepSelect | Pick the best scores while reading the list once, with a bar that only rises |
+| DSec | Agents practise inside sandboxes, millions of them each day |
 
-The last four months of 2026 were the busiest of all. The table lists every public release we found in DeepSeek's own sources for those months, one line each. [The page on the late-2026 models](deepseek-late-2026-releases.md) teaches the main ideas in the models among them.
-
-| Date | Release | What it is | Source |
-|---|---|---|---|
-| 8 and 9 Sep | DeepJIT, DeepSelect | A runtime that compiles kernels for NVIDIA and Ascend chips; top-k kernels for sparse attention | [DeepJIT](https://github.com/deepseek-ai/DeepJIT), [DeepSelect](https://github.com/deepseek-ai/DeepSelect) |
-| 10 Sep | V4.1-Flash, `deepseek-recipe` | The new main model, with a prompt encoder library; the API name `deepseek-flash` and lower prices | [release note](https://api-docs.deepseek.com/news/news260910), [deepseek-recipe](https://github.com/deepseek-ai/deepseek-recipe) |
-| 17 Sep | The V4.1-Flash paper | The technical report of the model | [arXiv 2609.19969](https://arxiv.org/abs/2609.19969) |
-| 19 Sep | The DSec paper | DeepSeek Elastic Compute, the sandbox system that agents train in | [arXiv 2609.22978](https://arxiv.org/abs/2609.22978) |
-| 29 and 30 Sep | DeepGEMM-Ascend, DeepEP-Ascend | Ports of two core libraries to Huawei Ascend chips | [DeepGEMM-Ascend](https://github.com/deepseek-ai/DeepGEMM-Ascend), [DeepEP-Ascend](https://github.com/deepseek-ai/DeepEP-Ascend) |
-| 30 Sep | Two `dsh-` repositories | Internal components of DeepSeek Harness, the lab's agent tool | [GitHub](https://github.com/deepseek-ai) |
-| 16 Oct | DeepInfer | The production inference engine, for V4.1-Flash and offline inference | [DeepInfer](https://github.com/deepseek-ai/DeepInfer) |
-| 17 Oct | V4.1-Flash-1017; Search and Fetch APIs | A model update; DeepSeek's own search engine opened to developers | [change log](https://api-docs.deepseek.com/updates) |
-| 31 Oct | `dsh-superagent-prototype` | A research prototype of a more autonomous coding agent | [GitHub](https://github.com/deepseek-ai/dsh-superagent-prototype) |
-| 12 and 13 Nov | `chat-demo`; the application APIs | A demo chat client; web search, file input, URL reading, OCR and speech in the API | [chat-demo](https://github.com/deepseek-ai/chat-demo), [change log](https://api-docs.deepseek.com/updates) |
-| 28 Nov | DeepInfer update | Faster decode on NVIDIA chips and tuning for Ascend 950DT | [DeepInfer README](https://github.com/deepseek-ai/DeepInfer) |
-| 14 Dec | V4.1-Flash-1214 | A model update: parallel tool calls and control of a computer | [release note](https://api-docs.deepseek.com/news/news261214) |
-| 25 Dec | Image search | The Search API finds images by text or by image | [change log](https://api-docs.deepseek.com/updates) |
-
-The dates of the code repositories are the days GitHub says they were created. The other dates are DeepSeek's own, from its change log, its news pages and arXiv. We read all of them on 1 January 2027.
+[The page on the late-2026 models](deepseek-late-2026-releases.md) teaches the first three, and [the page after it](deepseek-late-2026-kernels-chips-and-sandboxes.md) opens the last two.
 
 ## The catalog in one table
 
-Here is the main line, plus the most useful small models, in one table. Sizes come from the papers and model cards; contexts are the lengths the cards state. The license is the license of the weights. We checked the list against the Hugging Face page of the lab on 1 January 2027.
+Here is the main line, plus the most useful small models, in one table. Sizes come from the papers and model cards; contexts are the lengths the cards state.
 
-| Date | Model | Total / active | Context | Weight license |
-|---|---|---|---|---|
-| Nov 2023 | DeepSeek-Coder 1.3B to 33B | dense | 16K | DeepSeek License |
-| Nov 2023 | DeepSeek LLM 7B, 67B | dense | 4K | DeepSeek License |
-| Jan 2024 | DeepSeekMoE 16B | 16.4B / 2.8B (our count) | 4K | DeepSeek License |
-| Feb 2024 | DeepSeekMath 7B | dense | 4K | DeepSeek License |
-| May 2024 | DeepSeek-V2 | 236B / 21B | 128K | DeepSeek License |
-| May 2024 | DeepSeek-V2-Lite | 15.7B / 2.4B | 32K | DeepSeek License |
-| Jun 2024 | DeepSeek-Coder-V2 (and Lite) | 236B / 21B (16B / 2.4B) | 128K | DeepSeek License |
-| Sep 2024 | DeepSeek-V2.5 (and -1210) | 236B / 21B | 128K | DeepSeek License |
-| Dec 2024 | DeepSeek-V3 | 671B / 37B | 128K | DeepSeek License |
-| Jan 2025 | DeepSeek-R1, R1-Zero | 671B / 37B | 128K | MIT |
-| Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) | MIT plus the base model's license |
-| Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K | MIT |
-| Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K | unclear (MIT file, card cites DeepSeek License) |
-| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K | MIT |
-| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) | MIT (built on Qwen3-8B-Base, Apache-2.0) |
-| Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K | MIT |
-| Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K | MIT |
-| Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) | Apache-2.0 |
-| Dec 2025 | DeepSeek-V3.2, V3.2-Speciale | 671B / 37B | 128K | MIT |
-| Apr 2026 | DeepSeek-V4-Flash, V4-Pro (preview, with Base models) | 284B / 13B; 1.6T / 49B | 1M | MIT |
-| Jul, Aug 2026 | DeepSeek-V4-Flash-0731, V4-Pro-0813 | 284B / 13B; 1.6T / 49B | 1M | MIT |
-| Sep 2026 | DeepSeek-V4.1-Flash (Oct: -1017, Dec: -1214) | 552B + 196B Engram / 8B prefill, 16B decode | 1M | MIT |
+| Date | Model | Total / active | Context |
+|---|---|---|---|
+| Nov 2023 | DeepSeek-Coder 1.3B to 33B | dense | 16K |
+| Nov 2023 | DeepSeek LLM 7B, 67B | dense | 4K |
+| Jan 2024 | DeepSeekMoE 16B | 16.4B / 2.8B (our count) | 4K |
+| Feb 2024 | DeepSeekMath 7B | dense | 4K |
+| May 2024 | DeepSeek-V2 | 236B / 21B | 128K |
+| May 2024 | DeepSeek-V2-Lite | 15.7B / 2.4B | 32K |
+| Jun 2024 | DeepSeek-Coder-V2 (and Lite) | 236B / 21B (16B / 2.4B) | 128K |
+| Sep 2024 | DeepSeek-V2.5 (and -1210) | 236B / 21B | 128K |
+| Dec 2024 | DeepSeek-V3 | 671B / 37B | 128K |
+| Jan 2025 | DeepSeek-R1, R1-Zero | 671B / 37B | 128K |
+| Jan 2025 | R1-Distill (Qwen 1.5B to 32B, Llama 8B, 70B) | dense | 128K (config; trained at up to 32K) |
+| Mar 2025 | DeepSeek-V3-0324 | 671B / 37B | 128K |
+| Apr 2025 | DeepSeek-Prover-V2 7B, 671B | dense; 671B / 37B | 32K; 128K |
+| May 2025 | DeepSeek-R1-0528 | 671B / 37B | 128K |
+| May 2025 | DeepSeek-R1-0528-Qwen3-8B | 8B, dense | 128K (config) |
+| Aug 2025 | DeepSeek-V3.1 (Sep: Terminus) | 671B / 37B | 128K |
+| Sep 2025 | DeepSeek-V3.2-Exp | 671B / 37B | 128K |
+| Nov 2025 | DeepSeekMath-V2 | 671B class | 160K (config) |
+| Dec 2025 | DeepSeek-V3.2, V3.2-Speciale | 671B / 37B | 128K |
+| Apr 2026 | DeepSeek-V4-Flash, V4-Pro (preview, with Base models) | 284B / 13B; 1.6T / 49B | 1M |
+| Jul, Aug 2026 | DeepSeek-V4-Flash-0731, V4-Pro-0813 | 284B / 13B; 1.6T / 49B | 1M |
+| Sep 2026 | DeepSeek-V4.1-Flash (Oct: -1017, Dec: -1214) | 552B + 196B Engram / 8B prefill, 16B decode | 1M |
 
 The last row has two totals. The V4.1 paper counts 552B "backbone" parameters plus 196B in Engram memory tables. Do not add them into one figure without saying so; the tables are looked up, not multiplied like normal weights.
 
@@ -536,7 +499,7 @@ Second, the `max_position_embeddings` field is not the context length: V2-Lite's
 
 ## The families: main line and specialists
 
-The catalog has two kinds of models. The **main line** is the general chat model that DeepSeek serves through its API. The **specialists** are the side models, and most of them start from a main-line model.
+The catalog has two kinds of models. The **main line** is the general chat model. The **specialists** are the side models, and most of them start from a main-line model.
 
 {{FIG:families|DeepSeek models in six lanes. The main line runs along the top; reasoning, code, maths, vision and research models sit below it. Arrows show where one model was built on another, for example the 671B Prover-V2 on V3 and Math-V2 on V3.2-Exp.}}
 
@@ -547,24 +510,23 @@ Which model should you look at? It depends on what you want to do.
 | You want to... | Look at | Why |
 |---|---|---|
 | Learn DeepSeek's architecture | V3 (paper and reference code), then V2-Lite to run it | V3 is the base of most later models; V2-Lite has the same ideas at 16B |
-| Run the newest model yourself | V4.1-Flash-1214 or V4-Pro-0813 | Both MIT; V4.1-Flash uses 8B to 16B per token, V4-Pro is the largest |
+| Run the newest model yourself | V4.1-Flash-1214 or V4-Pro-0813 | V4.1-Flash uses 8B to 16B per token, V4-Pro is the largest |
 | Get R1-style reasoning on one GPU | R1-Distill-Qwen 7B to 32B, or R1-0528-Qwen3-8B | Dense, small, fine-tuned on R1's answers |
 | Study reinforcement learning for reasoning | R1 and R1-Zero, with the R1 paper | The reference case; [the page on R1](deepseek-4-r1-and-reasoning-by-rl.md) |
 | Study long context and sparse attention | V3.2, then V4 | [The page on sparse attention](deepseek-5-sparse-attention-and-v3-2.md) and [the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md) |
 | Prove theorems in Lean | Prover-V2 (7B or 671B) | Trained for formal proofs |
-| Read documents from images | DeepSeek-OCR 2 | Small (about 3B), Apache-2.0 |
+| Read documents from images | DeepSeek-OCR 2 | Small (about 3B) |
 | Generate and understand images | Janus-Pro 7B | One model for both directions |
-| Call a model over the internet | `deepseek-flash` in the API | V4.1-Flash-1214, the cheapest current option |
 
 > [!TAKEAWAYS]
 > - Every main DeepSeek model from V2 on is a mixture of experts; R1 and V3.1 have the same shape as V3 and differ only in training. V3.2 adds a small attention scorer.
 > - Counting parameters from the real `config.json` files reproduces the published total of every dense, V2 and V3 model, at the precision DeepSeek gives. V3.2 has 0.85B more for its scorer.
 > - V4-Pro (1.6T / 49B) is the largest DeepSeek model; V4.1-Flash has a 552B backbone plus 196B of Engram tables.
 > - V3's famous cost, $5.576M, is 2.788M GPU hours at $2 each. It covers the final training run only.
-> - The newest main model on 1 January 2027 is V4.1-Flash-1214, with the same `config.json` as the September model. No V4.1-Pro weights are public.
+> - The two later V4.1-Flash models have the same `config.json` as the first. Only the training changed.
 > - The side models flow back into the main line: code into V2.5, reasoning into V3.1, memory tables and vision into V4.1.
 
-**Next:** [Open code, closed data and API prices](deepseek-1-every-model-and-what-is-open.md#what-was-released-model-by-model) takes each released piece in turn: weights, inference code, training code, data, papers, infrastructure and the API.
+**Next:** [Open code and closed data](deepseek-1-every-model-and-what-is-open.md#what-was-released-model-by-model) takes each released piece in turn: inference code, training code, data, papers and infrastructure.
 
 ## References
 
@@ -577,34 +539,26 @@ Which model should you look at? It depends on what you want to do.
 7. DeepSeek-AI. [*DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*](https://arxiv.org/abs/2606.19348). 2026.
 8. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969). 2026.
 9. Model weights, cards and config files: [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai); code: [deepseek-ai on GitHub](https://github.com/deepseek-ai). Both read on 1 January 2027.
-10. DeepSeek API [change log](https://api-docs.deepseek.com/updates), read on 1 January 2027.
+10. DeepSeek API [change log](https://api-docs.deepseek.com/updates), for the 2026 updates. Read on 1 January 2027.
 11. SemiAnalysis. [*DeepSeek Debates*](https://semianalysis.com/2025/01/31/deepseek-debates/). 2025 (third-party estimate, cited only as such).
 
 <!--PAGE
 slug: deepseek-open-code-data-and-api
-title: "DeepSeek's Open Code, Closed Data and API Prices"
-description: "What DeepSeek released for each model: weights, licenses, inference code, kernels and papers. What it kept in-house. And the API names and prices over time."
+title: "DeepSeek's Open Code and Closed Data"
+description: "What each released piece of a model lets you do: weights, inference code, kernels and papers. What stays in-house, and why a server reuses a prompt."
 -->
 
-DeepSeek calls its models open source. [Part 1](deepseek-1-every-model-and-what-is-open.md#what-open-can-mean) gave the short answer: the weights are open, and the recipe is not. Here is the long answer, one released piece at a time. After that comes the API, where the same models are sold by the token.
+DeepSeek calls its models open source. [Part 1](deepseek-1-every-model-and-what-is-open.md#what-open-can-mean) gave the short answer: the weights are open, and the recipe is not. Here is the long answer, one released piece at a time. It ends with one idea from serving: why a server should not read the same text twice.
 
-The facts that can change were read on 1 January 2027: the license files, the DeepInfer README, the change log and the live price page. The page before this one, [every release in order](deepseek-1-every-model-and-what-is-open.md#the-lab-behind-the-models), has the models themselves.
+The page before this one, [every release in order](deepseek-1-every-model-and-what-is-open.md#the-lab-behind-the-models), has the models themselves.
 
 ## What was released, model by model
 
 The grid in Part 1 had three columns. The matrix has nine rows, one for each main release, and the sections after it take the columns one at a time.
 
-{{FIG:matrix|What DeepSeek released for nine main-line models. Papers and weights are always there; inference code is there from V2 on; training code and training data are never released, except narrow pieces for Coder and V4. The license changed from the DeepSeek License to MIT with R1.}}
+{{FIG:matrix|What DeepSeek released for nine main-line models. Papers and weights are always there; inference code is there from V2 on; training code and training data are never released, except narrow pieces for Coder and V4.}}
 
-### Weights and the three licenses
-
-Every DeepSeek main model has downloadable weights on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format, while the V4 chat models store their routed experts in 4-bit FP4 (the V4 Base models are FP8). [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
-
-{{FIG:licenses|When each kind of weight license first appeared on a DeepSeek model: the DeepSeek License from October 2023, MIT from R1 in January 2025 and for the V3 line from V3-0324, Apache-2.0 for some specialised models from late 2025, and MIT for all of V4.}}
-
-The DeepSeek License has more in its Attachment A than the two uses quoted in Part 1. It also forbids false information that harms others, discrimination, and fully automated decisions that harm people's legal rights. The governing law is the law of the People's Republic of China, with courts in Hangzhou.
-
-A third license appeared in November 2025. DeepSeekMath-V2, DeepSeek-OCR 2, the Engram code and the DeepInfer engine use **Apache-2.0**. Like MIT, it allows commercial use and changes. It adds a patent license: each contributor lets you use the patents that their own contribution needs. You lose that license if you sue over patents in the same work. If you pass the work on, you must also mark the files you changed and keep the notices.
+The weights come as files on Hugging Face, usually as both a Base model and a chat model. V3 and later models ship their main weights in FP8, an 8-bit number format. The V4 chat models store their routed experts in 4-bit FP4. [The page on running DeepSeek](deepseek-7-running-deepseek.md) shows what that means for memory.
 
 ### Inference code: how to run the weights
 
@@ -726,17 +680,17 @@ In the last week of February 2025, DeepSeek held an **Open Source Week**: "we'll
 
 These are parts of the real systems behind V3 and R1, not demos. DualPipe is a piece of the training: it is the pipeline schedule of V3's training run. EPLB is a piece of the serving: it copies the busiest experts to more GPUs. The full training program still stays closed.
 
-{{FIG:infra|DeepSeek's open infrastructure in five layers. Open Source Week in February 2025 released the storage, kernel, communication and balancing pieces. Later releases added serving (DeepInfer, DeepSpec, a demo chat client), more kernels (TileKernels, DeepSelect) and ports to Huawei Ascend chips.}}
+{{FIG:infra|DeepSeek's open infrastructure in five layers. Open Source Week in February 2025 released the storage, kernel, communication and balancing pieces. Later releases added serving (DeepInfer, DeepSpec), more kernels (TileKernels, DeepSelect) and ports to Huawei Ascend chips.}}
 
 The newer releases fill the gaps. **TileKernels** (April 2026) holds kernels for MoE routing, FP8 and FP4 quantization, Engram and mHC, V4's wider residual stream ([the page on V4 and V4.1](deepseek-6-v4-and-v4-1.md)). Its README says: "All of these kernels have already been used in our internal training and inference workloads." **DeepSpec** (June 2026) trains the draft models for speculative decoding. **DeepSelect** (September 2026) holds the top-k selection kernels for sparse attention.
 
-**DeepGEMM-Ascend** and **DeepEP-Ascend** (September 2026) port the main libraries to Huawei's Ascend 950 chips. That fits DeepSeek's own statement that the December 2026 model was trained on both NVIDIA and Ascend chips. The newest public repository on 1 January 2027 is **chat-demo** (November 2026), a demo chat client built on the API.
+**DeepGEMM-Ascend** and **DeepEP-Ascend** (September 2026) port the main libraries to Huawei's Ascend 950 chips. That fits DeepSeek's own statement that the December 2026 model was trained on both NVIDIA and Ascend chips. 
 
 ### The inference engine: a reversal
 
 One release shows how DeepSeek's position moved. In April 2025 it published a note called "The Path to Open-Sourcing the DeepSeek Inference Engine". It said its engine was "based on an early fork of vLLM from over a year ago", heavily changed and tied to internal tools. So DeepSeek decided not to release it. It chose to give features to the open engines vLLM and SGLang.
 
-Eighteen months later, on 16 October 2026, DeepSeek released **DeepInfer** under Apache-2.0. Its README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services". The release has limits. It supports one model, V4.1-Flash, on NVIDIA SM100 (Blackwell) GPUs and Ascend 950 chips, for offline inference only.
+Eighteen months later, on 16 October 2026, DeepSeek released **DeepInfer**. Its README calls it "the high-performance inference framework that powers DeepSeek's large-scale production services". The release has limits. It supports one model, V4.1-Flash, on NVIDIA SM100 (Blackwell) GPUs and Ascend 950 chips, for offline inference only.
 
 It leaves out "A KV cache system", the split between prefill and decode machines, and load balancing across replicas. The engine itself can run across many GPUs and machines. So you get the engine, but not the whole service around it. The README still lists these limits on 1 January 2027; an update of 28 November 2026 made the engine faster but did not add models. [The page on DeepInfer](deepseek-9-deepinfer.md) reads the engine in detail.
 
@@ -746,7 +700,7 @@ Now apply the OSI definition to DeepSeek's newest main model, V4.1-Flash, one re
 
 | OSI requirement | What DeepSeek provides | Our reading |
 |---|---|---|
-| Parameters under open terms | Full weights, MIT | Yes |
+| Parameters under open terms | Full weights | Yes |
 | Code to run the system | Reference inference code, encoder, DeepInfer, kernels | Yes |
 | Code to train the system | Not released; some kernels and balancers are | No |
 | Code to process and filter data | Not released | No |
@@ -756,91 +710,41 @@ Three lines of five say no. So the models are open weights, not open source AI b
 
 {{SK:d1_balance|In short: four things are public and three stay in-house. With the public side you can use and change a model. Without the other side you cannot make it again.}}
 
-## The API: what DeepSeek serves, and at what price
+## One idea from serving: do not read the same text twice
 
-DeepSeek also sells access to its models through an API, a web service that programs can call. The API follows the OpenAI request format at `https://api.deepseek.com`. Since V3.1 (August 2025) it also accepts the Anthropic request format at `https://api.deepseek.com/anthropic`.
+Open weights mean that you can be the server. So one idea from DeepSeek's own service is worth knowing.
 
 > [!DEFINITION] Context caching (cache hit and cache miss)
-> Many requests start with the same text, such as a long system prompt. The server can keep the work it did on that text and reuse it. Tokens served from this store are a **cache hit** and cost much less. New tokens are a **cache miss**. DeepSeek launched context caching on disk in August 2024.
+> Many requests start with the same text, such as a long system prompt. The server can keep the work it did on that text and reuse it. Tokens served from this store are a **cache hit**. New tokens are a **cache miss**, and the model must process them. DeepSeek launched context caching on disk in August 2024.
 
-### Which model is behind each name
+### Count what is read and what is written
 
-The model names in the API do not always match the model names on Hugging Face, and they changed often.
-
-| From | Name | Model behind it |
-|---|---|---|
-| May 2024 | `deepseek-chat`, `deepseek-coder` | V2, then V2-0628 and Coder-V2 |
-| Sep 2024 | `deepseek-chat` | V2.5, then V2.5-1210 |
-| Dec 2024 | `deepseek-chat` | V3, then V3-0324 (March 2025) |
-| Jan 2025 | `deepseek-reasoner` | R1, then R1-0528 (May 2025) |
-| Aug 2025 | `deepseek-chat` and `deepseek-reasoner` | V3.1 without and with thinking, then Terminus, V3.2-Exp and V3.2 |
-| Apr 2026 | `deepseek-v4-flash`, `deepseek-v4-pro` | V4 preview; the old names route to V4-Flash and retire on 24 July 2026 |
-| Jul, Aug 2026 | same | V4-Flash-0731, V4-Pro-0813 |
-| Sep 2026 | `deepseek-flash` | V4.1-Flash; V4-Flash names route here |
-| Oct 2026 | `deepseek-flash`, `deepseek-v4-pro` | V4.1-Flash-1017 and V4-Pro-0813 |
-| 14 Dec 2026 (now) | `deepseek-flash`, `deepseek-v4-pro` | V4.1-Flash-1214 and V4-Pro-0813 |
-
-In September 2026 DeepSeek first said that V4-Pro requests would move to V4.1-Flash. It then changed its mind: "we have decided to continue providing API services for DeepSeek V4 Pro after September 14, 2026". So two models are served today.
-
-We read the live "Models & Pricing" page on 1 January 2027. Both models have a context of 1M tokens and a maximum output of 384K tokens. Only `deepseek-flash` reads images. The old names `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` still work, but the server answers them with V4.1-Flash-1214.
-
-The API also grew beyond the model. On 13 November 2026 DeepSeek opened the tools of its own chat app to developers: web search, file input, URL reading, OCR and speech. On 25 December it added image search.
-
-### How a bill is counted
-
-The bill for calling a model has three kinds of tokens. Each kind has its own price for one million tokens. The tools have separate prices: a direct call to the Search API costs $0.75 per 1,000 requests, for example. A search that the model itself starts on the server adds only its tokens.
+A request has three kinds of tokens. Input tokens are hits or misses. Output tokens are written one by one, and the thinking text counts as output too. Only misses and output need new work from the model. So the first question about any app is: what share of its input is a hit?
 
 $$
-C = \frac{T_{\text{hit}}\, p_{\text{hit}} + T_{\text{miss}}\, p_{\text{miss}} + T_{\text{out}}\, p_{\text{out}}}{10^{6}}
+h = \frac{T_{\text{hit}}}{T_{\text{hit}} + T_{\text{miss}}}
 $$
 
-$$C$$ is the cost in dollars. $$T_{\text{hit}}$$ is the number of input tokens that were a cache hit. $$T_{\text{miss}}$$ is the number of input tokens that were a cache miss. $$T_{\text{out}}$$ is the number of output tokens, and the tokens of the thinking text count too. Each $$p$$ is the price of one million tokens of that kind. The division by $$10^{6}$$ turns "per million tokens" into "per token".
+$$h$$ is the hit rate, a number between 0 and 1. $$T_{\text{hit}}$$ is the number of input tokens served from the cache, and $$T_{\text{miss}}$$ is the number that the model must read. The bottom is all of the input. The formula is only a definition: hits divided by everything that was sent.
 
-The rule is DeepSeek's: the [pricing page](https://api-docs.deepseek.com/quick_start/pricing) says "the expense = number of tokens × price". We wrote it out for the three kinds of tokens. If you forget the first term's low price, you overestimate the bill of an agent, which sends the same context again and again.
+A tiny example: a prompt of 10 tokens, where the first 8 were seen before. Then $$h = 8 / 10 = 0.8$$, and the model reads 2 tokens.
 
-A tiny example: one job reads 2 million new tokens and writes 1 million. With an input price of $0.30 and an output price of $1.20, the cost is $$(2{,}000{,}000 \times 0.30 + 1{,}000{,}000 \times 1.20) / 10^{6} = 0.60 + 1.20 = \$1.80$$.
+Now a larger, invented case. An app sends 10,000 requests a day. Each one has 2,000 input tokens, of which 1,500 are the same system prompt, and gets 500 output tokens. Per day that is 15M hits, 5M misses and 5M output tokens.
 
-Now a real case, with the peak prices of `deepseek-flash`, as listed on 1 January 2027. Say an app sends 10,000 requests a day. Each request has 2,000 input tokens, of which 1,500 are a cached system prompt, and 500 output tokens. Per day that is 15M cache-hit tokens, 5M cache-miss tokens and 5M output tokens.
+The hit rate is $$15 / (15 + 5) = 75\%$$. The app sends 20M input tokens, and the model reads only 5M of them. This is the best case: a real cache can drop text that was not used for a while.
 
-The bill is $$15 \times 0.006 + 5 \times 0.30 + 5 \times 1.20 = 0.09 + 1.50 + 6.00 = \$7.59$$ per day. This is the bill if every request comes in peak hours. At off-peak hours it would be half, about $3.80. The 1,500 hits are an assumption, because the cache is "best-effort". With no hit at all, the day costs $$20 \times 0.30 + 5 \times 1.20 = \$12.00$$.
+Output gets no such help. Each new token needs its own pass through the model. So an app that sends the same rules again and again gains a lot from a cache. An app that reads new documents gains almost nothing.
 
-In this example output is most of the bill, and the cached prompt costs almost nothing. An app that reads long new documents and writes little would pay mostly for input.
+The match must start at the first token, and [the page on the late-2026 models](deepseek-late-2026-releases.md#why-an-agent-reads-the-same-text-again-and-again) shows why, with an agent as the example.
 
-### Prices over time
-
-All prices below are in US dollars per one million tokens. They come from DeepSeek's pricing page and its archived copies.
-
-{{FIG:prices|DeepSeek API prices per million tokens from November 2024 to 1 January 2027. The default model's output price rose with V3 and V3.1, fell to $0.42 with V3.2-Exp and to $0.28 with V4-Flash, and is $1.20 at peak for V4.1-Flash. The premium line is R1, then V4-Pro, drawn first at its discounted price of $0.87. The dashed parts are not confirmed, because we found no archived price page.}}
-
-| From | Model | Input, cache hit | Input, cache miss | Output |
-|---|---|---|---|---|
-| Nov 2024 (earliest capture) | V2.5 | $0.014 | $0.14 | $0.28 |
-| 26 Dec 2024 to 8 Feb 2025 | V3, at V2's prices | $0.014 | $0.14 | $0.28 |
-| 20 Jan 2025 | R1 | $0.14 | $0.55 | $2.19 |
-| 8 Feb 2025 | V3 | $0.07 | $0.27 | $1.10 |
-| 5 Sep 2025 | V3.1, one price for both modes | $0.07 | $0.56 | $1.68 |
-| 29 Sep 2025 | V3.2-Exp (and V3.2 from December) | $0.028 | $0.28 | $0.42 |
-| 24 Apr 2026 | V4-Flash | $0.028 | $0.14 | $0.28 |
-| 24 Apr 2026 | V4-Pro, list price | $0.145 | $1.74 | $3.48 |
-| 26 Apr 2026 | V4-Pro, the price with 75% off (made permanent on 22 May) | $0.003625 | $0.435 | $0.87 |
-| 16 Aug 2026, peak | V4-Flash-0731 | $0.014 | $0.44 | $1.32 |
-| 16 Aug 2026, peak (still the price on 1 Jan 2027) | V4-Pro-0813 | $0.044 | $1.32 | $3.96 |
-| 10 Sep 2026, peak (still the price on 1 Jan 2027) | V4.1-Flash (`deepseek-flash`) | $0.006 | $0.30 | $1.20 |
-
-The 24 April 2026 rows show the launch prices. Two days later, on 26 April 2026, DeepSeek cut every cache-hit price to one tenth, so the V4-Flash cache hit became $0.0028. V4-Pro was sold at 75% off from 25 April, [one day after its launch](https://www.ithome.com/0/943/528.htm). On 22 May DeepSeek wrote "We are making our discount permanent!", but the price list of August replaced that price. From 16 August 2026, prices have a peak and an off-peak level: "Off-peak rates are half of the peak rates". Peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday, except on Chinese public holidays. An earlier off-peak discount (16:30 to 00:30 UTC) ran in 2025 and ended on 5 September 2025.
-
-The two October and December updates of V4.1-Flash did not change the price. The change log of 14 December 2026 says "The API calling method and pricing remain unchanged".
-
-> [!WARNING] Prices change often
-> DeepSeek changed prices at least eight times in two years, both up and down. One gap is also open: we found no archived pricing page between late May and mid-August 2026. So we cannot confirm that V4 prices stayed the same in that window. Always read the live pricing page before you plan a budget.
+{{SCENE:ds_p11_prefix|A cache at work, with numbers of another example: an agent sends 20 requests, each with the whole text so far. Blue text is found in the cache, pink text must be processed. Now put a clock near the start: the words after it have not changed, but none of them can be reused.}}
 
 > [!TAKEAWAYS]
-> - Weights: every main model is downloadable. The DeepSeek License covered them until the first V3; MIT covers R1 and every main model from V3-0324 on; some side models use Apache-2.0.
+> - Weights: every main model is downloadable. You can run it, fine-tune it and distill it.
 > - Inference code: reference PyTorch code from V3 on, a prompt encoder from V3.2 on, and open engines such as vLLM, SGLang and llama.cpp.
 > - Training code and data: never released for a main model. The exceptions are a Coder fine-tuning script, ESFT and DeepSpec.
 > - Infrastructure: FlashMLA, DeepEP, DeepGEMM, DualPipe, EPLB and 3FS since February 2025, and DeepInfer since October 2026, for V4.1-Flash and offline inference only.
-> - A bill is tokens times price for three kinds of tokens: cache hit, cache miss and output. A cached token costs far less than a new one.
-> - On 1 January 2027 the API serves `deepseek-flash` (V4.1-Flash-1214, $0.30 input and $1.20 output per million tokens at peak) and `deepseek-v4-pro` (V4-Pro-0813); off-peak prices are half.
+> - A cached prompt is not read again. In our example 75% of the input is a hit, so the model reads 5M of 20M tokens.
 
 **Next:** [The V3 architecture](deepseek-2-the-v3-architecture.md) opens the model that most of this catalog is built on. It covers many small experts, latent attention and load balancing without an extra loss. It also counts exactly where V3's 671 billion parameters live.
 
@@ -854,8 +758,7 @@ The two October and December updates of V4.1-Flash did not change the price. The
 6. DeepSeek-AI. [*DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*](https://arxiv.org/abs/2512.02556). 2025.
 7. DeepSeek-AI. [*DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*](https://arxiv.org/abs/2606.19348). 2026.
 8. DeepSeek-AI. [*DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression*](https://arxiv.org/abs/2609.19969). 2026.
-9. Model weights and cards: [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai); code: [deepseek-ai on GitHub](https://github.com/deepseek-ai); the [DeepSeek License Agreement](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/LICENSE-MODEL); the [R1 model card](https://huggingface.co/deepseek-ai/DeepSeek-R1); the [V4.1-Flash-1214 model card](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
-10. Infrastructure: [open-infra-index](https://github.com/deepseek-ai/open-infra-index) (Open Source Week and the inference engine note), [DeepInfer](https://github.com/deepseek-ai/DeepInfer), [TileKernels](https://github.com/deepseek-ai/TileKernels), [DeepSpec](https://github.com/deepseek-ai/DeepSpec), [chat-demo](https://github.com/deepseek-ai/chat-demo).
-11. API: [change log](https://api-docs.deepseek.com/updates), [pricing](https://api-docs.deepseek.com/quick_start/pricing), [V3-0324 release note](https://api-docs.deepseek.com/news/news250325), [V4.1-Flash release note](https://api-docs.deepseek.com/news/news260910), [V4.1-Flash-1214 release note](https://api-docs.deepseek.com/news/news261214). The V4-Pro discount: [DeepSeek's channel, 22 May 2026](https://t.me/s/deepseek_ai?before=81) and [Engadget's report with the prices](https://www.engadget.com/2180062/deepseek-permanently-reduces-the-price-of-its-flagship-v4-model-by-75-percent/). Read on 1 January 2027.
+9. Model weights and cards: [deepseek-ai on Hugging Face](https://huggingface.co/deepseek-ai); code: [deepseek-ai on GitHub](https://github.com/deepseek-ai); the [R1 model card](https://huggingface.co/deepseek-ai/DeepSeek-R1); the [V4.1-Flash-1214 model card](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
+10. Infrastructure: [open-infra-index](https://github.com/deepseek-ai/open-infra-index) (Open Source Week and the inference engine note), [DeepInfer](https://github.com/deepseek-ai/DeepInfer), [TileKernels](https://github.com/deepseek-ai/TileKernels), [DeepSpec](https://github.com/deepseek-ai/DeepSpec).
+11. DeepSeek API Docs. [*Context Caching*](https://api-docs.deepseek.com/guides/kv_cache).
 12. Open Source Initiative. [*The Open Source AI Definition 1.0*](https://opensource.org/ai/open-source-ai-definition). 2024.
-13. SemiAnalysis. [*DeepSeek Debates*](https://semianalysis.com/2025/01/31/deepseek-debates/). 2025 (third-party estimate, cited only as such).

@@ -32,7 +32,7 @@ An inference engine turns a weights file into a service. It prefills prompts, de
 
 Its page on [the KV cache](llm-inference-2-kv-cache.md) covers what a model stores for each token. Its page on [vLLM](llm-inference-3-vllm.md) shows how vLLM pages that store and schedules steps. The page on [SGLang and vLLM](llm-inference-5-sglang-vs-vllm.md) explains SGLang's radix tree. The page on [more than one GPU](llm-inference-7-beyond-one-gpu.md) explains expert parallelism and split prefill and decode.
 
-DeepInfer is published under the Apache-2.0 licence, version 0.1.0, marked "Beta". We read commit `cdd32f0` of 16 December 2026, the newest one on 1 January 2027. The README is short and exact about scope:
+DeepInfer is published as version 0.1.0, marked "Beta". We read commit `cdd32f0` of 16 December 2026, the newest one on 1 January 2027. The README is short and exact about scope:
 
 ```text
 DeepInfer/README.md @ cdd32f0, lines 3-7 and 33-42
@@ -417,7 +417,7 @@ vLLM's balancer lives in `vllm/distributed/eplb/`. Its policy file says it is "a
 **That is the main idea.** DeepInfer serves one model, so it can fix everything around that model. Steps are pure, and a vote keeps the GPUs together. A token costs 890 bytes, and each sequence has one fixed slot. Experts are spread wide, and the busy ones get copies.
 
 > [!TAKEAWAYS]
-> - DeepInfer is DeepSeek's production engine, released on 20 October 2026 under Apache-2.0, eighteen months after DeepSeek said it would not release its full engine.
+> - DeepInfer is DeepSeek's production engine, released on 20 October 2026, eighteen months after DeepSeek said it would not release its full engine.
 > - The release is an offline Python library for one model, DeepSeek-V4.1-Flash, on NVIDIA SM100 or Huawei Ascend 950. There is no web server in it.
 > - About 60,600 lines at commit `cdd32f0`: 89% Python (with 24,000 lines of TileLang kernels) and a C++ engine core; 22 files still say "Derived from vLLM".
 > - There is one process for each data-parallel rank. Every step is all prefill or all decode, chosen by a vote every 70 or 100 decode steps.

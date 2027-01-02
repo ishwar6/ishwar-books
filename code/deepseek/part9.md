@@ -32,7 +32,7 @@ An inference engine turns a weights file into a service. It prefills prompts, de
 
 Its page on [the KV cache](llm-inference-2-kv-cache.md) covers what a model stores for each token. Its page on [vLLM](llm-inference-3-vllm.md) shows how vLLM pages that store and schedules steps. The page on [SGLang and vLLM](llm-inference-5-sglang-vs-vllm.md) explains SGLang's radix tree. The page on [more than one GPU](llm-inference-7-beyond-one-gpu.md) explains expert parallelism and split prefill and decode.
 
-DeepInfer is published under the Apache-2.0 licence, version 0.1.0, marked "Beta". We read commit `cdd32f0` of 16 December 2026, the newest one on 1 January 2027. The README is short and exact about scope:
+DeepInfer is published as version 0.1.0, marked "Beta". We read commit `cdd32f0` of 16 December 2026, the newest one on 1 January 2027. The README is short and exact about scope:
 
 ```text
 DeepInfer/README.md @ cdd32f0, lines 3-7 and 33-42
@@ -417,7 +417,7 @@ vLLM's balancer lives in `vllm/distributed/eplb/`. Its policy file says it is "a
 **That is the main idea.** DeepInfer serves one model, so it can fix everything around that model. Steps are pure, and a vote keeps the GPUs together. A token costs 890 bytes, and each sequence has one fixed slot. Experts are spread wide, and the busy ones get copies.
 
 > [!TAKEAWAYS]
-> - DeepInfer is DeepSeek's production engine, released on 20 October 2026 under Apache-2.0, eighteen months after DeepSeek said it would not release its full engine.
+> - DeepInfer is DeepSeek's production engine, released on 20 October 2026, eighteen months after DeepSeek said it would not release its full engine.
 > - The release is an offline Python library for one model, DeepSeek-V4.1-Flash, on NVIDIA SM100 or Huawei Ascend 950. There is no web server in it.
 > - About 60,600 lines at commit `cdd32f0`: 89% Python (with 24,000 lines of TileLang kernels) and a C++ engine core; 22 files still say "Derived from vLLM".
 > - There is one process for each data-parallel rank. Every step is all prefill or all decode, chosen by a vote every 70 or 100 decode steps.
@@ -521,6 +521,8 @@ $ python part9_toys.py   (results/part9_toys_stdout.txt, the choice for each gra
 ```
 
 Check one line by hand: $$13.69 / 12.0 = 1.141$$ expected tokens for each millisecond. The best plan checks 16 tokens. Those are the 4 real tokens and the 12 best guesses: all 5 for each of the two confident requests, and 1 for each chat request. Their chances, before rounding, add up to 3.92, 4.27, 0.80 and 0.70, which is 9.69, and the 4 real tokens make 13.69. Checking all 24 tokens gives $$15.08 / 15.6 = 0.967$$, which is 15% lower than the peak.
+
+{{SCENE:ds_p9_sorted|The plan of the toy, step by step. Twenty guesses of four requests move into one row, sorted by their chance to survive. Then a wall cuts the row. Try a pass of 8, 16 and 24 tokens: the middle one brings the most tokens for each millisecond.}}
 
 {{SK:d9_funnel|In short: of 20 guessed tokens in the toy, the engine checks the 12 most likely ones, and it expects 9.69 of them to survive.}}
 
@@ -643,13 +645,13 @@ vLLM and SGLang both ship working transfer paths. vLLM has KV connectors for NIX
 
 ## What changed after the release
 
-DeepInfer did not stand still after 20 October. The README has a news entry dated 28 November 2026, and the commit of 1 December carries the code for it. Four changes matter for this page.
+DeepInfer did not stand still after 20 October. The README has a news entry dated 28 November 2026, and the commit of 1 December carries the code for it. Three changes matter for this page.
 
 The first is Ascend. The entry lists "systematic optimizations for Ascend 950DT NPUs": "fused attention, Mega Gate, Mega-MHC", batch-invariant inference and deterministic sampling. The README now has benchmark charts for Ascend 950 too.
 
 The second is the runtime. The entry says the engine now captures "target sampling and verification in device graphs", and that prefill post-processing overlaps with model execution. That is the CPU overlap from the section above, now on both kinds of step.
 
-The third is a rule we met on the page before: the spare places of a sliding-window ring went from 6 to 16. The fourth is in the Q&A. Its revenue figure changed from one number to two, one for each kind of chip. The section on DeepSeek's reports below gives them.
+The third is a rule we met on the page before: the spare places of a sliding-window ring went from 6 to 16.
 
 The engine also depends on libraries that DeepSeek published in the same months. They are DeepJIT, DeepSelect, deepseek-recipe and the two Ascend kernel libraries. [The page under the late-2026 models](deepseek-late-2026-releases.md#the-ports-to-huawei-ascend) explains the kernels.
 
@@ -713,7 +715,7 @@ A small case first: with $$k = 2$$ and $$a = 0.5$$, a step gives $$\tau = 1 + 2 
 > [!WARNING]
 > The acceptance rate of 75% is an input, not a measurement. The examples README says the decode curves use "an assumed 75% per-token draft acceptance ... not a measured acceptance rate". The benchmark script goes further and prints throughput as if every draft token were accepted, which it calls "full-acceptance accounting". The script also forces a balanced load on the experts and uses random Engram lookups. Real traffic with lower acceptance or worse balance would give lower numbers.
 
-The Q&A adds system-level figures. One cluster serves 155 trillion tokens in a day. At the off-peak price, revenue for each accelerator-hour is US$47.5 for SM100 and US$17.6 for the Ascend 950DT setup. The version of 3 November gave one figure, US$38 for each GPU-hour. The Q&A also says load balancing reaches "roughly 80% of a perfectly balanced offline benchmark".
+The Q&A adds system-level figures. One cluster serves 155 trillion tokens in a day. The Q&A also says load balancing reaches "roughly 80% of a perfectly balanced offline benchmark".
 
 For scale, the February 2025 write-up for V3 and R1 reported 608 billion input tokens and 168 billion output tokens in one day, on H800s. The two are not measured the same way, so do not divide one by the other.
 
@@ -732,8 +734,6 @@ For scale, the February 2025 write-up for V3 and R1 reported 608 billion input t
 | Parallelism | DP attention + EP, context parallelism as an option, no TP | TP, PP, DP, EP, context parallelism | TP, PP, DP attention, EP, context parallelism |
 | Expert balancing | built in as GPU kernels; plan interval 0 by default | EPLB, off by default | EPLB, behind `--enable-eplb` |
 | Speculative decoding | DSpark; confidence-scheduled lengths behind a flag | DSpark, EAGLE, n-gram, others; adaptive verification for DSpark behind a flag | DSpark, EAGLE, n-gram, others; a DSpark planner |
-| Licence | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Maturity | v0.1.0 "Beta", first commit 20 October 2026, used in DeepSeek's production by its README | many releases, wide community | many releases, wide community |
 
 vLLM and SGLang are general engines: they must serve hundreds of models on many kinds of chip. DeepInfer serves one model on two.
 
@@ -776,7 +776,7 @@ vLLM and SGLang are general engines: they must serve hundreds of models on many 
 
 Repositories read, without building or running them: DeepInfer `cdd32f0ce5827ccdb817745d961d27c5353ec61e` (16 December 2026), vLLM `v0.36.0` (`770a0d5e`, released 25 December 2026), SGLang `v1.0.1` (`48602b70`, released 22 December 2026). The first version of these two pages read DeepInfer `a679bb8` (3 November 2026), vLLM v0.33.0 and SGLang v0.5.23.
 
-What changed in DeepInfer between the two commits, as far as these pages are concerned: the spare places of a sliding-window ring went from 6 to 16, the two greedy steps of the expert balancer moved from `eplb/policy.py` into TileLang kernels, and the variable-length planner now scores one candidate for each graph size. Prefill steps also got the CPU overlap, and Ascend got batch-invariant inference, deterministic sampling and published charts. The revenue figure in the Q&A changed as well.
+What changed in DeepInfer between the two commits, as far as these pages are concerned: the spare places of a sliding-window ring went from 6 to 16, the two greedy steps of the expert balancer moved from `eplb/policy.py` into TileLang kernels, and the variable-length planner now scores one candidate for each graph size. Prefill steps also got the CPU overlap, and Ascend got batch-invariant inference, deterministic sampling and published charts.
 
 The GitHub API gives 16 October 2026 as the repository's creation date; the first commit is dated 20 October 2026. DeepSeek's linked Zhihu article was not readable by our tools, so we rely on the Q&A document in the repository.
 

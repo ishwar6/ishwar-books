@@ -239,6 +239,8 @@ An answer gets 1 point if the boxed answer is right. It gets 1 more point if the
 
 Check it with a pencil. The mean is $$(2 + 1 + 1 + 0) / 4 = 1$$. The squared distances from the mean are 1, 0, 0 and 1, which average to 0.5. The standard deviation is $$\sqrt{0.5} = 0.707$$. So answer 1 gets $$(2 - 1) / 0.707 = +1.414$$ and answer 4 gets $$-1.414$$. Answers 2 and 3 sit exactly at the mean and get 0.
 
+{{SCENE:ds_p10_advantage|The same group as a landscape: four rewards, and a flat sheet at their mean. Bars above the sheet get a positive advantage, bars below it a negative one. Press “1, 1, 1, 1” and every push is gone. Or change one reward and watch the sheet move, and all four advantages with it.}}
+
 {{SK:d4_line|In short: the best answer sits one point above the group mean and the worst one point below. Divide by the spread, 0.707, and the advantages are +1.414 and −1.414.}}
 
 Answer 4 holds the right number, 56, and still gets the worst score. It wrote no box and no tags, so no rule can check it. This is not a bug in the toy. A rule-based reward pays only for answers it can verify, and the model learns that format quickly.
@@ -735,6 +737,8 @@ R1-Zero proved a point. It was not a product. Its thinking mixed languages and l
 > [!DEFINITION] Rejection sampling
 > Sample many answers per prompt, keep only the good ones (checked by rules or a judge), and throw the rest away. The kept answers become SFT data.
 
+{{SCENE:ds_r5_sieve|Rejection sampling on a small scale. In our own run, a small model wrote 80 answers to 10 problems, and they fall through five sieves: finished, right, one language, no long paragraph, no code block. 39 reach the floor. Four of the problems lose all their answers, so they teach nothing.}}
+
 {{FIG:pipeline|The four stages of DeepSeek-R1, and the checkpoint each one produces. Stage 3 starts again from V3-Base, with data written by the Dev2 checkpoint.}}
 
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, Nature version (arXiv v2) · §3 · page 6
@@ -915,6 +919,8 @@ $$
 
 $$o$$ is now an answer of the teacher, and $$\pi_\theta$$ is the student. If the student gives two teacher tokens the probabilities 0.5 and 0.8, the loss is $$(0.693 + 0.223) / 2 = 0.458$$. Compare the weight of the push on each token. In GRPO it is the advantage, and it is 0 when a whole group fails. Here it is 1 for every token. So a small model learns even from questions that it never solves itself.
 
+{{SCENE:ds_r6_samples|Why copying written answers works. A made-up teacher gives three tokens the chances 0.7, 0.2 and 0.1, but the student only sees sampled tokens. With 10 samples the piles miss the frames. Press 1,000 and they fill them: enough text carries the teacher’s chances.}}
+
 A 1.5B model at 28.9% on AIME, three times GPT-4o's 9.3%, from SFT on a teacher's answers. But the more important experiment asked a sharper question. Could a 32B model reach the same level with its own large-scale RL, like R1-Zero did?
 
 {{FIG:distill|The same Qwen2.5-32B base, trained two ways. Distillation from R1 wins on all four benchmarks.}}
@@ -938,7 +944,7 @@ The R1 series explains what distillation is and repeats it on a small model in [
 
 ## The Nature version: cost, data and safety
 
-The arXiv preprint of January 2025 said nothing about cost. The Nature paper of September 2025, with its supplement, did. These numbers are the most quoted, and the most misquoted, part of the R1 story.
+The arXiv preprint of January 2025 said nothing about cost. The Nature paper of September 2025, with its supplement, did. They are a good exercise in what a cost claim covers.
 
 > [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, Nature version (arXiv v2) · Supplementary B.4.4 · page 35
 > [![The Training Cost section: A100 GPUs for experiments with a smaller 30B model, 64*8 H800 GPUs for R1-Zero over about 198 hours, the same GPUs for R1 over about 80 hours, and 5K GPU hours for the SFT datasets](/img/deepseek/papers/p4-r1-cost-text.png)](/img/deepseek/papers/p4-r1-cost-text.png)
@@ -951,14 +957,7 @@ The arXiv preprint of January 2025 said nothing about cost. The Nature paper of 
 >
 > Notice the first sentence too. The 30B experiments on A100s came first, and their cost is not in the total. Neither are the failed PRM and MCTS attempts.
 
-> [!PAPER] DeepSeek-AI (2025), DeepSeek-R1, Nature version (arXiv v2) · Supplementary Table 7 · page 37
-> [![Table 7: training costs of DeepSeek-R1 at an H800 rental price of 2 dollars per GPU hour: R1-Zero 101K hours or 202K dollars, SFT data creation 5K or 10K dollars, R1 41K or 82K dollars, total 147K hours or 294K dollars](/img/deepseek/papers/p4-r1-cost-table.png)](/img/deepseek/papers/p4-r1-cost-table.png)
->
-> **What it says:** "Training costs of DeepSeek-R1, assuming the rental price of H800 is $2 per GPU hour": 101K + 5K + 41K = 147K H800 GPU hours, or $294K.
->
-> **What it means:**
->
-> Like [V3's $5.576M](deepseek-3-training-v3.md), this is a rental-equivalent price for GPUs DeepSeek owns, not money that left a bank account. And it is the cost *on top of* V3-Base. Without the base model, there is nothing to run RL on.
+The supplement adds these hours up: 101K for R1-Zero, 5K for the SFT data and 41K for R1, so 147K in total. At an assumed rental price of $2 per GPU hour, that is $294K (Supplementary Table 7, page 37). Like [V3's $5.576M](deepseek-3-training-v3.md), it is a rental value, not money that left a bank account.
 
 {{FIG:cost|R1's reinforcement learning and SFT data cost 147K GPU hours. All of the training of V3 cost 2,788K. Neither figure counts research runs.}}
 
@@ -972,7 +971,7 @@ R1 on top of V3, as a share of the V3 figure: 5.3%  (our arithmetic)
 ```
 
 > [!WARNING] "R1 cost $294K"
-> That headline is true only as written in the paper. It means 147K H800 GPU hours for R1's own RL and SFT data, priced at $2 per hour. It excludes the training of V3 ($5.576M on the same terms, itself excluding research), the 30B preparation runs and all failed experiments. The 5.3% share above is our arithmetic, not DeepSeek's.
+> This number sits *on top of* V3-Base, and without the base model there is nothing to run RL on. It leaves out the training of V3, the 30B preparation runs and all failed experiments.
 
 The Nature version also disclosed things the preprint did not. V3-Base was trained on "plain web pages and e-books, without incorporating any synthetic data", though DeepSeek notes that some web pages hold OpenAI-generated answers. The RL data is described by domain. It holds 26K maths questions, 17K programming problems plus 8K bug fixes, 22K STEM multiple-choice questions and 15K logic problems. General helpfulness and harmlessness prompts complete it.
 

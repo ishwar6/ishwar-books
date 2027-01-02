@@ -113,6 +113,8 @@ Why bother? The paper says MTP "densifies the training signals" and "may enable 
 >
 > So at each step, the main model writes token $$n$$ and the MTP module guesses token $$n+1$$. In the next pass, the main model checks that guess while it computes the following token. If the guess is accepted, two tokens come out of one pass. If it is rejected, the main model's own token is used and only the guess is lost. The report does not give its exact acceptance rule. When tokens are sampled, a rejected guess needs a corrected draw, which the same Part 4 explains.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ds_p2_drafts"></div><figcaption>How guesses save passes. Each stair is one pass of the main model. A tall block is a settled word, a flat block is a guess. Compare no guesses, good guesses, and a wrong first guess: even then, nothing but the guess is lost.</figcaption></figure>
+
 Let $$p$$ be the chance that the draft token is accepted. A step then gives 2 tokens with chance $$p$$ and 1 token with chance $$1 - p$$. The mean is $$2p + (1 - p)$$:
 
 $$

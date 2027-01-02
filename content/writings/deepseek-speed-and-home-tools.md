@@ -214,8 +214,6 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 
 | Goal | Setup | Memory | Reported speed |
 |---|---|---|---|
-| Try current DeepSeek | API: `deepseek-flash` (V4.1-Flash-1214) | none | n/a; peak price $0.006 / $0.30 / $1.20 per 1M tokens (cache-hit input / input / output), half off-peak |
-| Try the biggest model | API: `deepseek-v4-pro` (V4-Pro-0813) | none | n/a; peak $0.044 / $1.32 / $3.96 per 1M |
 | Learn reasoning on a laptop | R1 distill 7B or 8B, Ollama | about 5 GB + cache | measure it yourself |
 | Better laptop reasoning | R1 distill 14B or 32B, 4-bit | 9 or 20 GB + cache | measure it yourself |
 | Modern DeepSeek at home | V4-Flash at 2 bits with ds4, 128 GB Mac or DGX Spark | about 87 GB file (81 GiB, ds4's own format) | 39.35 tok/s (M5 Max), 18.05 (Spark), at 2K context (ds4 project) |
@@ -226,14 +224,13 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 | V4.1-Flash at home | ds4 with SSD streaming on a 128 GB machine, or the Unsloth GGUF | 341 GiB of disk for ds4; 233.0 GB for UD-IQ1_S | about 9.3 tok/s on one DGX Spark (ds4 project); none from Unsloth |
 
 > [!TIP] In production
-> Pick by the job, not by the model's fame. For a product, start with the API and compare its bill with the cost of hardware at your own volume. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
+> Pick by the job, not by the model's fame. For privacy at home, V4-Flash on a 128 GB machine is the best current balance. For learning how the full V3 works, a quantized file on a big Mac or a CPU server is enough.
 
 <details><summary>Research notes: what we could not verify on this page</summary>
 
 - We found no tokens-per-second result for V4.1-Flash from Unsloth as of 1 January 2027. Its "64GB of RAM + VRAM" for the 1-bit file is a memory claim with no speed beside it.
 - Unsloth's January 2025 blog post and the TweakTown article (448 GB of RAM, under 200 W for R1 on an M3 Ultra) block automated readers. We quote Unsloth's speeds through secondary pages and leave out the TweakTown numbers.
 - The KTransformers numbers for V3 and R1 are from its own tutorial of 2025. We found no independent test of the same setup.
-- In September 2026 an announcement said `deepseek-v4-pro` calls would be routed to V4.1-Flash for a time. The pricing page of 1 January 2027 lists DeepSeek-V4-Pro-0813 for that name.
 
 </details>
 
@@ -257,5 +254,4 @@ All speeds are reported numbers from the sources above, on the hardware named. N
 - Model cards and guides: [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3), [Unsloth R1 GGUF](https://huggingface.co/unsloth/DeepSeek-R1-GGUF), [Unsloth V4.1-Flash guide](https://unsloth.ai/docs/models/deepseek-v4.1-flash)
 - Consumer engines: [llama.cpp MLA PR #12801](https://github.com/ggml-org/llama.cpp/pull/12801), [V4 PR #24162](https://github.com/ggml-org/llama.cpp/pull/24162), [V4.1-Flash PR #31086](https://github.com/ggml-org/llama.cpp/pull/31086), [external table PR #31185](https://github.com/ggml-org/llama.cpp/pull/31185), [KTransformers V3/R1 tutorial](https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/DeepseekR1_V3_tutorial.md), [KTransformers V4-Flash](https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/DeepSeek-V4-Flash.md), [ds4](https://github.com/antirez/ds4), [ds4 performance](https://github.com/antirez/ds4/blob/main/docs/PERFORMANCE.md), [ds4 test records](https://github.com/antirez/ds4/blob/main/QA_BEFORE_RELEASES.md), [ds4 on two machines](https://github.com/antirez/ds4/blob/main/docs/DISTRIBUTED.md), [ds4 models](https://github.com/antirez/ds4/blob/main/docs/MODELS.md), [Ollama deepseek-r1 tags](https://ollama.com/library/deepseek-r1/tags), [Ollama deepseek-v4.1-flash tags](https://ollama.com/library/deepseek-v4.1-flash/tags)
 - Apple Silicon reports: [Apple Mac Studio announcement](https://www.apple.com/newsroom/2025/03/apple-unveils-new-mac-studio-the-most-powerful-mac-ever/), [Mac Studio specifications](https://www.apple.com/mac-studio/specs/), [M3 Ultra specifications](https://support.apple.com/en-gb/122211), [MacRumors on the R1 review](https://www.macrumors.com/2025/03/17/apples-m3-ultra-runs-deepseek-r1-efficiently/), [M3 Ultra prompt and write speeds](https://dev.to/someoddcodeguy/m3-ultra-mac-studio-512gb-prompt-and-write-speeds-for-deepseek-v3-0-671b-gguf-q4km-for-those-47hi)
-- API: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), [V4.1-Flash-1214 release note](https://api-docs.deepseek.com/news/news261214)
 

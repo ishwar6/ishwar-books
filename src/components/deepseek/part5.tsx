@@ -3,6 +3,8 @@ import type { CostStatus } from '../../three/deepseek/p5_costScene'
 import type { PickStatus } from '../../three/deepseek/p5_pickScene'
 import { C_IDX, C_MAIN, cost, CTX, K, TOY, work } from '../../three/deepseek/p5'
 import { Modes, Scene } from '../SceneBox'
+import { far, LEARN, TARGET } from '../../three/deepseek/p_sums'
+import { V32Scene, signed } from './v32_panel'
 
 const n = (v: number) => v.toLocaleString('en')
 const f1 = (v: number) => v.toLocaleString('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -61,5 +63,35 @@ function Cost() {
   )
 }
 
+const TEACH_SAY: Record<string, string> = {
+  n0: 'The indexer starts beside the teacher. Token 1 has too little, so its score will go up.',
+  n1: 'One step: token 1 gains, and the other two lose.',
+  n5: 'The slope gets flatter near the goal, so the steps get shorter.',
+  n20: 'The shares are almost equal to the teacher\u2019s, and the push is almost 0.',
+}
+const Teach = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p5_teachScene')).createTeachScene} first="n0" title="Down to the teacher" group="Training steps"
+    label="A bowl over a triangle. At each corner one of three tokens gets the whole share. The lowest point is the teacher, with the shares 0.7, 0.2 and 0.1. A ball starts at 0.5, 0.3 and 0.2 and rolls down to it, step by step."
+    options={[['n0', 'Start'], ['n1', '1'], ['n5', '5'], ['n20', '20']]}
+    rows={(m) => { const q = LEARN[Number(m.slice(1))]; return [['Teacher', TARGET.join(', ')], ['Indexer', q.map((v) => v.toFixed(3)).join(', ')], ['Slope for token 1', signed(q[0] - TARGET[0])], ['Distance (KL)', m === 'n20' ? 'below 0.0001' : far(q).toFixed(4), 'good']] }}
+    say={(m) => TEACH_SAY[m]}
+    note="Each point of the triangle is one way to share 1 between three tokens; at a corner one token has it all. The bowl shows the KL distance, pressed together near the top. The steps are our own sum, with a step size of 1." />
+)
+
+const THREE: Record<string, { keys: string; say: string }> = {
+  cmp: { keys: '8,192 / 16 = 512', say: 'One summary for every 16 tokens: the whole text, without its details.' },
+  slc: { keys: '16 \u00d7 64 = 1,024', say: 'Sixteen blocks are read word by word. The summaries chose 13 of them.' },
+  win: { keys: '512', say: 'The newest 512 tokens, always read in full.' },
+  all: { keys: '2,048', say: 'All three together. Full attention would read four times as many keys.' },
+}
+const Three = () => (
+  <V32Scene load={async () => (await import('../../three/deepseek/p5_threeScene')).createThreeScene} first="cmp" title="Three ways to look back" group="Branch"
+    label="A floor of 128 tiles, each a block of 64 tokens. Compression puts a small card above every tile. Selection raises 16 tiles: the first, the two newest and 13 others. The window raises the last 8 tiles. The last state shows all three at once."
+    options={[['cmp', 'Compression'], ['slc', 'Selection'], ['win', 'Window'], ['all', 'All three']]}
+    rows={(m) => [['Tokens in the text', '8,192'], ['Keys that are read', THREE[m].keys, 'good'], ['Keys for full attention', '8,192']]}
+    say={(m) => THREE[m].say}
+    note="One tile is one selection block of 64 tokens. One floating card stands for its 4 summaries. The places of the 13 chosen blocks are an example." />
+)
+
 /** The 3D scenes of DeepSeek Part 5. Key: the name in {{SCENE:key|caption}}; every key starts with ds_p5_. */
-export const SCENES: Record<string, () => ReactNode> = { ds_p5_pick: Pick, ds_p5_cost: Cost }
+export const SCENES: Record<string, () => ReactNode> = { ds_p5_pick: Pick, ds_p5_cost: Cost, ds_p5_teach: Teach, ds_p5_three: Three }

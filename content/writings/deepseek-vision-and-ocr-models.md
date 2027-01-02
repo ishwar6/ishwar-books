@@ -173,7 +173,7 @@ It is also not the chance that a page comes back with no mistake: at 97%, a page
 
 The paper ends with a bolder thought. At nearly 20x, the paper notes that "precision can still approach 60%" (page 12), and the authors connect that to forgetting. Recent context could stay as text and old context as ever smaller, blurrier images: exact when fresh, faded but cheap when old. This is a research idea, not a feature of any released chat model.
 
-In practice, DeepSeek-OCR is also a strong OCR tool. On OmniDocBench it beat GOT-OCR2.0 (256 tokens per page) with only 100 vision tokens. It beat MinerU2.0 (over 6,000 tokens per page) with fewer than 800. One A100-40G GPU can process more than 200,000 pages per day. That is how DeepSeek turns PDFs into training text. The weights and code are MIT.
+In practice, DeepSeek-OCR is also a strong OCR tool. On OmniDocBench it beat GOT-OCR2.0 (256 tokens per page) with only 100 vision tokens. It beat MinerU2.0 (over 6,000 tokens per page) with fewer than 800. One A100-40G GPU can process more than 200,000 pages per day. That is how DeepSeek turns PDFs into training text.
 
 > [!TIP] In production
 > Pick the mode from the text density of your pages, not from the image size. Slides and short forms work in Tiny or Small mode. Books and reports work in Small or Base. Newspapers need Gundam mode, which cuts the page into tiles. The precision numbers above come from clean English pages; scanned, rotated or handwritten pages will do worse.
@@ -303,13 +303,13 @@ Most vision encoders read patches in a fixed order, left to right and top to bot
 
 The budget is 256 to 1,120 vision tokens. On OmniDocBench v1.5, the overall score rose from 87.36 to 91.09, against DeepSeek-OCR with a similar budget.
 
-Reading order is the point of the new design, so look at that column. An edit distance counts how many changes turn the model's output into the right one, so lower is better. For reading order it fell from 0.085 to 0.057. For the text itself it fell from 0.073 to 0.048 (paper Tables 1 and 2). The weights and the code are Apache 2.0 (the model card, and `LICENSE.txt` in the code repository).
+Reading order is the point of the new design, so look at that column. An edit distance counts how many changes turn the model's output into the right one, so lower is better. For reading order it fell from 0.085 to 0.057. For the text itself it fell from 0.073 to 0.048 (paper Tables 1 and 2).
 
 ## The vision line meets the main line
 
 For two years, vision was a side line. In 2026 it moved into the main models, in two steps.
 
-**DeepSeek-V4-Flash-Vision-Exp (August 2026).** The model card calls it "our first experimental multimodal model in the DeepSeek-V4 family". It adds vision modules to V4-Flash and continues training. There is no paper. The card says only "vision encoder and aligner", so it does not say where the encoder comes from. The weights are MIT.
+**DeepSeek-V4-Flash-Vision-Exp (August 2026).** The model card calls it "our first experimental multimodal model in the DeepSeek-V4 family". It adds vision modules to V4-Flash and continues training. There is no paper. The card says only "vision encoder and aligner", so it does not say where the encoder comes from.
 
 **DeepSeek-V4.1-Flash (September 2026).** This is the first main-line DeepSeek model that reads images from the start. Its model card says the model "natively processes images and text". The card names the encoder: DeepSeek-ViT, "trained from scratch with 2D-RoPE and 3×3 pixel-unshuffle downsampling". A two-layer MLP projector maps its output into the language model. Images and text are processed together "from the start of language-model pre-training".
 
@@ -341,11 +341,11 @@ The backbone had the DeepSeek-V2-Lite architecture. Results are the average over
 | ESFT-Token | 49.4 | 61.5 |
 | ESFT-Gate | 50.2 | 60.6 |
 
-ESFT gets close to full fine-tuning on the task, and loses less general ability. The paper reports up to 90% less storage and up to 30% less training time than full fine-tuning. The training code is public, which is rare for DeepSeek, and it is MIT. The 13 released checkpoints carry no license tag on Hugging Face. The code repository has a model license file with the DeepSeek License.
+ESFT gets close to full fine-tuning on the task, and loses less general ability. The paper reports up to 90% less storage and up to 30% less training time than full fine-tuning. The training code is public, which is rare for DeepSeek.
 
 ## DSpark and DeepSpec, briefly
 
-**DSpark and DeepSpec (June to July 2026).** DSpark is a speculative decoding method: a small draft model guesses several tokens, and the big model checks them in one pass ([speculative decoding explained](llm-inference-4-speculative-decoding.md)). It picks how many tokens to verify per request. In DeepSeek's live serving, at the same throughput, per-user generation was 60% to 85% faster for V4-Flash and 57% to 78% faster for V4-Pro. The baseline was MTP-1, the multi-token prediction head ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md)). The DeepSpec code (MIT) includes training code for the drafters. The page on [V4 and V4.1](deepseek-6-v4-and-v4-1.md) has the details.
+**DSpark and DeepSpec (June to July 2026).** DSpark is a speculative decoding method: a small draft model guesses several tokens, and the big model checks them in one pass ([speculative decoding explained](llm-inference-4-speculative-decoding.md)). It picks how many tokens to verify per request. In DeepSeek's live serving, at the same throughput, per-user generation was 60% to 85% faster for V4-Flash and 57% to 78% faster for V4-Pro. The baseline was MTP-1, the multi-token prediction head ([the page on the V3 architecture](deepseek-2-the-v3-architecture.md)). The DeepSpec code includes training code for the drafters. The page on [V4 and V4.1](deepseek-6-v4-and-v4-1.md) has the details.
 
 ## What flowed back into the main models
 
@@ -375,12 +375,12 @@ The flow also ran the other way: V3 is the base of Prover-V2-671B, and V3.2-Exp-
 |---|---|---|---|---|
 | Coder, Coder-V2 | yes, all sizes | usage examples | a fine-tuning script only (Coder) | described only |
 | DeepSeekMath | base, instruct, RL | usage and evaluation | no (GRPO described, not released) | described only |
-| DeepSeekMath-V2 | yes (Apache 2.0) | yes | no | described only |
+| DeepSeekMath-V2 | yes | yes | no | described only |
 | Prover V1, V1.5, V2 | yes | search and evaluation code (V1.5) | no | V1 dataset and ProverBench released |
 | VL, VL2 | yes | yes | no | described only |
 | Janus family | yes | yes | no | described only |
-| DeepSeek-OCR, OCR 2 | yes (MIT; Apache 2.0) | yes, with vLLM | no | described only |
-| ESFT | 13 checkpoints | yes (MIT) | yes (MIT) | small task datasets |
+| DeepSeek-OCR, OCR 2 | yes | yes, with vLLM | no | described only |
+| ESFT | 13 checkpoints | yes | yes | small task datasets |
 | GRM | yes, linked from the paper, outside the deepseek-ai organisation | usage examples | no | no |
 
 The pattern from [Part 1](deepseek-1-every-model-and-what-is-open.md) holds. DeepSeek opens weights and inference code, but never pre-training code or data. Its released training code is narrow: the Coder fine-tuning script, ESFT and the DeepSpec drafters.
@@ -401,7 +401,6 @@ The pattern from [Part 1](deepseek-1-every-model-and-what-is-open.md) holds. Dee
 
 - Paper versions used: VL 2403.05525v2, VL2 2412.10302v1, Janus 2410.13848v1, JanusFlow 2411.07975v2, Janus-Pro 2501.17811v1, OCR 2510.18234v1, OCR 2 2601.20552v1, ESFT 2407.01906v2, DSpark 2607.05147v1. Page numbers in the boxes are 1-based PDF pages of these versions.
 - Release dates are Hugging Face repository creation dates, which are not always announcement dates. The DeepSeek news page dates V4-Flash-Vision-Exp to 21 August 2026; its repository creation date is 31 August 2026.
-- Licenses checked through the GitHub API on 1 January 2027. The DeepSeek-OCR-2 repository has an Apache-2.0 `LICENSE.txt` (added 27 January 2026). The ESFT repository has `LICENSE-CODE` (MIT) and `LICENSE-MODEL` (the DeepSeek License Agreement), both from its first commit. The first version of this page said these files could not be found. That was wrong.
 - Model list checked on 1 January 2027 against the Hugging Face API (107 repositories in deepseek-ai) and the GitHub organisation. There is no new specialised model after DeepSeek-OCR 2, and the arXiv versions listed above are still the latest.
 - The VL2 grid choice in our script follows the released code (`select_best_resolution` in `deepseek_vl2/models/processing_deepseek_vl_v2.py`), which keeps the most effective resolution first and the least waste second. The paper text describes least padding only. Every grid with at most 9 tiles is a candidate, as the paper states. The shipped `processor_config.json` of deepseek-ai/deepseek-vl2 lists the same 23 grids (read 1 January 2027).
 - The OCR calculator uses the DeepSeek-V2-Lite tokenizer as a stand-in. DeepSeek-OCR's tokenizer has about 129K entries, so real text-token counts differ. We did not measure by how much.

@@ -80,7 +80,7 @@
     { "t": "Why spare experts?", "c": 4, "n": ["256 experts + 32 copies of the busiest = 288 slots", "the slowest GPU sets the pace of a step", "goal: no single GPU gets far more tokens than the others"] },
     { "t": "What sets the speed limit?", "c": "bad", "n": ["one trip = (1 + 2) bytes × tokens × experts × d ÷ wire speed", "32 tokens, 9 experts, d = 7,000, 50 GB/s: 120.96 µs", "2 micro-batches × 61 layers: 14.76 ms, 67 tokens/s", "users got 20 to 22 tokens per second"] },
     { "t": "One day in February 2025", "c": 0, "n": ["608B tokens in, 168B out, 226.75 nodes on average", "56.3% of the input came from the cache on disk", "one node writes about 700 conversations at once"] },
-    { "t": "What is the 545%?", "c": 3, "n": ["(revenue − cost) ÷ cost: 562,027 against 87,072 dollars", "over revenue it is 84.5%", "assumes R1 prices for all tokens and 2 dollars per GPU-hour", "DeepSeek: real revenue was \"substantially lower\""] },
+    { "t": "What is the 545%?", "c": 3, "n": ["(revenue − cost) ÷ cost: 562,027 against 87,072 dollars", "over revenue it is 84.5%", "assumes that every token was billed at the full price", "DeepSeek: real revenue was \"substantially lower\""] },
     { "t": "The cache on disk in V4.1", "c": 2, "n": ["1/8 of V4's: global part ÷ 4, and no window on disk", "made to keep a conversation for over 72 hours", "window gone? read the last 128 tokens again"] }
    ]
   },
@@ -262,7 +262,7 @@
     { "t": "The lab and V3", "c": 1, "pages": {
      "writings/deepseek-1-every-model-and-what-is-open": "seven steps, and what open means",
      "writings/deepseek-every-release-in-order": "each release, with its paper and size",
-     "writings/deepseek-open-code-data-and-api": "what is released, what is not, prices",
+     "writings/deepseek-open-code-data-and-api": "what is released, and what is not",
      "writings/deepseek-2-the-v3-architecture": "671B stored, 37B used for each token",
      "writings/deepseek-keeping-the-experts-busy": "one small bias shares the work fairly",
      "writings/deepseek-mla-multi-token-prediction-and-the-count": "MLA: 70,272 bytes for each token",

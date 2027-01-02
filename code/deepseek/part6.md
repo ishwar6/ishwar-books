@@ -465,6 +465,8 @@ def v41():
 
 By hand: one encoder Full layer costs $$(288 + 68) / 2 = 178$$ bytes per token, and three of them cost 534. The decoder Full layer costs $$(288 + 68) / 1 = 356$$. The total is $$534 + 356 = 890$$ **bytes**: the paper's number exactly. The 288 bytes are documented by DeepSeek. The 68-byte indexer key is our reading of the format.
 
+{{SCENE:ds_p6_share|The 40 layers of V4.1-Flash in two halves. Only the four green layers store entries, 890 bytes for each token. Press “Read the prompt” and “Write a token” to see which layers each of them needs; the next section explains why a prompt can stop halfway.}}
+
 The word **global** matters. The 890 bytes count the cache that grows with the length. Each of the 40 layers also keeps its own window of the last 128 tokens, in FP8. By FlashMLA's 528-byte layout that is $$40 \times 128 \times 528 = 2{,}703{,}360$$ bytes, about 2.7 MB for a conversation of any length. The 890 bytes are also the packed layout of DeepSeek's serving kernels; the small reference code keeps its cache in BF16, so it needs more.
 
 Notice that the compression ratios went **down**, from 4 to 2 and even 1. V4.1 stores finer detail than V4's CSA layers. It still uses a quarter of the memory, because it stores it in 4 layers, where V4-Flash stores in 41.
@@ -690,9 +692,9 @@ V4.1-Flash is DeepSeek's first main model trained on images from the start. A vi
 
 V4.1 also changes how its residual stream is read and written, with a kernel called Single-Pass mHC. That needs mHC first, so it is on [the page on mHC and 4-bit weights](deepseek-mhc-and-four-bit-weights.md). The drafter that speeds up decoding, DSpark, is on the same page.
 
-## Go deeper: the 2026 releases
+## Go deeper: the 2026 models side by side
 
-DeepSeek published two model generations in 2026, and several updates of each. The weights of all of them are open under the MIT license.
+DeepSeek published two model generations in 2026, and several updates of each. The table shows what changed in the shape of the network.
 
 {{FIG:releases|The 2026 releases. V4 came as a preview in April and as official releases in July and August. V4.1-Flash followed in September, with updates in October and December (dates from DeepSeek's change log and Hugging Face).}}
 
@@ -705,9 +707,7 @@ DeepSeek published two model generations in 2026, and several updates of each. T
 
 The totals and active counts are the papers' own numbers (V4 paper pages 1, 24 and 25; V4.1 paper pages 1 and 7). The layer and expert counts come from the `config.json` files on Hugging Face.
 
-Two updates of V4.1-Flash followed. **V4.1-Flash-1017** (17 October) is, in its model card, "a minor update". **V4.1-Flash-1214** (14 December) adds parallel tool calls. The API name `deepseek-flash` has pointed to it since that day (DeepSeek change log). We compared the three `config.json` files on 1 January 2027: they are identical. So the structure, and the 890 bytes per token, did not change.
-
-On that day the Hugging Face list of DeepSeek held no V4.1-Pro and no newer generation. The API still serves V4-Pro-0813 as `deepseek-v4-pro`. [The page on the late-2026 models](deepseek-late-2026-releases.md) explains what the two later updates teach.
+Two updates of V4.1-Flash followed, in October and December. We compared the three `config.json` files: they are identical. So the structure, and the 890 bytes per token, did not change. Only the training did, and [the page on the late-2026 models](deepseek-late-2026-releases.md) explains what that teaches.
 
 > [!WARNING] Engram is not part of V4
 > Many articles written before the V4 release said V4 would use Engram, DeepSeek's January 2026 memory module. It does not. The V4 paper never mentions Engram, and the V4-Flash and V4-Pro configs have no Engram fields. Engram first appears in **V4.1-Flash** (`engram_layer_ids: [1, 14]` in its config). The same holds for the causal encoder-decoder and CSA2 (both explained above): they are V4.1 only.
@@ -718,7 +718,6 @@ On that day the Hugging Face list of DeepSeek held no V4.1-Pro and no newer gene
 - The byte sizes of an entry are not in the two papers. They come from the FlashMLA README at commit ba89a34, which lists 584 (V4), 528 (V4.1) and 288 (V4.1 fp4) bytes. We use 288, the FP4 layout that the V4.1 paper describes.
 - V4.1-Flash-1017 and V4.1-Flash-1214: we compared their config.json files with V4.1-Flash's on 2027-01-01 (saved in results/part6_configs). They are identical. We did not test the weights.
 - DeepSeek-V4-Flash-Vision-Exp exists on Hugging Face; we did not read its config, and there is no paper for it.
-- The V4.1-Flash release note on the API site is dated 10 September 2026; the arXiv paper is dated 17 September 2026.
 - Our Engram toy uses tiny tables. It shows the mechanism, not model behaviour.
 
 </details>
@@ -912,6 +911,8 @@ $$
 $$
 
 The streams changed; their mean is still 3.000. Each output is a weighted average of the inputs, with weights that sum to 1, so no output can be bigger than the biggest input. The length also obeys the proof: the sum of squares falls from $$16 + 4 = 20$$ to $$7.46 + 10.68 = 18.14$$.
+
+{{SCENE:ds_p6_streams|Two streams of 4 and 2 pass 40 mixing layers. One step up is a factor of ten. With rows that sum to 1.2 both streams reach about 4,400. With rows and columns that sum to 1 they meet at their mean, 3. Press both buttons. The layer outputs are left out.}}
 
 ### Getting a doubly stochastic matrix: Sinkhorn-Knopp
 
