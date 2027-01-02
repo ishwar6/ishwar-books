@@ -1,0 +1,10 @@
+event          read    write   tools  seconds   waits for
+plan         20,000    4,000      18      100   -
+parser       30,000   24,000     117      600   plan
+reports      30,000   42,000     237     1080   plan
+tests        30,000   12,000      57      300   plan
+review       60,000    6,000     234      360   parser, reports, tests
+one agent: 41 minutes. A team: 26 minutes, the way plan > reports > review
+helpers      0     1     2     3     4     5     6     8    12    16    24
+minutes    140   144    88    72    66    64    64    67    78    92   121
+ProgramBench, 8 hours: 30.04% against 20.39%, lead 9.7 points = 3.6 errors, or 2.1 if the three tries at a task always agree

@@ -1,0 +1,5 @@
+way        walks   read  written  together  numbers for d = 5,120   time, 1 core  time, 12 cores
+many           4    14d       6d       20d                102,400        33.8 ms         4.97 ms
+two            2     9d       5d       14d                 71,680        33.4 ms         4.55 ms
+single         1     5d       5d       10d                 51,200        33.0 ms         4.21 ms
+largest difference, many and two: 2e-05. many and single: streams and new coefficients 6e-07, input of the block 9.40 (other coefficients, on purpose)

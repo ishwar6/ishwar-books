@@ -1,0 +1,85 @@
+{
+ "rows": [
+  {
+   "file": "(the question)",
+   "new": 25,
+   "old": 0,
+   "out": 31
+  },
+  {
+   "file": "json/__init__.py",
+   "new": 3871,
+   "old": 56,
+   "out": 30
+  },
+  {
+   "file": "json/decoder.py",
+   "new": 3201,
+   "old": 3957,
+   "out": 29
+  },
+  {
+   "file": "json/scanner.py",
+   "new": 657,
+   "old": 7187,
+   "out": 29
+  },
+  {
+   "file": "json/encoder.py",
+   "new": 3699,
+   "old": 7873,
+   "out": 29
+  },
+  {
+   "file": "json/tool.py",
+   "new": 744,
+   "old": 11601,
+   "out": 28
+  },
+  {
+   "file": "textwrap.py",
+   "new": 4649,
+   "old": 12373,
+   "out": 28
+  },
+  {
+   "file": "shlex.py",
+   "new": 2954,
+   "old": 17050,
+   "out": 27
+  },
+  {
+   "file": "csv.py",
+   "new": 3933,
+   "old": 20031,
+   "out": 28
+  },
+  {
+   "file": "configparser.py",
+   "new": 11600,
+   "old": 23992,
+   "out": 27
+  },
+  {
+   "file": "string.py",
+   "new": 2641,
+   "old": 35619,
+   "out": 27
+  },
+  {
+   "file": "glob.py",
+   "new": 2226,
+   "old": 38287,
+   "out": 28
+  },
+  {
+   "file": "fnmatch.py",
+   "new": 1459,
+   "old": 40541,
+   "out": 48
+  }
+ ],
+ "new": 41659,
+ "prefix": 218567,
+ "wrote": 389
+}

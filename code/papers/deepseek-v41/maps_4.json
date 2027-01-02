@@ -1,0 +1,6 @@
+{"part-4-one-memory-for-many-layers": {"centre": "One memory, many layers", "say": "The whole page: the memory has three sides that can be cut, and V4.1 cuts the third one by sharing lists between layers.", "branches": [
+ {"t": "Three sides", "c": 2, "n": ["size of an entry", "entries along the text", "layers with a list"]},
+ {"t": "Three kinds of layers", "c": 3, "n": ["Full: new list, new choice", "Reindex: old list, new choice", "Reuse: old list, old choice"]},
+ {"t": "The plan", "c": 1, "n": ["lists in 2, 8, 14 and 20", "pairs of tokens below", "single tokens above"]},
+ {"t": "Simpler cards", "c": 4, "n": ["2 tokens in a card, no overlap", "the key is made from the card"]},
+ {"t": "The sum", "c": 0, "n": ["356 bytes × 2.5", "890 bytes", "without sharing: 11.6 times more"]}]}}

@@ -1,0 +1,9 @@
+V4.1: 2 modules, 8 tables for each of 3 phrase lengths, 768,022,850 rows of 256 numbers = 196,613,849,600 weights
+rows in one table, on average: 16,000,257. Read for one token: 2 x 3 x 8 = 48 rows, 12,288 numbers of 8 bits
+our text: 662,801 tokens, 470,587 different phrases of 3 tokens, 87% of them occur once
+ tables   phrases that share ALL their rows with another phrase
+      1                                                 99.098%
+      2                                                  0.003%
+      3                                                  0.000%
+      4                                                  0.000%
+      8                                                  0.000%

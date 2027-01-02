@@ -1,0 +1,6 @@
+{"part-6-four-bits-for-the-memory": {"centre": "Four bits for the memory", "say": "The whole page: each number of the memory gets 4 bits and a shared scale, and the model practises with them before it has to use them.", "branches": [
+ {"t": "The format", "c": 1, "n": ["8 sizes and a sign", "one scale for 16 numbers"]},
+ {"t": "The bytes", "c": 3, "n": ["256 + 32 = 288", "before: 584"]},
+ {"t": "Why not one scale?", "c": 2, "n": ["one large number ruins its group", "small groups, small damage"]},
+ {"t": "Why no second scale?", "c": 4, "n": ["room up to 2,688", "needed: at most 22.6"]},
+ {"t": "Practice", "c": 0, "n": ["round during training", "windows keep 8 bits"]}]}}

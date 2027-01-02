@@ -1,0 +1,6 @@
+{"part-13-training-without-waiting": {"centre": "Training without waiting", "say": "The whole page: a few very long answers used to hold up everybody, so new work starts as soon as places are free, and the side effects are repaired.", "branches": [
+ {"t": "The long tail", "c": 2, "n": ["most answers are short", "a few are very long"]},
+ {"t": "Send by single answers", "c": 1, "n": ["any 8 done, send 8 new", "places stay full"]},
+ {"t": "Short ones come first", "c": 4, "n": ["drop some early ones", "limit each data set"]},
+ {"t": "Old answers", "c": 0, "n": ["limit their share", "skip very old tokens"]},
+ {"t": "Stop and go on", "c": 3, "n": ["halt at any token", "keep the memory"]}]}}

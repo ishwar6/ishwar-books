@@ -1,0 +1,6 @@
+{"part-2-the-whole-machine": {"centre": "The whole machine", "say": "The whole page: a photo and a text become one row of tokens, which climbs 40 layers in two halves with different jobs.", "branches": [
+ {"t": "Before the door", "c": 2, "n": ["text: a list of vectors", "photo: 42 × 42 points are one token"]},
+ {"t": "Lower half", "c": 3, "n": ["layers 0 to 19", "reads every token", "three memories"]},
+ {"t": "Upper half", "c": 1, "n": ["layers 20 to 39", "writes", "one shared memory"]},
+ {"t": "552 billion weights", "c": 4, "n": ["98.8% are experts", "7 of 385 work on a token", "196 billion more in tables"]},
+ {"t": "Fair work", "c": 0, "n": ["text and pictures counted apart", "busiest: 3.45 → 1.01"]}]}}

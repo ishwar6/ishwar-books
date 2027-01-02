@@ -1,0 +1,20 @@
+[
+ {
+  "name": "V4-Flash",
+  "lists": 41,
+  "entries": 5406.25,
+  "bytes": 3514.25
+ },
+ {
+  "name": "V4.1, if each layer had its own list",
+  "lists": 38,
+  "entries": 29000.0,
+  "bytes": 10324.0
+ },
+ {
+  "name": "V4.1, as published",
+  "lists": 4,
+  "entries": 2500.0,
+  "bytes": 890.0
+ }
+]

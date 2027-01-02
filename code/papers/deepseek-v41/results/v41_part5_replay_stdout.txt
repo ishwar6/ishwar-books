@@ -1,0 +1,9 @@
+2,048 texts. Loss on the next 32 bytes, in nats per byte. With nothing lost: 1.4426
+ replayed bytes     loss  worse by  same first choice  largest change of a probability
+              0   1.4689    0.0263              96.8%                         0.992835
+              2   1.4540    0.0115              98.1%                         0.980033
+              4   1.4467    0.0041              99.1%                         0.864176
+              8   1.4436    0.0010              99.8%                         0.687647
+             16   1.4426    0.0000             100.0%                         0.173046   <- one window
+             32   1.4426    0.0000             100.0%                         0.000499
+             64   1.4426    0.0000             100.0%                         0.000001   <- window x 4 layers

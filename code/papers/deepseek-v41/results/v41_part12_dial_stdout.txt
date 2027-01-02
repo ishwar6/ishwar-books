@@ -1,0 +1,17 @@
+ effort     k(b)   minus for 10,000 tokens   best length, tried out    Eq. 16   solved
+     25   0.3000                    -0.300                    9,657     9,657    72.0%
+     50   0.1304                    -0.130                   14,657    14,657    82.2%
+     75   0.0567                    -0.057                   19,657    19,657    86.6%
+    100   0.0246                    -0.025                   24,657    24,657    88.5%
+measured lengths (our readings of the dots): how straight is the line?
+  Figure 9: reasoning                   249 tokens more for each step of the dial, a straight line explains 96%
+  Figure 9: DeepSWE                    1198 tokens more for each step of the dial, a straight line explains 71%
+  Figure 9: Terminal-Bench              715 tokens more for each step of the dial, a straight line explains 78%
+  Figure 12: AIME 2026                   90 tokens more for each step of the dial, a straight line explains 94%
+  Figure 12: Apex 2025 Shortlist        455 tokens more for each step of the dial, a straight line explains 96%
+  Figure 12: GPQA Diamond                95 tokens more for each step of the dial, a straight line explains 96%
+  Figure 12: HLE-Text                   275 tokens more for each step of the dial, a straight line explains 96%
+  Figure 12: IMO-AnswerBench            264 tokens more for each step of the dial, a straight line explains 96%
+  Figure 12: LiveCodeBench              100 tokens more for each step of the dial, a straight line explains 92%
+  Figure 12: MathArena Apex 2025        696 tokens more for each step of the dial, a straight line explains 96%
+  Figure 12: SimpleQA-Verified           21 tokens more for each step of the dial, a straight line explains 96%

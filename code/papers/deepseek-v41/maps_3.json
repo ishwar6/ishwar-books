@@ -1,0 +1,6 @@
+{"part-3-read-with-half-the-model": {"centre": "Read with half the model", "say": "The whole page: the upper half takes its memory from the end of the lower half, so most tokens never have to climb further.", "branches": [
+ {"t": "The cost", "c": 2, "n": ["tokens × layers", "agents: new files all the time"]},
+ {"t": "The idea", "c": 3, "n": ["memory of the upper half comes from layer 20's input", "only one matrix product"]},
+ {"t": "What stays", "c": 1, "n": ["own question in each layer", "own window in each layer"]},
+ {"t": "The catch", "c": 4, "n": ["the newest window needs the upper half", "exact: 2,560 tokens", "V4.1: the last 128"]},
+ {"t": "The gain", "c": 0, "n": ["long texts: half the work", "200 tokens: 690% or 82%"]}]}}

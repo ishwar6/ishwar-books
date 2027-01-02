@@ -1,0 +1,9 @@
+V4-Flash, one copy of all windows: 43 layers x 128 tokens x 584 bytes = 3.2 MB, as much as the global memory of 915 tokens
+each turn stores 2 copies: 6.4 MB
+ new tokens in a turn  global memory   windows  share of the windows
+                  200         0.7 MB    6.4 MB                   90%
+                1,000         3.5 MB    6.4 MB                   65%
+                1,829         6.4 MB    6.4 MB                   50%
+                5,000        17.6 MB    6.4 MB                   27%
+               20,000        70.3 MB    6.4 MB                    8%
+to make the windows again, exactly: 40 x 128 = 5,120 tokens. Bounded: 128 tokens, 40 times fewer

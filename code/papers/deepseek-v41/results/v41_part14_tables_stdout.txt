@@ -1,0 +1,12 @@
+Table 1, 16 text tests, V4.1-Flash before post-training       higher  same (0.3)  lower
+  against V4-Flash                                              11           1      4
+  against V4-Pro                                                 4           0     12
+Figure 6, bits for each byte, less is better
+  internal documents       -8.6% against V4-Flash    -4.4% against V4-Pro
+  internal code            -7.6% against V4-Flash    -3.4% against V4-Pro
+  academic texts          -12.7% against V4-Flash    -8.0% against V4-Pro
+Table 3, 19 rows: best of all in 8, best of the open models in 16. Not the best open one in: GPQA Diamond, HLE, text only, Terminal-Bench 4.0
+  against V4-Pro: higher in 14, lower in 2
+Table 4, DeepSWE v1.1: one model, eight frameworks, from 65.5 to 74.2: 8.7 points
+Table 4, Terminal-Bench v2.1: one model, eight frameworks, from 84.1 to 90.6: 6.5 points
+a true 74.2% measured with 800 tries: between 71.1% and 77.2% in 95 of 100 cases. Formula: plus or minus 3.1

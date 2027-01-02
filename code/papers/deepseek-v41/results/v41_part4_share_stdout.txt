@@ -1,0 +1,6 @@
+model                                 lists  entries, 1,000 tokens  bytes, entry + key  bytes per token
+V4-Flash                                 41                  5,406                 652            3,514
+V4.1, if each layer had its own list     38                 29,000                 356           10,324
+V4.1, as published                        4                  2,500                 356              890
+sharing makes the memory of V4.1 11.6 times smaller
+our small model, test loss (lower is better): 7 lists 1.425   2 lists 1.436   no list 1.435

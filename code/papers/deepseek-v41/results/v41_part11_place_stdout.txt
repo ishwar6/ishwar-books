@@ -1,0 +1,12 @@
+200 machines x 40 places, 7,000 running sandboxes, 16 planners
+what the planners see           machines may refuse  overfull machines  fullest machine  refused for each placed
+the state of the last step                       no               1.7%               48                    0.000
+the state of the last step                      yes               0.0%               40                    0.015
+the state of 5 steps ago                         no              21.9%               76                    0.000
+the state of 5 steps ago                        yes               0.0%               40                    1.080
+the state of 20 steps ago                        no              32.8%              132                    0.000
+the state of 20 steps ago                       yes               0.0%               40                    8.871
+a small repair task, its tests before and after the repair:
+  mean of 2, 4, 6 is 4    fail-to-pass
+  mean of 5, 5 is 5       fail-to-pass
+  mean of 0, 0, 0 is 0    pass-to-pass

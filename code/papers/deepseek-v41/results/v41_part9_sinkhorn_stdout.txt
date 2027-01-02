@@ -1,0 +1,15 @@
+three rows (tokens), two columns (features)
+the update before         [ 6.00   8.00]   [ 0.30   0.10]   [ 0.02   0.06]
+step 1: rows to length 1  [ 0.60   0.80]   [ 0.95   0.32]   [ 0.32   0.95]
+step 2: columns to length 1[ 0.51   0.62]   [ 0.81   0.25]   [ 0.27   0.74]
+step 3: rows to length 1  [ 0.64   0.77]   [ 0.96   0.29]   [ 0.34   0.94]
+times the root of 2       [ 0.90   1.09]   [ 1.35   0.41]   [ 0.49   1.33]
+size (RMS) of each row: 1.00  1.00  1.00   of each column: 0.98  1.02
+after  5 steps, columns: 0.991  1.009
+after  9 steps, columns: 0.998  1.002
+after 21 steps, columns: 1.000  1.000
+two heads, the second one has a 20 times smaller update
+                              head 1    head 2    ratio
+before                         0.997     0.050     20.0
+Muon on both together          0.171     0.044      3.9
+Muon on each head              0.177     0.177      1.0

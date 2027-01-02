@@ -1,0 +1,5 @@
+12,000,000 bytes of Wikipedia to learn from, 1,287,656 other bytes for the test. 1200 steps, 32 texts of 256 bytes each
+version       weights  memories   numbers kept per token     test loss, 2 starts (nats per byte)     time
+own         1,504,256         7                      448                            1.428  1.422    468 s
+shared      1,463,296         2                      128                            1.435  1.438    490 s
+window      1,446,912         0                        0                            1.432  1.439    361 s

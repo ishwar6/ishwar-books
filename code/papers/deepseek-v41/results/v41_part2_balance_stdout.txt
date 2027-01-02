@@ -1,0 +1,4 @@
+load of an expert, 1.00 = its fair share. Last 300 of 1,500 batches
+corrections                all tokens: most, least         text only     pictures only
+one set for everything                  1.01, 1.00        1.11, 0.72        3.45, 0.01
+one set for each kind                   1.00, 0.99        1.01, 0.99        1.01, 0.99

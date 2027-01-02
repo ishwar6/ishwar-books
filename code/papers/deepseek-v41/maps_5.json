@@ -1,0 +1,6 @@
+{"part-5-only-the-last-128": {"centre": "Only the last 128", "say": "The whole page: windows leave the disk, and if one is missing, 128 tokens are read again. The result is not exact, but close.", "branches": [
+ {"t": "The waste", "c": 2, "n": ["two copies in each turn", "nearly half of V4's stored memory", "useful for minutes only"]},
+ {"t": "The new rule", "c": 1, "n": ["global memory: disk, 72 hours", "windows: main memory, minutes"]},
+ {"t": "A window is lost", "c": 4, "n": ["exact: 5,120 tokens again", "bounded: 128 tokens"]},
+ {"t": "Two places", "c": 3, "n": ["lower half: only if lost", "upper half: at each reading"]},
+ {"t": "The price", "c": 0, "n": ["a cut window near the start", "the model trains with it"]}]}}

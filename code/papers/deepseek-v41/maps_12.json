@@ -1,0 +1,6 @@
+{"part-12-a-dial-for-thinking": {"centre": "A dial for thinking", "say": "The whole page: a number in the instruction sets the price of each token in training, and so one model learns to think briefly or for long.", "branches": [
+ {"t": "A number from 1 to 100", "c": 2, "n": ["written in the instruction", "one model, many settings"]},
+ {"t": "A price for tokens", "c": 1, "n": ["high at low effort", "falls by a fixed factor"]},
+ {"t": "Fair groups", "c": 4, "n": ["compare only at the same effort"]},
+ {"t": "Why this curve?", "c": 3, "n": ["help fades, price fades", "so the length is a line"]},
+ {"t": "Measured", "c": 0, "n": ["length follows the dial", "scores rise, with dips"]}]}}

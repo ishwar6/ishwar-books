@@ -1,0 +1,8 @@
+one expert                                              35,389,440
+attention of one layer, large matrices only            126,615,552
+list of token vectors (one in, one out)                661,913,600
+the whole main model                               551,464,468,480   the paper says 552B
+  of these, experts                                544,997,376,000   98.8%
+at work for a written token (40 layers, output)      15,714,222,080   the paper says 16B
+at work for a read token (20 layers)                 7,526,154,240   the paper says 8B
+the lookup tables of Part 8                        196,613,849,600   the paper says 196B

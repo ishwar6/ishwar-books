@@ -1,0 +1,6 @@
+{"part-9-balanced-steps-for-big-tables": {"centre": "Balanced steps for big tables", "say": "The whole page: the large tables are trained with a rule that stores half as much as Adam and gives each row and each column a fair step.", "branches": [
+ {"t": "The problem", "c": 2, "n": ["196 billion new weights", "Adam stores two numbers for each"]},
+ {"t": "The new rule", "c": 1, "n": ["keep only a direction", "make rows even", "make columns even", "repeat"]},
+ {"t": "Why it fits tables", "c": 3, "n": ["rare tokens get a real step", "no feature dominates", "very weak rows stay still"]},
+ {"t": "Muon for each head", "c": 4, "n": ["one loud head hides the others", "treat each head alone"]},
+ {"t": "Who gets what", "c": 0, "n": ["tables: Sinkhorn", "matrices: Muon", "small things: AdamW"]}]}}

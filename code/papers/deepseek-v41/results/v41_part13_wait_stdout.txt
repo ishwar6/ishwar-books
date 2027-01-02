@@ -1,0 +1,7 @@
+average length of all answers: 3,663 tokens. 256 places, 8 answers for a question, 128 answers for a training step
+send new questions      places in use  ticks for a step  length, steps 1-3  length, last 60  steps old
+wait for all                       5%            39,294              3,508            3,676        0.0
+full batch                        23%             7,972              3,029            3,686        1.0
+whole group                       30%             6,180              2,920            3,691        2.0
+any 8 answers                     99%             1,866              2,404            3,675        6.5
+last rule, tokens in unfinished answers when a training step starts: 1,498,187. All answers of that step together: 468,891

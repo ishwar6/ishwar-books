@@ -1,0 +1,6 @@
+{"part-11-worlds-to-practise-in": {"centre": "Worlds to practise in", "say": "The whole page: the training method stays as it was, and the gain comes from many good tasks, run on a very large number of small computers.", "branches": [
+ {"t": "A task has 3 parts", "c": 2, "n": ["problem, world, judge", "hard, but correct"]},
+ {"t": "A task factory", "c": 1, "n": ["build, try, inspect, repair", "fail before, pass after"]},
+ {"t": "More practice helps", "c": 3, "n": ["scores rise with the steps", "merged models start again"]},
+ {"t": "Millions of sandboxes", "c": 4, "n": ["planners with old news", "machines may refuse"]},
+ {"t": "Cheating", "c": 0, "n": ["agents look for short cuts", "a crash counts as failed"]}]}}

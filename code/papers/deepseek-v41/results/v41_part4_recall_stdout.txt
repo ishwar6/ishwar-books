@@ -1,0 +1,4 @@
+version     lists   loss, first time   loss, repeated part   letters right, repeated part
+own             7              1.301                 0.017                          99.7%
+shared          2              1.313                 0.018                          99.7%
+window          0              1.303                 1.305                          61.7%

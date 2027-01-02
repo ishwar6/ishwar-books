@@ -1,0 +1,6 @@
+{"part-1-the-big-idea": {"centre": "The big idea", "say": "The whole page: the memory of a text is cut four times on the GPU and eight times on disk, and the work for one token hardly grows.", "branches": [
+ {"t": "The problem", "c": 2, "n": ["agents read a lot", "reading is expensive", "memories fill GPU and disk"]},
+ {"t": "On the GPU", "c": 1, "n": ["3,514 → 890 bytes", "new plan of lists: 2.2 times", "4-bit numbers: 1.8 times"]},
+ {"t": "On disk", "c": 3, "n": ["windows: not stored", "1/2 × 1/4 = 1/8"]},
+ {"t": "The model", "c": 4, "n": ["552 billion weights", "16 billion at work to write", "8 billion to read"]},
+ {"t": "A long text", "c": 0, "n": ["256 times longer", "about 1/4 more work", "a million tokens: 0.93 GB"]}]}}

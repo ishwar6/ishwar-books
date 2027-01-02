@@ -1,0 +1,8 @@
+model           bytes per token  times smaller   one text of 1,048,576 tokens   such texts in 40 GB
+V1 (67B)                389,120                                     408.02 GB                     0
+V3.2                     48,068            8.1                       50.40 GB                     0
+V4-Flash                  3,514           13.7                        3.68 GB                    10
+V4.1-Flash                  890            3.9                        0.93 GB                    42
+from the first model to the last: 437 times smaller
+V4.1 with the number formats of V4: 1,630 bytes. So the new plan of lists gives 2.16 times, and smaller numbers give 1.83 times
+V1 and V3.2 do not accept a million tokens. Their rows are for comparison

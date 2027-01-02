@@ -1,0 +1,6 @@
+64 texts of 192 bytes. The small model has 8 layers and a window of 16. One layer step = one token through one layer
+way to read                                  layer steps  memory: largest difference  next byte: largest difference
+all 8 layers for all tokens                        1,536                                                           
+lower 4 for all, upper 4 for the last 64           1,024                    0.000000                       0.000000
+lower 4 for all, upper 4 for the last 1              772                    0.000000                       0.891794
+with the last 1 only, the most likely next byte stays the same in 66% of the texts

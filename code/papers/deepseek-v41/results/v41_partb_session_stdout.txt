@@ -1,0 +1,16 @@
+step  what is new           new tokens to read  old tokens before them  tokens written
+   1  (the question)                        25                       0              31
+   2  json/__init__.py                   3,871                      56              30
+   3  json/decoder.py                    3,201                   3,957              29
+   4  json/scanner.py                      657                   7,187              29
+   5  json/encoder.py                    3,699                   7,873              29
+   6  json/tool.py                         744                  11,601              28
+   7  textwrap.py                        4,649                  12,373              28
+   8  shlex.py                           2,954                  17,050              27
+   9  csv.py                             3,933                  20,031              28
+  10  configparser.py                   11,600                  23,992              27
+  11  string.py                          2,641                  35,619              27
+  12  glob.py                            2,226                  38,287              28
+  13  fnmatch.py                         1,459                  40,541              48
+read for the first time: 41,659   written: 389   old text in front of them, all steps together: 218,567
+for each token written, 107 new ones were read. Without a saved memory it would be 669

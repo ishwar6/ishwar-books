@@ -1,0 +1,6 @@
+{"part-7-read-the-stream-once": {"centre": "Read the stream once", "say": "The whole page: the shortcut between layers has four wide streams, and a small shift of one recipe lets the chip walk over them once.", "branches": [
+ {"t": "Four streams", "c": 1, "n": ["4 × 5,120 numbers for a token", "A mixes in, C writes back, B mixes them"]},
+ {"t": "The cost", "c": 2, "n": ["numbers read and written", "least: (2n + 2) d"]},
+ {"t": "Walks", "c": 4, "n": ["V4: 20d", "two fused: 14d", "one: 10d"]},
+ {"t": "The obstacle", "c": 0, "n": ["A needs the whole token", "the mix needs A"]},
+ {"t": "The shift", "c": 3, "n": ["use A of the block before", "not the same model", "so it is trained this way"]}]}}

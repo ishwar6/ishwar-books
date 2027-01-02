@@ -210,6 +210,11 @@
           "to": "/papers/deepseek-v4",
           "title": "The DeepSeek-V4 paper, one short part at a time",
           "line": "Fourteen short pages: cards for the far past, every byte of memory counted, a new optimizer, and what the results really show."
+        },
+        {
+          "to": "/papers/deepseek-v41",
+          "title": "The DeepSeek-V4.1-Flash paper, one short part at a time",
+          "line": "Sixteen short pages: one memory shared by many layers, reading with half the model, four-bit storage, and what the results really show."
         }
       ]
     },

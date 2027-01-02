@@ -1,0 +1,4 @@
+check of the scale, marks at 30, 100, 300 and 1,000: 30 100 300 998
+tokens in the context         4K     16K     64K    128K    256K    512K   1024K
+V4-Flash, GFLOPs            16.4    16.9    19.0    21.9    27.2    38.1    59.9   from 4K to 1,024K: 3.66 times
+V4.1-Flash, GFLOPs          20.0    20.3    20.5    20.8    21.5    22.8    25.6   from 4K to 1,024K: 1.28 times

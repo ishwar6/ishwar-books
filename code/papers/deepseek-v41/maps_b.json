@@ -1,0 +1,6 @@
+{"background-the-road-to-v4-1": {"centre": "The road to V4.1", "say": "The whole page: agents read far more than they write, the memory lives in three places, and two older ideas show where to cut.", "branches": [
+ {"t": "What agents do", "c": 2, "n": ["read a lot, write a little", "our session: 107 to 1", "the same text comes back each step"]},
+ {"t": "Three places", "c": 1, "n": ["on the GPU: in use now", "main memory: in between", "disk: it may come back"]},
+ {"t": "What V4 left", "c": 4, "n": ["41 of 43 layers store", "3,514 bytes for each token", "half of the stored memory: windows"]},
+ {"t": "Two older ideas", "c": 3, "n": ["neighbours share a memory", "the upper half skips the reading"]},
+ {"t": "V4.1", "c": 0, "n": ["4 of 40 layers store", "890 bytes for each token"]}]}}

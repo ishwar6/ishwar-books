@@ -1,0 +1,5 @@
+2,661,741 tokens to learn from, 95,864 places for the test, 3,000 steps
+rule for the tables             numbers stored    test loss at four learning rates
+momentum only                        5,120,000      0.1: 5.363  0.3: 5.222  1: 5.226  3: 5.911
+Adam                                10,240,000      0.0003: 5.485  0.001: 5.240  0.003: 5.182  0.01: 5.287
+Sinkhorn (Algorithm 1)               5,120,000      0.0003: 5.573  0.001: 5.364  0.003: 5.348  0.01: 5.427

@@ -1,0 +1,57 @@
+{
+  "pages": {},
+  "series": {
+    "papers/deepseek-v41": {
+      "centre": "DeepSeek-V4.1",
+      "at": "below: The series on one map",
+      "branches": [
+        {
+          "t": "The idea",
+          "c": 1,
+          "pages": {
+            "papers/deepseek-v41/background-the-road-to-v4-1": "from V4 to V4.1",
+            "papers/deepseek-v41/part-1-the-big-idea": "agents drown in memory",
+            "papers/deepseek-v41/part-2-the-whole-machine": "every weight counted"
+          }
+        },
+        {
+          "t": "A smaller memory",
+          "c": 3,
+          "pages": {
+            "papers/deepseek-v41/part-3-read-with-half-the-model": "half of the layers read",
+            "papers/deepseek-v41/part-4-one-memory-for-many-layers": "four lists for 40 layers",
+            "papers/deepseek-v41/part-5-only-the-last-128": "made again, not stored",
+            "papers/deepseek-v41/part-6-four-bits-for-the-memory": "15 values are enough"
+          }
+        },
+        {
+          "t": "Faster and larger",
+          "c": 2,
+          "pages": {
+            "papers/deepseek-v41/part-7-read-the-stream-once": "four walks become one",
+            "papers/deepseek-v41/part-8-look-up-and-guess-ahead": "a phone book and a guesser",
+            "papers/deepseek-v41/part-9-balanced-steps-for-big-tables": "rows and columns in turn",
+            "papers/deepseek-v41/part-10-the-engine-room": "nobody waits"
+          }
+        },
+        {
+          "t": "Practice",
+          "c": 4,
+          "pages": {
+            "papers/deepseek-v41/part-11-worlds-to-practise-in": "problem, world, judge",
+            "papers/deepseek-v41/part-12-a-dial-for-thinking": "each token has a price",
+            "papers/deepseek-v41/part-13-training-without-waiting": "any 8 done, send 8 new"
+          }
+        },
+        {
+          "t": "What came out",
+          "c": 0,
+          "pages": {
+            "papers/deepseek-v41/part-14-results": "strong hands, fewer facts",
+            "papers/deepseek-v41/part-15-teams-and-limits": "the longest chain decides"
+          }
+        }
+      ]
+    }
+  }
+}

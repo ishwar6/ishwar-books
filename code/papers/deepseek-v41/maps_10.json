@@ -1,0 +1,6 @@
+{"part-10-the-engine-room": {"centre": "The engine room", "say": "The whole page: a chip should never wait, so sending hides behind work, loading hides behind training, and jobs get their own machines.", "branches": [
+ {"t": "Send while you work", "c": 1, "n": ["pictures travel during the text step", "129 becomes 105 in our example"]},
+ {"t": "Load while you train", "c": 3, "n": ["bytes for a token, work for a token", "the length cancels out"]},
+ {"t": "Share the pictures", "c": 2, "n": ["each picture is loaded once", "a plan makes loads even"]},
+ {"t": "Few programs", "c": 4, "n": ["15 for reading a layer", "11 for writing"]},
+ {"t": "Three groups", "c": 0, "n": ["pictures, reading, writing", "each grows alone"]}]}}
