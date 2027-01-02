@@ -879,6 +879,8 @@ Third, `_batch` joins the 2 tokens into one `Batch`, and `forward` returns 2 row
 
 The method `run` repeats `step` until no request is left. That is the whole engine.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_engine"></div><figcaption>The engine step as a ring. Requests A and B pass the five stations together, and each lap gives each of them one new token. Follow one lap slowly, then let the engine run four.</figcaption></figure>
+
 ## Fork, append, free, and the kernels {§5}
 
 > [!PAPER] · §5 · page 9

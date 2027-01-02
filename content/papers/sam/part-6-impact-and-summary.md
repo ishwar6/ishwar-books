@@ -280,6 +280,8 @@ The median is high: the typical click gets nearly the same mask. The mean is low
 >
 > SAM's decoder already used cross-attention to read the image embedding (Part 3). SAM 2 adds memory attention before the decoder, so the frame's embedding first reads the memory. The same paper adds a head that predicts whether the object is visible at all. In a video, the object can walk out of the picture.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_memory"></div><figcaption>Seven frames and one moving object. SAM needs a click on each frame, because it remembers nothing. SAM 2 gets one click, and each new frame reads a small memory: the clicked frame and the most recent ones. Old frames leave it.</figcaption></figure>
+
 > [!DEFINITION] FIFO queue
 > "First in, first out": a list with a fixed size. A new item enters at one end, and when the list is full, the oldest item leaves at the other end. It keeps the memory to the most recent frames.
 

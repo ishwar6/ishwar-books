@@ -243,6 +243,8 @@ Here is the picture we use, resized to 224×224 the way the released preprocessi
 
 <figure><img src="/img/papers/vit/p2-sample-grid.png" alt="The sample picture: two cats lying on a red sofa with remote controls, resized to 224 by 224 pixels and shown with a 14 by 14 grid of white lines marking the 16 by 16 pixel patches" loading="lazy" width="448" /><figcaption>Our test picture (from the `huggingface/cats-image` dataset) at 224×224 with the 196 patches marked. Each cell is one token for the model.</figcaption></figure>
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vt_patches"></div><figcaption>The reshape as a movement. Cut the picture into 196 patches, then let them walk into one row, left to right and top to bottom. The last step puts the [class] token in front, which makes 197.</figcaption></figure>
+
 Cutting and flattening in PyTorch is three lines ([`vit_part2_math.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/papers/vit/vit_part2_math.py)). `unfold` slides a 16-wide window with step 16 along the height and then the width, which gives one 16×16 square per patch and per channel; a `permute` and a `reshape` put the patches as rows:
 
 ```python

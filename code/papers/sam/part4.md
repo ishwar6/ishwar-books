@@ -193,6 +193,8 @@ one row of 10 mask logits: -4.0, -1.5, -0.6, +0.3, +1.8, +3.2, +2.5, +0.9, -0.4,
 
 The mask itself has 5 pixels. But 4 of the 7 pixels near the mask sit between −1 and +1. A small change of the cut-off changes this mask a lot. The stability is 0.429, far under 0.95, and the mask is rejected. A real mask passes only if at most 5% of its "nearly inside" pixels are unsure.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_cut"></div><figcaption>The pink sheet is the cut-off, and the bars that stand above it are the mask. Move it from 0 to +1 and to −1. This mask changes from 3 to 7 pixels, so it is not stable. A good mask hardly changes.</figcaption></figure>
+
 Now the real thing. Here are the three masks of the grid point on the head of the left cat, the red dot in the grid picture.
 
 ```text

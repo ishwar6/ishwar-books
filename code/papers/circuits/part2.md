@@ -192,6 +192,8 @@ Let us run the three steps by hand on a tiny head. The stream has 3 numbers per 
 
 Look at token 3. Its own stream is $$(0,0,1)$$, and its own value is 0. Yet after the head, dimension 3 of its stream has received 1.8. That number came almost entirely from token 1, which had a 2 in its first dimension. The information "token 1 has something in dimension 1" has moved to token 3, and it has landed in dimension 3. This is the paper's picture in three small tables.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_carry"></div><figcaption>The toy head, one step at a time. Blocks are numbers, and higher is larger. Only step 2 has lines from one token to another. Follow token 3: its own value is 0, and it ends with 1.8 in its third number.</figcaption></figure>
+
 ### A real attention pattern
 
 Now the real head. We run `attn-only-1l` on our prompt and keep the pattern of head 0.3:

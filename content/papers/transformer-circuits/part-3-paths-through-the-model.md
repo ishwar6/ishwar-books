@@ -178,6 +178,8 @@ Work the head term out by hand. The OV table $$W_{\mathrm{U}} W_{\mathrm{OV}} W_
 
 The last line writes the whole toy model, with $$A$$ fixed, as one 6 × 6 matrix. It acts on the two one-hot tokens laid end to end. With $$A$$ fixed, the model really is one matrix times the tokens.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_routes"></div><figcaption>The toy model as separate routes from the tokens to the logits. Send the votes along the direct path, then through the head, then along both. The stacked bars are the logits of the whole model, (0.5, 1.5, 0).</figcaption></figure>
+
 ### The paths of the real model
 
 Now the real model. At the last position, the one that predicts " tea", we computed every path term over all 48,262 logits. Each head term is computed in tokens, as the formula says: the pattern of the head times the token columns of its OV table.

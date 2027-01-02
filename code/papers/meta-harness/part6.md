@@ -592,6 +592,8 @@ The candidate with the best search score, 012, is not the best on the test set. 
 
 Why? One step on our search set is one message, so 2 points are one message. The difference between 006 and 012 is one more right answer out of 50. With so few messages, a lucky candidate can rise to the top, and 012 looks like such a case. The fix is not a cleverer proposer. It is a larger search set, or a rule that prefers the cheaper candidate when two scores are within noise.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_exam"></div><figcaption>The 13 candidates, sorted by score. Press "Test set" and watch them change places: the pink winner of the search falls from 58% to 50%, and the green one, 006, holds its level.</figcaption></figure>
+
 > [!PAPER] · Figure 7
 > [![Figure 7 of the paper: search-set accuracy against test accuracy for discovered strategies on LawBench, Symptom2Disease and USPTO, with the dashed diagonal y=x](/img/papers/meta-harness/p6-figure7.png)](/img/papers/meta-harness/p6-figure7.png)
 >

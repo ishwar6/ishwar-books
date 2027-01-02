@@ -118,6 +118,8 @@ inflation of the best search score (points), exact:
 
 The sizes in the table come from the paper. Text classification had 40 candidates and math retrieval 109. The search sets held 50 to 100, 88 and 250 examples. With 40 equal candidates and 100 examples, the winner looks 10.7 points better than it is. More candidates make the effect larger. A larger search set makes it smaller.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_luck"></div><figcaption>All candidates are equally good: 40%, the amber level. Their scores on 100 questions still differ by luck. Go from 1 to 40 candidates and watch the highest tower. It is chosen because it is the highest, and it looks 10.7 points too good.</figcaption></figure>
+
 {{FIG:p5_curse|How many points the best search score is above the true 40 percent, when every candidate is equally good. Each line is one search-set size. The effect grows with the number of candidates and shrinks as the search set grows. Exact values from the binomial distribution.}}
 
 This model is a worst case, because every candidate here is equally good, so all of the spread is luck. Real candidates differ. When one harness is truly better by 10 points, the search will mostly find it, and only a part of its lead is luck. The table tells you how large a lead you need before you trust it.

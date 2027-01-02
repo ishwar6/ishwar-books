@@ -186,6 +186,8 @@ The two 2D stretches keep the model working at 384. Over all 1,000 ImageNet clas
 
 The wrong stretch is a disaster. Stretching the 196 rows as one list of 576 drops the accuracy to 48.38%. A 1D stretch treats the last patch of one grid row and the first patch of the next as neighbours. So most new rows land in the wrong place. With no position rows at all the model falls to 13.99%; [Part 2](part-2-the-model.md) showed why, since attention alone sees only a bag of patches.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vt_stretch"></div><figcaption>One smooth hill on the 14 × 14 grid of positions, and two ways to make it 24 × 24. As a map, the hill stays a hill. As a list, its rows slip against each other and the hill is torn. The accuracy of the real model falls with it.</figcaption></figure>
+
 Two honest limits. This model was never fine-tuned at 384, and the paper always fine-tunes after the stretch. Our numbers show only that the stretched table is a good start. And Imagenette stores its pictures at 160 pixels, so at 384 they are only upscaled, with no new detail. The small gain at 384 cannot come from detail. It fits the explanation of Touvron et al. that objects simply look bigger.
 
 The times in brackets include waiting for another job on the same GPU, so they say nothing about speed.

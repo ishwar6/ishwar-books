@@ -665,6 +665,8 @@ cos = Fn.cosine_similarity(a.reshape(-1, 768), b.reshape(-1, 768), dim=-1)
 
 {{FIG:p1_shift|What a shift does to ViT's patch tokens, and to both models' answers. Green: the mean cosine similarity between the original and shifted patch vectors falls from 1.000 to 0.457 as the shift grows to 12 pixels, then jumps back to 1.000 at 16 pixels, when whole patches move one slot. Blue and orange: the probability of each model's top class moves around but the class never changes.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vt_shift"></div><figcaption>The frame of patches stays, and the picture slides under it. Move it by 4 or 12 pixels: every patch gets a new mix of pixels. Move it by 16: the pink frame finds its old pixels again, one place further on.</figcaption></figure>
+
 Two lessons sit in this table.
 
 - **The patch tokens are not equivariant.** A 1-pixel shift, invisible to a person, already changes the average patch vector's cosine to 0.935 and the worst one to 0.643. By 12 pixels the mean is 0.457 and some vectors point in the opposite direction. Only a shift of exactly one patch (16 pixels) restores a cosine of 1.000, and then only because we moved the token grid back by one slot. Compared at the same slot, the 16-pixel shift gives 0.428. A convolution has none of this: its output moved by exactly 2 pixels and changed by exactly 0.0.

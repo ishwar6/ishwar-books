@@ -191,6 +191,8 @@ The masked LM has two weak spots, and two papers named them directly. We measure
 
 {{FIG:p6_crossbi|Two ways to compare texts. Cross-encoder (BERT as in the paper): read the query and the passage together, one score per pair; accurate, but one BERT run for every pair. Bi-encoder (Sentence-BERT): one vector per text, compared by cosine; passage vectors can be computed once, ahead of time.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_pairs"></div><figcaption>Twelve texts, compared in two ways. If BERT reads every pair, each line is one run. If each text gets its own vector, 12 runs are enough. Watch the circle fill up, then switch.</figcaption></figure>
+
 **ModernBERT** (Warner et al., December 2024) shows the idea is still alive. It calls encoder-only models like BERT "the workhorse of numerous production pipelines", and brings modern training to them: "Trained on 2 trillion tokens with a native 8192 sequence length". Compare that with BERT's 512 tokens.
 
 > [!PAPER] Warner et al. (2024), ModernBERT · Abstract

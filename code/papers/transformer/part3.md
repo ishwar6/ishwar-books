@@ -112,6 +112,8 @@ output row 1: [7.18, 2.82]
 
 Look at the third row of scores: 1.414 three times. The query $$(1, 1)$$ matches all three keys equally, so it gets one third of each value. Attention can share its focus when nothing stands out.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_query"></div><figcaption>The example above as a map. The pink arrow is the query, and the towers are the weights of the three keys. The green ball is the output: the average of the values, pulled to the high towers. Choose each of the three queries.</figcaption></figure>
+
 {{FIG:sk3_steps|In short: Equation 1 as four small steps. On the right are the numbers of the first query of the example above.}}
 
 ### Method 1: Equation 1 from scratch, every matrix printed

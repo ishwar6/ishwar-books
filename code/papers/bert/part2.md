@@ -889,6 +889,8 @@ where $$\mu$$ is the mean, $$\sigma$$ the spread, and $$\gamma$$, $$\beta$$ are 
 
 Notice the sizes: the three vectors are small (lengths 1.069, 0.897 and 0.494), and the sum has length 1.522. After LayerNorm the vector has length 16.659: LayerNorm does not keep vectors short, it puts every token on the same footing, whatever the size of its raw lookups.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_sum"></div><figcaption>The input vector of "dog", built from its three lookups. The arrows have their real lengths, and the green one is the sum, 1.522 long. Press "LayerNorm": the picture zooms out, because the vector grows to 16.659. Drag to see the three directions.</figcaption></figure>
+
 The paper says "summing". The released model also applies **LayerNorm** after the sum (and **dropout** during training), which the paper does not mention in this paragraph. To check exactly what happens, I rebuilt the input embeddings from the model's own three tables and compared them with the model's embedding layer:
 
 ```python

@@ -618,6 +618,8 @@ There are three things to see. There is one 64 × 64 virtual weight for each of 
 
 Once a layer writes something, it stays "unless another layer actively deletes it". So the stream's dimensions act like **memory**, or **bandwidth**: a limited number of lanes every message must share.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_road"></div><figcaption>The residual stream as a road through three layers. A note stays in its lanes until a later layer reads it. Send one note, then two at the same time, then let layer 2 wipe the lanes by writing the negative.</figcaption></figure>
+
 > [!DEFINITION] Bandwidth
 > Bandwidth is how much information a channel can carry at once. For the residual stream, the bandwidth is its number of dimensions: 512 numbers per token in our small models.
 

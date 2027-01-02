@@ -107,6 +107,8 @@ one batch of all 8 in the given order would hold 66 padding tokens; the sorted b
 
 The four short sentences travel together, and so do the two longest ones. The batch size in sentences changes from 4 to 2, but the size in slots stays near the budget. That is the paper's "25000 source tokens" rule at a small scale.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_shelf"></div><figcaption>The eight sentences of the example, one row for each. Amber places are padding that the GPU works on for nothing. Press "Sorted" and watch the rows regroup into three batches: 66 padding tokens become 16.</figcaption></figure>
+
 **Method 2: with the library.** The tokenizer can pad a list of sentences and build the mask itself. We padded the last batch both ways and compared the tensors:
 
 ```text

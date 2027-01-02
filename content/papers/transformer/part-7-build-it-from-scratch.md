@@ -234,6 +234,8 @@ class MultiHeadAttention(nn.Module):
 
 Follow one token through `split_heads`. Its vector of 512 numbers becomes 8 rows of 64 numbers. Numbers 0 to 63 go to head 0, numbers 64 to 127 go to head 1, and so on. The `transpose` moves the head axis to the front, so the attention function sees 8 independent problems and solves them in one call. `merge_heads` reverses both steps. That reverse is the Concat of the paper.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_split"></div><figcaption>The long rows of 512 numbers open into eight tables of 64 numbers, one for each head, and close again. The amber row is one token. Press "Split" and "Merge": blocks move, but no number changes.</figcaption></figure>
+
 > [!DEFINITION] Bias
 > A learned vector added after a matrix multiplication: $$xW + b$$. The paper's attention formulas have no bias, but `nn.Linear` has one by default, and most released models keep it. Our class has a `bias` switch for both cases.
 

@@ -184,6 +184,8 @@ Document 1 has "remainder" once and 9 tokens. The length part is $$1.5 \times (0
 
 Document 2 says "prime" three times, in 11 tokens. Its term part is $$7.5 / (3 + 2.0033) = 1.4990$$. Document 4 says "prime" once, but it is very short, so its term part is already 1.2709. Three hits beat one hit by only 18%. The score of document 2 is $$0.3365 \times 1.4990 = 0.5044$$, and document 4 gets 0.4276. Document 1 wins: one rare word beats three common ones.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_hill"></div><figcaption>The term part of BM25 as a surface. To the right a word occurs more often, and to the back the document is longer. Choose a document and read its place. Document 1 is the lowest, but its word is so rare that it wins.</figcaption></figure>
+
 ### Method 1: BM25 from scratch
 
 The code builds an **inverted index**: for each token, the list of documents that contain it and how often. A query then only touches the documents that share a token with it, which is how real search engines stay fast.

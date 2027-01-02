@@ -344,6 +344,8 @@ The third column of Table 1 is about learning, not speed. The figure below draws
 
 {{FIG:p4_paths|The maximum path length of Table 1, drawn for 8 words. A recurrent layer passes word 1 through a chain of 7 memory updates. A dilated convolution with kernel 3 reaches it in 2 layers. Self-attention reaches it in 1 step.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_path"></div><figcaption>The shortest way from word 1 to output 8, run by the orange ball. Count the steps in the three layers, and compare what happens when the text has 100 words.</figcaption></figure>
+
 Why does a long path hurt? During training, the network learns from the gradient: a signal that says how much each input should change. In a recurrent layer, the gradient from word 8 to word 1 passes through 7 updates. Each update multiplies it by a matrix and by the slope of the tanh function. If these factors are a little smaller than 1, the product shrinks fast, like $$0.6^7 \approx 0.03$$.
 
 > [!DEFINITION] Gradient

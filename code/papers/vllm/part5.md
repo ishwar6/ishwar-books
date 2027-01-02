@@ -361,6 +361,8 @@ Read it from left to right. $$W$$ is the mean time in the shop. The bottom, $$\m
 
 A worked example with a cashier who serves $$\mu = 10$$ customers a minute. At $$\lambda = 5$$, $$W = 1/5$$ of a minute, or 12 seconds. At $$\lambda = 8$$, $$W = 1/2$$ minute, 30 seconds. At $$\lambda = 9$$, $$W = 1$$ minute. At $$\lambda = 9.9$$, $$W = 10$$ minutes. The last 10% of load costs far more than the first 90%.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_queue"></div><figcaption>The same cashier, with more and more people each minute. The picture shows how many are in the shop on average. From 5 to 9 the line stays short. At 9.9 it fills the room. This is the sharp bend of every latency plot.</figcaption></figure>
+
 {{FIG:p5_queue|The cashier's queue from the formula above. The mean time in the shop stays low up to about half the cashier's speed, then climbs ever faster, and has no limit at 10 customers a minute. It is the same shape as each line in Figure 12.}}
 
 A language model server is not a single cashier. It serves a whole batch at once, and its speed changes with the batch. But the shape carries over. Its "cashier speed" is the rate at which its memory lets requests through. vLLM raises that speed, because more requests fit in memory. So its wall moves to the right.

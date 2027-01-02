@@ -182,6 +182,8 @@ Here $$W$$ and $$U$$ are learned matrices, and $$\tanh$$ squeezes each number in
 
 Check the first line by hand: $$0.5 \times 0 + 1 \times 1 = 1$$, and $$\tanh(1) = 0.7616$$. At each later step, the old value is multiplied by 0.5, so the trace of word 1 halves. After five more words, only 0.0224 is left. Real networks have learned weights and gates, and the LSTM was designed to slow this fading. But two facts stay: word 1 reaches word 6 only through all the states between them, and the six steps must run in order.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_turns"></div><figcaption>Time runs into the picture. The recurrent network builds its six states in six turns, and the trace of word 1 shrinks from 0.7616 to 0.0224. Self-attention makes all six new vectors in one turn. Switch between the two and compare the depth.</figcaption></figure>
+
 {{FIG:p1_loop|Top: a recurrent network computes the states h1 to h6 one after the other, so the first word reaches h6 only through five later states. Bottom: self-attention computes six new vectors together, and each one reads all six words directly. The highlighted lines show the six links of the last word.}}
 
 ### The loop and the matrix product, in code

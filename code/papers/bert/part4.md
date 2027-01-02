@@ -578,6 +578,8 @@ Every cell of the table below is $$S \cdot T_i + E \cdot T_j$$. The largest numb
 
 {{FIG:p4_span_grid|The toy span table. Rows are start positions i, columns end positions j, each cell is S·Tᵢ + E·Tⱼ. Cells below the diagonal (end before start) are not allowed; the highest of those, 5.8, is ignored. The best allowed span is (2, 3) with 4.5.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_span"></div><figcaption>The toy table as towers. First look for the highest of all: it ends before it starts. Then press "Legal spans": six towers fall, and the best answer that is left runs from token 2 to token 3.</figcaption></figure>
+
 The training loss for one example whose true answer starts at token $$s$$ and ends at token $$e$$:
 
 $$

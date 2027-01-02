@@ -353,6 +353,8 @@ The two matrices agree to $$10^{-16}$$, the size of a rounding error, and all 21
 >
 > It is cheap because both prompts are short: 5 examples, then 10. In Table 9 it is the cheapest frontier point, at 5.4 thousand characters. The cold-start rule is a sign of real code. With fewer than 5 examples in memory, the program cannot fill the second prompt, so it uses a plain few-shot prompt.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_draft"></div><figcaption>Solved cases as dots, with similar ones close together. The first call reads the 5 nearest and writes a draft. The second call searches again with the draft in hand: 5 cases for it and 5 against it. Switch between the two calls.</figcaption></figure>
+
 The authors' public repository ([stanford-iris-lab/meta-harness](https://github.com/stanford-iris-lab/meta-harness), folder `reference_examples/text_classification`) has the task, the data and the baseline harnesses. Every harness there is a class with two methods: `predict(input)` makes a label before the right answer is known, and `learn_from_batch(batch_results)` updates the memory afterwards. The two discovered files, `draft_verification.py` and `label_primed_query_anchored.py`, are not in it. So our version follows the description above and Figure 5, and our prompts and exact retrieval are our own reading. `call` is the model call: it takes a prompt and returns a parsed label.
 
 ```python

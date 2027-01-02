@@ -561,6 +561,8 @@ Reading Table 7 carefully:
 - **Combining layers helps:** weighted sum of the last four 95.9, concatenating them **96.1**. Summing all 12 layers (95.5) is worse than using only the top four.
 - **96.1 versus 96.4:** the best frozen choice is 0.3 points behind fine-tuned BERT-base on Dev.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_layers"></div><figcaption>The 13 outputs of the frozen BERT as a stack, and what goes out to the small tagger. Choose a layer and read its F1. The second-to-last layer beats the last one, and the last four together are best.</figcaption></figure>
+
 > [!DEFINITION] Weighted sum of layers
 > Multiply each layer's vector by a learned number (its weight) and add them up. The result has the same size as one layer (768 numbers). ELMo combined its layers this way. In code: `(softmax(w)[:, None] * layers).sum(0)`.
 

@@ -328,6 +328,8 @@ The attention cancels. The ratio between the two pushes depends only on the sour
 
 The head can change how loud it is, but not which idiom it prefers. If it is tuned for "keep at bay", it also says "bay" after "keep in".
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_volume"></div><figcaption>Two last words, two possible next words. The text needs high towers on one diagonal. One head can only make a whole row louder, so bay stays three times as high as mind in both. Switch between the two pictures.</figcaption></figure>
+
 > [!PAPER] · Skip-Trigram "Bugs"
 > [![The paper's table of bugs: source Pixmap gives the correct Pixmap and QCanvas but also the bug PCanvas; source Lloyd gives Lloyd and Catherine but also Cloyd and Latherine; source keep gives keep in mind, keep at bay and keep under wraps but also keep in bay, keep at wraps and keep under mind](/img/papers/circuits/p4-fig-bugs.png)](/img/papers/circuits/p4-fig-bugs.png)
 >

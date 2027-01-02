@@ -91,6 +91,8 @@ Three things to notice:
 - **B is honest, and it beats A** (4.37 against 5.05 on unseen text). With one layer there is no way back to the answer, so B really predicts from both sides. Seeing both sides genuinely helps, which is the paper's point from Part 1.
 - **The problem appears exactly at the second layer.** That is the "multi-layered context" of the paper. BERT has 12 layers, so it needs another way.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_leak"></div><figcaption>The middle place must guess "cat" and may not read it. With one layer there is no way around this rule. With two, the answer comes back through "sat". The third button shows the way out that the next section explains: take the word out of the input.</figcaption></figure>
+
 ## The fix: hide the words you predict {§3.1}
 
 > [!PAPER] · §3.1, Task #1

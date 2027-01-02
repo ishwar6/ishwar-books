@@ -66,6 +66,8 @@ $$
 
 IoU is the overlap of two areas divided by the total area they cover. So a box with no object gets 0. A box on an object, but in the wrong place, gets a low IoU and a low confidence.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_yolo"></div><figcaption>The whole output of the first YOLO as a block of numbers. Pull out one cell and open it: two boxes of 5 numbers, and 20 class numbers. The list of 20 is fixed, and that is the limit that SAM removes.</figcaption></figure>
+
 One more detail shows how carefully YOLO was designed.
 
 In its loss, YOLO compares $$\sqrt{w}$$ and $$\sqrt{h}$$, not $$w$$ and $$h$$. Why? An error of 10 pixels is small for a large box and large for a small box. For a box of width 100 that the network predicts as 110, the error is $$\sqrt{110} - \sqrt{100} = 0.49$$. For a box of width 10 that it predicts as 20, the error is $$\sqrt{20} - \sqrt{10} = 1.31$$. The same 10 pixels cost almost three times more on the small box.

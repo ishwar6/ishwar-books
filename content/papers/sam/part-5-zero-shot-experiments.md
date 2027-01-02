@@ -130,6 +130,8 @@ A tiny example: a mask of 5 rows and 7 columns. The distance transform counts th
 
 The largest value, 3, sits in the middle row. Our code takes the first of the tied pixels; the real distance transform uses straight-line distances, so ties are rare.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_center"></div><figcaption>The mask as an island. Take one, two and three steps from the shore: 35, then 15, then 3 pixels are far enough inland. The click goes to the deepest place, never to the edge.</figcaption></figure>
+
 ### Our small copy of the test
 
 We cannot run the paper's 23 datasets. We built a small honest copy. The photos and masks come from COCO, a public dataset of everyday scenes with masks drawn by people. We read it from Hugging Face with no login. We took the first 16 pictures, and in each picture up to 4 objects at random, all larger than 24 × 24 pixels:

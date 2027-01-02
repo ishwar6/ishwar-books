@@ -687,6 +687,8 @@ After iteration 3, the pool matches Figure 7 block for block. Each request's log
 
 Then request A ends. Its blocks 7, 1 and 3 go back to the end of the free list. A new request C of 9 tokens needs 3 blocks and gets 0, 4 and 6, the next ones on the list. Blocks 7, 1 and 3 wait for the request after it. No copy, no compaction, no search for a gap of the right size: a free block is a free block.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_pool"></div><figcaption>The pool of Figure 7 in our run. Tokens fall into blocks of four, and a request gets a new block only when its last one is full. Go through the steps, and see how C takes any free blocks, in any place.</figcaption></figure>
+
 ## What this part sets up
 
 §4.1 to §4.3 build one mechanism from three pieces. PagedAttention computes attention block by block, with one softmax over all blocks, and gives the same result as attention over one contiguous tensor. The block table records where each logical block of a request lives, and finds any token with the same split-and-look-up as a page table. The KV cache manager hands out a physical block only when the last one is full, and takes blocks back when a request ends.

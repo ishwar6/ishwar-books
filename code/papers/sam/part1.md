@@ -544,6 +544,8 @@ $$
 
 {{FIG:p1_amortized|Time for each prompt when one image embedding is reused for 1, 10 and 100 prompts on our computer: about 3,087, 324 and 48 milliseconds. The encoder time is shared; the decoder time stays at 17.5 ms.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_once"></div><figcaption>The blue block is the one slow pass of the encoder, 3,069 ms. Cut it among 1, 10 or 100 clicks and it spreads out flat. The thin orange layer is the decoder, 17.5 ms, and no click can avoid it.</figcaption></figure>
+
 This is the meaning of "amortized real-time". The first click on a new picture is slow. All the next clicks are fast. In the annotation tool of the paper, the server computes the image embedding before the annotator starts. The annotator then sees only the decoder time. This is possible because 99.4% of the weights are in the encoder, and the 4.1-million-weight decoder is very small.
 
 > [!NOTE] What "real-time" does not mean here

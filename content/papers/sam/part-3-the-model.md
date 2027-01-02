@@ -509,6 +509,8 @@ the dynamic dot product: mask logit at pixel = (32 numbers from the mask token) 
 
 The table reads like a sentence. At the ear, both cards match: the ear is part of the ear and part of the cat. On the body, the ear card says "no" (−22.51) and the cat card says "yes" (+4.14). On the blanket, both cards say "no". The pixel descriptions did not change between the two masks. Only the card changed.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_card"></div><figcaption>Each tile is a pixel, and its height is the match with the card of a mask token. Tiles above zero turn amber: they are the mask. Change the card from the ear to the cat. The pixels are the same, but other ones rise.</figcaption></figure>
+
 The card's numbers are large (−139.5, −194.5) and the pixel numbers are small (−0.053, −0.145). Their products are large: the three largest products alone add up to more than 85. So the logits are far from 0 at most pixels, and the sigmoid gives almost exactly 0 or 1. The uncertain pixels are only near the edges.
 
 Where do the mask tokens look? The last token-to-image attention shows it. We averaged its 8 heads for each mask token:

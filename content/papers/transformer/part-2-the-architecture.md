@@ -578,6 +578,8 @@ The matrix in the middle depends on $$k$$ and $$\omega$$ but not on $$pos$$. It 
 
 The error is at the limit of 64-bit arithmetic: the rule is exact.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_clocks"></div><figcaption>Three of the 256 pairs as clock hands that move along the text. Walk from position 0 to 63 and watch each hand turn at its own speed. Then move two different positions by 5: the hands turn by the same angles at both, so the shift is one fixed rotation.</figcaption></figure>
+
 A second consequence is useful for attention, which compares vectors with dot products. The dot product of two position vectors is $$\sum_i \cos(\omega_i k)$$, which depends only on the distance $$k$$:
 
 ```text

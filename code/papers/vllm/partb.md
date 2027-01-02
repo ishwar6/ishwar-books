@@ -276,6 +276,8 @@ this laptop's page size: 16384 bytes (16 KB)
 
 Look at addresses 4,095 and 4,096. They sit next to each other for the program, but they land in frames 5 and 2, far apart in real memory. The program never knows. The laptop that ran this uses pages of 16 KB; many other computers use 4 KB.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_pages"></div><figcaption>An address takes the line of its page to a frame and keeps its place inside it. Send 4,095 and then 4,096: two neighbours for the program, two far places in real memory.</figcaption></figure>
+
 > [!DEFINITION] Virtual memory and page table
 > **Virtual memory** is the address space a program sees: one unbroken row, starting at 0. The **page table** maps each virtual page to a real **frame** of physical memory. The processor reads the table on every memory access, with a small cache of recent lookups to keep it fast.
 

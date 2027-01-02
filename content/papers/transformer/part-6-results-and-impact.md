@@ -215,6 +215,8 @@ output limit = input length + 50 = 65 tokens; used 15
 
 For this sentence, greedy decoding and beam search give the same correct German. That is common for short, clear sentences. Beam search helps on hard sentences, where the best first word is not the best start for the whole sentence. We do not measure BLEU on the model here: we have no WMT test set, so any score from us would be a guess.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_beam"></div><figcaption>A sentence grows from left to right, and a higher dot has a better total score. Greedy search follows the best next word only. Beam search keeps four sentences open, and here the winner does not start with the best first word. The scores in this picture are made up.</figcaption></figure>
+
 ### Checkpoint averaging in code
 
 Checkpoint averaging is the shortest algorithm on this page. A checkpoint is a dictionary from weight names to tensors, so the average is one dictionary of means.

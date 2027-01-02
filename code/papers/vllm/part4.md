@@ -120,6 +120,8 @@ The picture shows the whole of Figure 8 as two moments. Follow the reference cou
 
 Block 7 never changes. It is full, so no sample ever writes into it again, and it stays shared until both samples finish. Only the one block where the two answers start to differ is copied.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_cow"></div><figcaption>Two answers to one prompt. They point to the same two blocks until one of them must write. Then only that block is copied. Press the buttons in order and follow the count on block 1: 2, then 1.</figcaption></figure>
+
 We build this ourselves. Our block manager keeps a pool of physical blocks, a block table and a length per sequence, and a reference count per block. It has three calls, and §5.2 of the paper will name the same three. `fork` makes a new sequence that points at its parent's blocks. `append` stores one new token, with copy-on-write inside it. `free` drops a sequence:
 
 ```python

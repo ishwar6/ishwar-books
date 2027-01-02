@@ -371,6 +371,8 @@ Both methods find the same four points. Few-Shot (all) has 40.8% at 12.3K tokens
 
 {{FIG:p2_loop|Algorithm 1 with the folders of our own run. The proposer reads the filesystem and writes new harness files. Each file passes an interface check, runs on the search set with the frozen model, and becomes a new folder. The test set is used only after the loop.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_search"></div><figcaption>One round of Algorithm 1. The proposer reads the folders it wants, writes two new harnesses, and both are tested with the frozen model. Then they go on the pile with their scores and traces. Press the four steps in order.</figcaption></figure>
+
 ### Algorithm 1 as Python
 
 We now run Algorithm 1 for real, small. The pieces:

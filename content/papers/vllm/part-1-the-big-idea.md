@@ -419,6 +419,8 @@ Sixty-four requests take 2.2 times as long as one request, and they produce 64 t
 >
 > vLLM is 96.3% green. The bars say that the problem was never the size of the GPU. In the earlier systems, 62% to 80% of the cache memory was empty or blocked. Fill it, and the same card runs two to four times as many requests.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_waste"></div><figcaption>All of the cache memory as 100 cubes. Only the high green ones hold real tokens, and the flat ones are booked or lost. Go from Orca (Max) to vLLM and watch the green part grow from about 20 cubes to 96.</figcaption></figure>
+
 > [!DEFINITION] Power of two
 > Any of the numbers 2, 4, 8, 16, ..., 1024, 2048. Booking "the next power of two" for an answer of 25 tokens books 32. Memory allocators often round to powers of two because it makes free space easier to track.
 

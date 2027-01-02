@@ -355,6 +355,8 @@ With request-level batching, A and B start together, and the batch lasts as long
 
 With iteration-level batching, A's slot goes to C at step 2, the step after A ends. When C ends, D takes the slot at step 4. There is no padding, C waits 1 step instead of 4, and the work ends at step 7. The same rules, applied to 300 real requests, give the simulation below.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_vl_seats"></div><figcaption>The example with two slots, step by step. Pink is a slot that is held but does nothing. By request, C and D wait for the whole batch. By iteration, they get a slot as soon as one is free, and the work ends at step 7 instead of 8.</figcaption></figure>
+
 We simulate both methods with real answer lengths. We take 300 answers from the Alpaca dataset of instructions and count their tokens with the OPT tokenizer. One request arrives every 12 steps, at a server with room for 8 requests at once. The simulation counts steps, not seconds:
 
 ```python

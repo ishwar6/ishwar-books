@@ -369,6 +369,8 @@ Our run reproduces the paper's figure. With dense features, only features 1 and 
 
 At $$S=0.9$$, all five are stored. Sorted by angle they sit at 31.1°, 104.5°, 175.8°, 247.0° and 319.1°, gaps of 71° to 73°: a pentagon. Every bias is now about −0.21, the noise filter. Feature 1's neighbours echo it with 0.35 and 0.38 in $$W^{\top}W$$, so after the bias of about −0.21 only 0.14 to 0.18 leaks through. The linear model at the same sparsity keeps only two features, and its loss is three times higher (0.0676 against 0.0217).
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_features"></div><figcaption>The arrows that our toy model learned for its five features, in its two dimensions. The rarer the features, the more of them fit. At S = 0.9 all five are there, and the price is the small towers: the echo of the feature that is on.</figcaption></figure>
+
 ## Towards Monosemanticity (2023)
 
 If features hide in superposition, then neurons are the wrong units to read. The paper of 4 October 2023 tries to recover the features themselves, in a real model.

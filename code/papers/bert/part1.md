@@ -439,6 +439,8 @@ sentence: she picked up her ____ and started to play a song.   (hidden word: gui
 
 {{FIG:p1_fill|The first sentence as a picture. GPT-2 cannot see "to deposit my paycheck" and spreads its guesses over places you might go. BERT sees both sides and puts 0.901 on "bank".}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_sides"></div><figcaption>Each line is a word that the blank can read, and the tower is the chance of the best guess. With the left side only, it is 0.033. With both sides, "bank" gets 0.901. Switch the side on and off.</figcaption></figure>
+
 Both sides do not make every word easy, though. Take "smiles" from our chain-rule sentence:
 
 ```text

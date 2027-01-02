@@ -797,6 +797,8 @@ BERT writes a correct sentence: "the best thing about a quiet morning is not to 
 
 Look at the order. It fills the full stop first, at 0.98, because it is sure the sentence ends there. Then it writes from both ends: "a" near the end comes before "be" in the middle. A left-to-right model cannot do this. The weak point is also visible: "a" got only 0.15, a guess made with almost nothing around it. Training at every masking level, as LLaDA does, is what makes those early steps reliable.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_bt_fill"></div><figcaption>BERT writes eight words, one blank at a time, and the height of a tower is how sure it was. Watch the order: the end, then the start, then the middle. Then compare it with the only order that a left-to-right model has.</figcaption></figure>
+
 ### 2026: how much to hide?
 
 > [!PAPER] Park et al. (2026), UltraBERT: Beyond the Limit of BERT Pre-training · Abstract · page 1

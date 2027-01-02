@@ -349,6 +349,8 @@ The traces are 1,173 times longer than the score, for only 60 short cases. They 
 
 The fix that the traces suggest is exactly harness C. C went from 26 to 31 right answers, a gain of 5, the same 5 cases that the traces showed. This is the paper's argument on a small scale: the diagnosis was in the raw record, and compression would have removed it.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_trace"></div><figcaption>Eighty cases, one after the other. A score only says that the run got worse. The full traces let you walk back from the wrong answer at case 80 to its cause at case 12. Compare the two kinds of feedback.</figcaption></figure>
+
 {{FIG:p1_feedback|Feedback sizes on a log scale. Our three forms of feedback for one harness, and the two sizes that §1 of the paper gives: at most about 30,000 tokens per step for earlier optimizers, and up to 10,000,000 tokens for one Meta-Harness evaluation.}}
 
 ## The answer: a coding agent and a filesystem {§1}

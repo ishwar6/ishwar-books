@@ -507,6 +507,8 @@ Is $$A^{h_2}A^{h_1}$$ really an attention pattern? Each row of $$A^{h_1}$$ adds 
 
 {{FIG:p5_virtual_toy|Two previous-token patterns on four tokens, and their product. In each of the first two, every token reads the one before it (token 1 reads itself). In the product, token 3 reads token 1 and token 4 reads token 2: the virtual head looks two tokens back. Every row still adds up to 1.}}
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_relay"></div><figcaption>Each head hands every token the parcel of the token before it. Run one head, then two in a row: token 4 ends with the parcel of token 2. The blue arc is the virtual head, a jump of two places.</figcaption></figure>
+
 In our model the guess is only partly true. Head 0.0 itself puts 0.23 of its weight two tokens back, so this model does have a head that looks two back. The virtual head that looks two back the most is 1.4 ∘ 0.0, with only 0.12, and removing it costs just 0.02 nats.
 
 ```text

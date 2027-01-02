@@ -409,6 +409,8 @@ $$
 
 The word "black" gets 70% of the weight, which is what the decoder needs to write "noir". The word "the" gets only 3.5%. Our script printed the same three results.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tf_look"></div><figcaption>The same three source words, read in two ways. With one vector, everything passes through one small note. With attention, the decoder reads all three, and a thicker line means more weight. Press a button to change the way, and drag to turn the picture.</figcaption></figure>
+
 ### Bahdanau's score in code
 
 The hand calculation used the dot product as the score, to keep the numbers small. Bahdanau's own score is the small network $$e_j = v^\top \tanh(W s + U h_j)$$. We write it two ways on the same example. **Method 1** follows the equations one source word at a time. **Method 2** computes all the words at once with matrix products and `torch.softmax`, which is how real code does it.

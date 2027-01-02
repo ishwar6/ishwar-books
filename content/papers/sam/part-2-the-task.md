@@ -206,6 +206,8 @@ tail (180, 305) + negative (background) point at (100, 200): 1 mask, 2,379 pixel
 
 The second point picks the level: the whole cat (IoU 0.991 with mask 3 of the first click) or the tail (0.987 with mask 1).
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sm_nested"></div><figcaption>The click on the tail as a rod through three masks, each one larger than the last. Add a second point on the body. As "and here", it leaves the whole cat. As "not here", it leaves the tail.</figcaption></figure>
+
 A box also removes most of the ambiguity, because it tells the size of the object. We drew a box around the tail only:
 
 ```text

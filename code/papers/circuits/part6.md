@@ -295,6 +295,8 @@ We now know what head 1.6 does. The question is how a head can find "the token a
 >
 > The last step is the OV circuit from Part 2. The head reads "ters" and copies it, so "ters" goes up as the next token. The QK side finds the place; the OV side copies the token. These are the two separate jobs of any head, now chained across two layers.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tc_induct"></div><figcaption>The two heads at work on a name that came before. Step 1: each place gets a note about the token before it. Step 2: the second "Br" looks for the note "Br" and lands on "indle". Step 3: "indle" is copied as the prediction. Go through the three steps.</figcaption></figure>
+
 ### The K-composition term, step by step
 
 The paper writes the trick as a term of the QK circuit. We build it from the pieces of Part 2 and Part 5. Leave out positions and layer norm for now, as the paper does.

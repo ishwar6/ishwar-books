@@ -365,6 +365,8 @@ Read the first raw turn of each question. The model did not follow our format: i
 
 Now change one line of the harness: a looser parser that also accepts `Action: 1 + 2`. The same model, with the same prompt, gets all three right, because the harness runs the arithmetic and throws away the model's invented observation. The native tool format gets all three right as well. Both our loop and the library format send equivalent expressions to the same calculator.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_mh_tool"></div><figcaption>The prompt as a growing pile, for the question about five bills. With the strict parser nobody runs the sum, and the model believes its own number. With the looser one, the calculator puts the real result, 380.35, on the pile. The model is the same.</figcaption></figure>
+
 This is the paper's whole subject in one example. Nothing in the model changed. One parsing rule in the harness moved this test from 0 of 3 to 3 of 3. Real harnesses have hundreds of such rules, for memory, retrieval, formatting, retries and stopping. Each one is a place where a harness can win or lose.
 
 ## Frameworks: DSPy {Appendix E}
