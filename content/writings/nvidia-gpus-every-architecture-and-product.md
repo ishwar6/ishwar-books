@@ -238,6 +238,8 @@ Take a model with 8 billion weights at 4 bits, which is about 5 GB.
 
 These are ceilings from the formula, not measurements. Real speed is lower, because the chip also has to compute. The order of the cards is what the table teaches. It also shows why the RTX 5080 and the RTX 5060 Ti are not equal for AI. Both have 16 GB and hold the same models, and the RTX 5080 has about twice the bandwidth.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_wr_door"></div><figcaption>The bandwidth as a door, in slow motion. For each token, the 5 GB of weights go through it once. Change the card and count the tokens after 40 milliseconds.</figcaption></figure>
+
 A server works in a different way. It answers many people in one pass over the weights, so one read of the weights produces many tokens. That is why an H100 in a cloud serves thousands of tokens per second in total. The site's series explains it from [prefill and decode](/writings/llm-inference-1-prefill-and-decode) to [serving with vLLM](/writings/llm-inference-3-vllm).
 
 ### Training and fine-tuning

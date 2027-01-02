@@ -49,6 +49,8 @@ Is it really that simple? We wrote a small worker that does ten steps, and then 
 
 Three lines make the difference. On start, count the steps in the database. After each step, write it down. Then confirm the write.
 
+{{SCENE:pp_sa_crash|Ten steps as ten stairs. The worker is killed on the sixth. Choose where its notes are kept, and see where the next worker starts.}}
+
 ```python
 if mode == 'database':                      # wake up and read the log
     done = db.execute('select count(*) from session').fetchone()[0]

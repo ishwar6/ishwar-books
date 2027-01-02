@@ -84,6 +84,8 @@ def fast(group, sender, text):
 
 **By hand.** 18 of 40 messages pass the first gate, so $$p = 18 / 40 = 0.45$$. With the gate in front, the model is needed 18 times and not 40 times. That saves 55% of the calls. (To compare the designs, we let the model judge all 40.)
 
+{{SCENE:pp_sa_gates|Our 40 messages at the two gates. Switch one gate off and see what gets through.}}
+
 Something else is more interesting. The model alone raised four false alarms.
 
 Look at two of them: "My printer is broken again" in the lunch group, and "Please fix your SEO with our tool" from an advertising bot. Both **sound** like work. The code stopped them for a simple reason: wrong group, wrong sender. So the first gate does not only save time. It knows something that the text does not tell.

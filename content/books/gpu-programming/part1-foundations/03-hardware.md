@@ -213,6 +213,8 @@ presented as scalar threads.
   don't, it executes *both* paths, masking off the inactive lanes in each. The cost is the sum of
   both paths (Ch. 10).
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_gpu_mask"></div><figcaption>The 32 threads of one warp at a branch. Compare a warp that agrees with a warp that is split, and count the instructions.</figcaption></figure>
+
 **Volta changed this** (2017), and it's a favorite interview topic. Pre-Volta, a warp had one program
 counter; lanes could not make independent forward progress, so a spin-lock where lane 0 holds a lock
 and lane 1 waits for it **deadlocks**. Volta introduced **independent thread scheduling**: per-lane

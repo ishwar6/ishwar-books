@@ -99,6 +99,8 @@ Let us see what one bad run in five does to the two numbers. We take the simulat
 
 The reason is mostly counting. One run of five holds 20% of the tasks. The p95 cuts off the slowest 5%. In our list, 18 of the 20 tasks of the bad run are slower than every good task. So they fill the last 18 places, and the p95 lands among them. The middle hardly moves, because most tasks still come from good runs, and their times lie close together.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sa_tail"></div><figcaption>Our 100 simulated tasks, first in five runs, then in one sorted row. Change the fifth run and watch which of the two lines jumps.</figcaption></figure>
+
 $$
 \text{share of bad tasks} = \frac{1}{5} = 20\% \; > \; 5\%
 $$

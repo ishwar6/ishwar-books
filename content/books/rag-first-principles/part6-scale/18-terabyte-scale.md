@@ -44,6 +44,8 @@ Read the table the way an interviewer wants you to:
 - **The text payload itself is 1.6 TB.** Store it in object storage or a document DB and keep
   only ids and short metadata in Qdrant if RAM/disk on the vector nodes is the constraint.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_ram"></div><figcaption>The vectors of one terabyte of text. One block is 100 GB. Choose int8 or binary and see how little has to stay in memory.</figcaption></figure>
+
 Per query, the LLM dominates cost:
 
 ```

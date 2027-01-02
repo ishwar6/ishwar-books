@@ -120,6 +120,8 @@ The answer comes from a 1990 idea for sorted lists: William Pugh's **skip list**
 
 It is like visiting a friend in another country: fly to the right city, take a train to the right neighbourhood, walk the last few streets. **H**ierarchical (the layers), **N**avigable (a greedy walk works), **S**mall **W**orld (short links plus a few long ones). On the toy map a greedy version still misses sometimes; Qdrant's version keeps several candidates alive, which is why it found **99.6%**.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_wr_hnsw"></div><figcaption>The same trip in space: 600 points on three floors. This is a small index of our own, not the one from the video. Turn it, change the query, or check every point.</figcaption></figure>
+
 ## Who lives upstairs, and where search starts
 
 [▶ 11:15](#t=675)

@@ -259,6 +259,8 @@ no one reading it is just a slower data loss**: put its depth on a dashboard and
 error-class breakdown in a weekly review. In practice the same three or four error classes
 account for almost everything, and each becomes either a parser fix or a documented exclusion.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_lease"></div><figcaption>Twelve documents and four workers. Let a worker die, or add a file that always fails, and follow where the document goes.</figcaption></figure>
+
 **One writer, many workers.** The design here fans out parse+embed across threads but funnels
 upserts through a single writer. Writes get batched, the vector DB sees one connection, and
 ordering is simple. It also keeps the code honest about Qdrant's embedded mode, which wants one

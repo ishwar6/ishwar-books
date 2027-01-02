@@ -91,6 +91,8 @@ def send(self, host, header):
 
 The normal job works. The request to the wrong address is refused. And when the agent pastes its whole memory into a public chat, only the stand-in is in it.
 
+{{SCENE:pp_sa_key|The way of one request through the guard. Try the right address, a wrong one, and a public chat.}}
+
 > [!WARNING] What this toy does not show
 > The guard protects the **key**, not its **use**. A tricked agent can still push bad code to the right address. So there must also be limits on what may be done, and a person who approves the large steps. Our toy is one program; a real guard has to run where the agent cannot reach it.
 

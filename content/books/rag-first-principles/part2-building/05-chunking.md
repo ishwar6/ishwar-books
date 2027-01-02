@@ -79,6 +79,8 @@ LLM the *parent* section they came from. Best of both; Chapter 9 implements it.
 protects sentences and facts that straddle a boundary. 10–20% of chunk size is the usual
 range. It costs storage and can return two near-identical chunks in the top-k (MMR helps).
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_overlap"></div><figcaption>A text of 600 tokens with one fact on a cut. Compare chunks without and with an overlap. Smaller chunks alone do not help here.</figcaption></figure>
+
 ## 5.3 The lab: measure, don't argue
 
 `chunking_lab.py` runs each strategy over the handbook, indexes the chunks into a fresh

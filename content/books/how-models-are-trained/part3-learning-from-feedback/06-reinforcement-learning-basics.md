@@ -533,6 +533,8 @@ From state $$(t, k)$$, the number of A's still to come is binomial, so $$V(t, k)
 
 **Worked example.** At the start, $$V(0, 0) = 0.5443$$: this policy succeeds 54% of the time. If the first token is A, we move to state $$(1, 1)$$, whose value is 0.6826, so $$Q(s_0, \text{A}) = 0.6826$$. If it is B, we move to $$(1, 0)$$ with value 0.3370, so $$Q(s_0, \text{B}) = 0.3370$$. The advantages are $$A(s_0, \text{A}) = 0.6826 - 0.5443 = +0.1382$$ and $$A(s_0, \text{B}) = 0.3370 - 0.5443 = -0.2074$$. Check that they average to zero under the policy: $$0.6 \times 0.1382 + 0.4 \times (-0.2074) = 0.0829 - 0.0830 \approx 0$$. They do, as they must: on average the policy is exactly as good as itself.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tr_values"></div><figcaption>All states of the token world. The height is the value. Choose a reply and watch each token move the ball up or down. That step is its advantage.</figcaption></figure>
+
 The advantage is the cleanest possible learning signal. A first-token A is credited with $$+0.14$$, which is precisely how much it improved the chance of success. Compare the REINFORCE weight without a baseline: the whole episode's reward, 0 or 1, for every token, whichever tokens actually helped.
 
 ### Actor and critic

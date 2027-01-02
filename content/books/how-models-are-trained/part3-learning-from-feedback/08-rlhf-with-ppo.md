@@ -173,6 +173,8 @@ The best way to understand it is token by token. There are only four situations,
 3. **Bad token, already pushed down a lot.** $$r = 0.70$$. Unclipped: $$0.70 \times (-0.8) = -0.56$$. Clipped: $$0.8 \times (-0.8) = -0.64$$. The minimum is $$-0.64$$, the clipped, constant term: gradient **0**. The bad token has been pushed down enough for one batch.
 4. **Bad token whose probability went up.** $$r = 1.50$$. Unclipped: $$1.50 \times (-0.8) = -1.20$$. Clipped: $$1.2 \times (-0.8) = -0.96$$. The minimum is the unclipped $$-1.20$$, so the gradient is $$r \hat A = -1.20$$: push it back down, at full strength.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tr_clip"></div><figcaption>The clipped objective as a landscape, with four tokens. On grey ground the gradient is zero. Turn it to see the folds at 0.8 and 1.2.</figcaption></figure>
+
 The pattern: the objective is clipped only on the side where the policy has already moved *in the direction the advantage wanted*. In the two "wrong-way" cases the minimum chooses the unclipped term and the gradient is the full $$r \hat A$$. That is why the objective is a pessimistic bound: for every token it takes the less flattering of the two estimates.
 
 > [!NOTE]

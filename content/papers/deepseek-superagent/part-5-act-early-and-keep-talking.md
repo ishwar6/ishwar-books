@@ -102,6 +102,8 @@ We wrote both loops with Python's `asyncio` and ran them, one after the other. T
 
 Where do the 4.9 seconds come from? The tool starts at 0.3 seconds and ends at 6.3. Message 2 came at 2.0, so it waits 4.3 seconds for the tool. Then the model answers message 1 and message 2, each in 0.3 seconds: $$4.3 + 0.3 + 0.3 = 4.9$$.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sa_duplex"></div><figcaption>The seven seconds of our run on a round track. The ball is message 2. Change run() to start() and see how far it has to travel.</figcaption></figure>
+
 The last point matters. The tests do not finish sooner. In this run, full-duplex makes only the **conversation** faster.
 
 How long does a message wait in a blocking loop? If the tool runs for $$D$$ seconds, and the message comes $$t$$ seconds after its start, it waits $$D - t$$ until the tool ends. If it can come at any moment with equal chance, the mean is:

@@ -123,6 +123,8 @@ So **a reward gap is a log-odds**. This is the sentence InstructGPT uses to desc
 
 **Worked example.** Our reward model gives the chosen answer 1.3 and the rejected one 0.4. The gap is 0.9, so the predicted chance that a person picks the chosen answer is $$\sigma(0.9) = 1/(1 + e^{-0.9}) = 1/(1 + 0.4066) = 0.7109$$. The odds are $$0.7109 / 0.2891 = 2.46$$, and $$\log 2.46 = 0.9$$: back to the gap.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_tr_judge"></div><figcaption>The same gap of 0.9, shown with a hundred people. Change the gap and see how many choose the better answer.</figcaption></figure>
+
 ### The Elo link
 
 Chapter 3 met the same model as Elo ratings: a chess player with rating $$R_A$$ beats one with $$R_B$$ with probability $$1 / (1 + 10^{-(R_A - R_B)/400})$$. Since $$10^{z} = e^{z \ln 10}$$, this is $$\sigma\big((R_A - R_B) \cdot \ln 10 / 400\big)$$, the Bradley-Terry model with the scores multiplied by a constant. One unit of reward is worth $$400 / \ln 10 = 173.7$$ Elo points. Our gap of 0.9 would be a 156-point Elo gap. Going the other way, Chapter 3's example of a 100-point gap is a reward gap of $$100 / 173.7 = 0.576$$, and $$\sigma(0.576) = 0.640$$: the 64% Chapter 3 printed.

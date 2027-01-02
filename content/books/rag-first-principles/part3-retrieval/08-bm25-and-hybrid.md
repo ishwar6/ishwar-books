@@ -155,6 +155,8 @@ RRF(d) = Σ_{lists L}  1 / (k + rank_L(d))        k = 60
 
 A document ranked 1st in one list and absent from the other gets 1/61 ≈ 0.0164; one ranked 3rd in both gets 2/63 ≈ 0.0317: agreement beats a single strong opinion. `k=60` is the value from the paper and works everywhere; smaller `k` makes top ranks dominate.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_rrf"></div><figcaption>The two documents from this example: A is first in one list, B is third in both. Change k and see which of them wins.</figcaption></figure>
+
 ```python
 def rrf(ranked_lists: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
     scores: dict[str, float] = {}

@@ -83,6 +83,8 @@ A quantum circuit cannot look up a square root. It has to compute one with addit
 
 The first stage shifts x so that its top bits are never empty, and remembers the shift. The second stage finds the whole part of the square root, called r, and the leftover m. The exact root is a little larger than r, so three divisions and a short series repair the answer. The last stage reads the answer bit by bit. Each bit that is 1 turns the phase by a fixed small angle.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_wr_phase"></div><figcaption>The last stage as a clock hand. Each bit that is 1 turns the hand, and each next bit is worth half as much. Try x = 4, x = 9 and x = 100.</figcaption></figure>
+
 Then everything runs backwards. That is how the helper qubits return to zero.
 
 ## A circuit of my own

@@ -106,6 +106,8 @@ We built a toy store with the essay's own IDs, and filled the long parts with ma
 
 The walk is table B in the terminal picture of the last section. We counted tokens with the tokenizer of Qwen2.5. Four small reads bring 461 new tokens into the window. Everything in the store at once would bring 9,657 tokens, 21 times as much.
 
+{{SCENE:pp_sa_recall|The walk from message 42 to the pull request, as cards in space. Then load everything, or remove one link.}}
+
 {{FIG:walk|Our toy store. Four short reads, one after another, against loading everything once.}}
 
 But count the other side too. If the model reads one card after another, four reads are four more calls. Each call has its waiting time, and each reads the earlier cards again. So the walk pays off when the archive is large and only a few cards matter. For a story with three short messages, just put all of it in.

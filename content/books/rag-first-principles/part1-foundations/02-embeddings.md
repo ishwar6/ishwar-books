@@ -71,6 +71,8 @@ collection (`Distance.COSINE`, `DOT`, `EUCLID`); pick `COSINE` and move on. The 
 it matters is when vectors are *not* normalized (some models, or when you scale vectors on
 purpose to encode popularity or recency into the dot product).
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_sphere"></div><figcaption>The two pairs from the test, as arrows. Compare the angle for a related and an unrelated sentence, then make one arrow twice as long and see which numbers change.</figcaption></figure>
+
 **What the absolute numbers mean.** Nothing universal. 0.38 for "clearly related" and 0.08
 for "unrelated" is typical of `text-embedding-3-*`; other models put related pairs at 0.8.
 Never copy a similarity threshold from a blog post: measure it on your own model and data

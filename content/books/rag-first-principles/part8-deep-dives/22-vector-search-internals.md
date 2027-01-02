@@ -113,6 +113,8 @@ This is the "navigable small world" idea: like a road network with motorways, A-
 you can get anywhere in a few hops if the long-range links exist, and the hierarchy is a cheap way
 to manufacture them.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_wr_hnsw"></div><figcaption>A real small index of 600 points on three floors. Follow the long hops at the top and the short steps at the bottom, then press “Check all” to see what the walk saves.</figcaption></figure>
+
 ## 22.3 Building it: [`code/ch22/hnsw.py`](https://github.com/ishwar6/ishwar-books/blob/main/code/rag/code/ch22/hnsw.py)
 
 The implementation is ~200 lines of numpy and `heapq`, written to be read. The insertion path is

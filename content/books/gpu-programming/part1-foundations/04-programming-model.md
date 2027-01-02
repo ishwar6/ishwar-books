@@ -56,6 +56,8 @@ That last point is the design genius of CUDA: because blocks are independent, th
 a 20-SM laptop GPU and a 148-SM B200, with the hardware just scheduling more blocks concurrently.
 **Blocks are the unit of scalability.**
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_gpu_blocks"></div><figcaption>The launch from the code above: 1,024 blocks. Change the chip and count the rounds. The program stays the same.</figcaption></figure>
+
 ---
 
 ## 4.2 The built-in variables, precisely

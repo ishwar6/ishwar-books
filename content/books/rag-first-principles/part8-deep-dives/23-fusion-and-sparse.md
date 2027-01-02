@@ -177,6 +177,8 @@ The consequences follow directly:
   genuinely authoritative at the top, large `k` if you want consensus. `k=60` is the value from
   Cormack et al. (2009) and is a sane default precisely because it is so flat.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_rrf"></div><figcaption>Two ranked lists and the scores they add up to. A is first in one list, B is third in both. Change k and see which of them wins.</figcaption></figure>
+
 **What RRF throws away** is real and you should be able to say it: score magnitude. A query where
 dense is highly confident and BM25 is returning noise is fused *exactly the same* as one where both
 are confident, because RRF never learns that one list is garbage. The mitigations are weighted RRF

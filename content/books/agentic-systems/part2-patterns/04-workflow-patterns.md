@@ -471,6 +471,8 @@ Suppose each sample is right with probability $$p$$, and when it is wrong it pic
 
 **Assumptions:** samples are independent, $$p$$ is constant, and wrong answers spread evenly. Two consequences follow. Voting helps when the right answer is the most frequent one, and it helps more when wrong answers scatter; it hurts when one wrong answer is more common than the right one (the binary row). And real samples are not independent: if, with probability $$\rho$$, all samples copy one shared misreading of the problem, accuracy becomes $$\rho\,p + (1-\rho)\,\text{plurality}$$, which for $$p = 0.4$$, $$m = 2$$, $$n = 5$$ falls from 45% at $$\rho = 0$$ to 42% at $$\rho = 0.6$$. Correlated errors are why voting gains are usually smaller than the formula promises.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_ag_vote"></div><figcaption>One hundred answers of a model that is right 40% of the time. Change in how many ways it can be wrong, and see which pile is the highest.</figcaption></figure>
+
 With a **verifier** that can check each candidate (a test, a calculation, a schema), you do not need the most frequent answer, only one that passes. If each sample passes with probability $$p$$, at least one of $$n$$ passes with probability $$1 - (1-p)^n$$, under the same independence assumption and a verifier that never accepts a wrong answer.
 
 ### Our experiment: voting, best-of-n with a verifier, and wall-clock time

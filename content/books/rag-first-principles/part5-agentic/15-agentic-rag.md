@@ -72,6 +72,8 @@ has `tool_calls`, the edge routes to the `ToolNode`, which executes the call and
 `ToolMessage` with the chunks. If not, the model answered directly ("Hi! How can I help?")
 and we are done. That branch alone removes the wasted retrieval on chit-chat.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_loop"></div><figcaption>The graph as a board, with the question as a ball. Compare small talk, a good search, and a search that has to be repeated.</figcaption></figure>
+
 ### Grading with structured output
 
 ```python

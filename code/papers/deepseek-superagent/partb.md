@@ -68,6 +68,8 @@ $$
 
 For 200 steps in 5 sessions, this gives $$1{,}000{,}000 + 1{,}000 \times 100 \times 39 = 4{,}900{,}000$$, as in the picture. One long session reads 4.3 times as much.
 
+{{SCENE:pp_sa_reread|Each thin wall is one model call, as high as the text it reads. Cut the work into 2, 5 or 10 sessions and watch the ramp fall. Turn it to look along the sessions.}}
+
 > [!WARNING] What this count does not show
 > We called no model and chose the sizes ourselves. Many providers keep the repeated beginning of a text in a cache and charge less for it. So 4.3 times the tokens need not mean 4.3 times the price. And short sessions have a cost of their own: none of them knows what the others know.
 

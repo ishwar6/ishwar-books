@@ -308,6 +308,8 @@ Operational databases optimize for locating and modifying a small amount of data
 
 Analytical engines optimize for reading selected columns across huge numbers of rows and performing aggregates efficiently.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_dd_table"></div><figcaption>One small table and two people who ask. See which tiles each question needs.</figcaption></figure>
+
 The lesson is broader than databases:
 
 > **When workloads diverge, data systems tend to specialize.**

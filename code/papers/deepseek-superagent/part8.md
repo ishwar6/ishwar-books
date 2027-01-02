@@ -27,6 +27,8 @@ Say that one call takes 2.5 seconds and handles one message. Then the Router can
 
 Nobody has to switch this on. When it is quiet, each message travels alone and quickly. When it gets busy, the groups grow by themselves.
 
+{{SCENE:pp_sa_bus|Two Routers get the same messages for one minute. The back one takes one on each ride, the front one takes everybody who waits. Raise the load.}}
+
 ## Why a group costs so little {§2.1}
 
 > [!PAPER] · §2.1

@@ -65,6 +65,8 @@ $$
 
 **By hand.** An agent works alone for 8 minutes and then needs you for 2. The knee is $$(8 + 2) / 2 = 5$$ sessions, and in the long run you cannot finish more than $$60 / 2 = 30$$ rounds an hour. If it needs you for 4 minutes, the knee is $$(8 + 4) / 4 = 3$$.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_sa_knee"></div><figcaption>Sessions around one person, with 8 minutes alone and 2 minutes of you in each round. All times are equal here. Choose 3, 5 or 12 sessions and watch the line in the middle.</figcaption></figure>
+
 This is an old rule from the study of waiting lines. Real times are not all equal, so sessions sometimes need you at the same moment. We let a small simulation play 200 hours with random times:
 
 [![Terminal: tasks per hour for 1 to 12 sessions](/img/papers/deepseek-superagent/sa_part1_attention-run.png)](/img/papers/deepseek-superagent/sa_part1_attention-run.png)

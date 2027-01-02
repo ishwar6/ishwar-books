@@ -85,6 +85,8 @@ need ~12–16 independent chains before the pipes are full (1 chain: 11.9 GFLOP/
 142.1 GFLOP/s). **GPUs use the identical rule: Chapter 11 calls it "latency hiding = warps ×
 ILP".** The CPU just has to find all of its ILP inside one thread.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_gpu_pipes"></div><figcaption>Four pipes with three places each. Compare one chain with four and with twelve, and watch how many places stay empty.</figcaption></figure>
+
 ---
 
 ## 1.3 Out-of-order execution: what it buys, and the bill

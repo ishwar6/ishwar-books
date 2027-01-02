@@ -108,6 +108,8 @@ survives; but the comparison is still a dot product, so it stays precomputable a
 It is the middle of the design space: most of the cross-encoder's sensitivity, most of the
 bi-encoder's speed, at roughly 100× the storage.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_rag_meet"></div><figcaption>Six words of a question and twelve words of a chunk. Switch between the three designs and see where the two texts meet.</figcaption></figure>
+
 ### Why you cannot simply cross-encode everything
 
 The measured numbers, from the CPU of an Apple M5 Pro (64 GB), using `cascade_design.py` and

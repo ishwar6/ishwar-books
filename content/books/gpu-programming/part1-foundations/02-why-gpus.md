@@ -402,6 +402,8 @@ If each thread has one outstanding 4-byte load, you need **32,000 threads reside
 loads** to saturate bandwidth. On an H100 (3350 GB/s, ~600 ns) it's ~2 MB in flight: half a million
 4-byte requests.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_gpu_flight"></div><figcaption>The way to the memory as a pipe that holds 128 KB. Change the number of threads and see when the bandwidth stops growing.</figcaption></figure>
+
 This is the quantitative answer to "why does a GPU need tens of thousands of threads?" It is not
 because the ALUs need feeding. It's because **memory latency can only be hidden by having enough
 requests outstanding**, and each thread can only have a few.

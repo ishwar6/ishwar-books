@@ -295,6 +295,8 @@ for $$n$$ steps. Independence is an approximation (errors often correlate, and a
 
 Read the table as a budget. A model that is right 90% of the time on each step, which sounds respectable, gives you a ten-step agent that fails two times in three. To run ten steps with 90% task success you need every step at 99%. To run fifty steps you need 99.9%, which is the territory of carefully constrained tools, strict output formats and retries, not of free-form reasoning. This is why so many agent demos work beautifully and so few agent products ship: the demo is one run, and the product is $$p^{n}$$ over ten thousand runs.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_ag_steps"></div><figcaption>One hundred runs of a ten-step agent. Change how often a single step is right and count the runs that reach the end.</figcaption></figure>
+
 > [!DEFINITION] Step reliability
 > The probability that one turn of the loop does the right thing: picks a sensible action, calls the tool with valid arguments, and reads the result correctly. It is a measured quantity (from evals and traces), different for different kinds of step, and the single most important number in an agent's design.
 

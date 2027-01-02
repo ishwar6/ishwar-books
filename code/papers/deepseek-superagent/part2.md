@@ -121,6 +121,8 @@ We compare the first and the third design. The first is a single session that re
 
 One session needs 20.2 minutes for the middle task, and Router and Workers need 3.5. Why so much? The 20 tasks arrive within 44 minutes and need 3.16 minutes each on average. That is 63 minutes of work for 44 minutes of morning. One pair of hands cannot do it. A line must grow.
 
+{{SCENE:pp_sa_morning|The same 20 tasks in two designs, with even times. Choose the second design and look at the line: it never forms.}}
+
 The price stands in the last column of the first table: 367 model calls in place of 184. The reason is not the second level itself. In one session, messages pile up during the work, and one call then reads many of them. Free sessions read each message sooner, in smaller groups. That is faster and costs more calls.
 
 ### How many Workers?

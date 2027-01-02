@@ -139,6 +139,8 @@ Search walks the stack top down. On each upper layer it runs the greedy walk to 
 
 The top layers do the long-distance travel in a few hops over very few vertices; layer 0 does the local refinement. Because the number of vertices shrinks geometrically going up, the number of hops grows slowly with $$N$$, close to logarithmically in practice on well-behaved data. Each vector also has a **capped** number of links per layer, and upper-layer links are chosen among vectors at that layer's scale, so HNSW avoids the uncontrolled high-degree hubs that plain NSW grows.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="pp_wr_hnsw"></div><figcaption>A real small index of 600 points on three floors. Watch the long hops at the top and the short steps at the bottom, then press “Check all” to see what the walk saves.</figcaption></figure>
+
 ### Searching one layer
 
 The core routine is a best-first search that keeps two heaps: **candidates** still to expand (closest first) and the **results** found so far (worst first, capped at `ef`).
