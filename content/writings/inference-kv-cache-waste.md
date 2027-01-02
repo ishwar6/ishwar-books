@@ -148,6 +148,8 @@ The vLLM paper draws the same picture with real words and real slab sizes.
 >
 > When both requests finish, only 16 of their 2,560 booked slots will ever have held a token.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="waste"></div><figcaption>Three ways to waste a slot. Watch request B stop early, and then watch a slab of seven slots try two gaps that are too short. The third button shows the memory of the picture above.</figcaption></figure>
+
 ### How much was really wasted
 
 The authors measured this in real serving runs. Orca, the leading system they compared with, is not public, so they built their own version. Its three variants differ only in how much room each request books for its answer:

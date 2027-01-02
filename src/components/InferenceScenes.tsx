@@ -12,6 +12,9 @@ import { SCENES as P5 } from './infer/part5'
 import { SCENES as P6 } from './infer/part6'
 import { SCENES as P7 } from './infer/part7'
 import { SCENES as P8 } from './infer/part8'
+import { SCENES as M1 } from './infer/more1'
+import { SCENES as M2 } from './infer/more2'
+import { SCENES as M3 } from './infer/more3'
 
 function Reuse() {
   return (
@@ -90,7 +93,7 @@ function Chip() {
   )
 }
 
-const SCENES: Record<string, () => ReactNode> = { phases: Phases, reuse: Reuse, chip: Chip, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8 }
+const SCENES: Record<string, () => ReactNode> = { phases: Phases, reuse: Reuse, chip: Chip, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8, ...M1, ...M2, ...M3 }
 
 /** Puts each scene into its placeholder in the article. */
 export default function InferenceScenes({ boxes }: { boxes: HTMLElement[] }) {

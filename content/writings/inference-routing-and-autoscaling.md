@@ -43,6 +43,8 @@ With 80 and 10 requests in progress, the difference is 70, and 80 is more than 1
 
 The router does not ask the replicas what they have. It keeps its own rough copy of each prefix tree, built from the text it has sent there.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="router"></div><figcaption>A router and four copies, as a small model with 60 requests. Orange requests share one beginning. Compare the three rules: how many requests find a warm copy, and how long the longest line gets.</figcaption></figure>
+
 ### Seven rules, two kinds of traffic
 
 I put four simulated replicas behind a router. Every request starts with one of 200 shared prefixes of 2,048 tokens, and each replica can keep 16 of them. Traffic is 20 requests per second in total. In the first case a few prefixes are popular and most are rare: the $$k$$-th most popular one gets traffic in proportion to $$1/k^{1.1}$$. In the second, half of all requests get one fixed prefix, and the other half choose as before. That prefix is also the most popular choice there, so it gets about 60% of all traffic.

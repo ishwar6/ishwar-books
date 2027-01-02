@@ -541,6 +541,8 @@ $$
 
 For Llama 3.1 8B that is 8 ÷ 32, a quarter. A full 128K-token conversation needs 64 GiB with MHA, 16 GiB with GQA and 2 GiB with MQA. The risk of sharing is quality, because fewer keys can give the model fewer ways to find a match. The loss is often small, as the paper below found.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="cache"></div><figcaption>The KV cache of Llama 3.1 8B as a block, with one slice for every token. Change the number of KV heads from 32 to 8 and to 1. The block keeps its layers and its tokens, and gets thinner each time.</figcaption></figure>
+
 > [!PAPER] Ainslie et al. (2023), GQA · Abstract · page 1
 > [![The end of the GQA abstract, with grouped-query attention (GQA), an intermediate (more than one, less than and achieves quality close to multi-head attention with comparable speed to MQA highlighted](/img/writings/llm-inference/p2-gqa-abstract.png)](/img/writings/llm-inference/p2-gqa-abstract.png)
 >
@@ -845,6 +847,8 @@ The vLLM paper draws the same picture with real words and real slab sizes.
 > This is our 24-slot picture at real sizes. (The figure prints 2038 unused slots for request A. The sum gives one less: 2,048 − 7 − 2 − 2 = 2,037.)
 >
 > When both requests finish, only 16 of their 2,560 booked slots will ever have held a token.
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="waste"></div><figcaption>Three ways to waste a slot. Watch request B stop early, and then watch a slab of seven slots try two gaps that are too short. The third button shows the memory of the picture above.</figcaption></figure>
 
 ### How much was really wasted
 

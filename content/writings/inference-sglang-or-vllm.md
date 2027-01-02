@@ -147,6 +147,8 @@ n_f=15,\quad n_m=7,\quad r=4: \\[8pt]
 \end{gathered}
 $$
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="jump"></div><figcaption>A stair with one stone for each of the 22 tokens. Orange stones are forced by the format. Compare 22 single steps with 11 leaps: the ball still has to stop on every blue stone.</figcaption></figure>
+
 Look at the token `",` after `Rao`. It holds the closing quote, which the model chooses because the name could go on, and a forced comma. Tokens do not respect the borders of the grammar. A real implementation must handle text that is half forced and half chosen, and SGLang's team tokenizes the jumped text again.
 
 Both engines now get their speed here mainly from fast grammar libraries such as XGrammar. The SGLang v0.4 post reported that SGLang with XGrammar was up to 10x faster at JSON than other open-source solutions. That compares whole systems, not one grammar library with another. Valid JSON can still hold wrong facts, so check those separately. [Sources: SGLang structured outputs](https://docs.sglang.io/docs/advanced_features/structured_outputs), [vLLM structured outputs](https://docs.vllm.ai/en/latest/features/structured_outputs/).

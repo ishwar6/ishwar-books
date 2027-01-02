@@ -366,6 +366,8 @@ Read the table in three stretches.
 
 From 1 to 128, each step became 2.9 times longer and produced 128 times as many tokens. So the GPU made about **44 times more tokens per second** (128 ÷ 2.9). Each user's answer streams more slowly, from 100 to 34 tokens per second. The total across all users is the **throughput** of the GPU, and batching is the biggest lever on it.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="batch"></div><figcaption>Each column is one conversation, and every step adds one token to all of them. Compare 1 with 128: the columns grow more slowly, but the whole field grows from the same kind of read.</figcaption></figure>
+
 Sarathi-Serve measured the same shape on a larger model and a data-centre GPU.
 
 > [!PAPER] Agrawal et al. (2024), Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve · Figure 3 · page 5
@@ -676,6 +678,8 @@ Take Llama 3.1 8B with 4,096 tokens in each conversation. It stores 16.1 GB of w
 At batch 64, for example, $$I$$ = 64 × 17.2 ÷ (15.0 + 64 × 0.54) = 22 FLOPs per byte.
 
 As $$B$$ grows, $$W$$ stops mattering and $$I$$ goes to $$F ÷ K$$ = 17.2 ÷ 0.54 ≈ 32 FLOPs per byte. That is far below the 295 of an H100. **With long, separate conversations, decode never reaches the roof, whatever the batch.** (If conversations begin with the same text, [some engines read those shared notes once for all of them](https://flashinfer.ai/2024/02/02/cascade-inference.html), and the limit rises.) Batching still wins, because it shares the weights. Then the notes become the thing to shrink, and that is the subject of [a smaller KV cache](llm-inference-2-kv-cache.md#smaller-notes-share-compress-round).
+
+<figure class="scene3d"><div class="scene3d-box" data-scene="roof"></div><figcaption>Decode on an H100 as a landscape: batch to the right, longer conversations to the front, and the share of the compute as height. Walk with the ball. Short conversations climb to the roof, and long ones stay low however big the batch gets.</figcaption></figure>
 
 ## Choosing a GPU: three numbers
 

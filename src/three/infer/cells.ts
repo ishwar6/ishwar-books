@@ -1,18 +1,18 @@
-import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group } from 'three'
+import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Group } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { approach } from '../stage'
 
 const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3()
 
-/** Many boxes in one draw call. Set where each box should be; `move` glides it there. */
+/** Many boxes, or other bodies of size 1, in one draw call. Set where each one should be; `move` glides it there. */
 export class Cells {
   mesh: InstancedMesh
   private now: Float32Array
   private want: Float32Array
   private colour: Color[]
   private goal: Color[]
-  constructor(root: Group, private n: number, radius = 0.12) {
-    this.mesh = new InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, radius), new MeshStandardMaterial({ roughness: 0.5 }), n)
+  constructor(root: Group, private n: number, radius = 0.12, shape?: BufferGeometry) {
+    this.mesh = new InstancedMesh(shape ?? new RoundedBoxGeometry(1, 1, 1, 2, radius), new MeshStandardMaterial({ roughness: 0.5 }), n)
     this.mesh.frustumCulled = false
     this.now = new Float32Array(n * 6)
     this.want = new Float32Array(n * 6)

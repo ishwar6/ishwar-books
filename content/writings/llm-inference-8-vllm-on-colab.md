@@ -202,6 +202,8 @@ The formula needs average times, and the table shows medians. Here are the avera
 
 Sixteen times more places, but each request holds its place 7.3 times longer. That is why the curve goes flat.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="places"></div><figcaption>Each row is one place, and time runs to the right. A green wall is an answer, and its height is the speed of that stream. Compare the few high walls with the many low ones: the green volume is the number of tokens.</figcaption></figure>
+
 > [!TIP] In production
 > Choose the place to run from your targets, not from the biggest throughput number. The right concurrency is the highest one that still meets them. Say the targets are a TTFT p99 under 1 second and a median TPOT under 100 ms. The best row is then 4 requests in flight, at 195 output tokens per second. At 8 in flight, the TTFT p99 was 1,003 ms, just over the line.
 >

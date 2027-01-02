@@ -89,6 +89,8 @@ The loop does one small product after another, for every adapter in every layer.
 return out + torch.bmm(torch.bmm(x, A[idx]), B[idx])     # A: (adapters, d_in, r), B: (adapters, r, d_out)
 ```
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="adapters"></div><figcaption>One layer with 32 requests on one shared base. In the loop, each adapter comes down alone, and the GPU gets two small jobs each time. Gathered, all of them come down in one pair of jobs.</figcaption></figure>
+
 It is still not free here, because the base layers of a 0.5B model are tiny. Each layer now needs two gathers and two more products, and together they cost more than the base step. Special kernels such as Punica's are built to reduce that. On an 8B model the base work is 16 times larger, and the adapter work grows much less. So the overhead should shrink, but I did not measure it. If all traffic uses one adapter, merge it and pay nothing.
 
 In vLLM, `--enable-lora` turns this on, and `--lora-modules name=path` loads an adapter at the start. `--max-loras` sets how many adapters can share a batch (default 1). `--max-lora-rank` sets the largest rank (default 16), and `--max-cpu-loras` sets how many adapters stay in CPU memory. It is at least `--max-loras`, which is also its default. A request names its adapter in the `model` field. SGLang supports multi-LoRA batching too.

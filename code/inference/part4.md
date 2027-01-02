@@ -387,6 +387,8 @@ Here is the test for the hardest text, an original story.
 
 The gain is gone at four guesses. The break-even point keeps rising by about a third of a token per guess, and the average rises more slowly.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="payoff"></div><figcaption>The glass is the speed of plain decoding. Each row is a number of guesses, and to the right more of them are correct. With one guess little can go wrong. With eight the gain is larger, but the bars start deep below the glass. An estimate, without the extra time of a real loop.</figcaption></figure>
+
 The measured speedup is lower than the estimate. At four guesses, 2.32 ÷ 2.37 gives 0.98x, but the clock says 0.89x. The estimate counts only the two models. Call the time it misses in every round $$h$$:
 
 $$

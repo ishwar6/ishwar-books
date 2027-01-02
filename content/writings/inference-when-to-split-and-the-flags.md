@@ -33,6 +33,8 @@ The GPUs can work in three ways:
 - **Shared, chunked.** Every GPU does both jobs. Each step writes one token for every running answer, and also reads from the waiting prompts: at most 512 prompt tokens in all, or at most 256. If one prompt ends early, the next uses the rest.
 - **Split.** "2 + 2" means two GPUs that only read prompts and two that only write.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="overlap"></div><figcaption>What the readers feel when a prompt of 2,000 tokens arrives, in the cost model above. Blue is reading memory, orange is arithmetic, and the longer bar sets the step. Compare slices of 512 with slices of 256, which fit behind the blue bar.</figcaption></figure>
+
 A shared or writing GPU takes a request only if its prompt and its whole answer fit in memory, with 72 GB usable. That leaves room for about 427,000 tokens of cache. A GPU that only reads keeps room for the prompt, until its cache has arrived on a writing GPU.
 
 The chat workload has prompts of 1,000 to 3,000 tokens and answers of 100 to 400. The long workload has prompts of 8,000 to 16,000 and answers of 50 to 200. Every length in a range is equally likely, and requests arrive at random (a Poisson process). I tried a list of request rates. Each rate ran with 20 different samples of traffic, of 120 simulated seconds each. Every sample starts with idle GPUs and ends with its last answer. All requests count together.

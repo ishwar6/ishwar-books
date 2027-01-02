@@ -145,6 +145,8 @@ $$
 
 Memory asked for 3 GPUs, prefill arithmetic for 2, and the queue for 4 at full use. The largest one decides, and then you add headroom. One decision about the number format halves the hardware.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="fleet"></div><figcaption>Each tank is one GPU. Memory, reading and traffic each ask for a different number. Press "The plan" to see the largest need spread over five GPUs that are not full, with a sixth one as a spare.</figcaption></figure>
+
 > [!WARNING] A paper plan is optimistic
 > The roofline assumes perfect kernels and no time lost between steps. Real engines reach a fraction of it. So run `vllm bench serve` on one real GPU with your traffic. Raise `--request-rate` step by step, with `--goodput ttft:500 tpot:50`, and repeat each rate. Add `--save-result`. In the saved file, the share on time is `request_goodput` × `duration` ÷ (`completed` + `failed`). Put the highest rate with 99% on time in place of $$\mu_{\text{SLO}}$$, and keep the rest of the formula.
 

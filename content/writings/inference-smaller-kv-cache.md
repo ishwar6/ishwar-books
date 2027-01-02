@@ -38,6 +38,8 @@ $$
 
 For Llama 3.1 8B that is 8 ÷ 32, a quarter. A full 128K-token conversation needs 64 GiB with MHA, 16 GiB with GQA and 2 GiB with MQA. The risk of sharing is quality, because fewer keys can give the model fewer ways to find a match. The loss is often small, as the paper below found.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="cache"></div><figcaption>The KV cache of Llama 3.1 8B as a block, with one slice for every token. Change the number of KV heads from 32 to 8 and to 1. The block keeps its layers and its tokens, and gets thinner each time.</figcaption></figure>
+
 > [!PAPER] Ainslie et al. (2023), GQA · Abstract · page 1
 > [![The end of the GQA abstract, with grouped-query attention (GQA), an intermediate (more than one, less than and achieves quality close to multi-head attention with comparable speed to MQA highlighted](/img/writings/llm-inference/p2-gqa-abstract.png)](/img/writings/llm-inference/p2-gqa-abstract.png)
 >

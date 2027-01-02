@@ -99,6 +99,8 @@ $$
 
 **The keys and values stayed the same. The query changed, so the result changed.** A language model repeats this with long vectors, many heads and many layers.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="balance"></div><figcaption>Two saved values as drums on a beam. The query sets how heavy each one is, and the beam comes to rest at the output. Change the query: the drums stay where they are, and the answer moves from 4 to 5.</figcaption></figure>
+
 The companion code also checks two complete causal-attention layers. Reusing an unchanged prefix agrees with recomputing the full sequence to floating-point precision (largest difference $$4.4\times10^{-16}$$). Reusing a *changed* prefix on purpose does not (largest difference 0.95).
 
 ### How big the saved state is

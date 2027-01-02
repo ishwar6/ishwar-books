@@ -52,6 +52,8 @@ The model misses the measured times by up to about 30%, so compare the orders, n
 
 You can check the times by hand. In arrival order the first request finds nothing. The other 31 find the instructions but miss their section, so $$102.04+31\times81.54\approx2{,}630$$ ms. With LPM there are four section misses and 28 hits: $$102.04+3\times81.54+28\times14.05\approx740$$ ms. Another random order would give another result.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="order"></div><figcaption>The 32 questions, coloured by section, and a shelf with room for two sections. In arrival order nearly every bar is tall, because the section has just left the shelf. Saved first, only four bars are tall.</figcaption></figure>
+
 Arrival order is the worst case here on purpose. If the requests arrived grouped, it would match LPM.
 
 > [!PAPER] Zheng et al., SGLang · Section 3, "Cache-aware scheduling" · pages 5 and 6

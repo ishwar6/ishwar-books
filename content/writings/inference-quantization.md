@@ -37,6 +37,8 @@ $$w_j$$ are the weights of one row. The scale $$s$$ is the distance between two 
 
 Now give each pair its own scale. The first pair has $$s = 0.12 / 7 = 0.0171$$, codes (7, −2) and values (0.120, −0.034), so the −0.03 survives. The second pair still contains the 0.90, so its 0.05 still becomes zero. A large weight now harms only its own group. This is **group quantization**.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="ruler"></div><figcaption>The four weights of the example, each above its own ruler. Let them fall with 4 bits, with a scale for each pair, and with 8 bits. A weight that lands on the long mark has become zero.</figcaption></figure>
+
 The common format "INT4 g128" keeps one scale and one zero point for every 128 weights, about 0.25 bits more for each weight. The zero point says which code means zero. Almost every group has weights on both sides of zero. Then the marks can run about from the smallest to the largest weight, $$s = (\max w - \min w) / 15$$, and all 16 codes are available. The zero point is rounded to a whole code, so the ends can move a little.
 
 Code also needs a smallest allowed $$s$$, for a group of equal weights. If all weights of a group have the same sign, a real format must first stretch the range to include zero. My script leaves this out.

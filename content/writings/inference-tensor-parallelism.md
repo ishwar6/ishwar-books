@@ -42,6 +42,8 @@ Then $$XA = [3, -1]$$, and the whole MLP gives $$3\times2 + 0\times5 = 6$$.
 - **A cut that works: one unit for each GPU.** GPU 0 computes $$3\times2 = 6$$ and GPU 1 computes $$0\times5 = 0$$. Their sum is 6 again.
 - **A cut that fails: a part of each unit for each GPU.** GPU 0 takes the first row of $$A$$ and gets $$[5, -1]$$. GPU 1 takes the second row and gets $$[-2, 0]$$. ReLU of these parts gives $$[5, 0]$$ and $$[0, 0]$$, so the output is $$5\times2 = 10$$, not 6. The GPUs would have to stop and add before the nonlinear function too.
 
+<figure class="scene3d"><div class="scene3d-box" data-scene="cut"></div><figcaption>The same small example as bars. Negative numbers point down, and ReLU removes them. With whole units the two parts add up to 6. With split units a −2 is removed before it can be added, and the result is 10.</figcaption></figure>
+
 So give each GPU whole hidden units. GPU 0 takes $$A_1$$, the left half of the columns of $$A$$, and $$B_1$$, the matching top half of the rows of $$B$$. GPU 1 takes the other halves, $$A_2$$ and $$B_2$$:
 
 $$
