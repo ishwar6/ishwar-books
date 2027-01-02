@@ -1,0 +1,315 @@
+{
+ "jepa-vision-and-language": {
+  "centre": "VL-JEPA",
+  "say": "Predict the meaning of the answer, and write words only when asked.",
+  "branches": [
+   {
+    "t": "The parts",
+    "c": 1,
+    "n": [
+     "V-JEPA 2 sees the video, mostly frozen",
+     "predictor: layers of a language model",
+     "text encoder makes the target"
+    ]
+   },
+   {
+    "t": "The loss",
+    "c": 2,
+    "n": [
+     "InfoNCE over the batch",
+     "right pair close, other pairs apart",
+     "no slow copy needed"
+    ]
+   },
+   {
+    "t": "Words on demand",
+    "c": 3,
+    "n": [
+     "small decoder, trained later",
+     "cut the video where the meaning changes",
+     "about 2.85 times fewer decodings"
+    ]
+   },
+   {
+    "t": "Good at",
+    "c": 0,
+    "n": [
+     "search and naming of actions",
+     "one model for many tasks",
+     "half the trained weights of its twin"
+    ]
+   },
+   {
+    "t": "Limits",
+    "c": "bad",
+    "n": [
+     "behind CLIP-type models on objects",
+     "no long reasoning shown",
+     "one group, no public weights found"
+    ]
+   }
+  ]
+ },
+ "jepa-text": {
+  "centre": "JEPA for text",
+  "say": "The average of two words is no word.",
+  "branches": [
+   {
+    "t": "The problem",
+    "c": "bad",
+    "n": [
+     "hot or cold: the best guess is 0",
+     "spread of the targets stays",
+     "the encoder could hide it by forgetting"
+    ]
+   },
+   {
+    "t": "The test on both",
+    "c": 1,
+    "n": [
+     "images: rank settles near 4.8",
+     "text: rank falls to 1.57",
+     "film reviews 50.02%, BERT 81.91%"
+    ]
+   },
+   {
+    "t": "Ways out",
+    "c": 3,
+    "n": [
+     "two views: request and code",
+     "smooth paths in one sentence",
+     "steps of a puzzle"
+    ]
+   },
+   {
+    "t": "Luck and seeds",
+    "c": 4,
+    "n": [
+     "22 useless ideas, one seed",
+     "best one shows +2.5 in 64% of papers",
+     "ten seeds: 0.7%"
+    ]
+   },
+   {
+    "t": "Today",
+    "c": 2,
+    "n": [
+     "data2vec worked in 2022",
+     "fits when state and step fix the next",
+     "no replacement for a language model"
+    ]
+   }
+  ]
+ },
+ "jepa-other-data": {
+  "centre": "Other kinds of data",
+  "say": "Two choices matter most: what is a patch, and what is hidden.",
+  "branches": [
+   {
+    "t": "Three questions",
+    "c": 1,
+    "n": [
+     "what is a patch?",
+     "what do we hide?",
+     "what may be lost?"
+    ]
+   },
+   {
+    "t": "Good evidence",
+    "c": 3,
+    "n": [
+     "sound: 40.9 mAP frozen",
+     "heart ultrasound: error 5.97, not 8.15",
+     "heart current: AUC 0.912"
+    ]
+   },
+   {
+    "t": "One example each",
+    "c": 0,
+    "n": [
+     "graphs, 3D points, brain scans",
+     "roads, satellites, robots",
+     "crystals"
+    ]
+   },
+   {
+    "t": "No clear gain",
+    "c": "bad",
+    "n": [
+     "forecasts: 24 better, 25 worse (MAE)",
+     "tables: 32 wins, 70 losses, 13 ties",
+     "health records: below the usual way"
+    ]
+   },
+   {
+    "t": "The warning",
+    "c": 4,
+    "n": [
+     "disease loses 30% of its skill",
+     "anatomy loses 5%",
+     "rare things are hard to foretell"
+    ]
+   }
+  ]
+ },
+ "jepa-why-it-is-good": {
+  "centre": "Why JEPA is good",
+  "say": "Seven claims, each with a condition.",
+  "branches": [
+   {
+    "t": "Measured from outside",
+    "c": 3,
+    "n": [
+     "keeps 97.2% under damage",
+     "pixel model keeps 90.2%",
+     "robot arm: 98.3% against 35.0%"
+    ]
+   },
+   {
+    "t": "Motion",
+    "c": 1,
+    "n": [
+     "SSv2: 77.3, at matched input 75.3",
+     "DINOv2: 50.7",
+     "not for still pictures or camera moves"
+    ]
+   },
+   {
+    "t": "The target helps",
+    "c": 2,
+    "n": [
+     "embedding 66.9, pixels 40.7",
+     "V-JEPA: 73.7 against 68.6, motion equal",
+     "little left after further training"
+    ]
+   },
+   {
+    "t": "Why it helps",
+    "c": 0,
+    "n": [
+     "drops clutter new in each view",
+     "keeps clutter that never changes",
+     "proved for linear models"
+    ]
+   },
+   {
+    "t": "Mostly by the authors",
+    "c": 4,
+    "n": [
+     "1% of the labels: 77.3%",
+     "less computing to train",
+     "16 seconds per action, not 4 minutes"
+    ]
+   }
+  ]
+ },
+ "jepa-why-it-is-bad": {
+  "centre": "Why JEPA is bad",
+  "say": "It may ignore what it cannot foretell, and nobody says what matters.",
+  "branches": [
+   {
+    "t": "What gets lost",
+    "c": "bad",
+    "n": [
+     "ball in a closed box: probe finds 2%",
+     "disease fades in CT scans",
+     "proof: best solution can miss the task"
+    ]
+   },
+   {
+    "t": "The loss misleads",
+    "c": 2,
+    "n": [
+     "good guide in some studies",
+     "useless in others",
+     "a constant scored 0.77, the model 0.76"
+    ]
+   },
+   {
+    "t": "Detail",
+    "c": 1,
+    "n": [
+     "object masks: 47.9, DINOv3 55.9",
+     "still pictures: 85.5 against 88.4",
+     "ties on indoor depth"
+    ]
+   },
+   {
+    "t": "One guess",
+    "c": 4,
+    "n": [
+     "no dice in z",
+     "no doubt",
+     "nothing a person can read"
+    ]
+   },
+   {
+    "t": "Plans and tests",
+    "c": 0,
+    "n": [
+     "goal 20 steps off: 40%, true simulator 41%",
+     "small simulated tasks",
+     "shortcut in IntPhys"
+    ]
+   }
+  ]
+ },
+ "jepa-what-is-missing": {
+  "centre": "What is missing",
+  "say": "Six open problems, with fair tests behind them all.",
+  "branches": [
+   {
+    "t": "First",
+    "c": "bad",
+    "n": [
+     "keep what matters",
+     "a score for real progress"
+    ]
+   },
+   {
+    "t": "Then",
+    "c": 4,
+    "n": [
+     "several futures, and doubt",
+     "z is still missing in the main models"
+    ]
+   },
+   {
+    "t": "Later",
+    "c": 0,
+    "n": [
+     "plans over minutes",
+     "memory",
+     "fewer action labels"
+    ]
+   },
+   {
+    "t": "What if?",
+    "c": 2,
+    "n": [
+     "seen + average(new) − average(old)",
+     "boat: (2.6, −0.5)",
+     "exact if the surprise stays the same"
+    ]
+   },
+   {
+    "t": "Newest work",
+    "c": 1,
+    "n": [
+     "H-JEPA: maze 18% to 73%, Push-T worse",
+     "LaFree: labels for 1%: 75%",
+     "Short Hops: Push-T 15% to 63%"
+    ]
+   },
+   {
+    "t": "Our judgement",
+    "c": 3,
+    "n": [
+     "good for video features",
+     "promising for short plans",
+     "not shown: plans over minutes, language"
+    ]
+   }
+  ]
+ }
+}

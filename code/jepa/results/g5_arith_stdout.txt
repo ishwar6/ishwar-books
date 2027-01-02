@@ -1,0 +1,29 @@
+1. A hidden value is 0, 0 or 10, each as likely
+   median  guess  0.00   mean |error| 3.33   mean error^2 33.33
+   mean    guess  3.33   mean |error| 4.44   mean error^2 22.22
+2. Hours of clips in the training of V-JEPA 2. Assumption: the weights of Table 1 are shares of the clips
+   main phase 819,200 h, cooldown 163,840 h, together 983,040 h
+   SSv2              5.6%     55,050 h shown   the source has 168 h: 327.68 times
+   Kinetics         18.8%    184,812 h shown   the source has 614 h: 301.00 times
+   HowTo100M        31.8%    312,607 h shown   the source has 134,000 h: 2.33 times
+   YT-Temporal-1B   18.8%    184,812 h shown   the source has 1,600,000 h: 0.12 times
+   ImageNet, still  25.0%    245,760 h shown
+   real video without the still pictures: 737,280 h
+   if still pictures stay at 16 frames in the cooldown: 952,320 h, of which 22.6% still; HowTo100M: 2.33 times its length; YT-Temporal-1B with 1.4 million hours: 13.2%
+3. 3D-RoPE: six numbers, one pair each for time, row and column; the angle is one tenth of a turn for each step
+   query at (0, 0, 0), key at (0, 0, 0): product 3.000
+   query at (1, 4, 3), key at (0, 4, 3): product 2.809
+   query at (6, 9, 2), key at (5, 9, 2): product 2.809
+   query at (1, 4, 3), key at (1, 4, 5): product 2.309
+   query at (1, 4, 3), key at (4, 4, 3): product 1.691
+4. Context weight: 0.5 / sqrt(distance to the nearest hidden block)
+   distance 1: 0.50   distance 2: 0.35   distance 4: 0.25   distance 9: 0.17
+5. Surprise of two clips, prediction (1, 2, 0)
+   possible 1, impossible 6
+6. Slow copy, 0.99925 per step: half of it is new after 924 steps
+7. 3D-RoPE in the released code (src/models/utils/modules.py, rotate_queries_or_keys): the frequencies are repeated as a whole, not number by number
+   query = key = (1, 0, ...), both at the same position: position 0: 1.000, position 1: 0.442, position 2: 0.684   (exact RoPE: always 1)
+8. V-JEPA: weights of a ViT-L, and the slow copy at the end
+   24 blocks, width 1,024: 301,989,888 weights in the matrices of the blocks; momentum after 90,000 of 112,500 planned steps: 0.9996
+9. V-JEPA 2, Figure 5 (page 8): heights of the two bars for 64 frames, read from the PDF
+   progressive 7,305, single 21,919 GPU-days: a factor of 3.0; the text of the paper says 8.4. 21,919 days are 60 years

@@ -1,0 +1,74 @@
+{
+ "jepa-world-models": [
+  {
+   "q": "What is the difference between a policy and a world model?",
+   "a": "A policy takes the state and gives an action. A world model takes the state and an action and gives the next state. So it can serve many goals."
+  },
+  {
+   "q": "Why is one picture not the state?",
+   "a": "It hides the speed and everything out of view. Two films can share a picture and go on differently. Under a squared error, the best single guess is then the average of both futures."
+  },
+  {
+   "q": "MuZero has no decoder. What makes JEPA different?",
+   "a": "The teacher. MuZero learns from the reward of one game. A JEPA learns from the next embedding, without a reward, and gets its goal later as a picture."
+  },
+  {
+   "q": "What keeps the state of Dreamer from collapsing?",
+   "a": "It must redraw the picture and predict the reward. An empty state does that badly."
+  }
+ ],
+ "jepa-planning": [
+  {
+   "q": "What moves during planning, and what stands still?",
+   "a": "The weights stand still. The actions move until the imagined end has a low energy, which means a small distance to the goal."
+  },
+  {
+   "q": "What are the three steps of one CEM round?",
+   "a": "Draw many plans from a bell curve. Imagine them and sort by energy. Keep the best few and fit mean and spread to them."
+  },
+  {
+   "q": "How does MPPI differ from CEM?",
+   "a": "It does not cut. Every plan gets the weight e to the power of minus energy over temperature, and the new plan is the weighted average."
+  },
+  {
+   "q": "Why did a perfect model fail at the wall 60 times out of 60?",
+   "a": "The energy measured a straight line. Five steps towards the door cost 101.5, standing at the wall 46.5. So the search chose the wall, and it was right about the energy."
+  }
+ ],
+ "jepa-dino-wm-and-pldm": [
+  {
+   "q": "Why does DINO-WM need no term against collapse?",
+   "a": "Its encoder is frozen. It does not learn, so it cannot learn to give the same embedding for every picture."
+  },
+  {
+   "q": "What does the inverse dynamics term ask?",
+   "a": "Given two embeddings in a row: which action lies between them? An eye that ignores the agent has little to answer with."
+  },
+  {
+   "q": "How can an eye get zero in the four other terms and still be useless?",
+   "a": "It looks only at something that differs between films but never changes within one, such as the colour of the wall."
+  },
+  {
+   "q": "Same frozen eye, patches or one list for the picture: what happened on Push-T?",
+   "a": "0.90 with 196 patches, 0.44 with the summary. The patches say where things are."
+  }
+ ],
+ "jepa-robots": [
+  {
+   "q": "What is the difference between teacher forcing and rollout?",
+   "a": "Teacher forcing starts every guess from the true embedding. A rollout starts from the model's own last guess, so errors add up and the loss can see them."
+  },
+  {
+   "q": "What was the bug in the rollout loss?",
+   "a": "A guess about one moment was graded with the picture of the moment before. In our small world this teaches that actions do half of what they do."
+  },
+  {
+   "q": "Why 80% in one paper and 0% in another for the same kind of model?",
+   "a": "The 80% used two extra goal photos on the way. The 0% had one photo of the end. The same later paper gave one photo in between: 0% became 80%."
+  },
+  {
+   "q": "What does 8 of 10 successful trials really tell?",
+   "a": "It fits true rates from about 44% to 97% (exact 95% confidence interval)."
+  }
+ ]
+}

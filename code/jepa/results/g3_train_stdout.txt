@@ -1,0 +1,26 @@
+CIFAR-10, 1000 steps of 256 images, 3 seeds. k-NN with 10000 labels on h, chance 10%. k-NN on small pixels (8 x 8): 38.8%
+lambda 0      seed 0: agreement 0.000005  std z 0.0039  rank z  61.5 of 64  rank h   8.9 of 256  k-NN 29.8 -> 25.8%   116 s
+lambda 0      seed 1: agreement 0.000005  std z 0.0039  rank z  61.1 of 64  rank h   7.3 of 256  k-NN 29.7 -> 26.8%   119 s
+lambda 0      seed 2: agreement 0.000012  std z 0.0049  rank z  61.6 of 64  rank h  10.4 of 256  k-NN 28.9 -> 26.3%   143 s
+lambda 0.002  seed 0: agreement 0.034332  std z 0.8488  rank z  17.4 of 64  rank h 103.3 of 256  k-NN 29.8 -> 49.1%   139 s
+lambda 0.002  seed 1: agreement 0.033733  std z 0.8510  rank z  17.4 of 64  rank h 104.7 of 256  k-NN 29.7 -> 47.7%   110 s
+lambda 0.002  seed 2: agreement 0.031378  std z 0.8414  rank z  17.5 of 64  rank h 101.8 of 256  k-NN 28.9 -> 48.0%   119 s
+lambda 0.02   seed 0: agreement 0.092190  std z 1.0225  rank z  39.8 of 64  rank h 114.7 of 256  k-NN 29.8 -> 47.8%   109 s
+lambda 0.02   seed 1: agreement 0.093129  std z 1.0163  rank z  39.4 of 64  rank h 117.8 of 256  k-NN 29.7 -> 46.7%   120 s
+lambda 0.02   seed 2: agreement 0.089106  std z 1.0220  rank z  39.8 of 64  rank h 114.1 of 256  k-NN 28.9 -> 47.7%   129 s
+lambda 0.2    seed 0: agreement 0.205475  std z 1.0375  rank z  47.5 of 64  rank h 124.5 of 256  k-NN 29.8 -> 41.1%   140 s
+lambda 0.2    seed 1: agreement 0.227643  std z 1.0178  rank z  47.9 of 64  rank h 129.1 of 256  k-NN 29.7 -> 40.9%   138 s
+lambda 0.2    seed 2: agreement 0.221412  std z 1.0288  rank z  47.3 of 64  rank h 123.6 of 256  k-NN 28.9 -> 41.3%   93 s
+lambda 0.8    seed 0: agreement 0.339661  std z 1.0285  rank z  47.3 of 64  rank h 124.9 of 256  k-NN 29.8 -> 36.7%   95 s
+lambda 0.8    seed 1: agreement 0.350012  std z 1.0205  rank z  46.8 of 64  rank h 130.5 of 256  k-NN 29.7 -> 37.4%   100 s
+lambda 0.8    seed 2: agreement 0.348915  std z 1.0272  rank z  46.5 of 64  rank h 121.7 of 256  k-NN 28.9 -> 36.4%   96 s
+late          seed 0: agreement 0.140552  std z 0.9740  rank z  27.0 of 64  rank h  62.5 of 256  k-NN 29.8 -> 37.5%   92 s
+late          seed 1: agreement 0.147846  std z 0.9931  rank z  27.1 of 64  rank h  56.4 of 256  k-NN 29.7 -> 35.2%   102 s
+late          seed 2: agreement 0.128367  std z 0.9961  rank z  26.2 of 64  rank h  53.9 of 256  k-NN 28.9 -> 35.8%   102 s
+             k-NN, mean (lowest to highest)    rank z   rank h
+lambda 0     26.3  (25.8 to 26.8)              61.4     8.9
+lambda 0.002 48.3  (47.7 to 49.1)              17.4     103.3
+lambda 0.02  47.4  (46.7 to 47.8)              39.7     115.5
+lambda 0.2   41.1  (40.9 to 41.3)              47.6     125.7
+lambda 0.8   36.8  (36.4 to 37.4)              46.9     125.7
+late         36.2  (35.2 to 37.5)              26.8     57.6

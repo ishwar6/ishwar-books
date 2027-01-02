@@ -1,0 +1,241 @@
+{
+ "jepa-v-jepa": {
+  "centre": "V-JEPA",
+  "say": "A film answers its own holes, so the hole must be a wide tube through all frames. The loss became L1, and the frozen encoder led on motion.",
+  "branches": [
+   {
+    "t": "The clip",
+    "c": 1,
+    "n": [
+     "16 frames, every fourth one",
+     "one tubelet: 2 × 16 × 16",
+     "8 × 14 × 14 = 1568 tokens"
+    ]
+   },
+   {
+    "t": "Leaks in time",
+    "c": "bad",
+    "n": [
+     "single holes, 90%: 52% show",
+     "tubes: 0% show elsewhere",
+     "thin tubes: 51.5, wide: 72.9"
+    ]
+   },
+   {
+    "t": "Two lessons",
+    "c": 2,
+    "n": [
+     "short-range: 8 blocks of 15%",
+     "long-range: 2 blocks of 70%",
+     "the code shows 23% and 6%"
+    ]
+   },
+   {
+    "t": "L1 loss",
+    "c": 3,
+    "n": [
+     "values 0, 0, 10: guess 0",
+     "squares would say 3.33",
+     "no collapse: a hypothesis"
+    ]
+   },
+   {
+    "t": "The probe",
+    "c": 4,
+    "n": [
+     "one learned question",
+     "weights 0.11, 0.11, 0.79",
+     "worth 16 to 17 points"
+    ]
+   },
+   {
+    "t": "Results",
+    "c": 0,
+    "n": [
+     "SSv2 72.2%, DINOv2 50.6%",
+     "ImageNet 77.4%, DINOv2 86.2%",
+     "5% of the labels: 54.0%"
+    ]
+   }
+  ]
+ },
+ "jepa-v-jepa-2": {
+  "centre": "V-JEPA 2",
+  "say": "The same game on a large scale: four changes gave four points. The hours on the label are not the hours that were watched, and a rival's mark depends on the probe.",
+  "branches": [
+   {
+    "t": "Four changes",
+    "c": 3,
+    "n": [
+     "84.2 to 88.2 on six tests",
+     "data, model, time, clip",
+     "no new idea about learning"
+    ]
+   },
+   {
+    "t": "The million hours",
+    "c": 1,
+    "n": [
+     "shown: about 0.98 million",
+     "a quarter is still pictures",
+     "SSv2: 168 h, shown 328 times"
+    ]
+   },
+   {
+    "t": "3D-RoPE",
+    "c": 2,
+    "n": [
+     "turn by time, row, column",
+     "exact: only differences count",
+     "one step apart: 2.809"
+    ]
+   },
+   {
+    "t": "Cheap, then sharp",
+    "c": 4,
+    "n": [
+     "first 2,048 tokens a clip",
+     "at the end 18,432",
+     "saves 8.4 times, or only 3"
+    ]
+   },
+   {
+    "t": "Good at",
+    "c": 3,
+    "n": [
+     "motion: 77.3% on SSv2",
+     "next action: 39.7, test in doubt",
+     "questions about films"
+    ]
+   },
+   {
+    "t": "Two judges",
+    "c": "bad",
+    "n": [
+     "DINOv2: 50.7% or 68.4%",
+     "same encoder, another probe",
+     "ask which probe was used"
+    ]
+   }
+  ]
+ },
+ "jepa-v-jepa-2-1": {
+  "centre": "V-JEPA 2.1",
+  "say": "Nobody checked the visible patches directly, so they forgot their own content. A loss on them, and checks at four depths, brought the details back.",
+  "branches": [
+   {
+    "t": "Dense features",
+    "c": 1,
+    "n": [
+     "every patch answers for itself",
+     "segments, depth, tracking",
+     "V-JEPA 2: only 24.4 mIoU"
+    ]
+   },
+   {
+    "t": "Why lost?",
+    "c": "bad",
+    "n": [
+     "the loss saw only the holes",
+     "visible patches: notepaper",
+     "a hypothesis, then tested"
+    ]
+   },
+   {
+    "t": "Context loss",
+    "c": 3,
+    "n": [
+     "weight 0.5 / √d",
+     "near a hole counts more",
+     "22.2 to 33.8 at once"
+    ]
+   },
+   {
+    "t": "The price",
+    "c": "bad",
+    "n": [
+     "ImageNet 82.2 to 72.6",
+     "the danger: copying",
+     "motion lost 10.3 points"
+    ]
+   },
+   {
+    "t": "Four depths",
+    "c": 2,
+    "n": [
+     "blocks 12, 24, 36 and 48",
+     "both losses at each",
+     "ImageNet back to 80.8"
+    ]
+   },
+   {
+    "t": "Against DINOv3",
+    "c": 4,
+    "n": [
+     "SSv2: ahead by 7 to 8",
+     "depth on NYUv2: nearly equal",
+     "segments: behind by 8"
+    ]
+   }
+  ]
+ },
+ "jepa-intuitive-physics": {
+  "centre": "Physics?",
+  "say": "V-JEPA was surprised by impossible films, and the score was 98%. Then a faint trace in the films explained much of such scores. Something is left, but far less.",
+  "branches": [
+   {
+    "t": "The test",
+    "c": 1,
+    "n": [
+     "two films, one is impossible",
+     "surprise = error of the guess",
+     "by hand: 1 against 6"
+    ]
+   },
+   {
+    "t": "The claim, 2025",
+    "c": 3,
+    "n": [
+     "IntPhys 98%",
+     "GRASP 66%, InfLevel 62%",
+     "a small public set of films"
+    ]
+   },
+   {
+    "t": "The clue, 2026",
+    "c": "bad",
+    "n": [
+     "noise changes at the cut",
+     "surprise 3 seconds too early",
+     "no physics: 99.8%"
+    ]
+   },
+   {
+    "t": "After the repair",
+    "c": 2,
+    "n": [
+     "V-JEPA 2.1: 92.4 to 64.6",
+     "above chance, but modest",
+     "98% model: not tested again"
+    ]
+   },
+   {
+    "t": "Our toy",
+    "c": 4,
+    "n": [
+     "we planted the shortcut",
+     "detector: 100%, then 50%",
+     "tiny V-JEPA: 94%, hard half 88%"
+    ]
+   },
+   {
+    "t": "Where?",
+    "c": 0,
+    "n": [
+     "whole film and spot can disagree",
+     "ask where and when"
+    ]
+   }
+  ]
+ }
+}

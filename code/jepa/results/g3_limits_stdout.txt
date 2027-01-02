@@ -1,0 +1,34 @@
+1. LOST DIMENSIONS. 64 numbers in each embedding, only r of them used (length kept the same). Share of batches that the test finds suspicious,
+   when it also suspects 5% of the good batches. 300 batches for each cell.
+batch   slices  limit   r = 60    r = 48    r = 32    r = 16    own spread 2/N, tilt for r = 48
+128     256     1.248   9         38        99        100       0.0156, 0.0101
+256     256     1.233   11        89        100       100       0.0078, 0.0101
+512     256     1.237   32        100       100       100       0.0039, 0.0101
+1024    256     1.234   72        100       100       100       0.0020, 0.0101
+2048    256     1.225   99        100       100       100       0.0010, 0.0101
+128     1024    1.213   8         50        100       100       0.0156, 0.0101
+256     1024    1.200   21        95        100       100       0.0078, 0.0101
+512     1024    1.206   40        100       100       100       0.0039, 0.0101
+1024    1024    1.212   85        100       100       100       0.0020, 0.0101
+2048    1024    1.199   100       100       100       100       0.0010, 0.0101
+
+2. THE PUSH AT COLLAPSE. 256 points in one dimension with the scale s. Length of the gradient on the points.
+scale s   SIGReg / N   SIGReg push   (1 - std)^2 push  
+0.001     0.4020       0.049         0.125             
+0.01      0.4019       0.494         0.124             
+0.1       0.3870       4.745         0.113             
+0.5       0.1540       10.217        0.063             
+closed form, price / N: s = 0: 0.4089, s = 0.1: 0.3931, s = 0.25: 0.3197, s = 0.5: 0.1517, s = 1: 0.0000, s = 1.5: 0.0842, s = 2: 0.2361
+
+3. THE WALLPAPER. Background sign A stays with chance 0.95 (correlation 0.9), label sign D with chance 0.8 (correlation 0.6).
+share of the label in the embedding t = 0    : two views disagree by 0.0503 (formula 0.0500), next label right 50.0%
+share of the label in the embedding t = 0.05 : two views disagree by 0.0506 (formula 0.0504), next label right 80.0%
+share of the label in the embedding t = 0.1  : two views disagree by 0.0518 (formula 0.0515), next label right 80.0%
+share of the label in the embedding t = 0.2  : two views disagree by 0.0562 (formula 0.0560), next label right 80.0%
+share of the label in the embedding t = 0.4  : two views disagree by 0.0742 (formula 0.0740), next label right 80.0%
+
+4. THE FULL LOSS, two views, lambda 0.05, batch 128, expected value by integration. First two walls, then many walls (a bell curve)
+t = 0   : two walls: SIGReg  15.08, loss 0.8016    many walls: SIGReg 1.0594, loss 0.1005
+t = 0.1 : two walls: SIGReg  14.15, loss 0.7564    many walls: SIGReg 1.0594, loss 0.1019
+t = 0.2 : two walls: SIGReg  11.64, loss 0.6354    many walls: SIGReg 1.0596, loss 0.1062
+t = 0.4 : two walls: SIGReg   5.21, loss 0.3306    many walls: SIGReg 1.0631, loss 0.1235

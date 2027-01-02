@@ -1,0 +1,6 @@
+22 useless losses, seed spread 1.68 points, 20,000 invented papers, 5 random streams
+seeds | one loss gains 2.5+ | best of 22 gains 2.5+ | typical best gain | some p < 0.05 | some p < 0.05/22
+    1 |               14.5% |                 64.2% |             +3.19 |             - |                -
+    3 |                3.4% |                 27.3% |             +1.84 |         44.2% |             4.7%
+    5 |                0.9% |                 10.5% |             +1.43 |         40.2% |             4.3%
+   10 |                0.0% |                  0.7% |             +1.01 |         37.2% |             3.8%

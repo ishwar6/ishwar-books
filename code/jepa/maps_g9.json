@@ -1,0 +1,112 @@
+{
+ "jepa-the-maths-of-learning": {
+  "centre": "Maths of learning",
+  "say": "Fifteen formulas on one batch of four balls: from the energy to the losses of LeJEPA and I-JEPA.",
+  "branches": [
+   {
+    "t": "Score and share",
+    "c": 1,
+    "n": [
+     "energy: squared distance",
+     "Gibbs: A 0.865, B 0.491",
+     "free energy: a soft minimum",
+     "InfoNCE: own minus free energy"
+    ]
+   },
+   {
+    "t": "Price a bad cloud",
+    "c": "bad",
+    "n": [
+     "agreement alone: collapse costs 0",
+     "variance: each number must move",
+     "covariance: no copies",
+     "Barlow Twins: one matrix for all"
+    ]
+   },
+   {
+    "t": "Block one side",
+    "c": 2,
+    "n": [
+     "stop-gradient: the target stands still",
+     "the copy walks 249 steps behind",
+     "alive only if decay is below b²/(4a)",
+     "the dusty number dies first"
+    ]
+   },
+   {
+    "t": "Name the shape",
+    "c": 3,
+    "n": [
+     "round: safe for an unknown task",
+     "average arrow against the bell",
+     "collapse costs 0.409 N",
+     "the push fades at the point"
+    ]
+   },
+   {
+    "t": "The full losses",
+    "c": 4,
+    "n": [
+     "LeJEPA: agreement plus shape",
+     "our batch 0.046, collapse 0.080",
+     "I-JEPA: squared distance only",
+     "its protection is the training"
+    ]
+   }
+  ]
+ },
+ "jepa-the-maths-of-acting": {
+  "centre": "Maths of acting",
+  "say": "Twelve formulas on one cart. The model believes that a push moves the cart by 0.8, and the page follows this one fault.",
+  "branches": [
+   {
+    "t": "Make the model",
+    "c": 1,
+    "n": [
+     "squares: mean 0.8, L1: median 1",
+     "with the push: error 0.2, not 1",
+     "rollout: the fault counts twice",
+     "H steps on a rail: H times 0.2"
+    ]
+   },
+   {
+    "t": "Find a plan",
+    "c": 2,
+    "n": [
+     "CEM: keep the best, draw again",
+     "MPPI: all plans vote",
+     "MPPI is the free energy again",
+     "gradient: walk down the slope"
+    ]
+   },
+   {
+    "t": "Look again",
+    "c": 3,
+    "n": [
+     "blind plan: 0.5 past the goal",
+     "left: 2, 0.75, 0.28, 0.11, 0.04",
+     "works if w times H is over a half"
+    ]
+   },
+   {
+    "t": "Trust the distance?",
+    "c": "bad",
+    "n": [
+     "without SIGReg the best space is a point",
+     "bent rail: way 6, ruler 0.28",
+     "turns at half a circle",
+     "covariance terms do not see it"
+    ]
+   },
+   {
+    "t": "Two levels",
+    "c": 4,
+    "n": [
+     "729 plans become 103",
+     "short legs keep the ruler honest",
+     "the lower level must reach the sub-goal"
+    ]
+   }
+  ]
+ }
+}

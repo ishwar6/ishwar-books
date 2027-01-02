@@ -1,0 +1,60 @@
+{
+ "grid": [
+  8,
+  14,
+  14
+ ],
+ "seen_75": {
+  "independent": 0.8676972789115647,
+  "tubes": 0.0,
+  "formula": 0.86651611328125
+ },
+ "seen_90": {
+  "independent": 0.5232941176470588,
+  "tubes": 0.0,
+  "formula": 0.5217030999999999
+ },
+ "distance": {
+  "random tubes, 90%": 1.8050481849312783,
+  "short-range": 2.2752611738251876,
+  "long-range": 4.45559849305804
+ },
+ "short-range": {
+  "visible_before": 0.3726641156722088,
+  "visible_after": 0.23316836734693877,
+  "time_steps": 5.66437499833107,
+  "sees_last_step": 0.10550000118091703,
+  "targets_later": 0.15798041563108564
+ },
+ "long-range": {
+  "visible_before": 0.18886883498211296,
+  "visible_after": 0.06312755102040817,
+  "time_steps": 3.5912083325386046,
+  "sees_last_step": 0.10454166785255074,
+  "targets_later": 0.49737008959054946
+ },
+ "blocks_at_aspect_1": [
+  [
+   5,
+   5
+  ],
+  [
+   12,
+   12
+  ]
+ ],
+ "short-range 384": {
+  "visible_before": 0.3873873265054491,
+  "visible_after": 0.2790711805555555,
+  "time_steps": 6.380700002670288,
+  "sees_last_step": 0.22430000437796116,
+  "targets_later": 0.12131995131075382
+ },
+ "long-range 384": {
+  "visible_before": 0.19347465264797212,
+  "visible_after": 0.09190277777777778,
+  "time_steps": 4.64199999666214,
+  "sees_last_step": 0.14760000278055668,
+  "targets_later": 0.37506620009802283
+ }
+}

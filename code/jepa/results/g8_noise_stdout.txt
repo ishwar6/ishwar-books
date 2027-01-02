@@ -1,0 +1,20 @@
+clutter is new in every view: how well can the signal be read (R2)?
+clutter size | rebuild | predict
+        0.25 | 0.92 ±0.00 | 0.92 ±0.00
+        0.50 | 0.92 ±0.00 | 0.92 ±0.00
+        0.75 | 0.91 ±0.00 | 0.92 ±0.00
+        1.00 | 0.45 ±0.09 | 0.92 ±0.00
+        1.50 | 0.00 ±0.00 | 0.92 ±0.00
+        2.00 | 0.00 ±0.00 | 0.92 ±0.00
+        3.00 | 0.00 ±0.00 | 0.92 ±0.00
+clutter is the same in both views: how well can the signal be read (R2)?
+clutter size | rebuild | predict
+        0.25 | 0.92 ±0.00 | 0.00 ±0.00
+        0.50 | 0.92 ±0.00 | 0.00 ±0.00
+        0.75 | 0.91 ±0.00 | 0.00 ±0.00
+        1.00 | 0.49 ±0.07 | 0.00 ±0.00
+        1.50 | 0.00 ±0.00 | 0.00 ±0.00
+        2.00 | 0.00 ±0.00 | 0.00 ±0.00
+        3.00 | 0.00 ±0.00 | 0.00 ±0.00
+now the thing we want is one strong number that is new in every view, like a small bleed in one scan (clutter size 3)
+read the spot: rebuild 1.00 ±0.00, predict 0.00 ±0.00

@@ -1,0 +1,6 @@
+entropy of one answer and of the mean answer, as a part of the maximum ln(16); outputs that are ever the largest
+both             loss 0.1957  one answer 0.030  mean answer 0.839  KL 0.1292  outputs used [13, 12, 12, 13, 14]
+sharpening only  loss 0.0310  one answer 0.005  mean answer 0.134  KL 0.0204  outputs used [3, 1, 3, 4, 1]
+centering only   loss 2.7726  one answer 1.000  mean answer 1.000  KL 0.0000  outputs used [16, 16, 16, 12, 15]
+neither          loss 2.7726  one answer 1.000  mean answer 1.000  KL 0.0000  outputs used [16, 16, 14, 11, 16]
+34 s

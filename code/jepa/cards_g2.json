@@ -1,0 +1,32 @@
+{
+ "jepa-energy": [
+  {"q": "A ball comes out at −1 or +1, each half of the time. What does a network with squared error predict, and why?", "a": "0, the average. It has the lowest mean squared error (1, against 2 for choosing a side), although the ball never comes out there."},
+  {"q": "What is an energy, and what does inference mean?", "a": "One number for a question x and a possible answer y, low if they fit. Inference keeps x fixed and searches for the y with a low energy."},
+  {"q": "Why is the energy not the loss?", "a": "The energy finds answers while the landscape is fixed. The loss shapes the landscape. Lowering the energy of the examples alone can make it flat."},
+  {"q": "What do you gain and lose without probabilities?", "a": "Gain: no sum over all answers, only the order counts. Loss: no unit, no direct measure of doubt, and two models cannot be compared easily."}],
+ "jepa-energy-and-probability": [
+  {"q": "How does the Gibbs formula turn energies into probabilities, and which part is expensive?", "a": "Take e to the power of minus β times the energy, then divide by the sum over all answers. The sum, the partition function, is the expensive part."},
+  {"q": "What is the free energy?", "a": "The energy of x and y after the latent variable z is removed: the smallest energy over all z, or its soft version, a log of a sum."},
+  {"q": "What can happen if z may take any value at no cost?", "a": "Some z explains every answer. The free energy is 0 everywhere, the landscape is flat, and the model ignores the question."},
+  {"q": "Why is maximum likelihood a contrastive method?", "a": "Its slope pushes the energy of the true answer down and pulls up every answer in proportion to its probability. It needs the wrong answers."}],
+ "jepa-collapse": [
+  {"q": "Why can a JEPA reach loss 0 without learning anything?", "a": "It makes both the guess and the target. If the encoder gives a constant, both are equal for every input."},
+  {"q": "Total or dimensional collapse: what is the difference?", "a": "Total: all embeddings are one point. Dimensional: the embeddings differ, but they use only a few of their directions."},
+  {"q": "Which collapse does the standard deviation miss, and which one does RankMe miss?", "a": "The standard deviation misses the line, where all numbers are copies. RankMe misses a cloud that shrank to a speck, since it only sees shares."},
+  {"q": "What should you log during a run?", "a": "The spread of each number, one effective rank within the run, a small probe from time to time, and the same values for an untrained network."}],
+ "jepa-push-apart-or-balance": [
+  {"q": "What does InfoNCE cost when all embeddings are equal?", "a": "The log of the number of candidates: the loss of blind guessing. With one partner and two negatives it is ln 3 = 1.10, against 0.55 in the good case."},
+  {"q": "Why does MoCo need a slow copy of the encoder?", "a": "Its queue holds embeddings from many past steps. They are comparable only if the encoder that made them changes slowly."},
+  {"q": "What do centering and sharpening do in DINO?", "a": "Centering stops one output from winning for all images, but pulls towards uniform answers. Sharpening does the opposite. Together they block both collapses."},
+  {"q": "What are the three families of cures?", "a": "Push different inputs apart, steer the targets (balanced, blocked or slow), or put a price on bad statistics of the cloud."}],
+ "jepa-vicreg": [
+  {"q": "What are the three terms of VICReg and what does each prevent?", "a": "Invariance makes two looks agree. Variance keeps the spread of each number at 1 or more, against the point. Covariance forbids copies, against the line."},
+  {"q": "Why does the variance term use the standard deviation?", "a": "Near collapse the slope of the variance goes to 0, so it stops pushing. The slope of the standard deviation stays constant."},
+  {"q": "What does Barlow Twins ask for?", "a": "The correlation matrix between the two looks should be the identity: each number agrees with itself, and different numbers are unrelated."},
+  {"q": "What can variance and covariance not see?", "a": "Relations that are not straight lines. A number that is the square of another one can have covariance 0 with it and pass."}],
+ "jepa-the-slow-teacher": [
+  {"q": "What are the three parts of a BYOL-style method?", "a": "A predictor on the student side only, a stop-gradient on the target, and a teacher that is a slow moving average of the student."},
+  {"q": "What is the half-life of a moving average with momentum m?", "a": "ln 2 divided by minus ln m, about 0.69 / (1 − m). For 0.996 it is 173 steps."},
+  {"q": "What happens in the one-number model without the predictor or without the stop-gradient?", "a": "If the looks differ, the strength of the signal shrinks to 0 from every start. With both parts it can settle at a healthy size."},
+  {"q": "Is the slow copy the reason why JEPA does not collapse?", "a": "Not proved. SimSiam works without it, and in the linear model a slow copy alone only delays the collapse. The V-JEPA paper calls its argument a hypothesis."}]
+}

@@ -1,0 +1,92 @@
+{
+ "jepa-predict-the-meaning": [
+  {
+   "q": "What does a JEPA predict?",
+   "a": "The embedding of the hidden part: a list of numbers that says what it means. Not its pixels or words."
+  },
+  {
+   "q": "What is the difference between joint embedding and JEPA?",
+   "a": "Joint embedding wants two similar embeddings. A JEPA only wants that one can be predicted from the other, with a predictor in between."
+  },
+  {
+   "q": "Why can a pixel model not collapse in this way, but a JEPA can?",
+   "a": "The photo is a fixed target. In a JEPA the target comes from a network that learns too, so both can agree on zeros."
+  },
+  {
+   "q": "What is z for, and do most JEPAs have it?",
+   "a": "It carries what the context cannot tell, such as left or right. Most published JEPAs do not have it."
+  }
+ ],
+ "jepa-why-not-pixels": [
+  {
+   "q": "Why does squared error give a blur?",
+   "a": "The best single guess is the average of all possible answers. If these differ, the average of many sharp pictures is not sharp."
+  },
+  {
+   "q": "The ball goes right in 70% of the cases (+1, else −1). What do squared and absolute error answer?",
+   "a": "Squared error: 0.4, the average. Absolute error: 1, the median."
+  },
+  {
+   "q": "A diffusion model also uses squared error. Why is there no blur?",
+   "a": "It starts from random noise and uses averages for small steps only. Chance tips each point to one side, and the next averages follow."
+  },
+  {
+   "q": "Which argument against pixels is still good?",
+   "a": "Effort. Most of the pixel loss is about soft shapes and not about the details that name the object."
+  }
+ ],
+ "jepa-lecuns-plan": [
+  {
+   "q": "Name the six modules.",
+   "a": "Perception, world model, cost, actor, short-term memory and configurator."
+  },
+  {
+   "q": "What changes while the machine plans, and what stays?",
+   "a": "The actions change, until the imagined cost is small. The weights stay."
+  },
+  {
+   "q": "Why is one half of the cost fixed?",
+   "a": "So that the machine cannot make itself happy by changing its own goals."
+  },
+  {
+   "q": "Why plan again after each step?",
+   "a": "The world differs a little from the model. In the cart example, the rest of the way costs 1.92 with a new plan and 2.16 with the old one."
+  }
+ ],
+ "jepa-where-it-came-from": [
+  {
+   "q": "Who described collapse in January 1992?",
+   "a": "Becker and Hinton. They wrote that agreement alone usually makes each module give the same constant output."
+  },
+  {
+   "q": "What did PMAX predict?",
+   "a": "The output of another network and not its input. A second term kept the outputs different."
+  },
+  {
+   "q": "What did BYOL show in 2020?",
+   "a": "That a predictor and a slow copy can prevent collapse without negative examples."
+  },
+  {
+   "q": "What is new in JEPA?",
+   "a": "The whole as one recipe and as a world model for planning, and later the proof that it works at scale."
+  }
+ ],
+ "jepa-the-debate": [
+  {
+   "q": "With 1% errors per token and no repair, when is half of all answers off?",
+   "a": "After 69 tokens."
+  },
+  {
+   "q": "What happens if errors can be repaired with chance r?",
+   "a": "The share of right answers settles at r / (r + e) as the text grows. With 1% and 20% that is 0.952."
+  },
+  {
+   "q": "How did LeCun's numbers for the child change?",
+   "a": "In 2024 the child saw 50 times more bytes than a model read. In 2025 and 2026 it is about the same."
+  },
+  {
+   "q": "Which question can only be answered with measurements?",
+   "a": "Whether JEPA is the best way to learn a world model. The arguments about language models do not answer it."
+  }
+ ]
+}

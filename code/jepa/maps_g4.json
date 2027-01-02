@@ -1,0 +1,36 @@
+{
+ "jepa-i-jepa": {
+  "centre": "I-JEPA",
+  "say": "One photo, three networks, four holes: what goes in, what is guessed, and what is compared.",
+  "branches": [
+   { "t": "Three networks", "c": 1, "n": ["context encoder: visible patches only", "target encoder: the whole photo", "predictor: narrow, asked once per block"] },
+   { "t": "The holes", "c": 3, "n": ["4 target blocks, each 15% to 20%", "area 0.15, aspect 0.75: 5 by 6 patches", "their patches leave the context"] },
+   { "t": "What is left to see", "c": 1, "n": ["42% after the targets are removed", "26% after the batch cut, in our count"] },
+   { "t": "The loss", "c": "bad", "n": ["paper: squared L2, summed over a block", "code: smooth L1 on normalised targets"] },
+   { "t": "Cut the output", "c": 3, "n": ["each target knows the whole photo", "67.3% against 56.1% for the input"] },
+   { "t": "The slow copy", "c": 4, "n": ["m from 0.996 up to 1", "half-life 173 steps at the start", "the network that you keep"] }
+  ]
+ },
+ "jepa-i-jepa-results": {
+  "centre": "I-JEPA results",
+  "say": "Good embeddings for little training, a strong dependence on the mask, and rivals that win on other exams.",
+  "branches": [
+   { "t": "Two exams", "c": 1, "n": ["linear probe: train one layer", "k-NN probe: train nothing, neighbours vote"] },
+   { "t": "The main scores", "c": 3, "n": ["79.3% on ImageNet with ViT-H/14", "73.3% with 1% of the labels", "81.1% needs 448-pixel photos"] },
+   { "t": "The cost", "c": 2, "n": ["a step is 7% slower than MAE", "about 5 times fewer steps", "GPU hours: 1,200 or 2,500, two plots differ"] },
+   { "t": "What decides", "c": 4, "n": ["shape of the hole: 54.2 or 15.5", "embeddings 66.9, pixels 40.7", "a deeper, narrow predictor helps"] },
+   { "t": "Who does better", "c": "bad", "n": ["MAE: counting, fine-tuning by 0.7", "iBOT: fine species, places", "attentive probe: MAE almost equal"] }
+  ]
+ },
+ "jepa-train-your-own": {
+  "centre": "A small I-JEPA",
+  "say": "One Python file, four pieces, and the meters that tell a dead model from a living one.",
+  "branches": [
+   { "t": "The four pieces", "c": 1, "n": ["masks on a grid of 8 by 8 patches", "encoder and narrow predictor", "a step with a slow copy", "probes that never train the encoder"] },
+   { "t": "No protection", "c": "bad", "n": ["spread 270 times smaller in 4 epochs", "the loss looks perfect", "the linear probe still gives 40.0%"] },
+   { "t": "The noise test", "c": 4, "n": ["add noise of 0.01 to each embedding", "dead model: 40.0 falls to 16.6", "I-JEPA: 48.6 stays at 48.7"] },
+   { "t": "The real recipe", "c": 3, "n": ["10 epochs: 48.7%, three seeds", "20 epochs: 54.7%, one seed", "raw pixels 41.1%, with labels 67.5%"] },
+   { "t": "What went wrong", "c": 2, "n": ["batch 256: half the steps, lower score", "small patch weights: the address wins", "a rising loss with a better model"] }
+  ]
+ }
+}

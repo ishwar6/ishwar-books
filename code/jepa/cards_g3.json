@@ -1,0 +1,70 @@
+{
+ "jepa-why-a-gaussian": [
+  {
+   "q": "Why is a round cloud the safest one for a linear probe?",
+   "a": "Weight decay hurts a task along a thin direction most. In a round cloud no direction is thin, so the worst task loses as little as possible."
+  },
+  {
+   "q": "Does the linear result need a Gaussian?",
+   "a": "No. It needs only equal variance in all directions. The Gaussian enters with probes that average neighbours."
+  },
+  {
+   "q": "What does the Fisher information of a cloud measure here?",
+   "a": "How steep the density is on average. A steep density pulls the average of the neighbours to one side, and this makes the probe wrong."
+  },
+  {
+   "q": "Can a perfect round Gaussian cloud be useless?",
+   "a": "Yes. Give every image a random Gaussian vector. The shape is as good as chance allows, and the vectors say nothing about a new image. The content must come from the prediction loss."
+  }
+ ],
+ "jepa-sigreg": [
+  {
+   "q": "What is a slice?",
+   "a": "One random direction together with the shadow of the batch on it. N embeddings become N plain numbers."
+  },
+  {
+   "q": "How does Epps-Pulley compare a shadow with a bell curve?",
+   "a": "Each point turns an arrow on a circle by t times its value. The average arrow is compared with the one of the bell curve, for several values of t."
+  },
+  {
+   "q": "Why is zero not the normal value of SIGReg?",
+   "a": "A fair sample from a Gaussian also has small gaps. With this window the average value is about 1.06, for every batch size."
+  },
+  {
+   "q": "Which clouds fool variance and covariance terms but not SIGReg?",
+   "a": "An X, a ring and two lumps with variance 1 and no correlation. Their shadows from some sides are not bell curves."
+  }
+ ],
+ "jepa-start-here": [
+  {
+   "q": "Which JEPA models have open licences?",
+   "a": "V-JEPA 2 has MIT with some Apache files, and LeWorldModel has MIT. I-JEPA and the first V-JEPA are non-commercial."
+  },
+  {
+   "q": "Why must you log the spread and the rank together?",
+   "a": "The effective rank ignores the scale. In our collapsed runs it was 61 of 64, while the spread had fallen to 0.004."
+  },
+  {
+   "q": "Which two simple baselines should your JEPA beat?",
+   "a": "The same network without training, and nearest neighbours on raw pixels. For video prediction, also copy the last frame. For planning, try random actions."
+  }
+ ],
+ "jepa-lejepa-tested": [
+  {
+   "q": "What are the two terms of LeJEPA?",
+   "a": "Every view of an image must agree with the centre of its large views, and SIGReg pushes the whole batch to a round Gaussian cloud. One weight λ sits between them."
+  },
+  {
+   "q": "Why can a batch of 256 hide lost directions?",
+   "a": "The sign of 16 lost directions out of 64 has the variance 0.010. The sampling noise of 256 points has nearly the same variance, 0.008. Gradient descent on the points themselves can hide the missing directions: SIGReg accepted every such batch."
+  },
+  {
+   "q": "Why can the projector be healthy while the backbone is poor?",
+   "a": "SIGReg sees only the projector. A projector can fold one number into several uncorrelated ones, so its output looks full although the backbone is flat."
+  },
+  {
+   "q": "Can the best possible loss give a useless embedding?",
+   "a": "Yes, in a built example. The loss drops the object and keeps the background, because the background is easier to predict. One number could have held both."
+  }
+ ]
+}

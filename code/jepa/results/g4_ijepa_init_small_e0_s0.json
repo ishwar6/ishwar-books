@@ -1,0 +1,28 @@
+{
+ "args": {
+  "arm": "ijepa",
+  "epochs": 0,
+  "seed": 0,
+  "masks": "blocks",
+  "init": "small",
+  "batch": 128,
+  "lr": 0.001,
+  "ema": 0.996,
+  "lam": 0.05,
+  "checks": 12,
+  "tag": "_init_small"
+ },
+ "log": [
+  {
+   "step": 0,
+   "epoch": 0.0,
+   "loss": null,
+   "std": 0.13355060178010061,
+   "rank": 1.8115962692723566,
+   "position": 0.7591796517372131,
+   "knn": 29.81,
+   "linear": 33.34000110626221,
+   "seconds": 0.0
+  }
+ ]
+}

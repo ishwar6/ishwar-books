@@ -1,0 +1,241 @@
+{
+ "jepa-world-models": {
+  "centre": "World models",
+  "say": "A world model says what happens if you act. Four families differ in what they must get right: pixels, pixels and reward, reward only, or the embedding.",
+  "branches": [
+   {
+    "t": "What is it?",
+    "c": 1,
+    "n": [
+     "state + action in, next state out",
+     "a policy gives the action itself",
+     "Craik 1943: a small-scale model"
+    ]
+   },
+   {
+    "t": "State is not the picture",
+    "c": "bad",
+    "n": [
+     "same picture, two futures",
+     "one picture: error 1",
+     "two pictures: error 0"
+    ]
+   },
+   {
+    "t": "Draw and score",
+    "c": 1,
+    "n": [
+     "PlaNet: 120,000 imagined steps",
+     "Dreamer: an actor learns inside",
+     "the picture works against collapse"
+    ]
+   },
+   {
+    "t": "Score only",
+    "c": 2,
+    "n": [
+     "MuZero: reward, value, move",
+     "no decoder, years before JEPA",
+     "the state serves one game"
+    ]
+   },
+   {
+    "t": "Draw the future",
+    "c": 4,
+    "n": [
+     "Genie, Cosmos, once Sora",
+     "good to look at",
+     "slow for choosing actions"
+    ]
+   },
+   {
+    "t": "Predict the meaning",
+    "c": 3,
+    "n": [
+     "target: the next embedding",
+     "the goal is a picture",
+     "needs something against collapse"
+    ]
+   }
+  ]
+ },
+ "jepa-planning": {
+  "centre": "Planning",
+  "say": "The weights stand still and the actions move until the imagined end lies at the goal. CEM, MPPI and gradients find the lowest energy, also when it is the wrong place.",
+  "branches": [
+   {
+    "t": "The idea",
+    "c": 1,
+    "n": [
+     "energy = distance of the end to the goal",
+     "weights fixed, actions free",
+     "do step one, then plan again (MPC)"
+    ]
+   },
+   {
+    "t": "CEM",
+    "c": 3,
+    "n": [
+     "draw many plans, keep the best",
+     "fit mean and spread, draw again",
+     "six plans by hand: energy 0.22"
+    ]
+   },
+   {
+    "t": "MPPI",
+    "c": 2,
+    "n": [
+     "every plan has a weight",
+     "low energy, loud voice",
+     "same six plans: energy 0.098"
+    ]
+   },
+   {
+    "t": "Gradients",
+    "c": 4,
+    "n": [
+     "10, 1.6, 0.256, 0.041",
+     "cheap with a backward pass",
+     "stop in local minima"
+    ]
+   },
+   {
+    "t": "The wall",
+    "c": "bad",
+    "n": [
+     "straight line: 0% for all three",
+     "way on foot: 100% for all three",
+     "a bigger search did not help"
+    ]
+   },
+   {
+    "t": "The price",
+    "c": 0,
+    "n": [
+     "plans x rounds x steps ahead",
+     "V-JEPA 2-AC: 8,000 steps, 16 s",
+     "Cosmos: 800 steps, 4 minutes"
+    ]
+   }
+  ]
+ },
+ "jepa-dino-wm-and-pldm": {
+  "centre": "Freeze or train the eye",
+  "say": "DINO-WM borrows a finished eye and trains only the imagination. PLDM trains both, and needs four more terms, because an eye in training can cheat.",
+  "branches": [
+   {
+    "t": "DINO-WM",
+    "c": 1,
+    "n": [
+     "DINOv2 frozen, 196 patches",
+     "one loss term, the eye cannot collapse",
+     "one plan: 53 seconds"
+    ]
+   },
+   {
+    "t": "Patches matter",
+    "c": 3,
+    "n": [
+     "Push-T: 0.90 with patches",
+     "0.44 with one list per picture"
+    ]
+   },
+   {
+    "t": "PLDM",
+    "c": 2,
+    "n": [
+     "eye and predictor from zero",
+     "2.2 million numbers",
+     "best in new mazes"
+    ]
+   },
+   {
+    "t": "The lazy eye",
+    "c": "bad",
+    "n": [
+     "sees only the wall",
+     "four terms are 0",
+     "inverse dynamics: loss 1",
+     "EB-JEPA without it: 97% to 1%"
+    ]
+   },
+   {
+    "t": "What drives success",
+    "c": 3,
+    "n": [
+     "two pictures, not one",
+     "fine borders of objects",
+     "a few steps of rollout, and CEM"
+    ]
+   },
+   {
+    "t": "Cousins",
+    "c": 4,
+    "n": [
+     "Causal-JEPA hides whole objects",
+     "NWM draws the next view"
+    ]
+   }
+  ]
+ },
+ "jepa-robots": {
+  "centre": "V-JEPA 2-AC",
+  "say": "A frozen video eye and 62 hours of robot films give a planner for a real arm. The 80% needs goal photos in between; with only the last photo it was 0%.",
+  "branches": [
+   {
+    "t": "The model",
+    "c": 1,
+    "n": [
+     "eye: V-JEPA 2, frozen",
+     "predictor: 300 million numbers",
+     "picture, pose and action per moment"
+    ]
+   },
+   {
+    "t": "Two losses",
+    "c": 2,
+    "n": [
+     "teacher forcing: start from the truth",
+     "rollout: start from its own guess",
+     "0.1 and 0.2 in our small world"
+    ]
+   },
+   {
+    "t": "The bug",
+    "c": "bad",
+    "n": [
+     "second guess, wrong moment",
+     "best factor becomes 0.5, not 1"
+    ]
+   },
+   {
+    "t": "How it acts",
+    "c": 3,
+    "n": [
+     "800 tries, 10 rounds, 1 step",
+     "16 seconds for one action",
+     "cup: 80%, box: 65%"
+    ]
+   },
+   {
+    "t": "The fine print",
+    "c": "bad",
+    "n": [
+     "two extra goal photos",
+     "8 of 10: fits 44% to 97%",
+     "camera placed by trial"
+    ]
+   },
+   {
+    "t": "What came after",
+    "c": 4,
+    "n": [
+     "V-JEPA 2.1: grasp 60, 70, 80%",
+     "one photo in between: 0% to 80%",
+     "HWM finds its own goals: 70%",
+     "RoboJEPA 8B: pick and place 27%"
+    ]
+   }
+  ]
+ }
+}

@@ -15,6 +15,7 @@ import Inference from './pages/Inference'
 import Deepseek from './pages/Deepseek'
 import History from './pages/History'
 import Optimizers from './pages/Optimizers'
+import Jepa from './pages/Jepa'
 import Post from './pages/Post'
 import Competitions from './pages/Competitions'
 import Competition from './pages/Competition'
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="deepseek" element={<Deepseek />} />
           <Route path="history" element={<History />} />
           <Route path="optimizers" element={<Optimizers />} />
+          <Route path="jepa" element={<Jepa />} />
           <Route path="writings" element={<Writings />} />
           <Route path="writings/:slug" element={<Post />} />
           <Route path="competitions" element={<Competitions />} />

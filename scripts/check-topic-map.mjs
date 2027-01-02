@@ -19,7 +19,7 @@ const needs = (id) => byId.get(id).needs ?? []
 
 // ---- topics, sections and connections ----
 assert.equal(ids.size, graph.nodes.length, 'Topic IDs must be unique')
-assert.ok(graph.nodes.length <= 105, 'More than 105 topics do not fit on the map')
+assert.ok(graph.nodes.length <= 108, 'More than 108 topics do not fit on the map')
 const demoPages = manifest.papers.filter((paper) => paper.demo).map((paper) => `${paper.route}/demo`)
 for (const topic of graph.nodes) {
   assert.ok(graph.groups[topic.group], `Unknown area: ${topic.group}`)
@@ -51,7 +51,7 @@ for (const { route } of published) if (!NOT_ON_THE_MAP.has(route)) assert.ok(rea
 
 // ---- a section holds every part of its series, in order, and every link works ----
 const pagesNow = new Set([...published, ...manifest.papers.flatMap((paper) => [...paper.parts, ...(paper.reader ? [{ route: `${paper.route}/read` }] : [])])].map((page) => `/${page.route}`))
-for (const name of ['inference', 'attention', 'deepseek', 'history', 'optimizers']) {
+for (const name of ['inference', 'attention', 'deepseek', 'jepa', 'history', 'optimizers']) {
   const section = read(`src/data/${name}.json`)
   const placed = section.stages.flatMap((stage) => stage.parts.map((part) => part.slug))
   assert.deepEqual(placed, manifest.writings.filter((post) => post.series === section.series).sort((a, b) => a.seriesPart - b.seriesPart).map((post) => post.slug), `src/data/${name}.json must list every part of its series, in order`)

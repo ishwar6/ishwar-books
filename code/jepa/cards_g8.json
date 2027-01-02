@@ -1,0 +1,106 @@
+{
+ "jepa-vision-and-language": [
+  {
+   "q": "What does VL-JEPA predict?",
+   "a": "The embedding of the answer text, from the video and the question. It does not predict the words one by one."
+  },
+  {
+   "q": "When does it write words?",
+   "a": "Only when needed. A decoder turns the predicted embedding into text. In the test a recording is cut where the meaning changes, and each piece gets one caption."
+  },
+  {
+   "q": "Why can it do without a slow copy?",
+   "a": "Its loss pulls the right pair together and pushes the other pairs of the batch apart. Equal embeddings for everything would cost a lot."
+  }
+ ],
+ "jepa-text": [
+  {
+   "q": "Why is a hidden word harder than a hidden patch?",
+   "a": "Under a squared error the best guess is the average. Possible patches are often alike, so it is a good patch. Possible words can be opposites, and it is no word."
+  },
+  {
+   "q": "What happens to LLM-JEPA with the JEPA term alone?",
+   "a": "It writes nothing and scores 0.00%. The usual next-word loss has to stay."
+  },
+  {
+   "q": "Did the test of 22 losses refute LLM-JEPA?",
+   "a": "No. It did not run the full recipe with two views, and another group saw the same gain with the same seeds. It shows that small gains from few seeds are weak evidence."
+  },
+  {
+   "q": "Why does trying many ideas need a correction?",
+   "a": "With 22 useless ideas, some result has p below 0.05 in about 40% of the papers. Dividing the limit by 22 brings it to about 4%."
+  }
+ ],
+ "jepa-other-data": [
+  {
+   "q": "Which two choices bring JEPA to a new kind of data?",
+   "a": "What a patch is, and what is hidden. The hidden part must not be a copy of a visible neighbour."
+  },
+  {
+   "q": "Why hide a moment in all leads of a heart recording?",
+   "a": "Leads are much alike. If only one is hidden, its neighbours nearly give it away, and the model learns little."
+  },
+  {
+   "q": "Does JEPA pretraining help forecasts of time series?",
+   "a": "It depends on the network. In one test with nine networks and eleven data sets, the mean error got better in 24 of 49 cells and worse in 25."
+  },
+  {
+   "q": "What is predictability bias?",
+   "a": "Things that the context does not foretell fade from the prediction. In CT scans, disease lost 30% of its skill and anatomy 5%."
+  }
+ ],
+ "jepa-why-it-is-good": [
+  {
+   "q": "Which evidence for JEPA comes from outside?",
+   "a": "A group in Melbourne froze four video models and damaged the videos. V-JEPA 2.1 kept 97.2% of its accuracy, the pixel model 90.2%. This leaves out one damage, stretching. With it, V-JEPA 2.1 kept 87.2%."
+  },
+  {
+   "q": "How do we know that the embedding target matters?",
+   "a": "Three papers compare the targets. V-JEPA, the cleanest, has 73.7 against 68.6 on Kinetics, but only 66.2 against 66.0 on motion. After further training the gap nearly vanishes."
+  },
+  {
+   "q": "When does predicting beat rebuilding?",
+   "a": "When the signal agrees between the views better than strong clutter does. If the clutter is the same in all views, prediction keeps the clutter."
+  },
+  {
+   "q": "Is planning with V-JEPA 2-AC fast?",
+   "a": "16 seconds per action against 4 minutes for Cosmos. It looks only a short way ahead, and in that lab grasping a box worked in 20% of the tries for both."
+  }
+ ],
+ "jepa-why-it-is-bad": [
+  {
+   "q": "What does the closed box show?",
+   "a": "The encoder of V-JEPA 2 knows that the ball is inside. In the predictor's guess, the same probe finds it in only 2% of scenes after half a second."
+  },
+  {
+   "q": "Is a lower loss a better JEPA?",
+   "a": "Sometimes. Several studies find a strong link, and one on Push-T found none after the first epoch. So measure the task itself."
+  },
+  {
+   "q": "Why do long plans fail?",
+   "a": "The planner looks 5 steps ahead. With the goal 20 steps away, even the true simulator gives 41%, because the nearest point is not always on the way."
+  },
+  {
+   "q": "What is wrong with the 98% on IntPhys?",
+   "a": "The clips change their noise at the cut. A detector without any physics solves 99.8% of the pairs. The 98% model was not tested again."
+  }
+ ],
+ "jepa-what-is-missing": [
+  {
+   "q": "What is the first open problem?",
+   "a": "To keep what matters. The loss keeps what is easy to foretell, and small, rare things fade."
+  },
+  {
+   "q": "How does the what-if rule work?",
+   "a": "Take what was really seen, and add the expected difference between the new action and the old one."
+  },
+  {
+   "q": "When does the what-if rule fail?",
+   "a": "When the surprise depends on the action, such as a current that is stronger in the east, when the model's expected difference is wrong, or when the action was chosen because of something that the model cannot see."
+  },
+  {
+   "q": "What is not shown yet for JEPA?",
+   "a": "Plans over minutes on real robots, a replacement for language models, and a replacement for DINOv3 on still pictures."
+  }
+ ]
+}

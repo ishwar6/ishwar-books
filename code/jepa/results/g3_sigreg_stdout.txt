@@ -1,0 +1,106 @@
+1. THREE POINTS BY HAND: -1, 0, 1, with t = 0, 1, 2, 3
+spread     t=0  average arrow  1.0000   bell 1.0000   gap^2 0.0000   times window 0.00000
+spread     t=1  average arrow  0.6935   bell 0.6065   gap^2 0.0076   times window 0.00459
+spread     t=2  average arrow  0.0559   bell 0.1353   gap^2 0.0063   times window 0.00085
+spread     t=3  average arrow -0.3267   bell 0.0111   gap^2 0.1141   times window 0.00127
+spread     Epps-Pulley with these 4 points 0.0365, with a fine grid 0.0351
+collapsed  t=0  average arrow  1.0000   bell 1.0000   gap^2 0.0000   times window 0.00000
+collapsed  t=1  average arrow  1.0000   bell 0.6065   gap^2 0.1548   times window 0.09390
+collapsed  t=2  average arrow  1.0000   bell 0.1353   gap^2 0.7476   times window 0.10118
+collapsed  t=3  average arrow  1.0000   bell 0.0111   gap^2 0.9779   times window 0.01086
+collapsed  Epps-Pulley with these 4 points 1.2031, with a fine grid 1.2268
+
+2. KNOWN CLOUDS: 512 points in 2-D, mean of 200 batches, 256 slices
+cloud                 SIGReg    std of the batches  VICReg terms  
+Gaussian              1.08      0.58                0.2959        
+two lumps             7.34      1.32                0.2147        
+ring                  18.91     0.85                0.1530        
+X shape               9.88      1.62                0.3371        
+line                  51.38     4.10                1.3165        
+Gaussian, half size   78.20     3.49                12.5290       
+one point             205.85    0.00                24.7500       
+expected value for Gaussian samples, by formula: 1.059; one point, by formula: 209.4
+
+3. THE X CLOUD FROM ONE SIDE AT A TIME (20000 points, statistic divided by n)
+  0 degrees: std 1.005   statistic / n 0.00011
+ 15 degrees: std 1.008   statistic / n 0.00204
+ 30 degrees: std 1.011   statistic / n 0.02387
+ 45 degrees: std 1.011   statistic / n 0.04959
+ 60 degrees: std 1.011   statistic / n 0.02386
+ 75 degrees: std 1.008   statistic / n 0.00199
+ 90 degrees: std 1.005   statistic / n 0.00002
+
+4. FREE POINTS: 512 points in 2-D, Adam 0.01, 3000 steps, three seeds
+start    loss     seed  step  std           cov      kurtosis  SIGReg   VICReg terms farthest
+X        SIGReg   0     0     1.02, 1.02    -0.010   14.67     9.22     0.0001       5.8
+X        SIGReg   0     1500  1.00, 1.00    -0.020   8.48      0.01     0.0004       5.0
+X        SIGReg   0     3000  1.00, 1.00    0.001    7.94      0.00     0.0000       3.5
+X        VICReg   0     0     1.02, 1.02    -0.010   14.67     9.22     0.0001       5.8
+X        VICReg   0     1500  1.02, 1.02    0.000    14.71     9.38     0.0000       5.8
+X        VICReg   0     3000  1.02, 1.02    0.000    14.71     9.39     0.0000       5.8
+X        SIGReg   1     0     1.02, 1.02    -0.229   11.91     9.37     0.0528       4.7
+X        SIGReg   1     1500  1.01, 1.00    -0.025   8.83      0.00     0.0006       5.4
+X        SIGReg   1     3000  1.00, 1.00    -0.001   7.93      0.00     0.0000       3.4
+X        VICReg   1     0     1.02, 1.02    -0.229   11.91     9.37     0.0528       4.7
+X        VICReg   1     1500  1.01, 1.01    -0.000   11.95     8.80     0.0000       4.5
+X        VICReg   1     3000  1.01, 1.01    0.000    11.95     9.15     0.0000       4.5
+X        SIGReg   2     0     0.98, 0.97    0.089    12.19     10.11    0.6310       4.7
+X        SIGReg   2     1500  1.00, 1.00    0.001    7.80      0.00     0.0400       3.4
+X        SIGReg   2     3000  1.00, 1.00    -0.000   7.94      0.00     0.0000       3.3
+X        VICReg   2     0     0.98, 0.97    0.089    12.19     10.11    0.6310       4.7
+X        VICReg   2     1500  1.07, 1.08    -0.000   10.46     5.97     0.0000       5.0
+X        VICReg   2     3000  1.07, 1.08    -0.000   10.46     5.92     0.0000       5.0
+ring     SIGReg   0     0     0.98, 1.02    0.017    4.01      18.39    0.2112       1.4
+ring     SIGReg   0     1500  0.99, 1.00    0.002    7.62      0.00     0.1115       3.2
+ring     SIGReg   0     3000  1.00, 1.00    -0.001   7.84      0.00     0.0415       3.4
+ring     VICReg   0     0     0.98, 1.02    0.017    4.01      18.39    0.2112       1.4
+ring     VICReg   0     1500  1.06, 1.02    0.000    4.01      24.51    0.0000       1.5
+ring     VICReg   0     3000  1.06, 1.02    0.000    4.01      24.48    0.0000       1.5
+ring     SIGReg   1     0     0.97, 1.03    0.011    4.01      18.25    0.3578       1.4
+ring     SIGReg   1     1500  0.99, 1.00    0.004    7.67      0.00     0.0845       3.2
+ring     SIGReg   1     3000  1.00, 1.00    -0.001   7.86      0.00     0.0317       3.4
+ring     VICReg   1     0     0.97, 1.03    0.011    4.01      18.25    0.3578       1.4
+ring     VICReg   1     1500  1.08, 1.03    0.000    4.00      27.06    0.0000       1.5
+ring     VICReg   1     3000  1.08, 1.03    0.000    4.00      27.12    0.0000       1.5
+ring     SIGReg   2     0     0.99, 1.01    0.046    4.01      18.32    0.1238       1.4
+ring     SIGReg   2     1500  1.00, 0.99    0.000    7.63      0.00     0.1013       3.0
+ring     SIGReg   2     3000  1.00, 1.00    0.001    7.82      0.00     0.0301       3.3
+ring     VICReg   2     0     0.99, 1.01    0.046    4.01      18.32    0.1238       1.4
+ring     VICReg   2     1500  1.07, 1.01    0.000    4.01      24.35    0.0000       1.5
+ring     VICReg   2     3000  1.07, 1.01    0.000    4.01      24.29    0.0000       1.5
+clump    SIGReg   0     0     0.01, 0.01    -0.000   9.20      205.76   24.6415      0.0
+clump    SIGReg   0     1500  1.00, 0.99    -0.015   7.59      0.02     0.1282       3.2
+clump    SIGReg   0     3000  1.00, 1.00    0.003    7.69      0.00     0.0818       3.3
+clump    VICReg   0     0     0.01, 0.01    -0.000   9.20      205.76   24.6415      0.0
+clump    VICReg   0     1500  1.10, 1.10    0.000    4.01      46.25    0.0000       1.6
+clump    VICReg   0     3000  1.10, 1.10    0.000    4.01      45.93    0.0000       1.6
+clump    SIGReg   1     0     0.01, 0.01    -0.000   8.32      205.76   24.6393      0.0
+clump    SIGReg   1     1500  1.00, 0.99    0.014    7.59      0.02     0.1357       3.1
+clump    SIGReg   1     3000  1.00, 1.00    -0.004   7.69      0.00     0.0775       2.9
+clump    VICReg   1     0     0.01, 0.01    -0.000   8.32      205.76   24.6393      0.0
+clump    VICReg   1     1500  1.10, 1.10    0.000    4.03      45.71    0.0000       1.7
+clump    VICReg   1     3000  1.10, 1.10    0.000    4.03      44.76    0.0000       1.7
+clump    SIGReg   2     0     0.01, 0.01    -0.000   8.12      205.77   24.6495      0.0
+clump    SIGReg   2     1500  0.99, 0.99    0.005    7.53      0.01     0.1597       2.9
+clump    SIGReg   2     3000  1.00, 1.00    0.000    7.70      0.00     0.0720       3.2
+clump    VICReg   2     0     0.01, 0.01    -0.000   8.12      205.77   24.6495      0.0
+clump    VICReg   2     1500  1.10, 1.10    -0.000   4.03      45.07    0.0000       1.7
+clump    VICReg   2     3000  1.10, 1.10    -0.000   4.03      45.66    0.0000       1.7
+line     SIGReg   0     0     1.02, 1.02    1.030    3.64      50.26    1.0656       5.8
+line     SIGReg   0     1500  1.07, 1.07    0.175    20.34     0.02     0.0309       9.8
+line     SIGReg   0     3000  1.04, 1.04    0.098    19.16     0.01     0.0097       9.7
+line     VICReg   0     0     1.02, 1.02    1.030    3.64      50.26    1.0656       5.8
+line     VICReg   0     1500  1.06, 1.06    0.000    14.46     28.17    0.0000       5.2
+line     VICReg   0     3000  1.06, 1.06    0.000    14.46     28.60    0.0000       5.2
+line     SIGReg   1     0     1.02, 1.02    1.046    3.04      48.80    1.0984       4.7
+line     SIGReg   1     1500  1.04, 1.05    0.133    15.83     0.03     0.0176       8.7
+line     SIGReg   1     3000  1.03, 1.03    0.071    15.64     0.01     0.0051       8.7
+line     VICReg   1     0     1.02, 1.02    1.046    3.04      48.80    1.0984       4.7
+line     VICReg   1     1500  1.07, 1.07    0.000    11.47     23.12    0.0000       4.2
+line     VICReg   1     3000  1.07, 1.07    0.000    11.47     23.70    0.0000       4.2
+line     SIGReg   2     0     0.98, 0.98    0.949    3.00      51.47    1.5245       4.7
+line     SIGReg   2     1500  1.04, 1.04    0.125    14.15     0.02     0.0157       7.4
+line     SIGReg   2     3000  1.03, 1.03    0.078    11.77     0.01     0.0061       6.8
+line     VICReg   2     0     0.98, 0.98    0.949    3.00      51.47    1.5245       4.7
+line     VICReg   2     1500  1.06, 1.06    0.000    12.86     29.35    0.0000       4.3
+line     VICReg   2     3000  1.06, 1.06    0.000    12.86     30.00    0.0000       4.3

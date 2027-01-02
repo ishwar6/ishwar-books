@@ -5,6 +5,7 @@ import type { PhasesStatus } from '../three/infer/phasesScene'
 import deepseekSketch from '../data/deepseek-sketch.json'
 import historySketch from '../data/history-sketch.json'
 import optimizersSketch from '../data/optimizers-sketch.json'
+import jepaSketch from '../data/jepa-sketch.json'
 import { partsOf, sections, type Section } from '../lib/sections'
 import { Titled } from './icons'
 import { Scene } from './SceneBox'
@@ -50,6 +51,9 @@ export default function Subjects() {
         </Subject>
         <Subject section={sections.deepseek} text="One lab from the inside: how its models are built, trained, taught to reason and served.">
           <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: deepseekSketch.svg }} /></div>
+        </Subject>
+        <Subject section={sections.jepa} text="A machine that learns by predicting what things mean: how it works, how to train one, and what it cannot do yet.">
+          <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: jepaSketch.svg }} /></div>
         </Subject>
         <Subject section={sections.optimizers} text="The rule that changes a model after each step: from one step downhill to Adam, AdamW and what came after.">
           <div className="prose subject-sketch"><figure className="fig sketch" dangerouslySetInnerHTML={{ __html: optimizersSketch.svg }} /></div>

@@ -1,0 +1,7 @@
+arm sigreg, seed 0, 10 epochs = 3900 steps; encoder 2.68M, predictor 0.37M parameters, mps
+epoch   0.0  loss nan  std 0.3360  rank   2.4  position 0.22  kNN 31.0  linear 33.3      0 s
+epoch   2.0  loss 0.64360  std 0.6715  rank   3.4  position 0.00  kNN 28.2  linear 30.5    101 s
+epoch   4.0  loss 0.53402  std 0.7260  rank   4.3  position 0.00  kNN 29.5  linear 31.4    201 s
+epoch   6.0  loss 0.42859  std 0.7021  rank   4.5  position 0.00  kNN 30.6  linear 32.0    298 s
+epoch   8.0  loss 0.39703  std 0.7029  rank   4.6  position 0.00  kNN 30.5  linear 31.6    392 s
+epoch  10.0  loss 0.38725  std 0.7080  rank   4.6  position 0.00  kNN 30.6  linear 31.6    485 s

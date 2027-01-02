@@ -1,0 +1,277 @@
+{
+ "jepa-predict-the-meaning": {
+  "centre": "What is JEPA?",
+  "say": "Hide a part of the world, and predict what it means, not how it looks.",
+  "branches": [
+   {
+    "t": "The parts",
+    "c": 2,
+    "n": [
+     "encoder reads the context x",
+     "second encoder reads the target y",
+     "predictor guesses the target’s meaning",
+     "distance D compares guess and truth"
+    ]
+   },
+   {
+    "t": "Three families",
+    "c": 1,
+    "n": [
+     "joint embedding: two similar embeddings",
+     "generative: rebuild the input",
+     "JEPA: one predicts the other"
+    ]
+   },
+   {
+    "t": "Why it may help",
+    "c": 3,
+    "n": [
+     "may forget what nobody can guess",
+     "embeddings 66.9%, pixels 40.7%",
+     "one method, tested by its authors"
+    ]
+   },
+   {
+    "t": "The trap",
+    "c": "bad",
+    "n": [
+     "always answer zero: loss 0",
+     "called collapse",
+     "every JEPA needs a guard"
+    ]
+   },
+   {
+    "t": "The letter z",
+    "c": 4,
+    "n": [
+     "what x cannot tell",
+     "left or right at the stone",
+     "missing in most models"
+    ]
+   },
+   {
+    "t": "What it is not",
+    "c": 0,
+    "n": [
+     "not always the future",
+     "not a chatbot, not a picture maker",
+     "not proven as the way to AGI"
+    ]
+   }
+  ]
+ },
+ "jepa-why-not-pixels": {
+  "centre": "Why not predict pixels?",
+  "say": "One guess gives the average. Many small steps do not. The cost of detail remains.",
+  "branches": [
+   {
+    "t": "Squared error",
+    "c": "bad",
+    "n": [
+     "the best guess is the average",
+     "left and right give 0: the blur",
+     "what remains is the variance"
+    ]
+   },
+   {
+    "t": "Absolute error",
+    "c": 2,
+    "n": [
+     "the best guess is the median",
+     "70% right: it always says right",
+     "ten places: the ball vanishes"
+    ]
+   },
+   {
+    "t": "Diffusion",
+    "c": 4,
+    "n": [
+     "squared error too, in small steps",
+     "each step leans to one side",
+     "chance picks one side",
+     "twice the squared error"
+    ]
+   },
+   {
+    "t": "Wasted effort",
+    "c": 1,
+    "n": [
+     "90% of the variance: 45% right",
+     "the bottom 20%: 55% right",
+     "the useful part is learned last"
+    ]
+   },
+   {
+    "t": "JEPA's way",
+    "c": 3,
+    "n": [
+     "the encoder removes the variance",
+     "cures the blur",
+     "opens the door to collapse"
+    ]
+   }
+  ]
+ },
+ "jepa-lecuns-plan": {
+  "centre": "LeCun's plan",
+  "say": "Imagine what each action would lead to, and take the cheapest.",
+  "branches": [
+   {
+    "t": "Six modules",
+    "c": 1,
+    "n": [
+     "perception, world model, cost",
+     "actor, memory, configurator",
+     "JEPA trains the world model"
+    ]
+   },
+   {
+    "t": "The cost",
+    "c": "bad",
+    "n": [
+     "fixed half: basic needs, rules",
+     "learned half: the critic",
+     "it decides what the machine wants"
+    ]
+   },
+   {
+    "t": "Planning",
+    "c": 2,
+    "n": [
+     "search for actions, weights stay",
+     "from cost 9 down to 1.80",
+     "take one step, then look again"
+    ]
+   },
+   {
+    "t": "Levels",
+    "c": 3,
+    "n": [
+     "office, airport, Paris",
+     "a predicted state is the goal below",
+     "less detail, longer view"
+    ]
+   },
+   {
+    "t": "What exists",
+    "c": 0,
+    "n": [
+     "perception and small world models",
+     "hierarchies: since 2026",
+     "no configurator yet"
+    ]
+   }
+  ]
+ },
+ "jepa-where-it-came-from": {
+  "centre": "Where JEPA came from",
+  "say": "The idea is from 1992. Making it work took thirty years.",
+  "branches": [
+   {
+    "t": "1992: agree",
+    "c": 1,
+    "n": [
+     "Becker and Hinton",
+     "constant outputs are a trap",
+     "agree and vary: I = 0.65 by hand"
+    ]
+   },
+   {
+    "t": "1992: predict",
+    "c": 2,
+    "n": [
+     "PMAX: predict an output",
+     "not the raw input",
+     "a second term against collapse"
+    ]
+   },
+   {
+    "t": "1993 to 2006",
+    "c": 1,
+    "n": [
+     "Siamese: a signature in 80 bytes",
+     "DrLIM: pull together, push apart"
+    ]
+   },
+   {
+    "t": "2018 to 2021",
+    "c": 4,
+    "n": [
+     "CPC: future in embeddings",
+     "SPR: with actions",
+     "BYOL: predictor and slow copy",
+     "VICReg: terms, no copy"
+    ]
+   },
+   {
+    "t": "Since 2022",
+    "c": 3,
+    "n": [
+     "a name and a plan",
+     "photos, video, robots",
+     "H-JEPA in October 2026"
+    ]
+   },
+   {
+    "t": "Still argued",
+    "c": "bad",
+    "n": [
+     "who was first",
+     "PMAX made its error small",
+     "it rejected a separate predictor"
+    ]
+   }
+  ]
+ },
+ "jepa-the-debate": {
+  "centre": "The debate",
+  "say": "Three questions. Only the third one is about JEPA.",
+  "branches": [
+   {
+    "t": "Errors grow",
+    "c": "bad",
+    "n": [
+     "(1 − e) to the power n",
+     "1% errors: half are off after 69",
+     "assumes no way back"
+    ]
+   },
+   {
+    "t": "With repair",
+    "c": 3,
+    "n": [
+     "settles at r / (r + e)",
+     "1% and 20% give 0.952",
+     "repair must be learned"
+    ]
+   },
+   {
+    "t": "The child",
+    "c": 1,
+    "n": [
+     "16,000 hours awake",
+     "2024: 50 times more bytes",
+     "now: about the same"
+    ]
+   },
+   {
+    "t": "Who says what",
+    "c": 2,
+    "n": [
+     "Sutton: learn from experience",
+     "Marcus: doubts both",
+     "Hassabis: another question"
+    ]
+   },
+   {
+    "t": "Three questions",
+    "c": 4,
+    "n": [
+     "are language models enough?",
+     "do we need world models?",
+     "is JEPA the best way?"
+    ]
+   }
+  ]
+ }
+}

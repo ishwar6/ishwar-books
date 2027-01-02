@@ -1,0 +1,38 @@
+{
+ "jepa-the-maths-of-learning": [
+  {
+   "q": "Write InfoNCE with an energy and a free energy.",
+   "a": "The loss of one point is its own energy minus the free energy of all candidates. It is small when the partner fits much better than everybody else."
+  },
+  {
+   "q": "Variance asks each number to move. Why is that not enough?",
+   "a": "All numbers could move together and tell the same story. The covariance term forbids it. Only both terms give spread in every direction."
+  },
+  {
+   "q": "Predictor, stop-gradient, weight decay. When does a number survive in the linear model?",
+   "a": "Only when the decay is at most b squared over 4a, and the start is above the border. Here a is the mean square of the input and b its agreement with the other view. Dust makes a larger than b."
+  },
+  {
+   "q": "What does SIGReg charge for a collapsed batch of N points, and how hard does it push there?",
+   "a": "About 0.409 N. But the slope shrinks to zero at the point itself. The price is high and the push is weak."
+  }
+ ],
+ "jepa-the-maths-of-acting": [
+  {
+   "q": "Three films end at 1, 1 and 0.4. What do squares teach, and what do absolute values?",
+   "a": "Squares teach the mean, 0.8. Absolute values teach the median, 1. One slipped wheel moves the mean and not the median."
+  },
+  {
+   "q": "A model errs by 0.2 in each step. What is the error after H steps?",
+   "a": "Each old error is multiplied by A, and 0.2 is added. If A is 1, the error is H times 0.2. Above 1 it explodes, below 1 it stays under a limit."
+  },
+  {
+   "q": "What do MPPI and the Gibbs distribution share?",
+   "a": "The formula. The vote of a plan is its Gibbs share, with the temperature in place of one over beta. The best price of such votes is the free energy."
+  },
+  {
+   "q": "The model is wrong by 20%. Why does planning again still reach the goal?",
+   "a": "Each look measures the true place. The way that is left is multiplied by 1 minus 1/(wH). This shrinks whenever w times H is above one half."
+  }
+ ]
+}

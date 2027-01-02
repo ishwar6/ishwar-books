@@ -1,0 +1,19 @@
+500 scenes, 1,000 pairs. Chance is 50%.
+detector without physics, spliced   100.0%
+detector without physics, repaired  50.0%
+seed 0: tiny V-JEPA repaired 92.2% (ball gone 84.4%, ball from nothing 100.0%), four clips 100.0%; spliced 91.6%; untrained 50.0%; effective rank 24; 157 s
+seed 1: tiny V-JEPA repaired 99.7% (ball gone 99.4%, ball from nothing 100.0%), four clips 100.0%; spliced 99.7%; untrained 44.2%; effective rank 25; 329 s
+seed 2: tiny V-JEPA repaired 89.7% (ball gone 79.4%, ball from nothing 100.0%), four clips 100.0%; spliced 89.6%; untrained 74.6%; effective rank 18; 523 s
+seed 3: tiny V-JEPA repaired 96.7% (ball gone 93.4%, ball from nothing 100.0%), four clips 100.0%; spliced 96.9%; untrained 52.6%; effective rank 28; 693 s
+seed 4: tiny V-JEPA repaired 92.8% (ball gone 85.6%, ball from nothing 100.0%), four clips 100.0%; spliced 92.9%; untrained 41.5%; effective rank 24; 962 s
+trained_repaired             mean 94.2%, lowest 89.7%, highest 99.7%
+trained_repaired_gone        mean 88.4%, lowest 79.4%, highest 99.4%
+trained_repaired_gone_local  mean 86.8%, lowest 78.0%, highest 99.8%
+trained_repaired_agree       mean 97.4%, lowest 95.0%, highest 99.6%
+trained_repaired_new         mean 100.0%, lowest 100.0%, highest 100.0%
+trained_repaired_four        mean 100.0%, lowest 100.0%, highest 100.0%
+trained_spliced              mean 94.1%, lowest 89.6%, highest 99.7%
+untrained_repaired           mean 52.6%, lowest 41.5%, highest 74.6%
+untrained_repaired_gone      mean 32.9%, lowest 0.0%, highest 93.0%
+untrained_repaired_new       mean 72.2%, lowest 37.2%, highest 100.0%
+untrained_spliced            mean 52.7%, lowest 42.7%, highest 75.0%

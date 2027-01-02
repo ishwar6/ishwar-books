@@ -1,0 +1,12 @@
+Block sizes on a 14 x 14 grid, from the random number r
+  r = 0.000: 29 patches wanted, block 5 x 6 = 30
+  r = 0.250: 31 patches wanted, block 5 x 6 = 30
+  r = 0.500: 34 patches wanted, block 6 x 5 = 30
+  r = 0.750: 36 patches wanted, block 7 x 5 = 35
+  r = 0.999: 39 patches wanted, block 8 x 5 = 40
+  context block, all r: {(13, 13)}
+14 x 14, batch 128, 12800 pictures: one target 33.6 (17%), four together 87.4 (45%), context 81.6 (42%), after the cut 50.4 (26%)
+  share of each row that the context encoder sees, top to bottom: 0.75 0.60 0.47 0.36 0.26 0.21 0.19 0.18 0.19 0.18 0.13 0.07 0.02 0.00
+16 x 16, batch 128, 12800 pictures: one target 43.9 (17%), four together 114.4 (45%), context 110.6 (43%), after the cut 69.9 (27%)
+  share of each row that the context encoder sees, top to bottom: 0.78 0.64 0.53 0.43 0.34 0.26 0.23 0.20 0.20 0.20 0.20 0.17 0.12 0.06 0.01 0.00
+example: 4 blocks of 5 x 6 at [(1, 1), (2, 7), (7, 0), (6, 6)]: 115 different patches hidden, 120 counted with overlap, context 54 of 196 (28%)

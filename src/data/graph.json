@@ -9,7 +9,7 @@
       "color": "#4fc3d9"
     },
     "vision": {
-      "label": "Vision (ViT)",
+      "label": "Vision and world models",
       "color": "#e8a33d"
     },
     "inference": {
@@ -1274,6 +1274,79 @@
         "qk-ov"
       ],
       "blurb": "Two attention heads work as a team: find an earlier copy of the text, then predict what came next."
+    },
+    {
+      "id": "jepa",
+      "label": "JEPA: predict the meaning",
+      "group": "vision",
+      "route": "writings/jepa-predict-the-meaning",
+      "needs": [
+        "vit"
+      ],
+      "blurb": "Hide a part of a picture or a video, and predict what it means, not how it looks.",
+      "also": [
+        "writings/jepa-why-not-pixels",
+        "writings/jepa-lecuns-plan",
+        "writings/jepa-where-it-came-from",
+        "writings/jepa-i-jepa",
+        "writings/jepa-i-jepa-results",
+        "writings/jepa-train-your-own",
+        "writings/jepa-v-jepa",
+        "writings/jepa-v-jepa-2",
+        "writings/jepa-v-jepa-2-1",
+        "writings/jepa-intuitive-physics",
+        "writings/jepa-vision-and-language",
+        "writings/jepa-text",
+        "writings/jepa-other-data",
+        "writings/jepa-why-it-is-good",
+        "writings/jepa-why-it-is-bad",
+        "writings/jepa-what-is-missing",
+        "writings/jepa-the-debate",
+        "writings/jepa-start-here",
+        "writings/jepa-revise-on-one-map",
+        "writings/jepa-revise-with-cards"
+      ]
+    },
+    {
+      "id": "collapse",
+      "label": "Collapse, and how to prevent it",
+      "group": "vision",
+      "route": "writings/jepa-collapse",
+      "needs": [
+        "jepa"
+      ],
+      "blurb": "A model can reach a perfect loss and learn nothing. Energy, VICReg, slow teachers and SIGReg explain why, and what helps.",
+      "also": [
+        "writings/jepa-energy",
+        "writings/jepa-energy-and-probability",
+        "writings/jepa-push-apart-or-balance",
+        "writings/jepa-vicreg",
+        "writings/jepa-the-slow-teacher",
+        "writings/jepa-why-a-gaussian",
+        "writings/jepa-sigreg",
+        "writings/jepa-lejepa-tested",
+        "writings/jepa-the-maths-of-learning"
+      ]
+    },
+    {
+      "id": "world-models",
+      "label": "World models and planning",
+      "group": "vision",
+      "route": "writings/jepa-world-models",
+      "needs": [
+        "jepa"
+      ],
+      "blurb": "A model that predicts what an action will do can try a plan in its head before it moves.",
+      "also": [
+        "writings/jepa-planning",
+        "writings/jepa-dino-wm-and-pldm",
+        "writings/jepa-robots",
+        "writings/jepa-leworldmodel",
+        "writings/jepa-train-a-world-model",
+        "writings/jepa-good-prediction-bad-plan",
+        "writings/jepa-hierarchy",
+        "writings/jepa-the-maths-of-acting"
+      ]
     }
   ],
   "edges": [
@@ -1960,6 +2033,22 @@
     [
       "million-context",
       "kv-cache"
+    ],
+    [
+      "vit",
+      "jepa"
+    ],
+    [
+      "jepa",
+      "collapse"
+    ],
+    [
+      "jepa",
+      "world-models"
+    ],
+    [
+      "rl-history",
+      "world-models"
     ]
   ]
 }

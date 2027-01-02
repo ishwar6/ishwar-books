@@ -1,0 +1,14 @@
+1. Grid 8 x 14 x 14 = 1568 tokens, 2000 random clips, share of hidden tokens that another frame shows
+   hide 75%:  one by one 86.8%   (formula 1 - 0.75^7 = 86.7%)   tubes 0.0%
+   hide 90%:  one by one 52.3%   (formula 1 - 0.9^7 = 52.2%)   tubes 0.0%
+2. Mean distance from a hidden place to the nearest visible place, in patches
+   random tubes, 90%  1.81
+   short-range        2.28
+   long-range         4.46
+3. The sampler of the released code: 24 clips in a batch, 1,000 batches
+   short-range  visible before the cut 37.3%, after it 23.3%; time steps left 5.7 of 8; clips that still see the last step 11%; targets later than all that is seen 16%
+   long-range   visible before the cut 18.9%, after it 6.3%; time steps left 3.6 of 8; clips that still see the last step 10%; targets later than all that is seen 50%
+   block size at aspect ratio 1: short-range 5 x 5, long-range 12 x 12 patches
+4. The same for the model with 384 pixels: 24 x 24 places, 10 clips in a batch (configs/pretrain/vith16_384.yaml)
+   short-range  visible before the cut 38.7%, after it 27.9%; time steps left 6.4 of 8; clips that still see the last step 22%; targets later than all that is seen 12%
+   long-range   visible before the cut 19.3%, after it 9.2%; time steps left 4.6 of 8; clips that still see the last step 15%; targets later than all that is seen 38%

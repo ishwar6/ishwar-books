@@ -1,0 +1,1 @@
+raw pixels  kNN 45.7  linear 41.1

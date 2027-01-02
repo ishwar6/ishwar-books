@@ -1,0 +1,264 @@
+{
+ "title": "JEPA",
+ "series": "JEPA, From the Ground Up",
+ "lead": "A machine that learns by predicting what things mean, not how they look. What Yann LeCun proposed, how every model works, how to train one yourself, and an honest account of what it cannot do yet. No page takes more than 15 minutes.",
+ "stages": [
+  {
+   "title": "Predict the meaning",
+   "text": "A model hides part of the world from itself and guesses what is there. Not every pixel: what it means.",
+   "parts": [
+    {
+     "slug": "jepa-predict-the-meaning",
+     "line": "One ball, one box in front of it, and the whole architecture in one drawing."
+    },
+    {
+     "slug": "jepa-why-not-pixels",
+     "line": "Why the best guess of a picture is a blur, with the proof, and what image generators answer."
+    },
+    {
+     "slug": "jepa-lecuns-plan",
+     "line": "The machine LeCun drew in 2022: six parts, one cost, and a world model in the middle."
+    },
+    {
+     "slug": "jepa-where-it-came-from",
+     "line": "From two papers of 1992 to a new company in 2026, and what is really new in JEPA."
+    }
+   ],
+   "more": [
+    {
+     "to": "/writings/history-the-story-of-the-cnn",
+     "text": "The story of the CNN"
+    },
+    {
+     "to": "/papers/vit",
+     "text": "The Vision Transformer paper"
+    }
+   ]
+  },
+  {
+   "title": "Energy, and the trap",
+   "text": "One number says how well two things fit. Train it carelessly and it says yes to everything.",
+   "parts": [
+    {
+     "slug": "jepa-energy",
+     "line": "A score for how well two things fit, and why it does not have to be a probability."
+    },
+    {
+     "slug": "jepa-energy-and-probability",
+     "line": "From energy to chance, the hidden variable, and why maximum likelihood pushes and pulls."
+    },
+    {
+     "slug": "jepa-collapse",
+     "line": "Perfect loss, nothing learned: how it happens and five ways to measure it."
+    },
+    {
+     "slug": "jepa-push-apart-or-balance",
+     "line": "SimCLR, MoCo, SwAV and DINO: what each one does against the trap."
+    },
+    {
+     "slug": "jepa-vicreg",
+     "line": "Three small terms that keep the numbers alive, worked out by hand."
+    },
+    {
+     "slug": "jepa-the-slow-teacher",
+     "line": "Why a predictor and one blocked gradient can keep a network alive, in a case you can solve."
+    }
+   ],
+   "more": [
+    {
+     "to": "/writings/history-memories-in-a-landscape",
+     "text": "Memories in a landscape"
+    },
+    {
+     "to": "/writings/history-neural-networks-learn-again",
+     "text": "How networks learn: backpropagation"
+    }
+   ]
+  },
+  {
+   "title": "LeJEPA",
+   "text": "Take the tricks away. Ask for one shape of the cloud, and test for it.",
+   "parts": [
+    {
+     "slug": "jepa-why-a-gaussian",
+     "line": "Why a round cloud is the safest shape when you do not know the task yet."
+    },
+    {
+     "slug": "jepa-sigreg",
+     "line": "Look at the cloud from many sides, and test each shadow against the bell curve."
+    },
+    {
+     "slug": "jepa-lejepa-tested",
+     "line": "One loss in place of many tricks, a number without a table, and four weak points."
+    }
+   ],
+   "more": []
+  },
+  {
+   "title": "Pictures",
+   "text": "Hide four blocks of a photo. Predict what an encoder would say about them.",
+   "parts": [
+    {
+     "slug": "jepa-i-jepa",
+     "line": "Three networks, four holes and one loss: one photo, step by step."
+    },
+    {
+     "slug": "jepa-i-jepa-results",
+     "line": "What it costs, what it learns, and where MAE and DINO do better."
+    },
+    {
+     "slug": "jepa-train-your-own",
+     "line": "A small I-JEPA on a laptop, step by step, with everything that went wrong."
+    }
+   ],
+   "more": [
+    {
+     "to": "/papers/vit/part-2-the-model",
+     "text": "Inside the Vision Transformer"
+    },
+    {
+     "to": "/papers/vit",
+     "text": "ViT, section by section"
+    }
+   ]
+  },
+  {
+   "title": "Video",
+   "text": "Time adds what a photo cannot show: things move, hide and come back.",
+   "parts": [
+    {
+     "slug": "jepa-v-jepa",
+     "line": "Why a video mask must be a tube, and why the loss changed to L1."
+    },
+    {
+     "slug": "jepa-v-jepa-2",
+     "line": "A million hours of video, four changes that made it work, and what it reached."
+    },
+    {
+     "slug": "jepa-v-jepa-2-1",
+     "line": "Why the details of the picture were lost, how they came back, and how DINOv3 compares."
+    },
+    {
+     "slug": "jepa-intuitive-physics",
+     "line": "It scored 98% on a physics test. Then a detector without physics scored 99.8%."
+    }
+   ],
+   "more": []
+  },
+  {
+   "title": "World models that act",
+   "text": "Add an action to the input, and a prediction becomes a plan.",
+   "parts": [
+    {
+     "slug": "jepa-world-models",
+     "line": "Four families of world model: draw, draw and score, score only, predict the meaning."
+    },
+    {
+     "slug": "jepa-planning",
+     "line": "Search for the actions that end at the goal: one plan worked out by hand."
+    },
+    {
+     "slug": "jepa-dino-wm-and-pldm",
+     "line": "Freeze the eye or train it: two ways to learn what an action does."
+    },
+    {
+     "slug": "jepa-robots",
+     "line": "62 hours of robot data, one arm in a new room, and the fine print of the 80%."
+    },
+    {
+     "slug": "jepa-leworldmodel",
+     "line": "The whole world model from raw pixels, with two loss terms."
+    },
+    {
+     "slug": "jepa-train-a-world-model",
+     "line": "The smallest world that shows everything: almost perfect loss, and a lost agent."
+    },
+    {
+     "slug": "jepa-good-prediction-bad-plan",
+     "line": "Why a model that predicts well can still plan badly."
+    },
+    {
+     "slug": "jepa-hierarchy",
+     "line": "Plan the trip before the steps: the idea of 2022 and the first trained system."
+    }
+   ],
+   "more": [
+    {
+     "to": "/writings/reinforcement-learning-history",
+     "text": "Reinforcement learning, from the start"
+    },
+    {
+     "to": "/writings/history-self-play-and-robots",
+     "text": "Self-play and robots"
+    }
+   ]
+  },
+  {
+   "title": "Beyond vision, and the verdict",
+   "text": "Words, sound, hearts and graphs. Then the honest account: what is good, what is not, what is missing.",
+   "parts": [
+    {
+     "slug": "jepa-vision-and-language",
+     "line": "Answer with a meaning first, and write words only when somebody needs them."
+    },
+    {
+     "slug": "jepa-text",
+     "line": "Why text is hard for JEPA, and why a gain from a few seeds needs a second look."
+    },
+    {
+     "slug": "jepa-other-data",
+     "line": "Sound, graphs, points, hearts and brains: where it helped and where it did not."
+    },
+    {
+     "slug": "jepa-why-it-is-good",
+     "line": "The strongest evidence for JEPA, each claim with its table."
+    },
+    {
+     "slug": "jepa-why-it-is-bad",
+     "line": "The strongest evidence against it, each claim with its table."
+    },
+    {
+     "slug": "jepa-what-is-missing",
+     "line": "The open problems, and who is working on each."
+    },
+    {
+     "slug": "jepa-the-debate",
+     "line": "Errors that grow, a child who sees: which arguments are really about JEPA?"
+    },
+    {
+     "slug": "jepa-start-here",
+     "line": "What you can download, what you may do with it, and a first month of work."
+    }
+   ],
+   "more": [
+    {
+     "to": "/writings/inside-a-modern-language-model",
+     "text": "Inside a modern language model"
+    }
+   ]
+  },
+  {
+   "title": "All the maths, and revision",
+   "text": "Every formula in one chain, then maps and cards, so you need no notes of your own.",
+   "parts": [
+    {
+     "slug": "jepa-the-maths-of-learning",
+     "line": "From one energy to SIGReg: fifteen formulas on the same four balls."
+    },
+    {
+     "slug": "jepa-the-maths-of-acting",
+     "line": "From one slipped wheel to two levels: twelve formulas on one cart."
+    },
+    {
+     "slug": "jepa-revise-on-one-map",
+     "line": "The section on one map, then each stage in a minute."
+    },
+    {
+     "slug": "jepa-revise-with-cards",
+     "line": "Cards that ask you again what you missed."
+    }
+   ],
+   "more": []
+  }
+ ]
+}

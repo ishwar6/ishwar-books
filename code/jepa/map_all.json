@@ -1,0 +1,82 @@
+{
+ "centre": "JEPA",
+ "say": "All forty pages in one line each. Tap a line to open its page.",
+ "branches": [
+  {
+   "t": "Predict the meaning",
+   "c": 1,
+   "pages": {
+    "writings/jepa-predict-the-meaning": "hide a part, predict its embedding",
+    "writings/jepa-why-not-pixels": "the best single guess is a blur",
+    "writings/jepa-lecuns-plan": "six modules, and planning by imagining",
+    "writings/jepa-where-it-came-from": "the idea and the collapse are from 1992"
+   }
+  },
+  {
+   "t": "Energy, the trap, LeJEPA",
+   "c": "bad",
+   "pages": {
+    "writings/jepa-energy": "one number: how badly do two things fit?",
+    "writings/jepa-energy-and-probability": "Gibbs, a latent z, the free energy",
+    "writings/jepa-collapse": "perfect loss, nothing learned",
+    "writings/jepa-push-apart-or-balance": "strangers, or balanced targets",
+    "writings/jepa-vicreg": "agree, keep a spread, no copies",
+    "writings/jepa-the-slow-teacher": "predictor and a blocked gradient",
+    "writings/jepa-why-a-gaussian": "a round cloud, if the task is unknown",
+    "writings/jepa-sigreg": "test the shadows against the bell curve",
+    "writings/jepa-lejepa-tested": "two terms, and where they are weak"
+   }
+  },
+  {
+   "t": "Pictures and video",
+   "c": 3,
+   "pages": {
+    "writings/jepa-i-jepa": "four hidden blocks, one predictor",
+    "writings/jepa-i-jepa-results": "79.3%, and who does better",
+    "writings/jepa-train-your-own": "a small one on a laptop",
+    "writings/jepa-v-jepa": "tubes through time, L1 loss",
+    "writings/jepa-v-jepa-2": "sources of a million hours, strong on motion",
+    "writings/jepa-v-jepa-2-1": "the details of each patch come back",
+    "writings/jepa-intuitive-physics": "surprise, and a test with a hole"
+   }
+  },
+  {
+   "t": "World models that act",
+   "c": 2,
+   "pages": {
+    "writings/jepa-world-models": "state and action in, next state out",
+    "writings/jepa-planning": "CEM, MPPI, slopes, and looking again",
+    "writings/jepa-dino-wm-and-pldm": "freeze the eye, or train it",
+    "writings/jepa-robots": "62 hours of robot film, one arm",
+    "writings/jepa-leworldmodel": "from pixels, with two loss terms",
+    "writings/jepa-train-a-world-model": "136 numbers that find the way",
+    "writings/jepa-good-prediction-bad-plan": "when the straight distance lies",
+    "writings/jepa-hierarchy": "plan the trip before the steps"
+   }
+  },
+  {
+   "t": "Beyond vision, the verdict",
+   "c": 4,
+   "pages": {
+    "writings/jepa-vision-and-language": "predict the meaning of the answer",
+    "writings/jepa-text": "why words are hard",
+    "writings/jepa-other-data": "sound, graphs, hearts: a mixed picture",
+    "writings/jepa-why-it-is-good": "steady under damage, strong on motion",
+    "writings/jepa-why-it-is-bad": "easy to foretell, not always important",
+    "writings/jepa-what-is-missing": "six open problems, in order",
+    "writings/jepa-the-debate": "which arguments are about JEPA?",
+    "writings/jepa-start-here": "what to download, and a first month"
+   }
+  },
+  {
+   "t": "Maths and revision",
+   "c": 0,
+   "pages": {
+    "writings/jepa-the-maths-of-learning": "15 formulas on four balls",
+    "writings/jepa-the-maths-of-acting": "12 formulas on one cart",
+    "writings/jepa-revise-on-one-map": "every stage in two minutes",
+    "writings/jepa-revise-with-cards": "questions that come back"
+   }
+  }
+ ]
+}

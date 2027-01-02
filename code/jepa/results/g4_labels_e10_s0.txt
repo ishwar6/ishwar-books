@@ -1,0 +1,7 @@
+arm labels, seed 0, 10 epochs = 3900 steps; encoder 2.68M, predictor 0.37M parameters, mps
+epoch   0.0  loss nan  std 0.3360  rank   2.4  position 0.22  kNN 31.0  linear 33.3      0 s
+epoch   2.0  loss 1.44039  std 0.5249  rank   8.3  position 0.20  kNN 53.5  linear 55.5     70 s
+epoch   4.0  loss 1.28566  std 0.5356  rank  10.1  position 0.19  kNN 58.5  linear 59.9    137 s
+epoch   6.0  loss 1.12290  std 0.5593  rank  11.5  position 0.16  kNN 63.0  linear 63.4    223 s
+epoch   8.0  loss 0.98331  std 0.5752  rank  12.4  position 0.14  kNN 66.5  linear 67.2    289 s
+epoch  10.0  loss 0.91647  std 0.5910  rank  12.3  position 0.13  kNN 67.4  linear 67.5    346 s

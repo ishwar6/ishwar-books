@@ -1,0 +1,26 @@
+{
+  "jepa-leworldmodel": [
+    { "q": "What are the two loss terms of LeWorldModel?", "a": "The squared error between the predicted and the real next embedding, and SIGReg, which keeps the cloud of embeddings close to a round Gaussian." },
+    { "q": "Why does LeWorldModel need no slow copy of the encoder?", "a": "SIGReg makes a collapse expensive: about 51 for a collapsed batch and about 1 for a Gaussian one. The authors train with targets from the same encoder, gradients included." },
+    { "q": "Why is it about 48 times faster than DINO-WM at planning?", "a": "It imagines one vector of 192 numbers per step. DINO-WM imagines 196 patch vectors. PLDM, with one vector as well, has a comparable speed." },
+    { "q": "The same weights gave 84% and 14%. What changed?", "a": "The test. First the goal was 25 steps ahead with 50 steps of time. Then it was 100 steps ahead with 150 steps." }
+  ],
+  "jepa-train-a-world-model": [
+    { "q": "Why does the prediction loss alone pull all points into a lump?", "a": "Some error always remains, for example at the walls. Shrinking points and arrows to half their size divides this error by four, so a smaller map is always cheaper." },
+    { "q": "What does prediction give, and what does the anti-collapse term give?", "a": "Prediction gives the order of the points. The anti-collapse term gives the room. A spread cloud with mixed-up names reached only 5.8%." },
+    { "q": "How can a collapsed map still steer an agent?", "a": "The planner only asks which point is nearer to the goal. A small map has the same answer as a large one, as long as its shape is right." },
+    { "q": "Which two numbers should you log from the first day?", "a": "The prediction loss and the spread of the embeddings. If both fall towards zero, it is an alarm. Then check with a probe." }
+  ],
+  "jepa-good-prediction-bad-plan": [
+    { "q": "What is the difference between the question of a probe and the question of a planner?", "a": "A probe asks if the information is in the embedding. A planner asks if the straight distance to the goal is right. The first can be true without the second." },
+    { "q": "Why must a flat floor bend in a round cloud of 32 numbers?", "a": "A flat sheet fills only two directions. A round cloud needs the same spread in all 32. So the sheet must leave its plane." },
+    { "q": "Why does a perfect model with a straight ruler fail at a door?", "a": "The way to the door first leads away from the goal. If the planner cannot look past the detour, standing at the wall looks best." },
+    { "q": "Why is it bad to draw five actions of a block independently?", "a": "They cancel each other. Their mean has a standard deviation of 0.45 in place of 1, so large movements are almost never tried." }
+  ],
+  "jepa-hierarchy": [
+    { "q": "Why does a two-level search check fewer plans?", "a": "The upper level multiplies fewer times because its steps are long. The short plans below are added, not multiplied, because each leg is solved alone." },
+    { "q": "What should an upper level forget, and why?", "a": "Fast details such as the angle of a knee. Nobody can predict them over a long time, so they only add error." },
+    { "q": "What is the difference between HWM and H-JEPA?", "a": "HWM has two clocks in one shared embedding space. H-JEPA gives every level its own space and trains all levels together from pixels." },
+    { "q": "What did H-JEPA reach on AntMaze?", "a": "The authors report 18.0% with one level, 39.3% with two, 73.3% with three and 63.3% with four, in simulation." }
+  ]
+}

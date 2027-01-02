@@ -1,0 +1,74 @@
+{
+ "jepa-v-jepa": [
+  {
+   "q": "Why must a hole go through all frames?",
+   "a": "A film repeats itself. With single holes at 90%, more than half of the hidden tokens show at the same place in another frame, so the network can copy. A tube closes this door."
+  },
+  {
+   "q": "Why is a thin tube not enough?",
+   "a": "Things move a little, so the answer sits beside the tube. Wide blocks gave 72.9% on Kinetics-400, thin random tubes 51.5%."
+  },
+  {
+   "q": "The hidden value is 0, 0 or 10. What does L1 guess, and what do squares guess?",
+   "a": "L1 guesses the median, 0. Squares guess the mean, 3.33, a value that never happens."
+  },
+  {
+   "q": "What does an attentive probe add to a frozen encoder?",
+   "a": "A small attention layer, trained with labels. A learned question gives every token a weight. It was worth 16 to 17 points against the plain average."
+  }
+ ],
+ "jepa-v-jepa-2": [
+  {
+   "q": "Did V-JEPA 2 watch a million hours?",
+   "a": "The sources hold that much. By our estimate the training showed 0.98 million hours of clips. A quarter were still pictures, and small sources were repeated hundreds of times."
+  },
+  {
+   "q": "What does 3D-RoPE do?",
+   "a": "It turns one third of the numbers by time, one by row and one by column. In exact RoPE the product of query and key then depends only on how far apart they are. The released code breaks this a little."
+  },
+  {
+   "q": "DINOv2 has 50.7% on SSv2 in one paper and 68.4% in another. Why?",
+   "a": "The encoder was the same. The second probe is told the time and place of each token. This is the likely reason, but it was not tested alone."
+  },
+  {
+   "q": "What is the cooldown?",
+   "a": "The last 12,000 steps. The clips get longer and sharper, and the learning rate falls to almost 0. So only a few steps pay for large clips."
+  }
+ ],
+ "jepa-v-jepa-2-1": [
+  {
+   "q": "What are dense features?",
+   "a": "Embeddings that are useful patch by patch: each says what is at its own place. Segmentation, depth and tracking need them."
+  },
+  {
+   "q": "Why did V-JEPA 2 lose the details?",
+   "a": "Its loss checks only the hidden patches. Visible ones are paid for helping with the holes, not for describing themselves. This is the authors' hypothesis, and the repair supports it."
+  },
+  {
+   "q": "What did the context loss cost?",
+   "a": "In a ViT-L, ImageNet fell from 82.2% to 72.6% and SSv2 from 72.8% to 62.5%. Checks at four depths brought almost all of it back."
+  },
+  {
+   "q": "V-JEPA 2.1 or DINOv3?",
+   "a": "For motion V-JEPA 2.1, by 7 to 8 points on SSv2, though the probes differ. For segments and single photos DINOv3. On depth they are close."
+  }
+ ],
+ "jepa-intuitive-physics": [
+  {
+   "q": "How do you test physics without labels?",
+   "a": "Show two films that differ in one event. Measure how far the prediction is from what comes. The impossible film should surprise the model more."
+  },
+  {
+   "q": "What was the shortcut in IntPhys?",
+   "a": "Impossible films were glued from two renders. Each render has its own faint noise, so the noise changes at the cut. A detector for this solved 99.8% without any physics."
+  },
+  {
+   "q": "Is the 98% of V-JEPA wrong?",
+   "a": "Nobody has tested that model on the repaired films. On repaired films, other JEPA models score 58% to 71%: most of them fell, one did not. That is above chance but far from solved."
+  },
+  {
+   "q": "Why is one surprise number for a whole film risky?",
+   "a": "It adds up everything in the picture. The whole film and the spot of the violation can give different answers, in both directions."
+  }
+ ]
+}

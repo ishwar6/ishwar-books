@@ -1,0 +1,7 @@
+arm ijepa, seed 1, 10 epochs = 3900 steps; encoder 2.68M, predictor 0.37M parameters, mps
+epoch   0.0  loss nan  std 0.3415  rank   2.4  position 0.21  kNN 31.4  linear 33.9      0 s
+epoch   2.0  loss 0.06242  std 0.3066  rank   3.9  position 0.56  kNN 34.2  linear 41.0     90 s
+epoch   4.0  loss 0.06076  std 0.2998  rank   6.1  position 0.55  kNN 38.9  linear 44.0    148 s
+epoch   6.0  loss 0.06808  std 0.3109  rank   8.1  position 0.48  kNN 44.0  linear 46.7    208 s
+epoch   8.0  loss 0.06741  std 0.3091  rank   9.4  position 0.46  kNN 45.6  linear 48.3    264 s
+epoch  10.0  loss 0.06750  std 0.3073  rank   9.9  position 0.46  kNN 45.8  linear 48.7    325 s

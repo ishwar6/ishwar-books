@@ -1,0 +1,11 @@
+ijepa_init_default_e0_s0   linear 33.3, with noise of 0.01 33.2   kNN 31.0, with noise 31.0
+collapse_e4_s0             linear 40.0, with noise of 0.01 16.6   kNN 27.3, with noise 11.9
+ijepa_e10_s0               linear 48.6, with noise of 0.01 48.7   kNN 46.1, with noise 46.0
+sigreg_e10_s0              linear 31.6, with noise of 0.01 31.7   kNN 30.6, with noise 30.5
+ijepa_init_default_e0_s0   share of the patch variance that lies inside one photo: 0.770, without the address 0.706
+ijepa_e10_s0               share of the patch variance that lies inside one photo: 0.676, without the address 0.570
+sigreg_e10_s0              share of the patch variance that lies inside one photo: 0.307, without the address 0.307
+SIGReg term at the end: 6.48; for a Gaussian batch of this size 1.06
+batch 64: 20.4 of 64 patches left for the context encoder
+batch 128: 19.8 of 64 patches left for the context encoder
+batch 256: 19.5 of 64 patches left for the context encoder

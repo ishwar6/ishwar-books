@@ -1,0 +1,50 @@
+agree
+  step     0  loss  0.09874  std 0.1398  RankMe 2.86  R^2 0.10  cosine same ball 0.651, other ball 0.589
+  step    25  loss  0.01026  std 0.0464  RankMe 2.97  R^2 0.13  cosine same ball 0.769, other ball 0.668
+  step    50  loss  0.00455  std 0.0311  RankMe 2.97  R^2 0.12  cosine same ball 0.856, other ball 0.802
+  step   100  loss  0.00181  std 0.0206  RankMe 2.96  R^2 0.12  cosine same ball 0.929, other ball 0.901
+  step   200  loss  0.00066  std 0.0117  RankMe 2.96  R^2 0.09  cosine same ball 0.972, other ball 0.964
+  step   400  loss  0.00017  std 0.0055  RankMe 2.94  R^2 0.08  cosine same ball 0.993, other ball 0.991
+  step   800  loss  0.00001  std 0.0016  RankMe 2.88  R^2 0.03  cosine same ball 0.999, other ball 0.999
+  step  2000  loss  0.00000  std 0.0003  RankMe 2.81  R^2 0.00  cosine same ball 1.000, other ball 1.000
+no_cov
+  step     0  loss 45.22473  std 0.1398  RankMe 2.86  R^2 0.10  cosine same ball 0.651, other ball 0.589
+  step    25  loss 26.74493  std 0.7019  RankMe 2.09  R^2 0.48  cosine same ball 0.855, other ball 0.106
+  step    50  loss  4.52896  std 1.1395  RankMe 1.79  R^2 0.52  cosine same ball 0.924, other ball 0.007
+  step   100  loss  1.55893  std 1.0907  RankMe 1.56  R^2 0.52  cosine same ball 0.989, other ball 0.002
+  step   200  loss  0.84284  std 1.1463  RankMe 1.41  R^2 0.50  cosine same ball 0.993, other ball 0.009
+  step   400  loss  0.70243  std 1.2307  RankMe 1.26  R^2 0.48  cosine same ball 0.983, other ball 0.016
+  step   800  loss  0.46028  std 1.2108  RankMe 1.16  R^2 0.46  cosine same ball 0.963, other ball 0.030
+  step  2000  loss  0.37563  std 1.1700  RankMe 1.09  R^2 0.37  cosine same ball 0.974, other ball 0.031
+vicreg
+  step     0  loss 45.22504  std 0.1398  RankMe 2.86  R^2 0.10  cosine same ball 0.651, other ball 0.589
+  step    25  loss 27.49664  std 0.6877  RankMe 2.11  R^2 0.48  cosine same ball 0.856, other ball 0.111
+  step    50  loss  8.35300  std 1.0751  RankMe 1.93  R^2 0.54  cosine same ball 0.933, other ball 0.008
+  step   100  loss  5.64000  std 1.0351  RankMe 2.06  R^2 0.58  cosine same ball 0.976, other ball 0.000
+  step   200  loss  2.65035  std 1.0685  RankMe 2.20  R^2 0.55  cosine same ball 0.990, other ball 0.008
+  step   400  loss  2.39251  std 1.0793  RankMe 2.19  R^2 0.52  cosine same ball 0.994, other ball 0.009
+  step   800  loss  1.94026  std 1.0233  RankMe 2.24  R^2 0.50  cosine same ball 0.994, other ball 0.016
+  step  2000  loss  0.64911  std 1.1904  RankMe 3.00  R^2 0.50  cosine same ball 0.997, other ball 0.598
+cosine
+  step     0  loss  0.63251  std 0.1398  RankMe 2.86  R^2 0.10  cosine same ball 0.651, other ball 0.589
+  step    25  loss  0.01071  std 0.1851  RankMe 2.36  R^2 0.18  cosine same ball 0.995, other ball 0.991
+  step    50  loss  0.00527  std 0.2076  RankMe 2.11  R^2 0.22  cosine same ball 0.998, other ball 0.995
+  step   100  loss  0.00288  std 0.2237  RankMe 1.89  R^2 0.20  cosine same ball 0.999, other ball 0.998
+  step   200  loss  0.00127  std 0.2526  RankMe 1.64  R^2 0.16  cosine same ball 1.000, other ball 0.999
+  step   400  loss  0.00048  std 0.3014  RankMe 1.42  R^2 0.12  cosine same ball 1.000, other ball 1.000
+  step   800  loss  0.00004  std 0.7367  RankMe 1.15  R^2 0.06  cosine same ball 1.000, other ball 1.000
+  step  2000  loss  0.00001  std 1.8759  RankMe 1.06  R^2 0.06  cosine same ball 1.000, other ball 1.000
+infonce
+  step     0  loss  6.59757  std 0.1398  RankMe 2.86  R^2 0.10  cosine same ball 0.651, other ball 0.589
+  step    25  loss  5.30772  std 0.3120  RankMe 2.57  R^2 0.41  cosine same ball 0.895, other ball 0.404
+  step    50  loss  4.66587  std 0.4016  RankMe 2.49  R^2 0.48  cosine same ball 0.912, other ball 0.157
+  step   100  loss  4.49257  std 0.4814  RankMe 2.67  R^2 0.51  cosine same ball 0.949, other ball 0.055
+  step   200  loss  4.10253  std 0.4740  RankMe 3.00  R^2 0.59  cosine same ball 0.942, other ball -0.022
+  step   400  loss  4.01836  std 0.6439  RankMe 3.00  R^2 0.69  cosine same ball 0.981, other ball -0.022
+  step   800  loss  3.97269  std 0.8346  RankMe 3.00  R^2 0.72  cosine same ball 0.989, other ball -0.023
+  step  2000  loss  3.96914  std 1.1668  RankMe 3.00  R^2 0.73  cosine same ball 0.993, other ball -0.004
+vicreg: covariance at the end, first row [109, -5, 38, -28, 41, 8, -84, 42] (times 100) 2000 [4.34369, 1.0404, 4.77, 0.55]
+no_inv: covariance at the end, first row [154, -5, -2, 0, -2, -7, -4, -7] (times 100) 2000 [0.09446, 1.1672, 7.99, 0.37]
+no_var: covariance at the end, first row [0, 0, 0, 0, 0, 0, 0, 0] (times 100) 2000 [4e-05, 0.0002, 7.41, 0.0]
+no_cov: covariance at the end, first row [130, -128, 127, 128, 131, -132, -129, -130] (times 100) 2000 [0.91789, 1.1332, 1.14, 0.59]
+44 kB

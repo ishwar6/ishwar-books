@@ -1,0 +1,207 @@
+{
+ "jepa-why-a-gaussian": {
+  "centre": "Why a round Gaussian cloud",
+  "say": "If nobody knows the task yet, the round Gaussian cloud is the safest bet, under clear assumptions.",
+  "branches": [
+   {
+    "t": "The question",
+    "c": 1,
+    "n": [
+     "The encoder is trained before the task is known",
+     "Which cloud is best for the worst task?",
+     "Compare clouds with the same total variance"
+    ]
+   },
+   {
+    "t": "Linear probe",
+    "c": 3,
+    "n": [
+     "Weight decay eats the thin direction",
+     "Round keeps 91%, stretched 50% to 95%",
+     "Round is enough, Gaussian is not needed"
+    ]
+   },
+   {
+    "t": "Shaking weights",
+    "c": 2,
+    "n": [
+     "Variance is the sum of 1 / strength",
+     "0.020 for round, 0.105 for stretched",
+     "On new points both err the same: 0.020"
+    ]
+   },
+   {
+    "t": "Neighbour probe",
+    "c": 4,
+    "n": [
+     "The average is pulled towards the crowd",
+     "Squared bias grows with Fisher information",
+     "Gaussian 1, logistic 1.10, Laplace 2"
+    ]
+   },
+   {
+    "t": "What it does not say",
+    "c": "bad",
+    "n": [
+     "Random Gaussian vectors know nothing",
+     "Needs a smooth task with no favourite side",
+     "A wide neighbourhood can prefer a box"
+    ]
+   }
+  ]
+ },
+ "jepa-sigreg": {
+  "centre": "SIGReg",
+  "say": "Look at the cloud from random sides and compare each shadow with a bell curve, by means of arrows.",
+  "branches": [
+   {
+    "t": "Shadows",
+    "c": 1,
+    "n": [
+     "A slice is a random direction",
+     "All shadows together fix the cloud",
+     "The X is a bell from 0° and 90°, not from 45°"
+    ]
+   },
+   {
+    "t": "Arrows",
+    "c": 2,
+    "n": [
+     "A point x turns its arrow by t times x",
+     "Average arrow of a bell: 0.61 at t = 1",
+     "−1, 0, 1 at t = 1: 0.69 against 0.61"
+    ]
+   },
+   {
+    "t": "One number",
+    "c": 3,
+    "n": [
+     "Add up the squared gaps over t",
+     "Fair sample: about 1.06 for any batch",
+     "Full collapse: about 0.41 × N"
+    ]
+   },
+   {
+    "t": "As a loss",
+    "c": 4,
+    "n": [
+     "X, ring and clump become round",
+     "Single far points are hardly felt",
+     "New directions at every step"
+    ]
+   },
+   {
+    "t": "The bill",
+    "c": "bad",
+    "n": [
+     "Time and memory grow with N × slices",
+     "The push on one point has a limit",
+     "Weak push near a full collapse"
+    ]
+   }
+  ]
+ },
+ "jepa-start-here": {
+  "centre": "Start here",
+  "say": "Small models, clear licences, four projects, and five questions before you believe a result.",
+  "branches": [
+   {
+    "t": "Free to use",
+    "c": 3,
+    "n": [
+     "V-JEPA 2: MIT, some files Apache 2.0",
+     "LeWorldModel: MIT, 72 MB",
+     "EB-JEPA: Apache 2.0, made for teaching"
+    ]
+   },
+   {
+    "t": "Not for products",
+    "c": "bad",
+    "n": [
+     "I-JEPA, V-JEPA, JEPA-WMs: non-commercial",
+     "LeJEPA repository: licence not clear"
+    ]
+   },
+   {
+    "t": "Read in this order",
+    "c": 1,
+    "n": [
+     "I-JEPA, then VICReg",
+     "LeJEPA with one critic",
+     "V-JEPA 2, then LeWorldModel"
+    ]
+   },
+   {
+    "t": "Four weeks",
+    "c": 2,
+    "n": [
+     "Break a toy until it collapses",
+     "Train on CIFAR-10 and move the weight",
+     "Probe a large model with your clips",
+     "Plan, and find where it fails"
+    ]
+   },
+   {
+    "t": "Did it learn?",
+    "c": 4,
+    "n": [
+     "Spread and rank, always together",
+     "Beat an untrained net and raw pixels",
+     "Three seeds, one kind of probe"
+    ]
+   }
+  ]
+ },
+ "jepa-lejepa-tested": {
+  "centre": "LeJEPA, tested",
+  "say": "One clear loss in place of many tricks: it works, and because it is clear, its weak points could be measured.",
+  "branches": [
+   {
+    "t": "The loss",
+    "c": 1,
+    "n": [
+     "All views agree with the centre",
+     "SIGReg keeps the batch round",
+     "One weight λ, suggested 0.05"
+    ]
+   },
+   {
+    "t": "Results",
+    "c": 3,
+    "n": [
+     "77.1% and 78.5% are documented",
+     "The 79% is only in the abstract",
+     "Strong on galaxies: 78.2%"
+    ]
+   },
+   {
+    "t": "Our small run",
+    "c": 2,
+    "n": [
+     "Without SIGReg 26%, untrained 29%",
+     "With weight 0.02: 47%",
+     "Fuller is not better: 37% at 0.8"
+    ]
+   },
+   {
+    "t": "Weak points",
+    "c": "bad",
+    "n": [
+     "A batch of 256 can hide lost directions",
+     "Weak push near a collapse",
+     "Guards the projector, not the backbone",
+     "The best loss can keep only the wall"
+    ]
+   },
+   {
+    "t": "What came next",
+    "c": 4,
+    "n": [
+     "VISReg: scale and shape apart",
+     "PolarReg: lengths and angles",
+     "λ-JEPA: a term on the backbone too"
+    ]
+   }
+  ]
+ }
+}

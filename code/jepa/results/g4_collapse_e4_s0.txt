@@ -1,0 +1,10 @@
+arm collapse, seed 0, 4 epochs = 1560 steps; encoder 2.68M, predictor 0.37M parameters, mps
+epoch   0.0  loss nan  std 0.3360  rank   2.4  position 0.22  kNN 31.0  linear 33.3      0 s
+epoch   0.5  loss 0.0002  std 0.0044  rank   5.9  position 0.50  kNN 32.6  linear 36.4     78 s
+epoch   1.0  loss 0.0001  std 0.0026  rank   7.2  position 0.60  kNN 32.7  linear 38.5    142 s
+epoch   1.5  loss 0.0000  std 0.0020  rank   8.1  position 0.65  kNN 30.9  linear 39.1    200 s
+epoch   2.0  loss 0.0000  std 0.0016  rank   9.1  position 0.69  kNN 29.9  linear 39.6    260 s
+epoch   2.5  loss 0.0000  std 0.0014  rank  10.0  position 0.71  kNN 29.0  linear 39.7    326 s
+epoch   3.0  loss 0.0000  std 0.0013  rank  10.8  position 0.73  kNN 27.7  linear 39.8    401 s
+epoch   3.5  loss 0.0000  std 0.0012  rank  11.1  position 0.73  kNN 27.7  linear 39.9    472 s
+epoch   4.0  loss 0.0000  std 0.0012  rank  11.2  position 0.73  kNN 27.3  linear 40.0    544 s

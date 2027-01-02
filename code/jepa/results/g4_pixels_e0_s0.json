@@ -1,0 +1,21 @@
+{
+ "args": {
+  "arm": "pixels",
+  "epochs": 0,
+  "seed": 0,
+  "masks": "blocks",
+  "init": "default",
+  "batch": 128,
+  "lr": 0.001,
+  "ema": 0.996,
+  "lam": 0.05,
+  "checks": 12,
+  "tag": ""
+ },
+ "log": [
+  {
+   "knn": 45.68,
+   "linear": 41.11999869346619
+  }
+ ]
+}

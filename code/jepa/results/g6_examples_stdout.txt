@@ -1,0 +1,14 @@
+one picture: best guess 5.0 mean squared error 1.0 | two pictures: guesses [6.0, 4.0] error 0.0
+the controller of Ha and Schmidhuber: (32 + 256) x 3 + 3 = 867 numbers
+the variance term along the film, for the wall: 0.99
+eye that sees only the wall:       {'prediction': 0.0, 'variance': 0.0, 'covariance': 0.0, 'smoothness': 0.0, 'inverse': 1.0}
+eye that sees only the agent:      {'prediction': 0.0, 'variance': 0.0, 'covariance': 0.0, 'smoothness': 1.0, 'inverse': 0.0}
+truth [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0] 
+teacher forcing [1.9, 2.9, 3.9, 4.9, 5.9, 6.9] errors [0.1, 0.1, 0.1, 0.1, 0.1, 0.1] 
+own guesses     [1.9, 2.8, 3.7, 4.6, 5.5, 6.4] errors [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+w = 0.5: teacher forcing 0.50, rollout 1.00, sum 1.50 | with the wrong target 0.00, sum 0.50
+w = 0.9: teacher forcing 0.10, rollout 0.20, sum 0.30 | with the wrong target 0.80, sum 0.90
+w = 1.0: teacher forcing 0.00, rollout 0.00, sum 0.00 | with the wrong target 1.00, sum 1.00
+the best w with the right target: 1.0  with the wrong one: 0.5
+the best w with the old public code: 0.5
+Fisher test, 8 of 10 against 1 of 10: p = 0.0055

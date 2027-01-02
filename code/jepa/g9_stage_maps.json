@@ -1,0 +1,290 @@
+{
+ "stage-1": {
+  "centre": "The idea",
+  "say": "Stage 1. Say what JEPA predicts, and why it is not the picture.",
+  "branches": [
+   {
+    "t": "What is hidden?",
+    "c": 1,
+    "n": [
+     "a hole in a photo",
+     "a tunnel in a video",
+     "the next camera image"
+    ]
+   },
+   {
+    "t": "What is predicted?",
+    "c": 3,
+    "n": [
+     "the embedding, not the pixels",
+     "66.9% against 40.7% for pixels",
+     "same network, 1% of the labels"
+    ]
+   },
+   {
+    "t": "Why not pixels?",
+    "c": "bad",
+    "n": [
+     "the best single guess is the average",
+     "the average of two futures is a blur"
+    ]
+   },
+   {
+    "t": "The bigger plan",
+    "c": 2,
+    "n": [
+     "six modules, 2022",
+     "search for cheap actions",
+     "the idea is from 1992"
+    ]
+   }
+  ]
+ },
+ "stage-2": {
+  "centre": "The trap",
+  "say": "Stage 2. Name the trap, then three ways out of it.",
+  "branches": [
+   {
+    "t": "Collapse",
+    "c": "bad",
+    "n": [
+     "one point for every input",
+     "or a cloud with few directions",
+     "the loss looks perfect"
+    ]
+   },
+   {
+    "t": "Push apart",
+    "c": 1,
+    "n": [
+     "InfoNCE: find the partner",
+     "blind guessing costs ln(2N − 1)"
+    ]
+   },
+   {
+    "t": "Put a price on it",
+    "c": 3,
+    "n": [
+     "spread of at least 1 in each number",
+     "no two numbers correlated",
+     "weights 25, 25, 1"
+    ]
+   },
+   {
+    "t": "Block one side",
+    "c": 2,
+    "n": [
+     "predictor and stop-gradient",
+     "the teacher is a slow copy",
+     "collapse is still the best loss"
+    ]
+   }
+  ]
+ },
+ "stage-3": {
+  "centre": "LeJEPA",
+  "say": "Stage 3. One shape, one test, one weight.",
+  "branches": [
+   {
+    "t": "Why round?",
+    "c": 3,
+    "n": [
+     "a linear probe, unknown task",
+     "the safe bet, not the best one",
+     "says nothing about the content"
+    ]
+   },
+   {
+    "t": "The test",
+    "c": 1,
+    "n": [
+     "look at random shadows",
+     "average arrow against the bell",
+     "fair sample 1.06, collapse 0.41 N"
+    ]
+   },
+   {
+    "t": "The result",
+    "c": 2,
+    "n": [
+     "λ = 0.05",
+     "77.1% and 78.5% on ImageNet",
+     "our small run: 26% to 47%"
+    ]
+   },
+   {
+    "t": "Weak points",
+    "c": "bad",
+    "n": [
+     "weak push near the collapse",
+     "can miss lost directions",
+     "guards the projector only"
+    ]
+   }
+  ]
+ },
+ "stage-4": {
+  "centre": "I-JEPA",
+  "say": "Stage 4. Masks, three networks, one loss.",
+  "branches": [
+   {
+    "t": "The game",
+    "c": 1,
+    "n": [
+     "four blocks of 15% to 20%",
+     "context: about a quarter",
+     "the cut is made at the output"
+    ]
+   },
+   {
+    "t": "Three networks",
+    "c": 2,
+    "n": [
+     "encoder, predictor, slow copy",
+     "m from 0.996 to 1"
+    ]
+   },
+   {
+    "t": "The result",
+    "c": 3,
+    "n": [
+     "79.3% with a linear probe",
+     "our small one: 48.7%",
+     "raw pixels: 41.1%"
+    ]
+   },
+   {
+    "t": "The limits",
+    "c": "bad",
+    "n": [
+     "DINOv2 is stronger on most tasks",
+     "MAE wins after full fine-tuning",
+     "the loss may rise in a good run"
+    ]
+   }
+  ]
+ },
+ "stage-5": {
+  "centre": "Video",
+  "say": "Stage 5. What time adds, and what the tests really show.",
+  "branches": [
+   {
+    "t": "The mask",
+    "c": 1,
+    "n": [
+     "a tube through all frames",
+     "hide 90% singly: 52% show in another frame"
+    ]
+   },
+   {
+    "t": "The loss",
+    "c": 2,
+    "n": [
+     "L1 asks for the median",
+     "V-JEPA 2.1 also pays visible patches"
+    ]
+   },
+   {
+    "t": "Strong",
+    "c": 3,
+    "n": [
+     "motion: 77.3% on SSv2",
+     "DINOv2 in the same paper: 50.7%"
+    ]
+   },
+   {
+    "t": "Be careful",
+    "c": "bad",
+    "n": [
+     "V-JEPA: 98% on a physics test",
+     "a detector of noise alone: 99.8%",
+     "V-JEPA 2.1, repaired films: 64.6%"
+    ]
+   }
+  ]
+ },
+ "stage-6": {
+  "centre": "Acting",
+  "say": "Stage 6. From a prediction to a plan, and where it breaks.",
+  "branches": [
+   {
+    "t": "The model",
+    "c": 1,
+    "n": [
+     "state and action in",
+     "next embedding out",
+     "no reward, no picture"
+    ]
+   },
+   {
+    "t": "The search",
+    "c": 2,
+    "n": [
+     "CEM keeps the best plans",
+     "MPPI lets all plans vote",
+     "do one step, look again"
+    ]
+   },
+   {
+    "t": "The results",
+    "c": 3,
+    "n": [
+     "robot arm: 16 seconds a move",
+     "LeWorldModel: 96% on Push-T",
+     "AntMaze: 18.0% to 73.3%"
+    ]
+   },
+   {
+    "t": "Where it breaks",
+    "c": "bad",
+    "n": [
+     "straight distance, bent space",
+     "two rooms: near goals 84%, far 14%",
+     "a cup without extra photos: 0 of 50"
+    ]
+   }
+  ]
+ },
+ "stage-7": {
+  "centre": "The verdict",
+  "say": "Stage 7. Say one thing for JEPA and one against it, each with a number.",
+  "branches": [
+   {
+    "t": "Good",
+    "c": 3,
+    "n": [
+     "damaged films: keeps 97.2%, with stretching 87.2%",
+     "strong on motion",
+     "drops noise that changes"
+    ]
+   },
+   {
+    "t": "Not good",
+    "c": "bad",
+    "n": [
+     "easy to foretell, not always important",
+     "one guess, no doubt",
+     "weaker on object masks"
+    ]
+   },
+   {
+    "t": "Other data",
+    "c": 4,
+    "n": [
+     "sound and heart: best evidence",
+     "forecasts: 24 better, 25 worse",
+     "text: no sure gain so far"
+    ]
+   },
+   {
+    "t": "Missing",
+    "c": 2,
+    "n": [
+     "keep what matters",
+     "a score for progress",
+     "several futures, memory"
+    ]
+   }
+  ]
+ }
+}

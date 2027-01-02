@@ -1,0 +1,24 @@
+sigma^2 = 0.25, tau = 1, start on the curve s = p^2
+ decay      p-      p+   from p=0.5   from p=0.03
+  0.00  0.0000  0.8000        0.800         0.800
+  0.05  0.0536  0.7464        0.746         0.000
+  0.10  0.1172  0.6828        0.683         0.000
+  0.19  0.3106  0.4894        0.489         0.000
+  0.21    none    none        0.000         0.000
+
+What is switched off, start p = 0.5 (or p = 1 without a predictor), no weight decay: s at times 0, 2, 5, 10, 20
+both parts               0.250000 0.456777 0.615588 0.639531 0.640000
+no predictor             0.250000 0.091970 0.020521 0.001685 0.000011
+no stop-gradient         0.250000 0.029901 0.001367 0.000008 0.000000
+slow copy, no predictor  0.250000 0.164418 0.149859 0.135919 0.111978
+slow copy and predictor  0.250000 0.372282 0.412984 0.437823 0.478580
+
+Half-life of a moving average: ln(1/2) / ln(m)
+0.9: 6.6 steps  0.99: 69.0 steps  0.996: 172.9 steps  0.999: 692.8 steps  0.9999: 6931.1 steps
+
+Toy world, no predictor, 3 seeds. Spread (std) of the embedding at steps [0, 500, 1000, 2000, 5000, 10000], and R^2 at the end
+EMA 0.0    0.15195 0.00196 0.00075 0.00027 0.00003 0.00000   R^2 -0.00 -0.09 -0.00
+EMA 0.9    0.15195 0.00583 0.00208 0.00045 0.00007 0.00006   R^2 0.13 -0.00 0.07
+EMA 0.99   0.15195 0.03184 0.02918 0.02709 0.02456 0.02195   R^2 0.81 0.76 0.62
+EMA 0.999  0.15195 0.04692 0.04688 0.04903 0.05040 0.04989   R^2 0.98 0.96 0.95
+117 s

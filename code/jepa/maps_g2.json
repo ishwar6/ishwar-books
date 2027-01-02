@@ -1,0 +1,42 @@
+{
+ "jepa-energy": {"centre": "Energy", "say": "A score for a question and an answer together. Low means they fit.", "branches": [
+  {"t": "Why not one answer", "c": 1, "n": ["Ball meets a peg: exit at −1 or +1", "Squared error answers the average, 0", "The average is never right"]},
+  {"t": "The score", "c": 2, "n": ["E(x, y): low if they fit", "E = (y² − x)², for x = 1", "Exits cost 0, the average costs 1"]},
+  {"t": "Inference", "c": 3, "n": ["Keep x fixed, move y downhill", "0.4 → 0.534 → … → 1.000", "The start decides the valley"]},
+  {"t": "Training", "c": 4, "n": ["The examples stay, the landscape moves", "Low at the data, higher elsewhere", "A flat landscape says nothing"]},
+  {"t": "No probability", "c": 1, "n": ["Only the order counts", "10 E + 5 gives the same answers", "Price: no unit, no measure of doubt"]},
+  {"t": "In a JEPA", "c": 2, "n": ["E = distance of guess and true embedding", "What the encoder forgets costs nothing"]}]},
+ "jepa-energy-and-probability": {"centre": "Energy and chance", "say": "Gibbs turns energy into chance. The sum below is the expensive part.", "branches": [
+  {"t": "Gibbs", "c": 1, "n": ["P = exp(−βE) / Z", "Energies 0, 1, 0 give 42%, 16%, 42%", "Z for an 8 × 8 picture: 10⁴⁶² terms"]},
+  {"t": "Latent z", "c": 4, "n": ["What x cannot tell, for example the side", "Guess = z √x, with z = −1 or +1", "Never given in the data"]},
+  {"t": "Free energy", "c": 3, "n": ["F = smallest E over all z", "Soft version: −(1/β) ln Σ exp(−βE)", "Large β: both are the same"]},
+  {"t": "Too much z", "c": 2, "n": ["Any z at no cost: F can be 0 everywhere", "So keep z small: few values, sparse, noisy"]},
+  {"t": "Maximum likelihood", "c": 1, "n": ["Pushes the true answer down", "Pulls every answer up by its P, slopes cancel", "It is a contrastive method"]},
+  {"t": "Two families", "c": 3, "n": ["Contrastive: raise chosen wrong answers", "Regularised: limit the room for low energy"]}]},
+ "jepa-collapse": {"centre": "Collapse", "say": "Perfect loss, nothing learned. The loss cannot warn you.", "branches": [
+  {"t": "The cheat", "c": 2, "n": ["The model makes guess and target", "If only agreement counts, a constant wins", "Probe: 0.19 untrained, 0.00 after training"]},
+  {"t": "Two kinds", "c": 1, "n": ["Total: all embeddings are one point", "Dimensional: only a few directions", "SimCLR can have the second kind"]},
+  {"t": "Looks fine first", "c": 4, "n": ["Learn y = x² by energy alone", "Curve error 0.045 after 5 epochs", "0.258 after 1,500 epochs"]},
+  {"t": "Five gauges", "c": 3, "n": ["Spread: finds the point", "RankMe, participation ratio: find the line", "LiDAR: compares looks at one input", "α: how fast the spectrum falls"]},
+  {"t": "Each one can fool you", "c": 2, "n": ["Spread misses the line", "RankMe and LiDAR miss the speck", "Use spread, rank and a probe"]}]},
+ "jepa-push-apart-or-balance": {"centre": "Push apart or balance", "say": "Make the same answer for everybody expensive, or forbid it.", "branches": [
+  {"t": "InfoNCE", "c": 1, "n": ["Find the partner among strangers", "Hand example 0.551, collapsed ln 3 = 1.099", "Each stranger is pushed by its share"]},
+  {"t": "SimCLR and MoCo", "c": 1, "n": ["SimCLR: batch 4,096, 8,190 strangers", "MoCo: a queue and a slow encoder", "MoCo's slow copy keeps the queue consistent"]},
+  {"t": "SwAV", "c": 3, "n": ["Images share the prototypes equally", "Sinkhorn: rows and columns sum to 1", "0.88 and 0.73 become 0.62 and 0.38"]},
+  {"t": "DINO", "c": 4, "n": ["Centering alone: everything uniform", "Sharpening alone: few outputs win", "Together they block each other"]},
+  {"t": "Three families", "c": 2, "n": ["Push apart", "Steer the targets", "A price for a bad cloud"]}]},
+ "jepa-vicreg": {"centre": "VICReg", "say": "Agree, stay spread, do not copy.", "branches": [
+  {"t": "Invariance", "c": 1, "n": ["Two looks get close embeddings", "Alone it allows a constant", "Without it: 81% of the variance is dust"]},
+  {"t": "Variance", "c": 3, "n": ["Each number keeps a spread of 1", "Root: the push stays near zero", "Without it: a point"]},
+  {"t": "Covariance", "c": 2, "n": ["No two numbers move together", "Without it: near copies, rank 1.16", "ImageNet without it: 57.5%"]},
+  {"t": "Weights", "c": 4, "n": ["25, 25, 1", "1, 1, 1 collapses on ImageNet", "Safe from 5, 5, 1 to 50, 50, 1"]},
+  {"t": "Barlow Twins", "c": 1, "n": ["Correlation matrix = identity", "One weight, λ = 0.005", "The size of the cloud is free"]},
+  {"t": "Blind spot", "c": 2, "n": ["Only straight-line relations", "A square of a number can pass", "Answer: name the whole shape"]}]},
+ "jepa-the-slow-teacher": {"centre": "The slow teacher", "say": "Collapse is the best loss. The way of training avoids it.", "branches": [
+  {"t": "Three parts", "c": 2, "n": ["Predictor on one side only", "Stop-gradient on the other side", "Teacher = moving average (EMA)"]},
+  {"t": "Half-life", "c": 3, "n": ["About 0.69 / (1 − m) steps", "0.99: 69 steps", "0.996: 173 steps"]},
+  {"t": "One-number model", "c": 1, "n": ["Speed: p²[1 − (1 + σ²)p] − ηp", "Goal without decay: 1 / (1 + σ²)", "Below the border it dies"]},
+  {"t": "Break it", "c": 2, "n": ["No predictor: a dusty signal shrinks", "No stop-gradient: it shrinks too", "SimSiam: 67.7% becomes 0.1%"]},
+  {"t": "What EMA does", "c": 4, "n": ["Linear model: it only delays the collapse", "SimSiam lives without it", "A frozen teacher works too (SALT)"]},
+  {"t": "Limits", "c": 1, "n": ["Linear networks, one direction at a time", "Collapse can be stable as well (PEIRA)", "For I-JEPA it is a hypothesis"]}]}
+}

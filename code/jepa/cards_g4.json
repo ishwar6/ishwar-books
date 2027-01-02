@@ -1,0 +1,20 @@
+{
+ "jepa-i-jepa": [
+  { "q": "What does each of the three networks of I-JEPA read?", "a": "The context encoder reads the visible patches. The target encoder reads the whole photo. The predictor reads the context embeddings and the addresses of one hidden block." },
+  { "q": "Why is the target cut at the output of the target encoder?", "a": "Each patch embedding has then seen the whole photo, so it can say what the patch belongs to. In the paper: 67.3% for the output, 56.1% for the input." },
+  { "q": "Area 0.15, aspect ratio 0.75, a grid of 196 patches. How large is the block?", "a": "29 patches are wanted. The height is the root of 29 × 0.75, so 5. The width is the root of 29 / 0.75, so 6. The block has 30 patches." },
+  { "q": "How does the loss in the released code differ from the one in the paper?", "a": "The paper writes a squared L2 distance. The code first normalises each target vector, then takes the mean of a smooth L1 distance." }
+ ],
+ "jepa-i-jepa-results": [
+  { "q": "What is the difference between a linear probe and a k-NN probe?", "a": "A linear probe trains one layer with labels on frozen embeddings. A k-NN probe trains nothing: the nearest training photos vote with their labels." },
+  { "q": "Which choice in I-JEPA changes the score most?", "a": "The shape of the hole. Four large blocks give 54.2%, one block 20.2%, random patches 17.6%, three quadrants 15.5%, all with 1% of the labels." },
+  { "q": "Is I-JEPA better than MAE?", "a": "With a linear probe yes, at equal size. With an attentive probe they are almost equal. MAE counts objects better and leads by 0.7 after full fine-tuning." },
+  { "q": "How much cheaper than MAE is I-JEPA to train?", "a": "About 5 times by the paper's own step counts: 1600 against 300 epochs, and 7% slower steps. The claim of 10 times fits only one of its two cost plots." }
+ ],
+ "jepa-train-your-own": [
+  { "q": "Which two things in the training step protect I-JEPA from collapse?", "a": "The target gets no gradient, and it comes from a slow copy of the encoder. The predictor helps too. Our run without both, and without normalised targets, collapsed within half an epoch." },
+  { "q": "Why can a linear probe pass a collapsed model?", "a": "The probe first divides each number by its standard deviation. That enlarges the tiny differences that are left. Our dead model scored 40.0%." },
+  { "q": "How do you unmask a collapsed model in one minute?", "a": "Look at the spread of the embeddings over pictures. Or add noise of 0.01 and probe again: the dead model fell from 40.0% to 16.6%, the healthy one did not move." },
+  { "q": "Why can the loss of a healthy I-JEPA rise?", "a": "The target comes from a network that learns too. When its embeddings hold more, they are harder to guess. In our run the loss rose while the probe improved." }
+ ]
+}

@@ -1,0 +1,2210 @@
+{
+ "pages": {
+  "writings/jepa-predict-the-meaning": {
+   "centre": "What is JEPA?",
+   "say": "Hide a part of the world, and predict what it means, not how it looks.",
+   "branches": [
+    {
+     "t": "The parts",
+     "c": 2,
+     "n": [
+      "encoder reads the context x",
+      "second encoder reads the target y",
+      "predictor guesses the target’s meaning",
+      "distance D compares guess and truth"
+     ]
+    },
+    {
+     "t": "Three families",
+     "c": 1,
+     "n": [
+      "joint embedding: two similar embeddings",
+      "generative: rebuild the input",
+      "JEPA: one predicts the other"
+     ]
+    },
+    {
+     "t": "Why it may help",
+     "c": 3,
+     "n": [
+      "may forget what nobody can guess",
+      "embeddings 66.9%, pixels 40.7%",
+      "one method, tested by its authors"
+     ]
+    },
+    {
+     "t": "The trap",
+     "c": "bad",
+     "n": [
+      "always answer zero: loss 0",
+      "called collapse",
+      "every JEPA needs a guard"
+     ]
+    },
+    {
+     "t": "The letter z",
+     "c": 4,
+     "n": [
+      "what x cannot tell",
+      "left or right at the stone",
+      "missing in most models"
+     ]
+    },
+    {
+     "t": "What it is not",
+     "c": 0,
+     "n": [
+      "not always the future",
+      "not a chatbot, not a picture maker",
+      "not proven as the way to AGI"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-why-not-pixels": {
+   "centre": "Why not predict pixels?",
+   "say": "One guess gives the average. Many small steps do not. The cost of detail remains.",
+   "branches": [
+    {
+     "t": "Squared error",
+     "c": "bad",
+     "n": [
+      "the best guess is the average",
+      "left and right give 0: the blur",
+      "what remains is the variance"
+     ]
+    },
+    {
+     "t": "Absolute error",
+     "c": 2,
+     "n": [
+      "the best guess is the median",
+      "70% right: it always says right",
+      "ten places: the ball vanishes"
+     ]
+    },
+    {
+     "t": "Diffusion",
+     "c": 4,
+     "n": [
+      "squared error too, in small steps",
+      "each step leans to one side",
+      "chance picks one side",
+      "twice the squared error"
+     ]
+    },
+    {
+     "t": "Wasted effort",
+     "c": 1,
+     "n": [
+      "90% of the variance: 45% right",
+      "the bottom 20%: 55% right",
+      "the useful part is learned last"
+     ]
+    },
+    {
+     "t": "JEPA's way",
+     "c": 3,
+     "n": [
+      "the encoder removes the variance",
+      "cures the blur",
+      "opens the door to collapse"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-lecuns-plan": {
+   "centre": "LeCun's plan",
+   "say": "Imagine what each action would lead to, and take the cheapest.",
+   "branches": [
+    {
+     "t": "Six modules",
+     "c": 1,
+     "n": [
+      "perception, world model, cost",
+      "actor, memory, configurator",
+      "JEPA trains the world model"
+     ]
+    },
+    {
+     "t": "The cost",
+     "c": "bad",
+     "n": [
+      "fixed half: basic needs, rules",
+      "learned half: the critic",
+      "it decides what the machine wants"
+     ]
+    },
+    {
+     "t": "Planning",
+     "c": 2,
+     "n": [
+      "search for actions, weights stay",
+      "from cost 9 down to 1.80",
+      "take one step, then look again"
+     ]
+    },
+    {
+     "t": "Levels",
+     "c": 3,
+     "n": [
+      "office, airport, Paris",
+      "a predicted state is the goal below",
+      "less detail, longer view"
+     ]
+    },
+    {
+     "t": "What exists",
+     "c": 0,
+     "n": [
+      "perception and small world models",
+      "hierarchies: since 2026",
+      "no configurator yet"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-where-it-came-from": {
+   "centre": "Where JEPA came from",
+   "say": "The idea is from 1992. Making it work took thirty years.",
+   "branches": [
+    {
+     "t": "1992: agree",
+     "c": 1,
+     "n": [
+      "Becker and Hinton",
+      "constant outputs are a trap",
+      "agree and vary: I = 0.65 by hand"
+     ]
+    },
+    {
+     "t": "1992: predict",
+     "c": 2,
+     "n": [
+      "PMAX: predict an output",
+      "not the raw input",
+      "a second term against collapse"
+     ]
+    },
+    {
+     "t": "1993 to 2006",
+     "c": 1,
+     "n": [
+      "Siamese: a signature in 80 bytes",
+      "DrLIM: pull together, push apart"
+     ]
+    },
+    {
+     "t": "2018 to 2021",
+     "c": 4,
+     "n": [
+      "CPC: future in embeddings",
+      "SPR: with actions",
+      "BYOL: predictor and slow copy",
+      "VICReg: terms, no copy"
+     ]
+    },
+    {
+     "t": "Since 2022",
+     "c": 3,
+     "n": [
+      "a name and a plan",
+      "photos, video, robots",
+      "H-JEPA in October 2026"
+     ]
+    },
+    {
+     "t": "Still argued",
+     "c": "bad",
+     "n": [
+      "who was first",
+      "PMAX made its error small",
+      "it rejected a separate predictor"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-the-debate": {
+   "centre": "The debate",
+   "say": "Three questions. Only the third one is about JEPA.",
+   "branches": [
+    {
+     "t": "Errors grow",
+     "c": "bad",
+     "n": [
+      "(1 − e) to the power n",
+      "1% errors: half are off after 69",
+      "assumes no way back"
+     ]
+    },
+    {
+     "t": "With repair",
+     "c": 3,
+     "n": [
+      "settles at r / (r + e)",
+      "1% and 20% give 0.952",
+      "repair must be learned"
+     ]
+    },
+    {
+     "t": "The child",
+     "c": 1,
+     "n": [
+      "16,000 hours awake",
+      "2024: 50 times more bytes",
+      "now: about the same"
+     ]
+    },
+    {
+     "t": "Who says what",
+     "c": 2,
+     "n": [
+      "Sutton: learn from experience",
+      "Marcus: doubts both",
+      "Hassabis: another question"
+     ]
+    },
+    {
+     "t": "Three questions",
+     "c": 4,
+     "n": [
+      "are language models enough?",
+      "do we need world models?",
+      "is JEPA the best way?"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-energy": {
+   "centre": "Energy",
+   "say": "A score for a question and an answer together. Low means they fit.",
+   "branches": [
+    {
+     "t": "Why not one answer",
+     "c": 1,
+     "n": [
+      "Ball meets a peg: exit at −1 or +1",
+      "Squared error answers the average, 0",
+      "The average is never right"
+     ]
+    },
+    {
+     "t": "The score",
+     "c": 2,
+     "n": [
+      "E(x, y): low if they fit",
+      "E = (y² − x)², for x = 1",
+      "Exits cost 0, the average costs 1"
+     ]
+    },
+    {
+     "t": "Inference",
+     "c": 3,
+     "n": [
+      "Keep x fixed, move y downhill",
+      "0.4 → 0.534 → … → 1.000",
+      "The start decides the valley"
+     ]
+    },
+    {
+     "t": "Training",
+     "c": 4,
+     "n": [
+      "The examples stay, the landscape moves",
+      "Low at the data, higher elsewhere",
+      "A flat landscape says nothing"
+     ]
+    },
+    {
+     "t": "No probability",
+     "c": 1,
+     "n": [
+      "Only the order counts",
+      "10 E + 5 gives the same answers",
+      "Price: no unit, no measure of doubt"
+     ]
+    },
+    {
+     "t": "In a JEPA",
+     "c": 2,
+     "n": [
+      "E = distance of guess and true embedding",
+      "What the encoder forgets costs nothing"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-energy-and-probability": {
+   "centre": "Energy and chance",
+   "say": "Gibbs turns energy into chance. The sum below is the expensive part.",
+   "branches": [
+    {
+     "t": "Gibbs",
+     "c": 1,
+     "n": [
+      "P = exp(−βE) / Z",
+      "Energies 0, 1, 0 give 42%, 16%, 42%",
+      "Z for an 8 × 8 picture: 10⁴⁶² terms"
+     ]
+    },
+    {
+     "t": "Latent z",
+     "c": 4,
+     "n": [
+      "What x cannot tell, for example the side",
+      "Guess = z √x, with z = −1 or +1",
+      "Never given in the data"
+     ]
+    },
+    {
+     "t": "Free energy",
+     "c": 3,
+     "n": [
+      "F = smallest E over all z",
+      "Soft version: −(1/β) ln Σ exp(−βE)",
+      "Large β: both are the same"
+     ]
+    },
+    {
+     "t": "Too much z",
+     "c": 2,
+     "n": [
+      "Any z at no cost: F can be 0 everywhere",
+      "So keep z small: few values, sparse, noisy"
+     ]
+    },
+    {
+     "t": "Maximum likelihood",
+     "c": 1,
+     "n": [
+      "Pushes the true answer down",
+      "Pulls every answer up by its P, slopes cancel",
+      "It is a contrastive method"
+     ]
+    },
+    {
+     "t": "Two families",
+     "c": 3,
+     "n": [
+      "Contrastive: raise chosen wrong answers",
+      "Regularised: limit the room for low energy"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-collapse": {
+   "centre": "Collapse",
+   "say": "Perfect loss, nothing learned. The loss cannot warn you.",
+   "branches": [
+    {
+     "t": "The cheat",
+     "c": 2,
+     "n": [
+      "The model makes guess and target",
+      "If only agreement counts, a constant wins",
+      "Probe: 0.19 untrained, 0.00 after training"
+     ]
+    },
+    {
+     "t": "Two kinds",
+     "c": 1,
+     "n": [
+      "Total: all embeddings are one point",
+      "Dimensional: only a few directions",
+      "SimCLR can have the second kind"
+     ]
+    },
+    {
+     "t": "Looks fine first",
+     "c": 4,
+     "n": [
+      "Learn y = x² by energy alone",
+      "Curve error 0.045 after 5 epochs",
+      "0.258 after 1,500 epochs"
+     ]
+    },
+    {
+     "t": "Five gauges",
+     "c": 3,
+     "n": [
+      "Spread: finds the point",
+      "RankMe, participation ratio: find the line",
+      "LiDAR: compares looks at one input",
+      "α: how fast the spectrum falls"
+     ]
+    },
+    {
+     "t": "Each one can fool you",
+     "c": 2,
+     "n": [
+      "Spread misses the line",
+      "RankMe and LiDAR miss the speck",
+      "Use spread, rank and a probe"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-push-apart-or-balance": {
+   "centre": "Push apart or balance",
+   "say": "Make the same answer for everybody expensive, or forbid it.",
+   "branches": [
+    {
+     "t": "InfoNCE",
+     "c": 1,
+     "n": [
+      "Find the partner among strangers",
+      "Hand example 0.551, collapsed ln 3 = 1.099",
+      "Each stranger is pushed by its share"
+     ]
+    },
+    {
+     "t": "SimCLR and MoCo",
+     "c": 1,
+     "n": [
+      "SimCLR: batch 4,096, 8,190 strangers",
+      "MoCo: a queue and a slow encoder",
+      "MoCo's slow copy keeps the queue consistent"
+     ]
+    },
+    {
+     "t": "SwAV",
+     "c": 3,
+     "n": [
+      "Images share the prototypes equally",
+      "Sinkhorn: rows and columns sum to 1",
+      "0.88 and 0.73 become 0.62 and 0.38"
+     ]
+    },
+    {
+     "t": "DINO",
+     "c": 4,
+     "n": [
+      "Centering alone: everything uniform",
+      "Sharpening alone: few outputs win",
+      "Together they block each other"
+     ]
+    },
+    {
+     "t": "Three families",
+     "c": 2,
+     "n": [
+      "Push apart",
+      "Steer the targets",
+      "A price for a bad cloud"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-vicreg": {
+   "centre": "VICReg",
+   "say": "Agree, stay spread, do not copy.",
+   "branches": [
+    {
+     "t": "Invariance",
+     "c": 1,
+     "n": [
+      "Two looks get close embeddings",
+      "Alone it allows a constant",
+      "Without it: 81% of the variance is dust"
+     ]
+    },
+    {
+     "t": "Variance",
+     "c": 3,
+     "n": [
+      "Each number keeps a spread of 1",
+      "Root: the push stays near zero",
+      "Without it: a point"
+     ]
+    },
+    {
+     "t": "Covariance",
+     "c": 2,
+     "n": [
+      "No two numbers move together",
+      "Without it: near copies, rank 1.16",
+      "ImageNet without it: 57.5%"
+     ]
+    },
+    {
+     "t": "Weights",
+     "c": 4,
+     "n": [
+      "25, 25, 1",
+      "1, 1, 1 collapses on ImageNet",
+      "Safe from 5, 5, 1 to 50, 50, 1"
+     ]
+    },
+    {
+     "t": "Barlow Twins",
+     "c": 1,
+     "n": [
+      "Correlation matrix = identity",
+      "One weight, λ = 0.005",
+      "The size of the cloud is free"
+     ]
+    },
+    {
+     "t": "Blind spot",
+     "c": 2,
+     "n": [
+      "Only straight-line relations",
+      "A square of a number can pass",
+      "Answer: name the whole shape"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-the-slow-teacher": {
+   "centre": "The slow teacher",
+   "say": "Collapse is the best loss. The way of training avoids it.",
+   "branches": [
+    {
+     "t": "Three parts",
+     "c": 2,
+     "n": [
+      "Predictor on one side only",
+      "Stop-gradient on the other side",
+      "Teacher = moving average (EMA)"
+     ]
+    },
+    {
+     "t": "Half-life",
+     "c": 3,
+     "n": [
+      "About 0.69 / (1 − m) steps",
+      "0.99: 69 steps",
+      "0.996: 173 steps"
+     ]
+    },
+    {
+     "t": "One-number model",
+     "c": 1,
+     "n": [
+      "Speed: p²[1 − (1 + σ²)p] − ηp",
+      "Goal without decay: 1 / (1 + σ²)",
+      "Below the border it dies"
+     ]
+    },
+    {
+     "t": "Break it",
+     "c": 2,
+     "n": [
+      "No predictor: a dusty signal shrinks",
+      "No stop-gradient: it shrinks too",
+      "SimSiam: 67.7% becomes 0.1%"
+     ]
+    },
+    {
+     "t": "What EMA does",
+     "c": 4,
+     "n": [
+      "Linear model: it only delays the collapse",
+      "SimSiam lives without it",
+      "A frozen teacher works too (SALT)"
+     ]
+    },
+    {
+     "t": "Limits",
+     "c": 1,
+     "n": [
+      "Linear networks, one direction at a time",
+      "Collapse can be stable as well (PEIRA)",
+      "For I-JEPA it is a hypothesis"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-why-a-gaussian": {
+   "centre": "Why a round Gaussian cloud",
+   "say": "If nobody knows the task yet, the round Gaussian cloud is the safest bet, under clear assumptions.",
+   "branches": [
+    {
+     "t": "The question",
+     "c": 1,
+     "n": [
+      "The encoder is trained before the task is known",
+      "Which cloud is best for the worst task?",
+      "Compare clouds with the same total variance"
+     ]
+    },
+    {
+     "t": "Linear probe",
+     "c": 3,
+     "n": [
+      "Weight decay eats the thin direction",
+      "Round keeps 91%, stretched 50% to 95%",
+      "Round is enough, Gaussian is not needed"
+     ]
+    },
+    {
+     "t": "Shaking weights",
+     "c": 2,
+     "n": [
+      "Variance is the sum of 1 / strength",
+      "0.020 for round, 0.105 for stretched",
+      "On new points both err the same: 0.020"
+     ]
+    },
+    {
+     "t": "Neighbour probe",
+     "c": 4,
+     "n": [
+      "The average is pulled towards the crowd",
+      "Squared bias grows with Fisher information",
+      "Gaussian 1, logistic 1.10, Laplace 2"
+     ]
+    },
+    {
+     "t": "What it does not say",
+     "c": "bad",
+     "n": [
+      "Random Gaussian vectors know nothing",
+      "Needs a smooth task with no favourite side",
+      "A wide neighbourhood can prefer a box"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-sigreg": {
+   "centre": "SIGReg",
+   "say": "Look at the cloud from random sides and compare each shadow with a bell curve, by means of arrows.",
+   "branches": [
+    {
+     "t": "Shadows",
+     "c": 1,
+     "n": [
+      "A slice is a random direction",
+      "All shadows together fix the cloud",
+      "The X is a bell from 0° and 90°, not from 45°"
+     ]
+    },
+    {
+     "t": "Arrows",
+     "c": 2,
+     "n": [
+      "A point x turns its arrow by t times x",
+      "Average arrow of a bell: 0.61 at t = 1",
+      "−1, 0, 1 at t = 1: 0.69 against 0.61"
+     ]
+    },
+    {
+     "t": "One number",
+     "c": 3,
+     "n": [
+      "Add up the squared gaps over t",
+      "Fair sample: about 1.06 for any batch",
+      "Full collapse: about 0.41 × N"
+     ]
+    },
+    {
+     "t": "As a loss",
+     "c": 4,
+     "n": [
+      "X, ring and clump become round",
+      "Single far points are hardly felt",
+      "New directions at every step"
+     ]
+    },
+    {
+     "t": "The bill",
+     "c": "bad",
+     "n": [
+      "Time and memory grow with N × slices",
+      "The push on one point has a limit",
+      "Weak push near a full collapse"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-start-here": {
+   "centre": "Start here",
+   "say": "Small models, clear licences, four projects, and five questions before you believe a result.",
+   "branches": [
+    {
+     "t": "Free to use",
+     "c": 3,
+     "n": [
+      "V-JEPA 2: MIT, some files Apache 2.0",
+      "LeWorldModel: MIT, 72 MB",
+      "EB-JEPA: Apache 2.0, made for teaching"
+     ]
+    },
+    {
+     "t": "Not for products",
+     "c": "bad",
+     "n": [
+      "I-JEPA, V-JEPA, JEPA-WMs: non-commercial",
+      "LeJEPA repository: licence not clear"
+     ]
+    },
+    {
+     "t": "Read in this order",
+     "c": 1,
+     "n": [
+      "I-JEPA, then VICReg",
+      "LeJEPA with one critic",
+      "V-JEPA 2, then LeWorldModel"
+     ]
+    },
+    {
+     "t": "Four weeks",
+     "c": 2,
+     "n": [
+      "Break a toy until it collapses",
+      "Train on CIFAR-10 and move the weight",
+      "Probe a large model with your clips",
+      "Plan, and find where it fails"
+     ]
+    },
+    {
+     "t": "Did it learn?",
+     "c": 4,
+     "n": [
+      "Spread and rank, always together",
+      "Beat an untrained net and raw pixels",
+      "Three seeds, one kind of probe"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-lejepa-tested": {
+   "centre": "LeJEPA, tested",
+   "say": "One clear loss in place of many tricks: it works, and because it is clear, its weak points could be measured.",
+   "branches": [
+    {
+     "t": "The loss",
+     "c": 1,
+     "n": [
+      "All views agree with the centre",
+      "SIGReg keeps the batch round",
+      "One weight λ, suggested 0.05"
+     ]
+    },
+    {
+     "t": "Results",
+     "c": 3,
+     "n": [
+      "77.1% and 78.5% are documented",
+      "The 79% is only in the abstract",
+      "Strong on galaxies: 78.2%"
+     ]
+    },
+    {
+     "t": "Our small run",
+     "c": 2,
+     "n": [
+      "Without SIGReg 26%, untrained 29%",
+      "With weight 0.02: 47%",
+      "Fuller is not better: 37% at 0.8"
+     ]
+    },
+    {
+     "t": "Weak points",
+     "c": "bad",
+     "n": [
+      "A batch of 256 can hide lost directions",
+      "Weak push near a collapse",
+      "Guards the projector, not the backbone",
+      "The best loss can keep only the wall"
+     ]
+    },
+    {
+     "t": "What came next",
+     "c": 4,
+     "n": [
+      "VISReg: scale and shape apart",
+      "PolarReg: lengths and angles",
+      "λ-JEPA: a term on the backbone too"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-i-jepa": {
+   "centre": "I-JEPA",
+   "say": "One photo, three networks, four holes: what goes in, what is guessed, and what is compared.",
+   "branches": [
+    {
+     "t": "Three networks",
+     "c": 1,
+     "n": [
+      "context encoder: visible patches only",
+      "target encoder: the whole photo",
+      "predictor: narrow, asked once per block"
+     ]
+    },
+    {
+     "t": "The holes",
+     "c": 3,
+     "n": [
+      "4 target blocks, each 15% to 20%",
+      "area 0.15, aspect 0.75: 5 by 6 patches",
+      "their patches leave the context"
+     ]
+    },
+    {
+     "t": "What is left to see",
+     "c": 1,
+     "n": [
+      "42% after the targets are removed",
+      "26% after the batch cut, in our count"
+     ]
+    },
+    {
+     "t": "The loss",
+     "c": "bad",
+     "n": [
+      "paper: squared L2, summed over a block",
+      "code: smooth L1 on normalised targets"
+     ]
+    },
+    {
+     "t": "Cut the output",
+     "c": 3,
+     "n": [
+      "each target knows the whole photo",
+      "67.3% against 56.1% for the input"
+     ]
+    },
+    {
+     "t": "The slow copy",
+     "c": 4,
+     "n": [
+      "m from 0.996 up to 1",
+      "half-life 173 steps at the start",
+      "the network that you keep"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-i-jepa-results": {
+   "centre": "I-JEPA results",
+   "say": "Good embeddings for little training, a strong dependence on the mask, and rivals that win on other exams.",
+   "branches": [
+    {
+     "t": "Two exams",
+     "c": 1,
+     "n": [
+      "linear probe: train one layer",
+      "k-NN probe: train nothing, neighbours vote"
+     ]
+    },
+    {
+     "t": "The main scores",
+     "c": 3,
+     "n": [
+      "79.3% on ImageNet with ViT-H/14",
+      "73.3% with 1% of the labels",
+      "81.1% needs 448-pixel photos"
+     ]
+    },
+    {
+     "t": "The cost",
+     "c": 2,
+     "n": [
+      "a step is 7% slower than MAE",
+      "about 5 times fewer steps",
+      "GPU hours: 1,200 or 2,500, two plots differ"
+     ]
+    },
+    {
+     "t": "What decides",
+     "c": 4,
+     "n": [
+      "shape of the hole: 54.2 or 15.5",
+      "embeddings 66.9, pixels 40.7",
+      "a deeper, narrow predictor helps"
+     ]
+    },
+    {
+     "t": "Who does better",
+     "c": "bad",
+     "n": [
+      "MAE: counting, fine-tuning by 0.7",
+      "iBOT: fine species, places",
+      "attentive probe: MAE almost equal"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-train-your-own": {
+   "centre": "A small I-JEPA",
+   "say": "One Python file, four pieces, and the meters that tell a dead model from a living one.",
+   "branches": [
+    {
+     "t": "The four pieces",
+     "c": 1,
+     "n": [
+      "masks on a grid of 8 by 8 patches",
+      "encoder and narrow predictor",
+      "a step with a slow copy",
+      "probes that never train the encoder"
+     ]
+    },
+    {
+     "t": "No protection",
+     "c": "bad",
+     "n": [
+      "spread 270 times smaller in 4 epochs",
+      "the loss looks perfect",
+      "the linear probe still gives 40.0%"
+     ]
+    },
+    {
+     "t": "The noise test",
+     "c": 4,
+     "n": [
+      "add noise of 0.01 to each embedding",
+      "dead model: 40.0 falls to 16.6",
+      "I-JEPA: 48.6 stays at 48.7"
+     ]
+    },
+    {
+     "t": "The real recipe",
+     "c": 3,
+     "n": [
+      "10 epochs: 48.7%, three seeds",
+      "20 epochs: 54.7%, one seed",
+      "raw pixels 41.1%, with labels 67.5%"
+     ]
+    },
+    {
+     "t": "What went wrong",
+     "c": 2,
+     "n": [
+      "batch 256: half the steps, lower score",
+      "small patch weights: the address wins",
+      "a rising loss with a better model"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-v-jepa": {
+   "centre": "V-JEPA",
+   "say": "A film answers its own holes, so the hole must be a wide tube through all frames. The loss became L1, and the frozen encoder led on motion.",
+   "branches": [
+    {
+     "t": "The clip",
+     "c": 1,
+     "n": [
+      "16 frames, every fourth one",
+      "one tubelet: 2 × 16 × 16",
+      "8 × 14 × 14 = 1568 tokens"
+     ]
+    },
+    {
+     "t": "Leaks in time",
+     "c": "bad",
+     "n": [
+      "single holes, 90%: 52% show",
+      "tubes: 0% show elsewhere",
+      "thin tubes: 51.5, wide: 72.9"
+     ]
+    },
+    {
+     "t": "Two lessons",
+     "c": 2,
+     "n": [
+      "short-range: 8 blocks of 15%",
+      "long-range: 2 blocks of 70%",
+      "the code shows 23% and 6%"
+     ]
+    },
+    {
+     "t": "L1 loss",
+     "c": 3,
+     "n": [
+      "values 0, 0, 10: guess 0",
+      "squares would say 3.33",
+      "no collapse: a hypothesis"
+     ]
+    },
+    {
+     "t": "The probe",
+     "c": 4,
+     "n": [
+      "one learned question",
+      "weights 0.11, 0.11, 0.79",
+      "worth 16 to 17 points"
+     ]
+    },
+    {
+     "t": "Results",
+     "c": 0,
+     "n": [
+      "SSv2 72.2%, DINOv2 50.6%",
+      "ImageNet 77.4%, DINOv2 86.2%",
+      "5% of the labels: 54.0%"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-v-jepa-2": {
+   "centre": "V-JEPA 2",
+   "say": "The same game on a large scale: four changes gave four points. The hours on the label are not the hours that were watched, and a rival's mark depends on the probe.",
+   "branches": [
+    {
+     "t": "Four changes",
+     "c": 3,
+     "n": [
+      "84.2 to 88.2 on six tests",
+      "data, model, time, clip",
+      "no new idea about learning"
+     ]
+    },
+    {
+     "t": "The million hours",
+     "c": 1,
+     "n": [
+      "shown: about 0.98 million",
+      "a quarter is still pictures",
+      "SSv2: 168 h, shown 328 times"
+     ]
+    },
+    {
+     "t": "3D-RoPE",
+     "c": 2,
+     "n": [
+      "turn by time, row, column",
+      "exact: only differences count",
+      "one step apart: 2.809"
+     ]
+    },
+    {
+     "t": "Cheap, then sharp",
+     "c": 4,
+     "n": [
+      "first 2,048 tokens a clip",
+      "at the end 18,432",
+      "saves 8.4 times, or only 3"
+     ]
+    },
+    {
+     "t": "Good at",
+     "c": 3,
+     "n": [
+      "motion: 77.3% on SSv2",
+      "next action: 39.7, test in doubt",
+      "questions about films"
+     ]
+    },
+    {
+     "t": "Two judges",
+     "c": "bad",
+     "n": [
+      "DINOv2: 50.7% or 68.4%",
+      "same encoder, another probe",
+      "ask which probe was used"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-v-jepa-2-1": {
+   "centre": "V-JEPA 2.1",
+   "say": "Nobody checked the visible patches directly, so they forgot their own content. A loss on them, and checks at four depths, brought the details back.",
+   "branches": [
+    {
+     "t": "Dense features",
+     "c": 1,
+     "n": [
+      "every patch answers for itself",
+      "segments, depth, tracking",
+      "V-JEPA 2: only 24.4 mIoU"
+     ]
+    },
+    {
+     "t": "Why lost?",
+     "c": "bad",
+     "n": [
+      "the loss saw only the holes",
+      "visible patches: notepaper",
+      "a hypothesis, then tested"
+     ]
+    },
+    {
+     "t": "Context loss",
+     "c": 3,
+     "n": [
+      "weight 0.5 / √d",
+      "near a hole counts more",
+      "22.2 to 33.8 at once"
+     ]
+    },
+    {
+     "t": "The price",
+     "c": "bad",
+     "n": [
+      "ImageNet 82.2 to 72.6",
+      "the danger: copying",
+      "motion lost 10.3 points"
+     ]
+    },
+    {
+     "t": "Four depths",
+     "c": 2,
+     "n": [
+      "blocks 12, 24, 36 and 48",
+      "both losses at each",
+      "ImageNet back to 80.8"
+     ]
+    },
+    {
+     "t": "Against DINOv3",
+     "c": 4,
+     "n": [
+      "SSv2: ahead by 7 to 8",
+      "depth on NYUv2: nearly equal",
+      "segments: behind by 8"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-intuitive-physics": {
+   "centre": "Physics?",
+   "say": "V-JEPA was surprised by impossible films, and the score was 98%. Then a faint trace in the films explained much of such scores. Something is left, but far less.",
+   "branches": [
+    {
+     "t": "The test",
+     "c": 1,
+     "n": [
+      "two films, one is impossible",
+      "surprise = error of the guess",
+      "by hand: 1 against 6"
+     ]
+    },
+    {
+     "t": "The claim, 2025",
+     "c": 3,
+     "n": [
+      "IntPhys 98%",
+      "GRASP 66%, InfLevel 62%",
+      "a small public set of films"
+     ]
+    },
+    {
+     "t": "The clue, 2026",
+     "c": "bad",
+     "n": [
+      "noise changes at the cut",
+      "surprise 3 seconds too early",
+      "no physics: 99.8%"
+     ]
+    },
+    {
+     "t": "After the repair",
+     "c": 2,
+     "n": [
+      "V-JEPA 2.1: 92.4 to 64.6",
+      "above chance, but modest",
+      "98% model: not tested again"
+     ]
+    },
+    {
+     "t": "Our toy",
+     "c": 4,
+     "n": [
+      "we planted the shortcut",
+      "detector: 100%, then 50%",
+      "tiny V-JEPA: 94%, hard half 88%"
+     ]
+    },
+    {
+     "t": "Where?",
+     "c": 0,
+     "n": [
+      "whole film and spot can disagree",
+      "ask where and when"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-world-models": {
+   "centre": "World models",
+   "say": "A world model says what happens if you act. Four families differ in what they must get right: pixels, pixels and reward, reward only, or the embedding.",
+   "branches": [
+    {
+     "t": "What is it?",
+     "c": 1,
+     "n": [
+      "state + action in, next state out",
+      "a policy gives the action itself",
+      "Craik 1943: a small-scale model"
+     ]
+    },
+    {
+     "t": "State is not the picture",
+     "c": "bad",
+     "n": [
+      "same picture, two futures",
+      "one picture: error 1",
+      "two pictures: error 0"
+     ]
+    },
+    {
+     "t": "Draw and score",
+     "c": 1,
+     "n": [
+      "PlaNet: 120,000 imagined steps",
+      "Dreamer: an actor learns inside",
+      "the picture works against collapse"
+     ]
+    },
+    {
+     "t": "Score only",
+     "c": 2,
+     "n": [
+      "MuZero: reward, value, move",
+      "no decoder, years before JEPA",
+      "the state serves one game"
+     ]
+    },
+    {
+     "t": "Draw the future",
+     "c": 4,
+     "n": [
+      "Genie, Cosmos, once Sora",
+      "good to look at",
+      "slow for choosing actions"
+     ]
+    },
+    {
+     "t": "Predict the meaning",
+     "c": 3,
+     "n": [
+      "target: the next embedding",
+      "the goal is a picture",
+      "needs something against collapse"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-planning": {
+   "centre": "Planning",
+   "say": "The weights stand still and the actions move until the imagined end lies at the goal. CEM, MPPI and gradients find the lowest energy, also when it is the wrong place.",
+   "branches": [
+    {
+     "t": "The idea",
+     "c": 1,
+     "n": [
+      "energy = distance of the end to the goal",
+      "weights fixed, actions free",
+      "do step one, then plan again (MPC)"
+     ]
+    },
+    {
+     "t": "CEM",
+     "c": 3,
+     "n": [
+      "draw many plans, keep the best",
+      "fit mean and spread, draw again",
+      "six plans by hand: energy 0.22"
+     ]
+    },
+    {
+     "t": "MPPI",
+     "c": 2,
+     "n": [
+      "every plan has a weight",
+      "low energy, loud voice",
+      "same six plans: energy 0.098"
+     ]
+    },
+    {
+     "t": "Gradients",
+     "c": 4,
+     "n": [
+      "10, 1.6, 0.256, 0.041",
+      "cheap with a backward pass",
+      "stop in local minima"
+     ]
+    },
+    {
+     "t": "The wall",
+     "c": "bad",
+     "n": [
+      "straight line: 0% for all three",
+      "way on foot: 100% for all three",
+      "a bigger search did not help"
+     ]
+    },
+    {
+     "t": "The price",
+     "c": 0,
+     "n": [
+      "plans x rounds x steps ahead",
+      "V-JEPA 2-AC: 8,000 steps, 16 s",
+      "Cosmos: 800 steps, 4 minutes"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-dino-wm-and-pldm": {
+   "centre": "Freeze or train the eye",
+   "say": "DINO-WM borrows a finished eye and trains only the imagination. PLDM trains both, and needs four more terms, because an eye in training can cheat.",
+   "branches": [
+    {
+     "t": "DINO-WM",
+     "c": 1,
+     "n": [
+      "DINOv2 frozen, 196 patches",
+      "one loss term, the eye cannot collapse",
+      "one plan: 53 seconds"
+     ]
+    },
+    {
+     "t": "Patches matter",
+     "c": 3,
+     "n": [
+      "Push-T: 0.90 with patches",
+      "0.44 with one list per picture"
+     ]
+    },
+    {
+     "t": "PLDM",
+     "c": 2,
+     "n": [
+      "eye and predictor from zero",
+      "2.2 million numbers",
+      "best in new mazes"
+     ]
+    },
+    {
+     "t": "The lazy eye",
+     "c": "bad",
+     "n": [
+      "sees only the wall",
+      "four terms are 0",
+      "inverse dynamics: loss 1",
+      "EB-JEPA without it: 97% to 1%"
+     ]
+    },
+    {
+     "t": "What drives success",
+     "c": 3,
+     "n": [
+      "two pictures, not one",
+      "fine borders of objects",
+      "a few steps of rollout, and CEM"
+     ]
+    },
+    {
+     "t": "Cousins",
+     "c": 4,
+     "n": [
+      "Causal-JEPA hides whole objects",
+      "NWM draws the next view"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-robots": {
+   "centre": "V-JEPA 2-AC",
+   "say": "A frozen video eye and 62 hours of robot films give a planner for a real arm. The 80% needs goal photos in between; with only the last photo it was 0%.",
+   "branches": [
+    {
+     "t": "The model",
+     "c": 1,
+     "n": [
+      "eye: V-JEPA 2, frozen",
+      "predictor: 300 million numbers",
+      "picture, pose and action per moment"
+     ]
+    },
+    {
+     "t": "Two losses",
+     "c": 2,
+     "n": [
+      "teacher forcing: start from the truth",
+      "rollout: start from its own guess",
+      "0.1 and 0.2 in our small world"
+     ]
+    },
+    {
+     "t": "The bug",
+     "c": "bad",
+     "n": [
+      "second guess, wrong moment",
+      "best factor becomes 0.5, not 1"
+     ]
+    },
+    {
+     "t": "How it acts",
+     "c": 3,
+     "n": [
+      "800 tries, 10 rounds, 1 step",
+      "16 seconds for one action",
+      "cup: 80%, box: 65%"
+     ]
+    },
+    {
+     "t": "The fine print",
+     "c": "bad",
+     "n": [
+      "two extra goal photos",
+      "8 of 10: fits 44% to 97%",
+      "camera placed by trial"
+     ]
+    },
+    {
+     "t": "What came after",
+     "c": 4,
+     "n": [
+      "V-JEPA 2.1: grasp 60, 70, 80%",
+      "one photo in between: 0% to 80%",
+      "HWM finds its own goals: 70%",
+      "RoboJEPA 8B: pick and place 27%"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-leworldmodel": {
+   "centre": "Le World Model",
+   "say": "A whole world model from raw pixels: one encoder, one predictor, two loss terms, and a test that decides the score.",
+   "branches": [
+    {
+     "t": "The parts",
+     "c": 1,
+     "n": [
+      "picture to 192 numbers",
+      "a small Vision Transformer",
+      "predictor: state and action in, next state out"
+     ]
+    },
+    {
+     "t": "The loss",
+     "c": 2,
+     "n": [
+      "guess near the real next embedding",
+      "SIGReg keeps the cloud round",
+      "one weight to tune"
+     ]
+    },
+    {
+     "t": "No slow copy",
+     "c": 3,
+     "n": [
+      "a collapsed batch costs 51.5",
+      "a Gaussian batch costs about 1",
+      "gradients flow into the target"
+     ]
+    },
+    {
+     "t": "Acting",
+     "c": 4,
+     "n": [
+      "weights fixed, actions move",
+      "300 plans, keep the best 30",
+      "0.98 s, DINO-WM 47 s"
+     ]
+    },
+    {
+     "t": "Results",
+     "c": 3,
+     "n": [
+      "Push-T 96%, Reacher 86%",
+      "cube 74%, DINO-WM 86%",
+      "two rooms 87%, others 97% or more"
+     ]
+    },
+    {
+     "t": "Careful",
+     "c": "bad",
+     "n": [
+      "near goals 84%, far goals 14%",
+      "paper and code differ",
+      "simulations only"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-train-a-world-model": {
+   "centre": "Train a world model",
+   "say": "A world model of 136 numbers shows the collapse, the repair, and why a lump can still steer for a while.",
+   "branches": [
+    {
+     "t": "The world",
+     "c": 1,
+     "n": [
+      "64 squares with names only",
+      "4 moves, 256 experiences",
+      "32 of them hit a wall"
+     ]
+    },
+    {
+     "t": "The model",
+     "c": 2,
+     "n": [
+      "a point for every square",
+      "an arrow for every move",
+      "point + arrow = next point"
+     ]
+    },
+    {
+     "t": "Prediction alone",
+     "c": "bad",
+     "n": [
+      "loss 0.00000004",
+      "all points in one lump",
+      "4.8% of the trips arrive"
+     ]
+    },
+    {
+     "t": "With SIGReg",
+     "c": 3,
+     "n": [
+      "loss 0.015",
+      "a flat sheet, never told",
+      "100% in all ten runs"
+     ]
+    },
+    {
+     "t": "The strange part",
+     "c": 4,
+     "n": [
+      "a small map steers as well",
+      "5% to 68%, depending on the stop",
+      "with SIGReg it stays at 100%"
+     ]
+    },
+    {
+     "t": "Real pictures",
+     "c": 1,
+     "n": [
+      "two rooms, 64 x 64 pixels",
+      "four steps in the head",
+      "log the spread, train a probe"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-good-prediction-bad-plan": {
+   "centre": "Why plans fail",
+   "say": "The model knows where it is. The ruler, the range, the search or the test can still spoil the plan.",
+   "branches": [
+    {
+     "t": "The puzzle",
+     "c": 1,
+     "n": [
+      "the position can be read well",
+      "the agent gets lost in its own room",
+      "error against success: r = -0.010"
+     ]
+    },
+    {
+     "t": "The ruler",
+     "c": "bad",
+     "n": [
+      "a probe asks: is it there?",
+      "a planner asks: is it near?",
+      "32 directions force a bend"
+     ]
+    },
+    {
+     "t": "The range",
+     "c": 4,
+     "n": [
+      "a wall is a horseshoe",
+      "perfect model, 10 steps: 63%",
+      "real simulator: 92% to 41%"
+     ]
+    },
+    {
+     "t": "The search",
+     "c": 2,
+     "n": [
+      "five random kicks cancel",
+      "spread 0.45 and not 1",
+      "at least 55% of the failures"
+     ]
+    },
+    {
+     "t": "The exam",
+     "c": 1,
+     "n": [
+      "how far is the goal?",
+      "how many steps?",
+      "84% or 14%"
+     ]
+    },
+    {
+     "t": "What helps",
+     "c": 3,
+     "n": [
+      "fewer numbers, a straight space",
+      "measure along the cloud",
+      "hold one action for a block",
+      "goals closer together"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-hierarchy": {
+   "centre": "H-JEPA",
+   "say": "Slow clocks with few details on top, fast clocks with many details below. In 2026 it works in simulation.",
+   "branches": [
+    {
+     "t": "Why",
+     "c": "bad",
+     "n": [
+      "16 steps: 4,294,967,296 plans",
+      "two levels: 391,649 plans",
+      "nobody can predict the knee"
+     ]
+    },
+    {
+     "t": "The idea of 2022",
+     "c": 4,
+     "n": [
+      "JEPAs stacked",
+      "above: long time, few details",
+      "its state is the goal below"
+     ]
+    },
+    {
+     "t": "HWM, April 2026",
+     "c": 2,
+     "n": [
+      "two clocks, one space",
+      "macro-actions of 4 numbers",
+      "real arm: cup from 0% to 70%"
+     ]
+    },
+    {
+     "t": "H-JEPA, October 2026",
+     "c": 1,
+     "n": [
+      "a space for every level",
+      "trained together from pixels",
+      "prediction + SIGReg on each level"
+     ]
+    },
+    {
+     "t": "Result",
+     "c": 3,
+     "n": [
+      "maze: 18.0% with one level",
+      "73.3% with three",
+      "a better ruler at the top"
+     ]
+    },
+    {
+     "t": "Still open",
+     "c": "bad",
+     "n": [
+      "a closed loop on a real robot",
+      "the latent variable",
+      "learned step lengths",
+      "films without actions"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-vision-and-language": {
+   "centre": "VL-JEPA",
+   "say": "Predict the meaning of the answer, and write words only when asked.",
+   "branches": [
+    {
+     "t": "The parts",
+     "c": 1,
+     "n": [
+      "V-JEPA 2 sees the video, mostly frozen",
+      "predictor: layers of a language model",
+      "text encoder makes the target"
+     ]
+    },
+    {
+     "t": "The loss",
+     "c": 2,
+     "n": [
+      "InfoNCE over the batch",
+      "right pair close, other pairs apart",
+      "no slow copy needed"
+     ]
+    },
+    {
+     "t": "Words on demand",
+     "c": 3,
+     "n": [
+      "small decoder, trained later",
+      "cut the video where the meaning changes",
+      "about 2.85 times fewer decodings"
+     ]
+    },
+    {
+     "t": "Good at",
+     "c": 0,
+     "n": [
+      "search and naming of actions",
+      "one model for many tasks",
+      "half the trained weights of its twin"
+     ]
+    },
+    {
+     "t": "Limits",
+     "c": "bad",
+     "n": [
+      "behind CLIP-type models on objects",
+      "no long reasoning shown",
+      "one group, no public weights found"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-text": {
+   "centre": "JEPA for text",
+   "say": "The average of two words is no word.",
+   "branches": [
+    {
+     "t": "The problem",
+     "c": "bad",
+     "n": [
+      "hot or cold: the best guess is 0",
+      "spread of the targets stays",
+      "the encoder could hide it by forgetting"
+     ]
+    },
+    {
+     "t": "The test on both",
+     "c": 1,
+     "n": [
+      "images: rank settles near 4.8",
+      "text: rank falls to 1.57",
+      "film reviews 50.02%, BERT 81.91%"
+     ]
+    },
+    {
+     "t": "Ways out",
+     "c": 3,
+     "n": [
+      "two views: request and code",
+      "smooth paths in one sentence",
+      "steps of a puzzle"
+     ]
+    },
+    {
+     "t": "Luck and seeds",
+     "c": 4,
+     "n": [
+      "22 useless ideas, one seed",
+      "best one shows +2.5 in 64% of papers",
+      "ten seeds: 0.7%"
+     ]
+    },
+    {
+     "t": "Today",
+     "c": 2,
+     "n": [
+      "data2vec worked in 2022",
+      "fits when state and step fix the next",
+      "no replacement for a language model"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-other-data": {
+   "centre": "Other kinds of data",
+   "say": "Two choices matter most: what is a patch, and what is hidden.",
+   "branches": [
+    {
+     "t": "Three questions",
+     "c": 1,
+     "n": [
+      "what is a patch?",
+      "what do we hide?",
+      "what may be lost?"
+     ]
+    },
+    {
+     "t": "Good evidence",
+     "c": 3,
+     "n": [
+      "sound: 40.9 mAP frozen",
+      "heart ultrasound: error 5.97, not 8.15",
+      "heart current: AUC 0.912"
+     ]
+    },
+    {
+     "t": "One example each",
+     "c": 0,
+     "n": [
+      "graphs, 3D points, brain scans",
+      "roads, satellites, robots",
+      "crystals"
+     ]
+    },
+    {
+     "t": "No clear gain",
+     "c": "bad",
+     "n": [
+      "forecasts: 24 better, 25 worse (MAE)",
+      "tables: 32 wins, 70 losses, 13 ties",
+      "health records: below the usual way"
+     ]
+    },
+    {
+     "t": "The warning",
+     "c": 4,
+     "n": [
+      "disease loses 30% of its skill",
+      "anatomy loses 5%",
+      "rare things are hard to foretell"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-why-it-is-good": {
+   "centre": "Why JEPA is good",
+   "say": "Seven claims, each with a condition.",
+   "branches": [
+    {
+     "t": "Measured from outside",
+     "c": 3,
+     "n": [
+      "keeps 97.2% under damage",
+      "pixel model keeps 90.2%",
+      "robot arm: 98.3% against 35.0%"
+     ]
+    },
+    {
+     "t": "Motion",
+     "c": 1,
+     "n": [
+      "SSv2: 77.3, at matched input 75.3",
+      "DINOv2: 50.7",
+      "not for still pictures or camera moves"
+     ]
+    },
+    {
+     "t": "The target helps",
+     "c": 2,
+     "n": [
+      "embedding 66.9, pixels 40.7",
+      "V-JEPA: 73.7 against 68.6, motion equal",
+      "little left after further training"
+     ]
+    },
+    {
+     "t": "Why it helps",
+     "c": 0,
+     "n": [
+      "drops clutter new in each view",
+      "keeps clutter that never changes",
+      "proved for linear models"
+     ]
+    },
+    {
+     "t": "Mostly by the authors",
+     "c": 4,
+     "n": [
+      "1% of the labels: 77.3%",
+      "less computing to train",
+      "16 seconds per action, not 4 minutes"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-why-it-is-bad": {
+   "centre": "Why JEPA is bad",
+   "say": "It may ignore what it cannot foretell, and nobody says what matters.",
+   "branches": [
+    {
+     "t": "What gets lost",
+     "c": "bad",
+     "n": [
+      "ball in a closed box: probe finds 2%",
+      "disease fades in CT scans",
+      "proof: best solution can miss the task"
+     ]
+    },
+    {
+     "t": "The loss misleads",
+     "c": 2,
+     "n": [
+      "good guide in some studies",
+      "useless in others",
+      "a constant scored 0.77, the model 0.76"
+     ]
+    },
+    {
+     "t": "Detail",
+     "c": 1,
+     "n": [
+      "object masks: 47.9, DINOv3 55.9",
+      "still pictures: 85.5 against 88.4",
+      "ties on indoor depth"
+     ]
+    },
+    {
+     "t": "One guess",
+     "c": 4,
+     "n": [
+      "no dice in z",
+      "no doubt",
+      "nothing a person can read"
+     ]
+    },
+    {
+     "t": "Plans and tests",
+     "c": 0,
+     "n": [
+      "goal 20 steps off: 40%, true simulator 41%",
+      "small simulated tasks",
+      "shortcut in IntPhys"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-what-is-missing": {
+   "centre": "What is missing",
+   "say": "Six open problems, with fair tests behind them all.",
+   "branches": [
+    {
+     "t": "First",
+     "c": "bad",
+     "n": [
+      "keep what matters",
+      "a score for real progress"
+     ]
+    },
+    {
+     "t": "Then",
+     "c": 4,
+     "n": [
+      "several futures, and doubt",
+      "z is still missing in the main models"
+     ]
+    },
+    {
+     "t": "Later",
+     "c": 0,
+     "n": [
+      "plans over minutes",
+      "memory",
+      "fewer action labels"
+     ]
+    },
+    {
+     "t": "What if?",
+     "c": 2,
+     "n": [
+      "seen + average(new) − average(old)",
+      "boat: (2.6, −0.5)",
+      "exact if the surprise stays the same"
+     ]
+    },
+    {
+     "t": "Newest work",
+     "c": 1,
+     "n": [
+      "H-JEPA: maze 18% to 73%, Push-T worse",
+      "LaFree: labels for 1%: 75%",
+      "Short Hops: Push-T 15% to 63%"
+     ]
+    },
+    {
+     "t": "Our judgement",
+     "c": 3,
+     "n": [
+      "good for video features",
+      "promising for short plans",
+      "not shown: plans over minutes, language"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-the-maths-of-learning": {
+   "centre": "Maths of learning",
+   "say": "Fifteen formulas on one batch of four balls: from the energy to the losses of LeJEPA and I-JEPA.",
+   "branches": [
+    {
+     "t": "Score and share",
+     "c": 1,
+     "n": [
+      "energy: squared distance",
+      "Gibbs: A 0.865, B 0.491",
+      "free energy: a soft minimum",
+      "InfoNCE: own minus free energy"
+     ]
+    },
+    {
+     "t": "Price a bad cloud",
+     "c": "bad",
+     "n": [
+      "agreement alone: collapse costs 0",
+      "variance: each number must move",
+      "covariance: no copies",
+      "Barlow Twins: one matrix for all"
+     ]
+    },
+    {
+     "t": "Block one side",
+     "c": 2,
+     "n": [
+      "stop-gradient: the target stands still",
+      "the copy walks 249 steps behind",
+      "alive only if decay is below b²/(4a)",
+      "the dusty number dies first"
+     ]
+    },
+    {
+     "t": "Name the shape",
+     "c": 3,
+     "n": [
+      "round: safe for an unknown task",
+      "average arrow against the bell",
+      "collapse costs 0.409 N",
+      "the push fades at the point"
+     ]
+    },
+    {
+     "t": "The full losses",
+     "c": 4,
+     "n": [
+      "LeJEPA: agreement plus shape",
+      "our batch 0.046, collapse 0.080",
+      "I-JEPA: squared distance only",
+      "its protection is the training"
+     ]
+    }
+   ]
+  },
+  "writings/jepa-the-maths-of-acting": {
+   "centre": "Maths of acting",
+   "say": "Twelve formulas on one cart. The model believes that a push moves the cart by 0.8, and the page follows this one fault.",
+   "branches": [
+    {
+     "t": "Make the model",
+     "c": 1,
+     "n": [
+      "squares: mean 0.8, L1: median 1",
+      "with the push: error 0.2, not 1",
+      "rollout: the fault counts twice",
+      "H steps on a rail: H times 0.2"
+     ]
+    },
+    {
+     "t": "Find a plan",
+     "c": 2,
+     "n": [
+      "CEM: keep the best, draw again",
+      "MPPI: all plans vote",
+      "MPPI is the free energy again",
+      "gradient: walk down the slope"
+     ]
+    },
+    {
+     "t": "Look again",
+     "c": 3,
+     "n": [
+      "blind plan: 0.5 past the goal",
+      "left: 2, 0.75, 0.28, 0.11, 0.04",
+      "works if w times H is over a half"
+     ]
+    },
+    {
+     "t": "Trust the distance?",
+     "c": "bad",
+     "n": [
+      "without SIGReg the best space is a point",
+      "bent rail: way 6, ruler 0.28",
+      "turns at half a circle",
+      "covariance terms do not see it"
+     ]
+    },
+    {
+     "t": "Two levels",
+     "c": 4,
+     "n": [
+      "729 plans become 103",
+      "short legs keep the ruler honest",
+      "the lower level must reach the sub-goal"
+     ]
+    }
+   ]
+  }
+ },
+ "series": {
+  "jepa": {
+   "centre": "JEPA",
+   "say": "All forty pages in one line each. Tap a line to open its page.",
+   "branches": [
+    {
+     "t": "Predict the meaning",
+     "c": 1,
+     "pages": {
+      "writings/jepa-predict-the-meaning": "hide a part, predict its embedding",
+      "writings/jepa-why-not-pixels": "the best single guess is a blur",
+      "writings/jepa-lecuns-plan": "six modules, and planning by imagining",
+      "writings/jepa-where-it-came-from": "the idea and the collapse are from 1992"
+     }
+    },
+    {
+     "t": "Energy, the trap, LeJEPA",
+     "c": "bad",
+     "pages": {
+      "writings/jepa-energy": "one number: how badly do two things fit?",
+      "writings/jepa-energy-and-probability": "Gibbs, a latent z, the free energy",
+      "writings/jepa-collapse": "perfect loss, nothing learned",
+      "writings/jepa-push-apart-or-balance": "strangers, or balanced targets",
+      "writings/jepa-vicreg": "agree, keep a spread, no copies",
+      "writings/jepa-the-slow-teacher": "predictor and a blocked gradient",
+      "writings/jepa-why-a-gaussian": "a round cloud, if the task is unknown",
+      "writings/jepa-sigreg": "test the shadows against the bell curve",
+      "writings/jepa-lejepa-tested": "two terms, and where they are weak"
+     }
+    },
+    {
+     "t": "Pictures and video",
+     "c": 3,
+     "pages": {
+      "writings/jepa-i-jepa": "four hidden blocks, one predictor",
+      "writings/jepa-i-jepa-results": "79.3%, and who does better",
+      "writings/jepa-train-your-own": "a small one on a laptop",
+      "writings/jepa-v-jepa": "tubes through time, L1 loss",
+      "writings/jepa-v-jepa-2": "sources of a million hours, strong on motion",
+      "writings/jepa-v-jepa-2-1": "the details of each patch come back",
+      "writings/jepa-intuitive-physics": "surprise, and a test with a hole"
+     }
+    },
+    {
+     "t": "World models that act",
+     "c": 2,
+     "pages": {
+      "writings/jepa-world-models": "state and action in, next state out",
+      "writings/jepa-planning": "CEM, MPPI, slopes, and looking again",
+      "writings/jepa-dino-wm-and-pldm": "freeze the eye, or train it",
+      "writings/jepa-robots": "62 hours of robot film, one arm",
+      "writings/jepa-leworldmodel": "from pixels, with two loss terms",
+      "writings/jepa-train-a-world-model": "136 numbers that find the way",
+      "writings/jepa-good-prediction-bad-plan": "when the straight distance lies",
+      "writings/jepa-hierarchy": "plan the trip before the steps"
+     }
+    },
+    {
+     "t": "Beyond vision, the verdict",
+     "c": 4,
+     "pages": {
+      "writings/jepa-vision-and-language": "predict the meaning of the answer",
+      "writings/jepa-text": "why words are hard",
+      "writings/jepa-other-data": "sound, graphs, hearts: a mixed picture",
+      "writings/jepa-why-it-is-good": "steady under damage, strong on motion",
+      "writings/jepa-why-it-is-bad": "easy to foretell, not always important",
+      "writings/jepa-what-is-missing": "six open problems, in order",
+      "writings/jepa-the-debate": "which arguments are about JEPA?",
+      "writings/jepa-start-here": "what to download, and a first month"
+     }
+    },
+    {
+     "t": "Maths and revision",
+     "c": 0,
+     "pages": {
+      "writings/jepa-the-maths-of-learning": "15 formulas on four balls",
+      "writings/jepa-the-maths-of-acting": "12 formulas on one cart",
+      "writings/jepa-revise-on-one-map": "every stage in two minutes",
+      "writings/jepa-revise-with-cards": "questions that come back"
+     }
+    }
+   ]
+  }
+ }
+}

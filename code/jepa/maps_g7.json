@@ -1,0 +1,50 @@
+{
+  "jepa-leworldmodel": {
+    "centre": "Le World Model",
+    "say": "A whole world model from raw pixels: one encoder, one predictor, two loss terms, and a test that decides the score.",
+    "branches": [
+      { "t": "The parts", "c": 1, "n": ["picture to 192 numbers", "a small Vision Transformer", "predictor: state and action in, next state out"] },
+      { "t": "The loss", "c": 2, "n": ["guess near the real next embedding", "SIGReg keeps the cloud round", "one weight to tune"] },
+      { "t": "No slow copy", "c": 3, "n": ["a collapsed batch costs 51.5", "a Gaussian batch costs about 1", "gradients flow into the target"] },
+      { "t": "Acting", "c": 4, "n": ["weights fixed, actions move", "300 plans, keep the best 30", "0.98 s, DINO-WM 47 s"] },
+      { "t": "Results", "c": 3, "n": ["Push-T 96%, Reacher 86%", "cube 74%, DINO-WM 86%", "two rooms 87%, others 97% or more"] },
+      { "t": "Careful", "c": "bad", "n": ["near goals 84%, far goals 14%", "paper and code differ", "simulations only"] }
+    ]
+  },
+  "jepa-train-a-world-model": {
+    "centre": "Train a world model",
+    "say": "A world model of 136 numbers shows the collapse, the repair, and why a lump can still steer for a while.",
+    "branches": [
+      { "t": "The world", "c": 1, "n": ["64 squares with names only", "4 moves, 256 experiences", "32 of them hit a wall"] },
+      { "t": "The model", "c": 2, "n": ["a point for every square", "an arrow for every move", "point + arrow = next point"] },
+      { "t": "Prediction alone", "c": "bad", "n": ["loss 0.00000004", "all points in one lump", "4.8% of the trips arrive"] },
+      { "t": "With SIGReg", "c": 3, "n": ["loss 0.015", "a flat sheet, never told", "100% in all ten runs"] },
+      { "t": "The strange part", "c": 4, "n": ["a small map steers as well", "5% to 68%, depending on the stop", "with SIGReg it stays at 100%"] },
+      { "t": "Real pictures", "c": 1, "n": ["two rooms, 64 x 64 pixels", "four steps in the head", "log the spread, train a probe"] }
+    ]
+  },
+  "jepa-good-prediction-bad-plan": {
+    "centre": "Why plans fail",
+    "say": "The model knows where it is. The ruler, the range, the search or the test can still spoil the plan.",
+    "branches": [
+      { "t": "The puzzle", "c": 1, "n": ["the position can be read well", "the agent gets lost in its own room", "error against success: r = -0.010"] },
+      { "t": "The ruler", "c": "bad", "n": ["a probe asks: is it there?", "a planner asks: is it near?", "32 directions force a bend"] },
+      { "t": "The range", "c": 4, "n": ["a wall is a horseshoe", "perfect model, 10 steps: 63%", "real simulator: 92% to 41%"] },
+      { "t": "The search", "c": 2, "n": ["five random kicks cancel", "spread 0.45 and not 1", "at least 55% of the failures"] },
+      { "t": "The exam", "c": 1, "n": ["how far is the goal?", "how many steps?", "84% or 14%"] },
+      { "t": "What helps", "c": 3, "n": ["fewer numbers, a straight space", "measure along the cloud", "hold one action for a block", "goals closer together"] }
+    ]
+  },
+  "jepa-hierarchy": {
+    "centre": "H-JEPA",
+    "say": "Slow clocks with few details on top, fast clocks with many details below. In 2026 it works in simulation.",
+    "branches": [
+      { "t": "Why", "c": "bad", "n": ["16 steps: 4,294,967,296 plans", "two levels: 391,649 plans", "nobody can predict the knee"] },
+      { "t": "The idea of 2022", "c": 4, "n": ["JEPAs stacked", "above: long time, few details", "its state is the goal below"] },
+      { "t": "HWM, April 2026", "c": 2, "n": ["two clocks, one space", "macro-actions of 4 numbers", "real arm: cup from 0% to 70%"] },
+      { "t": "H-JEPA, October 2026", "c": 1, "n": ["a space for every level", "trained together from pixels", "prediction + SIGReg on each level"] },
+      { "t": "Result", "c": 3, "n": ["maze: 18.0% with one level", "73.3% with three", "a better ruler at the top"] },
+      { "t": "Still open", "c": "bad", "n": ["a closed loop on a real robot", "the latent variable", "learned step lengths", "films without actions"] }
+    ]
+  }
+}
